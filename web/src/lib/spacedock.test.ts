@@ -128,7 +128,7 @@ describe("a ship's livery", () => {
     expect(coatOf(ship(dawn), at({}))).toBeNull();
     expect(coatOf(ship(dawn), at({ painted: true }))).toBe("p1");
     expect(coatOf(ship(null), at({ painted: true, at: "3.0", part: "gun" }))).toBe("");
-    expect(coatOf(ship(null, 0), at({ painted: true }))).toBeNull();
+    expect(coatOf(ship(null, 0), at({ painted: true }))).toBe(""); // no liveries, but its own paint
     expect(coatOf(ship(dawn), at({ at: LIVERY }))).toBe("p1");
     expect(coatOf(ship(dawn), at({ at: LIVERY, part: FACTORY }))).toBe("");
     expect(coatOf(ship(dawn), at({ at: LIVERY, part: "p2" }))).toBe("p2");

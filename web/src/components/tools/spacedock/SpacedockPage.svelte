@@ -156,6 +156,8 @@
   const livery = $derived(shown ? liveryBox(shown) : null);
   const coat = $derived(shown ? coatOf(shown, pick) : null);
   let coatState = $state<CoatState>("");
+  /** On the button that asks for the painted ship, so it's never pressed for nothing. */
+  const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "not on FleetYards", big: "too big for this device", failed: "didn't load" };
   let stageWidth = $state(0);
   const over = $derived(Math.round(Math.min(540, stageWidth * 0.46)));
 
@@ -282,7 +284,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} onpainted={(on) => (pick.painted = on)} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>

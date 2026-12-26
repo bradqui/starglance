@@ -21,6 +21,7 @@
     livery,
     stay,
     painted,
+    unpainted,
     onpainted,
     onpick,
     onmissing,
@@ -43,6 +44,8 @@
     stay: boolean;
     /** Shown painted for good, and how to change that; null while its liveries are open. */
     painted: boolean | null;
+    /** Why it's a hologram all the same, in a few words; "" when it isn't. */
+    unpainted: string;
     onpainted: (on: boolean) => void;
     onpick: (at: string) => void;
     /** FleetYards has no 3D ship of it, or it can't be loaded or drawn. */
@@ -195,8 +198,8 @@
       <g data-at={PICKED} class="ring"><path /></g>
     </svg>
   </div>
-  {#if livery && painted !== null}
-    <button type="button" class="set-btn small coat" class:on={painted} style:left="calc(50% - {flank ? covered / 2 : 0}px)" aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>Painted</button>
+  {#if painted !== null}
+    <button type="button" class="set-btn small coat" class:on={painted} style:left="calc(50% - {flank ? covered / 2 : 0}px)" aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>{unpainted ? `Painted: ${unpainted}` : "Painted"}</button>
   {/if}
   {#if flank}
     <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">

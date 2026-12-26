@@ -120,7 +120,7 @@ export function liveryBox(ship: DockShip): DockMount | null {
  * shown painted, and null for the hologram. */
 export function coatOf(ship: DockShip, pick: Pick<DockPick, "at" | "part" | "painted">): string | null {
   const own = ship.livery?.id ?? "";
-  if (pick.at !== LIVERY) return pick.painted && liveryBox(ship) ? own : null;
+  if (pick.at !== LIVERY) return pick.painted ? own : null;
   return pick.part === FACTORY ? "" : pick.part || own;
 }
 

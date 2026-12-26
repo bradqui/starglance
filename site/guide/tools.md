@@ -146,7 +146,7 @@ A loadout can have a livery too. Click **Livery**, under the ship's mounts.
 
 - **Click one** to see it on the 3D ship. That's only a look: **Put it on** keeps it in the loadout. The guns and other parts on the ship are plain metal while it's painted.
 - **Not in 3D** marks those FleetYards.net can't show on the ship. With pictures switched on, you see most of them anyway.
-- **Painted**, under the ship, shows it in its livery all the time. Switch it off for the hologram.
+- **Painted**, under the ship, shows it in its livery all the time, or in the paint it comes in. Click it again for the hologram. Every ship has this button, and it says so when FleetYards.net has no painted model.
 - **A price** shows for the few that shops in the game sell, with **Where to buy it**.
 
 A painted ship is a bigger download, about 5 to 40 MB for each ship, and takes a few seconds. Some big ships are too much for a phone or tablet.
