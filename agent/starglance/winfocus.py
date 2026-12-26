@@ -32,7 +32,33 @@ def _user32():
     u.GetForegroundWindow.restype = w.HWND
     u.SetForegroundWindow.argtypes = [w.HWND]
     u.IsWindowVisible.argtypes = [w.HWND]
+    u.SetWindowPos.argtypes = [w.HWND, w.HWND, *[ctypes.c_int] * 4, w.UINT]
+    u.SendInput.argtypes = [w.UINT, ctypes.c_void_p, ctypes.c_int]
     return u
+
+
+def _had_input(u) -> None:
+    """Windows gives the front only to the program that had the last input, and a tap on our
+    page counts as the browser's inside our window, not ours. A mouse move of nothing at all
+    makes it ours: no key, no button, and the pointer stays where it is."""
+    import ctypes
+    from ctypes import wintypes as w
+
+    class Mouse(ctypes.Structure):
+        _fields_ = [
+            ("dx", w.LONG),
+            ("dy", w.LONG),
+            ("data", w.DWORD),
+            ("flags", w.DWORD),
+            ("time", w.DWORD),
+            ("extra", ctypes.c_size_t),
+        ]
+
+    class Input(ctypes.Structure):
+        _fields_ = [("type", w.DWORD), ("mouse", Mouse)]
+
+    nothing = Input()  # type 0: the mouse; every other number 0
+    u.SendInput(1, ctypes.byref(nothing), ctypes.sizeof(Input))
 
 
 def hwnd(window) -> int | None:
@@ -71,15 +97,33 @@ def front() -> int | None:
 
 
 def give_front(handle: int | None) -> bool:
-    """Put a window in front. Windows allows it to the program that is in front, or that the
-    player just clicked in. True when it is."""
+    """Put a window in front. Only for what the player just asked for: a tap on a text box,
+    or leaving one. True when it is."""
     if handle is None or sys.platform != "win32":
         return False
     u = _user32()
     if not u.IsWindowVisible(handle):
         return False
     u.SetForegroundWindow(handle)
+    if u.GetForegroundWindow() != handle:
+        _had_input(u)
+        u.SetForegroundWindow(handle)
     return u.GetForegroundWindow() == handle
+
+
+def raise_up(window) -> None:
+    """Over the other windows without the keyboard. A program that isn't in front gets its
+    new windows opened behind the others, and with the game kept in front ours never is."""
+    handle = hwnd(window)
+    if handle is None:
+        return
+    try:
+        u = _user32()
+        if u.IsWindowVisible(handle):
+            for where in (-1, -2):  # always on top, then not: only so it moves up
+                u.SetWindowPos(handle, where, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+    except Exception:  # noqa: BLE001 (never in the way of showing the window)
+        log.warning("Can't bring a window up", exc_info=True)
 
 
 def type_into(window) -> bool:

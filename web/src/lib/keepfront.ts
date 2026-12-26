@@ -37,7 +37,11 @@ export function followTyping(): () => void {
   const onOut = () => {
     if (typing) setTimeout(() => !typedInto(document.activeElement) && done(), 250);
   };
-  const onBlur = () => done(); // to another window
+  // To another window. Getting the keyboard can lose the page its focus for an instant, so
+  // ask again once it has settled.
+  const onBlur = () => {
+    if (typing) setTimeout(() => !document.hasFocus() && done(), 250);
+  };
   addEventListener("pointerup", onUp, true);
   addEventListener("focusout", onOut, true);
   addEventListener("blur", onBlur);

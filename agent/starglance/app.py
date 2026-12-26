@@ -631,7 +631,7 @@ class App:
         window.events.shown += lambda: self._measure_frame(window, size)
         window.events.shown += lambda: self._bring_back(window)
         window.events.shown += lambda: self._taskbar(window)
-        window.events.shown += lambda: self._keep_front(window)
+        window.events.shown += lambda: self._shown(window)
         window.events.minimized += lambda: self._on_minimized(window)
         window.events.loaded += lambda: self._loaded(window)
         window.events.maximized += lambda: self._set_maximized(True)
@@ -731,6 +731,7 @@ class App:
                 if not self.fleet_maximized:
                     w.restore()
                 self._bring_back(w, "fleet_window")
+                self._shown(w)
                 return
             except Exception:  # noqa: BLE001 (closed under us)
                 self.fleet_window = None
@@ -752,7 +753,7 @@ class App:
             size = (place["width"], place["height"])
             w.events.shown += lambda: self._measure_frame(w, size, "_fleet_frame")
         w.events.shown += lambda: self._bring_back(w, "fleet_window")
-        w.events.shown += lambda: self._keep_front(w)
+        w.events.shown += lambda: self._shown(w)
         w.events.maximized += lambda: self._set_fleet_maximized(True)
         w.events.restored += lambda: self._set_fleet_maximized(False)
         w.events.closing += lambda: self._remember_fleet(w)
@@ -812,6 +813,13 @@ class App:
         """At every show, since Windows' own changes to a window can drop it."""
         winfocus.no_activate(window, bool(self.prefs.get("keep_front", False)))
 
+    def _shown(self, window) -> None:
+        """A window was just opened or brought back."""
+        self._keep_front(window)
+        on_top = window is self.window and self.prefs.get("on_top")
+        if self.prefs.get("keep_front") and not on_top:
+            winfocus.raise_up(window)
+
     def set_keep_front(self, on: bool) -> None:
         self.prefs["keep_front"] = on
         save_prefs(self.prefs)
@@ -831,7 +839,8 @@ class App:
             if front != winfocus.hwnd(window):
                 self.was_front = front
             winfocus.no_activate(window, False)
-            winfocus.type_into(window)
+            if not winfocus.type_into(window):
+                log.info("A text box was tapped, but Windows kept another window in front")
             return
         self._keep_front(window)
         back, self.was_front = self.was_front, None
@@ -852,7 +861,7 @@ class App:
         self._bring_back(self.window)
         self.hidden = False
         self._taskbar(self.window)
-        self._keep_front(self.window)
+        self._shown(self.window)
         self._fleet_again()
 
     def _bring_back(self, window, key: str | None = None) -> None:

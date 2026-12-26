@@ -33,12 +33,13 @@ class Desktop:
     """Which window is in front, and which refuse the keyboard."""
 
     def __init__(self, monkeypatch, front=GAME):
-        self.front, self.shy = front, {}
+        self.front, self.shy, self.raised = front, {}, []
         monkeypatch.setattr(winfocus, "hwnd", lambda w: w.number)
         monkeypatch.setattr(winfocus, "front", lambda: self.front)
         monkeypatch.setattr(winfocus, "no_activate", self.no_activate)
         monkeypatch.setattr(winfocus, "give_front", self.give)
         monkeypatch.setattr(winfocus, "type_into", lambda w: self.give(w.number))
+        monkeypatch.setattr(winfocus, "raise_up", lambda w: self.raised.append(w.number))
 
     def no_activate(self, window, on=True):
         self.shy[window.number] = on
@@ -193,3 +194,19 @@ def test_the_title_bar_switch_makes_both_windows_again(made, monkeypatch):
     assert (1, "destroy") in made.did and (2, "destroy") in made.did
     a._remember_fleet(made.windows[1])  # the old one closing says nothing about the new
     assert a.prefs["fleet_window"]["open"] is True
+
+
+def test_windows_come_up_over_the_others_without_the_keyboard(made, monkeypatch):
+    """Windows opens the windows of a program that isn't in front behind the others, and
+    with the game kept in front Starglance never is."""
+    desk, a = Desktop(monkeypatch), made.app
+    a.show()
+    assert desk.raised == [], "with the switch off Windows does it"
+    a.prefs["keep_front"] = True
+    a.show()
+    a.open_fleet()
+    a.open_fleet()  # the open one, brought back
+    assert desk.raised == [1, 2] and desk.front == GAME
+    a.prefs["on_top"] = True
+    a.show()
+    assert desk.raised == [1, 2], "one that's always on top stays that way"
