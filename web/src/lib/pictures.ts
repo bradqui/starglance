@@ -7,6 +7,7 @@
 // maker, and anything else by its exact name, when one thing has it.
 
 import { askFleetYards, failed, FY, nameWords, paused } from "./holo/models";
+import { SHIPS } from "./sections";
 
 export interface Pictured {
   /** The game's own id for it, or its source's number with the source's name in front
@@ -37,7 +38,7 @@ interface Row {
   storeImage?: Picture | null;
 }
 
-export const SHIPS = "Ships and vehicles";
+export { SHIPS };
 type List = "components" | "equipment";
 /** Which of FleetYards' lists has a section's things. Any other section is gear. */
 const LISTS: Record<string, List[]> = {
