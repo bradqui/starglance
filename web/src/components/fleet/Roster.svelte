@@ -3,7 +3,7 @@
   import { snug } from "../../lib/snug.svelte";
   import { chipOf } from "../../lib/mode";
   import { driveOfMember } from "../../lib/quantum";
-  import { ago, placeName, roleName } from "../../lib/format";
+  import { ago, destinationName, placeName, roleName } from "../../lib/format";
   import { maybe, t } from "../../lib/lang/lang.svelte";
   import type { MemberSummary, Op, Rank, Wing } from "../../lib/types";
   import RankChip from "./RankChip.svelte";
@@ -86,7 +86,7 @@
     if (m.presence === "idle") return t("presence.idle");
     const jump = m.ship?.quantum ? driveOfMember(m.ship) : null;
     const dest = m.location?.route?.destination;
-    const at = jump ? jump.eta && (dest ? t("roster.line.jump_to", { destination: dest, eta: jump.eta }) : t("roster.line.jump", { eta: jump.eta })) : placeName(m.location);
+    const at = jump ? jump.eta && (dest ? t("roster.line.jump_to", { destination: destinationName(dest), eta: jump.eta }) : t("roster.line.jump", { eta: jump.eta })) : placeName(m.location);
     if (m.ship) {
       const role = m.role ? roleName(m.role) : null;
       const base = by === "ship" ? (role ?? t("roster.line.aboard")) : role ? t("roster.line.ship_role", { ship: m.ship.model, role }) : m.ship.model;
@@ -105,7 +105,7 @@
     if (!s || m.presence === "offline") return null;
     if (s.quantum) {
       const dest = m.location?.route?.destination;
-      return { text: t("mode.qt"), cls: "qt", title: dest ? t("topbar.quantum_to", { destination: dest }) : t("topbar.quantum") };
+      return { text: t("mode.qt"), cls: "qt", title: dest ? t("topbar.quantum_to", { destination: destinationName(dest) }) : t("topbar.quantum") };
     }
     if (s.powered === false) return { text: t("wingmates.mode.off"), cls: "off", title: t("topbar.powered_down") };
     return chipOf(s);
@@ -161,7 +161,7 @@
                 <span
                   class="alarm {m.ship.alarm}"
                   title={m.ship.lights.map((l) => maybe(`light.${l}`) ?? l).join(", ")}
-                  aria-label={t("roster.alarm", { lights: m.ship.lights.join(", ") })}>!</span
+                  aria-label={t("roster.alarm", { lights: m.ship.lights.map((l) => maybe(`light.${l}`) ?? l).join(", ") })}>!</span
                 >
               {/if}
               {#if md}<span class="mode {md.cls}" title={md.title}>{md.text}</span>{/if}

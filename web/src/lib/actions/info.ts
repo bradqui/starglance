@@ -51,6 +51,13 @@ const keyOf = (name: string): string => name.toLowerCase().replace(/[^a-z0-9_]/g
 /** Our own short name for an action, when it has one. */
 const ours = (name: string): string | null => maybe(`actinfo.short.${keyOf(name)}`);
 
+/** An action's full name: the game's label as the catalog gives it, and for one of
+ * Starglance's own (the agent's `actions.OWN`, which sends its English) the key
+ * `actinfo.own.<action>.label`. With no label, the action's own name. */
+export function fullName(name: string, label?: string | null): string {
+  return maybe(`actinfo.own.${keyOf(name)}.label`) ?? label ?? name;
+}
+
 /** A short name for a button: ours, or the game's label without "(Toggle)" and the like. */
 export function shortName(name: string | null, label?: string, max = 22): string {
   if (!name) return t("act.pick");
@@ -292,7 +299,7 @@ export function search(actions: CatalogAction[], query: string, context: Context
   const scored: [number, CatalogAction][] = [];
   for (const a of pool) {
     const short = shortName(a.name, a.label).toLowerCase();
-    const label = a.label.toLowerCase();
+    const label = fullName(a.name, a.label).toLowerCase();
     const rest = `${a.description} ${a.category} ${a.name.replace(/_/g, " ")}`.toLowerCase();
     let score = 0;
     let all = true;

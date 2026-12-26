@@ -1,6 +1,6 @@
 <script lang="ts">
   import { itemLabel } from "../../lib/actions/defaults";
-  import { ICONS, defaultTreatment, iconFor, noList, shortName } from "../../lib/actions/info";
+  import { ICONS, defaultTreatment, fullName, iconFor, noList, shortName } from "../../lib/actions/info";
   import type { DeckItem, Treatment } from "../../lib/actions/model";
   import { asCame, type Said } from "../../lib/actions/said";
   import { stateOf } from "../../lib/actions/state";
@@ -88,7 +88,7 @@
     return null;
   });
   const title = $derived(
-    [info?.label ?? item.action, info?.keys ? t("act.key", { keys: info.keys }) : null, blocked].filter(Boolean).join(" · "),
+    [item.action ? fullName(item.action, info?.label) : item.action, info?.keys ? t("act.key", { keys: info.keys }) : null, blocked].filter(Boolean).join(" · "),
   );
 
   type Half = "" | "up" | "down";
@@ -259,7 +259,7 @@
   // (The label may be the game's own, so it goes in as it always did: lowercase.)
   const holdLabel = $derived(t("act.guard.hold", { action: label.toLowerCase() }));
   /** What a rocker's lower half does, in the game's words. */
-  const lower = $derived(info2?.label ?? item.action2);
+  const lower = $derived(item.action2 ? fullName(item.action2, info2?.label) : item.action2);
   const faceLabel = $derived(guarded ? (open ? holdLabel : t("act.guard.covered", { action: label })) : label);
 </script>
 
@@ -313,7 +313,7 @@
       class="act-face act-half up"
       class:pressed={pressed === "up"}
       class:sent={flash === "sent" && flashHalf === "up"}
-      aria-label={t("act.rocker.half", { name: label, action: info?.label ?? item.action ?? "" })}
+      aria-label={t("act.rocker.half", { name: label, action: item.action ? fullName(item.action, info?.label) : "" })}
       onpointerdown={(e) => down(e, item.action, "up")}
       oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}

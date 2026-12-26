@@ -6,6 +6,7 @@
   import {
     ago,
     altitude,
+    destinationName,
     eventText,
     eventTone,
     heading,
@@ -306,7 +307,8 @@
       : null,
   );
   function compactUec(n: number): string {
-    return n >= 1_000_000 ? `${trim1(n / 1_000_000)}M` : n >= 10_000 ? `${Math.round(n / 1000)}k` : whole(n);
+    // (The thousands go as text: written as they always were, 1000k just under a million.)
+    return n >= 1_000_000 ? t("amount.millions", { n: trim1(n / 1_000_000) }) : n >= 10_000 ? t("amount.thousands", { n: String(Math.round(n / 1000)) }) : whole(n);
   }
   /** To one decimal, with no ".0": 1.5, 2. */
   function trim1(x: number): string {
@@ -672,13 +674,13 @@
     <p class="route" class:qt={quantum}>
       <!-- 5.0 names only the leg being flown: an unnamed one shows just the state. -->
       <span>{quantum ? (route?.destination ? t("card.route.quantum_to") : t("card.route.quantum")) : t(ROUTE_STATE[route?.state ?? ""] ?? "card.route.unknown")}</span>
-      {#if route?.destination}<b>{route.destination}</b>{/if}
+      {#if route?.destination}<b>{destinationName(route.destination)}</b>{/if}
       {#if drive?.remaining != null}<small class="num">{t("flight.route.left", { distance: distance(drive.remaining) })}</small>{/if}
     </p>
   {:else if lastArrived}
     <p class="route last" title={t("card.route.last_title")}>
       <span>{t("card.route.arrived")}</span>
-      <b>{lastArrived.destination}</b>
+      <b>{destinationName(lastArrived.destination)}</b>
       <small>{ago(lastArrived.since, now)}</small>
     </p>
   {/if}

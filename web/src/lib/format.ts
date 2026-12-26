@@ -1,4 +1,4 @@
-import { fixed, maybe, t, when, whole } from "./lang/lang.svelte";
+import { fixed, maybe, t, when, whole, type Key } from "./lang/lang.svelte";
 
 export const DASH = "—";
 
@@ -61,6 +61,44 @@ export function titleCase(s: string): string {
 /** A value from an event's data, as text: what `${…}` made of it. */
 const say = (v: unknown) => String(v);
 
+// -- what the agent names in English (decision 374.4)
+
+/** Who did it, or whom it happened to, when that's no player. */
+export type Actor = "npc" | "turret" | "unknown";
+const ACTORS: ReadonlySet<string> = new Set<Actor>(["npc", "turret", "unknown"]);
+/** What the agent writes in place of a name, by kind (`gamelog.WHO`). An agent from before
+ *  `by_kind` and `target_kind` sends only these, and so does an older hub's report, so they
+ *  are told by their exact text: none can be a handle to the agent that wrote it (two have
+ *  spaces, and it never took the third for one). */
+const ACTOR_WORDS: Record<string, Actor> = { "an NPC": "npc", "a defence turret": "turret", unknown: "unknown" };
+
+/** The kind of who an event names in `by` or `target`, from the kind beside it (`by_kind`,
+ *  `target_kind`) or, without one, the agent's own words. Null for a player, and for a
+ *  kind this page has no words for: both are said as they came. */
+export function actorOf(name: unknown, kind: unknown): Actor | null {
+  if (typeof kind === "string") return ACTORS.has(kind) ? (kind as Actor) : null;
+  return typeof name === "string" && Object.hasOwn(ACTOR_WORDS, name) ? ACTOR_WORDS[name] : null;
+}
+
+/** Whether an event's `by` or `target` is a player: a handle, with no kind beside it. */
+const isPlayer = (name: unknown, kind: unknown) => typeof kind !== "string" && actorOf(name, kind) === null;
+
+/** The three names the agent gives a quantum destination the game has none for
+ *  (`gamelog.destination_name`): English, with nothing beside them to say which is which,
+ *  in the snapshot, in events and in a hub's roster alike. So the page tells them by their
+ *  exact text. A place the game really names one of these would read the same. */
+const MADE_UP_PLACES: Record<string, Key> = {
+  "Nav point": "place.route.name.nav_point",
+  "Party member": "place.route.name.party_member",
+  "Point of interest": "place.route.name.point_of_interest",
+};
+
+/** A quantum destination as it's shown: the game's own name as it came, and the agent's
+ *  made-up ones in the language on show. */
+export function destinationName(name: string): string {
+  return Object.hasOwn(MADE_UP_PLACES, name) ? t(MADE_UP_PLACES[name]) : name;
+}
+
 // What each kind of event says. The words are looked up when an event is drawn, so they
 // follow the language on show. Names, places, titles and objectives come from the game or
 // the agent and go in as they are.
@@ -73,9 +111,9 @@ const EVENT_TEXT: Record<string, (d: Record<string, unknown>) => string> = {
   mode_change: (d) => t("event.mode_change", { mode: say(d.mode) }),
   quantum_start: () => t("event.quantum_start"),
   quantum_end: () => t("event.quantum_end"),
-  quantum_route: (d) => (d.destination ? t("event.quantum_route.to", { destination: say(d.destination) }) : t("event.quantum_route.unnamed")),
-  quantum_arrived: (d) => (d.destination ? t("event.quantum_arrived.at", { destination: say(d.destination) }) : t("event.quantum_arrived.unnamed")),
-  quantum_blocked: (d) => (d.destination ? t("event.quantum_blocked.to", { destination: say(d.destination) }) : t("event.quantum_blocked.unnamed")),
+  quantum_route: (d) => (d.destination ? t("event.quantum_route.to", { destination: destinationName(say(d.destination)) }) : t("event.quantum_route.unnamed")),
+  quantum_arrived: (d) => (d.destination ? t("event.quantum_arrived.at", { destination: destinationName(say(d.destination)) }) : t("event.quantum_arrived.unnamed")),
+  quantum_blocked: (d) => (d.destination ? t("event.quantum_blocked.to", { destination: destinationName(say(d.destination)) }) : t("event.quantum_blocked.unnamed")),
   place_enter: (d) => (d.name == null ? t("event.place_enter.unnamed") : t("event.place_enter.named", { name: say(d.name) })),
   takeoff: () => t("event.takeoff"),
   landed: () => t("event.landed"),
@@ -113,10 +151,24 @@ const EVENT_TEXT: Record<string, (d: Record<string, unknown>) => string> = {
   objective_withdrawn: (d) => t("event.objective_withdrawn", { text: say(d.text) }),
   objective_failed: (d) => t("event.objective_failed", { text: say(d.text) }),
   reward: (d) => t("event.reward", { amount: whole(Number(d.auec)) }),
-  kill: (d) => (d.npc === "hostile" ? t("event.kill.hostile", { target: say(d.target) }) : t("event.kill.target", { target: say(d.target) })),
-  vehicle_destroyed: (d) => t("event.vehicle_destroyed", { target: say(d.target), by: say(d.by) }),
-  ship_lost: (d) => t("event.ship_lost", { by: say(d.by) }),
-  death: (d) => t("event.death", { by: say(d.by) }),
+  // (Somebody who isn't a player is a whole sentence of its own, by kind: `event.by.*`.)
+  kill: (d) => {
+    if (d.npc === "hostile") return t("event.kill.hostile", { target: say(d.target) });
+    const kind = actorOf(d.target, d.target_kind);
+    return kind ? t("event.by.kill", { kind }) : t("event.kill.target", { target: say(d.target) });
+  },
+  vehicle_destroyed: (d) => {
+    const kind = actorOf(d.by, d.by_kind);
+    return kind ? t("event.by.vehicle_destroyed", { kind, target: say(d.target) }) : t("event.vehicle_destroyed", { target: say(d.target), by: say(d.by) });
+  },
+  ship_lost: (d) => {
+    const kind = actorOf(d.by, d.by_kind);
+    return kind ? t("event.by.ship_lost", { kind }) : t("event.ship_lost", { by: say(d.by) });
+  },
+  death: (d) => {
+    const kind = actorOf(d.by, d.by_kind);
+    return kind ? t("event.by.death", { kind }) : t("event.death", { by: say(d.by) });
+  },
   injury: (d) => t("event.injury", { severity: say(d.severity), name: titleCase(say(d.severity)), part: say(d.part), tier: say(d.tier) }),
   healed: () => t("event.healed"),
   incapacitated: () => t("event.incapacitated"),
@@ -134,8 +186,6 @@ const EVENT_TEXT: Record<string, (d: Record<string, unknown>) => string> = {
  * members where a player shot or lost one; every one the game logged near them. */
 export type Destroyed = "none" | "fleet" | "players" | "all";
 
-const NOT_A_PLAYER = new Set(["an NPC", "a defence turret", "unknown"]);
-
 /** Whether an event shows, by the viewer's choice of ships destroyed (other kinds always do). */
 export function destroyedShown(kind: string, data: Record<string, unknown>, mode: Destroyed): boolean {
   if (!["kill", "ship_lost", "vehicle_destroyed"].includes(kind)) return true;
@@ -143,7 +193,7 @@ export function destroyedShown(kind: string, data: Record<string, unknown>, mode
   if (kind !== "vehicle_destroyed" || mode === "all") return true;
   if (mode === "fleet") return false;
   // "players": a player's ship (no npc kind) or a player shooting (a handle, not an NPC).
-  return data.npc == null || !NOT_A_PLAYER.has(String(data.by));
+  return data.npc == null || isPlayer(data.by, data.by_kind);
 }
 
 /** Events about the same ship explosion (several members saw it, or one shot it): the key

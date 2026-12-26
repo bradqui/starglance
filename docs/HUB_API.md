@@ -211,9 +211,9 @@ Useful kinds for alerts:
 |---|---|
 | `warning_on` / `warning_off` | `light` (pwr, wpn, thr, shld, cool, qdrv, radr, prox, hit, misl), `level` |
 | `hull_threshold` / `fuel_threshold` | `ship`, `below` (the threshold crossed; the lowest, when one drop crosses several), `hull` / `fuel` |
-| `kill` | `target` (ship model), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
-| `ship_lost` | `ship`, `by`, `reason`, `vehicle` |
-| `vehicle_destroyed` (a ship destroyed near them, by someone else: usually not fleet business) | `target`, `npc`, `by`, `reason`, `vehicle`. Every member who saw it reports it: `vehicle` (the game's id for the ship, the same in every report and in the shooter's `kill`) tells them apart. Older agents leave it out |
+| `kill` | `target` (ship model; for someone on foot their handle, or `an NPC`, `a defence turret` or `unknown` with `target_kind` beside it), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
+| `ship_lost` | `ship`, `by` (a player's handle, or `an NPC`, `a defence turret` or `unknown`), `by_kind` (`npc`, `turret` or `unknown` when `by` isn't a player; left out for a player, and by older agents: go by it rather than by `by`'s words), `reason`, `vehicle` |
+| `vehicle_destroyed` (a ship destroyed near them, by someone else: usually not fleet business) | `target`, `npc`, `by` and `by_kind` (as for `ship_lost`), `reason`, `vehicle`. Every member who saw it reports it: `vehicle` (the game's id for the ship, the same in every report and in the shooter's `kill`) tells them apart. Older agents leave it out |
 | `injury` | `part`, `severity` (minor, moderate, severe), `tier` |
 | `incapacitated`, `healed` (a medical bed cleared their injuries) | |
 | `quantum_route`, `quantum_arrived`, `quantum_blocked` | `destination` |

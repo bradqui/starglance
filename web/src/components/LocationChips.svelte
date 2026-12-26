@@ -5,7 +5,7 @@
   // bar has no room the system, then the jurisdiction, are left out whole (byPriority, as the
   // fleet's cards do: the row wraps onto a line it doesn't show, and the least important
   // leave until it doesn't). The server is there only where asked (the full bar's is in Live).
-  import { shardLabel } from "../lib/format";
+  import { destinationName, shardLabel } from "../lib/format";
   import { byPriority } from "../lib/priority";
   import { t } from "../lib/lang/lang.svelte";
 
@@ -40,7 +40,7 @@
   } = $props();
   // Where the route goes and how far along it is, as one phrase: "Lorville · en route".
   const routeText = (r: { destination: string | null; state: string }) =>
-    r.destination == null ? t("place.route.unnamed", { state: r.state }) : t("place.route.named", { destination: r.destination, state: r.state });
+    r.destination == null ? t("place.route.unnamed", { state: r.state }) : t("place.route.named", { destination: destinationName(r.destination), state: r.state });
   const wanted = $derived(loc.jurisdiction ? t("place.crimestat.wanted_by", { jurisdiction: loc.jurisdiction }) : t("place.crimestat.wanted"));
   const serverTitle = $derived(sameServer ? t("place.server.title_same", { shard: String(loc.shard) }) : t("place.server.title", { shard: String(loc.shard) }));
   const shard = $derived(shardLabel(loc.shard));
