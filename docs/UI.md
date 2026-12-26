@@ -162,7 +162,7 @@ Seven kinds, each for one job. Pick by the job, and copy the existing one rather
 | Sections of a settings page or dialog | `set-tabs`: a row of `<button role="tab" aria-selected class:on>` inside `role="tablist"` | Small label text, an accent underline under the chosen one | Settings drawer, Admin, Report a problem's files |
 | Switching what a section shows | `view-tabs` (`app.css`): `<button role="tab" aria-selected class:on>` inside `<div class="view-tabs" role="tablist">` | A joined row like `Seg` in the label style, the chosen one filled with the accent; on a touch screen 44 px tall, and on a phone the row's full width | Overview \| Cards \| Ops on the fleet page, your op \| All ops, an op's Overview \| Readiness |
 | Grouping a list, or a view's angle, inside a panel | `view-tabs small`, `role="radiogroup"` with `role="radio"` buttons (or `aria-pressed`), each `tap` | The same row, smaller; on a touch screen as tall as the buttons beside it, each at least 44 px wide, still one line | The roster's and the hangar's *Group by*, the Ship panel's 3D \| Top |
-| Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet) and `header/StylePick.svelte` (Style: layout, your own layouts and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc | Top bars, a member's dashboard |
+| Which view, and the layout | `header/ViewSwitch.svelte` (View: Cockpit, Compact, Fleet, Tools) and `header/StylePick.svelte` (Style: layout, your own layouts and deck), both made of `header/PickList.svelte` | A pick list at the top bar's height: the pick on the button, a list under it; arrow keys, Enter, Esc. Something else a row can do (its own window) is a button at the row's end (`side`), never another item; → and ← go to it and back | Top bars, a member's dashboard |
 | Filtering a list | Small chip filters | Chips, several may be on | Activity's filters (`panels/EventsPanel.svelte`) |
 | Which place in a section, on a phone | `PhonePick.svelte` | A button that says which one is up, as wide as the page, and what's live in another; it, or the section tapped again in the bar, opens a `short` sheet of them all, a line under each | Tools' tools; Fleet's Roster, Cards, Ops and Looks |
 | Getting around on a phone | `PhoneNav.svelte` sections | A bar along the bottom, or a rail on the left when sideways | Ship, Actions, Tools, Fleet (Ops is in it), More |
@@ -185,7 +185,7 @@ Use `fleet/Dialog.svelte` rather than building a pop-up:
 The cockpit's bar and the fleet page's bar have one shape (decisions 74, 261.1 and 312.1), left to right:
 
 1. The logo.
-2. The **View** pick list (Cockpit, Compact, and Fleet where both views exist), never on a phone.
+2. The **View** pick list (Cockpit, Compact, Fleet where both views exist, and Tools), never on a phone. Not in a view's own window (decisions 364.2 and 382.2).
 3. Who: your ship, or the fleet and its counts.
 4. A middle slot for what comes and goes: the location, or the master warning in its place while it's on.
 5. Notices (**Start a mining session**, **Update**), then the view's own button: in the cockpit the **Style** pick list (the layout and the Context deck's deck, never on a phone or in Compact), on the fleet page your account.

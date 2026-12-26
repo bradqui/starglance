@@ -11,6 +11,7 @@
   import { asPC, view } from "../lib/remote.svelte";
   import TipLink from "./TipLink.svelte";
   import WindowButtons from "./WindowButtons.svelte";
+  import { ownWindow } from "../lib/appwin.svelte";
   import LocationChips from "./LocationChips.svelte";
   import Conn from "./header/Conn.svelte";
   import ViewSwitch, { type ViewPick } from "./header/ViewSwitch.svelte";
@@ -221,16 +222,19 @@
 
   {#if !phone}
     <!-- View (decision 261.1): one pick list in place of the switch and the Compact button. -->
-    <ViewSwitch
-      view={toolsView ? "tools" : compact ? "compact" : "cockpit"}
-      icons={compact && !toolsView}
-      withFleet={switcher}
-      withTools={!!onView}
-      onPick={(v) =>
-        onView ? onView(v) : v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact()}
-      fleet={fleetState}
-      {fleetTitle}
-    />
+    <!-- Not in the Tools window (decision 382.2), which is only that. -->
+    {#if !ownWindow}
+      <ViewSwitch
+        view={toolsView ? "tools" : compact ? "compact" : "cockpit"}
+        icons={compact && !toolsView}
+        withFleet={switcher}
+        withTools={!!onView}
+        onPick={(v) =>
+          onView ? onView(v) : v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact()}
+        fleet={fleetState}
+        {fleetTitle}
+      />
+    {/if}
     {#if toolsView}<ToolPick />{:else}{@render quick?.()}{/if}
   {/if}
 

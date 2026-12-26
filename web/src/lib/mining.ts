@@ -60,7 +60,7 @@ export interface MShip {
   refined?: MLine[];
   /** What else is in it, whichever tool put it there: never its bags. Absent from an agent
    * before it, as `also` is. */
-  things?: { name: string; amount: number }[];
+  things?: { name: string; amount: number; kind?: string }[];
   also?: Also;
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
@@ -75,6 +75,10 @@ export interface OwnedShip {
   type: string;
   place: string | null;
   room?: Room | null;
+  /** What's in it, in a few words, "" for nothing, and how many bags: they come with it. Absent
+   * from an agent before it. */
+  aboard?: string;
+  bags?: number;
 }
 
 /** The ship you own that was typed as another one, by its type or your name for it. */
@@ -182,6 +186,8 @@ export interface MiningState {
   /** Ships you own that aren't here, the one you're in first. Absent from an agent before it. */
   owned?: OwnedShip[];
   bags: MBag[];
+  /** The last change, while it can be undone (decision 380.1): off the list, destroyed or gone. */
+  undo?: { rev: number; said: string } | null;
   session: MTotals | null;
   /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
   sales?: Sale[];
