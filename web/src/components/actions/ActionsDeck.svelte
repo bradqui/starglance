@@ -6,6 +6,7 @@
   import type { DeckItem } from "../../lib/actions/model";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
+  import { touch } from "../../lib/touch.svelte";
   import type { Snapshot } from "../../lib/types";
   import ActionItem from "./ActionItem.svelte";
   import ActionsEditor from "./ActionsEditor.svelte";
@@ -80,7 +81,10 @@
   // The tools: Edit and Crew by name, the rest in More (spec decision 69).
   const canEdit = $derived(editable && asPC() && !store.readonly);
   const canCrew = $derived(CREW_ACTIONS && asPC() && !store.readonly);
-  const hasMore = $derived(!!onWhole || !!onPopout || !!more || (canEdit && store.custom));
+  // Under a finger, Edit is in More: beside the page tabs it was what a near miss opened
+  // (issue #322).
+  const editInMore = $derived(canEdit && touch.on);
+  const hasMore = $derived(!!onWhole || !!onPopout || !!more || editInMore || (canEdit && store.custom));
   let moreOpen = $state(false);
   let confirmRestore = $state(false);
   let moreEl: HTMLElement | undefined = $state();
@@ -126,7 +130,7 @@
           {#if onHide}<DockHide {edge} what="Actions" {onHide} />{/if}
         </span>
       {/if}
-      {#if canEdit}
+      {#if canEdit && !editInMore}
         <button type="button" class="tool" title="Edit your pages of Actions" onclick={() => (editing = true)}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" /></svg>
           <span class="word">Edit</span>
@@ -151,6 +155,12 @@
           </button>
           {#if moreOpen}
             <div class="menu" class:up={edge === "bottom"} class:left={edge === "left"} transition:pop={{ from: edge === "bottom" ? "bottom" : "top", duration: QUICK }} role="menu" aria-label="More">
+              {#if editInMore}
+                <button type="button" role="menuitem" class="item" onclick={() => ((moreOpen = false), (editing = true))}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8h-3v-3z M9 4l3 3" /></svg>
+                  Edit your pages
+                </button>
+              {/if}
               {#if onWhole}
                 <button type="button" role="menuitem" class="item" onclick={() => ((moreOpen = false), onWhole?.())}>
                   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6 M10 2.5h3.5V6 M13.5 10v3.5H10 M6 13.5H2.5V10" /></svg>
@@ -348,12 +358,39 @@
       height: 44px;
       min-width: 44px;
     }
+    .tabs {
+      gap: 14px;
+    }
+    .docked .tabs {
+      gap: 8px;
+    }
+    .tab-list {
+      gap: 8px;
+    }
     .tab {
+      flex: 1 0 auto;
+      justify-content: center;
+      min-height: 48px;
+      min-width: 64px;
+      padding: 0 14px;
+      font-size: 0.85rem;
+    }
+    .item {
       min-height: 44px;
     }
   }
   .count {
     font-size: 0.7rem;
+  }
+  /* With Edit in More there's one tool: it goes beside the name, however narrow the dock. */
+  @media (pointer: coarse) {
+    .docked .tools {
+      flex-wrap: nowrap;
+    }
+    .docked .titlerow {
+      flex: 1 1 0;
+      min-width: 0;
+    }
   }
   /* No room for the words (a narrow dock, a small panel): icons, with their tooltips. */
   @container dockbar (max-width: 170px) {
