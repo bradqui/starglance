@@ -1,4 +1,4 @@
-"""Ships' mounts, from FleetYards (spec decision 0.1): the places on a ship for guns, racks
+"""Ships' mounts, from FleetYards (spec decision 370.1): the places on a ship for guns, racks
 and the rest, which are fixed, and what sizes go in. The game keeps them in an encrypted file
 that's left alone (363.1), and FleetYards publishes them for everyone. What a part is, and so
 what goes on a mount, still comes from the player's own game files (``shipfacts.py``).

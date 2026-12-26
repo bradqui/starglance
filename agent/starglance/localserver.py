@@ -1054,7 +1054,7 @@ class LocalServer:
 
     def _want_mounts(self, cls: str) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for
-        its mounts, once the player said yes (decision 0.1)."""
+        its mounts, once the player said yes (decision 370.1)."""
         facts, mounts = self.lists.ships, self.lists.mounts
         if facts is not None and mounts is not None and cls in facts.ships:
             mounts.want(facts.ships[cls])

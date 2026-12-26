@@ -1,4 +1,4 @@
-"""Ships' mounts from FleetYards, and what goes on them (decisions 0.1 and 0.2). Every ship,
+"""Ships' mounts from FleetYards, and what goes on them (decisions 370.1 and 370.2). Every ship,
 part and mount is made up, and so is the site."""
 
 import asyncio

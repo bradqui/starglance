@@ -292,7 +292,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
         server.recipes = Recipes(folder, lists.craft)
 
-        # Ships' mounts from FleetYards (decision 0.1): off until the player says yes too.
+        # Ships' mounts from FleetYards (decision 370.1): off until the player says yes too.
         lists.mounts = Mounts(lists.changed)
         await lists.mounts.start()
 

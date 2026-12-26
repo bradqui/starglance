@@ -82,7 +82,7 @@ export interface FinderItem {
 
 export interface Fits {
   size: number;
-  /** Every ship can say; else only the ones picked before, whose mounts are here (decision 0.2). */
+  /** Every ship can say; else only the ones picked before, whose mounts are here (decision 370.2). */
   all: boolean;
   /** How many of your ships the game's files know. */
   have: number;

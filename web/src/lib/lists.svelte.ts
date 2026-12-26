@@ -27,7 +27,7 @@ export interface ListsState {
   recipes: number;
   /** How many ships it's known of what goes inside them (decision 368.1). */
   ships: number;
-  /** The mounts of the ships picked, from FleetYards, with a switch of its own (decision 0.1);
+  /** The mounts of the ships picked, from FleetYards, with a switch of its own (decision 370.1);
    * null in a replay. */
   mounts: MountsState | null;
   sections: ListsSection[];
