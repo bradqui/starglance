@@ -17,6 +17,7 @@ This page is the short version. The full policy, with every file and setting, is
 - The game's `user.cfg`, only when you switch telemetry on or off. It backs the file up first and restores it exactly.
 - The Options the game saved, from Star Citizen 5.0 on. Those say whether Game Telemetry is on and what passphrase the game asks for. Starglance sends the passphrase back to the game on your PC and nowhere else.
 - The game's own place names from its `Data.p4k`, once per game version, so you see "Lorville" and not an internal ID.
+- The game's own descriptions of items and ships, also from `Data.p4k`, once per game version, when you open one in the Market, Requisitions or the Ledger. They're never sent to your fleet.
 - How things are crafted, also from `Data.p4k`, once per game version, when you open the Market.
 - What ships are called and which mining bags they come with, from the same file, when you open Quarry.
 

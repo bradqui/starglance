@@ -10,6 +10,7 @@
   import { pickTool } from "../../../lib/tools.svelte";
   import Best from "../finder/Best.svelte";
   import ItemPicture from "../ItemPicture.svelte";
+  import ItemText from "../ItemText.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
   import Shops from "./Shops.svelte";
@@ -119,6 +120,7 @@
     <div>{@render words()}</div>
   </header>
 {/if}
+<ItemText name={line.what} id={line.ref} ship={line.kind === "ship"} />
 
 <div class="want">
   <span class="big num" class:met={!line.left}>{line.met} / {line.amount}</span>
