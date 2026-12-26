@@ -7,6 +7,7 @@ import FinderPage from "./finder/FinderPage.svelte";
 import MiningPage from "./mining/MiningPage.svelte";
 import RefineryPage from "./refinery/RefineryPage.svelte";
 import ShoppingPage from "./shopping/ShoppingPage.svelte";
+import SpacedockPage from "./spacedock/SpacedockPage.svelte";
 
 export interface ToolPage {
   // Its state is its own shape, which only its page knows.
@@ -29,5 +30,6 @@ export const PAGES: Record<ToolId, ToolPage> = {
   refinery: { page: RefineryPage, sessions: false, devices: true },
   finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
   shopping: { page: ShoppingPage, sessions: false, devices: true, wide: true },
+  spacedock: { page: SpacedockPage, sessions: false, recordless: true, wide: true },
   cargo: { page: CargoPage, sessions: false, devices: true, wide: true },
 };

@@ -49,14 +49,14 @@
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
-  import { TOOLS } from "./lib/tools.svelte";
+  import { followPick, leaveTools, TOOLS } from "./lib/tools.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
   import CockpitMore from "./components/CockpitMore.svelte";
   import PhoneNav, { ICONS, type PhoneSection } from "./components/PhoneNav.svelte";
   import { canFill, FILL_MIN_H, pageSize } from "./lib/fill.svelte";
-  import { fleetWindow } from "./lib/appwin.svelte";
+  import { ownWindow } from "./lib/appwin.svelte";
   import { followTyping } from "./lib/keepfront";
   import { touch } from "./lib/touch.svelte";
   import { usePageZoom } from "./lib/pagezoom.svelte";
@@ -92,8 +92,9 @@
   // #hangar and #more).
   let hash = $state(location.hash);
   const popout = new URLSearchParams(location.search).has("popout");
-  /** The fleet in a window of its own (?window=fleet, decision 364.2): that and nothing else. */
-  const only = fleetWindow;
+  /** The fleet or Tools in a window of its own (?window=fleet, decision 364.2; ?window=tools,
+   * 382.2): that and nothing else. */
+  const only = ownWindow !== null;
   // The phone layout (spec decisions 67 and 292.1): sections in a bar along the bottom, each
   // a whole screen: Ship, Actions, Tools, Fleet (in a fleet: its Roster and Ops), More. Not
   // the pop-out window.
@@ -107,6 +108,10 @@
     return "ship";
   });
   function goSection(id: string) {
+    if (toolsOpen && id !== "tools") leaveTools(() => showSection(id));
+    else showSection(id);
+  }
+  function showSection(id: string) {
     const url = id === "ship" ? location.pathname + location.search : `#${id}`;
     history.replaceState(null, "", url);
     hash = location.hash;
@@ -120,9 +125,9 @@
     else goSection(id);
   }
   // The fleet, in this page (#fleet): the agent relays the hub's fleet stream.
-  const fleetOpen = $derived(only || hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
+  const fleetOpen = $derived(only ? ownWindow === "fleet" : hash === "#fleet" || (phoneOn && (section === "ops" || section === "hangar")));
   // Tools (#tools, decision 271.3): your own work over hours and days. Not in the pop-out.
-  const toolsOpen = $derived(hash === "#tools" && !popout && !only && !demo);
+  const toolsOpen = $derived(only ? ownWindow === "tools" : hash === "#tools" && !popout && !demo);
   // Where you are, as one text that changes only when you get somewhere else (the tools).
   const where = $derived([live.snapshot?.location?.landing, live.snapshot?.location?.body, live.snapshot?.location?.system].join("|"));
   // It fills the screen unless that's a phone's or too short to share (decision 293.4).
@@ -150,6 +155,10 @@
   }
   /** The View pick list (decision 261.1, and Tools: 271.3), from any view's top bar. */
   function goView(v: ViewPick) {
+    if (toolsOpen && v !== "tools") leaveTools(() => showView(v));
+    else showView(v);
+  }
+  function showView(v: ViewPick) {
     if (v === "fleet") {
       if (toolsOpen) {
         history.replaceState(null, "", "#fleet");
@@ -202,8 +211,9 @@
     }
   }
   let compact = $state(initialCompact());
-  // Compact is for a small window beside the game; a phone has its own layout.
-  const compactNow = $derived(compact && !phoneOn);
+  // Compact is for a small window beside the game; a phone has its own layout, and a view in a
+  // window of its own has none.
+  const compactNow = $derived(compact && !phoneOn && !only);
   let customizing = $state(new URLSearchParams(location.search).has("customize"));
   // Which settings tab opens: "Join a fleet" buttons (Wingmates, the fleet view) ask for
   // the Agent tab with a "ft:settings" event.
@@ -285,6 +295,7 @@
   });
   onMount(() => store.follow());
   onMount(followTyping);
+  onMount(followPick);
   $effect(() => touch.pick(store.value.buttonsFor));
   $effect(() => keepAwake(store.value.awake));
   // The theme and design: following the ship, its maker's; otherwise yours.
@@ -414,6 +425,7 @@
   const customFleet = $derived(!!custom && (needsFleet(custom) || (customPick === AUTO && mine.some((l) => l.when === "ops"))));
   const wingShown = $derived(
     !fleetOpen &&
+      !toolsOpen &&
       Object.keys(live.uplinks).length > 0 &&
       (fixedLayout || customFleet || !!editing || (shownMode === "grid" && (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden))),
   );
@@ -603,7 +615,7 @@
     onWhatsNew={() => (whatsNew = true)}
   />
 {:else if toolsOpen}
-  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote} class:frame={toolsFramed}>
+  <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote && !only} class:frame={toolsFramed}>
     {@render bar(true)}
     <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} {prefs} />
   </main>
@@ -695,7 +707,7 @@
   <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={pickSection} />
 {/if}
 
-{#if live.replay && !fleetOpen && !editing && !themeEditing && (demo || !view.remote)}
+{#if live.replay && !fleetOpen && !only && !editing && !themeEditing && (demo || !view.remote)}
   <ReplayBar {live} />
 {/if}
 
