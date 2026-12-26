@@ -27,6 +27,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlencode
 
 import aiohttp
 
@@ -49,6 +50,7 @@ LOW = 20
 RETRY_S = 5 * 60
 MAX_RETRY_S = 6 * 3600
 HOUR = 3600
+_SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
 
 class NotThere(RuntimeError):
@@ -142,6 +144,8 @@ class Mounts:
         self._t: dict[str, int] = {}
         self._index: tuple[int, dict[str, str]] = (0, {})
         """FleetYards' names for ships, by their class in lower case, and since when."""
+        self._named: tuple[float, frozenset[str]] = (0.0, frozenset())
+        """Every name it has for one, and since when. Not kept: it's tiny."""
         self._notify = notify
         self._clock = clock
         self._task: asyncio.Task | None = None
@@ -276,9 +280,20 @@ class Mounts:
                 _write(name if name == INDEX else name.lower(), what, t)
 
     async def _slug(self, http: aiohttp.ClientSession, ship: Ship) -> str:
-        """What FleetYards calls it. Its list is asked for once a week, or once a day for a
-        ship that isn't on it."""
+        """What FleetYards calls it. For most ships that's the class, which its list of names
+        alone settles (1.5 kB); else the ship is asked for by its name (about 9 kB). Only then
+        its whole list (over 2 MB), once a week, or once a day for a ship that isn't on it."""
         names = [n for n in (ship.cls.lower(), ship.also) if n]
+        if not self._fresh(self._named[0], DAY):
+            all_ = await self._get(http, "/models/slugs")
+            if not isinstance(all_, list):
+                raise ValueError("not a list of names")
+            self._named = self._clock(), frozenset(s for s in all_ if isinstance(s, str))
+        for name in names:
+            if (slug := name.replace("_", "-")) in self._named[1]:
+                return slug
+        if (slug := await self._by_name(http, ship, names)) is not None:
+            return slug
 
         def found() -> str | None:
             return next((s for n in names if (s := self._index[1].get(n))), None)
@@ -292,7 +307,7 @@ class Mounts:
                     raise ValueError("not a list of ships")
                 for m in items:
                     cls, slug = m.get("scIdentifier"), m.get("slug")
-                    if isinstance(cls, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", slug or ""):
+                    if isinstance(cls, str) and _SLUG.fullmatch(slug or ""):
                         index.setdefault(cls.lower(), slug)
                 meta = data.get("meta") or {} if isinstance(data, dict) else {}
                 if page >= ((meta.get("pagination") or {}).get("totalPages") or 1):
@@ -305,6 +320,23 @@ class Mounts:
         if (slug := found()) is None:
             raise NotThere
         return slug
+
+    async def _by_name(self, http: aiohttp.ClientSession, ship: Ship, names: list[str]):
+        """The one that is this ship, among those called by any part of its name: FleetYards
+        leaves out the maker, and now and then a word at the end."""
+        words = ship.name.split()[:7]
+        ends = range(1, len(words) + 1)
+        runs = [" ".join(words[a:b]) for b in ends for a in range(b)]
+        asked = [("q[nameIn][]", run) for run in dict.fromkeys(runs)]
+        data = await self._get(http, "/models?" + urlencode([("perPage", "10"), *asked]))
+        items = data.get("items") if isinstance(data, dict) else data
+        if not isinstance(items, list):
+            raise ValueError("not a list of ships")
+        for m in items:
+            cls, slug = m.get("scIdentifier"), m.get("slug")
+            if isinstance(cls, str) and cls.lower() in names and _SLUG.fullmatch(slug or ""):
+                return slug
+        return None
 
     async def _get(self, http: aiohttp.ClientSession, path: str) -> Any:
         async with http.get(self.api + path, allow_redirects=False) as r:

@@ -1057,7 +1057,8 @@ class LocalServer:
                 {"error": "Nobody sells that now, and the game's files don't say how to get it."},
                 status=404,
             )
-        return web.json_response({**item, "fits": self.lists.goes_on(tid, self._your_ships())})
+        fits = self.lists.goes_on(tid, self._your_ships())
+        return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
 
     def _want_mounts(self, cls: str) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for

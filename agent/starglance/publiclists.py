@@ -265,6 +265,13 @@ class PublicLists:
         ship = self.ships.ships.get(cls) if self.ships else None
         return {i for i, p in self._parts().items() if self._goes(p, ship)} if ship else set()
 
+    def stats(self, tid: str) -> dict | None:
+        """What a part does, in figures; None for what isn't one, or has none known."""
+        part = self._parts().get(tid)
+        if part is None or not part.stats:
+            return None
+        return {"kind": part.kind, "size": part.size, **part.stats}
+
     def goes_on(self, tid: str, yours: set[str]) -> dict | None:
         """The ships something goes on, ``yours`` (classes) first; None when it isn't a part
         this can be told of."""
