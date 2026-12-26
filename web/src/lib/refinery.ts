@@ -3,9 +3,11 @@
 // and sends it as its part of the live feed; changes go to POST /api/tools/refinery. Amounts are kept in SCU; the terminal's are cSCU, so what's copied
 // from it is typed in cSCU.
 
+import { t } from "./lang/lang.svelte";
 import { assignSlots, bandOf, scu, type MLine } from "./mining";
 import type { RRun, Sale } from "./sales";
 import { toolCall, type Materials } from "./tools.svelte";
+import { parseWhole } from "./typed";
 
 export interface RLine {
   id: string;
@@ -79,30 +81,30 @@ export const refineryCall = <T = unknown>(body: Record<string, unknown>) => tool
 export const cscu = (x: number) => Math.round(x * 100);
 /** Typed cSCU, in SCU: null for nothing typed, NaN when it isn't a whole number. */
 export function parseCscu(s: string): number | null {
-  const t = s.trim().replace(/[,\s]/g, "");
-  if (!t) return null;
-  return /^\d{1,8}$/.test(t) ? Number(t) / 100 : NaN;
+  const n = parseWhole(s);
+  return n == null ? null : n / 100;
 }
 
 /** The time as the terminal shows it, in minutes: "9h 20m", "1d 4h", "45m", "9:20", "1h 2m
  * 30s" (rounded up). NaN when it isn't one. A bare number says no unit, so it isn't one. */
 export function parseTime(s: string): number {
-  const t = s.trim().toLowerCase();
-  const clock = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(t);
+  const typed = s.trim().toLowerCase();
+  const clock = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(typed);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]) + (Number(clock[3] ?? 0) > 0 ? 1 : 0);
-  const m = /^(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/.exec(t);
-  if (!t || !m) return NaN;
+  const m = /^(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/.exec(typed);
+  if (!typed || !m) return NaN;
   return Math.ceil(Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) + Number(m[4] ?? 0) / 60);
 }
 
-/** "1d 4h", "3h 20m", "12m"; under a minute "<1m"; "Ready" once it is. */
+/** "1d 4h", "3h 20m", "12m"; under a minute "<1m"; "Ready" once it is. In the language on
+ * show, so it's called where it's drawn. */
 export function left(ready: number, now: number): string {
   const ms = ready - now;
-  if (ms <= 0) return "Ready";
+  if (ms <= 0) return t("refinery.left.ready");
   const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m >= 1440) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  if (m < 1) return t("refinery.left.soon");
+  if (m >= 1440) return t("refinery.left.days", { d: String(Math.floor(m / 1440)), h: String(Math.floor((m % 1440) / 60)) });
+  return m >= 60 ? t("refinery.left.hours", { h: String(Math.floor(m / 60)), m: String(m % 60) }) : t("refinery.left.minutes", { m: String(m) });
 }
 
 /** Refinery names are typed or the game's: one place, however it's capitalised. */
@@ -118,7 +120,8 @@ export interface RPlace {
 }
 
 /** A card for each place with a job or material waiting: where you are first, then what's
- * ready, then what's ready soonest. Material in a ship goes under the ship. */
+ * ready, then what's ready soonest. Material in a ship goes under the ship. A place or a ship
+ * with no name is called something in the language on show, so it's called where it's drawn. */
 export function byPlace(r: RefineryState, now: number): { places: RPlace[]; ships: { name: string; stock: RStock[] }[] } {
   const map = new Map<string, RPlace>();
   const at = (name: string) => {
@@ -136,9 +139,9 @@ export function byPlace(r: RefineryState, now: number): { places: RPlace[]; ship
   }
   const ships = new Map<string, { name: string; stock: RStock[] }>();
   for (const s of r.stock) {
-    if (!s.ship) at(s.place ?? "Somewhere").stock.push(s);
+    if (!s.ship) at(s.place ?? t("refinery.place.somewhere")).stock.push(s);
     else {
-      const ship = ships.get(s.ship) ?? { name: s.ship_name ?? "A ship", stock: [] };
+      const ship = ships.get(s.ship) ?? { name: s.ship_name ?? t("refinery.place.a_ship"), stock: [] };
       ship.stock.push(s);
       ships.set(s.ship, ship);
     }

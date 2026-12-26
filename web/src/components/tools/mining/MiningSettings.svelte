@@ -9,9 +9,13 @@
   // the screenshots Capture Cargo left, and the history of sessions. What you look at now and
   // then, kept off the page you mine beside. Each change is saved as it's made.
   import type { Snippet } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { fixed, t } from "../../../lib/lang/lang.svelte";
   import { addUp, miningCall, type MiningState } from "../../../lib/mining";
   import { slides } from "../../../lib/motion";
+  import { snug } from "../../../lib/snug.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
+  import { parseAmount, typedAmount } from "../../../lib/typed";
   import Dialog from "../../fleet/Dialog.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
@@ -38,22 +42,19 @@
     onClose: () => void;
   } = $props();
 
-  const TABS = $derived<[Tab, string][]>([
-    ["rates", "Your rates"],
-    ...(m.sales ? [["sold", "Sold"] as [Tab, string]] : []),
-    ...(m.captures ? [["shots", "Screenshots"] as [Tab, string]] : []),
-    ...(history ? [["history", "History"] as [Tab, string]] : []),
-  ]);
-  const tab = $derived(TABS.some(([id]) => id === last) ? last : "rates");
+  /** The sections there are; each one's name is `quarryform.settings.tab.<id>`. */
+  const TABS = $derived<Tab[]>(["rates", ...(m.sales ? (["sold"] as const) : []), ...(m.captures ? (["shots"] as const) : []), ...(history ? (["history"] as const) : [])]);
+  const tab = $derived(TABS.includes(last) ? last : "rates");
 
-  let error = $state("");
+  /** What went wrong, said where it's drawn: the page's own words, or the agent's as they came. */
+  let error = $state<Said | null>(null);
   async function call(body: Record<string, unknown>): Promise<boolean> {
-    error = "";
+    error = null;
     try {
       await miningCall(body);
       return true;
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       return false;
     }
   }
@@ -73,10 +74,9 @@
   );
   let rateDraft = $state<Record<string, string>>({});
   async function saveRate(what: string) {
-    const raw = (rateDraft[what] ?? "").trim();
-    const rate = raw === "" ? null : Number(raw.replace(/[, ]/g, ""));
+    const rate = parseAmount(rateDraft[what] ?? "");
     if (rate != null && !Number.isFinite(rate)) {
-      error = `${what}: a rate in aUEC per SCU.`;
+      error = () => t("quarryform.settings.rate.bad", { what });
       return;
     }
     if (await call({ action: "rate", what, rate })) {
@@ -98,17 +98,17 @@
   }
 </script>
 
-<Dialog title="Quarry settings" wide onClose={close}>
+<Dialog title={t("quarryform.settings.title", { tool: t("tool.mining.name") })} wide onClose={close}>
   <div class="ms">
-    <div class="set-tabs" use:slides={tab} role="tablist" aria-label="Quarry settings">
-      {#each TABS as [id, label] (id)}
-        <button type="button" role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => ((last = id), (error = ""))}>{label}</button>
+    <div class="set-tabs" use:slides={tab} use:snug role="tablist" aria-label={t("quarryform.settings.title", { tool: t("tool.mining.name") })}>
+      {#each TABS as id (id)}
+        <button type="button" role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => ((last = id), (error = null))}>{t(`quarryform.settings.tab.${id}`)}</button>
       {/each}
     </div>
-    {#if error}<p class="set-alert warn" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert warn" role="alert">{error()}</p>{/if}
     <div class="set-page">
       {#if tab === "rates"}
-        <Group note="aUEC per SCU of raw ore. What's already mined keeps the rate it had.">
+        <Group note={t("quarryform.settings.rates.note")}>
           <div class="rates">
             {#each rateOres as what (what)}
               <label class="rate">
@@ -116,15 +116,15 @@
                 <input
                   class="set-input num"
                   inputmode="numeric"
-                  placeholder="No rate"
+                  placeholder={t("quarryform.settings.rate.none")}
                   readonly={!writes}
-                  value={rateDraft[what] ?? (m.rates[what] != null ? String(m.rates[what]) : "")}
+                  value={rateDraft[what] ?? (m.rates[what] != null ? typedAmount(m.rates[what]) : "")}
                   oninput={(e) => (rateDraft = { ...rateDraft, [what]: e.currentTarget.value })}
                   onchange={() => saveRate(what)}
                 />
               </label>
             {:else}
-              {#if !writes}<span class="none">No rates yet.</span>{/if}
+              {#if !writes}<span class="none">{t("quarryform.settings.rates.empty")}</span>{/if}
             {/each}
             {#if writes}
               <form
@@ -134,9 +134,9 @@
                   addOre();
                 }}
               >
-                <input class="set-input" list="sg-rate-ores" placeholder="Another ore" aria-label="Another ore" bind:value={newRateOre} />
+                <input class="set-input" list="sg-rate-ores" placeholder={t("quarryform.settings.rate.another")} aria-label={t("quarryform.settings.rate.another")} bind:value={newRateOre} />
                 <datalist id="sg-rate-ores">{#each mats.ores as o (o)}<option value={o}></option>{/each}</datalist>
-                <button type="submit" class="set-btn" disabled={!newRateOre.trim()}>Add</button>
+                <button type="submit" class="set-btn" disabled={!newRateOre.trim()}>{t("quarryform.add")}</button>
               </form>
             {/if}
           </div>
@@ -146,19 +146,17 @@
       {:else if tab === "shots" && m.captures}
         <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
              how many are left and a way to delete them, never the player's own. -->
-        <Group note="Only the ones Capture Cargo had the game take; never your own.">
+        <Group note={t("quarryform.settings.shots.note", { capture: t("quarryform.capture.name") })}>
           <Row
-            label={m.captures.count
-              ? `${m.captures.count} screenshot${m.captures.count === 1 ? "" : "s"}, ${(m.captures.bytes / 1_048_576).toFixed(1)} MB`
-              : "None kept"}
-            hint="In the game's screenshots folder{m.captures.count && m.captures.session ? `, ${m.captures.session} of them from this session` : ''}."
+            label={m.captures.count ? t("quarryform.settings.shots.count", { n: m.captures.count, size: fixed(m.captures.bytes / 1_048_576, 1) }) : t("quarryform.settings.shots.none")}
+            hint={m.captures.count && m.captures.session ? t("quarryform.settings.shots.where_session", { n: m.captures.session }) : t("quarryform.settings.shots.where")}
           >
             {#if writes && m.captures.count}
-              <Ask class="set-btn" label="Delete them" question="Delete {m.captures.count} screenshot{m.captures.count === 1 ? '' : 's'}?" yes="Delete them" no="Keep them" danger onyes={() => call({ action: "captures_delete" })} />
+              <Ask class="set-btn" label={t("quarryform.settings.shots.delete")} question={t("quarryform.settings.shots.delete_ask", { n: m.captures.count })} yes={t("quarryform.settings.shots.delete")} no={t("quarryform.settings.shots.keep")} danger onyes={() => call({ action: "captures_delete" })} />
             {/if}
           </Row>
           {#if writes}
-            <Toggle label="Delete each one once it's read" hint="Off: kept until you delete them here." checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
+            <Toggle label={t("quarryform.settings.shots.auto.label")} hint={t("quarryform.settings.shots.auto.hint")} checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
           {/if}
         </Group>
       {:else if tab === "history"}

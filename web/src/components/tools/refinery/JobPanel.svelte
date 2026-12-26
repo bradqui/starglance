@@ -4,10 +4,12 @@
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
   import Ask from "../../settings/Ask.svelte";
   import Chips from "./Chips.svelte";
+  import { t, whole } from "../../../lib/lang/lang.svelte";
   import { oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
-  import { parseAmount, runsLabel } from "../../../lib/sales";
+  import { runsLabel } from "../../../lib/sales";
   import { when } from "../../../lib/tools.svelte";
+  import { parseAmount, typedAmount, typedExample } from "../../../lib/typed";
 
   let {
     job,
@@ -67,12 +69,12 @@
   }
   // Selling it (decision 327.1): all of it unless less is typed, for what was got in all.
   const all = $derived(!stock ? 0 : stock.amount < 0.005 ? stock.amount : Math.round(stock.amount * 100) / 100);
-  const soldAmount = $derived(form.amount ?? String(all));
+  const soldAmount = $derived(form.amount ?? typedAmount(all));
   const soldAt = $derived(form.at ?? here ?? "");
   const amount = $derived(parseAmount(soldAmount));
   const got = $derived(parseAmount(form.got));
   const sellWrong = $derived(
-    amount == null || !(amount >= Math.min(0.005, all)) || amount > all + 0.006 ? `Up to ${scu(all)} SCU.` : got != null && Number.isNaN(got) ? "What you got is a number, 26000." : "",
+    amount == null || !(amount >= Math.min(0.005, all)) || amount > all + 0.006 ? t("refinery.stock.sell.bad.amount", { amount: scu(all) }) : got != null && Number.isNaN(got) ? t("refinery.stock.sell.bad.price") : "",
   );
   const collect = () =>
     call({ action: "collect", id: job?.id, got: Object.fromEntries(rows.map((x) => [x.l.id, x.got])), to: form.to === "station" ? null : form.to });
@@ -80,70 +82,86 @@
 
 {#if job}
   <p class="meta small">
-    {[job.process, `from ${job.ship}`, job.cost == null ? "" : `${job.cost.toLocaleString()} aUEC`, runsLabel(job.runs)].filter(Boolean).join(" · ")}
+    {[job.process, t("refinery.job.from", { ship: job.ship }), job.cost == null ? "" : t("quarryform.amount.auec", { amount: whole(job.cost) }), runsLabel(job.runs)].filter(Boolean).join(" · ")}
   </p>
-  <p class="big num" class:ready>{left(job.ready_at, now)}{#if !ready}<small>ready {when(job.ready_at, now)}</small>{/if}</p>
-  <div class="lines" role="group" aria-label="What came back, in cSCU">
-    <div class="ln head"><span>Material</span><span>In</span><span>Expected</span><span>{writes ? "Back, cSCU" : ""}</span></div>
+  <p class="big num" class:ready>{left(job.ready_at, now)}{#if !ready}<small>{t("refinery.job.ready_at", { when: when(job.ready_at, now) })}</small>{/if}</p>
+  <div class="lines" role="group" aria-label={t("refinery.job.back.label")}>
+    <div class="ln head"><span>{t("refinery.head.material")}</span><span>{t("refinery.job.head.in")}</span><span>{t("refinery.job.head.expected")}</span><span>{writes ? t("refinery.job.head.back") : ""}</span></div>
     {#each rows as x (x.l.id)}
       <div class="ln">
         <span class="nm"><i class="sw" style:background={oreColour({ what: x.l.what, kind: "ore" }, slots)}></i>{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
         <span class="num r">{cscu(x.l.amount)}</span>
         <span class="num r">{x.l.expected == null ? "–" : cscu(x.l.expected)}</span>
         {#if writes}
-          <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: cSCU back" value={shown(x.l.id, x.l.expected)} placeholder="–" oninput={(e) => (form.back = { ...form.back, [x.l.id]: e.currentTarget.value })} />
+          <input class="set-input num" inputmode="numeric" aria-label={t("refinery.job.back.line", { name: lineName(x.l) })} value={shown(x.l.id, x.l.expected)} placeholder="–" oninput={(e) => (form.back = { ...form.back, [x.l.id]: e.currentTarget.value })} />
         {:else}<span></span>{/if}
       </div>
     {/each}
   </div>
   {#if writes}
-    <Chips label="Collect into" value={form.to} onpick={(id) => (form.to = id)} options={[{ id: "station", name: `${job.place}'s inventory` }, ...ships.map((s) => ({ id: s.id, name: `${s.name}'s hold` }))]} />
+    <Chips
+      label={t("refinery.job.into.label")}
+      value={form.to}
+      onpick={(id) => (form.to = id)}
+      options={[{ id: "station", name: t("refinery.job.into.station", { place: job.place }) }, ...ships.map((s) => ({ id: s.id, name: t("refinery.hold_of", { ship: s.name }) }))]}
+    />
     <div class="foot">
       <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
-        {error || (wrong ? `${lineName(wrong.l)}: at most ${cscu(wrong.l.amount)} cSCU, a whole number.` : missing.length ? `Still needs what came back of ${missing.map((x) => lineName(x.l)).join(", ")}.` : "")}
+        {error ||
+          (wrong
+            ? t("refinery.job.back.bad", { name: lineName(wrong.l), max: String(cscu(wrong.l.amount)) })
+            : missing.length
+              ? t("refinery.job.back.missing", { names: missing.map((x) => lineName(x.l)).join(", ") })
+              : "")}
       </span>
       <span class="btns">
-        <Ask class="set-btn" label="Entered wrong…" question="Take this job off? Its ore goes back in {job.ship}." yes="Put it back" no="Keep it" onyes={() => call({ action: "cancel", id: job.id })} />
+        <Ask class="set-btn" label={t("refinery.job.cancel.open")} question={t("refinery.job.cancel.ask", { ship: job.ship })} yes={t("refinery.job.cancel.yes")} no={t("refinery.keep")} onyes={() => call({ action: "cancel", id: job.id })} />
         {#if ready}
-          <button type="button" class="set-btn primary" disabled={busy || !!wrong || missing.length > 0} onclick={collect}>Collected</button>
+          <button type="button" class="set-btn primary" disabled={busy || !!wrong || missing.length > 0} onclick={collect}>{t("refinery.job.collected")}</button>
         {:else}
-          <Ask class="set-btn" label="Stopped early…" disabled={busy || !!wrong || missing.length > 0} question="Only what came back is kept, and the job ends." yes="Stopped and collected" no="Keep it running" onyes={collect} />
+          <Ask class="set-btn" label={t("refinery.job.early.open")} disabled={busy || !!wrong || missing.length > 0} question={t("refinery.job.early.ask")} yes={t("refinery.job.early.yes")} no={t("refinery.job.early.no")} onyes={collect} />
         {/if}
       </span>
     </div>
   {/if}
 {:else if stock}
-  <p class="big num">{scu(stock.amount)} <small>SCU refined</small></p>
+  <p class="big num">{scu(stock.amount)} <small>{t("refinery.stock.refined")}</small></p>
   <p class="meta small">
-    {[stock.ship ? `in ${stock.ship_name}'s hold` : `at ${stock.place}`, `collected ${when(stock.since, now)}`, runsLabel(stock.runs)].filter(Boolean).join(" · ")}
+    {[
+      stock.ship ? t("refinery.stock.in_hold", { ship: stock.ship_name ?? t("refinery.place.a_ship") }) : stock.place ? t("refinery.stock.at", { place: stock.place }) : "",
+      t("refinery.stock.collected", { when: when(stock.since, now) }),
+      runsLabel(stock.runs),
+    ]
+      .filter(Boolean)
+      .join(" · ")}
   </p>
   {#if writes}
-    <div class="fields" role="group" aria-label="Sell it">
-      <label class="set-field">Sold, SCU<input class="set-input num" inputmode="decimal" value={soldAmount} oninput={(e) => (form.amount = e.currentTarget.value)} autocomplete="off" /></label>
-      <label class="set-field">Got, aUEC in all<input class="set-input num" inputmode="numeric" bind:value={form.got} placeholder="26,000" autocomplete="off" /></label>
-      <label class="set-field">Where<input class="set-input" value={soldAt} oninput={(e) => (form.at = e.currentTarget.value)} placeholder="Not entered" maxlength="80" /></label>
+    <div class="fields" role="group" aria-label={t("refinery.stock.sell.label")}>
+      <label class="set-field">{t("refinery.stock.sell.amount")}<input class="set-input num" inputmode="decimal" value={soldAmount} oninput={(e) => (form.amount = e.currentTarget.value)} autocomplete="off" /></label>
+      <label class="set-field">{t("refinery.stock.sell.got")}<input class="set-input num" inputmode="numeric" bind:value={form.got} placeholder={typedExample(26000)} autocomplete="off" /></label>
+      <label class="set-field">{t("sell.where")}<input class="set-input" value={soldAt} oninput={(e) => (form.at = e.currentTarget.value)} placeholder={t("sell.not_entered")} maxlength="80" /></label>
     </div>
     <div class="foot">
-      <span class="said small" class:warn={!!(error || sellWrong)} aria-live="polite">{error || sellWrong || (got != null && amount ? `${Math.round(got / amount).toLocaleString()} aUEC an SCU` : "")}</span>
+      <span class="said small" class:warn={!!(error || sellWrong)} aria-live="polite">{error || sellWrong || (got != null && amount ? t("refinery.stock.sell.rate", { price: whole(Math.round(got / amount)) }) : "")}</span>
       <span class="btns">
-        <button type="button" class="set-btn primary" disabled={busy || !!sellWrong || got == null} onclick={() => call({ action: "sell", id: stock.id, amount, price: got, place: soldAt })}>Sold</button>
+        <button type="button" class="set-btn primary" disabled={busy || !!sellWrong || got == null} onclick={() => call({ action: "sell", id: stock.id, amount, price: got, place: soldAt })}>{t("sell.why.sold")}</button>
       </span>
     </div>
-    <div class="fields apart" role="group" aria-label="Move it">
+    <div class="fields apart" role="group" aria-label={t("refinery.stock.move.label")}>
       <label class="set-field">
-        Move to
+        {t("refinery.stock.move.to")}
         <select class="set-select" bind:value={form.to}>
-          <option value="station">A station's inventory</option>
-          {#each ships.filter((s) => s.id !== stock.ship) as s (s.id)}<option value={s.id}>{s.name}'s hold</option>{/each}
+          <option value="station">{t("refinery.stock.move.station")}</option>
+          {#each ships.filter((s) => s.id !== stock.ship) as s (s.id)}<option value={s.id}>{t("refinery.hold_of", { ship: s.name })}</option>{/each}
         </select>
       </label>
-      {#if form.to === "station"}<label class="set-field">Which station<input class="set-input" bind:value={form.place} placeholder="Area18" maxlength="80" /></label>{/if}
+      {#if form.to === "station"}<label class="set-field">{t("refinery.stock.move.which")}<input class="set-input" bind:value={form.place} placeholder={t("refinery.stock.move.example")} maxlength="80" /></label>{/if}
     </div>
     <div class="foot">
       <span class="btns">
-        <Ask class="set-btn danger" label="Used" question="Take {scu(stock.amount)} SCU of {lineName(stock)} off your list, as used?" yes="It's used" no="Keep it" danger onyes={() => call({ action: "remove", id: stock.id, why: "used" })} />
-        <Ask class="set-btn danger" label="Lost" question="Take {scu(stock.amount)} SCU of {lineName(stock)} off your list, as lost?" yes="It's lost" no="Keep it" danger onyes={() => call({ action: "remove", id: stock.id, why: "lost" })} />
-        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>Move</button>
+        <Ask class="set-btn danger" label={t("refinery.stock.used.open")} question={t("refinery.stock.used.ask", { amount: scu(stock.amount), name: lineName(stock) })} yes={t("refinery.stock.used.yes")} no={t("refinery.keep")} danger onyes={() => call({ action: "remove", id: stock.id, why: "used" })} />
+        <Ask class="set-btn danger" label={t("refinery.stock.lost.open")} question={t("refinery.stock.lost.ask", { amount: scu(stock.amount), name: lineName(stock) })} yes={t("refinery.stock.lost.yes")} no={t("refinery.keep")} danger onyes={() => call({ action: "remove", id: stock.id, why: "lost" })} />
+        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>{t("refinery.stock.move.yes")}</button>
       </span>
     </div>
   {/if}
