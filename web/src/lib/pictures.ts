@@ -6,7 +6,7 @@
 // Never a guess: a ship part is found by the game's own id, a ship by its whole name and its
 // maker, and anything else by its exact name, when one thing has it.
 
-import { askFleetYards, failed, FY, nameWords, paused } from "./holo/models";
+import { askFleetYards, failed, fileAt, FILES, FY, nameWords, paused } from "./holo/models";
 
 export interface Pictured {
   /** The game's own id for it, or its source's number with the source's name in front
@@ -16,9 +16,6 @@ export interface Pictured {
   section: string;
   maker: string;
 }
-
-/** Where a picture may come from: the page's own rules allow no other (pagepolicy.py). */
-export const PICTURES_AT = "https://api.fleetyards.net/files/";
 
 interface Maker {
   name?: string | null;
@@ -120,10 +117,15 @@ async function ask(list: List | "models", names: string[]): Promise<Row[]> {
   return Array.isArray(rows) ? rows : [];
 }
 
+/** One of FleetYards' files, at the address the page may load it from; null for anything else. */
+export function fileOf(url: unknown): string | null {
+  const at = typeof url === "string" ? fileAt(url) : "";
+  return at.startsWith(FILES) ? at : null;
+}
+
 /** Its small picture's address (500 px at most), if that's where pictures come from. */
 export function pictureIn(row: Row | null): string | null {
-  const url = (row?.media?.storeImage ?? row?.storeImage)?.smallUrl;
-  return typeof url === "string" && url.startsWith(PICTURES_AT) ? url : null;
+  return fileOf((row?.media?.storeImage ?? row?.storeImage)?.smallUrl);
 }
 
 async function find(item: Pictured): Promise<string | null> {
