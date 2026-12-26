@@ -19,6 +19,8 @@ spaceport ``product/tools.md``, "Needs").
 - **A material fills up** (decisions 365.1, 365.2) with any part of what you have, or with what
   you enter: bought, looted or mined, as much as it was. What's entered goes in the ledger,
   unless the player says it's for this list alone (``loose``, on the material's own line).
+- **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the
+  page: here are only which materials no shop has (``unsold``), and one place for several lists.
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart):
   only the rows it touched go back, and only while they're as it left them.
 """
@@ -92,7 +94,7 @@ class Shopping(Changing):
 
     id = "shopping"
     label = "Requisitions"
-    asks = frozenset({"plan", "offers"})
+    asks = frozenset({"plan", "offers", "unsold"})
 
     tables = ("needs_lists", "needs")
     about = "list"
@@ -123,7 +125,10 @@ class Shopping(Changing):
         return row
 
     def _need(self, ask: Ask) -> sqlite3.Row:
-        row = self.db.execute("SELECT * FROM needs WHERE id = ?", (ask.text("need"),)).fetchone()
+        return self._need_of(ask.text("need"))
+
+    def _need_of(self, nid: str) -> sqlite3.Row:
+        row = self.db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
         if row is None:
             raise ValueError("That line is gone.")
         return row
@@ -205,6 +210,14 @@ class Shopping(Changing):
             return Said(f"{row['name']} is now {name}.", "list", lid, data, lid)
 
         return self._change("list_renamed", work)
+
+    def _lists(self) -> list[sqlite3.Row]:
+        """The open ones first, then the last finished."""
+        return self.db.execute(
+            "SELECT * FROM needs_lists WHERE tool = ? ORDER BY state = 'done', "
+            "CASE WHEN state = 'done' THEN -closed ELSE created END, rowid",
+            (self.id,),
+        ).fetchall()
 
     def do_list_done(self, ask: Ask) -> dict:
         """Finished, or picked up again. The player's to say, never worked out."""
@@ -440,6 +453,57 @@ class Shopping(Changing):
             )
 
         return self._change("material", work)
+
+    def _several(self, ids: object) -> list[sqlite3.Row]:
+        """One material, as several open lists need it."""
+        if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_LISTS:
+            raise ValueError("Bad request.")
+        if not all(isinstance(i, str) for i in ids) or len(set(ids)) < len(ids):
+            raise ValueError("Bad request.")
+        needs = [self._need_of(i) for i in ids]
+        if not all(map(self._material, needs)) or len({self._key(n) for n in needs}) > 1:
+            raise ValueError("Bad request.")
+        if any(self._list(n["list_id"])["state"] != "open" for n in needs):
+            raise ValueError("One of those lists is finished.")
+        return needs
+
+    def do_mine_at(self, ask: Ask) -> dict:
+        """Where to mine a material, for several lists at once."""
+        needs, place = self._several(ask.body.get("needs")), self._text(ask, "place", 80)
+        how = {"t": MINE, **({"place": place} if place else {})}
+
+        def work(db, touched, t):
+            for n in needs:
+                nid = touched("needs", n["id"])
+                db.execute("UPDATE needs SET how = ? WHERE id = ?", (json.dumps(how), nid))
+            said = f"{needs[0]['what']}: mine it{f' at {place}' if place else ''}."
+            data = {"how": how, "needs": [n["id"] for n in needs]}
+            return Said(said, "need", needs[0]["id"], data, None)
+
+        return self._change("mine_at", work)
+
+    def do_unsold(self, ask: Ask) -> dict:
+        """The open lists' materials with no way picked that the plan has no shop for: to mine
+        or find, like those picked to be. Asking changes nothing."""
+        catalog, out = self._catalog(ask), []
+        for r in self._lists():
+            if r["state"] != "open":
+                continue
+            rows = self._rows(r["id"])
+            uses = self._uses([n for n in rows if not self._material(n)])
+            for n in rows:
+                use = uses.get(self._key(n)) if self._material(n) and not n["how"] else None
+                if use is not None and not self._sold(n, use["min"], catalog):
+                    out.append(n["id"])
+        return {"needs": out}
+
+    def _sold(self, need: sqlite3.Row, asked: int, catalog: Catalog | None) -> Thing | None:
+        """The material as shops sell it, when they're an answer: a shop doesn't say what
+        quality it sells, so it's none to a quality."""
+        if catalog is None or need["unit"] != "SCU" or self._least(need, asked):
+            return None
+        good = catalog.materials.get(need["what"].casefold())
+        return good if good is not None and any(o.way == "buy" for o in good.offers) else None
 
     def do_quality(self, ask: Ask) -> dict:
         """The quality to aim for in a material, on this list. None: any."""
@@ -927,12 +991,7 @@ class Shopping(Changing):
         spare = self.ledger.spare(*{*THINGS, *kinds}) if needs else []
         ore = self.ledger.entries(ORE) if MATERIAL in kinds else []
         lists = []
-        for r in self.db.execute(
-            "SELECT * FROM needs_lists WHERE tool = ? "
-            "ORDER BY state = 'done', "
-            "CASE WHEN state = 'done' THEN -closed ELSE created END, rowid",
-            (self.id,),
-        ):
+        for r in self._lists():
             rows = needs[r["id"]]
             lines = [self._line(n, spare) for n in rows if not self._material(n)]
             materials = self._materials(rows, spare, ore)
@@ -981,11 +1040,10 @@ class Shopping(Changing):
                 wants.append((n["id"], thing, how, int(left)))
         uses = self._uses(lines)
         for n in self._rows(lid) if catalog is not None else ():
-            good = catalog.materials.get(n["what"].casefold())
-            use = uses.get(self._key(n)) if self._material(n) and n["unit"] == "SCU" else None
+            use = uses.get(self._key(n)) if self._material(n) else None
+            good = self._sold(n, use["min"], catalog) if use else None
             how = json.loads(n["how"]) if n["how"] else None
-            # A shop doesn't say what quality it sells, so it's no answer to a quality.
-            if not good or not use or self._least(n, use["min"]) or (how and how["t"] == MINE):
+            if not good or (how and how["t"] == MINE):
                 continue
             if (left := self._left(n)) > EPS:
                 wants.append((n["id"], good, how, left))

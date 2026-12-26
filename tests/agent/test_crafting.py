@@ -461,3 +461,36 @@ def test_what_stays_out_of_the_ledger_can_be_undone(shop):
         assert everything(shop) != before, action
         shop.do("undo", rev=rev)
         assert everything(shop) == before, action
+
+
+# ---------------------------------------------------------------- what several lists need mined
+
+
+def two(shop: Shop) -> tuple[str, str]:
+    """Two lists that need Titanium: 0.5, and 1."""
+    a = gun(shop)
+    b = shop.do("list_add", name="Second")["list"]
+    gun(shop, 2, b)
+    return a, b
+
+
+def test_one_place_to_mine_for_several_lists(shop):
+    a, b = two(shop)
+    out = shop.do(
+        "mine_at", needs=[material(shop, "Titanium", x)["id"] for x in (a, b)], place="Lyria"
+    )
+    at = {"t": "mine", "place": "Lyria"}
+    assert [material(shop, "Titanium", x)["how"] for x in (a, b)] == [at, at]
+    shop.do("undo", rev=out["undo"])
+    assert material(shop, "Titanium", b)["how"] is None
+
+
+def test_what_no_shop_sells_is_to_mine_too(shop):
+    a, b = two(shop)
+    glow = [material(shop, "Glowstone", x)["id"] for x in (a, b)]
+    assert shop.do("unsold")["needs"] == glow, "Titanium is sold"
+    metal = material(shop, "Titanium", b)["id"]
+    shop.do("quality", need=metal, quality=500)
+    assert set(shop.do("unsold")["needs"]) == {*glow, metal}, "no shop says its quality"
+    shop.do("list_done", list=a, done=True)
+    assert set(shop.do("unsold")["needs"]) == {glow[1], metal}

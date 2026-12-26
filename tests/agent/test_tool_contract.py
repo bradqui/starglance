@@ -145,6 +145,8 @@ def shopping_samples(tools):
     yield {"action": "way", "need": need, "way": "craft"}
     metal = lambda: s.state()["lists"][0]["materials"][0]  # noqa: E731
     yield {"action": "offers", "need": metal()["id"]}
+    yield {"action": "unsold"}
+    yield {"action": "mine_at", "needs": [metal()["id"]], "place": "Lyria"}
     yield {"action": "material", "need": metal()["id"], "way": "mine", "place": "Lyria"}
     yield {"action": "got", "need": metal()["id"], "amount": 0.01, "ledger": False}
     yield {"action": "drop", "need": metal()["id"], "loose": metal()["loose"][0]["id"]}
@@ -186,7 +188,7 @@ SAMPLES = {
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
-    "shopping": {"plan", "offers"},
+    "shopping": {"plan", "offers", "unsold"},
     "cargo": {"look"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""

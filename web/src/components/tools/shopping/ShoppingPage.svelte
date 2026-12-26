@@ -61,8 +61,10 @@
   const lines = $derived(withPlan(summary, known));
   const materials = $derived(materialsOf(summary, known));
 
-  let tab = $state<"what" | "how">("what");
-  let line = $state<string | null>(null);
+  // Another tool may have asked for one of its lines.
+  let tab = $state<"what" | "how">(shopping.at ? "how" : "what");
+  let line = $state<string | null>(shopping.at);
+  shopping.at = null;
   const chosen = $derived(lines.find((l) => l.id === line) ?? null);
   const material = $derived(materials.find((m) => m.id === line) ?? null);
   function pickList(id: string) {
@@ -339,7 +341,7 @@
               {/each}
               {#if mines.length}
                 <section class="step mine">
-                  <h3>Mine or find<span class="note">{priced ? "No shop to buy these from, or you picked mining" : "Materials for crafting"}</span></h3>
+                  <h3>Mine or find<span class="note">{priced ? "No shop to buy these from, or you picked mining" : "Materials for crafting"}</span><button type="button" class="set-btn small all" title="All your lists' mining together, at the bottom of Quarry" onclick={() => pickTool("mining")}>Open Quarry</button></h3>
                   {#each mines as [at, ms] (at)}
                     {#if at || mines.length > 1}<p class="shopname">{at || "Place not said"}</p>{/if}
                     {#each ms as m (m.id)}
@@ -462,6 +464,9 @@
   }
   .step h3 .note {
     font-weight: 400;
+  }
+  .all {
+    margin-left: auto;
   }
   .nr {
     color: var(--text-3);
