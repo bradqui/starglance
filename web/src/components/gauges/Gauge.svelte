@@ -231,7 +231,7 @@
   {:else if T.word && word}<text x="120" y={T.word} class={look.mode ? "mode display" : "sub"} class:small={shape !== "dial" || g.number !== "middle"} class:inst style:fill={look.mode ? c : null}>{look.mode && d === "holo" ? `[ ${word} ]` : word}</text>{/if}
 {/snippet}
 
-<div class="gauge {shape}" class:compact class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
+<div class="gauge {shape}" class:compact class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label={t("gauge.dial.label", { label, display: look.display, unit: look.unit })}>
   <!-- The face, and every word but a number the pointer passes under. -->
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <defs>

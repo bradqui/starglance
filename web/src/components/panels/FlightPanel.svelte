@@ -2,7 +2,7 @@
   import { driveFrom } from "../../lib/quantum";
   import type { ShipCtx } from "../../lib/context";
   import { climbDial, gDial, speedDial } from "../../lib/dials";
-  import { distance, num } from "../../lib/format";
+  import { destinationName, distance, num } from "../../lib/format";
   import { fixed, t, whole } from "../../lib/lang/lang.svelte";
   import AltTape from "../gauges/AltTape.svelte";
   import Dial from "../gauges/Dial.svelte";
@@ -41,7 +41,7 @@
         : t(`flight.route.${route.state}`),
   );
   // 5.0 names a route only by the leg being flown: an unnamed one says so.
-  const routeName = $derived(route?.destination ?? (route?.state === "en_route" ? t("flight.route.unnamed") : t("flight.route.not_named")));
+  const routeName = $derived(route?.destination != null ? destinationName(route.destination) : (route?.state === "en_route" ? t("flight.route.unnamed") : t("flight.route.not_named")));
   // The quantum drive (lib/quantum.ts), which the fleet's cards show the same way.
   const drive = $derived(driveFrom(f));
 </script>

@@ -123,6 +123,17 @@ INVITE_DAYS = {1, 7, 30}
 INVITE_USES = {1, 5, 25}
 ACTION_RATE = 10
 """Actions a member may send through the hub, a second (the PC has its own limit too)."""
+ACTION_MESSAGES = {
+    "offline": "That PC isn't connected to the hub, or its game isn't running.",
+    "too_fast": "That's too fast. You can use 10 a second at most.",
+    "timeout": "Your PC didn't answer. Is Starglance up to date there?",
+}
+"""What the hub itself says about an action, by status: one it couldn't pass on, one over
+its own limit, one the PC didn't answer. Every other answer is the PC's own, passed on. A
+page in another language says these by status (``act.hub.<status>`` in its language files,
+held to this word for word by ``tests/test_status_words.py``; spec decision 374.4), so
+change a sentence here and there together, and never the 409 and the 429 they're answered
+with: that's how a page tells the hub's "too fast" from the PC's."""
 MAX_RANKS = 20
 """Ranks an org can have (decision 41)."""
 MAX_WING_DESCRIPTION = 200
@@ -2052,7 +2063,7 @@ class Hub:
                     "ok": False,
                     "status": "offline",
                     "action": action,
-                    "message": "That PC isn't connected to the hub, or its game isn't running.",
+                    "message": ACTION_MESSAGES["offline"],
                 },
                 status=409,
             )
@@ -2063,7 +2074,7 @@ class Hub:
                     "ok": False,
                     "status": "too_fast",
                     "action": action,
-                    "message": "That's too fast. You can use 10 a second at most.",
+                    "message": ACTION_MESSAGES["too_fast"],
                 },
                 status=429,
             )
@@ -2073,7 +2084,7 @@ class Hub:
             {"member": me.id, "name": me.name, "action": action[:128], "phase": phase},
         )
         if result.get("status") == "timeout":
-            result["message"] = "Your PC didn't answer. Is Starglance up to date there?"
+            result["message"] = ACTION_MESSAGES["timeout"]
         return web.json_response(result)
 
     # -- FleetYards (decision 38)
