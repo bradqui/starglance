@@ -1,4 +1,4 @@
-"""What a part does, in figures (decision 0.1), from a database made up here in the shapes the
+"""What a part does, in figures (decision 372.1), from a database made up here in the shapes the
 game's has. Every part and number is made up."""
 
 import math

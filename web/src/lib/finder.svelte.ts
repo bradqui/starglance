@@ -79,7 +79,7 @@ export interface FinderItem {
   craft: Recipe | null;
   /** The ships it goes on; null when it isn't known (decision 368.2). */
   fits: Fits | null;
-  /** What it does, in figures, when it's a ship's part (decision 0.1). */
+  /** What it does, in figures, when it's a ship's part (decision 372.1). */
   stats: PartStats | null;
 }
 

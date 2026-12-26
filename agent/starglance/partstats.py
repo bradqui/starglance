@@ -1,4 +1,4 @@
-"""What a ship's part does, in figures (spec decision 0.1): read from the player's own game
+"""What a ship's part does, in figures (spec decision 372.1): read from the player's own game
 files with the parts themselves (``shipfacts.py``), so they're always the installed version's.
 
 - **By the file's own names,** and only what it says. A figure that isn't there is left out,

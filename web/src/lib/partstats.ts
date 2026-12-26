@@ -1,4 +1,4 @@
-// What a ship's part does, in figures (spec decision 0.1). The agent reads them from the game's
+// What a ship's part does, in figures (spec decision 372.1). The agent reads them from the game's
 // own files (partstats.py); what each is called, and how it's written, is here.
 
 export type PartStats = { kind: string; size: number } & Record<string, number | string>;

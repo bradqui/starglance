@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a ship's part does, in figures (decision 0.1): what it's for first, then what it is on
+  // What a ship's part does, in figures (decision 372.1): what it's for first, then what it is on
   // the ship, which is opened when asked for.
   import { statRows, type PartStats } from "../../lib/partstats";
 
