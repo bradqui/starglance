@@ -1,34 +1,21 @@
 <script lang="ts">
-  // A material as all the open lists that mine it need it (decisions 366.1 and 366.2): what for,
-  // where to mine it, and one haul, just got or already yours, split between them.
+  // A material as all the open lists that mine it need it (decision 366.2): where to mine it, and
+  // one haul, just got or already yours, split between them. It opens under its row in Wanted.
   import { untrack } from "svelte";
   import { age } from "../../../lib/finder.svelte";
-  import { changeShopping, heldAt, much, parseQuality, parseScu, shopping, split, type Dig, type Held } from "../../../lib/shopping.svelte";
+  import { changeShopping, heldAt, much, parseQuality, parseScu, shopping, split, workOn, type Dig, type Held } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
 
-  let {
-    dig,
-    now,
-    here,
-    writes,
-    back,
-    enter = $bindable(false),
-    onpick,
-    onclose,
-  }: {
-    dig: Dig;
-    now: number;
-    here: string | null;
-    writes: boolean;
-    back: boolean;
-    /** Opened to say what was got: straight to that. */
-    enter?: boolean;
-    /** The material on one of its lists. */
-    onpick: (list: string, need: string) => void;
-    onclose: () => void;
-  } = $props();
+  let { dig, now, writes }: { dig: Dig; now: number; writes: boolean } = $props();
+
+  /** The material on one of its lists, in Requisitions. */
+  function openAt(list: string, need: string) {
+    workOn(list);
+    shopping.at = need;
+    pickTool("shopping");
+  }
 
   const key = $derived(dig.key);
   const weighed = $derived(dig.unit === "SCU");
@@ -62,7 +49,6 @@
   let ledger = $state(true);
   /** How much for a list, once it's typed; the rest is worked out. */
   let typed = $state<Record<string, string>>({});
-  let amountField = $state<HTMLInputElement>();
   const clear = () => {
     n = quality = "";
     typed = {};
@@ -74,15 +60,9 @@
       clear();
       by = "mined";
       ledger = true;
-      place = here ?? "";
+      place = "";
     });
   });
-  $effect(() => {
-    if (!enter || !amountField) return;
-    amountField.focus();
-    enter = false;
-  });
-
   const read = (s: string) => (weighed ? parseScu(s) : /^[1-9]\d{0,3}$/.test(s.trim()) ? Number(s) : NaN);
   const amount = $derived(held ? held.n : read(n));
   const grade = $derived(weighed ? parseQuality(quality) : null);
@@ -113,37 +93,14 @@
   }
 </script>
 
-<div class="top">
-  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to what to mine" : "Close"}</button>
-</div>
-<p class="sub">For all your lists</p>
-<h2 class="display">{dig.what}</h2>
-<p class="big num">{much(dig.left, dig.unit)} to go</p>
-
 <section>
-  <h3>For</h3>
-  {#each dig.parts as p (p.m.id)}
-    <button type="button" class="pickway" title="Open it on {p.name}" onclick={() => onpick(p.list, p.m.id)}>
-      <span class="at"><b>{p.name}</b><span class="sub">{[p.m.for.map((f) => f.what).join(", "), p.m.quality ? `quality ${p.m.quality}+` : "", places.length > 1 ? p.m.how?.place || "place not said" : ""].filter(Boolean).join(" · ")}</span></span>
-      <span class="num">{much(p.m.left, dig.unit)}</span>
-    </button>
-  {/each}
-  <label class="set-field spot"
-    ><span>Where to mine it{dig.parts.length > 1 ? ", for all of them" : ""}</span><input class="set-input" maxlength="80" placeholder={places.length > 1 ? "Several places" : "Optional"} disabled={!writes || shopping.busy} bind:value={spot} onchange={setSpot} /></label
+  <label class="set-field"
+    ><span>Where to mine it{dig.parts.length > 1 ? ", for all these lists" : ""}</span><input class="set-input" maxlength="80" placeholder={places.length > 1 ? "Several places" : "Optional"} disabled={!writes || shopping.busy} bind:value={spot} onchange={setSpot} /></label
   >
-  <button type="button" class="set-btn small" onclick={() => pickTool("mining")}>Open Quarry</button>
+  <span class="open">
+    {#each dig.parts as p (p.m.id)}<button type="button" class="set-btn small" onclick={() => openAt(p.list, p.m.id)}>Open {p.name}</button>{/each}
+  </span>
 </section>
-
-{#if dig.coming.length}
-  <section>
-    <h3>On its way</h3>
-    {#each dig.coming as c (c.id)}
-      <p class="ore">{much(c.n, "SCU")} of ore{c.quality != null ? `, quality ${c.quality}` : ""} <span class="sub">{c.refining ? "being refined" : `not refined yet, ${heldAt(c)}`}</span></p>
-    {/each}
-    <p class="sub">It counts once it's refined, and that gives less than the ore.</p>
-    <button type="button" class="set-btn small" onclick={() => pickTool("refinery")}>Open the Refinery</button>
-  </section>
-{/if}
 
 {#if writes && have.length}
   <section>
@@ -165,11 +122,11 @@
       <h3>Enter what I got</h3>
       <Seg label="How I got it" options={BY} value={by} disabled={shopping.busy} fill onchange={(to) => (by = to)} />
       <div class="form">
-        <label class="set-field"><span>{weighed ? "SCU in all" : "How many in all"}</span><input bind:this={amountField} class="set-input num" inputmode="decimal" maxlength="9" placeholder="{much(dig.left, 'count')} to go" bind:value={n} /></label>
+        <label class="set-field"><span>{weighed ? "SCU in all" : "How many in all"}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder="{much(dig.left, 'count')} to go" bind:value={n} /></label>
         {#if weighed}<label class="set-field"><span>Quality</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder="Optional" bind:value={quality} /></label>{/if}
         <label class="set-field"><span>Where it is</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
       </div>
-      {#if weighed}<p class="sub">Enter it as refined material, not ore.</p>{/if}
+      {#if weighed}<p class="sub">Enter refined material here. Ore goes in Update contents.</p>{/if}
     {/if}
     {#if held || n.trim()}
       <div class="split">
@@ -192,7 +149,7 @@
             />
           </label>
         {/each}
-        {#if dig.parts.length > 1}<p class="sub">Your first list fills up first. Move a list up or down in its … menu.</p>{/if}
+        {#if dig.parts.length > 1}<p class="sub">Your first list fills up first. Move a list up or down in its … menu in Requisitions.</p>{/if}
       </div>
     {/if}
     {#if !held}
@@ -207,42 +164,26 @@
 {/if}
 
 <style>
-  .top {
-    margin-bottom: 10px;
-  }
-  h2 {
-    margin: 2px 0;
-    font-size: 1.2rem;
-    overflow-wrap: anywhere;
-  }
   h3 {
     margin: 0 0 6px;
     font-size: 0.92rem;
   }
   section {
-    padding: 12px 0;
+    padding: 10px 0;
+  }
+  section + section {
     border-top: 1px solid var(--line);
+  }
+  .open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
   }
   .sub {
     margin: 6px 0 4px;
     color: var(--text-3);
     font-size: 0.78rem;
-  }
-  .top + .sub {
-    margin: 0;
-  }
-  .big {
-    margin: 4px 0 10px;
-    font-family: var(--font-display);
-    font-weight: var(--display-weight);
-    font-size: 1.4rem;
-  }
-  .spot {
-    margin: 10px 0 8px;
-  }
-  .ore {
-    margin: 4px 0;
-    font-size: 0.85rem;
   }
   .held,
   .share {

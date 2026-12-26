@@ -163,12 +163,15 @@ export const shopping = $state<{
   /** The list you're working on. */
   list: string | null;
   plan: Plan;
+  /** A line or a material to open there, from another tool's page. */
+  at: string | null;
   said: ChangeSaid | null;
   busy: boolean;
 }>({
   part: null,
   list: saved(LIST_KEY),
   plan: saved(PLAN_KEY) === "fewest" ? "fewest" : "cheap",
+  at: null,
   said: null,
   busy: false,
 });

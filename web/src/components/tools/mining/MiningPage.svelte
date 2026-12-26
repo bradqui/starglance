@@ -1,7 +1,7 @@
 <script lang="ts">
   // Quarry's page, id mining (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
   // Mining tool"): Now and a summary in one card; By ship and bag, with bags in transit or at a
-  // station, over By ore and quality, each ore in its colour; and Update contents, always
+  // station, over By ore and quality, each ore in its colour, over what your lists still need (366.1); and Update contents, always
   // beside them (under them on an upright tablet, a sheet on a phone: decision 293.2). Framed
   // (293.4), the Now card stays and each column scrolls by itself. Rates, screenshots and
   // history are in Settings (MiningSettings).
@@ -36,6 +36,7 @@
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
   import ShipCard from "./ShipCard.svelte";
+  import Wanted from "./Wanted.svelte";
 
   let { state: m, host }: { state: MiningState; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -659,6 +660,7 @@
         {/if}
       </section>
 
+      <Wanted {host} />
     </div>
 
     {#if open && pick}
