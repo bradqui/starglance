@@ -9,6 +9,8 @@ is, the mining bags it has room for, and which parts go inside it.
 - **So with what goes inside a ship** (``INSIDE``): a place takes parts like the one it comes
   with. Guns and what else is on a mount can't be told that way: nothing says which mounts are
   fixed, and a part offered for one of those is money lost.
+- **With a ship's mounts from FleetYards** (``mounts.py``, once the player says yes) all of it
+  can: they say which are fixed and what sizes go in, and the files say what a part asks for.
 
 ``extract`` reads the database, ``ShipFacts`` answers from what it took out.
 """
@@ -17,7 +19,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any, NamedTuple
 
 from starglance_shared.shipid import ship_words
@@ -25,7 +27,7 @@ from starglance_shared.shipid import ship_words
 from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
 
-VERSION = 2
+VERSION = 3
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
@@ -34,6 +36,34 @@ INSIDE = frozenset({"Shield", "Cooler", "PowerPlant", "QuantumDrive", "JumpDrive
 """The game's words for the parts whose place always takes others of the same size: checked on
 222 ships, where the sizes a place takes are known. Radars aren't here: small craft have fixed
 ones."""
+KINDS = INSIDE | {
+    "Radar",
+    "WeaponGun",
+    "Turret",
+    "TurretBase",
+    "UtilityTurret",
+    "ToolArm",
+    "Module",
+    "MissileLauncher",
+    "BombLauncher",
+    "Missile",
+    "Bomb",
+    "TractorBeam",
+    "WeaponMining",
+    "MiningModifier",
+    "SalvageHead",
+    "SalvageModifier",
+    "Container",
+    "FlightController",
+    "EMP",
+    "QuantumInterdictionGenerator",
+}
+"""And the ones that need the ship's mounts. Liveries aren't here: their place comes empty."""
+SHAPED = frozenset({"Turret", "TurretBase", "UtilityTurret", "ToolArm", "Module", "Container"})
+"""Made for some ships and not for others, so an empty place for one says nothing of which."""
+FIXED = frozenset({"mining_laser_drak_golem_s1"})
+"""Parts that can't be taken off, whatever the mounts say: a correction, each from its maker.
+RSI's "Q&A: Drake Golem" says so of its laser."""
 
 _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
@@ -56,6 +86,9 @@ class Part(NamedTuple):
     size: int
     needs: frozenset[str]
     """The tags of the ships it's made for; none for most."""
+    sub: str = ""
+    tags: frozenset[str] = frozenset()
+    """What it gives to a place that asks, and to what's on it."""
 
     @property
     def place(self) -> tuple:
@@ -70,12 +103,29 @@ class Ship(NamedTuple):
     """For mining bags; 0: it has none."""
     bags: tuple[str, ...]
     """The classes of the bags that go on it, the one it comes with first."""
+    also: str
+    """The class its name goes by, in lower case, where that's another."""
+    tags: frozenset[str]
     places: Counter[tuple]
     """How many it has of each sort of place inside (``Part.place``)."""
 
     def takes(self, part: Part) -> int:
-        """In how many of its places a part goes."""
+        """In how many of its places a part goes, for one of ``INSIDE``."""
         return self.places[part.place]
+
+
+class Mount(NamedTuple):
+    """A place on a ship, or on a part on it (``mounts.py``)."""
+
+    kinds: frozenset[str]
+    """What goes there; none said where it's on another part, which takes what it has."""
+    least: int
+    most: int
+    fixed: bool
+    has: str
+    """The class of what the ship comes with there, in lower case; "" for nothing."""
+    on: tuple[Mount, ...] = ()
+    """The places on that."""
 
 
 class ShipFacts:
@@ -85,10 +135,19 @@ class ShipFacts:
         self.bags = {c: Bag(c, b["name"], b["scu"]) for c, b in read["bags"].items()}
         needs = {c: frozenset(b["needs"]) for c, b in read["bags"].items()}
         parts = {
-            c: Part(p["id"], p["name"], p["kind"], p["size"], frozenset(p["needs"]))
+            c: Part(
+                p["id"],
+                p["name"],
+                p["kind"],
+                p["size"],
+                frozenset(p["needs"]),
+                p["sub"],
+                frozenset(p["tags"]),
+            )
             for c, p in read["parts"].items()
         }
         self.parts = list(parts.values())
+        self._parts = {c.lower(): p for c, p in parts.items()}
         self.ships: dict[str, Ship] = {}
         self._ids: dict[str, str] = {}
         self._classes: dict[str, str] = {}
@@ -103,7 +162,8 @@ class ShipFacts:
                 like = {needs[b] for b in stock}
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             places = Counter(parts[p].place for p in s["parts"])
-            self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags), places)
+            tags = frozenset(s["tags"])
+            self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags), s["also"], tags, places)
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls
             if s["also"]:
@@ -127,13 +187,51 @@ class ShipFacts:
             cls = self._names[words] if words in self._names else self._unmarked.get(words)
         return self.ships.get(cls or "")
 
+    def goes(self, part: Part, ship: Ship, mounts: Iterable[Mount]) -> int:
+        """On how many of a ship's mounts a part goes, those on what it comes with too."""
+        if part.kind == "MiningModifier":
+            # Nothing lists a laser's own places. One small enough for a hand has none.
+            return sum(self._lasers(m) for m in mounts)
+        return sum(self._goes(part, m, ship.tags) for m in mounts)
+
+    def _lasers(self, m: Mount) -> int:
+        here = self._parts.get(m.has)
+        if here is not None and here.kind == "WeaponMining":
+            return int(here.size > 0)
+        return sum(map(self._lasers, m.on))
+
+    def _goes(self, part: Part, m: Mount, given: frozenset[str]) -> int:
+        here = self._parts.get(m.has)
+        on = given | here.tags if here else given
+        # In place of what's there, or on it: a gun goes on a wing or on the gimbal there.
+        return max(int(self._takes(m, part, given)), sum(self._goes(part, x, on) for x in m.on))
+
+    def _takes(self, m: Mount, part: Part, given: frozenset[str]) -> bool:
+        if m.fixed or m.has in FIXED or not m.least <= part.size <= m.most:
+            return False
+        here = self._parts.get(m.has)
+        if here is None:
+            # Empty: what's made for no ship in particular. Something the files don't know: no.
+            return not m.has and part.kind in m.kinds - SHAPED and not part.needs
+        if part.kind != here.kind and part.kind not in m.kinds:
+            return False
+        if part.sub != here.sub and (part.kind == here.kind or part.sub == "Rocket"):
+            return False
+        if part.kind == "FlightController" and not part.needs:
+            return False  # a blade is made for one ship, and one that says for none is no blade
+        return part.needs <= here.needs | given and here.needs <= part.tags | part.needs
+
 
 # ---------------------------------------------------------------- out of the game's files
 
 
+def _tags(text: Any) -> list[str]:
+    return sorted((text or "").lower().replace("$", "").split())
+
+
 def _needs(what: dict[str, Any]) -> list[str]:
     """The tags a part asks its place for."""
-    return sorted((what.get("RequiredTags") or "").lower().replace("$", "").split())
+    return _tags(what.get("RequiredTags"))
 
 
 class _Reading(Look):
@@ -169,16 +267,19 @@ class _Reading(Look):
         }
 
     def part(self, cls: str, parts: dict[str, Any]) -> dict | None:
-        """One that goes inside a ship."""
+        """One that goes in a ship or on it."""
         what = self.go(self.go(parts.get("SAttachableComponentParams")).get("AttachDef"))
-        if what.get("Type") not in INSIDE:
+        if what.get("Type") not in KINDS:
             return None
+        sub = what.get("SubType") or ""
         return {
             "id": self.entities[cls].id,
             "name": self.text(self.go(what.get("Localization")).get("Name")),
             "kind": what["Type"],
+            "sub": "" if sub.upper() == "UNDEFINED" else sub,
             "size": what.get("Size") or 0,
             "needs": _needs(what),
+            "tags": _tags(what.get("Tags")),
         }
 
     def aboard(self, loadout: Any, deep: int = 0) -> Iterator[str]:
@@ -198,21 +299,21 @@ class _Reading(Look):
 
 
 def extract(data: bytes, ini: str) -> dict:
-    """``{"ships": {class: {id, name, maker, also, bags, parts}}, "bags": {class: {id, name,
-    scu, needs}}, "parts": {class: {id, name, kind, size, needs}}, "left": ships that couldn't
-    be told apart}``. A ship's ``bags`` and ``parts``: one for each it comes with; ``also``: the
-    class its name goes by, where that's another."""
+    """``{"ships": {class: {id, name, maker, also, tags, bags, parts}}, "bags": {class: {id,
+    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags}}, "left":
+    ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one for each it comes
+    with, of ``INSIDE`` only; ``also``: the class its name goes by, where that's another."""
     reading = _Reading(GameDb(data), texts(ini))
     bags: dict[str, dict] = {}
-    inside: dict[str, dict] = {}
+    fits: dict[str, dict] = {}
     named: dict[str, dict[str, dict]] = {}
     lower = {c.lower(): c for c in reading.entities}
     for cls, record in reading.entities.items():
         parts = reading.parts(record)
         if (bag := reading.bag(cls, parts)) is not None:
             bags[cls] = bag
-        elif (part := reading.part(cls, parts)) is not None:
-            inside[cls] = part
+        if (part := reading.part(cls, parts)) is not None:
+            fits[cls] = part
         vehicle = reading.go(parts.get("VehicleComponentParams"))
         # One of the game's names ends in a line break, written out.
         name = " ".join(reading.text(vehicle.get("vehicleName")).replace("\\n", " ").split())
@@ -221,12 +322,14 @@ def extract(data: bytes, ini: str) -> dict:
         maker = reading.go(reading.go(vehicle.get("manufacturer")).get("Localization"))
         loadout = reading.go(parts.get("SEntityComponentDefaultLoadoutParams")).get("loadout")
         aboard = [lower.get(c.lower(), c) for c in reading.aboard(loadout)]
+        what = reading.go(reading.go(parts.get("SAttachableComponentParams")).get("AttachDef"))
         key = vehicle["vehicleName"].lower().removeprefix(_NAMED)
         named.setdefault(name, {})[cls] = {
             "also": key if key != cls.lower() else "",
             "id": record.id,
             "name": name,
             "maker": reading.text(maker.get("Name")),
+            "tags": _tags(what.get("Tags")),
             "bags": aboard,
             "parts": aboard,
         }
@@ -247,7 +350,7 @@ def extract(data: bytes, ini: str) -> dict:
         if ship["also"] in {c.lower() for c in ships}:
             ship["also"] = ""
     for ship in ships.values():
-        ship["parts"] = [c for c in ship["parts"] if c in inside]
+        ship["parts"] = [c for c in ship["parts"] if c in fits and fits[c]["kind"] in INSIDE]
         ship["bags"] = [c for c in ship["bags"] if c in bags]
         for c in ship["bags"]:  # one the text file has no name for goes by its ship
             bags[c]["name"] = bags[c]["name"] or f"{ship['name']} bag"
@@ -258,7 +361,7 @@ def extract(data: bytes, ini: str) -> dict:
         if (one := _same(bags[cls])) in seen:  # a pattern for others, or a second of the same
             del bags[cls]
         seen.add(one)
-    return {"ships": ships, "bags": bags, "parts": inside, "left": left}
+    return {"ships": ships, "bags": bags, "parts": fits, "left": left}
 
 
 def _same(bag: dict) -> tuple:

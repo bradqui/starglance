@@ -85,6 +85,7 @@ def test_a_part_says_which_ships_it_goes_on(lists):
     mini = lists.goes_on(game_id(2), {"TEST_Kite", "TEST_Heron"})
     assert mini == {
         "size": 1,
+        "all": True,
         "have": 2,
         "yours": [{"name": "Test Kite", "places": 2}],
         "others": [],

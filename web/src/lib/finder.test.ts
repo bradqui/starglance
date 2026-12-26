@@ -117,7 +117,7 @@ describe("a search", () => {
 
 describe("which ships a part goes on", () => {
   const fits = (yours: [string, number][], others: number, have = 1) =>
-    fitLine({ size: 1, have, yours: yours.map(([name, places]) => ({ name, places })), others: Array(others).fill("Test Barge") });
+    fitLine({ size: 1, all: true, have, yours: yours.map(([name, places]) => ({ name, places })), others: Array(others).fill("Test Barge") });
   it("says yours first, with how many places when there are more", () => {
     expect(fits([["Test Kite", 2], ["Test Heron", 1]], 12)).toBe("Yours: Test Kite (2), Test Heron, and 12 other ships");
     expect(fits([["Test Kite", 1]], 1)).toBe("Yours: Test Kite, and 1 other ship");
@@ -127,5 +127,10 @@ describe("which ships a part goes on", () => {
     expect(fits([], 3)).toBe("None of yours, but 3 ships");
     expect(fits([], 3, 0)).toBe("3 ships");
     expect(fits([], 0)).toBe("No ship Starglance knows of comes with one like it.");
+  });
+  it("names them when only the ones you picked can say", () => {
+    const some = { size: 3, all: false, have: 2, yours: [{ name: "Test Kite", places: 4 }], others: ["Test Barge"] };
+    expect(fitLine(some)).toBe("Test Kite (4), Test Barge");
+    expect(fitLine({ ...some, yours: [], others: [] })).toBe("No ship you've picked so far");
   });
 });
