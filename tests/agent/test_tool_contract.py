@@ -16,10 +16,39 @@ from starglance.toolledger import HAD
 from starglance.toolregistry import TOOLS
 from starglance.toolsessions import ToolSessions
 from starglance.toolstore import MIGRATIONS, ReadOnly, ToolStore
+from starglance_shared.prices import Catalog, Price, Thing
 
 from .test_tools import MIN, ORIGIN, T0, Clock, snap
 
 WEB = Path(__file__).resolve().parents[2] / "web" / "src"
+THING = "00000000-0000-0000-0000-000000000001"
+SHELF = Catalog(
+    [
+        {"id": 1, "shop": "Test Bench", "place": "Lorville", "shown": "Lorville"}
+        | {"system": "Stanton", "planet": "Hurston", "moon": ""}
+    ],
+    [Thing(THING, "Example Shield", "Systems", "Shields", offers=[Price(1, 50, 1, "buy", "test")])],
+)
+"""One made-up thing in one made-up shop, for tools that look at the price lists."""
+SHELF.craft(
+    {
+        THING: {
+            "name": "Example Shield",
+            "kind": ["Shield", "Small"],
+            "maker": "",
+            "s": 60,
+            "pick": 1,
+            "parts": [
+                {
+                    "name": "Core",
+                    "pick": 1,
+                    "of": [{"name": "Titanium", "id": "", "min": 0, "scu": 0.5}],
+                    "makes": [],
+                }
+            ],
+        }
+    }
+)
 
 
 def mining_samples(tools):
@@ -60,6 +89,9 @@ def mining_samples(tools):
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
+    yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
+    kept = m.state()["owned"][-1]["id"]
+    yield {**add, "id": kept, "name": "Liberator", "role": "carrier", "rack": 0}
     yield {"action": "ship_remove", "id": ship("Liberator")}
     yield {"action": "captures_auto", "on": True}
     yield {"action": "captures_delete"}
@@ -90,15 +122,84 @@ def refinery_samples(tools):
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
 
 
-SAMPLES = {"mining": mining_samples, "refinery": refinery_samples}
+def finder_samples(tools):
+    """The Market asks nothing of the records (decision 287.5)."""
+    return iter(())
+
+
+def shopping_samples(tools):
+    """One of each thing Requisitions' page can ask for."""
+    s = tools.tool("shopping")
+    line = lambda: s.state()["lists"][0]["lines"][0]  # noqa: E731
+    yield {"action": "add", "list": None, "item": THING, "amount": 3}
+    lid, need = s.state()["lists"][0]["id"], line()["id"]
+    yield {"action": "plan", "list": lid}
+    yield {"action": "amount", "need": need, "amount": 4}
+    yield {"action": "way", "need": need, "way": "buy", "shop": 1}
+    yield {"action": "got", "need": need, "amount": 2, "place": "Lorville", "price": 50}
+    held = line()["got"][0]["id"]
+    yield {"action": "release", "need": need, "holding": held}
+    yield {"action": "use", "need": need, "holding": held}
+    yield {"action": "undo", "rev": s.rev}
+    yield {"action": "forget", "holding": held}
+    yield {"action": "way", "need": need, "way": "craft"}
+    metal = lambda: s.state()["lists"][0]["materials"][0]  # noqa: E731
+    yield {"action": "offers", "need": metal()["id"]}
+    yield {"action": "unsold"}
+    yield {"action": "mine_at", "needs": [metal()["id"]], "place": "Lyria"}
+    yield {"action": "material", "need": metal()["id"], "way": "mine", "place": "Lyria"}
+    yield {"action": "got", "need": metal()["id"], "amount": 0.01, "ledger": False}
+    yield {"action": "drop", "need": metal()["id"], "loose": metal()["loose"][0]["id"]}
+    yield {"action": "quality", "need": metal()["id"], "quality": 500}
+    yield {"action": "crafted", "need": need, "amount": 1}
+    yield {"action": "remove", "need": need}
+    yield {"action": "list_rename", "list": lid, "name": "Else"}
+    yield {"action": "list_done", "list": lid, "done": True}
+    yield {"action": "list_remove", "list": lid}
+    yield {"action": "list_add", "name": "Another"}
+
+
+def cargo_samples(tools):
+    """One of each thing the Ledger's page can ask for, on what was added there."""
+    c = tools.tool("cargo")
+    mine = lambda what: next(  # noqa: E731
+        t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
+    )
+    yield {"action": "look"}
+    yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
+    yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
+    shield = mine("Example Shield")
+    yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "used", "id": shield, "amount": 1}
+    yield {"action": "undo", "rev": c.rev}
+    yield {"action": "sold", "id": shield, "amount": 2, "price": 900}
+    yield {"action": "lost", "id": shield, "amount": 1}
+    yield {"action": "known", "id": shield}
+    yield {"action": "forget", "id": shield}
+
+
+SAMPLES = {
+    "mining": mining_samples,
+    "refinery": refinery_samples,
+    "finder": finder_samples,
+    "shopping": shopping_samples,
+    "cargo": cargo_samples,
+}
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
+    "shopping": {"plan", "offers", "unsold"},
+    "cargo": {"look"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
-EVERYBODYS = {"refinery": {"ships"}}
+EVERYBODYS = {
+    "refinery": {"ships"},
+    "mining": {"owned"},
+    "cargo": {"things", "gone", "places"},
+}
 """What a tool shows of everything you have, whichever tool added it: any ship's ore can be
-refined. The rest of its page is its own, and stays as it was."""
+refined, and any ship you own can join Quarry.
+The rest of its page is its own, and stays as it was."""
 
 
 def others_rows(tools) -> None:
@@ -131,7 +232,8 @@ def new(**kw) -> ToolSessions:
 
 def ask(tools, tid: str, body: dict):
     """Ask as the server does; a screenshot can't be taken here, which is an answer too."""
-    desk = type("Desk", (), {"actions": None})()
+    lists = type("Lists", (), {"catalog": SHELF})()
+    desk = type("Desk", (), {"actions": None, "lists": lists})()
     try:
         return asyncio.run(tools.tool(tid).act(Ask(body, desk)))
     except Refused as exc:
@@ -149,7 +251,18 @@ def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
     page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
     listed = page[page.index("export const TOOLS") :]
     assert re.findall(r'^    id: "(\w+)"', listed, re.M) == ids
+    assert re.findall(r'^    name: "([^"]+)"', listed, re.M) == [t.label for t in TOOLS]
     assert set(SAMPLES) == set(ids), "a tool needs samples, to be held to the rest of this"
+
+
+def test_quarry_is_the_tools_name_only():
+    """Its id and what a player does there keep their word: nobody's records change."""
+    (quarry,) = [t for t in TOOLS if t.id == "mining"]
+    assert (quarry.label, quarry.activity.id, quarry.activity.label) == (
+        "Quarry",
+        "mining",
+        "Mining",
+    )
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
@@ -208,6 +321,18 @@ def test_a_newer_file_is_shown_and_refused(tool):
         with pytest.raises((ReadOnly, ValueError)):
             ask(tools, tool.id, body)
     assert not tools.store.db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+
+
+@pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)
+def test_what_only_asks_changes_nothing(tool):
+    """``Tool.asks``: no notice on the PC says a device changed something."""
+    assert tool.asks <= set(tool.actions()) and tool.asks <= QUIET.get(tool.id, set())
+    tools = new()
+    for body in SAMPLES[tool.id](tools):
+        before = list(tools.store.db.iterdump()), tools.tool(tool.id).state()
+        ask(tools, tool.id, body)
+        if body["action"] in tool.asks:
+            assert (list(tools.store.db.iterdump()), tools.tool(tool.id).state()) == before
 
 
 # ---------------------------------------------------------------- a tool that fails
@@ -299,7 +424,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2", "refinery": "309.2"}
+DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6", "cargo": "356.5"}
 """The tools a device with Full control may change, and the decision that says so."""
 
 
@@ -315,6 +440,19 @@ def test_a_device_changes_a_tool_only_by_a_decision():
     pages = (WEB / "components" / "tools" / "pages.ts").read_text(encoding="utf-8")
     shown = set(re.findall(r"^  (\w+): \{[^}]*devices: true", pages, re.M))
     assert shown == set(DEVICES), "a device is offered only what the PC takes from it"
+
+
+def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
+    """The button to pick one is over all of it (287.5, 349.1): the Market needs no records, so
+    it has to be reachable without them."""
+    view = (WEB / "components" / "tools" / "ToolsView.svelte").read_text(encoding="utf-8")
+    page = view[view.index("<section") :]
+    pick = page.index("<PhonePick")
+    assert page.count("<PhonePick") == 1
+    before = re.findall(r"\{[#:]\w+[^}]*\}", page[:pick])
+    assert before == ["{#if phone.on && TOOLS.length > 1}"], "it waits for nothing else"
+    assert "toolLine(t, tools?.running ?? null, now)" in page, "nor does it need what they'd say"
+    assert pick < page.index("{#if page.recordless}") < page.index("{:else if !tools && problem}")
 
 
 # ---------------------------------------------------------------- what never leaves the PC
