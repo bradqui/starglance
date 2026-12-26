@@ -121,8 +121,8 @@ Terms the table above doesn't have:
 | cargo panel / cargo list / mining HUD | 貨物パネル / 貨物リスト / 採掘のHUD (the game's own) |
 | mining ship / carrier | 採掘船 / 運搬用 |
 | bag / bag type / bag slot / rack | バッグ / バッグの種類 / バッグスロット / ラック |
-| attached / stowed | 装着 / 収納 |
-| ore / quality / rate / station | 鉱石 / 品質 / 単価 / ステーション |
+| attached / stowed | 装着 / 格納 |
+| ore / quality / rate / station | 鉱石 / 品質 / レート / ステーション |
 | a ship's type, as the game names it | 機種 |
 | tool records / session | ツールの記録 / セッション |
 | prep item / crew slot | 準備項目 / クルー枠 |
@@ -136,6 +136,12 @@ Terms the table above doesn't have:
 | stick / gamepad | スティック / ゲームパッド |
 | a former member | 元メンバー |
 | camera | カメラ |
+| loose ore (in a hold, not in a bag) | バラ積みの鉱石 |
+| a thing / things (in a ship or a crate) | もの / {count}個のもの |
+| items (aboard a ship) | アイテム{count}個 |
+| counts for a list / no longer counts | 計上 / 計上されなくなりました |
+| taken off a list | リストから外しました |
+| open a list again | 再開 |
 
 How they're written:
 
@@ -143,13 +149,19 @@ How they're written:
 - "No such op" and its kin are その作戦はありません, and "X is at most N characters" is Xは最大N文字です.
 - A sentence that says who does something ("The commander, the deputy and the team's lead add objectives") is …するのは、指揮官、副指揮官、そのチームのリーダーです. With "Only" it is …できるのは…だけです.
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}：{did}`, and each string is a ました sentence without 。: レイアのタブレット：あなたのレイアウトを変更しました.
-- **Capture Cargo** is left in English, because the Tools pages aren't in Japanese yet. When they are, use the tool's Japanese name in the seven `error.capture.none_taken*` strings.
+- **Capture Cargo** is 貨物キャプチャ, the tool's name on Quarry's page, here too.
+- **What a tool did** (`error.<tool>.did_*`) is a ました sentence with its 。: {ship}を削除しました。 A line on the page is one or more of them with a space between. One that says what something is now, after its name, has a full-width colon: {name}：現在は{place}にあります。
+- **A list of names** ({bags}, {materials}, {lines}) comes joined as バッグ1、バッグ2、バッグ3 and takes a particle that fits one name or several: {bags}を削除しました。 After it, "plus" is と、.
+- **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Japanese says both the same way, with a counter after the number: バッグ{count}個, アイテム{count}個, スクリーンショット{count}枚, {most}隻.
+- **A clause the next one continues** (the four `error.mining.did_*_and` strings, which end in a semicolon in English) ends in the verb's し and a 、: {bags}を{ship}に格納し、 The last clause of the line is the same sentence with its ました。
+- **Mined, Already had, Corrected** are a label, a full-width colon and the amounts as the panel writes them: 採掘：{what} +{scu}、不活性 +{inert_scu}。 Why something wasn't mined is in brackets and ends 採掘には数えません, the page's own words (採掘に数えない).
+- **Unknown ore** stays in English inside 「」 in the two `error.capture.note_unknown_ore*` strings, because the list shows that line under the name the app gave it, in English.
 - The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`), and they read the same, word for word: change one and change the other.
 
 Read these first, because the translator wasn't sure:
 
 1. `error.capture.none_taken*` and `error.capture.switch_to_game*`: the seven beginnings (キーをゲームに送れませんでした。 Star Citizenが前面のウィンドウではありません。 速すぎます。使えるアクションは1秒間に最大10回です。 and the rest).
-2. The mining words in `error.mining.*`: バッグ for bag (the game's item is an Ore Pod, which it doesn't name in Japanese), バッグスロット, ラック, 単価 for rate and 機種 for a ship's type.
+2. The mining words in `error.mining.*`: バッグ for bag (the game's item is an Ore Pod, which it doesn't name in Japanese), バッグスロット, ラック, レート for rate and 機種 for a ship's type.
 3. `error.tools.holder_is_single` (中に何かを入れられるものは、数量が1つです。) and `error.mining.bad_amount_unnamed` (ある行：何SCUですか？): the English is very short and the Japanese guesses at what it stands for.
 4. `error.op.not_open` (参加を受け付けていません。): "It isn't open" is said of an op that is neither posted nor live.
 5. `error.report.pick_window` (リストから時点を選んでください。): the "window" is the moment a report is about.
@@ -158,3 +170,9 @@ Read these first, because the translator wasn't sure:
 8. `error.prep.ack_not_cant` (確認されるのは「できない」だけです。), which quotes the answer できない.
 9. `error.notice.changed_op` and `error.notice.switched_telemetry`, the two longest notices, in the frame above.
 10. `error.state.*` and `error.telemetry.*`: they stand in the top bar and before a second sentence (`{message}。{why}`), so they have no 。 of their own.
+11. A line of several clauses after moving what's aboard a ship: `error.mining.did_moved_on_rack_and`, `did_bags_stowed_and`, `did_thing_in_and`, `did_items_in_and`, then `did_scu_in_hold` and `did_moving_never_mined` ({bags}を{ship}のラックに装着し、 {bags}を{ship}に格納し、 {scu} SCUを{ship}の貨物倉に移しました。 移動は、採掘には数えません。).
+12. The eighteen `error.mining.did_had_*` strings: すでにあった分 for "Already had", and 鉱石を入れている最中ではなかったため for "it wasn't being filled".
+13. 喪失しました in the Ledger's lines (`error.cargo.did_lost`, the page's button says 喪失した) beside が失われました in Quarry's (`error.mining.did_ship_lost_*`, as the page's questions say 失われます).
+14. `error.shopping.did_*` after a colon: what a line's way of getting it is now (ショップを問わず購入します, {shop}（{place}）で入手します, クラフトします, 品質は問いません).
+15. `error.mining.cant_be_left_at_station`: バラ積みの鉱石 for loose ore, a ship's ore that is in no bag.
+16. `error.shopping.price_needs_purchase` (支払額は、台帳で購入として記録したものに付けられます。) and `error.shopping.did_list_added` ({list}を用意しました。中身を追加できます。): the English is short and the Japanese says more.
