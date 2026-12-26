@@ -40,6 +40,42 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | shields | scudi |
 | decoy / noise | inganno / rumore |
 | incapacitated | stato di incapacità |
+| Tools / a tool | Strumenti / strumento |
+| Quarry / Refinery / Market | Cava / Raffineria / Mercato |
+| Requisitions / Ledger | Requisizioni / Libro mastro |
+| run, session | sessione |
+| records | registri |
+| mining / to mine / mined | estrazione / estrarre / estratto |
+| ore / refined / inert | minerale / raffinato / inerte |
+| raw ore | minerale grezzo |
+| refinery job | lavorazione |
+| yield | resa |
+| process (of a refinery) | processo |
+| collect / collected | ritirare / ritirato |
+| mining bag / crate | sacca / cassa |
+| rack (for bags, for missiles) | rastrelliera |
+| stowed / hold | in stiva / stiva |
+| bag slots / loadout | slot per sacche / dotazione |
+| carrier (a ship that carries bags) | nave da trasporto, "Trasporto" |
+| Update contents / Capture Cargo | Aggiorna contenuto / Cattura carico |
+| the game's cargo list | elenco del carico |
+| your rates / unrated | quotazioni / senza quotazione |
+| list / line / stop | lista / riga / tappa |
+| met (a line) / finished (a list) | completa / conclusa |
+| counted for a list | contato per una lista |
+| craft / recipe / blueprint | fabbricare / ricetta / progetto |
+| buy / rent / shop | acquistare / noleggiare / negozio |
+| loot, looted | saccheggiato |
+| price lists | listini prezzi |
+| item / material | oggetto / materiale |
+| used / sold / handed in / lost | usato / venduto / consegnato / perso |
+| gone | "non c’è più", and "Non più tuoi" for the list |
+| seen / worked out / entered | visto in gioco / dedotto / inserito |
+| size (of a ship's part) | misura |
+| coolers / power plants / quantum and jump drives | radiatori / generatori / propulsori quantici e di salto |
+| screenshot / Print Screen | screenshot / Stamp |
+
+A tool's name goes into a sentence without an article, as a name: "Apri Mercato", "in Cava", "Aggiungi a Libro mastro". A string that writes a name out itself uses one ("nel Mercato").
 
 The game's Italian HUD has its own short forms, and this file uses them: MCS (SCM), VQ (QT), AEV (EVA), PLA (ESP). NAV stays NAV. The warning codes (PWR, WPN, SHLD) stay as they are, since the game's Italian has its own for only four of the ten. The designs are Precisione, Holo, Vetro, Strumento, Audace.
 
@@ -55,3 +91,18 @@ The game's Italian HUD has its own short forms, and this file uses them: MCS (SC
 8. **Short labels cut to fit:** "Disaccopp.", "Supp. vitale", "Carr. giù / su", "Allar.", "Atten.", "Interrutt."
 9. **Masculine forms for the player:** "Sono pronto", "Ricercato", "Seduto".
 10. **Windows' own words,** which were written from memory of its Italian interface.
+
+The Tools pages (Cava, Raffineria, Mercato, Requisizioni, Libro mastro) were added on 2026-12-26, by a machine too:
+
+11. **"Libro mastro" for the Ledger and "Requisizioni" for Requisitions.** "Registro" was the other choice for the first, but records are "registri". "Requisizioni" can also mean a seizure, and "Forniture" was the other choice.
+12. **Tools' names without an article:** "Apri Mercato", "in Cava", "Lasciare Raffineria?". The name is filled in, so the sentence can't fit an article to it.
+13. **"lavorazione" for a refinery job,** and whether players say "ordine" or just "job".
+14. **"sacca" and "rastrelliera"** for a mining bag and the rack it sits on. The game says "capsula per minerali" for an ore pod and "rastrelliera" only for missiles.
+15. **"quotazioni" for your rates,** what an SCU of each ore is worth to you. "Tariffe" was the other choice.
+16. **"fabbricare" for craft.** The game's one "Craft" button says "Crea", which this file already uses for making a layout.
+17. **"Saccheggiato" for looted.** The game's own "Loot" is "Perquisisci".
+18. **"Stamp" for the Print Screen key.** The game's key list says "Stampa".
+19. **What's gone:** "Che cosa non c’è più?", "No, non c’è più", "Non c’è più in nessuno strumento", and the list "Non più tuoi".
+20. **Short labels cut to fit:** "OGG." and "LAV." on the Ledger's tiles, "Messi", "Attesi" and "Resi, cSCU" over a job's columns, "Entra, cSCU", "Raffinazione", "Op. in corso".
+21. **Ages and times:** "3 g" for days, "{d}g {h}h" for a job's time left, "pronto alle {time}".
+22. **Words that agree with a thing nobody named** are masculine ("Usato", "Venduto", "Perso", "Ce l’hai ancora?"), and feminine where it's a ship, a bag, a list or a job ("Rimuovila", "Tienila", "Pronta").

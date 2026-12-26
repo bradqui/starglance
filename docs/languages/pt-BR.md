@@ -42,6 +42,43 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | shields / hull | escudos / casco |
 | decoy / noise | ilusão / ruído |
 | incapacitated | incapacitado |
+| Tools / a tool | Ferramentas / ferramenta |
+| Quarry / Refinery / Market | Pedreira / Refinaria / Mercado |
+| Requisitions / Ledger | Requisições / Livro-razão |
+| run, session | sessão |
+| records | registros |
+| mining / to mine / mined | mineração / minerar / minerado |
+| ore / refined / inert | minério / refinado / inerte |
+| raw ore / refining | minério bruto / refino |
+| refinery job | ordem |
+| yield | rendimento |
+| process (of a refinery) | processo |
+| collect / collected | retirar / retirado |
+| mining bag / crate | saco / caixa |
+| rack (for bags, for missiles) | suporte |
+| stowed / hold | no porão / porão |
+| bag slots | encaixes de sacos |
+| carrier (a ship that carries bags) | nave de transporte, "Transporte" |
+| Update contents / Capture Cargo | Atualizar conteúdo / Capturar carga |
+| the game's cargo list | lista de carga |
+| your rates / unrated | cotações / sem cotação |
+| list / line / stop | lista / linha / parada |
+| met (a line) / finished (a list) | completa / concluída |
+| counted for a list | contado para uma lista |
+| enter (type in) / entered | inserir / inserido |
+| craft / recipe / blueprint | fabricar / receita / projeto |
+| buy / rent / shop | comprar / alugar / loja |
+| loot, looted | saqueado |
+| price lists | tabelas de preços |
+| item / material | item / material |
+| used / sold / handed in / lost | usado / vendido / entregue / perdido |
+| gone | "você não tem mais", and "Não são mais seus" for the list |
+| seen / worked out / entered | visto no jogo / deduzido / inserido |
+| size (of a ship's part) | tamanho |
+| coolers / power plants / quantum and jump drives | radiadores / geradores / motores quantum e de salto |
+| screenshot / Print Screen | captura de tela / Print Screen |
+
+A tool's name goes into a sentence without an article, as a name: "Abrir Mercado", "em Pedreira", "Adicionar a Livro-razão". A string that writes a name out itself uses one ("no Mercado"). UEX takes "o", as FleetYards does ("do UEX").
 
 NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM three different ways. The designs are Precisão, Holo, Vidro, Instrumento, Arrojado.
 
@@ -55,3 +92,20 @@ NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM thre
 6. **Short labels cut to fit,** on a phone and on fleet cards: "NÃO DÁ", "PONTO", "Alim.", "SALT", "Ferram.", "Lig." and "Des."
 7. **Windows' and Discord's own words,** which were written from memory of their Portuguese interfaces.
 8. **Gender after a member's name:** verbs are used where they could be (Pousou, Morreu), and two follow the game's own "(a)" form ("Morto(a) por").
+
+The Tools pages (Pedreira, Refinaria, Mercado, Requisições, Livro-razão) were added on 2026-12-26, by a machine too:
+
+9. **"Livro-razão" for the Ledger.** "Registro" was the other choice, but records are "registros".
+10. **"Pedreira" for Quarry,** where a miner might expect "Mina".
+11. **Tools' names without an article:** "Abrir Mercado", "em Pedreira", "Sair de Refinaria?". The name is filled in, so the sentence can't fit an article to it.
+12. **"saco" for a mining bag** and "suporte" for the rack it sits on. The game says "cápsula de minérios" for an ore pod, and "bolsa" was the other choice.
+13. **"ordem" for a refinery job,** short for "ordem de refino".
+14. **"cotações" for your rates,** what an SCU of each ore is worth to you.
+15. **"no porão" for stowed** and "porão" for a ship's hold. The game's cargo bay is "área de carga".
+16. **"encaixes" for bag slots,** since "vaga" is an op's slot.
+17. **"fabricar" for craft.** The game's one "Craft" button says "Criar". And "projeto" for a blueprint.
+18. **"inserir" for entering something by hand** ("Inserir…", "Inserida", "Não inserido"), beside "Local não informado" for a place nobody said.
+19. **What's gone:** "O que você não tem mais?", "Não, não tenho mais", "Você não a tem mais, em nenhuma ferramenta", and the list "Não são mais seus".
+20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado" and "Voltou, cSCU" over a job's columns, "Op ao vivo", "<1min".
+21. **Ages and times:** "3 d" for days, "{d}d {h}h" for a job's time left, "pronto às {time}", "há 3 d".
+22. **Words that agree with a thing nobody named** are masculine ("Usado", "Vendido", "Perdido"), and feminine where it's a ship, a list or a job ("ela", "Pronta", "concluída").
