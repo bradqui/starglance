@@ -136,6 +136,16 @@
     { id: "players", label: "Players", hint: "Adds ships destroyed nearby when a player shot or lost one. Those are smaller and gray." },
     { id: "all", label: "All", hint: "Adds every ship destroyed nearby, including NPCs. Those are smaller and gray." },
   ];
+  const BUTTONS = [
+    { id: "auto" as const, label: "Auto" },
+    { id: "touch" as const, label: "Touch" },
+    { id: "mouse" as const, label: "Mouse" },
+  ];
+  const BUTTONS_HINT = {
+    auto: "Buttons get bigger once you touch the screen.",
+    touch: "Big enough for a finger, even with a mouse.",
+    mouse: "Always the small ones.",
+  };
   const SIZES = $derived([
     { id: "auto" as const, label: "Auto" },
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
@@ -371,6 +381,9 @@
           stack
         >
           <Seg label="Size" options={SIZES} bind:value={prefs.scale} fill />
+        </Row>
+        <Row label="Buttons for" hint={BUTTONS_HINT[prefs.buttonsFor]} stack>
+          <Seg label="Buttons for" options={BUTTONS} bind:value={prefs.buttonsFor} fill />
         </Row>
         <Toggle label="Effects" hint="Glows, Holo's backdrop, and Glass's blur. Turn them off on an older PC." bind:checked={prefs.effects} />
         <Toggle
