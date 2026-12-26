@@ -1,5 +1,5 @@
 // One yes to FleetYards is for its 3D ships and for the mounts of the ships picked (spec decision
-// 0.1). The first is the page's answer, the second the PC's.
+// 387.1). The first is the page's answer, the second the PC's.
 import type { ShipModels } from "./prefs.svelte";
 import type { MountsState } from "./lists.svelte";
 

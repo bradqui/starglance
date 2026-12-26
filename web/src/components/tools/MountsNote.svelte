@@ -1,7 +1,7 @@
 <script lang="ts">
   // A picked ship whose mounts aren't here, in Spacedock and in the Market's Fits my ship: what's
   // shown without them, and how they come. One yes to FleetYards is for its 3D ships and for the
-  // mounts of the ships picked (decision 0.1): who said it to the first isn't asked again.
+  // mounts of the ships picked (decision 387.1): who said it to the first isn't asked again.
   import { untrack } from "svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import { FLEETYARDS_URL, switchMounts, type MountsState } from "../../lib/lists.svelte";
@@ -44,7 +44,7 @@
   </p>
   {#if both}
     <p class="note">
-      <b>Show {goes ? "what goes on its guns, racks and the rest" : "the ship in 3D, with its guns, racks and the rest"}?</b> That comes from {@render site()}, a community site, which then sees your IP address and which ships you pick. A yes is for {goes
+      <b>Show {goes ? "the guns, racks and the rest that go on it" : "the ship in 3D, with its guns, racks and the rest"}?</b> That comes from {@render site()}, a community site, which then sees your IP address and which ships you pick. A yes is for {goes
         ? "real 3D ships too, in the cockpit and Spacedock."
         : "real ships in the cockpit too."}
     </p>

@@ -4,7 +4,7 @@ that's left alone (363.1), and FleetYards publishes them for everyone. What a pa
 what goes on a mount, still comes from the player's own game files (``shipfacts.py``).
 
 - **Off until the player says yes** on the PC: to FleetYards' 3D ships, which is one to this too
-  (0.1, and the page's to know), or to this alone. Switching it off deletes them, and stays.
+  (387.1, and the page's to know), or to this alone. Switching it off deletes them, and stays.
 - **One ship at a time, when it's picked,** and kept: nothing is asked for ships the player has
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
 - **Within FleetYards' limits**, which everyone behind one address shares: it's left alone when

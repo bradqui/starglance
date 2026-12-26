@@ -324,7 +324,7 @@ def test_the_last_one_picked_comes_after_the_one_on_its_way(facts):
 
 
 def test_an_answer_is_told_from_none_yet(home):
-    """A yes to 3D ships is one to this too, but never over a switch the player threw (0.1)."""
+    """A yes to 3D ships is one to this too, but never over a switch the player threw (387.1)."""
 
     async def work(site, m, _now):
         await m.start()
