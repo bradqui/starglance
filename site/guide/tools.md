@@ -88,6 +88,9 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Click a line** to see its picture, if you switched pictures on, and to change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
 - **Got it** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
 - **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**, and so are things from your other tools, such as a ship in Quarry.
+- **Craft it.** A line can be crafted instead of bought, if your game's files have a recipe for it. Use **Add, to craft** in the Market, or pick **Craft it** under **How to get it** on the line. The list then works out all the materials you need, and How shows where to buy them, what to mine or find, and what you can craft.
+- **Click a material** to choose **Buy** and a shop, or **Mine** and where. You can also aim for a quality: 500 or better, or 700 or better. Shops sell material in whole boxes, so the plan shows how much you have to buy as well as how much you need. Refined material from the Refinery is offered under **Yours already**.
+- **Crafted** records the item as yours and takes the materials counted for the list off your records. If you got the item some other way, use **Got it another way**.
 - **Undo** takes back the last change you made, until you make another one or the thing itself changes. After you close the line that offers it, or switch tools, it's in the list's **…** menu.
 - **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
 

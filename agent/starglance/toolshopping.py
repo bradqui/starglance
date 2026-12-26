@@ -12,6 +12,10 @@ spaceport ``product/tools.md``, "Needs").
   UEX gives one, and the shop picked by name, so lists read the same with the public price
   lists gone; only the plan (which shop, what it costs) needs them (``prices.Catalog.plan``).
   So what's kept is in the live feed, and a page asks for the plan of the list it shows.
+- **A line can be crafted** (decisions 361.1 to 361.3). It then keeps what its recipe takes, and
+  the list works out its materials from its lines each time: the amounts are never entered or
+  stored. A material has a line of its own among the list's (``material`` in its details), only
+  to keep the way picked for it, the quality aimed for and what's counted for it.
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart):
   only the rows it touched go back, and only while they're as it left them.
 """
@@ -23,7 +27,7 @@ import sqlite3
 import uuid
 from collections import defaultdict
 
-from starglance_shared.prices import SHIPS, Catalog, Thing, games_own, same
+from starglance_shared.prices import CRAFT, SHIPS, Catalog, Thing, games_own, same
 
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
@@ -42,6 +46,32 @@ FOR = "need"
 """What a line's claims are for, in the ledger."""
 
 
+MATERIAL = "refined"
+"""The ledger's kind for material that's weighed."""
+MINE = "mine"
+ANY_QUALITY = 1
+"""A recipe's least quality up to this asks for nothing: any material has it."""
+
+
+def takes(recipe: dict) -> dict:
+    """What a list has to know to craft one, kept on the line so it stands on its own: each
+    material once, with how much. Where the recipe leaves a choice (a handful do), the first
+    ones, and ``choice`` says so."""
+    parts = recipe["parts"][: recipe["pick"]]
+    of: dict[tuple, dict] = {}
+    for part in parts:
+        for m in part["of"][: part["pick"]]:
+            unit = "SCU" if "scu" in m else "count"
+            one = of.setdefault(
+                (unit, m["name"].casefold()),
+                {"what": m["name"], "id": m["id"], "unit": unit, "n": 0, "min": 0},
+            )
+            one["n"] = round(one["n"] + (m["scu"] if unit == "SCU" else m["n"]), 5)
+            one["min"] = max(one["min"], m["min"])
+    choice = len(parts) < len(recipe["parts"]) or any(p["pick"] < len(p["of"]) for p in parts)
+    return {"s": recipe["s"], "of": list(of.values()), "choice": choice}
+
+
 def _who(row: sqlite3.Row, own: dict) -> tuple[str, str]:
     """What a line or an entry is, for ``same``: the game's id for it, or a source's number
     (``own``: this tool's details), and its name."""
@@ -54,7 +84,7 @@ class Shopping(Changing):
 
     id = "shopping"
     label = "Requisitions"
-    asks = frozenset({"plan"})
+    asks = frozenset({"plan", "offers"})
 
     tables = ("needs_lists", "needs")
     about = "list"
@@ -96,8 +126,21 @@ class Shopping(Changing):
             raise ValueError("That's not in your records any more.")
         return row
 
+    def _item(self, ask: Ask) -> sqlite3.Row:
+        """One of the list's own lines, not a material they need."""
+        need = self._need(ask)
+        if self._material(need):
+            raise ValueError("The list works that out from what you're crafting.")
+        return need
+
+    def _wants(self, need: sqlite3.Row) -> float:
+        if not self._material(need):
+            return need["amount"]
+        used = self._uses(self._lines(need["list_id"])).get(self._key(need))
+        return used["amount"] if used else 0.0
+
     def _left(self, need: sqlite3.Row) -> float:
-        return max(0.0, rounded(need["amount"] - self.ledger.claimed(FOR, need["id"])))
+        return max(0.0, rounded(self._wants(need) - self.ledger.claimed(FOR, need["id"])))
 
     @staticmethod
     def _catalog(ask: Ask) -> Catalog | None:
@@ -162,7 +205,7 @@ class Shopping(Changing):
         row = self._list(ask.text("list"))
 
         def work(db, touched, t):
-            for n in self._lines(row["id"]):
+            for n in self._rows(row["id"]):
                 self._drop(db, touched, n["id"])
             lid = touched("needs_lists", row["id"])
             db.execute("DELETE FROM needs_lists WHERE id = ?", (lid,))
@@ -173,6 +216,10 @@ class Shopping(Changing):
     # -- lines
 
     def _lines(self, lid: str) -> list[sqlite3.Row]:
+        return [n for n in self._rows(lid) if not self._material(n)]
+
+    def _rows(self, lid: str) -> list[sqlite3.Row]:
+        """The list's lines, and those its materials have."""
         return self.db.execute(
             "SELECT * FROM needs WHERE list_id = ? ORDER BY created, rowid", (lid,)
         ).fetchall()
@@ -188,6 +235,10 @@ class Shopping(Changing):
         way, shop = ask.body.get("way"), ask.body.get("shop")
         if way is None and shop is None:
             return None
+        if way == CRAFT:
+            if thing is None or thing.id not in catalog.recipes:
+                raise ValueError("There's no recipe for that in your game's files.")
+            return {"t": CRAFT}
         if way not in ("buy", "rent"):
             raise ValueError("Bad request.")
         if shop is None:
@@ -201,10 +252,13 @@ class Shopping(Changing):
 
     def do_add(self, ask: Ask) -> dict:
         catalog = self._catalog(ask)
-        thing = catalog.things.get(ask.text("item")) if catalog is not None else None
+        thing = catalog.get(ask.text("item")) if catalog is not None else None
         if thing is None:
             raise ValueError("The Market doesn't list that any more.")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
+        if how is None and not thing.offers:
+            how = {"t": CRAFT}  # nobody sells it
+        recipe = self._recipe(how, thing, catalog)
         row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
         if row is not None and row["state"] != "open":
             raise ValueError(f"{row['name']} is finished. Open it again to add to it.")
@@ -225,6 +279,8 @@ class Shopping(Changing):
                     "UPDATE needs SET amount = ?, how = COALESCE(?, how) WHERE id = ?",
                     (total, json.dumps(how) if how else None, nid),
                 )
+                if how:
+                    self._keep_recipe(db, touched, line, recipe, t)
                 said = f"{thing.name} is now {total} on {name}."
             else:
                 if len(lines) >= MAX_LINES:
@@ -248,14 +304,196 @@ class Shopping(Changing):
                         json.dumps(details if own else {**details, "id": thing.id}),
                     ),
                 )
+                if recipe:
+                    line = db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
+                    self._keep_recipe(db, touched, line, recipe, t)
                 many = f"{amount} × " if amount > 1 else ""
                 said = f"{many}{thing.name} added to {name}."
             return Said(said, "need", nid, {"list": lid, "amount": amount, "how": how}, lid)
 
         return self._change("added", work)
 
+    # -- crafting, and its materials
+
+    @staticmethod
+    def _recipe(how: dict | None, thing: Thing | None, catalog: Catalog | None) -> dict | None:
+        crafts = how is not None and how["t"] == CRAFT
+        return takes(catalog.recipes[thing.id]) if crafts else None
+
+    def _keep_recipe(self, db, touched: Touched, need, recipe: dict | None, t: int) -> None:
+        """What crafting a line takes, on the line (or no longer), and a line for each of its
+        materials the list has none for. One that's not needed any more stays, not shown, with
+        the way that was picked for it."""
+        own = {k: v for k, v in self._own(need).items() if k != "recipe"}
+        db.execute(
+            "UPDATE needs SET details = ? WHERE id = ?",
+            (
+                json.dumps({**own, "recipe": recipe} if recipe else own),
+                touched("needs", need["id"]),
+            ),
+        )
+        have = {self._key(n) for n in self._rows(need["list_id"]) if self._material(n)}
+        for m in recipe["of"] if recipe else ():
+            if (m["unit"], m["what"].casefold()) in have:
+                continue
+            weighed = m["unit"] == "SCU"
+            db.execute(
+                "INSERT INTO needs (id, list_id, what, what_id, kind, amount, unit, created, "
+                "details) VALUES (?,?,?,?,?,0,?,?,?)",
+                (
+                    touched("needs", uuid.uuid4().hex, new=True),
+                    need["list_id"],
+                    m["what"],
+                    f"uuid:{m['id']}" if m["id"] else None,
+                    MATERIAL if weighed else "item",
+                    m["unit"],
+                    t,
+                    json.dumps({"material": True}),
+                ),
+            )
+
+    def _material(self, need: sqlite3.Row) -> bool:
+        return self._own(need).get("material") is True
+
+    @staticmethod
+    def _key(need: sqlite3.Row) -> tuple[str, str]:
+        return need["unit"], need["what"].casefold()
+
+    def _uses(self, lines: list[sqlite3.Row]) -> dict[tuple[str, str], dict]:
+        """What the lines still to craft take, by material: how much in all, the least quality
+        a recipe asks for, and which lines it's for."""
+        out: dict[tuple[str, str], dict] = {}
+        for n in lines:
+            recipe = self._own(n).get("recipe")
+            if not recipe or (left := self._left(n)) <= EPS:
+                continue
+            for m in recipe["of"]:
+                key = (m["unit"], m["what"].casefold())
+                one = out.setdefault(key, {"amount": 0.0, "min": 0, "for": []})
+                amount = rounded(m["n"] * left)
+                one["amount"] = rounded(one["amount"] + amount)
+                one["min"] = max(one["min"], m["min"])
+                one["for"].append({"id": n["id"], "what": n["what"], "n": amount})
+        return out
+
+    def _least(self, need: sqlite3.Row, asked: int = 0) -> int | None:
+        """The quality that will do: what the player aims for, or more where a recipe asks it."""
+        least = max(need["quality_min"] or 0, asked)
+        return least if least > ANY_QUALITY else None
+
+    def _asked(self, need: sqlite3.Row) -> int:
+        if not self._material(need):
+            return 0
+        return self._uses(self._lines(need["list_id"])).get(self._key(need), {}).get("min", 0)
+
+    def do_material(self, ask: Ask) -> dict:
+        """How to get one of the list's materials: bought (at a shop, or any), mined (where, if
+        the player says), or whatever works."""
+        need, catalog = self._need(ask), self._catalog(ask)
+        if not self._material(need):
+            raise ValueError("Bad request.")
+        if ask.body.get("way") == MINE:
+            place = self._text(ask, "place", 80)
+            how = {"t": MINE, **({"place": place} if place else {})}
+        elif ask.body.get("way") in (None, "buy"):
+            good = catalog.materials.get(need["what"].casefold()) if catalog is not None else None
+            how = self._way(ask, good if need["unit"] == "SCU" else None, catalog)
+        else:
+            raise ValueError("Bad request.")
+
+        def work(db, touched, t):
+            db.execute(
+                "UPDATE needs SET how = ? WHERE id = ?",
+                (json.dumps(how) if how else None, touched("needs", need["id"])),
+            )
+            if how is None:
+                said = "any way that works"
+            elif how["t"] == MINE:
+                said = f"mine it{f' at {place}' if place else ''}"
+            else:
+                said = f"buy it at {how.get('shop', 'any shop')}"
+            return Said(
+                f"{need['what']}: {said}.", "need", need["id"], {"how": how}, need["list_id"]
+            )
+
+        return self._change("material", work)
+
+    def do_quality(self, ask: Ask) -> dict:
+        """The quality to aim for in a material, on this list. None: any."""
+        need, least = self._need(ask), ask.body.get("quality")
+        if not self._material(need) or need["unit"] != "SCU":
+            raise ValueError("Bad request.")
+        if least is not None and (
+            isinstance(least, bool) or not isinstance(least, int) or not 1 <= least <= 1000
+        ):
+            raise ValueError("A quality from 1 to 1000, or none.")
+
+        def work(db, touched, t):
+            nid = touched("needs", need["id"])
+            db.execute("UPDATE needs SET quality_min = ? WHERE id = ?", (least, nid))
+            said = f"{need['what']}: {f'quality {least} or better' if least else 'any quality'}."
+            return Said(said, "need", nid, {"quality": least}, need["list_id"])
+
+        return self._change("quality", work)
+
+    def do_crafted(self, ask: Ask) -> dict:
+        """Crafted some: yours, counted for the line, and what they took of the materials
+        counted for this list is used. When less was counted, only that: the player may have
+        had some that's in nobody's records."""
+        need = self._item(ask)
+        recipe, amount = self._own(need).get("recipe"), int(self._amount(ask))
+        if not recipe:
+            raise ValueError("That line isn't one you're crafting.")
+        if amount > self._left(need):
+            raise ValueError("That's more than the list still wants.")
+        place = self._text(ask, "place", 80) or None
+
+        def work(db, touched, t):
+            stock = {self._key(n): n for n in self._rows(need["list_id"]) if self._material(n)}
+            used, short = {}, []
+            for m in recipe["of"]:
+                row, left = stock.get((m["unit"], m["what"].casefold())), rounded(m["n"] * amount)
+                for h, x in self.ledger.counted(FOR, row["id"]) if row is not None else ():
+                    if h["phase"] == "gone" or (n := rounded(min(x, left))) <= EPS:
+                        continue
+                    self._use_up(db, touched, row["id"], h["id"], x, n, t)
+                    used[m["what"]] = rounded(used.get(m["what"], 0) + n)
+                    left = rounded(left - n)
+                if left > EPS:
+                    short.append(m["what"])
+            eid = touched("entry", self._bought(db, need, amount, place, None, t), new=True)
+            self.ledger.claim(db, FOR, need["id"], eid, amount, t)
+            said = f"Crafted {f'{amount} × ' if amount > 1 else ''}{need['what']}."
+            if short:
+                said += f" Not all of its {' and '.join(short)} was counted here."
+            data = {"need": need["id"], "amount": amount, "place": place, "used": used}
+            return Said(said, "need", need["id"], data, need["list_id"])
+
+        return self._change("crafted", work)
+
+    def _use_up(self, db, touched: Touched, nid: str, eid: str, claimed: float, n: float, t: int):
+        """``n`` of what's counted for a material went into something."""
+        touched("entry", eid)
+        self.ledger.unclaim(db, FOR, nid, eid)
+        if (rest := rounded(claimed - n)) > EPS:
+            self.ledger.claim(db, FOR, nid, eid, rest, t)
+        touched("entry", self.ledger.part(db, eid, n, "used", t), new=True)
+
+    def do_offers(self, ask: Ask) -> dict:
+        """The shops that sell one of the list's materials. Asking changes nothing."""
+        need, catalog, where = self._need(ask), self._catalog(ask), self.sessions.where
+        good = catalog.materials.get(need["what"].casefold()) if catalog is not None else None
+        if need["unit"] != "SCU" or not self._material(need):
+            good = None
+        return {
+            "located": catalog is not None and catalog.rings(where) is not None,
+            "offers": catalog.offers(good, where) if good is not None else [],
+        }
+
+    # -- the lines again
+
     def do_amount(self, ask: Ask) -> dict:
-        need = self._need(ask)
+        need = self._item(ask)
         amount = self._amount(ask, need["unit"])
 
         def work(db, touched, t):
@@ -269,14 +507,20 @@ class Shopping(Changing):
 
     def do_way(self, ask: Ask) -> dict:
         """The way for a line, picked in its details: a shop, or none (the plan picks)."""
-        need, catalog = self._need(ask), self._catalog(ask)
-        how = self._way(ask, self._thing(need, catalog), catalog)
+        need, catalog = self._item(ask), self._catalog(ask)
+        thing = self._thing(need, catalog)
+        how = self._way(ask, thing, catalog)
+        recipe = self._recipe(how, thing, catalog)
 
         def work(db, touched, t):
             nid = touched("needs", need["id"])
             db.execute(
                 "UPDATE needs SET how = ? WHERE id = ?", (json.dumps(how) if how else None, nid)
             )
+            self._keep_recipe(db, touched, need, recipe, t)
+            if recipe:
+                said = f"{need['what']}: craft it."
+                return Said(said, "need", nid, {"how": how}, need["list_id"])
             where = f"at {how['shop']}, {how['place']}" if how and "at" in how else "at any shop"
             verb = "rent" if how and how["t"] == "rent" else "get"
             said = f"{need['what']}: {verb} it {where}."
@@ -285,7 +529,7 @@ class Shopping(Changing):
         return self._change("way", work)
 
     def do_remove(self, ask: Ask) -> dict:
-        need = self._need(ask)
+        need = self._item(ask)
 
         def work(db, touched, t):
             self._drop(db, touched, need["id"])
@@ -301,41 +545,54 @@ class Shopping(Changing):
         """Got some, entered by hand: yours, where you say, and counted for the line. More
         than the line needs is yours all the same, free for another list."""
         need = self._need(ask)
-        if need["unit"] != "count":
-            raise ValueError("Enter material where it is: in your ship, or at a station.")
-        amount, left = int(self._amount(ask)), self._left(need)
+        weighed = need["unit"] == "SCU"
+        amount, left = self._amount(ask, need["unit"]), self._left(need)
         if left <= EPS:
             raise ValueError("You have all of those already.")
         price = ask.body.get("price")
         if price is not None and (
             isinstance(price, bool) or not isinstance(price, int) or not 0 <= price < 10**12
         ):
-            raise ValueError("What you paid for each: a whole number, or nothing.")
+            raise ValueError("What you paid: a whole number, or nothing.")
         ship = need["kind"] == "ship"
         if ship and amount > MAX_SHIPS:
             raise ValueError(f"{MAX_SHIPS} ships at once is the most.")
         place = self._text(ask, "place", 80) or None
+        quality = ask.body.get("quality") if weighed else None
+        if quality is not None and (
+            isinstance(quality, bool) or not isinstance(quality, int) or not 0 <= quality <= 1000
+        ):
+            raise ValueError("A quality from 0 to 1000, or nothing.")
+        least = self._least(need, self._asked(need))
+        if least and weighed and (quality or 0) < least:
+            raise ValueError(f"This list wants quality {least} or better.")
 
         def work(db, touched, t):
             over = left
             for n in [1] * amount if ship else [amount]:
-                eid = self._bought(db, need, n, place, price, t)
+                eid = self._bought(db, need, n, place, price, t, quality)
                 touched("entry", eid, new=True)
                 if (use := min(n, over)) > EPS:
                     self.ledger.claim(db, FOR, need["id"], eid, use, t)
                     over -= use
-            many = f"{amount} × " if amount > 1 else ""
+            many = f"{amount:g} SCU of " if weighed else f"{amount} × " if amount > 1 else ""
             said = f"Got {many}{need['what']}{f' at {place}' if place else ''}."
             data = {"need": need["id"], "amount": amount, "place": place, "price": price}
             return Said(said, "need", need["id"], data, need["list_id"])
 
         return self._change("got", work)
 
-    def _bought(self, db, need: sqlite3.Row, n: int, place: str | None, price, t: int) -> str:
+    def _bought(
+        self, db, need: sqlite3.Row, n: float, place: str | None, price, t: int, quality=None
+    ) -> str:
         """An entry for what was got. What was paid is an Expense about it, and then it came
-        from that purchase; with no price, it's something you had."""
+        from that purchase; with no price, it's something you had. ``price``: for each, or for all
+        of it where it's weighed."""
+        weighed = need["unit"] == "SCU"
         led, whose = self.ledger, self.sessions.handle
-        own = {**self._own(need), "price": price}
+        own = {**self._own(need), "price": round(price / n, 4) if weighed and price else price}
+        if weighed:
+            own["n"] = n
         eid = led.add(
             db,
             need["kind"],
@@ -349,7 +606,12 @@ class Shopping(Changing):
             place=place,
             name=need["what"] if need["kind"] == "ship" else None,  # it can hold things
             tool=self.id,
-            details={"got": t, **{k: own[k] for k in ("id", "price") if own.get(k) is not None}},
+            unit=need["unit"],
+            quality=quality,
+            details={
+                "got": t,
+                **{k: own[k] for k in ("id", "price", "n") if own.get(k) is not None},
+            },
         )
         led.known(db, eid, t, place, self.sessions.where)
         came = {}
@@ -361,7 +623,7 @@ class Shopping(Changing):
                 role="expense",
                 direction="out",
                 measure="aUEC",
-                amount=price * n,
+                amount=price if weighed else price * n,
                 unit="aUEC",
                 t=t,
                 subject_id=eid,
@@ -429,14 +691,23 @@ class Shopping(Changing):
 
     def _entered(self, h: sqlite3.Row) -> bool:
         """Entered with Got it, and no other tool has taken it up since."""
-        return set(json.loads(h["details"] or "{}")) == {self.id}
+        if set(json.loads(h["details"] or "{}")) != {self.id}:
+            return False
+        # Material is poured together: never more than was entered, and nothing mined.
+        return h["unit"] == "count" or (
+            h["amount"] <= self.details(h).get("n", 0) + EPS
+            and all(s.kind != "session" and not s.via for s in self.ledger.came(h["id"]))
+        )
 
-    def _spare(self, need: sqlite3.Row, among: list | None = None) -> list:
+    def _spare(
+        self, need: sqlite3.Row, among: list | None = None, asked: int | None = None
+    ) -> list:
         """What you have that would do for a line and counts for nothing yet. A thing is the
         same one by its id or name; material is of the line's kind, and good enough."""
         if among is None:
             among = self.ledger.spare(*THINGS, need["kind"])
-        me, unit, least = self._me(need), need["unit"], need["quality_min"]
+        me, unit = self._me(need), need["unit"]
+        least = self._least(need, self._asked(need) if asked is None else asked)
         return [
             (h, free)
             for h, free in among
@@ -457,6 +728,7 @@ class Shopping(Changing):
             "n": self._shown(n, h["unit"]),
             "place": h["place"],
             "price": self.details(h).get("price"),
+            "quality": h["quality"],
             "t": h["last_known"],
             "entered": self._entered(h),
             "gone": h["state"] if h["phase"] == "gone" else None,
@@ -466,7 +738,10 @@ class Shopping(Changing):
     def _shown(x: float, unit: str) -> float:
         return int(x) if unit == "count" else rounded(x)
 
-    def _line(self, need: sqlite3.Row, spare: list) -> dict:
+    def _line(self, need: sqlite3.Row, spare: list, use: dict | None = None) -> dict:
+        """``use``: what the list's crafting takes of it, for a material."""
+        wanted = use["amount"] if use is not None else need["amount"]
+        asked = use["min"] if use is not None else 0
         got = self.ledger.counted(FOR, need["id"])
         met = rounded(sum(n for _, n in got))
         unit = need["unit"]
@@ -475,17 +750,36 @@ class Shopping(Changing):
             "what": need["what"],
             "kind": need["kind"],
             "unit": unit,
-            "quality": need["quality_min"],
+            "quality": self._least(need, asked),
             "section": self._own(need).get("section", ""),
             "category": self._own(need).get("category", ""),
             "ref": self._me(need)[0],
-            "amount": self._shown(need["amount"], unit),
+            "amount": self._shown(wanted, unit),
             "met": self._shown(met, unit),
-            "left": self._shown(max(0.0, rounded(need["amount"] - met)), unit),
+            "left": self._shown(max(0.0, rounded(wanted - met)), unit),
             "how": json.loads(need["how"]) if need["how"] else None,
             "got": [self._held(h, n) for h, n in got],
-            "have": [self._held(h, n) for h, n in self._spare(need, spare)],
+            "have": [self._held(h, n) for h, n in self._spare(need, spare, asked)],
+            **self._crafting(need),
+            **({"for": use["for"], "asked": asked} if use is not None else {}),
         }
+
+    def _crafting(self, need: sqlite3.Row) -> dict:
+        recipe = self._own(need).get("recipe")
+        return {"craft": recipe} if recipe else {}
+
+    def _materials(self, rows: list[sqlite3.Row], spare: list) -> list[dict]:
+        """What the list's crafting takes, and what's still counted for something it no longer
+        does, so that can be let go."""
+        uses = self._uses([n for n in rows if not self._material(n)])
+        out = []
+        for n in rows:
+            if self._material(n):
+                use = uses.get(self._key(n), {"amount": 0.0, "min": 0, "for": []})
+                line = self._line(n, spare, use)
+                if line["amount"] or line["got"]:
+                    out.append(line)
+        return sorted(out, key=lambda x: (-len(x["for"]), x["what"]))
 
     def state(self) -> dict:
         """Every list with its lines, the open ones first, then the last finished."""
@@ -501,7 +795,9 @@ class Shopping(Changing):
             "CASE WHEN state = 'done' THEN -closed ELSE created END, rowid",
             (self.id,),
         ):
-            lines = [self._line(n, spare) for n in needs[r["id"]]]
+            rows = needs[r["id"]]
+            lines = [self._line(n, spare) for n in rows if not self._material(n)]
+            materials = self._materials(rows, spare)
             lists.append(
                 {
                     "id": r["id"],
@@ -509,8 +805,15 @@ class Shopping(Changing):
                     "done": r["state"] == "done",
                     "closed": r["closed"],
                     "lines": lines,
+                    "materials": materials,
                     "met": sum(not x["left"] for x in lines),
-                    "spent": sum((g["price"] or 0) * g["n"] for x in lines for g in x["got"]),
+                    "spent": round(
+                        sum(
+                            (g["price"] or 0) * g["n"]
+                            for x in [*lines, *materials]
+                            for g in x["got"]
+                        )
+                    ),
                 }
             )
         return {
@@ -524,23 +827,38 @@ class Shopping(Changing):
         lid = self._list(ask.text("list"))["id"]
         catalog, where = self._catalog(ask), self.sessions.where
         items: dict[str, str] = {}
-        wants = []
-        for n in self._lines(lid):
+        wants, renew = [], []
+        lines = self._lines(lid)
+        for n in lines:
             thing = self._thing(n, catalog)
             if thing is None:
                 continue
             items[n["id"]] = thing.id
-            if (left := self._left(n)) > EPS:
-                how = json.loads(n["how"]) if n["how"] else None
+            how = json.loads(n["how"]) if n["how"] else None
+            if how is not None and how["t"] == CRAFT:
+                now = catalog.recipes.get(thing.id)
+                if now is not None and takes(now) != self._own(n).get("recipe"):
+                    renew.append(n["id"])
+            elif (left := self._left(n)) > EPS:
                 wants.append((n["id"], thing, how, int(left)))
+        uses = self._uses(lines)
+        for n in self._rows(lid) if catalog is not None else ():
+            good = catalog.materials.get(n["what"].casefold())
+            use = uses.get(self._key(n)) if self._material(n) and n["unit"] == "SCU" else None
+            how = json.loads(n["how"]) if n["how"] else None
+            # A shop doesn't say what quality it sells, so it's no answer to a quality.
+            if not good or not use or self._least(n, use["min"]) or (how and how["t"] == MINE):
+                continue
+            if (left := self._left(n)) > EPS:
+                wants.append((n["id"], good, how, left))
         offers = (
             catalog.plan(wants, where, fewest=ask.body.get("fewest") is True)
             if catalog is not None
             else {}
         )
         cost = sum(
-            offers[key]["price"] * n
-            for key, _, _, n in wants
+            offers[key]["price"] * offers[key]["buys"]
+            for key, _, _, _ in wants
             if key in offers and offers[key]["way"] == "buy"  # never a day's rent
         )
         return {
@@ -550,6 +868,7 @@ class Shopping(Changing):
             "here": where.landing if where is not None else None,
             "items": items,
             "offers": offers,
-            "cost": cost,
+            "renew": renew,
+            "cost": round(cost),
             "stops": len({(o["place"], o["system"]) for o in offers.values()}),
         }

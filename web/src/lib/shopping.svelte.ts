@@ -1,4 +1,4 @@
-// Requisitions (spec decisions 290.1 to 290.5): your lists, kept on the PC. They come in the live
+// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 for crafting): your lists, kept on the PC. They come in the live
 // feed, like every tool's; where to go is worked out by the agent from the price lists, for
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
@@ -11,12 +11,30 @@ export interface Held {
   id: string;
   n: number;
   place: string | null;
+  /** Material's, when it's known. */
+  quality?: number | null;
   price?: number | null;
   t: number;
   /** Entered with Got it, and no other tool keeps it: it can be taken back here. */
   entered: boolean;
   /** Why it's no longer yours ("used", "sold"); it still counts for the line. */
   gone: string | null;
+}
+
+/** One of a recipe's materials, as the line keeps it. */
+export interface Takes {
+  what: string;
+  unit: string;
+  /** How much for one. */
+  n: number;
+  min: number;
+}
+export interface Crafting {
+  /** Seconds for one. */
+  s: number;
+  of: Takes[];
+  /** The recipe leaves a choice, and the list counts the first ones. */
+  choice: boolean;
 }
 
 export interface Line {
@@ -26,6 +44,8 @@ export interface Line {
   kind: string;
   /** "count", or "SCU" for material. */
   unit: string;
+  /** The least quality that will do, for material. */
+  quality?: number | null;
   section: string;
   category: string;
   /** The price lists' id for it, or "" when it had none. */
@@ -34,7 +54,9 @@ export interface Line {
   met: number;
   left: number;
   /** The way picked; null: the plan picks. */
-  how: { t: Way; at?: number; shop?: string; place?: string } | null;
+  how: { t: Way | "craft" | "mine"; at?: number; shop?: string; place?: string } | null;
+  /** What crafting one takes, while that's its way. */
+  craft?: Crafting;
   got: Held[];
   /** Yours, and not counted for any list. */
   have: Held[];
@@ -44,12 +66,22 @@ export interface Line {
   offer?: Offer | null;
 }
 
+/** What a list's crafting takes, worked out by the agent from its lines. */
+export interface Material extends Line {
+  /** The least quality that will do, or null for any. */
+  quality: number | null;
+  /** The least a recipe asks for; the rest is the player's own aim. */
+  asked: number;
+  for: { id: string; what: string; n: number }[];
+}
+
 export interface List {
   id: string;
   name: string;
   done: boolean;
   closed: number | null;
   lines: Line[];
+  materials: Material[];
   met: number;
   spent: number;
 }
@@ -69,6 +101,8 @@ export interface Where {
   here: string | null;
   items: Record<string, string>;
   offers: Record<string, Offer>;
+  /** Lines whose recipe is another in the version that's installed now. */
+  renew: string[];
   cost: number;
   stops: number;
 }
@@ -125,6 +159,40 @@ export function whereToGo(list: string, plan: Plan): Promise<Where> {
 export function withPlan(list: List | null, where: Where | null): Line[] {
   const w = where && where.list === list?.id ? where : null;
   return (list?.lines ?? []).map((l) => ({ ...l, item: w?.items[l.id] ?? null, offer: w?.offers[l.id] ?? null }));
+}
+
+/** Its materials, the same way. */
+export function materialsOf(list: List | null, where: Where | null): Material[] {
+  const w = where && where.list === list?.id ? where : null;
+  return (list?.materials ?? []).map((m) => ({ ...m, offer: w?.offers[m.id] ?? null }));
+}
+
+/** The shops that sell one of the list's materials. */
+export function shopsOf(need: string): Promise<{ located: boolean; offers: Offer[] }> {
+  return toolCall("shopping", { action: "offers", need });
+}
+
+/** An amount in its own unit: "3", "0.42 SCU". */
+export function much(n: number, unit: string): string {
+  const said = n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  return unit === "SCU" ? `${said} SCU` : said;
+}
+
+const keyOf = (unit: string, what: string) => `${unit} ${what.toLowerCase()}`;
+
+/** What a craft still waits for: its materials the list hasn't enough of counted. */
+export function waitsFor(line: Line, materials: Material[]): string[] {
+  const short = new Set(materials.filter((m) => m.left).map((m) => keyOf(m.unit, m.what)));
+  return (line.craft?.of ?? []).filter((t) => short.has(keyOf(t.unit, t.what))).map((t) => t.what);
+}
+
+/** How many of a line could be crafted now from what's counted, for this line alone. */
+export function canCraft(line: Line, materials: Material[]): number {
+  if (!line.craft) return 0;
+  const met = new Map(materials.map((m) => [keyOf(m.unit, m.what), m.met]));
+  // A hair over, so that 0.3 of 0.1 is three.
+  const each = line.craft.of.map((t) => Math.floor((met.get(keyOf(t.unit, t.what)) ?? 0) / t.n + 0.002));
+  return Math.min(line.left, ...each);
 }
 
 /** One change. What it did, or why it couldn't, shows in the result line; what it did isn't
@@ -184,8 +252,21 @@ export function parsePrice(s: string): number | null {
   return /^(\d+|\d{1,3}([,. ]\d{3})+)$/.test(v) ? Number(v.replace(/[,. ]/g, "")) : NaN;
 }
 
+/** A quality as it's typed: a whole number from 0 to 1000. Null: nothing typed; NaN: not one. */
+export function parseQuality(s: string): number | null {
+  const v = s.trim();
+  if (!v) return null;
+  return /^\d{1,4}$/.test(v) && Number(v) <= 1000 ? Number(v) : NaN;
+}
+
+/** An amount of SCU as it's typed, with a point or a comma. NaN: not one. */
+export function parseScu(s: string): number {
+  const v = s.trim().replace(",", ".");
+  return /^\d{1,4}(\.\d{1,3})?$/.test(v) && Number(v) > 0 ? Number(v) : NaN;
+}
+
 /** + Add. With no list yet, the agent makes the first one. */
-export async function addToList(what: { item: string; amount: number; way?: Way; shop?: number }): Promise<void> {
+export async function addToList(what: { item: string; amount: number; way?: Way | "craft"; shop?: number }): Promise<void> {
   const out = await changeShopping({ action: "add", list: target(shopping.part, shopping.list)?.id ?? null, ...what });
   if (out?.list) workOn(out.list);
 }
@@ -216,6 +297,11 @@ export function stops(lines: Line[]): Stop[] {
   return [...out.values()].sort((a, b) => (a.ring ?? 0) - (b.ring ?? 0) || a.system.localeCompare(b.system) || a.place.localeCompare(b.place));
 }
 
+/** What a line costs at the shop the plan has: whole boxes, for material. */
+export function lineCost(l: Line): number {
+  return l.offer ? l.offer.price * (l.offer.buys ?? l.left) : 0;
+}
+
 export function stopCost(s: Stop): number {
-  return s.shops.flatMap((x) => x.lines).reduce((sum, l) => sum + (l.offer!.way === "buy" ? l.offer!.price * l.left : 0), 0);
+  return s.shops.flatMap((x) => x.lines).reduce((sum, l) => sum + (l.offer!.way === "buy" ? lineCost(l) : 0), 0);
 }
