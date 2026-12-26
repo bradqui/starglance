@@ -391,6 +391,8 @@ class LocalServer:
         self.lists = None
         """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
         devices search them; only this server switches them on or off (decision 287.2)."""
+        self.descriptions = None
+        """What the game says about an item (itemtext.Descriptions); none in a replay."""
         self.recipes = None
         """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
         none in a replay."""
@@ -1042,6 +1044,8 @@ class LocalServer:
         )
 
     async def _finder_item(self, request: web.Request) -> web.Response:
+        if "about" in request.query:
+            return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
         tid = request.query.get("id", "")
@@ -1104,6 +1108,16 @@ class LocalServer:
                 "yours": [s.cls for s in ships if s.cls in yours],
             }
         )
+
+    async def _item_text(self, request: web.Request) -> web.Response:
+        """``?about=<its whole name>`` (``&id=`` where it's known, ``&ship=1``): the game's own
+        words about it, null when there are none. A name is enough, so it works for what's
+        typed and with no price lists. The first one waits for the game's files to be read."""
+        ask, text = request.query, None
+        name, tid = ask["about"][:120], ask.get("id", "")[:80]
+        if self.descriptions is not None and name.strip():
+            text = await self.descriptions.of(name, tid, ship=ask.get("ship") == "1")
+        return web.json_response({"text": text})
 
     def tools_state(self) -> dict | None:
         """What the tools share in the live feed: the sessions, or why there's nothing
