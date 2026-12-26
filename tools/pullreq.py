@@ -114,10 +114,34 @@ def split_site(found: dict[str, list[str]]) -> tuple[dict[str, list[str]], list[
     return app, site
 
 
+def _says_none(text: str) -> bool:
+    return text.strip().lower().rstrip(".") in _NONE
+
+
 def notes(section: str | None) -> str:
-    """A section's notes, word for word; empty when it says there are none."""
-    text = (section or "").strip()
-    return "" if text.lower().rstrip(".") in _NONE else text
+    """A section's notes, word for word; empty when it says there are none. None says it for
+    the heading it's under, so the others keep theirs."""
+    kept: list[str] = []
+    first = True  # nothing yet under this heading
+    for line in (section or "").strip().split("\n"):
+        if _HEADING.match(line):
+            first = True
+        elif first and line.strip():
+            first = False
+            if _says_none(line):
+                continue
+        kept.append(line)
+    text = "\n".join(kept).strip()
+    return text if groups(text) else ""
+
+
+def none_and_more(section: str) -> bool:
+    """Whether None is followed by other text under the same heading, which would be printed."""
+    for _, under in groups(section):
+        first, _, rest = under.strip().partition("\n")
+        if _says_none(first) and rest.strip():
+            return True
+    return False
 
 
 def groups(text: str) -> list[tuple[str, str]]:
@@ -169,6 +193,11 @@ def check(
             problems.append(
                 "The description's Changelog section is empty. Write what players and admins "
                 "will notice, or None if they won't notice anything."
+            )
+        elif none_and_more(section):
+            problems.append(
+                "The description's Changelog section says None and then more under the same "
+                "heading: leave only None there, and put the rest above the Changelog section."
             )
 
     if not release and not _same(changelog, base_changelog):

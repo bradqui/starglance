@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { age, best, fitLine, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+
+const offer = (o: Partial<Offer> = {}): Offer => ({
+  at: 1,
+  shop: "Example Outfitters",
+  place: "Lorville",
+  planet: "Hurston",
+  system: "Stanton",
+  ring: 2,
+  price: 100,
+  t: 0,
+  way: "buy",
+  source: "uex",
+  old: false,
+  before: false,
+  ...o,
+});
+const DAY = 86400000;
+
+describe("the Market's words", () => {
+  it("says how far to trust a price", () => {
+    const now = 70 * DAY;
+    expect(trust(offer({ t: now - 3 * DAY }), "5.0", now)).toBe("3 d");
+    expect(trust(offer({ old: true, before: true }), "5.0", now)).toBe("2 mo, old, before 5.0");
+    expect(trust(offer({ before: true }), null, now)).toBe("2 mo");
+  });
+  it("says how old a price is", () => {
+    const now = 1000 * DAY;
+    const said = [0, 0.9, 1, 59, 60, 400, 800].map((d) => age(now - d * DAY, now));
+    expect(said).toEqual(["today", "today", "1 d", "59 d", "2 mo", "13 mo", "2 y"]);
+    expect(age(now + DAY, now)).toBe("today"); // a clock that disagrees
+  });
+  it("names the system only when it helps", () => {
+    expect(whereabouts(offer())).toBe("Lorville, Hurston");
+    expect(whereabouts(offer({ ring: 3 }))).toBe("Lorville, Hurston, Stanton");
+    expect(whereabouts(offer({ ring: null, planet: "" }))).toBe("Lorville, Stanton");
+    expect(whereabouts(offer({ ring: null }), true)).toBe("Lorville, Hurston");
+  });
+  it("writes prices the same everywhere", () => expect(price(2550000)).toBe("2,550,000"));
+});
+
+describe("an item's prices", () => {
+  it("are grouped by how near, one way at a time", () => {
+    const all = [offer({ ring: 0 }), offer({ ring: 0, price: 120 }), offer({ ring: 3 }), offer({ ring: 0, way: "rent" })];
+    expect(groupOffers(all, "buy").map((g) => [g.name, g.offers.length])).toEqual([
+      ["Where you are", 2],
+      ["Elsewhere", 1],
+    ]);
+  });
+  it("are grouped by system when nobody knows where you are", () => {
+    const all = [offer({ ring: null }), offer({ ring: null, system: "Pyro" }), offer({ ring: null })];
+    expect(groupOffers(all, "buy").map((g) => [g.name, g.offers.length])).toEqual([
+      ["Stanton", 2],
+      ["Pyro", 1],
+    ]);
+  });
+});
+
+describe("an item sold in many shops", () => {
+  const many = Array.from({ length: 14 }, (_, n) => offer({ shop: `Shop ${n}`, ring: n < 3 ? 0 : 3, price: 200 - n }));
+  it("shows the nearest ten, and how many more there are", () => {
+    const { shown, more, count, low } = shopsFor([...many, offer({ way: "rent", price: 1 })], "buy", false);
+    expect(shown).toEqual(many.slice(0, NEAREST));
+    expect([more, count]).toEqual([4, 14]);
+    expect(low?.shop).toBe("Shop 13"); // the lowest is known even while it isn't shown
+  });
+  it("shows them all when asked", () => {
+    const { shown, more } = shopsFor(many, "buy", true);
+    expect([shown.length, more]).toEqual([14, 0]);
+  });
+  it("has nothing to hide with ten or fewer, or none", () => {
+    expect(shopsFor(many.slice(0, 10), "buy", false).more).toBe(0);
+    expect(shopsFor(many, "rent", false)).toEqual({ shown: [], more: 0, count: 0, low: null });
+  });
+});
+
+describe("what an item's prices come down to", () => {
+  it("is the nearest and the cheapest", () => {
+    const [near, low] = [offer({ ring: 0, price: 120 }), offer({ ring: 3, price: 90 })];
+    expect(best([near, offer({ ring: 0, price: 130 }), low, offer({ way: "rent", price: 1 })])).toEqual({ way: "buy", near, low });
+    expect(best([])).toBe(null);
+  });
+  it("is what it rents for when nobody sells it, and never a guess at the nearest", () => {
+    const rent = offer({ way: "rent", ring: null });
+    expect(best([rent])).toEqual({ way: "rent", near: null, low: rent });
+  });
+  it("says how far to trust a price", () => {
+    expect(trust(offer({ t: 0, old: true, before: true }), "5.0", 90 * DAY)).toBe("3 mo, old, before 5.0");
+    expect(trust(offer({ t: 0, before: true }), null, DAY)).toBe("1 d");
+  });
+});
+
+describe("what was viewed", () => {
+  it("is the last few, newest first, each once", () => {
+    for (let n = 0; n < MAX_RECENT + 3; n++) viewed(`i${n}`);
+    viewed("i9");
+    expect(recent.ids.slice(0, 2)).toEqual(["i9", `i${MAX_RECENT + 2}`]);
+    expect([recent.ids.length, new Set(recent.ids).size]).toEqual([MAX_RECENT, MAX_RECENT]);
+    const none = { q: "", section: "", category: "", way: "" as const, shop: "recent" as const, fits: "", sort: "near" as const };
+    expect(toParams(none).get("ids")).toBe(recent.ids.join(","));
+  });
+  it("is nothing when what was kept isn't a list", () => {
+    expect(["{}", "no", null, '[1,"a"]'].map(savedRecent)).toEqual([[], [], [], ["a"]]);
+  });
+});
+
+describe("a search", () => {
+  it("sends only what's set", () => {
+    const none = { q: "  ", section: "", category: "", way: "" as const, shop: "" as const, fits: "", sort: "near" as const };
+    expect(toParams(none).toString()).toBe("sort=near&limit=40");
+    const p = toParams({ ...none, q: " beam & co ", shop: "here", way: "rent" }, 40);
+    expect([p.get("q"), p.get("here"), p.get("way"), p.get("offset")]).toEqual(["beam & co", "1", "rent", "40"]);
+    expect(toParams({ ...none, fits: "TEST_Kite" }).get("fits")).toBe("TEST_Kite");
+  });
+});
+
+describe("which ships a part goes on", () => {
+  const fits = (yours: [string, number][], others: number, have = 1) =>
+    fitLine({ size: 1, have, yours: yours.map(([name, places]) => ({ name, places })), others: Array(others).fill("Test Barge") });
+  it("says yours first, with how many places when there are more", () => {
+    expect(fits([["Test Kite", 2], ["Test Heron", 1]], 12)).toBe("Yours: Test Kite (2), Test Heron, and 12 other ships");
+    expect(fits([["Test Kite", 1]], 1)).toBe("Yours: Test Kite, and 1 other ship");
+    expect(fits([["Test Kite", 1]], 0)).toBe("Yours: Test Kite");
+  });
+  it("says when it's none of yours, and nothing about yours when you have none", () => {
+    expect(fits([], 3)).toBe("None of yours, but 3 ships");
+    expect(fits([], 3, 0)).toBe("3 ships");
+    expect(fits([], 0)).toBe("No ship Starglance knows of comes with one like it.");
+  });
+});
