@@ -293,7 +293,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             return reader.install.path if reader.install else None
 
         server.recipes = Recipes(folder, lists.craft)
-        server.loot = Loot(folder, lambda read: lists.loot(read["items"]))
+        server.loot = Loot(folder, lambda read: lists.loot(read["items"], read["sites"]))
 
         # Ships' mounts from FleetYards (decision 370.1): off until the player says yes too.
         lists.mounts = Mounts(lists.changed)

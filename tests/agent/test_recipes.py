@@ -446,12 +446,16 @@ def test_loot_is_found_with_a_certain_place_first(catalog):
     ]
     assert rows[1]["loot"] == {"rarity": "", "at": ["contested", "onyx"]}, "one name, one thing"
     assert (rows[1]["section"], rows[1]["near"]) == ("Armor", None)
-    assert catalog.item(guid(5))["loot"] == {"rarity": "Rare", "at": ["onyx"]}
+    assert catalog.item(guid(5))["loot"] == {"rarity": "Rare", "at": ["onyx"], "sites": {}}
     assert catalog.item(guid(4))["loot"] is None
     assert catalog.find("uex-i9", "Lost Helmet").id == guid(8)
     assert not catalog.search(way="loot", here=True)["rows"]
     catalog.craft({})
     assert catalog.get(guid(5)) is not None, "still loot"
+    depots = [{"on": "Example Planet", "names": ["Depot 1"]}]
+    catalog.loot({guid(5): loot("Green Helmet", "Rare", "onyx")}, {"onyx": depots, "farro": depots})
+    assert catalog.item(guid(5))["loot"]["sites"] == {"onyx": depots}, "only its own places'"
+    assert "sites" not in catalog.search(way="loot")["rows"][0]["loot"]
     catalog.loot({})
     assert catalog.get(guid(5)) is None and not catalog.search(way="loot")["rows"]
 

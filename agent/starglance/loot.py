@@ -8,6 +8,8 @@ kind of place, only where the files single the item out for one.
   those (``EVENTS``), or when a place's loot names the item (``PLACES``). One named in more
   than ``MANY`` kinds of place is singled out for none. What's put somewhere by itself, not in
   loot, is left out: keycards, batteries and fuses for the most part.
+- **Each kind of place has its sites by name** (``SITES``, decision 379.1), from the star map's
+  records in the same database. Which of them an item is at isn't known: the loot is the same.
 - **No chances.** The files only weigh items against each other.
 - How the game matches tags isn't written down anywhere: ``_Loot`` says what's taken to be so.
 
@@ -21,10 +23,10 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from .gamedb import GameDb, Record, Ref
-from .gamefacts import GameReading, Kind, texts
+from .gamefacts import GameReading, Kind, Look, texts
 from .recipes import _Reading
 
-VERSION = 1
+VERSION = 2
 """Of what's kept, so a change in how it's read reads it again."""
 MANY = 3
 """An item named in more kinds of place than this is in all of them, more or less."""
@@ -61,6 +63,18 @@ PLACES = (
     ("distribution", r"distributioncentre|dcdelving"),
 )
 """The same places by the names of their loot's records, the first that fits."""
+SITES = {
+    "contested": r"ContestedZone_RR_P\d+_(L\d|LEO)",
+    "distribution": r"Stanton\d_DistributionCentre_.+",
+    "onyx": r"\w+_ASD_Delve_Facility_\d+",
+    "lazarus": r"\w+_ASD_\w+_Lazarus(Complex|TransportHub)_.+",
+    "farro": r"\w+_ASD_DF_FarroDataCenter_\d+",
+}
+"""The star map's records that are sites of a place, by their whole names. Only the places whose
+records were seen to be just what's in the game (5.0.205): others have records for sites that
+weren't found there. A name that's only a placeholder is left out."""
+IN_A_STATION = ("contested",)
+"""Sites that go by the station they're in: their own names say no more than what they are."""
 PLAIN = ("FPS_Consumable", "Cargo")
 """Kinds of item that are never singled out by name: pens and commodities are everywhere."""
 
@@ -237,13 +251,39 @@ class _Loot(_Reading):
         return reached, every
 
 
+def sites(look: Look) -> dict[str, list[dict]]:
+    """``{place: [{"on": the planet or moon, "names": [...]}]}``, "" for no body that has a
+    name. A place without any isn't in it."""
+    found: dict[str, dict[str, set[str]]] = {}
+    for record in look.db.of_type("StarMapObject"):
+        called = record.name.rpartition(".")[2]
+        place = next((p for p, says in SITES.items() if re.fullmatch(says, called)), None)
+        if place is None:
+            continue
+        own = look.db.read(record)
+        name, over = _called(look, own), _called(look, look.go(own.get("parent")))
+        if place in IN_A_STATION:
+            name, over = over or name, ""
+        if name:
+            found.setdefault(place, {}).setdefault(over, set()).add(name)
+    return {
+        place: [{"on": on, "names": sorted(names)} for on, names in sorted(groups.items())]
+        for place, groups in found.items()
+    }
+
+
+def _called(look: Look, what: dict) -> str:
+    return " ".join(look.text(what.get("name")).split())
+
+
 def _ids(refs: Any) -> list[str]:
     return [r.id for r in refs or () if isinstance(r, Ref)]
 
 
 def extract(data: bytes, ini: str) -> dict:
     """``{"items": {id: {name, kind, maker, rarity, at}}, "left": how many had no name}``.
-    ``rarity`` is one of ``RARITIES`` or "", ``at`` the places (those of ``EVENTS``)."""
+    ``rarity`` is one of ``RARITIES`` or "", ``at`` the places (those of ``EVENTS``). Beside
+    them, ``sites``."""
     loot = _Loot(GameDb(data), texts(ini))
     reached: set[str] = set()
     named: dict[str, set[str]] = {}
@@ -276,7 +316,7 @@ def extract(data: bytes, ini: str) -> dict:
             continue
         rarity = RARITIES[loot.rare[rid]] if rid in loot.rare else ""
         items[rid] = {**item, "name": name, "rarity": rarity, "at": sorted(at - {"", UNKNOWN})}
-    return {"items": items, "left": left}
+    return {"items": items, "left": left, "sites": sites(loot)}
 
 
 class Loot(GameReading):
