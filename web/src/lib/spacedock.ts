@@ -21,6 +21,8 @@ export interface OwnShip {
 }
 export interface DockPart {
   id: string;
+  /** The game's class for it: what a loadout keeps. */
+  cls: string;
   name: string;
   size: number;
   stats: PartStats | null;
@@ -41,6 +43,8 @@ export interface DockMount {
   unknown: boolean;
   /** Where each of them is on the 3D ship, by FleetYards' names from the hull in. */
   spots: string[];
+  /** It isn't what the ship comes with there. */
+  changed: boolean;
   on: DockMount[];
 }
 export interface DockShip {
@@ -50,8 +54,31 @@ export interface DockShip {
   /** All its mounts are here; else only what's inside it. */
   whole: boolean;
   mounts: DockMount[];
+  /** What its parts come to, and what they do as it comes: `"<kind>.<figure>"`. */
+  totals: Totals;
+  stock: Totals;
+  /** What a loadout takes that the ship doesn't come with; null with no price lists. */
+  cost: { parts: number; low: number; unsold: number } | null;
+}
+export type Totals = Record<string, number>;
+/** One of your loadouts (decision 383.2), as the live feed has it. */
+export interface Loadout {
+  id: string;
+  cls: string;
+  model: string;
+  /** The ship of yours it's for; null: any of that model, or one you plan. */
+  ship: string | null;
+  name: string;
+  fitted: boolean;
+  changes: number;
+}
+export interface DockState {
+  loadouts: Loadout[];
+  undo: { rev: number; said: string } | null;
 }
 export interface FitPart extends DockPart {
+  /** It's in there now. */
+  now: boolean;
   /** It's what the ship comes with. */
   stock: boolean;
   /** The price lists know it: it has a page of its own in the Market. */
@@ -68,13 +95,19 @@ export interface Fitting {
 const get = <T>(path: string, signal: AbortSignal) => ask<T>(`/api/spacedock/${path}`, { signal, cache: "no-store" });
 export const dockShips = (signal: AbortSignal) => get<DockShips>("ships", signal);
 /** Picks a ship: the PC may then ask FleetYards for its mounts, if that's switched on. */
-export const dockShip = (cls: string, signal: AbortSignal) => get<DockShip>(`ship?${new URLSearchParams({ cls })}`, signal);
-export const dockFits = (cls: string, at: string, signal: AbortSignal) => get<Fitting>(`fits?${new URLSearchParams({ cls, at })}`, signal);
+export const dockShip = (cls: string, loadout: string, signal: AbortSignal) => get<DockShip>(`ship?${new URLSearchParams({ cls, loadout })}`, signal);
+export const dockFits = (cls: string, at: string, loadout: string, signal: AbortSignal) => get<Fitting>(`fits?${new URLSearchParams({ cls, at, loadout })}`, signal);
 
 /** What's open: kept while the page is, whichever tool is picked. */
 export interface DockPick {
   cls: string;
+  /** Which of your ships, when it's one. */
+  ship: string;
+  /** "" for the ship as it comes. */
+  loadout: string;
   at: string;
+  /** The place that's open, by its name: rows part and join as parts change. */
+  spot: string;
   part: string;
 }
 
@@ -139,6 +172,30 @@ export function findMount(mounts: DockMount[], at: string): { mount: DockMount; 
   }
   return null;
 }
+/** The row a place is in now. */
+export function rowOf(mounts: DockMount[], spot: string): string {
+  for (const m of mounts) {
+    if (m.spots.includes(spot)) return m.at;
+    const deeper = rowOf(m.on, spot);
+    if (deeper) return deeper;
+  }
+  return "";
+}
+/** What tells several alike apart: the side each is on when that does, else a number. */
+export function sidesSaid(spots: string[]): string[] {
+  const words = spots.map((s) => ["left", "right", "top", "bottom", "front", "rear"].filter((w) => s.split(/[/_\W]+/).includes(w)).join(" "));
+  const good = words.every(Boolean) && new Set(words).size === words.length;
+  return spots.map((_, i) => (good ? words[i][0].toUpperCase() + words[i].slice(1) : String(i + 1)));
+}
+
+/** The models you've made loadouts for and don't have: the ones you plan. */
+export function planned(loadouts: Loadout[], yours: OwnShip[]): { cls: string; name: string }[] {
+  const have = new Set(yours.map((y) => y.cls));
+  return [...new Map(loadouts.filter((l) => !have.has(l.cls)).map((l) => [l.cls, { cls: l.cls, name: l.model }])).values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+/** A ship's loadouts: its own, and those for any of its model. Without a ship, all of the model's. */
+export const loadoutsOf = (loadouts: Loadout[], cls: string, ship: string): Loadout[] => loadouts.filter((l) => l.cls === cls && (!ship || l.ship === null || l.ship === ship));
+
 /** Every number along the way: two wings with a gun each are two guns. */
 export const howMany = (found: { mount: DockMount; around: DockMount[] }): number => [...found.around, found.mount].reduce((n, m) => n * m.n, 1);
 
@@ -220,6 +277,9 @@ function beside(key: string, a: PartStats, b: PartStats | null): -1 | 0 | 1 {
   return x > y === more ? 1 : -1;
 }
 
+/** A figure's name where there's little room: "Damage/sec". */
+export const inShort = (label: string): string => label.replace(/ per second$/, "/sec").replace(/ per /, "/");
+
 /** What the parts can be sorted by: the figures any of them has, then price and name. */
 export function sortsFor(parts: FitPart[]): { id: string; label: string }[] {
   const seen = new Map<string, string>();
@@ -237,4 +297,50 @@ export function sortParts(parts: FitPart[], by: string): FitPart[] {
   };
   // Infinity less Infinity is no number, so the same are told apart first.
   return [...parts].sort((a, b) => (value(a) === value(b) ? a.name.localeCompare(b.name) : value(a) - value(b)));
+}
+
+// ---------------------------------------------------------------- what it all comes to
+
+const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
+/** What's shown of a ship's totals, and whether more is better: null when neither is. */
+const TOTALS: [key: string, label: string, more: boolean | null, write?: (v: number) => string][] = [
+  ["WeaponGun.dps", "Damage per second", true],
+  ["WeaponGun.sustained", "Sustained", true],
+  ["WeaponGun.alpha", "Damage per salvo", true],
+  ["distortion", "Distortion per second", true],
+  ["missiles", "Missiles", true],
+  ["Missile.damage", "Their damage", true],
+  ["bombs", "Bombs", true],
+  ["Bomb.damage", "Their damage", true],
+  ["Shield.shield", "Shield health", true],
+  ["Shield.regen", "Shield regen per second", true],
+  ["PowerPlant.made", "Power made", true],
+  ["power", "Power used at most", false],
+  ["Cooler.cooling", "Cooling", true],
+  ["QuantumDrive.speed", "Quantum speed", true, (v) => `${n(v / 1e6)} Mm/s`],
+  ["QuantumDrive.spool", "Spool", false, (v) => `${n(v)} s`],
+  ["Container.scu", "Ore it holds", true, (v) => `${n(v)} SCU`],
+];
+export interface TotalRow {
+  key: string;
+  label: string;
+  value: string;
+  /** Beside the ship as it comes: "+120"; "" when it's the same. */
+  diff: string;
+  beside: -1 | 0 | 1;
+}
+export function totalRows(now: Totals, stock: Totals): TotalRow[] {
+  return TOTALS.filter(([key]) => now[key] || stock[key]).map(([key, label, more, write = n]) => {
+    const [a, b] = [now[key] ?? 0, stock[key] ?? 0];
+    const diff = Math.round((a - b) * 1000) / 1000;
+    return { key, label, value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
+  });
+}
+/** What a loadout takes, in words. */
+export function costSaid(cost: DockShip["cost"], price: (v: number) => string): string {
+  if (!cost?.parts) return "";
+  const parts = `${cost.parts} part${cost.parts === 1 ? "" : "s"} it doesn't come with`;
+  const sold = cost.parts - cost.unsold;
+  if (!sold) return `${parts}, sold in no shop UEX knows`;
+  return `${parts}: ${price(cost.low)} aUEC at the least${cost.unsold ? `, and ${cost.unsold} sold in no shop UEX knows` : ""}`;
 }

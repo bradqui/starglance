@@ -1,15 +1,258 @@
-"""Spacedock: any ship as it comes, and what goes on each of its mounts (spec decisions 378.1 and
-378.2). It keeps no records yet: its page asks ``/api/spacedock/*``, which ``spacedock.py`` answers
-from the player's game files, FleetYards' mounts and the price lists."""
+"""Spacedock: any ship as it comes, what goes on each of its mounts (spec decisions 378.1 and
+378.2), and the loadouts you make for one (383.2).
+
+What a ship is and what fits comes from ``/api/spacedock/*`` (``spacedock.py``), which needs no
+records. A loadout is kept here: a ship's model, and only the parts that differ from what it
+comes with (``loadout.py``).
+
+- **What a ship comes with is never changed:** the first change to it starts a loadout.
+- **A loadout is for one ship of yours,** or for any of its model: one you plan has no ship, and
+  is that ship's once you have it.
+- **Which one is fitted** is for the player to say: the game doesn't.
+- **Every change applies at once,** and the last can be taken back (``Changing``).
+"""
 
 from __future__ import annotations
 
-from .toolkit import Tool
+import json
+import sqlite3
+import uuid
+
+from . import loadout
+from .shipfacts import Mount, Ship, ShipFacts
+from .toolchanges import Changing, Said
+from .toolkit import Ask
+
+MAX_NAME = 60
+MOST = 200
+"""Loadouts in all."""
+MAX_PLACES = 60
+"""Changed at once: a big ship's turrets."""
 
 
-class Spacedock(Tool):
+class Spacedock(Changing):
     id = "spacedock"
     label = "Spacedock"
+    tables = ("loadouts",)
+    about = "loadout"
+
+    # ------------------------------------------------------------ what there is
+
+    def _rows(self) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM loadouts ORDER BY created, rowid").fetchall()
+
+    def _row(self, lid: str) -> sqlite3.Row:
+        row = self.db.execute("SELECT * FROM loadouts WHERE id = ?", (lid,)).fetchone()
+        if row is None:
+            raise ValueError("That loadout isn't there any more.")
+        return row
+
+    def _ship_of(self, row: sqlite3.Row) -> str | None:
+        """The ship of yours it's for, while you have it."""
+        ship = self.ledger.entry(row["ship_id"], "ship") if row["ship_id"] else None
+        return ship["id"] if ship is not None else None
 
     def state(self) -> dict:
-        return {}
+        facts = self.sessions.ships
+        out = []
+        for r in self._rows():
+            ship = self._ship_of(r)
+            model = facts.ships.get(r["cls"]) if facts is not None else None
+            out.append(
+                {
+                    "id": r["id"],
+                    "cls": r["cls"],
+                    "model": model.name if model else json.loads(r["details"]).get("model", ""),
+                    "ship": ship,
+                    "name": r["name"],
+                    # One whose ship is gone isn't on anything.
+                    "fitted": bool(r["fitted"]) and ship is not None,
+                    "changes": len(json.loads(r["parts"])),
+                }
+            )
+        return {"loadouts": out, "undo": self.undo_state()}
+
+    def parts(self, lid: str) -> tuple[str, loadout.Parts]:
+        """A loadout's model and what differs, for what the page shows of it."""
+        row = self._row(lid)
+        return row["cls"], json.loads(row["parts"])
+
+    # ------------------------------------------------------------ what was sent, checked
+
+    def _model(self, ask: Ask, cls: str) -> tuple[ShipFacts, Ship, tuple[Mount, ...]]:
+        """The model and its mounts. All of them have to be here: a loadout goes by their names."""
+        facts = self.sessions.ships
+        ship = facts.ships.get(cls) if facts is not None else None
+        if ship is None:
+            raise ValueError("Your game files don't have that ship.")
+        mounts = getattr(getattr(ask.desk, "lists", None), "mounts", None)
+        known = mounts.ships.get(cls) if mounts is not None else None
+        if known is None:
+            raise ValueError("Get the ship's mounts first: a loadout goes by them.")
+        return facts, ship, facts.full(known)
+
+    def _for(self, ask: Ask, cls: str) -> str | None:
+        """The ship of yours it's for; none: any of that model."""
+        sid = ask.text("ship")
+        if not sid:
+            return None
+        yours = self.sessions.yours
+        row = next((r for r in yours.ships() if r["id"] == sid), None)
+        model = yours.model(row) if row is not None else None
+        if model is None or model.cls != cls:
+            raise ValueError("That isn't a ship of yours of that model.")
+        return sid
+
+    def _name(self, said: str, cls: str, but: str = "") -> str:
+        """One no other loadout of the model has: the page lists them by it."""
+        name = " ".join(said.split())[:MAX_NAME]
+        taken = {r["name"].casefold() for r in self._rows() if r["cls"] == cls and r["id"] != but}
+        if name:
+            if name.casefold() in taken:
+                raise ValueError(f"There's another loadout called {name}.")
+            return name
+        n = 1
+        while f"loadout {n}" in taken:
+            n += 1
+        return f"Loadout {n}"
+
+    def _new(self, db, touched, t: int, cls: str, ship: str | None, name: str, parts: dict) -> str:
+        if len(self._rows()) >= MOST:
+            raise ValueError(f"There are {MOST} loadouts already. Delete one first.")
+        lid = uuid.uuid4().hex
+        facts = self.sessions.ships
+        model = {"model": facts.ships[cls].name}
+        db.execute(
+            "INSERT INTO loadouts (id, cls, ship_id, name, parts, created, changed, details) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (lid, cls, ship, name, json.dumps(parts), t, t, json.dumps(model)),
+        )
+        return touched("loadouts", lid, new=True)
+
+    def _said(self, text: str, lid: str, data: dict) -> Said:
+        return Said(text, "loadout", lid, data, lid)
+
+    # ------------------------------------------------------------ changes
+
+    def do_new(self, ask: Ask) -> dict:
+        """One of a ship as it comes, or a copy of another (``from``)."""
+        source = self._row(ask.text("from")) if ask.text("from") else None
+        cls = source["cls"] if source is not None else ask.text("cls")
+        facts = self.sessions.ships
+        if facts is None or cls not in facts.ships:
+            raise ValueError("Your game files don't have that ship.")
+        ship, name = self._for(ask, cls), self._name(ask.text("name"), cls)
+        parts = json.loads(source["parts"]) if source is not None else {}
+
+        def work(db, touched, t):
+            lid = self._new(db, touched, t, cls, ship, name, parts)
+            of = f", a copy of {source['name']}" if source is not None else ""
+            return self._said(f"Started {name}{of}.", lid, {"cls": cls, "name": name})
+
+        return self._change("made", work)
+
+    def do_fit(self, ask: Ask) -> dict:
+        """A part in one place, or in several alike (``at``); ``part`` "" empties them. With no
+        loadout (``id``) it's the ship as it comes, and this starts one."""
+        row = self._row(ask.text("id")) if ask.text("id") else None
+        cls = row["cls"] if row is not None else ask.text("cls")
+        facts, ship, mounts = self._model(ask, cls)
+        places, part = list(dict.fromkeys(ask.ids("at"))), ask.text("part").lower()
+        if not places or len(places) > MAX_PLACES:
+            raise ValueError("Where does it go?")
+        whose = self._for(ask, cls) if row is None else None
+        parts = json.loads(row["parts"]) if row is not None else {}
+        off: list[str] = []
+        done = 0
+        for at in places:
+            now = {p: m.has for p, m, _ in self._walk(facts, ship, mounts, parts)}
+            if now.get(at) == part and len(places) > 1:
+                continue  # some of them have it already
+            parts, came = loadout.fit(facts, ship, mounts, parts, at, part)
+            off += came
+            done += 1
+        if not done:
+            raise ValueError("That's in all of them already.")
+
+        def work(db, touched, t):
+            if row is None:
+                name = self._name("", cls)
+                lid = self._new(db, touched, t, cls, whose, name, parts)
+            else:
+                name, lid = row["name"], touched("loadouts", row["id"])
+                db.execute(
+                    "UPDATE loadouts SET parts = ?, changed = ? WHERE id = ?",
+                    (json.dumps(parts), t, lid),
+                )
+            here = facts.part(part)
+            what = here.name if here is not None else "Nothing"
+            many = f"{done} × " if done > 1 and here is not None else ""
+            said = f"{name}: {many}{what} fitted." if here else f"{name}: taken out."
+            if names := [p.name for c in off if (p := facts.part(c)) is not None and p.name]:
+                one = names[0] if len(names) == 1 else f"{len(names)} parts"
+                said += f" {one} came off with what was there."
+            return self._said(said, lid, {"at": places, "part": part, "off": off})
+
+        return self._change("fitted", work)
+
+    @staticmethod
+    def _walk(facts: ShipFacts, ship: Ship, mounts: tuple[Mount, ...], parts: loadout.Parts):
+        return loadout.walk(facts, loadout.worn(facts, mounts, parts), ship.tags)
+
+    def do_rename(self, ask: Ask) -> dict:
+        row = self._row(ask.text("id"))
+        if not ask.text("name").strip():
+            raise ValueError("A loadout needs a name.")
+        name = self._name(ask.text("name"), row["cls"], but=row["id"])
+        if name == row["name"]:
+            raise ValueError("Nothing is changed.")
+
+        def work(db, touched, t):
+            lid = touched("loadouts", row["id"])
+            db.execute("UPDATE loadouts SET name = ?, changed = ? WHERE id = ?", (name, t, lid))
+            return self._said(f"{row['name']} is now {name}.", lid, {"name": name})
+
+        return self._change("renamed", work)
+
+    def do_delete(self, ask: Ask) -> dict:
+        row = self._row(ask.text("id"))
+
+        def work(db, touched, t):
+            touched("loadouts", row["id"])
+            db.execute("DELETE FROM loadouts WHERE id = ?", (row["id"],))
+            said = f"Deleted {row['name']}."
+            return Said(said, "loadout", row["id"], {"name": row["name"]}, None)
+
+        return self._change("deleted", work)
+
+    def do_fitted(self, ask: Ask) -> dict:
+        """This is on the ship now; with no ``id``, it's as it comes. For the player to say: the
+        game doesn't. Nothing moves in the ledger."""
+        row = self._row(ask.text("id")) if ask.text("id") else None
+        cls = row["cls"] if row is not None else ask.text("cls")
+        ship = self._for(ask, cls)
+        if ship is None:
+            raise ValueError("Which of your ships?")
+        if row is not None and row["ship_id"] != ship and self._ship_of(row) is not None:
+            raise ValueError("That loadout is another ship's. Copy it first.")
+        name = self.ledger.entry(ship, "ship")["name"]
+        was = [r for r in self._rows() if r["ship_id"] == ship and r["fitted"]]
+        if [r["id"] for r in was] == ([row["id"]] if row is not None else []):
+            raise ValueError("That's what's on it already.")
+
+        def work(db, touched, t):
+            for r in was:
+                db.execute(
+                    "UPDATE loadouts SET fitted = 0 WHERE id = ?", (touched("loadouts", r["id"]),)
+                )
+            if row is not None:
+                db.execute(
+                    "UPDATE loadouts SET fitted = 1, ship_id = ? WHERE id = ?",
+                    (ship, touched("loadouts", row["id"])),
+                )
+            what = row["name"] if row is not None else "What it comes with"
+            said = f"{what} is on {name} now."
+            lid = row["id"] if row is not None else None
+            return Said(said, "loadout", lid or ship, {"ship": ship, "loadout": lid}, lid)
+
+        return self._change("on", work)
