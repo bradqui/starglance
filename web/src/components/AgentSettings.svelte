@@ -704,6 +704,14 @@
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />
+      {#if w.keep_front !== undefined}
+        <Toggle
+          label="Keep the game in front"
+          hint="Clicking or touching Starglance won't take the keyboard from the game, so your Actions still get there. It takes it only while you type in a box."
+          checked={w.keep_front}
+          onchange={(on) => appWindow.setKeepFront(on)}
+        />
+      {/if}
       <Row label="Show Starglance in" hint={SHOW_IN_HINT[w.show_in ?? "both"]} stack>
         <Seg
           label="Show Starglance in"

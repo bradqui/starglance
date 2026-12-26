@@ -18,6 +18,9 @@ This page is the short version. The full policy, with every file and setting, is
 - The Options the game saved, from Star Citizen 5.0 on. Those say whether Game Telemetry is on and what passphrase the game asks for. Starglance sends the passphrase back to the game on your PC and nowhere else.
 - The game's own place names from its `Data.p4k`, once per game version, so you see "Lorville" and not an internal ID.
 - Which language your game is set to, and that language's wording of the notices Starglance looks for in the log. This comes from `user.cfg`, your own language file in the game's folder if you have one, and `Data.p4k`.
+- The game's own descriptions of items and ships, also from `Data.p4k`, once per game version, when you open one in the Market, Requisitions or the Ledger. They're never sent to your fleet.
+- How things are crafted, also from `Data.p4k`, once per game version, when you open the Market.
+- What ships are called and which mining bags, shields, and other parts they come with, from the same file, when you open Quarry or the Market.
 
 It never reads the game's memory or touches Easy Anti-Cheat. It only sends the game two things. One is the game's own passphrase, on Star Citizen 5.0. The other is an Actions button you use, as a key you bound yourself or, where Star Citizen 5.0 lets apps use that action directly, the action's name, and only while Star Citizen is the window in front. That button can be in the cockpit, on a phone or tablet you've allowed, or on your fleet's page when you're signed in.
 
@@ -28,15 +31,18 @@ It never reads the game's memory or touches Easy Anti-Cheat. It only sends the g
 - The hubs of the fleets you join get your display name and a name for your PC. That's your Windows computer name unless you change it when you join, and the hub forgets it when the PC leaves. After that, each hub only gets what you choose to share with it.
 - Each hub also gets the list of game actions with your key bindings, so it can show buttons to you. It only gets your own pages of buttons if you switch on **Actions from its page** for that fleet. The hub keeps both in memory while you're connected, and it doesn't show your pages to anybody else.
 - GitHub gets asked for the latest version every few hours. That doesn't include anything about you, and you can switch it off. Updates are downloaded from GitHub too.
+- If you switch on **Public price lists from UEX** (in the Market), your PC downloads public price lists from UEX, a community site, and searches them itself. UEX sees your IP address, and that it's Starglance and which version. Starglance's maintainers see only totals there, such as how many requests all copies of the app made. It never gets what you search for or where you are.
 - A problem report only goes to the fleet you pick, and only when you click Send.
 
-If you never join a fleet or pair a device, the only thing the agent contacts is GitHub, to ask for the latest version.
+If you never join a fleet, pair a device, or switch on UEX's price lists, the only thing the agent contacts is GitHub, to ask for the latest version.
 
 **Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 
+**Pictures of items and ships.** If you switch on **Show pictures from FleetYards**, the page loads the picture of each item or ship you open, in the Market, on a list in Requisitions or in the Ledger, from FleetYards. FleetYards sees your IP address, which item or ship you opened, and the address the page is open at on your PC or home network. It never gets your searches, the rest of your lists or of what you have, or where you are. This is off by default, a yes to ship models doesn't switch it on, and each device has its own switch under **Settings → Display**.
+
 **Discord pictures.** If a member connected Discord, the fleet page loads their picture straight from Discord. It only asks for the picture, but Discord sees your IP address, like any website would.
 
-**What it keeps.** Starglance keeps its settings, your dashboard layout, the last 30 minutes of game data for problem reports, and your tool records (sessions such as a mining run, your ships and bags and what you entered as being in them, with a copy a day for a week) in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. Your tool records stay on your PC: they're never in a problem report and never sent to a hub. Mining's **Capture Cargo** has the game take a screenshot and reads the corner of it where the cargo panel is, on your PC, only when you click it, and keeps nothing of it. The key that links your PC to a hub is in Windows Credential Manager.
+**What it keeps.** Starglance keeps its settings, your dashboard layout, the last 30 minutes of game data for problem reports, and your tool records (sessions such as a mining run, your ships and bags and what you entered as being in them, your shopping lists and what you got for them, and what you add or change in the Ledger, with a copy a day for a week) in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. Your tool records stay on your PC: they're never in a problem report and never sent to a hub. Quarry's **Capture Cargo** has the game take a screenshot and reads the corner of it where the cargo panel is, on your PC, only when you click it, and keeps nothing of it. The key that links your PC to a hub is in Windows Credential Manager.
 
 ## On your org's hub
 
