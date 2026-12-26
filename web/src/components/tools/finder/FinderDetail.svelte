@@ -8,6 +8,7 @@
   import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import PartStats from "../PartStats.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
   import Recipe from "./Recipe.svelte";
@@ -87,6 +88,10 @@
       <p class="sub fits"><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</p>
       {#if !item.fits.all}<p class="sub fits">Only the ships you've picked under Fits my ship are looked at.</p>{/if}
     {/if}
+  {/if}
+  {#if item.stats}
+    {#if !item.fits}<p class="fits"><span class="label">Size {item.stats.size}</span></p>{/if}
+    <PartStats stats={item.stats} />
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>

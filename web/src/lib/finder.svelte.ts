@@ -3,6 +3,7 @@
 // results it shows and one item's prices. Nothing here contacts UEX.
 
 import { ask, type ListsSection } from "./lists.svelte";
+import type { PartStats } from "./partstats";
 import type { Recipe } from "./recipes";
 
 // The pages that show prices take it from here.
@@ -78,6 +79,8 @@ export interface FinderItem {
   craft: Recipe | null;
   /** The ships it goes on; null when it isn't known (decision 368.2). */
   fits: Fits | null;
+  /** What it does, in figures, when it's a ship's part (decision 0.1). */
+  stats: PartStats | null;
 }
 
 export interface Fits {
