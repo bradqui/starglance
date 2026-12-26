@@ -58,8 +58,10 @@ _IPV6 = re.compile(
 )
 
 
-def players_in(lines: Iterable[str], handle: str | None = None) -> list[str]:
-    """Other players' handles in these Game.log lines, in order of appearance."""
+def players_in(lines: Iterable[str], handle: str | None = None, notices=None) -> list[str]:
+    """Other players' handles in these Game.log lines, in order of appearance. ``notices``:
+    the game's notices in its own language (gamelang.Notices), so a handle in a notice that
+    isn't in English is found too."""
     found: list[str] = []
 
     def add(name: str | None) -> None:
@@ -68,7 +70,7 @@ def players_in(lines: Iterable[str], handle: str | None = None) -> list[str]:
             found.append(name)
 
     for line in lines:
-        ev = parse_line(line)
+        ev = parse_line(line, notices)
         if ev is None:
             continue
         d = ev.data
