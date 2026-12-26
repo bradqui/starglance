@@ -4111,7 +4111,6 @@
   "error.mining.no_bag": "沒有這個礦袋。",
   "error.mining.no_bag_type": "沒有這種礦袋類型。",
   "error.mining.no_ship": "沒有這艘艦船。",
-  "error.mining.nothing_aboard": "{ship} 上什麼也沒有。",
   "error.mining.nothing_to_unload": "{ship} 的掛架上沒有可卸下的東西。",
   "error.mining.one_slot": "{ship} 有 {slots} 個礦袋插槽。",
   "error.mining.one_slot_in_use": "{ship} 有 {slots} 個礦袋插槽，已用 {used} 個。",

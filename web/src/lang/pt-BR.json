@@ -4111,7 +4111,6 @@
   "error.mining.no_bag": "Essa bolsa não existe.",
   "error.mining.no_bag_type": "Esse tipo de bolsa não existe.",
   "error.mining.no_ship": "Essa nave não existe.",
-  "error.mining.nothing_aboard": "Não há nada a bordo de {ship}.",
   "error.mining.nothing_to_unload": "Não há nada para descarregar no suporte de {ship}.",
   "error.mining.one_slot": "{ship} tem {slots} encaixe de bolsa.",
   "error.mining.one_slot_in_use": "{ship} tem {slots} encaixe de bolsa e {used} em uso.",

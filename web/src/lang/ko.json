@@ -4111,7 +4111,6 @@
   "error.mining.no_bag": "그런 가방이 없습니다.",
   "error.mining.no_bag_type": "그런 가방 종류가 없습니다.",
   "error.mining.no_ship": "그런 함선이 없습니다.",
-  "error.mining.nothing_aboard": "{ship}에 실린 것이 없습니다.",
   "error.mining.nothing_to_unload": "{ship}의 거치대에 내릴 것이 없습니다.",
   "error.mining.one_slot": "{ship}의 가방 슬롯은 {slots}개입니다.",
   "error.mining.one_slot_in_use": "{ship}의 가방 슬롯은 {slots}개이고 {used}개가 사용 중입니다.",

@@ -4111,7 +4111,6 @@
   "error.mining.no_bag": "そのバッグはありません。",
   "error.mining.no_bag_type": "そのバッグの種類はありません。",
   "error.mining.no_ship": "その船はありません。",
-  "error.mining.nothing_aboard": "{ship}には何も積まれていません。",
   "error.mining.nothing_to_unload": "{ship}のラックには、降ろすものがありません。",
   "error.mining.one_slot": "{ship}のバッグスロットは{slots}個です。",
   "error.mining.one_slot_in_use": "{ship}のバッグスロットは{slots}個で、{used}個が使用中です。",

@@ -4111,7 +4111,6 @@
   "error.mining.no_bag": "Diesen Sack gibt es nicht.",
   "error.mining.no_bag_type": "Diesen Sacktyp gibt es nicht.",
   "error.mining.no_ship": "Dieses Schiff gibt es nicht.",
-  "error.mining.nothing_aboard": "An Bord der {ship} ist nichts.",
   "error.mining.nothing_to_unload": "An der Halterung der {ship} ist nichts zum Entladen.",
   "error.mining.one_slot": "{ship} hat {slots} Sackplatz.",
   "error.mining.one_slot_in_use": "{ship} hat {slots} Sackplatz, belegt sind {used}.",
