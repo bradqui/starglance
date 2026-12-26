@@ -355,10 +355,13 @@ class Pipeline:
         events = self._log.on_log(
             ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
         )
+        destroyed, self._log.destroyed = self._log.destroyed, None
         if not quiet:
             for event in events:
                 if not self._stream_says(event.kind):
                     self._emit(self._overlay.name_event(event) if game50.on() else event)
+            if destroyed is not None:
+                self._notify("destroyed", destroyed)
 
     def _stream_says(self, kind: str) -> bool:
         """The stream raises this kind of event now: it has stated what the log's line is

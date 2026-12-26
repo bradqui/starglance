@@ -4,6 +4,7 @@
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
+  import { lootPicks, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
   import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
@@ -11,6 +12,7 @@
   import Best from "../finder/Best.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import PartStats from "../PartStats.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
   import Shops from "./Shops.svelte";
@@ -81,14 +83,29 @@
   const cost = $derived(parsePrice(paid));
   const badCost = $derived(Number.isNaN(cost));
   async function got() {
-    if (badCost) return;
-    await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null ? { price: cost } : {}) });
+    if (badCost && !looting) return;
+    await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null && !looting ? { price: cost } : {}) });
   }
 
   const WAYS: { way: Way; title: string }[] = [
     { way: "buy", title: "Buy" },
     { way: "rent", title: "Rent" },
   ];
+  // Looting it (decision 369.3): where the game's files say, or a place of the player's own. A
+  // place's sites can be picked by name (379.2).
+  const looting = $derived(line.how?.t === "loot");
+  const places = $derived(lootSites(item?.loot).map((at) => ({ ...at, groups: lootPicks(at) })));
+  const known = $derived(places.flatMap((at) => [at.name, ...at.groups.flatMap((g) => g.picks.map((p) => p.place))]));
+  const picks = $derived(looting ? (line.how?.place ?? "") : "");
+  /** The place of the player's own that's kept: only another one starts the field over, not the
+   * item being looked up again. */
+  const own = $derived(known.includes(picks) ? "" : picks);
+  let spot = $state("");
+  $effect(() => {
+    void lineId;
+    spot = own;
+  });
+  const lootAt = (at: string) => changeShopping({ action: "way", need: line.id, way: "loot", ...(at.trim() ? { place: at } : {}) });
   /** Its materials, each with how the list gets it. */
   const takes = $derived(
     (line.craft?.of ?? []).map((t) => ({ ...t, m: materials.find((m) => m.unit === t.unit && m.what.toLowerCase() === t.what.toLowerCase()) })),
@@ -121,6 +138,10 @@
   </header>
 {/if}
 <ItemText name={line.what} id={line.ref} ship={line.kind === "ship"} />
+{#if item?.stats}
+  <p class="sub">Size {item.stats.size}</p>
+  <PartStats stats={item.stats} />
+{/if}
 
 <div class="want">
   <span class="big num" class:met={!line.left}>{line.met} / {line.amount}</span>
@@ -129,7 +150,7 @@
   {/if}
 </div>
 
-{#if item?.offers.length && line.left && !line.craft}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
+{#if item?.offers.length && line.left && !line.craft && line.how?.t !== "loot"}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
 
 {#if line.craft && line.left}
   <section>
@@ -169,10 +190,10 @@
     <div class="form">
       <span class="set-field"><span>How many</span><Amount label="How many you got" bind:value={n} /></span>
       <label class="set-field"><span>Where they are</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
-      <label class="set-field"><span>Paid for each</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>
-      <button type="button" class="set-btn primary" disabled={shopping.busy || badCost} onclick={got}>Got it</button>
+      {#if !looting}<label class="set-field"><span>Paid for each</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+      <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={got}>Got it</button>
     </div>
-    {#if badCost}<p class="set-alert warn">What you paid is a whole number, or nothing.</p>{/if}
+    {#if badCost && !looting}<p class="set-alert warn">What you paid is a whole number, or nothing.</p>{/if}
   </section>
 {/if}
 
@@ -191,6 +212,39 @@
       <button type="button" class="pickway" aria-pressed={!line.how} disabled={!writes} onclick={() => line.how && changeShopping({ action: "way", need: line.id })}>
         <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
       </button>
+    {/if}
+    {#if item.loot || looting}
+      <h4><span class="chip waychip loot">Loot</span>{#if item.loot?.rarity}<span class="sub">{item.loot.rarity}</span>{/if}</h4>
+      {#each places as at (at.id)}
+        <button type="button" class="pickway" aria-pressed={picks === at.name} disabled={!writes} onclick={() => lootAt(at.name)}>
+          <span class="at"><b>{at.name}</b><span class="sub">{at.count > 1 ? `Any of the ${at.count}.` : "It can turn up here."}</span></span>
+        </button>
+        {#if at.groups.some((g) => g.picks.length)}
+          <details class="pickone" open={at.groups.some((g) => g.picks.some((p) => p.place === picks))}>
+            <summary>{at.many ? "Pick a planet or moon" : "Pick one"}</summary>
+            {#each at.groups as g (g.on)}
+              {#if g.on}<p class="sub">{g.on}</p>{/if}
+              {#each g.picks as p (p.place)}
+                <button type="button" class="pickway" aria-pressed={picks === p.place} disabled={!writes} onclick={() => lootAt(p.place)}>
+                  <span class="at"><b>{p.label}</b></span>
+                </button>
+              {/each}
+            {/each}
+          </details>
+        {/if}
+      {/each}
+      <button type="button" class="pickway" aria-pressed={looting && !line.how?.place} disabled={!writes} onclick={() => lootAt("")}>
+        <span class="at"><b>Loot it anywhere</b>{#if !places.length}<span class="sub">It can turn up in many places.</span>{/if}</span>
+      </button>
+      {#if own}
+        <button type="button" class="pickway" aria-pressed="true" disabled={!writes}><span class="at"><b>{picks}</b><span class="sub">Your own place</span></span></button>
+      {/if}
+      {#if writes}
+        <form class="form spot" onsubmit={(e) => (e.preventDefault(), lootAt(spot))}>
+          <label class="set-field"><span>A place of your own</span><input class="set-input" maxlength="80" placeholder="Where you'll look" bind:value={spot} /></label>
+          <button type="submit" class="set-btn" disabled={shopping.busy || !spot.trim() || (looting && spot.trim() === line.how?.place)}>Loot it there</button>
+        </form>
+      {/if}
     {/if}
     {#each WAYS as { way, title } (way)}
       {#if item.offers.some((o) => o.way === way)}
@@ -281,6 +335,30 @@
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     align-items: end;
     gap: 8px 10px;
+  }
+  .pickone {
+    margin-left: 8px;
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
+  }
+  .pickone summary {
+    padding: 6px 0;
+    color: var(--text-2);
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .pickone p {
+    margin: 6px 0 2px;
+  }
+  @media (pointer: coarse) {
+    .pickone summary {
+      min-height: 44px;
+      box-sizing: border-box;
+      padding: 12px 0;
+    }
+  }
+  .spot {
+    margin-top: 10px;
   }
   .form .set-btn {
     justify-content: center;
