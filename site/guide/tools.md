@@ -6,12 +6,13 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are five tools, each named after a place:
+There are six tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 - **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
+- **[Spacedock](#spacedock)** shows what's on a ship, and what fits it.
 - The **[Ledger](#ledger)** shows everything you have and where it is, whichever tool you entered it in.
 
 ## Sessions
@@ -78,13 +79,14 @@ The Market answers "where can I buy this?" for ship parts, weapons, armor, other
 - **Pictures** of the item or ship you open come from [FleetYards.net](/fleet/fleetyards), a community site, if you want them. They're off until you say yes. The Market asks when you open something, until you answer, and **Settings → Display → Show pictures from FleetYards** changes it later, on each device by itself. FleetYards then sees your IP address and which item or ship you open, but never your searches. Not everything has a picture. Starglance only shows one when it's sure it's the same thing, and the section's icon stays when it isn't.
 - **What the game says about it** is under its name: its size, grade and class where the game gives them, then its description. **More** shows the rest. Starglance reads it from your own game files, in English, so the first one can take a few seconds after a patch. A few things have none.
 - **How to craft it.** An item that can be crafted shows its materials, how long it takes, and what better materials change. With **Craft** chosen in the filters, that comes before the shops. A quality of 500 is average, and 700 or more is worth going for. It also shows which contracts can give you its blueprint, and the reputation they need. The game's files don't name a source for about half of the blueprints, and the Market says so when that's the case. Items that no shop sells are in the Market too, if they can be crafted or looted. The recipes come from your own game files, so they match your version. The first time after a patch, they take a few seconds to show up.
+- **What a ship part does.** Open a gun, missile, shield, quantum drive, or another ship part to see its stats, such as damage, range, or shield health. **On the ship** shows the power it uses, its signatures, and its mass. They come from your own game files, so they match your version. **Sustained** is what a gun does with the trigger held down, counting the time it needs to recharge or cool. A distortion gun's damage wears down a ship's systems, not its hull. What gets through a target's armor isn't counted, and a gun that charges up shows only its damage a shot. For a few guns the game's files give two rates of fire, so you see both, and no damage a second. Turrets, gimbals, and flight blades don't have stats yet.
 - **Where to loot it.** An item that can turn up as loot says so, with how rare it is. When your game files single it out for a certain place, such as contested zones, the Market names the place. For contested zones, distribution centers, Onyx Facilities, Lazarus complexes and Farro Data Centers, it also lists which ones there are, and the item can turn up at any of them. Most loot can turn up in many places, and then it says that instead. With **Loot** chosen in the filters, items with a certain place come first. The files don't say how likely anything is, so the Market doesn't either.
 - **Fits my ship** shows only what goes inside a ship you pick: shields, coolers, power plants, quantum drives, and jump drives, with your own ships at the top of the list. Open one of those parts to see its size and which ships it goes on. Starglance works this out from your game files, by the parts each ship comes with, so the first time after a patch it takes a few seconds to show up.
 - **Guns, missile racks, and the rest** need the ship's mounts, which your game files don't show. Pick a ship and click **Get ships' mounts** to get them from [FleetYards.net](/fleet/fleetyards), a community site. It then sees your IP address and which ships you pick there, but never which ones you have. The Market shows what goes on the ship as it comes from the shop: if you've changed a turret or a rack, what goes on the new one may differ. Liveries aren't in it. You can switch this on only on the PC, and **Stop getting ships' mounts** switches it off again.
 - **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Market open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
 - **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching UEX's price lists on or off is done on the PC. Switching them off deletes them, for every tool that uses them.
 
-The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented and what your game files say can be crafted or looted, and it doesn't show an item's stats yet.
+The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented and what your game files say can be crafted or looted, and it doesn't show the stats of armor, clothing, or anything you carry yet.
 
 ## Requisitions
 
@@ -93,7 +95,7 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Add to a list from the Market.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on, and if you have no list yet, the first one is made for you. Adding something that's already on the list adds to its amount.
 - **What** shows what you're getting and how much of it you have. **How** shows where to go: the places to stop at, nearest to you first, and what to buy at each. **Cheapest** picks the lowest price for each line. **Fewest stops** picks shops that have the most on your list together.
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read your lists.
-- **Click a line** to see its picture, if you switched pictures on, and what the game says about it, as in the Market. There you can also change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
+- **Click a line** to see its picture, if you switched pictures on, and what the game says about it, as in the Market. For a ship part, you also see its figures. There you can also change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
 - **Got it** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
 - **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**, and so are things from your other tools, such as a ship in Quarry.
 - **Craft it.** A line can be crafted instead of bought, if your game's files have a recipe for it. Use **Add, to craft** in the Market, or pick **Craft it** under **How to get it** on the line. The list then works out all the materials you need, and How shows where to buy them, what to mine or find, and what you can craft.
@@ -110,13 +112,27 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 
 Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
 
+## Spacedock
+
+Spacedock shows any ship the way it comes, and what else goes on it.
+
+- **Pick a ship.** Yours are listed first, with the one you're in at the top, then every ship in your game's files. **I have this ship** adds it to your Ledger.
+- **Its mounts** are in groups: weapons, missiles and bombs, systems, utility and flight. What sits on another mount is inside it, like a gun on its gimbal. A mount marked **Part of the ship** can't be changed.
+- **See it in 3D** if you click **Show it** when Spacedock asks. The ship stands between its mounts, with a line to where each one is. Drag to turn it, and double-click to put it back. When you click a mount, the ship turns to it and comes closer, and the other mounts are out of the way until you close it. On a phone, the ship is above the list. The models come from FleetYards.net, under the same setting as the ship in your cockpit.
+- **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
+- **Parts no shop sells** are in a list of their own under the ones you can buy or craft.
+- **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
+- **Guns, racks and the rest** need **Get ships' mounts**, the same switch as in the Market. Without it, you see what's inside the ship: shields, coolers, power plants, and quantum and jump drives.
+
+Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Spacedock shows ships as they come, not what you've fitted yourself. Liveries aren't in it yet.
+
 ## Ledger
 
 The Ledger shows everything you have in one place: your ships and what's in them, bags, ore and refined material, refinery jobs, and what you got for your lists.
 
 - **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
 - **Find something** by its name, or by the ship, bag or station it's in.
-- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market.
+- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market. For a ship part, you also see its figures.
 - **Add your ships** with **Add**, then **Ship**. Search every ship in your game's files and pick as many as you like, even two of the same. The other tools then know they're yours: the Market lists them first under **Fits my ship**, and Quarry offers them under **+ Ship**.
 - **Add** something else you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
 - **Change an item** after you click it: **Move** it to a place or into one of your ships, or say it was **Used**, **Sold** or **Lost**. You can do that with all of them or just some. What you sold it for is optional, and is kept as income. **Still there** updates when you last saw it. **Remove** is for something you entered by mistake. If a list in Requisitions counts it and you didn't add it here, remove it from there instead.

@@ -12,6 +12,7 @@
   import Best from "../finder/Best.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import PartStats from "../PartStats.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
   import Shops from "./Shops.svelte";
@@ -134,6 +135,10 @@
   </header>
 {/if}
 <ItemText name={line.what} id={line.ref} ship={line.kind === "ship"} />
+{#if item?.stats}
+  <p class="sub">Size {item.stats.size}</p>
+  <PartStats stats={item.stats} />
+{/if}
 
 <div class="want">
   <span class="big num" class:met={!line.left}>{line.met} / {line.amount}</span>

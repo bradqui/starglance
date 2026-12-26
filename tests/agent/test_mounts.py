@@ -132,6 +132,9 @@ class Site:
         self.status = 200
         self.headers: dict[str, str] = {}
         self.seen: list[dict] = []
+        self.slugs = ["test-kite", "test-barge"]
+        self.by_name: list[dict] = []
+        self.names: list[str] = []
 
     async def __aenter__(self) -> "Site":
         app = web.Application()
@@ -151,6 +154,11 @@ class Site:
         self.seen.append(dict(r.headers))
         if self.status != 200:
             return web.Response(status=self.status, headers=self.headers)
+        if r.match_info["path"] == "models/slugs":
+            return web.json_response(self.slugs, headers=self.headers)
+        if r.match_info["path"] == "models" and "page" not in r.query:
+            self.names = r.query.getall("q[nameIn][]")
+            return web.json_response({"items": self.by_name}, headers=self.headers)
         if r.match_info["path"] == "models":
             page = int(r.query["page"])
             ships = [("test-kite", "test_kite"), ("test-barge", "TEST_Barge")]
@@ -183,7 +191,7 @@ def run(work) -> None:
     asyncio.run(go())
 
 
-MODELS, HARD = "models", "models/test-kite/hardpoints/"
+MODELS, SLUGS, HARD = "models", "models/slugs", "models/test-kite/hardpoints/"
 
 
 def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, home):
@@ -198,7 +206,7 @@ def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, hom
         m.want(kite)
         assert m.state()["fetching"] == "TEST_Kite"
         await settled(m)
-        assert site.asked == [MODELS, MODELS, HARD]
+        assert site.asked == [SLUGS, HARD], "the class says which"
         assert set(m.ships) == {"TEST_Kite"} and m.state()["errors"] == {}
         assert {h["User-Agent"].split("/")[0] for h in site.seen} == {"Starglance"}
         assert not any("Referer" in h or "Cookie" in h for h in site.seen)
@@ -210,12 +218,36 @@ def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, hom
         now[0] += mounts.WEEK + 1
         again.want(kite)
         await settled(again)
-        assert site.asked[3:] == [MODELS, MODELS, HARD]
+        assert site.asked[2:] == [SLUGS, HARD]
         await again.set_on(False)
         assert again.ships == {} and not (home / "mounts").exists()
         assert publiclists.load_on(mounts.SOURCE) is False
 
     run(work)
+
+
+def test_a_ship_it_calls_something_else(facts):
+    kite = facts.ships["TEST_Kite"]
+    other = {"slug": "test-other", "scIdentifier": "test_other"}
+
+    async def by_name(site, m, _now):
+        site.slugs = ["test-kite-mk-i"]
+        site.by_name = [other, {"slug": "test-kite", "scIdentifier": "TEST_Kite"}]
+        await m.set_on(True)
+        m.want(kite)
+        await settled(m)
+        assert site.asked == [SLUGS, MODELS, HARD] and "TEST_Kite" in m.ships
+        assert site.names == ["Test", "Test Kite", "Kite"], "it leaves the maker out"
+
+    async def by_the_whole_list(site, m, _now):
+        site.slugs, site.by_name = [], [other]
+        await m.set_on(True)
+        m.want(kite)
+        await settled(m)
+        assert site.asked == [SLUGS, MODELS, MODELS, MODELS, HARD] and "TEST_Kite" in m.ships
+
+    run(by_name)
+    run(by_the_whole_list)
 
 
 def test_the_two_switches_are_apart(home):
@@ -243,7 +275,7 @@ def test_a_ship_it_doesnt_have_is_asked_for_once_a_day(facts):
         now[0] += mounts.DAY + 1
         m.want(barge)
         await settled(m)
-        assert len(site.asked) == n + 1
+        assert len(site.asked) == n + 2
 
     run(work)
 

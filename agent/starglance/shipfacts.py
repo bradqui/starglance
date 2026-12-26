@@ -26,8 +26,9 @@ from starglance_shared.shipid import ship_words
 
 from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
+from .partstats import stats
 
-VERSION = 3
+VERSION = 4
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
@@ -89,6 +90,8 @@ class Part(NamedTuple):
     sub: str = ""
     tags: frozenset[str] = frozenset()
     """What it gives to a place that asks, and to what's on it."""
+    stats: dict[str, float | str] = {}
+    """What it does, in figures (``partstats.py``)."""
 
     @property
     def place(self) -> tuple:
@@ -110,6 +113,8 @@ class Ship(NamedTuple):
     """How many it has of each sort of place inside (``Part.place``)."""
     id: str = ""
     """The game's own, which the price lists have for most."""
+    comes: tuple[str, ...] = ()
+    """The classes of what it comes with inside (``INSIDE``), one for each."""
 
     def takes(self, part: Part) -> int:
         """In how many of its places a part goes, for one of ``INSIDE``."""
@@ -128,6 +133,12 @@ class Mount(NamedTuple):
     """The class of what the ship comes with there, in lower case; "" for nothing."""
     on: tuple[Mount, ...] = ()
     """The places on that."""
+    name: str = ""
+    """What FleetYards calls the place, in lower case: its 3D ships go by the same names."""
+
+    def alike(self) -> tuple:
+        """The same for two mounts that differ only in where they are."""
+        return self[:5] + (tuple(m.alike() for m in self.on),)
 
 
 class ShipFacts:
@@ -145,6 +156,7 @@ class ShipFacts:
                 frozenset(p["needs"]),
                 p["sub"],
                 frozenset(p["tags"]),
+                p["stats"],
             )
             for c, p in read["parts"].items()
         }
@@ -165,8 +177,9 @@ class ShipFacts:
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             places = Counter(parts[p].place for p in s["parts"])
             tags = frozenset(s["tags"])
+            slots, comes = len(stock), tuple(c.lower() for c in s["parts"])
             self.ships[cls] = Ship(
-                cls, s["name"], len(stock), tuple(bags), s["also"], tags, places, s["id"]
+                cls, s["name"], slots, tuple(bags), s["also"], tags, places, s["id"], comes
             )
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls
@@ -191,6 +204,27 @@ class ShipFacts:
             cls = self._names[words] if words in self._names else self._unmarked.get(words)
         return self.ships.get(cls or "")
 
+    def part(self, cls: str) -> Part | None:
+        """By its class, in lower case."""
+        return self._parts.get(cls)
+
+    def inside(self, ship: Ship) -> tuple[Mount, ...]:
+        """The places inside a ship, from what it comes with: what's known without its mounts."""
+        return tuple(
+            Mount(frozenset({p.kind}), p.size, p.size, False, c)
+            for c in ship.comes
+            if (p := self._parts.get(c)) is not None
+        )
+
+    def stays(self, m: Mount) -> bool:
+        """Nothing else goes there: it's part of the ship."""
+        return m.fixed or m.has in FIXED
+
+    def choices(self, m: Mount, given: frozenset[str]) -> list[Part]:
+        """The parts that go on one mount, in place of what's there. ``given``: the tags of the
+        ship, and of each part it's on."""
+        return [p for p in self.parts if self._takes(m, p, given)]
+
     def goes(self, part: Part, ship: Ship, mounts: Iterable[Mount]) -> int:
         """On how many of a ship's mounts a part goes, those on what it comes with too."""
         if part.kind == "MiningModifier":
@@ -211,7 +245,7 @@ class ShipFacts:
         return max(int(self._takes(m, part, given)), sum(self._goes(part, x, on) for x in m.on))
 
     def _takes(self, m: Mount, part: Part, given: frozenset[str]) -> bool:
-        if m.fixed or m.has in FIXED or not m.least <= part.size <= m.most:
+        if self.stays(m) or not m.least <= part.size <= m.most:
             return False
         here = self._parts.get(m.has)
         if here is None:
@@ -284,6 +318,7 @@ class _Reading(Look):
             "size": what.get("Size") or 0,
             "needs": _needs(what),
             "tags": _tags(what.get("Tags")),
+            "stats": stats(self, what["Type"], parts),
         }
 
     def aboard(self, loadout: Any, deep: int = 0) -> Iterator[str]:
@@ -304,7 +339,7 @@ class _Reading(Look):
 
 def extract(data: bytes, ini: str) -> dict:
     """``{"ships": {class: {id, name, maker, also, tags, bags, parts}}, "bags": {class: {id,
-    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags}}, "left":
+    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags, stats}}, "left":
     ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one for each it comes
     with, of ``INSIDE`` only; ``also``: the class its name goes by, where that's another."""
     reading = _Reading(GameDb(data), texts(ini))

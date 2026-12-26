@@ -1,13 +1,15 @@
 <script lang="ts">
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
-  import { age, picked } from "../../../lib/finder.svelte";
+  import { age, finderItem, picked } from "../../../lib/finder.svelte";
   import { amount, around, called, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
   import { qualityLabel } from "../../../lib/mining";
+  import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import PartStats from "../PartStats.svelte";
   import Changes from "./Changes.svelte";
   import Mark from "./Mark.svelte";
 
@@ -32,6 +34,20 @@
   const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === t.id));
   const tool = $derived(runs(t));
   const gone = $derived(!by.has(t.id));
+  // What a ship's part does, as in the Market (decision 372.1). By value: only another thing asks.
+  let stats = $state.raw<Stats | null>(null);
+  const part = $derived(t.kind === "item" ? (known?.id ?? "") : "");
+  $effect(() => {
+    const id = part;
+    stats = null;
+    if (!id) return;
+    const stop = new AbortController();
+    finderItem(id, stop.signal).then(
+      (i) => (stats = i.stats),
+      () => {}, // the rest of what's known of it stands
+    );
+    return () => stop.abort();
+  });
   const how = (x: Thing) => [x.source === "seen" ? "Seen in the game" : x.source === "assumed" ? "Worked out" : "Entered", x.t ? (age(x.t, now) === "today" ? "today" : `${age(x.t, now)} ago`) : ""].filter(Boolean).join(" ");
 </script>
 
@@ -52,6 +68,10 @@
   </header>
 {/if}
 {#if t.kind === "item" || t.kind === "ship"}<ItemText name={t.what} id={known?.id} ship={t.kind === "ship"} />{/if}
+{#if stats}
+  <p class="sub">Size {stats.size}</p>
+  <PartStats {stats} />
+{/if}
 
 {#snippet listed(x: Thing)}
   {#if x.counted}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}
