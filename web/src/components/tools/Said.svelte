@@ -52,6 +52,11 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* A longer word than "Undo" keeps its button whole beside a long sentence (never in English:
+     spec decision 343.1). */
+  :global(:root:not([lang="en"])) .said .set-btn {
+    flex: none;
+  }
   :global(html.phone) .said {
     position: sticky;
     bottom: calc(var(--phone-nav-h, 0px) + 8px);

@@ -432,6 +432,11 @@
   .nameit input {
     flex: 1 1 140px;
   }
+  /* Beside longer words for Save and Cancel the name takes a row of its own sooner (never in
+     English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) .nameit input {
+    flex-basis: 200px;
+  }
   .pick {
     flex: 1 1 180px;
   }
