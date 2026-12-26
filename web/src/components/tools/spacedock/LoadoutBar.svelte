@@ -44,12 +44,12 @@
   </label>
   {#if writes}
     <span class="does">
-      <button type="button" class="set-btn small" disabled={dock.busy} title={at ? `Start another from ${at.name}` : "Start one from what it comes with"} onclick={make}>{at ? "Copy" : "New"}</button>
+      <button type="button" class="set-btn" disabled={dock.busy} title={at ? `Start another from ${at.name}` : "Start one from what it comes with"} onclick={make}>{at ? "Copy" : "New"}</button>
       {#if at}
-        <button type="button" class="set-btn small" aria-expanded={naming} onclick={() => ((naming = !naming), (name = at.name))}>Rename</button>
-        <button type="button" class="set-btn small danger" disabled={dock.busy} onclick={remove}>Delete</button>
+        <button type="button" class="set-btn" aria-expanded={naming} onclick={() => ((naming = !naming), (name = at.name))}>Rename</button>
+        <button type="button" class="set-btn danger" disabled={dock.busy} onclick={remove}>Delete</button>
       {/if}
-      {#if on !== null && on !== picked}<button type="button" class="set-btn small" disabled={dock.busy} title="The game doesn't say what's fitted, so you do" onclick={() => changeDock({ action: "fitted", ship, ...(at ? { id: at.id } : { cls }) })}>This is on it now</button>{/if}
+      {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title="The game doesn't say what's fitted, so you do" onclick={() => changeDock({ action: "fitted", ship, ...(at ? { id: at.id } : { cls }) })}>This is on it now</button>{/if}
     </span>
   {/if}
   {#if naming}
@@ -61,7 +61,7 @@
     >
       <!-- svelte-ignore a11y_autofocus -- it opened to be typed in -->
       <input class="set-input" autofocus maxlength="60" autocomplete="off" spellcheck="false" aria-label="The loadout's name" bind:value={name} />
-      <button type="submit" class="set-btn small primary" disabled={dock.busy || !name.trim()}>Rename</button>
+      <button type="submit" class="set-btn primary" disabled={dock.busy || !name.trim()}>Rename</button>
     </form>
   {/if}
 </div>
@@ -70,8 +70,8 @@
   .bar {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
+    align-items: stretch; /* the buttons are as tall as the list beside them */
+    gap: 8px 16px;
   }
   .pick {
     display: inline-flex;
@@ -87,6 +87,6 @@
   form {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
 </style>

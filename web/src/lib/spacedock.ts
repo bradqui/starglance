@@ -293,6 +293,9 @@ function beside(key: string, a: PartStats, b: PartStats | null): -1 | 0 | 1 {
   return x > y === more ? 1 : -1;
 }
 
+/** A figure's name where there's little room: "Damage/sec". */
+export const inShort = (label: string): string => label.replace(/ per second$/, "/sec").replace(/ per /, "/");
+
 /** What the parts can be sorted by: the figures any of them has, then price and name. */
 export function sortsFor(parts: FitPart[]): { id: string; label: string }[] {
   const seen = new Map<string, string>();
@@ -317,16 +320,16 @@ export function sortParts(parts: FitPart[], by: string): FitPart[] {
 const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
 /** What's shown of a ship's totals, and whether more is better: null when neither is. */
 const TOTALS: [key: string, label: string, more: boolean | null, write?: (v: number) => string][] = [
-  ["WeaponGun.dps", "Damage a second", true],
+  ["WeaponGun.dps", "Damage per second", true],
   ["WeaponGun.sustained", "Sustained", true],
-  ["WeaponGun.alpha", "Damage of a salvo", true],
-  ["distortion", "Distortion a second", true],
+  ["WeaponGun.alpha", "Damage per salvo", true],
+  ["distortion", "Distortion per second", true],
   ["missiles", "Missiles", true],
   ["Missile.damage", "Their damage", true],
   ["bombs", "Bombs", true],
   ["Bomb.damage", "Their damage", true],
   ["Shield.shield", "Shield health", true],
-  ["Shield.regen", "Shield regen a second", true],
+  ["Shield.regen", "Shield regen per second", true],
   ["PowerPlant.made", "Power made", true],
   ["power", "Power used at most", false],
   ["Cooler.cooling", "Cooling", true],
