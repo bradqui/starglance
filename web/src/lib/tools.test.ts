@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { pickTool, toolLine, toolName, toolPick, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
+import { pickTool, toolLine, toolName, toolPick, toolSub, TOOLS, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
 
 // Two tools' names, whatever the list has: only their being different matters here.
 const [here, there] = ["mining", "another"] as ToolId[];
@@ -31,6 +31,13 @@ describe("picking a tool with something unsaved (318.1)", () => {
 
 it("names a tool after a place, and keeps its id", () => {
   expect([toolName("mining"), toolName("refinery")]).toEqual(["Quarry", "Refinery"]);
+});
+
+it("has a name and a line for every tool in the list, and a name for one it doesn't know", () => {
+  const names = TOOLS.map((x) => toolName(x.id));
+  expect(new Set([...names, toolName("newer")]).size).toBe(TOOLS.length + 1);
+  for (const x of TOOLS) expect(toolSub(x.id)).not.toBe(`tool.${x.id}.sub`);
+  expect(toolName("newer")).toBe("Tools");
 });
 
 it("says a tool's running session where it's picked, else what it's for", () => {

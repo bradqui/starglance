@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, goneSaid, kindSaid, nearSaid, pick, ringOf, runs, scuIn, sortName, SORTS, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -81,5 +81,23 @@ describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
     const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false })];
     expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+  });
+});
+
+describe("the words for what a thing is", () => {
+  it("are there for every kind, and one this page doesn't know is said by its id", () => {
+    const said = (kind: string, state = "stored") => kindSaid(thing("x", { kind, state }));
+    expect(["ore", "refined", "inert", "item", "ship", "bag", "crate", "job"].map((k) => said(k))).toEqual(["Ore", "Refined", "Inert", "Item", "Ship", "Bag", "Crate", "Job"]);
+    expect([said("job", "refining"), said("widget")]).toEqual(["Being refined", "widget"]);
+    expect(["item", "bag", "crate", "job", "widget"].map((kind) => tileWord(thing("x", { kind })))).toEqual(["ITEM", "BAG", "CRATE", "JOB", "WIDGET"]);
+  });
+  it("are there for every way it left, every ring and every filter", () => {
+    expect(["used", "sold", "handed in", "lost", "eaten"].map(goneSaid)).toEqual(["Used", "Sold", "Handed in", "Lost", "Eaten"]);
+    expect([0, 1, 2, 3, null, 9].map(nearSaid)).toEqual(["Where you are", "Around the same planet", "In this system", "Elsewhere", "", ""]);
+    expect(SORTS.map((x) => sortName(x.id))).toEqual(["All kinds", "Items", "Ships", "Material", "Bags and crates"]);
+  });
+  it("says where something is from the inside out, however deep", () => {
+    const all = [thing("hull", { kind: "ship", name: "Carrier" }), thing("rover", { kind: "ship", name: "Rover", in: "hull" }), thing("box", { kind: "crate", name: "Box", in: "rover" }), thing("pen", { in: "box" })];
+    expect(whereSaid(all[3], new Map(all.map((x) => [x.id, x])))).toBe("Box, in Rover, in Carrier");
   });
 });

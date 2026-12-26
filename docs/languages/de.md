@@ -43,8 +43,43 @@ The form of address is "du", as the game's German uses.
 | nav point / party member / point of interest | Navigationspunkt / Gruppenmitglied / Interessanter Ort |
 | refined material | raffiniertes Material |
 | uninstall | deinstallieren, and „entfernen“ where Windows' box says remove |
+| tool, Tools (the view) | Werkzeug, Werkzeuge |
+| Quarry / Refinery / Market | Steinbruch / Raffinerie / Markt |
+| Requisitions / Ledger | Beschaffung / Hauptbuch |
+| session / run | Sitzung / Tour |
+| records | Aufzeichnungen |
+| mining / mined | Bergbau / abgebaut |
+| job (at a refinery) | Job |
+| refine / refined | raffinieren / raffiniert |
+| collect / collected | abholen / abgeholt |
+| yield / inert | Ertrag / inert |
+| ore / raw ore | Erz / Roherz |
+| bag / crate / box | Sack / Kiste / Kiste |
+| rack / bag slots | Halterung / Sackplätze |
+| on the rack / stowed | an der Halterung / verstaut |
+| carrier (a ship that carries bags) | Träger |
+| hold | Frachtraum |
+| Update contents / Capture Cargo | Inhalt aktualisieren / Fracht erfassen |
+| clear (what was typed) | verwerfen |
+| list / line | Liste / Posten |
+| met (a line) / stop | erfüllt / Stopp |
+| buy / rent / craft | kaufen / ausleihen / herstellen |
+| loot, looted | erbeutet |
+| shop | Laden |
+| price lists / section | Preislisten / Kategorie |
+| recipe / blueprint | Rezept / Bauplan |
+| item | Gegenstand |
+| your rates / unrated | deine Preise / ohne Preis |
+| entered / assumed, worked out | eingetragen / angenommen, errechnet |
+| used / sold / handed in / lost / gone | verbraucht / verkauft / abgegeben / verloren / weg |
+| process (a refinery's) | Verfahren |
+| reputation | Ruf |
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
+
+The five tools' names go into sentences as `{tool}`. Where the English names one tool, the German takes its gender: "den {tool}", "im {tool}" and "aus dem {tool}" for Markt, "im {tool}" for Steinbruch, "die {tool}" for Beschaffung, "ins {tool}" for Hauptbuch. Where it can be any tool, the sentence needs no article: "unter {tool}", "{tool} öffnen". A new name for a tool has to fit those, or they change with it.
+
+Short times are "{h} h {m} min" and "3 Tg.", "5 Mon.", "2 J." for a price's age. The price lists' sections keep their English letters (SHIP, FPS, ARM), since the section's English name stands beside them.
 
 The game's German HUD writes "WKM" for SCM, so this file does too. Some short forms have no German that fits and stay as they are: JUMP, SPOOL, ETA, V/S, STL, QT, and the warning codes PWR to MISL.
 
@@ -60,6 +95,14 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 8. **A ship takes "die"** ("an Bord der {ship}"), which is wrong for a ground vehicle.
 9. **What you share** (`agent.share.*`), the pairing page (`pair.*`) and the hub's sign-in messages (`hubpage.*`): they say what is shared and who is let in, so they must say exactly what the English says. `hubpage.no_account.text` names the invite page's button as this file has it, „Mit Discord beitreten“.
 10. **An op report's lines** (`opreport.line.*`): they start with a name and have no full stop. A hostile ship is "{who} hat einen Feind zerstört: {target}", so that the ship's name needs no article.
+11. **The tools' names:** Steinbruch, Beschaffung and Hauptbuch are this file's own. Would "Mine", "Bedarf" or "Bestand" be expected?
+12. **"Sack" for a mining bag,** where the game's German says "Erzkapsel" for an ore pod, and "Halterung" for the rack the bags sit on.
+13. **"Raffinieren" and "raffiniert",** where the game's own terminal says "Erz verarbeiten", and "Job" for a refinery job, since "Auftrag" is a contract.
+14. **"Herstellen" for craft, "Bauplan" for blueprint and "erbeutet" for looted:** the game's German has no settled word for them yet. "Ausleihen" for rent is the game's own.
+15. **"Posten" for a line** of a list or of a ship's contents, and "Tour" for a mining run.
+16. **"Deine Preise" for your rates** in Steinbruch, beside the shops' prices in Markt.
+17. **Short ones made to fit:** "ITEM" on a tile, "+ Dazu" for + Add, "Nachtrag" for a session entered afterwards, "Ohne Angabe" for Not entered, "In Arbeit" for Refining, "Minimal" and "Maximal" for the lowest and best quality.
+18. **The trust questions in the tools:** UEX's price lists, pictures from FleetYards, Capture Cargo's screenshots, starting new records, and what removing a ship or a bag loses.
 
 ## Errors
 

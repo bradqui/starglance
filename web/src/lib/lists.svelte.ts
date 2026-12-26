@@ -2,6 +2,7 @@
 // everyone, downloaded to the PC and searched there. UEX's shops and prices are the first.
 // Every tool that shows a price shares them and their one switch. Nothing here contacts UEX.
 
+import { t } from "./lang/lang.svelte";
 import type { ToolId } from "./tools.svelte";
 
 export interface ListsSection {
@@ -43,7 +44,7 @@ export async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, init);
   if (!r.ok) {
     const { error } = await r.json().catch(() => ({}));
-    throw new Error(error ?? `The agent said ${r.status}.`);
+    throw new Error(error ?? t("kit.said.agent", { status: String(r.status) }));
   }
   // Called off while the answer was still coming: that's an AbortError, not an empty answer.
   return (await r.json()) as T;

@@ -16,6 +16,7 @@
   // The section tapped again in the bar along the bottom opens the same sheet (`pickSheet`).
   // Tools and Fleet use it. The page draws it once, over whatever it shows, so the focus has
   // the button to come back to.
+  import { t } from "../lib/lang/lang.svelte";
   import { pickSheet } from "../lib/phone.svelte";
   import Dialog from "./fleet/Dialog.svelte";
 
@@ -59,7 +60,7 @@
   $effect(() => () => void (pickSheet.open = false));
 </script>
 
-<button type="button" class="pick" bind:this={btn} aria-haspopup="dialog" aria-expanded={pickSheet.open} aria-label="{what}: {here.name}{mark ? `. ${mark}` : ''}" onclick={() => (pickSheet.open = true)}>
+<button type="button" class="pick" bind:this={btn} aria-haspopup="dialog" aria-expanded={pickSheet.open} aria-label={mark ? t("tools.pick.at_mark", { what, name: here.name, mark }) : t("tools.pick.at", { what, name: here.name })} onclick={() => (pickSheet.open = true)}>
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d={here.icon} /></svg>
   {here.name}
   {#if mark}<span class="mark"><i></i>{mark}</span>{/if}

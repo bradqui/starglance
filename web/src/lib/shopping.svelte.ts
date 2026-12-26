@@ -4,6 +4,7 @@
 // it, and Requisitions shows it.
 
 import type { Offer, Way } from "./finder.svelte";
+import { t, whole } from "./lang/lang.svelte";
 import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
 
 /** Some of what you have: how many, where, and what you paid for each. */
@@ -206,20 +207,23 @@ export function shopsOf(need: string): Promise<{ located: boolean; offers: Offer
   return toolCall("shopping", { action: "offers", need });
 }
 
-/** An amount in its own unit: "3", "0.42 SCU". */
+/** An amount in its own unit: "3", "0.42 SCU". In the language on show, so it's worked out
+ * where it's drawn, like the two after it. */
 export function much(n: number, unit: string): string {
-  const said = n.toLocaleString("en-US", { maximumFractionDigits: 3 });
-  return unit === "SCU" ? `${said} SCU` : said;
+  const said = whole(n); // (to three places, as a number is written)
+  return unit === "SCU" ? t("req.amount.scu", { n: said }) : said;
 }
 
 /** How far along it is: "0.3 of 0.42 SCU". */
 export function progress(m: { met: number; amount: number; unit: string }): string {
-  return `${much(m.met, "count")} of ${much(m.amount, m.unit)}`;
+  return t("req.progress", { met: much(m.met, "count"), amount: much(m.amount, m.unit) });
 }
 
 /** Where something is, in words. */
 export function heldAt(h: { place: string | null; inside?: string | null }): string {
-  return [h.inside ? `in ${h.inside}` : "", h.place ? `at ${h.place}` : ""].filter(Boolean).join(", ") || "place not said";
+  if (h.inside && h.place) return t("req.held.in_at", { inside: h.inside, place: h.place });
+  if (h.inside) return t("req.held.in", { inside: h.inside });
+  return h.place ? t("req.held.at", { place: h.place }) : t("req.held.unsaid");
 }
 
 /** How much ore is on its way to a material, all of it. */

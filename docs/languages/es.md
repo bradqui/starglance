@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24 and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 373 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, with Tools and what else was new added on 2026-12-26, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 421 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -45,14 +45,43 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | gamepad | mando (controlador in Latin America) |
 | refined material | material refinado |
 | remove (uninstall) | quitar |
+| Tools / tool | Utilidades / utilidad |
+| Quarry / Refinery / Market / Requisitions / Ledger | Cantera / Refinería / Mercado / Requisiciones / Libro mayor |
+| session, run | sesión (one word for both) |
+| records / history | registros / historial |
+| mining / to mine / mined | minería / minar / minado |
+| ore / useful ore / raw | mena / mena útil / en bruto |
+| refined / being refined / inert | refinado / en refinado / inerte |
+| yield | rendimiento ("Rend." in a column's head) |
+| job (refinery) / process | trabajo / proceso |
+| collect / collected | recoger / recogido |
+| bag / crate | bolsa / caja |
+| rack / bag slots | soporte / ranuras para bolsas |
+| on the rack / stowed / own hold | en el soporte / en la bodega / bodega propia |
+| carrier (a ship that carries bags) | transporte |
+| loadout | equipamiento |
+| Update contents / Capture Cargo | Actualizar contenido / Capturar carga |
+| screenshot / Print Screen | captura de pantalla / Impr Pant |
+| your rates / unrated | tus tarifas / sin tarifa |
+| list / line / stop / met | lista / línea / parada / cubierta |
+| price lists | listas de precios |
+| craft / recipe / blueprint | fabricar / receta / plano |
+| buy / rent / loot | comprar / alquilar / saquear |
+| shop / item / quality | tienda / objeto / calidad |
+| sold / handed in / used / lost | vendido / entregado / usado / perdido |
+| gone (what you no longer have) | "Ya no lo tienes" |
+| entered / worked out, assumed / seen | introducido / deducido, supuesto / visto en el juego |
+| station / inventory / terminal | estación / inventario / el terminal |
+| coolers / power plants / quantum drives / jump drives / missile racks | radiadores / generadores / motores cuánticos / vinculadores de salto / portamisiles |
 
-The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU), CTA (ATC), CPS (ESP). Warning-light codes (PWR, SHLD) stay as they are.
+The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU) and cUCE (cSCU), CTA (ATC), CPS (ESP). aUEC stays as it is. Warning-light codes (PWR, SHLD) stay as they are.
 
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
-- "la PC" for "el PC", with every agreement. That is about 100 of the 373.
-- Regional wording ("en vivo", "video", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
+- "la PC" for "el PC", with every agreement. That is about 110 of the 421.
+- Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
+- In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
 
 ## What to read first
 
@@ -65,6 +94,14 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 7. For Latin America: whether "la PC" and "Advertencia / Turbo / Ruido" read right.
 8. What you share (`agent.share.*`), the pairing page (`pair.*`) and the hub's sign-in messages (`hubpage.*`): they say what is shared and who is let in, so they must say exactly what the English says. `hubpage.no_account.text` names the invite page's button as this file has it, «Unirme con Discord», and `hubpage.suspended.title` is "Pertenencia suspendida", so that it fits anybody.
 9. An op report's lines (`opreport.line.*`), in the simple past in both files: "{who} consiguió una baja", "{who} cayó" for downed, "{who} destruyó un hostil: {target}" so that the ship's name needs no article.
+10. The five tools' names, "Requisiciones" and "Libro mayor" most of all, and "Utilidades" for Tools.
+11. "mena" for ore, the game's own word (REFINAR MENA), and "minar / minado" for mining it, where the game also says "extraer".
+12. "UCE" and "cUCE" for SCU and cSCU, as the game's Spanish writes them, against what the cargo panel and the refinery terminal show.
+13. "trabajo" for a refinery job, "soporte" for the rack a mining ship's bags sit on, "ranuras" for its slots, and "en la bodega" for stowed.
+14. "sesión" for both session and run, and "cubierta" for a line of a list that is met.
+15. Tight labels in Tools: "TRAB.", "OBJ.", "Rend., cUCE", "Manual" for a session entered afterwards, "Capturas" for the Screenshots tab.
+16. A tool's name inside a sentence has no article ("Termínala antes en Cantera", "Abrir Mercado").
+
 
 ## Errors
 

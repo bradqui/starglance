@@ -4,6 +4,7 @@
 // device may start and end a session (decision 271.4: the same route on its own server).
 
 import type { Snippet } from "svelte";
+import { listed, maybe, t, when as whenIn } from "./lang/lang.svelte";
 import type { MTotals } from "./mining";
 import type { Prefs } from "./prefs.svelte";
 
@@ -108,47 +109,37 @@ export interface ToolHostInfo {
 }
 
 /** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
- * place and only what's shown; its id is what everything is kept under, and never changes. */
+ * place and only what's shown (`tool.<id>.name`, with what it's for in `tool.<id>.sub`:
+ * `toolName` and `toolSub`); its id is what everything is kept under, and never changes. */
 export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "cargo";
-export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
+export const TOOLS: { id: ToolId; icon: string }[] = [
   {
     id: "mining",
-    name: "Quarry",
-    sub: "Your mining runs, ships and bags",
     // A pickaxe: the handle and a two-pointed head.
     icon: "M2.5 14 11 5.5 M5.5 2.5Q12.5 4 14 11Q11.8 7.2 10.55 5.95Q9.3 4.7 5.5 2.5z",
   },
   {
     id: "refinery",
-    name: "Refinery",
-    sub: "Your refinery jobs, and what's ready",
     // A works: its floor, its roof and its door.
     icon: "M2.5 13.5h11 M4 13.5V7.5l4-3.5 4 3.5v6 M6.5 13.5v-3h3v3",
   },
   {
     id: "finder",
-    name: "Market",
-    sub: "Where things are sold, and for how much",
     // A market stall: its awning, its posts and its counter.
     icon: "M3.5 2.5h9l1.5 4H2z M2 6.5a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0 M3.5 8.5v5 M12.5 8.5v5 M3.5 11h9",
   },
   {
     id: "shopping",
-    name: "Requisitions",
-    sub: "What you need, and where to get it",
     // A clipboard: its board, its clip and its lines.
     icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
   },
   {
     id: "cargo",
-    name: "Ledger",
-    sub: "Everything you have, and where it is",
     // An open book: its two pages and the fold between them.
     icon: "M8 4.6Q5.4 2.9 1.8 3.2v9Q5.4 11.9 8 13.6Q10.6 11.9 14.2 12.2v-9Q10.6 2.9 8 4.6z M8 4.6v9",
   },
 ];
 
-/** What a tool is called. */
 /** What else uses an entry than the tool that shows it: other tools' details on it, and what
  * counts on it (`Ledger.others` in the agent). */
 export interface Also {
@@ -162,17 +153,20 @@ const CLAIMS: Record<string, string> = { need: "shopping" };
 export function alsoSaid(also: Also | undefined): string {
   if (!also || !(also.tools.length || also.claims.length)) return "";
   const ids = [...also.tools, ...also.claims.map((c) => CLAIMS[c] ?? "")];
-  const names = [...new Set(ids.map((id) => TOOLS.find((t) => t.id === id)?.name ?? "Something else here"))];
-  return `${names.join(" and ")} ${names.length > 1 ? "use" : "uses"} it too.`;
+  const names = [...new Set(ids.map((id) => maybe(`tool.${id}.name`) ?? t("tools.also.other")))];
+  return t("tools.also.said", { n: names.length, names: listed(names) });
 }
 
-export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
+/** What a tool is called, in the language on show. */
+export const toolName = (id: string): string => maybe(`tool.${id}.name`) ?? t("view.tools.name");
+/** What a tool is for, in a line. */
+export const toolSub = (id: ToolId): string => t(`tool.${id}.sub`);
 
 const PICK_KEY = "sg.tool";
 function savedTool(): ToolId {
   try {
     const v = localStorage.getItem(PICK_KEY);
-    if (TOOLS.some((t) => t.id === v)) return v as ToolId;
+    if (TOOLS.some((x) => x.id === v)) return v as ToolId;
   } catch {
     /* storage unavailable */
   }
@@ -199,9 +193,9 @@ export function pickTool(id: ToolId, sure = false): void {
 }
 
 /** A line about a tool where one is picked: the session it has running, else what it's for. */
-export function toolLine(t: { id: string; sub: string }, running: ToolSession | null, now: number): { text: string; live: boolean } {
-  if (running?.activity !== t.id) return { text: t.sub, live: false };
-  return { text: `Session running · ${duration(activeMs(running, now))} in the game`, live: true };
+export function toolLine(tool: { id: string; sub: string }, running: ToolSession | null, now: number): { text: string; live: boolean } {
+  if (running?.activity !== tool.id) return { text: tool.sub, live: false };
+  return { text: t("tools.line.running", { time: duration(activeMs(running, now)) }), live: true };
 }
 
 /** Why your tool records can't be opened, in the agent's words. */
@@ -223,7 +217,7 @@ async function post(path: string, body: Record<string, unknown>): Promise<Record
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
+  if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
   return data;
 }
 
@@ -252,7 +246,8 @@ export function activeMs(s: ToolSession, now: number): number {
 export function duration(ms: number): string {
   const m = Math.floor(ms / 60000);
   const h = Math.floor(m / 60);
-  return h ? `${h}h ${m % 60}m` : `${m}m`;
+  // (As text: a long session's minutes are written as they always were, with no thousands.)
+  return h ? t("tools.duration.hours", { h: String(h), m: String(m % 60) }) : t("tools.duration.minutes", { m: String(m) });
 }
 
 /** The distinct values of a session's spans, in order: "MISC Prospector, Anvil Liberator". */
@@ -263,9 +258,9 @@ export function spanNames(spans: ToolSpan[]): string {
 }
 
 /** "Sun 20 Dec, 18:02" (today: "18:02"). */
-export function when(t: number, now = Date.now()): string {
-  const d = new Date(t);
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+export function when(at: number, now = Date.now()): string {
+  const d = new Date(at);
+  const time = whenIn(d, { hour: "2-digit", minute: "2-digit" });
   if (new Date(now).toDateString() === d.toDateString()) return time;
-  return `${d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}, ${time}`;
+  return t("tools.when.day", { date: whenIn(d, { weekday: "short", day: "numeric", month: "short" }), time });
 }

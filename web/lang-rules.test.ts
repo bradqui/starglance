@@ -66,6 +66,11 @@ const KEPT: Record<string, { why: string; starts?: string[]; names?: string[] }>
   "lib/look/fonts.ts": { why: "typefaces' names, as their makers spell them, as CSS asks for them and as the picker lists them", names: named(FONT_IDS.flatMap((id) => [fontOf(id).family, fontName(id)])) },
   "lib/look/model.ts": { why: `the name a theme with none is given ${SAVED}`, names: ["Theme"] },
   "lib/look/ready.ts": { why: "the ready-made themes' names, which are names like a built-in theme's and become the name of the theme a player makes from one", names: named(READY.map((r) => r.name)) },
+  "lib/pictures.ts": { why: "an error for whoever reads the console, as lib/holo/models.ts has it: the page catches it and shows the section's tile, and nothing shows its words", names: ["FleetYards asked for a pause"] },
+  "lib/sections.ts": {
+    why: "two of the price lists' sections by the names the agent sends them under (shared/starglance_shared/prices.py): data, which a section is found by and never the page's own words",
+    names: ["Ships and vehicles", "Commodities"],
+  },
   "lib/themes.ts": { why: "themes' names and short names (Starglance's own and the game's ship makers'), and typefaces' names: names, alike in every language", names: named(THEMES.flatMap((th) => [th.name, th.short, ...typefaces(th.fonts)])) },
 };
 
@@ -74,9 +79,8 @@ const found = files.map(({ file, text }) => {
   return { file, words: plainWords(file, text).filter((w) => !kept?.starts?.some((k) => k === "*" || w.text.startsWith(k)) && !kept?.names?.includes(w.text)) };
 });
 const waiting = new Set(notYet as string[]);
-const folders = [...waiting].filter((f) => f.endsWith("/"));
-/** Whether a file is still waiting: listed by name, or in a folder that waits as a whole. */
-const waits = (file: string) => waiting.has(file) || folders.some((d) => file.startsWith(d));
+/** Whether a file is still waiting. Only whole files, by name: no folder waits (Tools' did until it was moved, decision 375.1). */
+const waits = (file: string) => waiting.has(file);
 
 describe("the page's words (docs/UI.md)", () => {
   it("finds the page's files", () => {
@@ -91,19 +95,14 @@ describe("the page's words (docs/UI.md)", () => {
 
   it("has no words written into a file that was moved to keys", () => {
     const again = found.filter((f) => !waits(f.file) && f.words.length).map((f) => `${f.file}: ${f.words.map((w) => `[${w.where}] ${w.text}`).join(" | ")}`);
-    expect(again, "put these in src/lang/en.json and show them with t() (a tool's own file may wait instead: add it to lang-not-yet.json)").toEqual([]);
+    expect(again, "put these in src/lang/en.json and show them with t()").toEqual([]);
   });
 
   it("lists as waiting only files that are, and only real ones", () => {
     const names = new Set(files.map((f) => f.file));
-    const real = (f: string) => (f.endsWith("/") ? files.some((x) => x.file.startsWith(f)) : names.has(f));
-    expect([...waiting].filter((f) => !real(f)), "gone or renamed: take it off lang-not-yet.json").toEqual([]);
+    expect([...waiting].filter((f) => !names.has(f)), "gone or renamed, or a folder: take it off lang-not-yet.json").toEqual([]);
     const done = found.filter((f) => waiting.has(f.file) && !f.words.length).map((f) => f.file);
     expect(done, "moved to keys: take it off lang-not-yet.json").toEqual([]);
-    // A folder: only Tools', only while something in it has words, and nothing in it listed twice.
-    expect(folders.filter((d) => d !== "components/tools/"), "only Tools waits as a folder").toEqual([]);
-    expect(folders.filter((d) => !found.some((f) => f.file.startsWith(d) && f.words.length)), "moved to keys: take it off lang-not-yet.json").toEqual([]);
-    expect([...waiting].filter((f) => folders.some((d) => f !== d && f.startsWith(d))), "its folder is waiting already").toEqual([]);
     expect([...waiting]).toEqual([...waiting].sort());
   });
 

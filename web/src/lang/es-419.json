@@ -12,6 +12,8 @@
   "update.title.app": "Ya salió Starglance {version}. Haz clic para descargarlo, comprobarlo y reiniciar en unos segundos. Conservarás tus ajustes.",
   "update.title.source": "Ya salió el agente {version}. Descárgalo de la página de versiones del proyecto.",
 
+  "fleetplaces.live": "En vivo ahora: {title}",
+
   "appwin.no_start.why": "Starglance no pudo iniciarse: {why}.\n\nLos detalles están en {log}.",
   "appwin.no_start.slow": "Starglance no pudo iniciarse, porque tardó demasiado.\n\nLos detalles están en {log}.",
   "appwin.uninstall.ask": "¿Quitar Starglance de esta PC?\n\nTus ajustes, tus vínculos con flotas y los registros de tus utilidades se quedan en {data}, así que al instalarlo de nuevo sigues donde lo dejaste. Para quitarlos también, sal antes de tus flotas ({settings} -> {agent}) y luego elimina esa carpeta.",
@@ -41,6 +43,8 @@
   "design.precision.blurb": "Líneas nítidas, arcos finos con marcas delicadas y luces de advertencia que brillan",
   "design.instrument.blurb": "Un panel de cabina de verdad, con anillos de LED y luces de advertencia retroiluminadas",
 
+  "display.buttons.touch.hint": "Lo bastante grandes para un dedo, incluso con mouse.",
+  "display.buttons.mouse.label": "Mouse",
   "display.effects.hint": "Brillos, el fondo de Holo y el desenfoque de Cristal. Desactívalos en una PC antigua.",
   "display.awake.refused": "El navegador dijo que no, quizá por el modo de bajo consumo. Toca la página para intentarlo de nuevo.",
   "display.models.outline.hint": "Dibuja todas las naves como el White Ghost visto desde arriba, que es lo más ligero para una PC antigua.",
@@ -247,6 +251,7 @@
 
   "member.looks.title": "Lo que hizo {name}",
 
+  "fleet.board.live.mark": "Op en vivo",
   "fleet.board.rail.warning": "Alguien tiene una advertencia",
 
   "cards.pin.full": "Fijaste a seis, así que deja de fijar a uno antes",
@@ -447,5 +452,57 @@
   "pair.error.too_many_devices": "Demasiados dispositivos. Quita antes uno en la PC.",
 
   "hubpage.signin_canceled.text": "Discord no inició tu sesión.",
-  "hubpage.from_device.text": "Esta página se abrió desde un teléfono o una tableta emparejados con tu PC, así que no puede hacer esto. Hazlo en Starglance en tu PC, o cierra sesión aquí e inicia sesión por tu cuenta."
+  "hubpage.from_device.text": "Esta página se abrió desde un teléfono o una tableta emparejados con tu PC, así que no puede hacer esto. Hazlo en Starglance en tu PC, o cierra sesión aquí e inicia sesión por tu cuenta.",
+
+  "tools.wait.pc": "No se puede conectar con la PC.",
+  "tools.records.new.pc_only": "Solo en la PC.",
+  "tools.newer": "Estos registros los cambió una versión más reciente de Starglance. Se muestran tal como están; actualiza Starglance para cambiarlos.",
+  "tools.set_aside": "Los registros de tus utilidades estaban dañados, así que se empezaron otros nuevos. El archivo dañado se conserva como {file}, y las copias de la última semana están en la carpeta backups que hay junto a él.",
+  "tools.now.closed": "El juego se cerró. Termina la sesión si ya terminaste; si vuelves a entrar, continúa.",
+  "tools.enter.error.both": "Completa las dos horas.",
+  "tools.foot.kept": "Se guarda en esta PC, con una copia al día. Nada de lo que hay aquí va a ninguna flota.",
+  "tools.foot.full": "Introducir o eliminar una sesión se hace en la PC.",
+  "tools.foot.device": "Inicia y termina sesiones aquí; los demás cambios se hacen en la PC, o desde un dispositivo con Control total.",
+
+  "ledger.picked": "Lo que elegiste",
+
+  "market.wait.no_pc": "No se puede conectar con la PC.",
+  "market.uex.hint": "Tu PC descarga las listas de precios públicas de uexcorp.space, un sitio de la comunidad donde los jugadores informan de los precios, y busca en ellas por su cuenta. UEX ve tu dirección IP, y que una PC con esta versión de Starglance se llevó una lista. Quienes mantienen Starglance solo ven allí totales, como cuántas solicitudes se hicieron. Nadie ve lo que buscas ni dónde estás. Otras utilidades que muestren precios usarán las mismas listas.",
+  "market.uex.at_pc": "Puedes activarlas en la PC.",
+  "market.lists.none_hint": "No se descargaron. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
+  "market.lists.none_hint_newer": "No se descargaron. Una versión más reciente puede traerlas. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
+  "market.uex.off_ask": "¿Dejar de usar las listas de precios de UEX, en todas las utilidades, y eliminarlas de esta PC?",
+  "market.note.fits": "Lo que va dentro: escudos, radiadores, generadores, motores cuánticos y aceleradores de salto. Starglance aún no sabe qué cañones, portamisiles y otras piezas se le pueden montar.",
+  "market.none.recent": "No hay nada parecido entre lo que viste.",
+  "market.recipe.foot": "De tus propios archivos del juego, así que corresponde a la versión que tienes instalada.",
+
+  "req.wait.no_pc": "No se puede conectar con la PC.",
+  "req.plan.pc_only": "Adónde ir se muestra en la PC, y en un dispositivo con Control total.",
+  "req.none.reads": "Aún no hay listas. Crea una en la PC, o desde un dispositivo con Control total.",
+  "req.got.some": "Conseguí algo",
+  "req.got.here": "{n, plural, =1 {Lo conseguiste aquí} other {Conseguiste los {count} aquí}}",
+  "req.form.crafted": "Cuántos fabricaste",
+  "req.form.got": "Cuántos conseguiste",
+  "req.enter.title": "Introducir lo que conseguí",
+  "req.enter.by": "Cómo lo conseguí",
+  "req.aim.note": "500 es la media, y de 700 en adelante vale la pena. Para la lista solo se ofrece material así de bueno.",
+
+  "quarry.now.game_closed": "El juego se cerró. Termina la sesión si ya terminaste; si vuelves a entrar, continúa.",
+  "quarry.have.none.view": "Aún no hay naves. Se añaden en la PC, o desde un dispositivo con Control total.",
+
+  "quarryform.capture.help.pc": "Lee con OCR la lista de carga en una captura de pantalla del juego, para sugerirte actualizaciones de tu carga. Tú las compruebas y guardas. {read}: presiona antes Impr Pant en la vista de minería de tu nave minera. {timed}: haz clic en él, vuelve al juego, y la captura se hace cuando termina la cuenta regresiva. Ningún dato sale de tu PC. Para obtener el mejor resultado, ten un fondo negro (espacio vacío) detrás de la lista de carga.",
+
+  "sell.form.why": "¿Qué pasó?",
+  "sell.list.older_where": "En la PC, o en un dispositivo con Control total.",
+  "sell.made.costs": "menos {amount} de costos",
+
+  "refinery.kpi.cost.label": "Costo",
+  "refinery.readonly": "Elige un trabajo para verlo. Los cambios se hacen en la PC, o desde un dispositivo con Control total.",
+  "refinery.new.cost.label": "Costo, aUEC",
+  "refinery.new.left_out": "Se queda fuera: {names}. Aquí sigue en {ship}, pero puede que la terminal no lo devuelva: revisa tu nave después.",
+  "refinery.new.bad.time": "El tiempo como lo muestra la terminal: {example}.",
+  "refinery.new.bad.cost": "El costo es un número.",
+  "refinery.job.back.label": "Lo que volvió, en cUCE",
+  "refinery.job.back.missing": "Aún falta lo que volvió de {names}.",
+  "refinery.job.early.ask": "Solo se conserva lo que volvió, y el trabajo termina."
 }
