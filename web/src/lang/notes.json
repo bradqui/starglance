@@ -1199,5 +1199,6 @@
   "welcome.text.linked": { "locked": true },
   "welcome.text.first": { "locked": true },
   "welcome.text.again": { "locked": true },
-  "welcome.skip": { "note": "A quiet button: goes to the fleet's page without linking a PC." }
+  "welcome.skip": { "note": "A quiet button: goes to the fleet's page without linking a PC." },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }

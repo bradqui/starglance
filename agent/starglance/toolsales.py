@@ -55,6 +55,8 @@ def price_of(v: object, name: str) -> int:
 class Selling(Tool):
     """A tool whose material can be sold: ``sells`` says which kinds are its."""
 
+    asks = frozenset({"sales"})
+
     sells: tuple[str, ...] = ()
 
     def do_unsell(self, ask: Ask) -> dict:

@@ -28,8 +28,8 @@ const files = (readdirSync(SRC, { recursive: true }) as string[])
 /** Words that stay as they're written, with why. A file's entry is how each one starts; `*` is the whole file. */
 const KEPT: Record<string, { why: string; starts: string[] }> = {
   "components/Customize.svelte": {
-    why: "the notice CIG asks fan sites to carry, in CIG's own words, and the name of its badge",
-    starts: ["This is an unofficial Star Citizen fan site", "Made by the Community"],
+    why: "the notice CIG asks fan sites to carry, in CIG's own words, the name of its badge, and the names of who drew the item icons",
+    starts: ["This is an unofficial Star Citizen fan site", "Made by the Community", "Delapouite", "Lorc"],
   },
   "lib/lang/languages.ts": { why: "each language's name, in its own language and in English for the project's lists", starts: ["*"] },
 };
