@@ -394,7 +394,8 @@ class Catalog:
         """A page of results: each with its nearest price, its lowest, and how many shops.
         With nothing looked for, also which sections they're in, to pick one from. ``ids``:
         only among these, in their order (what the player viewed); ``only``: and of what's found,
-        only these (what goes on a ship). ``way``: "buy", "rent" or
+        only these (what goes on a ship), whose sections are then in ``within``, whatever else
+        is looked for. ``way``: "buy", "rent" or
         "craft"; what nobody sells has no price (``near`` and ``low`` are None)."""
         rings = self.rings(where)
         # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
@@ -441,6 +442,9 @@ class Catalog:
             "sections": None
             if words or section or ids is not None
             else self.sections(f[1] for f in found),
+            "within": None
+            if only is None
+            else self.sections(t for t in everything.values() if t.id in only),
             "rows": [
                 {
                     "id": t.id,

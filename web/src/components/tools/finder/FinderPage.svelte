@@ -169,6 +169,15 @@
   const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop || query.fits));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
+  /** The ones to pick from: with a ship picked, only those with something that goes on it. */
+  const sections = $derived((query.fits && results?.within) || (s?.sections ?? []));
+  // A section picked before the ship, with nothing for it, would only ever be empty.
+  $effect(() => {
+    if (!query.fits || !results?.within || !query.section) return;
+    const sec = results.within.find((x) => x.name === query.section);
+    if (!sec) section("");
+    else if (query.category && !sec.categories.some((c) => c.name === query.category)) section(sec.name);
+  });
   let root = $state<HTMLElement>();
   function section(name: string, category = "") {
     query.section = name;
@@ -388,7 +397,7 @@
           <div class="field">
             <span class="label">Sections</span>
             <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>All sections</span></button>
-            {#each s.sections as sec (sec.name)}
+            {#each sections as sec (sec.name)}
               <button
                 type="button"
                 class="sec"
@@ -416,7 +425,7 @@
               <div class="pickers">
                 <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
                   <option value="">All sections</option>
-                  {#each s.sections as sec (sec.name)}
+                  {#each sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
                     {#if sec.categories.length > 1}
                       {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}

@@ -76,6 +76,9 @@ def test_the_market_finds_what_goes_on_a_ship(lists):
     assert found("TEST_Nothing") == []
     kite = lists.catalog.search(None, only=lists.fitting("TEST_Kite"))
     assert [(s["name"], s["n"]) for s in kite["sections"]] == [("Systems", 2)]
+    looked = lists.catalog.search(None, only=lists.fitting("TEST_Kite"), section="Armor", q="x")
+    assert looked["rows"] == [] and looked["within"] == kite["sections"], "still to pick from"
+    assert lists.catalog.search(None)["within"] is None
 
 
 def test_a_part_says_which_ships_it_goes_on(lists):

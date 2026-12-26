@@ -57,6 +57,8 @@ export interface FinderResults {
   /** Which sections they're in, when nothing is looked for: the page shows these to pick
    * from, not the items (decision 287.6). */
   sections: ListsSection[] | null;
+  /** With a ship picked: the sections of all that goes on it. */
+  within: ListsSection[] | null;
   /** The agent knows where you are, in names the lists know. */
   located: boolean;
   /** Where that is, when something is sold there. */
