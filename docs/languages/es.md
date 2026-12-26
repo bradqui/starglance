@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24, with Tools and what else was new added on 2026-12-26, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 452 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, with Tools and what else was new added on 2026-12-26, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 478 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -99,7 +99,7 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
-- "la PC" for "el PC", with every agreement. That is about 110 of the 452.
+- "la PC" for "el PC", with every agreement. That is about 110 of the 478.
 - Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 - In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
 - In Spacedock and a part's figures, again where the game's two files differ: "de recuperación" for "de reciclaje", "señal EM" and "señal IR", "cadencia de disparo", "tiempo de recuperación", "estado del escudo", "zonas en disputa".
@@ -191,10 +191,10 @@ Read these first:
 9. `error.state.stream_ended`, "El flujo del juego ha terminado": "flujo" for the game's stream appears nowhere else.
 10. `error.crew.who` is "¿A quién?" (to whom the crew Actions go), where the English is "Who?".
 11. What a tool did, as short lines: "Quitado: {bags}.", "{bags}: fuera del soporte, en tránsito.", "Minado: {what} +{scu}; inerte +{inert_scu}.", "Ya lo tenías: … (bodega de un transporte, así que no cuenta como minado)." Do they read as a person would write them?
-12. "is lost" as "se pierde" and "se pierden", in the present as the page's questions have it: "{ship}: se pierden {count} bolsas y {scu} UCE.", "Las {scu} UCE que lleva dentro se pierden; lo que minaste sigue contando."
+12. What was lost with a ship is a word and a colon, with nothing to agree ("Perdido: {count} bolsas y {scu} UCE."), and "is lost" elsewhere is "se pierde" and "se pierden", in the present as the page's questions have it: "Las {scu} UCE que lleva dentro se pierden; lo que minaste sigue contando."
 13. "en el soporte de {ship}" for a bag on a ship (`error.mining.did_bags_on`, `did_bag_added_on`), the same words as for "on {ship}'s rack", so that it can't be read as "en la bodega de {ship}".
 14. The lines that follow another and lean on it: "Su {count} bolsa se pierde." and "Su coste también se anula." (the ship's, the job's), "{bags}: en su bodega, con lo que haya dentro.", "La nave sigue siendo tuya, vacía."
-15. The eight questions about what is inside something (`error.cargo.aboard_*`): "¿Van con ello, o se quedan donde están?", "¿Perdidas también, o aún las tienes?", after the page's "Va con ello" and "Perdido también".
+15. The questions about what is inside something (`error.cargo.aboard_*`): "¿Van con ello, o se quedan donde están?" after the page's "Va con ello", and for a ship that goes "¿Tampoco lo tienes ya, o aún lo tienes?" after the page's "Tampoco lo tengo" and "Aún lo tengo".
 16. `error.shopping.did_had_counted` ("{what}: {amount} de lo que ya tenías, para esta lista."), `did_counted_here` ("{what}: {amount}, solo para esta lista.") and `did_rest_is_yours` ("Aquí solo cuenta una parte, {amount} UCE, y el resto es tuyo para usarlo."): each says less literally what the English says, so that no verb has to agree with the amount.
 17. What a device did to a tool (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "cambió tu Libro mayor", "cambió tus registros de Cantera", "cambió tus listas de Requisiciones".
 18. The screenshots Capture Cargo deletes (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says. "CARGO … SCU" in `error.capture.note_no_total` is the game's panel as the English has it: does a game in Spanish show "UCE" there?

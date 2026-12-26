@@ -175,7 +175,7 @@ How they're written:
 - **What a tool did** (`error.<tool>.did_*`) is a 합니다체 sentence in the past with its full stop: {ship} 함선을 제거했습니다. A line on the page is one or more of them with a space between.
 - **A name the page fills in** takes no particle that has to guess. A ship or a list has its noun after it ({ship} 함선을, {list} 목록에) or a particle that doesn't change ({ship}의, {place}에). A thing's, an ore's or a bag's name stands first with a colon: {name}: 판매했습니다. {what}: {list} 목록에 추가했습니다.
 - **A list of names** ({bags}, {materials}, {lines}) comes joined as 가방 1, 가방 2 및 가방 3 and can be one name or several, so it stands before a colon ({bags}: 제거했습니다.) or after one ({place}에 남긴 것: {bags}, 그리고 아이템 {count}개.). After such a list, "plus" is 그리고.
-- **What a ship lost** (`error.mining.did_ship_lost_*`) is a label and the things with commas: {ship}에서 잃은 것: 가방 {count}개, {thing}, {scu} SCU.
+- **What a ship lost** (`error.mining.did_ship_lost_*`) is a label and the things with commas: 잃은 것: 가방 {count}개, {thing}, {scu} SCU.
 - **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Korean says both the same way, with a counter after the number: 가방 {count}개, 스크린샷 {count}장, {most}척.
 - **A clause the next one continues** (the four `error.mining.did_*_and` strings, which end in a semicolon in English) ends in 고 and a comma: {bags}: {ship}에 보관했고, The last clause of the line is the same sentence with its 습니다.
 - **Mined, Already had, Corrected** are a label, a colon and the amounts as the panel writes them: 채광: {what} +{scu}, 불활성 +{inert_scu}. Why something wasn't mined is in brackets and ends 채광 아님, the page's own words.
