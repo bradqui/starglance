@@ -1,7 +1,5 @@
 <script lang="ts" module>
-  export type ViewPick = "cockpit" | "compact" | "fleet" | "tools";
-  /** Compact's icon: one narrow column. */
-  export const COMPACT_ICON = "M5.5 1.5h5v13h-5z M7 12.5h2";
+  export type ViewPick = "cockpit" | "fleet" | "tools";
   /** Tools' icon: a wrench. */
   export const TOOLS_ICON = ICONS.tools;
   /** A window of its own: the pop-out arrow Actions has. */
@@ -14,7 +12,7 @@
   import { ICONS } from "../PhoneNav.svelte";
   import PickList from "./PickList.svelte";
   // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
-  // the Compact button): Cockpit, Compact and, in a fleet, Fleet, in the same place in both
+  // the Compact button, whose view is gone: 384.1): Cockpit and, in a fleet, Fleet, in the same place in both
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
   // The fleet link's dot stays on the button. Tools (decision 271.3): your own work over
   // hours and days, in this page only (not the hub's).
@@ -24,7 +22,6 @@
     withFleet = true,
     fleet = "connected",
     fleetTitle = "Your fleet",
-    icons = false,
     withTools = true,
   }: {
     view: ViewPick;
@@ -34,20 +31,17 @@
     /** The link to the fleet: green when connected, amber while connecting, red if refused. */
     fleet?: "connected" | "connecting" | "rejected";
     fleetTitle?: string;
-    /** Icon only (Compact's narrow bar); the words are still read out. */
-    icons?: boolean;
     /** Tools is in the list (the cockpit page, not the hub's). */
     withTools?: boolean;
   } = $props();
 
   const WINDOW = "fleet-window";
-  const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", compact: "Compact", fleet: "Fleet", tools: "Tools" };
-  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet, tools: TOOLS_ICON };
+  const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", fleet: "Fleet", tools: "Tools" };
+  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, fleet: ICONS.fleet, tools: TOOLS_ICON };
   const groups = $derived([
     {
       options: [
         { id: "cockpit", name: "Cockpit", sub: "Your ship's instruments", icon: ICONS.ship, on: view === "cockpit" },
-        { id: "compact", name: "Compact", sub: "One narrow column, beside the game", icon: COMPACT_ICON, on: view === "compact" },
         ...(withFleet
           ? [{ id: "fleet", name: "Fleet", sub: "Everyone in your fleet, and the op's tab", icon: ICONS.fleet, on: view === "fleet", dot: fleet }]
           : []),
@@ -72,7 +66,6 @@
 <PickList
   label="View"
   icon={ICON[view]}
-  {icons}
   title={view === "fleet" ? fleetTitle : "Pick a view"}
   {groups}
   footer={view === "fleet" ? "Esc comes back to the cockpit" : undefined}

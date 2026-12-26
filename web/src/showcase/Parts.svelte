@@ -111,7 +111,7 @@
     const raw = live?.snapshot;
     if (!raw) return null;
     const snap = samples(raw);
-    return { snap, ship: snap.ship, events: live!.events, trends, prefs, compact: false, now, fill: true, shown: new Set() };
+    return { snap, ship: snap.ship, events: live!.events, trends, prefs, now, fill: true, shown: new Set() };
   });
   $effect(() => {
     const snap = ctx?.snap ?? null;

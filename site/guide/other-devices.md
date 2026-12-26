@@ -12,9 +12,9 @@ Drag Starglance's window over to your second monitor. **Always on top** keeps it
 
 If you're in a fleet, you can have your cockpit on one monitor and your fleet on the other. Pick **Fleet in its own window** in the top bar's View list and drag it where you want it. Starglance remembers the place, and if you leave that window open when you quit, it opens again next time.
 
-**Compact**, in the top bar's View list, is a single narrow column for a thin window beside the game or a small side screen. In a browser, you can go straight to it at `http://127.0.0.1:8740/?compact=1`. It has its own layouts, **Narrow** and **Narrow minimal**, and you can [customize](/guide/customize) them like any other.
+For a thin window beside the game or a small side screen, just make Starglance's window narrow. The panels go into a single column by themselves, and you scroll to see the rest. If you only want a few things there, pick **Grid** or [make a layout of your own](/guide/layouts) with just those.
 
-<img src="/shots/cockpit-compact.jpg" alt="The compact layout" style="max-width: 360px">
+<img src="/shots/cockpit-thin.jpg" alt="Starglance in a thin window, with the panels in one column" style="max-width: 360px">
 
 ## A touch screen beside the game
 

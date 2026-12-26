@@ -142,7 +142,7 @@ async function demoShots(browser) {
   await shot(page, "replay-events");
   await ctx.close();
 
-  // Designs, themes, light, compact: a fresh context each (preferences live in localStorage).
+  // Designs, themes, light, a thin window: a fresh context each (preferences live in localStorage).
   for (const [name, q] of [
     ["design-holo", "theme=SL&design=holo"],
     ["design-glass", "theme=SL&design=glass"],
@@ -163,11 +163,12 @@ async function demoShots(browser) {
     await c.close();
   }
   {
+    // As in the app's window, which never has the phone layout.
     const c = await browser.newContext({ viewport: { width: 520, height: 1000 } });
     const p = await c.newPage();
-    await p.goto(cockpit("at=300&pause&compact=1"));
+    await p.goto(cockpit("at=300&pause&phone=0"));
     await ready(p);
-    await shot(p, "cockpit-compact");
+    await shot(p, "cockpit-thin");
     await c.close();
   }
 

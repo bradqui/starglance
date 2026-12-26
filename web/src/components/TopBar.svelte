@@ -24,7 +24,6 @@
     socket,
     agent,
     snapshot,
-    compact,
     phone = false,
     replay = false,
     alerts = defaultAlerts().self,
@@ -32,7 +31,6 @@
     updater = null,
     reports = null,
     onFleet,
-    onToggleCompact,
     onCustomize,
     layout,
     deck = "flight",
@@ -48,7 +46,6 @@
     socket: "connecting" | "open" | "closed";
     agent: AgentState | null;
     snapshot: Snapshot | null;
-    compact: boolean;
     /** The phone layout (spec decision 67): the ship, its mode, live and any warning; the
      * rest is in the More section. */
     phone?: boolean;
@@ -64,10 +61,9 @@
     reports?: ReportsStatus | null;
     /** Show the fleet in this page (else the chip opens the hub's page). */
     onFleet?: () => void;
-    onToggleCompact: () => void;
     onCustomize: () => void;
     /** The Style pick list (decision 261.1): the layout, and the Context deck's deck. None:
-     * no Style list (Compact). */
+     * no Style list. */
     layout?: LayoutMode;
     deck?: Deck;
     deckPin?: Deck | null;
@@ -77,7 +73,7 @@
     tools?: ToolsState | null;
     /** In the Tools view (decision 271.3): View says Tools, and there's no Style. */
     toolsView?: boolean;
-    /** Another view was picked (Cockpit, Compact, Fleet, Tools). Without it, the old way. */
+    /** Another view was picked (Cockpit, Fleet, Tools). Without it, the old way. */
     onView?: (v: ViewPick) => void;
     /** The player's own layouts, for the Style list (issue 249). */
     mine?: ComponentProps<typeof StylePick>["mine"];
@@ -210,26 +206,26 @@
   });
 </script>
 
-<header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:compact class:phone>
+<header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:phone>
   <div class="brand pywebview-drag-region">
     <Logo />
   </div>
 
-  {#if !phone}
-    <!-- View (decision 261.1): one pick list in place of the switch and the Compact button. -->
+  {#if !phone && (switcher || onView)}
+    <!-- View (decision 261.1), where there's more than one (the demo has only this). -->
     <ViewSwitch
-      view={toolsView ? "tools" : compact ? "compact" : "cockpit"}
-      icons={compact && !toolsView}
+      view={toolsView ? "tools" : "cockpit"}
       withFleet={switcher}
       withTools={!!onView}
       onPick={(v) =>
-        onView ? onView(v) : v === "fleet" ? (onFleet ? onFleet() : openOnHub()) : onToggleCompact()}
+        onView ? onView(v) : v === "fleet" && (onFleet ? onFleet() : openOnHub())}
       fleet={fleetState}
       {fleetTitle}
     />
-    {#if toolsView}<ToolPick />{:else}{@render quick?.()}{/if}
+    <div class="own">{#if toolsView}<ToolPick />{:else}{@render quick?.()}{/if}</div>
   {/if}
 
+  <i class="line" aria-hidden="true"></i>
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
   <div class="who">
     {#if ship}
@@ -242,7 +238,7 @@
       {:else if ship.powered === false}
         <span class="mode off" title="Powered down">Off</span>
       {/if}
-      {#if !compact && !phone && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
+      {#if !phone && ship.manufacturer}<span class="maker">{ship.manufacturer}</span>{/if}
       {#if status?.role}<span class="seat">{ROLE[status.role] ?? status.role}</span>{/if}
       {#if gameMode}<span class="seat" title="The game's mode">{gameMode}</span>{/if}
     {:else if status?.locomotion === "seated"}
@@ -309,7 +305,7 @@
         >Update {versionName(update.version)}</a
       >
     {/if}
-    {#if layout && !compact && !phone && onPin && !toolsView}
+    {#if layout && !phone && onPin && !toolsView}
       <!-- Style (decision 261.1): the layout and the deck, with the settings, in place of the
            deck's rail; last before the gap. -->
       <StylePick {layout} {deck} pinned={deckPin} {onLayout} {onPin} {mine} align="right" />
@@ -427,10 +423,6 @@
     z-index: 5;
     min-width: 0;
   }
-  .compact.top {
-    gap: 10px;
-    top: calc(6px + var(--safe-top));
-  }
   .brand {
     display: flex;
     align-items: center;
@@ -539,7 +531,7 @@
     flex: none;
   }
   /* The gap between what's shown and the app's own buttons. */
-  .top:not(.compact, .phone) .right > :global(.tip) {
+  .top:not(.phone) .right > :global(.tip) {
     margin-left: 26px;
   }
   .note {
@@ -623,7 +615,7 @@
     .maker {
       display: none;
     }
-    .top:not(.compact, .phone) .right > :global(.tip) {
+    .top:not(.phone) .right > :global(.tip) {
       margin-left: 6px;
     }
   }
@@ -632,44 +624,63 @@
       display: none;
     }
   }
-  @container page (max-width: 640px) {
-    .top {
-      gap: 10px;
-    }
-    .what {
-      display: none;
-    }
-  }
   @container page (max-width: 480px) {
     .seat {
       display: none;
     }
   }
-  /* Compact (one narrow column): the controls shrink to icons, and where you
-     are, or the alarm in its place, gets a line of its own. */
-  .compact.top {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
-  .compact .right {
-    margin-left: auto;
-  }
-  .compact .right > :global(.tip span) {
+  .line {
     display: none;
   }
-  .compact .right > :global(.conn) {
-    font-size: 0;
-    gap: 0;
+  /* What this view adds beside the View list: the tool, or the row of your layouts. */
+  .own {
+    display: contents;
   }
-  .compact .mid {
-    order: 5;
-    flex: 1 0 100%;
-  }
-  .compact .mid > :global(.where) {
-    justify-self: start;
-  }
-  .compact .mid:empty {
-    display: none;
+  /* A thin window (decision 384.1): two lines, so nothing runs off the edge. The app's own
+     buttons and the window's stay on the first, with the connection as a dot; the tool or
+     your layouts, the ship, where you are (or the alarm in its place), notices and the Style
+     list go on the second. A phone has its own. */
+  @container page (max-width: 720px) {
+    .top:not(.phone) {
+      flex-wrap: wrap;
+      gap: 6px 8px;
+    }
+    .top:not(.phone) .right {
+      display: contents;
+    }
+    .top:not(.phone) .right > :global(.tip) {
+      margin-left: auto;
+    }
+    .top:not(.phone) .right > :global(.conn) {
+      font-size: 0;
+      gap: 0;
+    }
+    /* What starts the second line. */
+    .top:not(.phone) .line {
+      display: block;
+      order: 1;
+      flex: 0 0 100%;
+      margin-top: -6px;
+    }
+    .top:not(.phone) .own:not(:empty) {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .top:not(.phone) .own,
+    .top:not(.phone) .who,
+    .top:not(.phone) .mid,
+    .top:not(.phone) .right > .note,
+    .top:not(.phone) .right > :global(.pick-box) {
+      order: 2;
+    }
+    .top:not(.phone) .mid.mid > :global(.where) {
+      display: flex;
+    }
+    .top:not(.phone) .what {
+      display: inline;
+    }
   }
   /* The phone layout: one line (logo, ship, mode, live), the location under it, scrolling
      sideways if it must, and a warning on a line of its own. The rest is in More. */

@@ -162,7 +162,6 @@
       history.replaceState(null, "", location.pathname + location.search);
       hash = location.hash;
     }
-    if ((v === "compact") !== compact) toggleCompact();
   }
   onMount(() => {
     const tools = () => goView("tools"); // the fleet view's View list picked Tools
@@ -184,20 +183,8 @@
     }
   }
 
-  // -- view mode and customizing
+  // -- customizing
 
-  function initialCompact(): boolean {
-    const q = new URLSearchParams(location.search);
-    if (q.has("compact")) return q.get("compact") !== "0";
-    try {
-      return localStorage.getItem("ft.compact") === "1";
-    } catch {
-      return false;
-    }
-  }
-  let compact = $state(initialCompact());
-  // Compact is for a small window beside the game; a phone has its own layout.
-  const compactNow = $derived(compact && !phoneOn);
   let customizing = $state(new URLSearchParams(location.search).has("customize"));
   // Which settings tab opens: "Join a fleet" buttons (Wingmates, the fleet view) ask for
   // the Agent tab with a "ft:settings" event.
@@ -244,21 +231,6 @@
     addEventListener("ft:report", onReport);
     return () => removeEventListener("ft:report", onReport);
   });
-  function toggleCompact() {
-    compact = !compact;
-    try {
-      localStorage.setItem("ft.compact", compact ? "1" : "0");
-    } catch {
-      /* storage unavailable: fine */
-    }
-  }
-  // The fleet's View list picked Compact (decision 261.1).
-  $effect(() => {
-    const on = () => !compact && toggleCompact();
-    addEventListener("sg:compact", on);
-    return () => removeEventListener("sg:compact", on);
-  });
-
   // -- effects
 
   // Trends read and write their own state: untrack so only the inputs re-run these.
@@ -296,7 +268,7 @@
 
   // The page's size (Settings -> Display -> Size): Auto zooms big screens to fill them like
   // 1080p does. The whole page zooms (Settings, the replay bar, the fleet view too).
-  usePageZoom(() => ({ scale: prefs.scale, compact: compactNow && !fleetOpen }));
+  usePageZoom(() => ({ scale: prefs.scale }));
 
   // Wingmates: the fleet, relayed by the agent, only while that panel is on screen.
   // `?layout=deck&deck=combat` in the address: preview a layout (and a deck) without saving.
@@ -385,10 +357,10 @@
   // A phone shows the panels in one column, in Grid's order (spec decision 67), or a layout
   // made for a phone. Center stage while none of them is made for this screen.
   const shownMode = $derived.by<"grid" | FixedLayout | "custom">(() => {
-    if (layoutMode === "custom" && mine.length && !compactNow) return "custom";
+    if (layoutMode === "custom" && mine.length) return "custom";
     return phoneOn ? "grid" : layoutMode === "custom" ? "center" : layoutMode;
   });
-  const fixedLayout = $derived(!compactNow && (shownMode === "center" || shownMode === "deck"));
+  const fixedLayout = $derived(shownMode === "center" || shownMode === "deck");
   // Which of yours: the one picked, or the one for what you're doing. (The fleet's stream is
   // open for one that shows it, and to know that an op is live.)
   const custom = $derived.by<CustomLayout | null>(() => (shownMode === "custom" ? shownLayout(layoutStore.all, customPick, screen, deck) : null));
@@ -396,7 +368,7 @@
   const wingShown = $derived(
     !fleetOpen &&
       Object.keys(live.uplinks).length > 0 &&
-      (fixedLayout || customFleet || !!editing || (shownMode === "grid" && (compactNow ? prefs.compact : prefs.full).some((s) => s.id === "wingmates" && !s.hidden))),
+      (fixedLayout || customFleet || !!editing || (shownMode === "grid" && prefs.full.some((s) => s.id === "wingmates" && !s.hidden))),
   );
   let wing = $state<FleetConnection | null>(null);
   $effect(() => {
@@ -480,9 +452,9 @@
       ? "Paste it into Starglance on the PC, under Settings → Agent."
       : (WHY[live.agent?.reason ?? ""] ?? "Make sure telemetry is on and the game is running."),
   );
-  // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
+  // The Actions drawer beside the dashboard: this PC, and a device it lets.
   // (A phone has its Actions section instead.)
-  const drawer = $derived(canAct && !compactNow && !phoneOn);
+  const drawer = $derived(canAct && !phoneOn);
   // The fleet view has one of its own (decision 364.3), where there's room beside the page.
   const fleetDrawer = $derived(canAct && !phoneOn && pageSize().w > 760);
   // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
@@ -503,7 +475,7 @@
   // Why a layout's Actions buttons don't work here.
   const noActions = $derived(demo ? "Not in the demo" : canAct ? null : "Off on this device");
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events: live.events, trends, prefs, compact: compactNow, now, wing } : null,
+    snap ? { snap, ship, events: live.events, trends, prefs, now, wing } : null,
   );
 </script>
 
@@ -517,14 +489,12 @@
     socket={live.socket}
     agent={live.agent}
     snapshot={snap}
-    compact={compactNow && !toolsView}
     phone={phoneOn}
     replay={live.replay}
     alerts={prefs.alerts.self}
     uplinks={Object.values(live.uplinks)}
     updater={live.updater}
     reports={live.reports}
-    onToggleCompact={toggleCompact}
     layout={layoutMode}
     {deck}
     {deckPin}
@@ -603,7 +573,7 @@
     actionsDock={prefs.fleetActions.dock}
   />
 {:else}
-<main in:fade={{ duration: USUAL }} class:compact={compactNow} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !compactNow && !phoneOn && canFill())}>
+<main in:fade={{ duration: USUAL }} class:phone={phoneOn} class:replay={live.replay} class:custom={!!custom} class:fit={!waiting && !!ctx && (custom ? !custom.scroll : !phoneOn && canFill())}>
   {@render bar(false)}
 
   {#if quickOn && !quickIn}{@render quickRow(true)}{/if}
@@ -642,7 +612,7 @@
       {:else}
         <Dashboard
           {ctx}
-          layout={compactNow ? prefs.compact : prefs.full}
+          layout={prefs.full}
           mode={shownMode === "custom" ? "center" : shownMode}
           {deck}
           editing={customizing}
@@ -725,7 +695,7 @@
 <Files {store} theme={{ ...theme, design }} {scheme} {screen} mayChange={canEdit && canTheme} {demo} />
 
 {#if customizing && (!fleetOpen || phoneOn || only)}
-  <Customize {store} compact={compactNow} fleet={fleetPick.choices.length > 0} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} fleet={fleetPick.choices.length > 0} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>
@@ -738,7 +708,7 @@
     gap: var(--gap);
   }
   /* The dashboard fills the screen: it takes what the top bar (and the Focus strip) leave.
-     Not in Compact, or when the page is too small for it (lib/fill). */
+     Not when the page is too small for it (lib/fill). */
   /* Why most of the dashboard is missing, for as long as it is. */
   .log-only {
     margin: 0;
@@ -791,11 +761,6 @@
   .dash-row.with-actions.dock-left > :global(:last-child),
   .dash-row.with-actions.dock-top > :global(:last-child) {
     order: -1;
-  }
-  main.compact {
-    max-width: 540px;
-    padding: 6px 10px 12px;
-    gap: 10px;
   }
   /* Room for the replay bar (it says how tall it is). */
   main.replay {

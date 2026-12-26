@@ -37,7 +37,7 @@
 
   // A fixed layout: the panels with something to show, arranged; a missing one's space
   // goes to its neighbour. Same object until what's arranged really changes.
-  const fixed = $derived(mode !== "grid" && !ctx.compact);
+  const fixed = $derived(mode !== "grid");
   const aboard = $derived(!!ctx.ship || !ctx.prefs.autoHide);
   // Game.log alone (the game isn't serving telemetry): panels that need the stream hide
   // or stand by, as ship panels do on foot.
@@ -80,11 +80,11 @@
   });
   const shownSet = $derived(arrangement ? new Set(arrangement.panels) : undefined);
   const fixedPanels = $derived(
-    arrangement ? (liveOp && !(fillScreen && !ctx.compact) ? opAfterDash(arrangement.panels, (id) => id) : arrangement.panels) : [],
+    arrangement ? (liveOp && !fillScreen ? opAfterDash(arrangement.panels, (id) => id) : arrangement.panels) : [],
   );
-  // Every layout but Compact fills the screen: each panel gets a set box (lib/fit). A page
+  // Every layout fills the screen: each panel gets a set box (lib/fit). A page
   // too small for that stacks the panels instead: one column, or two on a wide, short one.
-  const filling = $derived(fillScreen && !ctx.compact);
+  const filling = $derived(fillScreen);
   const stackCols = $derived(pageSize().w > FILL_MIN_W ? 2 : 1);
   const pctx = $derived(
     arrangement ? { ...ctx, shown: shownSet, fill: filling } : filling ? { ...ctx, fill: true } : ctx,
@@ -230,7 +230,6 @@
   in:ease|global
   class="dash dash-grid"
   class:editing
-  class:compact={ctx.compact}
   class:filling
   style:grid-template-rows={filling ? rowsTemplate : null}
 >
@@ -350,21 +349,21 @@
     grid-column: span 6;
   }
   @container page (max-width: 900px) {
-    .dash:not(.compact) > .s3,
-    .dash:not(.compact) > .s4,
-    .dash:not(.compact) > .s5,
-    .dash:not(.compact) > .s7 {
+    .dash > .s3,
+    .dash > .s4,
+    .dash > .s5,
+    .dash > .s7 {
       grid-column: span 6;
     }
-    .dash:not(.compact) > .s8,
-    .dash:not(.compact) > .s9,
-    .dash:not(.compact) > .s10,
-    .dash:not(.compact) > .s11 {
+    .dash > .s8,
+    .dash > .s9,
+    .dash > .s10,
+    .dash > .s11 {
       grid-column: span 12;
     }
   }
   @container page (max-width: 640px) {
-    .dash:not(.compact) > .cell {
+    .dash > .cell {
       grid-column: span 12;
     }
   }
