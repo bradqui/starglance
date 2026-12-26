@@ -263,7 +263,7 @@
     top: calc(100% + 6px);
     z-index: 30;
     width: 300px;
-    max-width: calc(100vw / var(--z, 1) - 24px);
+    max-width: calc(var(--page-w) - 24px);
     max-height: calc(100dvh / var(--z, 1) - 80px);
     overflow-y: auto;
     padding: 6px;

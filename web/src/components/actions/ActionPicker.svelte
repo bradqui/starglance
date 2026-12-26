@@ -115,7 +115,7 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: min(640px, calc(100vw / var(--z, 1) - 24px));
+    width: min(640px, calc(var(--page-w) - 24px));
     height: min(720px, calc(100dvh / var(--z, 1) - 24px));
     display: flex;
     flex-direction: column;

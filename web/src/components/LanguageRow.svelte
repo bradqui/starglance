@@ -7,7 +7,9 @@
   // so, with where to help, and one of the player's own says who made it and how much of
   // the page it changes. On the PC, a language is opened from a file, saved as one and
   // removed here; a supplied language's words can be saved as a file, to change anywhere
-  // and open again. Built from the settings kit.
+  // and open again. Make your own starts a new one from the supplied language that's picked,
+  // and Change opens the one of your own that's picked, both in the editor (decision 346.1;
+  // the page listens for `sg:language`). Built from the settings kit.
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../lib/actions/said";
   import { MINE } from "../lib/lang/choice";
@@ -16,7 +18,7 @@
   import { ENGLISH, language, LANGUAGES, LANGUAGES_URL } from "../lib/lang/languages";
   import { ownTotal, suppliedAsOwn, takesOwn } from "../lib/lang/mine";
   import { languageStore } from "../lib/lang/mine.svelte";
-  import type { OwnLanguage } from "../lib/lang/own";
+  import { MAX_LANGUAGES, type OwnLanguage } from "../lib/lang/own";
   import type { Prefs } from "../lib/prefs.svelte";
   import { fileName } from "../lib/share/file";
   import { saved, version } from "../lib/share/pc";
@@ -80,6 +82,9 @@
       }
       return file(words);
     });
+  /** The page opens the editor beside itself (App listens): one of the player's own, or a
+   *  new one from the supplied language that's picked. */
+  const edit = (id: string | null) => dispatchEvent(new CustomEvent("sg:language", { detail: id }));
   async function remove(l: OwnLanguage) {
     languageStore.remove(l.id);
     await languageStore.flush();
@@ -93,9 +98,11 @@
   {#if changes}
     <div class="set-inline files">
       {#if mine}
+        <button type="button" class="set-btn" onclick={() => edit(mine.id)}>{t("langedit.change")}</button>
         <button type="button" class="set-btn" disabled={busy} onclick={() => run(() => file(mine))}>{t("look.language.own.save")}</button>
         <Ask label={t("look.language.own.remove")} question={t("look.language.own.remove_ask", { name: mine.name, base: nameOf(baseOf(mine)) })} yes={t("look.language.own.remove_yes")} danger disabled={busy} onyes={() => remove(mine)} />
       {:else}
+        <button type="button" class="set-btn" disabled={own.length >= MAX_LANGUAGES || !languageStore.loaded} title={own.length >= MAX_LANGUAGES ? t("langedit.new.full", { max: MAX_LANGUAGES }) : undefined} onclick={() => edit(null)}>{t("langedit.make")}</button>
         <button type="button" class="set-btn" disabled={busy} onclick={saveWords}>{t("look.language.own.save_words")}</button>
       {/if}
       <OpenFile disabled={busy} />

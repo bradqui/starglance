@@ -118,7 +118,7 @@
     right: -6px;
     z-index: 30;
     width: 290px;
-    max-width: calc(100vw / var(--z, 1) - 24px);
+    max-width: calc(var(--page-w) - 24px);
     padding: 6px;
     border: 1px solid var(--line-2);
     border-radius: var(--radius);
