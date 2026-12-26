@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The game's log says a ship of yours was destroyed (decision NNN.3): whether what was in it is
+  // The game's log says a ship of yours was destroyed (decision 380.3): whether what was in it is
   // lost, asked over whichever tool is open and never recorded by itself. The ship stays yours.
   // What it did stays here with its Undo, as the page under it can be any tool's.
   import { fold } from "../../lib/motion";

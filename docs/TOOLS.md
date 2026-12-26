@@ -85,8 +85,8 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
 - **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
 - **`yours.called(name)`** is a name no other ship has, for one your tool adds.
-- **It stays yours** (NNN.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
-- **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (NNN.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
+- **It stays yours** (380.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
+- **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (380.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
 
 ## What happened: records and events

@@ -79,7 +79,7 @@
     { what: "lost", label: "Lost", go: "Lost" },
     { what: "destroyed", label: "Destroyed", go: "Destroyed" },
   ];
-  /** A ship isn't used up or lost: one that's destroyed is claimed again (decision NNN.2). That can
+  /** A ship isn't used up or lost: one that's destroyed is claimed again (decision 380.2). That can
    * be said of one another tool runs, and nothing else. */
   const choices = $derived(CHOICES.filter((c) => (!thing.free ? c.what === "destroyed" : ship ? c.what !== "used" && c.what !== "lost" && (c.what !== "destroyed" || thing.mine) : c.what !== "rename" && c.what !== "destroyed")));
   /** On a phone the result line stays over the foot of the page: a question opens clear of it. */

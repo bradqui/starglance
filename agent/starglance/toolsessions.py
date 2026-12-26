@@ -189,7 +189,7 @@ class ToolSessions:
             self._set_offer(None)
 
     def _destroyed(self, one: Destroyed) -> None:
-        """The game's log says a ship of yours was destroyed (decision NNN.3): whether what was
+        """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
         in it is lost is asked, never recorded by itself. The log can't tell two of a model
         apart, and which of yours it was may not be in the records."""
         if self.store.newer or (one.yours is None and self.owner):

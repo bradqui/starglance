@@ -186,7 +186,7 @@ export interface MiningState {
   /** Ships you own that aren't here, the one you're in first. Absent from an agent before it. */
   owned?: OwnedShip[];
   bags: MBag[];
-  /** The last change, while it can be undone (decision NNN.1): off the list, destroyed or gone. */
+  /** The last change, while it can be undone (decision 380.1): off the list, destroyed or gone. */
   undo?: { rev: number; said: string } | null;
   session: MTotals | null;
   /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */

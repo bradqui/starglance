@@ -1,6 +1,6 @@
-"""A ship of yours stays yours (decision NNN.1): off Quarry's list with all that's in it, and
-destroyed with what was in it lost (NNN.2), which is asked about when the game's log says so
-(NNN.3). Every ship, item and handle is made up, but for the ship that code names."""
+"""A ship of yours stays yours (decision 380.1): off Quarry's list with all that's in it, and
+destroyed with what was in it lost (380.2), which is asked about when the game's log says so
+(380.3). Every ship, item and handle is made up, but for the ship that code names."""
 
 import pytest
 from starglance.gamelog import Destroyed, LogState, parse_line

@@ -417,7 +417,7 @@
     else if (!b.in) closeEditor(true);
   }
   let removingLoose = $state("");
-  /** Takes the last change back, where it can be (decision NNN.1): said in the result line. */
+  /** Takes the last change back, where it can be (decision 380.1): said in the result line. */
   const undo = $derived(m.undo && writes ? () => void call({ action: "undo", rev: m.undo!.rev }) : undefined);
 
   // Bags not in a ship: in transit, or at a station.

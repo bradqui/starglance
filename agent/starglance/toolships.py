@@ -7,7 +7,7 @@ itself.
 - **Yours** leaves out a friend's ship you mined in (its ``whose``) and one that hasn't come
   yet (``pending``). ``Ledger.entries("ship")`` still has both: what's aboard any ship counts.
 - **Two of a model are two ships,** each an entry with its own things in it.
-- **A ship of yours stays yours** until you say you no longer have it (decision NNN.1). One
+- **A ship of yours stays yours** until you say you no longer have it (decision 380.1). One
   that's destroyed is claimed again, so ``destroyed`` loses what was in it and keeps it.
 - **How it got here is on the entry** (``source``, and the details of the tool that made it),
   so another way in, later, adds entries of the same kind and never takes one away by itself.
@@ -174,7 +174,7 @@ class YourShips:
         ]
 
     def destroyed(self, db, touched: Touched, row: sqlite3.Row, t: int) -> Destroyed:
-        """A ship was destroyed (decision NNN.2): all that was in it is lost, at any depth, and
+        """A ship was destroyed (decision 380.2): all that was in it is lost, at any depth, and
         the ship is kept, and every ship that was in it, each empty and where nobody has said,
         since they're claimed again. Every tool is told, for what it keeps of that. The same
         whichever tool the player says it in."""

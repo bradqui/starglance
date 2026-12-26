@@ -48,7 +48,7 @@ export interface ToolsState {
   /** The game closed while a session ran: offer to end it. */
   end_offer: boolean;
   /** Ships of yours the game's log says were destroyed, with something in one that could be it:
-   * asked about (decision NNN.3). Absent from an agent before it. */
+   * asked about (decision 380.3). Absent from an agent before it. */
   destroyed?: LostShip[];
   running: ToolSession | null;
   recent: ToolSession[];

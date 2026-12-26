@@ -334,8 +334,8 @@ class Cargo(Changing):
 
     def do_destroyed(self, ask: Ask) -> dict:
         """A ship of yours was destroyed: what was in it is lost, and it's still yours, as it's
-        claimed again (decision NNN.2). For any ship of yours, whichever tool runs it: that
-        tool is told. ``asked``: the question about it that this answers (NNN.3)."""
+        claimed again (decision 380.2). For any ship of yours, whichever tool runs it: that
+        tool is told. ``asked``: the question about it that this answers (380.3)."""
         h = self.ledger.entry(ask.text("id"), "ship")
         if h is None or not self.sessions.yours.mine(h):
             raise ValueError("That isn't a ship of yours.")

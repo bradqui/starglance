@@ -1,6 +1,6 @@
 <script lang="ts">
   // Bags that went missing, a ship that goes off Quarry's list, and one that was destroyed (decisions
-  // 308.1 and NNN.1). It says exactly what goes before anything does, so its last button is the
+  // 308.1 and 380.1). It says exactly what goes before anything does, so its last button is the
   // question; what it does to a ship can be undone from the result line.
   import { andList, miningCall, scu, sumFill, thingsSaid, type MBag, type MiningState, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
@@ -42,7 +42,7 @@
   const toggle = (id: string) => (chosen = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
   // Off the list: whether you still have it, asked of any ship of yours, as it stays yours with all
-  // that's in it (decision NNN.1). One you no longer have is gone in every tool, so what became of
+  // that's in it (decision 380.1). One you no longer have is gone in every tool, so what became of
   // what's aboard is asked.
   const mine = $derived(!!ship && !ship.whose);
   /** The Ledger has every ship, so it goes without saying. */
@@ -56,7 +56,7 @@
   const own = $derived(ship ? ship.lines.reduce((x, l) => x + l.amount, 0) : 0);
   const refined = $derived(ship?.refined?.reduce((x, l) => x + l.amount, 0) ?? 0);
   const things = $derived(thingsSaid(ship?.things));
-  /** Your ships in it are never lost with it: you claim those too (NNN.2). */
+  /** Your ships in it are never lost with it: you claim those too (380.2). */
   const inside = $derived((ship?.things ?? []).filter((x) => x.kind === "ship").map((x) => x.name));
   const load = $derived(ship?.fill ?? 0);
   const full = $derived(!!ship && (bags.length > 0 || !!things || load > 0.0005));

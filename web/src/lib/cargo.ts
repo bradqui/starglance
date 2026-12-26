@@ -29,7 +29,7 @@ export interface Thing {
   free: boolean;
   /** It can be taken back here as a mistake: entered here, or no list counts on it. */
   removable: boolean;
-  /** A ship that's yours: it can be said to be destroyed, whichever tool runs it (NNN.2). */
+  /** A ship that's yours: it can be said to be destroyed, whichever tool runs it (380.2). */
   mine?: boolean;
 }
 export interface Spot {

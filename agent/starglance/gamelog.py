@@ -69,7 +69,7 @@ class LogEvent:
 
 class Destroyed(NamedTuple):
     """One of your ships was destroyed, as the log has it: for the tools on this PC only
-    (decision NNN.3), so no event says whose a ship was."""
+    (decision 380.3), so no event says whose a ship was."""
 
     t: int
     cls: str

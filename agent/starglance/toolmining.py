@@ -633,7 +633,7 @@ class Mining(Selling, Changing):
         return [r for r in self.ledger.things(cid) if r["id"] not in own]
 
     def ship_lost(self, cid: str) -> dict:
-        """The ship was destroyed and you'll claim it again (decisions 308.1 and NNN.2): its
+        """The ship was destroyed and you'll claim it again (decisions 308.1 and 380.2): its
         bags and everything in it are lost, and the ship stays, empty."""
         row = self._container(cid, "ship")
         mine = self.sessions.yours.mine(row)
@@ -668,7 +668,7 @@ class Mining(Selling, Changing):
         still: bool | None = None,
     ) -> dict:
         """Take a ship off Quarry's list. ``still``: you still have it, so it's only off the
-        list, and all that's in it stays in it, its bags and ore too (decision NNN.1). Needed
+        list, and all that's in it stays in it, its bags and ore too (decision 380.1). Needed
         for any ship of yours, and when anything else uses it (``Ledger.others``, 357.1). One
         you no longer have is gone in every tool: with anything aboard, ``aboard`` says what
         became of it (decision 308.1): ``lost``; ``ship``, moved to your ship ``to`` (its
