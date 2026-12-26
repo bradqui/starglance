@@ -94,10 +94,13 @@
   const looting = $derived(line.how?.t === "loot");
   const places = $derived(lootPlaces(item?.loot));
   const picks = $derived(looting ? (line.how?.place ?? "") : "");
+  /** The place of the player's own that's kept: only another one starts the field over, not the
+   * item being looked up again. */
+  const own = $derived(places.includes(picks) ? "" : picks);
   let spot = $state("");
   $effect(() => {
     void lineId;
-    spot = places.includes(picks) ? "" : picks;
+    spot = own;
   });
   const lootAt = (at: string) => changeShopping({ action: "way", need: line.id, way: "loot", ...(at.trim() ? { place: at } : {}) });
   /** Its materials, each with how the list gets it. */
@@ -213,7 +216,7 @@
       <button type="button" class="pickway" aria-pressed={looting && !line.how?.place} disabled={!writes} onclick={() => lootAt("")}>
         <span class="at"><b>Loot it anywhere</b>{#if !places.length}<span class="sub">It can turn up in many places.</span>{/if}</span>
       </button>
-      {#if picks && !places.includes(picks)}
+      {#if own}
         <button type="button" class="pickway" aria-pressed="true" disabled={!writes}><span class="at"><b>{picks}</b><span class="sub">Your own place</span></span></button>
       {/if}
       {#if writes}
