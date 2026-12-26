@@ -176,6 +176,9 @@ class PublicLists:
         self.ships: ShipFacts | None = None
         """What ships are (shipfacts.py), for the Market to say what goes on one. From the
         player's own game files too."""
+        self._full: dict[str, tuple] = {}
+        """Ships' mounts with what the files add to them (``ShipFacts.full``), by class, with the
+        ones they were made of."""
         self.mounts: Mounts | None = None
         """The mounts of the ships picked (mounts.py), with a switch of their own."""
         self._notify = notify
@@ -225,6 +228,7 @@ class PublicLists:
 
     def fit(self, ships: ShipFacts) -> None:
         self.ships = ships
+        self._full = {}
         self._notify(self.state())  # Spacedock works without the price lists
 
     def _parts(self) -> dict[str, Part]:
@@ -246,7 +250,11 @@ class PublicLists:
         """In how many places of a ship a part goes: by its mounts where they're known, else
         only what's inside it."""
         known = self.mounts.ships.get(ship.cls) if self.mounts else None
-        return ship.takes(part) if known is None else self.ships.goes(part, ship, known)
+        if known is None:
+            return ship.takes(part)
+        if self._full.get(ship.cls, (None,))[0] is not known:
+            self._full[ship.cls] = known, self.ships.full(known)
+        return self.ships.goes(part, ship, self._full[ship.cls][1])
 
     def fitting(self, cls: str) -> set[str]:
         """What goes on a ship, by its id in the catalog."""

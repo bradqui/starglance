@@ -5,13 +5,14 @@ import asyncio
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
-from starglance.shipfacts import ShipFacts
+from starglance.shipfacts import Mount, ShipFacts
 from starglance.toolkit import Activity, Ask, Refused, Tool
 from starglance.toolledger import HAD
 from starglance.toolregistry import TOOLS
@@ -54,8 +55,13 @@ SHELF.craft(
 
 KITE = {"id": "00000000-0000-0000-0000-000000000002", "name": "Test Kite", "maker": ""}
 KITE |= {"also": "", "tags": [], "bags": [], "parts": []}
-FILES = ShipFacts({"ships": {"TEST_Kite": KITE}, "bags": {}, "parts": {}})
-"""One made-up ship in the game's files."""
+GUN = {"kind": "WeaponGun", "sub": "Gun", "size": 3, "needs": [], "tags": [], "stats": {}}
+GUN |= {"places": []}
+GUNS = {c: {**GUN, "id": c, "name": n} for c, n in (("gun_a", "Gun A"), ("gun_b", "Gun B"))}
+FILES = ShipFacts({"ships": {"TEST_Kite": KITE}, "bags": {}, "parts": GUNS})
+"""One made-up ship in the game's files, and two guns for it."""
+NOSE = Mount(frozenset({"WeaponGun"}), 3, 3, False, "gun_a", name="nose")
+MOUNTS = SimpleNamespace(ships={"TEST_Kite": (NOSE,)})
 
 
 def mining_samples(tools):
@@ -189,12 +195,28 @@ def cargo_samples(tools):
     yield {"action": "forget", "id": shield}
 
 
+def spacedock_samples(tools):
+    """One of each thing Spacedock's page can ask for, for a ship you have."""
+    dock = tools.tool("spacedock")
+    tools.know(FILES)
+    with tools.store.write() as db:
+        kw = {"t": T0, "source": "entered", "name": "Kite", "what_id": "class:TEST_Kite"}
+        ship = tools.ledger.add(db, "ship", "Test Kite", **kw)
+    yield {"action": "fit", "cls": "TEST_Kite", "ship": ship, "at": ["nose"], "part": "gun_b"}
+    first = dock.state()["loadouts"][0]["id"]
+    yield {"action": "new", "from": first, "ship": ship}
+    yield {"action": "rename", "id": first, "name": "Hunter"}
+    yield {"action": "fitted", "id": first, "ship": ship}
+    yield {"action": "delete", "id": first}
+    yield {"action": "undo", "rev": dock.rev}
+
+
 SAMPLES = {
     "mining": mining_samples,
     "refinery": refinery_samples,
     "finder": finder_samples,
     "shopping": shopping_samples,
-    "spacedock": finder_samples,
+    "spacedock": spacedock_samples,
     "cargo": cargo_samples,
 }
 QUIET = {
@@ -244,7 +266,7 @@ def new(**kw) -> ToolSessions:
 
 def ask(tools, tid: str, body: dict):
     """Ask as the server does; a screenshot can't be taken here, which is an answer too."""
-    lists = type("Lists", (), {"catalog": SHELF})()
+    lists = type("Lists", (), {"catalog": SHELF, "mounts": MOUNTS})()
     desk = type("Desk", (), {"actions": None, "lists": lists})()
     try:
         return asyncio.run(tools.tool(tid).act(Ask(body, desk)))
@@ -437,6 +459,7 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
 
 
 DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6", "cargo": "356.5"}
+DEVICES["spacedock"] = "0.3"
 """The tools a device with Full control may change, and the decision that says so."""
 
 

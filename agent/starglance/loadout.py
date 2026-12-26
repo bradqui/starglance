@@ -71,6 +71,8 @@ def fit(
     if own and comes[at] == cls:
         return rest, [c for p, c in was if comes.get(p) != c]
     part = facts.part(cls)
+    if not cls and here.kinds == {"FlightController"}:
+        raise ValueError("A ship can't fly without its blade. Swap it for another.")
     if cls and (part is None or part not in facts.choices(here, given)):
         raise ValueError(f"{part.name if part else 'That'} doesn't go there.")
     new = {**rest, at: cls}

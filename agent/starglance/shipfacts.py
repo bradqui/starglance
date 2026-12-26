@@ -62,6 +62,8 @@ KINDS = INSIDE | {
 """And the ones that need the ship's mounts. Liveries aren't here: their place comes empty."""
 SHAPED = frozenset({"Turret", "TurretBase", "UtilityTurret", "ToolArm", "Module", "Container"})
 """Made for some ships and not for others, so an empty place for one says nothing of which."""
+MODULES = frozenset({"MiningModifier", "SalvageModifier"})
+"""What goes on a mining laser or a salvage head."""
 FIXED = frozenset({"mining_laser_drak_golem_s1"})
 """Parts that can't be taken off, whatever the mounts say: a correction, each from its maker.
 RSI's "Q&A: Drake Golem" says so of its laser."""
@@ -233,6 +235,21 @@ class ShipFacts:
         """Nothing else goes there: it's part of the ship."""
         return m.fixed or m.has in FIXED
 
+    def full(self, mounts: Iterable[Mount]) -> tuple[Mount, ...]:
+        """A ship's mounts with what the parts on them say of their own places: which are fixed,
+        which FleetYards has only for those on the hull, and the ones for modules on a laser or
+        a salvage head, which it doesn't list."""
+        out = []
+        for m in mounts:
+            here = self._parts.get(m.has)
+            own = {p.name: p for p in here.places} if here is not None else {}
+            on = tuple(
+                x._replace(fixed=x.fixed or (x.name in own and own[x.name].fixed)) for x in m.on
+            )
+            more = () if on else tuple(p for p in own.values() if p.kinds <= MODULES)
+            out.append(m._replace(on=self.full(on) or more))
+        return tuple(out)
+
     def choices(self, m: Mount, given: frozenset[str]) -> list[Part]:
         """The parts that go on one mount, in place of what's there. ``given``: the tags of the
         ship, and of each part it's on."""
@@ -365,7 +382,8 @@ class _Reading(Look):
             if not kinds or not p.get("Name"):
                 continue
             most = p.get("MaxSize") or 0
-            flags = (p.get("Flags") or "").lower().split()
+            # With a "$" before it's the same: FleetYards has both as fixed, on 11 ships.
+            flags = (p.get("Flags") or "").lower().replace("$", "").split()
             out.append(
                 {
                     "name": p["Name"].strip().lower()[:120],
