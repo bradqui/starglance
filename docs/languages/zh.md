@@ -94,12 +94,19 @@ A short refusal that the English writes without a capital or a full stop (`no su
 | suspended / membership | 已停权 / 成员资格 | 已停權 / 成員資格 |
 | crew slot / open place | 船员席位 / 空位 | 船員席位 / 空位 |
 | those who plan ops / manage wings | 策划行动的人 / 管理分队的人 | 策劃行動的人 / 管理分隊的人 |
+| NPC / defence turret | NPC / 防御炮塔 | NPC / 防禦炮塔 |
+| nav point / party member / point of interest | 航行点 / 团队成员 / 兴趣点 | 導航點 / 小隊成員 / 興趣點 |
+| refined material | 精炼后的材料 | 精煉後的材料 |
+| stick / gamepad | 摇杆 / 手柄 | 搖桿 / 手把 |
+| a former member | 一位前成员 | 一位前成員 |
+| camera (a phone's) | 摄像头 | 相機 |
+| uninstall | 卸载 | 解除安裝 |
 
 `Capture Cargo` and `Print Screen` stay in Latin letters. The Tools pages aren't translated yet, so the button a player sees still says Capture Cargo, and the mining words above are the first Chinese ones for that tool: when its pages are translated, both should agree.
 
 ### Read these first
 
-1. **The 14 strings `error.capture.none_taken*` and `error.capture.switch_to_game*`.** Each begins with the sentence Actions shows for why a key didn't go to the game. Actions' own sentences aren't in the language files yet, so the seven beginnings were written here (按键没能发送到游戏。 / 按鍵沒能傳送到遊戲。, Star Citizen 不是前台窗口。 / Star Citizen 不是前景視窗。, and the rest). When Actions' sentences are translated, these have to begin with exactly those words.
+1. **The 14 strings `error.capture.none_taken*` and `error.capture.switch_to_game*`.** Each begins with the sentence Actions shows for why a key didn't go to the game. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`: Star Citizen 不是前台窗口。 / Star Citizen 不是前景視窗。, and the rest), and they read the same, word for word: change one and change the other. The seventh (按键没能发送到游戏。 / 按鍵沒能傳送到遊戲。) is only here.
 2. **Mining:** 矿袋 / 礦袋 for a bag (the game's Simplified file calls the Prospector's an 矿舱, and has no Traditional word), 矿袋槽位 / 礦袋插槽, 挂架 / 掛架 for the rack, 挂载 and 存放 for attached and stowed, 单价 / 單價 for a rate, 运输船 / 運輸船 for a carrier.
 3. **作业 / 作業 for a Tools session** (`error.tools.session_*`, `error.notice.started_session`), after "runs" in the Tools view's own line. 时段 or 会话 / 工作階段 may read better.
 4. **`error.op.not_live`, `error.op.not_running`, `error.op.not_open`, `error.op.not_forming`:** live and running are both 进行中 on the page, so two of these read almost alike (它不在进行中。 and 它没有在进行。).

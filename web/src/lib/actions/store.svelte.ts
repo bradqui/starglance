@@ -10,6 +10,7 @@ import type { Catalog, CatalogAction } from "./info";
 import { parseDeck, type ActionDeck } from "./model";
 import { told } from "../told";
 import type { Said } from "./said";
+import { statusSaid } from "./status";
 
 export interface PressResult {
   ok: boolean;
@@ -17,8 +18,9 @@ export interface PressResult {
   action: string;
   /** The agent's or the hub's words for it, in English. */
   message: string;
-  /** What to say in its place: a refusal by its code (lib/told.ts), or this page's own
-   * words when nothing answered or the answer had none. */
+  /** What to say in its place: the status's own words (lib/actions/status.ts), a refusal
+   * by its code (lib/told.ts), or this page's own words when nothing answered or the
+   * answer had none. */
   say?: Said;
 }
 
@@ -262,7 +264,12 @@ export class ActionsStore {
         body: JSON.stringify(body0),
       });
       const body = (await r.json().catch(() => ({}))) as Partial<PressResult> & { error?: string };
-      if (typeof body.status === "string") return body as PressResult;
+      if (typeof body.status === "string") {
+        // Said by its status where the page has the words (lib/actions/status.ts), so a
+        // refusal follows the language; the sentence stays for a status it doesn't know.
+        const say = statusSaid(body, { hub: s.kind !== "agent", http: r.status, keys: this.action(action)?.keys });
+        return { ...(body as PressResult), ...(say ? { say } : {}) };
+      }
       if (body.error != null) return { ok: false, status: "refused", action, message: String(body.error), say: told(body) ?? undefined };
       const status = String(r.status);
       return { ok: false, status: "refused", action, message: "", say: () => t("actions.error.refused", { status }) };

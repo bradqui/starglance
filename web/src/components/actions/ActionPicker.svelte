@@ -1,7 +1,7 @@
 <script lang="ts">
   import { dialog, fade } from "../../lib/motion";
   import { onMount } from "svelte";
-  import { CONTEXTS, ICONS, iconFor, noList, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
+  import { CONTEXTS, fullName, ICONS, iconFor, noList, search, shortName, type CatalogAction, type Context } from "../../lib/actions/info";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import Toggle from "../settings/Toggle.svelte";
@@ -90,7 +90,7 @@
           <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(a.name)]} /></svg>
           <span class="names">
             <b>{shortName(a.name, a.label, 60)}</b>
-            <small>{a.label} · {a.category}</small>
+            <small>{fullName(a.name, a.label)} · {a.category}</small>
           </span>
           <span class="key" class:none={!a.pressable}>{why(a)}</span>
         </button>

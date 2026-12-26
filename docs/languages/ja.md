@@ -92,6 +92,12 @@ Terms the table above doesn't have:
 | the window in front | 前面のウィンドウ |
 | run as administrator | 管理者として実行 |
 | Try again. | もう一度お試しください。 |
+| NPC / defence turret | NPC / 防衛タレット |
+| nav point / party member / point of interest | ナビ地点 / パーティーメンバー / 注目地点 (a route's destination with no name of its own) |
+| refined material | 精製済みの素材 |
+| stick / gamepad | スティック / ゲームパッド |
+| a former member | 元メンバー |
+| camera | カメラ |
 
 How they're written:
 
@@ -100,7 +106,7 @@ How they're written:
 - A sentence that says who does something ("The commander, the deputy and the team's lead add objectives") is …するのは、指揮官、副指揮官、そのチームのリーダーです. With "Only" it is …できるのは…だけです.
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}：{did}`, and each string is a ました sentence without 。: レイアのタブレット：あなたのレイアウトを変更しました.
 - **Capture Cargo** is left in English, because the Tools pages aren't in Japanese yet. When they are, use the tool's Japanese name in the seven `error.capture.none_taken*` strings.
-- The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Actions' own sentences for that aren't in the file yet, so the seven beginnings were written here. When Actions gets them as strings, they must read the same, word for word.
+- The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`), and they read the same, word for word: change one and change the other.
 
 Read these first, because the translator wasn't sure:
 

@@ -13,6 +13,5 @@
   "lib/sales.ts",
   "lib/shopping.svelte.ts",
   "lib/spacedock.ts",
-  "lib/tools.svelte.ts",
-  "pair/scan.ts"
+  "lib/tools.svelte.ts"
 ]

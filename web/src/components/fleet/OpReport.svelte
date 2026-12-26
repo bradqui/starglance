@@ -6,7 +6,7 @@
   import { appWindow } from "../../lib/appwin.svelte";
   import { auec } from "../../lib/format";
   import { t, whole } from "../../lib/lang/lang.svelte";
-  import { lengthText, opClock, opTime, reportText, shipsFlown } from "../../lib/ops";
+  import { lengthText, lineText, opClock, opTime, reportCommand, reportRole, reportText, shipsFlown } from "../../lib/ops";
   import type { Op, OpReport } from "../../lib/types";
 
   // The after-action report (spec decision 40): written when the op ended, from who was in
@@ -28,6 +28,9 @@
     { id: "lost", n: whole(totals.lost), label: t("opreport.tile.lost"), tone: totals.lost ? "bad" : "" },
   ]);
   const span = $derived(Math.max(1, report.ended_at - report.started_at));
+  // Who commanded, and each line of the timeline, in the language on show (decision 374.1).
+  const command = $derived(reportCommand(report));
+  const lines = $derived(report.timeline.map((e) => ({ t: e.t, kind: e.kind, said: lineText(e) })));
   const clock = opClock;
   const KIND: Record<string, string> = { kill: "good", lost: "bad", downed: "bad", contract: "accent", quantum: "nav" };
 
@@ -62,10 +65,10 @@
         from: opTime(report.started_at),
         to: clock(report.ended_at),
         length: lengthText(report.minutes),
-        has_commander: report.commander ? "yes" : "no",
-        commander: report.commander ?? "",
-        has_deputy: report.deputy ? "yes" : "no",
-        deputy: report.deputy ?? "",
+        has_commander: command.commander ? "yes" : "no",
+        commander: command.commander ?? "",
+        has_deputy: command.deputy ? "yes" : "no",
+        deputy: command.deputy ?? "",
       })}</small
     >
     <span class="grow"></span>
@@ -84,11 +87,11 @@
       <div class="tile stat {x.tone ?? ''}"><b class="num display">{x.n}</b><span class="label">{x.label}</span></div>
     {/each}
   </div>
-  {#if report.timeline.length}
+  {#if lines.length}
     <div class="track" aria-hidden="true">
       <i class="line"></i>
-      {#each report.timeline as e, i (i)}
-        <i class="dot {KIND[e.kind] ?? ''}" style:left="{((e.t - report.started_at) / span) * 100}%" title="{clock(e.t)} {e.text}"></i>
+      {#each lines as e, i (i)}
+        <i class="dot {KIND[e.kind] ?? ''}" style:left="{((e.t - report.started_at) / span) * 100}%" title="{clock(e.t)} {e.said}"></i>
       {/each}
       <span class="end s">{clock(report.started_at)}</span>
       <span class="end e">{clock(report.ended_at)}</span>
@@ -110,7 +113,7 @@
       {#each report.people as p (p.member)}
         <tr class:absent={!p.minutes}>
           <td>{#if p.wing}<span class="wtag" style:--w={wingVar(p.colour)}>{p.wing}</span>{/if}<b>{p.name}</b></td>
-          <td>{p.role ?? "—"}</td>
+          <td>{reportRole(op, p) ?? "—"}</td>
           <td>
             {#each shipsFlown(p) as s, i (s.ship)}{#if i}<span class="sep"> · </span>{/if}<span class="ship"
                 >{s.ship}{#if s.minutes}<small class="mins">&nbsp;{lengthText(s.minutes)}</small>{/if}</span
@@ -124,10 +127,10 @@
       {/each}
     </tbody>
   </table>
-  {#if report.timeline.length}
+  {#if lines.length}
     <ol class="events">
-      {#each report.timeline as e, i (i)}
-        <li class={KIND[e.kind] ?? ""}><time>{clock(e.t)}</time> {e.text}</li>
+      {#each lines as e, i (i)}
+        <li class={KIND[e.kind] ?? ""}><time>{clock(e.t)}</time> {e.said}</li>
       {/each}
     </ol>
   {/if}

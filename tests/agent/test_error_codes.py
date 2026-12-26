@@ -141,17 +141,19 @@ PLAIN_TEXT = {
     ("lanview.py", '"Use this PC\'s address (its IP or name)."'): "the guard: a browser "
     "that came by another name",
     ("lanview.py", '"Cross-origin access refused."'): "the guard: another website",
-    ("lanview.py", "_PAGE.format(error=err, code=escape(code))"): "the pairing page, "
-    "which is HTML of the agent's own, shown before a device has the cockpit page",
+    (
+        "lanview.py",
+        "_PAGE.format(error=err, code=escape(code), **_page_words(lang or words.ENGLISH))",
+    ): "the pairing page, which is HTML of the agent's own, shown before a device has the "
+    "cockpit page: its words are keys of the language files (decision 374.2)",
 }
 
 PAIRING_PAGE = {
-    # The pairing page's own lines (HTML, shown before the cockpit page is): no code yet.
-    '"There\'s no code waiting. On the PC, go to Settings → Agent → "\n'
-    '                "Other devices and choose Pair a device."',
-    '"Too many tries. Make a new code on the PC."',
-    'f"That\'s not the code ({tries})."',
-    '"Too many devices. Remove one on the PC first."',
+    # The pairing page's own lines (HTML, shown before the cockpit page is) have no code:
+    # each is a key of the language files, said in the language the device's browser asks
+    # for (``pair.error.``, decision 374.2; tests/agent/test_pair_page.py), and handed to
+    # the page already worded. Never a sentence written where the page is made.
+    "error",
 }
 
 ASKED = (

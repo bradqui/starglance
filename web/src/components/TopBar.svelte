@@ -4,7 +4,7 @@
   import { modeChip, modeOf } from "../lib/mode";
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
-  import { lightName, placeText, roleName, shardLabel } from "../lib/format";
+  import { destinationName, lightName, placeText, roleName, shardLabel } from "../lib/format";
   import { t } from "../lib/lang/lang.svelte";
   import { openOnHub } from "../lib/hub";
   import { markNow, openReport } from "../lib/reports";
@@ -247,7 +247,7 @@
     {#if ship}
       <span class="ship display">{ship.model}</span>
       {#if ship.flight.quantum}
-        <span class="mode qt" title={loc?.route?.destination ? t("topbar.quantum_to", { destination: loc.route.destination }) : t("topbar.quantum")}>{t("mode.qt")}</span>
+        <span class="mode qt" title={loc?.route?.destination ? t("topbar.quantum_to", { destination: destinationName(loc.route.destination) }) : t("topbar.quantum")}>{t("mode.qt")}</span>
       {:else if modeOf(ship)}
         {@const chip = modeChip(modeOf(ship)!)}
         <span class="mode {chip.cls}">{chip.text}</span>

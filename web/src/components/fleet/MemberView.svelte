@@ -3,7 +3,7 @@
   import { modeOf } from "../../lib/mode";
   import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
-  import { ago, placeText, roleName } from "../../lib/format";
+  import { ago, destinationName, placeText, roleName } from "../../lib/format";
   import { t } from "../../lib/lang/lang.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import type { Trends } from "../../lib/trends.svelte";
@@ -209,8 +209,8 @@
       <small class="crewhint">{t("member.actions.crew_hint")}</small>
     {/if}
     {#if mode}
-      <span class="mode {mode}" title={quantum && loc?.route?.destination ? t("topbar.quantum_to", { destination: loc.route.destination }) : undefined}
-        >{modeText}{#if quantum && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
+      <span class="mode {mode}" title={quantum && loc?.route?.destination ? t("topbar.quantum_to", { destination: destinationName(loc.route.destination) }) : undefined}
+        >{modeText}{#if quantum && loc?.route?.destination}<small>{destinationName(loc.route.destination)}</small>{/if}</span
       >
     {/if}
     {#if !isMe && theirs?.save}

@@ -71,10 +71,11 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 from starglance_shared import device_label
 
-from . import __version__, paths
+from . import __version__, paths, words
 from .errors import Invalid, Notice, answer, beside, refusal, said, wrong
 from .securename import CHECK_EVERY_S, DEFAULT_SERVICE, SecureName, server_context
 from .toolkit import ASKED
+from .words import say_in
 
 if TYPE_CHECKING:
     from .localserver import LocalServer
@@ -571,7 +572,7 @@ class LanView:
     async def _pair_page(self, request: web.Request) -> web.Response:
         if self._device(request) is not None:
             raise web.HTTPSeeOther("/")
-        return _page(code=request.query.get("code", ""))
+        return _page(code=request.query.get("code", ""), lang=_language(request))
 
     async def _pair(self, request: web.Request) -> web.Response:
         if self._device(request) is not None:
@@ -580,22 +581,29 @@ class LanView:
             raise web.HTTPSeeOther("/")
         form = await request.post()
         given = "".join(ch for ch in str(form.get("code", "")) if ch.isdigit())
+        lang = _language(request)  # only the words follow it (decision 374.2)
         code = self._waiting()
         if code is None:
-            return _page(
-                error="There's no code waiting. On the PC, go to Settings → Agent → "
-                "Other devices and choose Pair a device.",
-                status=400,
+            error = say_in(
+                lang, "pair.error.no_code", where=_where(lang), pair=_pair_a_device(lang)
             )
+            return _page(error=error, status=400, lang=lang)
         if not hmac.compare_digest(given, code.code):
             code.tries -= 1
             if code.tries <= 0:
                 self.code = None
-                return _page(error="Too many tries. Make a new code on the PC.", status=400)
-            tries = f"{code.tries} {'try' if code.tries == 1 else 'tries'} left"
-            return _page(code=given, error=f"That's not the code ({tries}).", status=400)
+                error = say_in(lang, "pair.error.too_many_tries")
+                return _page(error=error, status=400, lang=lang)
+            # (Two keys, not a plural: a page written here reads plain messages only.)
+            error = (
+                say_in(lang, "pair.error.wrong.one")
+                if code.tries == 1
+                else say_in(lang, "pair.error.wrong.more", n=code.tries)
+            )
+            return _page(code=given, error=error, status=400, lang=lang)
         if len(self.settings.devices) >= MAX_DEVICES:
-            return _page(error="Too many devices. Remove one on the PC first.", status=400)
+            error = say_in(lang, "pair.error.too_many_devices")
+            return _page(error=error, status=400, lang=lang)
         self.code = None
         key = secrets.token_urlsafe(32)
         now = _now_ms()
@@ -1195,10 +1203,16 @@ class LanView:
         }
 
 
+# The pairing page's words are keys of the page's language files (``pair.`` and a few of
+# the cockpit's own names: ``words.FALLBACK``), said in the language the device's browser
+# asks for (decision 374.2). Every one is written in as text, escaped, and none into the
+# script: the script is the same for every language, as its hash in the page's policy needs,
+# and reads its three from ``<main>``'s ``data-`` attributes; the camera's own file
+# (/pair-scan.js) reads its six from the ``<video>``'s.
 _PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Starglance: pair this device</title>
+<title>{title}</title>
 <style>
 :root {{ color-scheme: dark; --bg: #0b1016; --panel: #121a23; --line: #263443; --text: #e6edf3;
   --muted: #8b9bab; --accent: #4cc2ff; --bad: #ff6b6b; }}
@@ -1224,20 +1238,20 @@ video {{ display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border
 [hidden] {{ display: none; }}
 .error {{ color: var(--bad); }}
 </style></head>
-<body><main>
+<body><main data-unreachable="{unreachable}" data-stop="{stop}" data-unloaded="{unloaded}">
 <h1>Starglance</h1>
-<p>To watch this PC's cockpit view here, use the code it shows: on the PC, open
-<b>Settings → Agent → Other devices</b> and choose <b>Pair a device</b>.</p>
-<video hidden muted playsinline aria-label="The camera: point it at the QR code"></video>
+<p>{intro}</p>
+<video hidden muted playsinline aria-label="{camera}" data-denied="{denied}"
+  data-none="{none}" data-busy="{busy}" data-failed="{failed}" data-other="{other}"
+  data-unknown="{unknown}"></video>
 {error}
-<button type="button" class="second" id="scan" hidden>Scan the QR code</button>
+<button type="button" class="second" id="scan" hidden>{scan}</button>
 <form method="post" action="/pair" style="display: grid; gap: 10px">
 <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*"
-  maxlength="7" placeholder="000000" value="{code}" aria-label="Pairing code" required autofocus>
-<button type="submit">Pair</button>
+  maxlength="7" placeholder="000000" value="{code}" aria-label="{code_label}" required autofocus>
+<button type="submit">{pair}</button>
 </form>
-<p>Nothing on this device can change the PC's settings. It can use Actions in the game only
-if you switch them on for it on the PC.</p>
+<p>{note}</p>
 </main>
 <script>
 // Paired, this page leaves the history (location.replace), so Back from the dashboard
@@ -1248,9 +1262,12 @@ if you switch them on for it on the PC.</p>
 // browser leaves out when the page is opened from another app or the Home Screen. This page's own
 // requests do carry it, so it asks first, showing nothing until it knows, and goes on to the
 // dashboard, where the cookie is replaced.
+// Its words are the page's (data- attributes on <main>), in the page's language: none is
+// written in here, so the script is the one the page's policy names, whatever the language.
 {{ // a block: an error page written over this one runs it again
 addEventListener("pageshow", (e) => {{ if (e.persisted) location.reload(); }});
 const box = document.querySelector("main");
+const words = box.dataset;
 box.style.opacity = 0;
 const show = () => {{ box.style.opacity = 1; }};
 const late = setTimeout(show, 1500);
@@ -1273,7 +1290,7 @@ form.addEventListener("submit", async (e) => {{
     document.open(); document.write(page); document.close();
   }} catch {{
     button.disabled = false;
-    say("Can't reach the PC. Is Starglance running there?");
+    say(words.unreachable);
   }}
 }});
 function say(text) {{
@@ -1287,18 +1304,19 @@ function say(text) {{
 // is over the secure address. What it finds is the code, posted as if it were typed.
 const view = document.querySelector("video");
 const scan = document.getElementById("scan");
+const idle = scan.textContent;
 let stop = null;
 function stopped() {{
   if (stop) stop();
   stop = null;
   view.hidden = true;
-  scan.textContent = "Scan the QR code";
+  scan.textContent = idle;
 }}
 const camera = () => window.StarglancePair || new Promise((done, failed) => {{
   const s = document.createElement("script");
   s.src = "/pair-scan.js";
   s.onload = () => done(window.StarglancePair);
-  s.onerror = () => failed(new Error("The camera didn't load. Type the code instead."));
+  s.onerror = () => failed(new Error(words.unloaded));
   document.head.append(s);
 }});
 scan.hidden = !(window.isSecureContext && navigator.mediaDevices?.getUserMedia);
@@ -1312,7 +1330,7 @@ scan.addEventListener("click", async () => {{
       form.elements.code.value = code;
       form.requestSubmit();
     }}, say);
-    scan.textContent = "Stop the camera";
+    scan.textContent = words.stop;
   }} catch (e) {{
     stopped();
     say(e.message);
@@ -1334,7 +1352,14 @@ def _script_hash(page: str) -> str:
     return base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
 
 
-_PAGE_SCRIPT = _script_hash(_PAGE.format(error="", code=""))
+class _Blank(dict):
+    """Every field of the page left empty: the script has none, so it's the one served."""
+
+    def __missing__(self, name: str) -> str:
+        return ""
+
+
+_PAGE_SCRIPT = _script_hash(_PAGE.format_map(_Blank()))
 _PAGE_POLICY = (
     f"default-src 'self'; script-src 'self' 'sha256-{_PAGE_SCRIPT}'; "
     "style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; "
@@ -1342,13 +1367,67 @@ _PAGE_POLICY = (
 )
 
 
-def _page(*, code: str = "", error: str = "", status: int = 200) -> web.Response:
+def _language(request: web.Request) -> str:
+    """The language the pairing page is said in (decision 374.2): the one the device's
+    browser asks for, if Starglance comes in it; else the one chosen on the PC; else
+    English. The page's own setting can't be asked: it lives in that browser's storage."""
+    return words.asked(request.headers.get("Accept-Language")) or words.chosen() or words.ENGLISH
+
+
+def _where(lang: str) -> str:
+    """Settings → Agent → Other devices, by the cockpit's own names for them."""
+    return say_in(
+        lang,
+        "pair.where",
+        settings=say_in(lang, "settings.title"),
+        agent=say_in(lang, "settings.tab.agent"),
+        devices=say_in(lang, "devices.title"),
+    )
+
+
+def _pair_a_device(lang: str) -> str:
+    return say_in(lang, "devices.pair.label")
+
+
+def _page_words(lang: str) -> dict[str, str]:
+    """The pairing page's words in a language, each escaped as text: a language file is
+    never markup, here as on the page (decision 326.2)."""
+    texts = {
+        "title": say_in(lang, "pair.title"),
+        "camera": say_in(lang, "pair.camera.label"),
+        "scan": say_in(lang, "pair.camera.scan"),
+        "code_label": say_in(lang, "devices.pair.code"),
+        "pair": say_in(lang, "devices.pair.button"),
+        "note": say_in(lang, "pair.note"),
+        # For the page's script (data- attributes on <main>)...
+        "unreachable": say_in(lang, "pair.unreachable"),
+        "stop": say_in(lang, "pair.camera.stop"),
+        "unloaded": say_in(lang, "pair.camera.unloaded"),
+        # ...and for the camera's (on the <video>: web/src/pair/scan.ts, WORDS).
+        "denied": say_in(lang, "pair.camera.denied"),
+        "none": say_in(lang, "pair.camera.none"),
+        "busy": say_in(lang, "pair.camera.busy"),
+        "failed": say_in(lang, "pair.camera.failed"),
+        "other": say_in(lang, "pair.camera.other"),
+        "unknown": say_in(lang, "pair.camera.unknown"),
+    }
+    out = {name: escape(text) for name, text in texts.items()}
+    # The one sentence with bold in it: its two names are put in after it's escaped.
+    intro = escape(say_in(lang, "pair.intro"))
+    for name, text in (("{where}", _where(lang)), ("{pair}", _pair_a_device(lang))):
+        intro = intro.replace(name, f"<b>{escape(text)}</b>")
+    return {**out, "intro": intro, "lang": escape(lang)}
+
+
+def _page(*, code: str = "", error: str = "", status: int = 200, lang: str = "") -> web.Response:
+    """``error`` is words already in the page's language; ``lang`` a language Starglance
+    comes in (``_language``), none for English."""
     err = f'<p class="error" role="alert">{escape(error)}</p>' if error else ""
     code = "".join(ch for ch in code if ch.isdigit())[:6]
     return web.Response(
         status=status,
         content_type="text/html",
-        text=_PAGE.format(error=err, code=escape(code)),
+        text=_PAGE.format(error=err, code=escape(code), **_page_words(lang or words.ENGLISH)),
         headers={
             "Cache-Control": "no-store",
             "X-Frame-Options": "DENY",

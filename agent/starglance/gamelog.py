@@ -459,18 +459,39 @@ def channel_ship(name: str) -> str:
     return name
 
 
-def who(name: str) -> str:
-    """Killer names: NPC classes become a plain description, players stay as they are.
+WHO = {"unknown": "unknown", "turret": "a defence turret", "npc": "an NPC"}
+"""What ``who`` says in place of a name, by kind (``who_kind``). The words are English and
+stay in ``by`` and ``target`` for bots, older pages and older hubs; a page in another
+language goes by the kind beside them (``by_kind``, ``target_kind``: spec decision 374.4)."""
+
+
+def who_kind(name: str) -> str | None:
+    """What a killer's or a victim's name is when it isn't a player's: "npc", "turret" or
+    "unknown". None for a player.
 
     Player handles can contain _ and -, so only known NPC shapes count as NPCs.
     """
     if not name or name.lower() in ("unknown", "none"):
         return "unknown"
     if "PDC" in name or "Turret" in name:
-        return "a defence turret"
+        return "turret"
     if name.startswith(("PU_", "AIModule", "NPC_")) or "-Human-" in name:
-        return "an NPC"
-    return name
+        return "npc"
+    return None
+
+
+def who(name: str) -> str:
+    """Killer names: NPC classes become a plain description, players stay as they are."""
+    kind = who_kind(name)
+    return name if kind is None else WHO[kind]
+
+
+def who_as(key: str, name: str) -> dict[str, str]:
+    """An event's ``by`` or ``target`` (``key``) for who did it or whom it happened to:
+    ``who``'s words as always, and for anyone but a player the kind beside them, as
+    ``<key>_kind``. A player has none: the name is their handle."""
+    kind = who_kind(name)
+    return {key: who(name)} if kind is None else {key: WHO[kind], f"{key}_kind": kind}
 
 
 # ---------------------------------------------------------------- state from the log
@@ -833,7 +854,7 @@ class LogState:
             if mine:
                 self.session.ships_lost += 1
                 return event(
-                    "ship_lost", ship=name, by=who(killer), reason=d["reason"], vehicle=vid
+                    "ship_lost", ship=name, **who_as("by", killer), reason=d["reason"], vehicle=vid
                 )
             if self.handle and killer == self.handle:
                 self.session.kills += 1
@@ -842,7 +863,7 @@ class LogState:
                 "vehicle_destroyed",
                 target=name,
                 npc=kind,
-                by=who(killer),
+                **who_as("by", killer),
                 reason=d["reason"],
                 vehicle=vid,
             )
@@ -851,10 +872,10 @@ class LogState:
                 self.session.deaths += 1
                 self.aboard = None
                 self._held.clear()
-                return event("death", by=who(d["killer"]), damage=d["damage"])
+                return event("death", **who_as("by", d["killer"]), damage=d["damage"])
             if self.handle and d["killer"] == self.handle:
                 self.session.kills += 1
-                return event("kill", target=who(d["victim"]), npc=None, reason=d["damage"])
+                return event("kill", **who_as("target", d["victim"]), npc=None, reason=d["damage"])
             return []
         if k == "jump_drive":
             # Jump drive = through a jump point to another star system (not quantum travel).

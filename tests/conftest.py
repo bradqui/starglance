@@ -20,6 +20,16 @@ def _game50_as_shipped(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _windows_says_no_language(monkeypatch):
+    """A box shown before any language is chosen follows Windows' display language (spec
+    decision 374.3). Whoever runs the tests may have any: here Windows can't tell, which is
+    English, and a test of that rule says what Windows says (tests/agent/test_words.py)."""
+    from starglance import words
+
+    monkeypatch.setattr(words, "windows_language", lambda: "")
+
+
+@pytest.fixture(autouse=True)
 def _a_tool_says_the_same_by_its_codes(monkeypatch):
     """What a tool says it did is the English a page always got, with each sentence's code and
     values beside it (spec decision 336.1, ``errors.did``). Every line any test has a tool
