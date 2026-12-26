@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { pickTool, toolLine, toolPick, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
+import { pickTool, toolLine, toolName, toolPick, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
 
 // Two tools' names, whatever the list has: only their being different matters here.
 const [here, there] = ["mining", "another"] as ToolId[];
@@ -27,6 +27,10 @@ describe("picking a tool with something unsaved (318.1)", () => {
     pickTool(here);
     expect(unsaved.next).toBeNull();
   });
+});
+
+it("names a tool after a place, and keeps its id", () => {
+  expect([toolName("mining"), toolName("refinery")]).toEqual(["Quarry", "Refinery"]);
 });
 
 it("says a tool's running session where it's picked, else what it's for", () => {
