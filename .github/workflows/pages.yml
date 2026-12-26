@@ -153,8 +153,13 @@ jobs:
       fail-fast: false
       matrix:
         # Every size site/scripts/phone.mjs has (tests/test_release_path.py holds the two
-        # together). A language's legs go here too, with LANG_TAG for the script.
+        # together), in English and again in the made-up language, each page beside itself
+        # in English: words a third longer may not be cut off, leave their box or scroll
+        # out of sight (decision 343.1). "" is English. (A language's legs check the demo
+        # pages only: the ops' pages on a test hub are run in a language by hand.)
         size: [390x844, 360x740, 844x390, 820x1180, 1180x820]
+        lang: ["", en-XA]
+    name: phones${{ matrix.lang && format(' in {0}', matrix.lang) || '' }} (${{ matrix.size }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -198,13 +203,22 @@ jobs:
         working-directory: site
         env:
           PHONE_SIZE: ${{ matrix.size }}
+          LANG_TAG: ${{ matrix.lang }}
+          PHONE_OPS: ${{ matrix.lang && '0' || '' }}
         run: npm run phone
 
+  # The big screens, and again in the made-up language (decision 343.1), where the check
+  # also visits the cockpit's layouts and Settings at the four desktop sizes.
   screens:
     needs: what
     if: needs.what.outputs.demos == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: ["", en-XA]
+    name: screens${{ matrix.lang && format(' in {0}', matrix.lang) || '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -244,6 +258,8 @@ jobs:
         run: npm run demo
       - name: Big screens, big fleets (spec decision 81)
         working-directory: site
+        env:
+          LANG_TAG: ${{ matrix.lang }}
         run: npm run screens
 
   # The site itself, with the demos in it, and the screenshots and clips or their stand-ins.

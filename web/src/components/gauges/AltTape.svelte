@@ -35,7 +35,7 @@
   const near = $derived(agl != null && agl < 50);
 </script>
 
-<div class="tape alt-tape" role="img" aria-label={alt == null
+<div class="tape alt-tape" data-fit="cut" role="img" aria-label={alt == null
     ? t("gauge.alt.in_space")
     : agl != null
       ? t("gauge.alt.label_agl", { value: shown.value, unit: shown.unit, agl: fixed(Math.round(agl)) })

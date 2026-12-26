@@ -19,6 +19,10 @@
 //                    of those run side by side, with PHONE_HUB_PORT=<n> for the test hub).
 //                    CI runs a leg for each size, all at once (spec decision 351.1), so a
 //                    size added to SIZES goes in .github/workflows/pages.yml too
+//   LANG_TAG=de npm run phone   the same in a language (spec decision 343.1; scripts/fit.mjs):
+//                    every page is loaded in English beside it, and text that's cut off, out
+//                    of its box or scrolling sideways there and not in English fails too.
+//                    LANG_TAG=en-XA is the made-up language (longer words, in brackets).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -26,6 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { inLang, LANG, textFit, unfit, word } from "./fit.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(SITE, "..");
@@ -50,30 +55,33 @@ if (process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]) {
   process.exit(2);
 }
 
+// What a page does before it's judged takes `w`: the word for a key in the language that
+// page is in (never the English written here, which only one of them would have).
+
 // Your own layouts (spec decision 283.4): the list in Settings, a new one, and its editor with
 // a gauge selected.
-async function pickCustom(page) {
-  await page.locator(".drawer").getByRole("radio", { name: "Custom" }).click();
+async function pickCustom(page, w) {
+  await page.locator(".drawer").getByRole("radio", { name: w("layout.custom.name") }).click();
 }
 async function newLayout(page) {
   await page.evaluate(() => dispatchEvent(new CustomEvent("sg:layout", { detail: null })));
   await page.locator('[role="dialog"]').waitFor();
 }
-async function editPart(page) {
+async function editPart(page, w) {
   await newLayout(page);
-  await page.getByRole("button", { name: "Make it" }).click();
-  await page.locator('.board .slot[aria-label^="Speed"]').first().click();
+  await page.getByRole("button", { name: w("custom.new.make") }).click();
+  await page.locator(".board .slot").and(page.getByLabel(w("reading.speed.name"))).first().click();
   // The pieces of its gauge, one of them open (spec decision 283.8).
-  await page.locator(".inspector .head", { hasText: "Pointer" }).click();
+  await page.locator(".inspector .head", { hasText: w("custom.gauge.piece.pointer") }).click();
 }
 
-async function renameLayout(page) {
+async function renameLayout(page, w) {
   await newLayout(page);
-  await page.getByRole("button", { name: "Make it" }).click();
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: w("custom.new.make") }).click();
+  await page.getByRole("button", { name: w("kit.done", "whole") }).click();
   await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "layout" })));
-  await page.getByRole("button", { name: /^More for/ }).first().click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByRole("button", { name: w("custom.list.more") }).first().click();
+  await page.getByRole("menuitem", { name: w("custom.list.rename") }).click();
 }
 
 // Your own themes (spec decision 302.3): a new one, each kind of control in its editor, and the
@@ -82,19 +90,21 @@ async function newTheme(page) {
   await page.evaluate(() => dispatchEvent(new CustomEvent("sg:theme", { detail: null })));
   await page.locator('[role="dialog"]').waitFor();
 }
-const editTheme = (tab, open) => async (page) => {
+// (`tab` is one of the editor's tabs by its id, `open` the key of a control's name. Nebula is a
+// ready-made theme's name, the same in every language.)
+const editTheme = (tab, open) => async (page, w) => {
   await newTheme(page);
-  await page.getByRole("radio", { name: /^Nebula/ }).click();
-  await page.getByRole("button", { name: "Make it" }).click();
-  await page.locator(".side").getByRole("tab", { name: tab }).click();
-  if (open) await page.locator(".controls button", { hasText: open }).first().click();
+  await page.getByRole("radio", { name: /^\[?Nebula/ }).click();
+  await page.getByRole("button", { name: w("lookedit.new.make") }).click();
+  await page.locator(".side").getByRole("tab", { name: w(`lookedit.tab.${tab}`) }).click();
+  if (open) await page.locator(".controls button", { hasText: w(open) }).first().click();
 };
-async function themeList(page) {
-  await editTheme("Colors")(page);
-  await page.getByRole("button", { name: "Done" }).click();
+async function themeList(page, w) {
+  await editTheme("colors")(page, w);
+  await page.getByRole("button", { name: w("kit.done", "whole") }).click();
   await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "look" })));
-  await page.getByRole("button", { name: /^More for/ }).first().click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.getByRole("button", { name: w("lookedit.list.more") }).first().click();
+  await page.getByRole("menuitem", { name: w("lookedit.list.rename") }).click();
 }
 
 // Sharing and opening files (spec decision 304.1): the dialogs, with a layout that has buttons.
@@ -118,17 +128,17 @@ const SHARED = {
     },
   ],
 };
-async function openFile(page) {
+async function openFile(page, w) {
   await page.evaluate((f) => dispatchEvent(new CustomEvent("sg:open", { detail: new File([JSON.stringify(f)], "a.starglance") })), SHARED);
-  await page.getByRole("button", { name: "Add it" }).waitFor();
+  await page.getByRole("button", { name: w("share.open.add") }).waitFor();
 }
-async function shareTheme(page) {
-  await editTheme("Colors")(page);
-  await page.getByRole("button", { name: "Done" }).click();
+async function shareTheme(page, w) {
+  await editTheme("colors")(page, w);
+  await page.getByRole("button", { name: w("kit.done", "whole") }).click();
   await page.evaluate(() => dispatchEvent(new CustomEvent("ft:settings", { detail: "look" })));
-  await page.getByRole("button", { name: /^More for/ }).first().click();
-  await page.getByRole("menuitem", { name: "Share…" }).click();
-  await page.getByRole("button", { name: "Save the file…" }).waitFor();
+  await page.getByRole("button", { name: w("lookedit.list.more") }).first().click();
+  await page.getByRole("menuitem", { name: w("lookedit.list.share") }).click();
+  await page.getByRole("button", { name: w("share.send.save") }).waitFor();
 }
 
 // What to load, and the part of the page that is the app (the fleet demo sits in a write-up).
@@ -142,10 +152,10 @@ const SURFACES = [
   { name: "custom-editor", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".editor", act: editPart },
   { name: "custom-rename", url: "/demo/cockpit.html?badge=0&live&layout=custom", wait: ".quick", root: ".drawer", act: renameLayout },
   { name: "theme-new", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: '[role="dialog"]', act: newTheme },
-  { name: "theme-colors", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Colors", "Panels") },
-  { name: "theme-page", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Page") },
-  { name: "theme-panels", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Panels", "Raised") },
-  { name: "theme-text", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("Text") },
+  { name: "theme-colors", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("colors", "color.panel.name") },
+  { name: "theme-page", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("page") },
+  { name: "theme-panels", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("panels", "shadow.kind.raised") },
+  { name: "theme-text", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".editor", act: editTheme("text") },
   { name: "theme-list", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".drawer", act: themeList },
   { name: "share-open", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: openFile },
   { name: "share-save", url: "/demo/cockpit.html?badge=0&live", wait: "main .topbar", root: ".dialog", act: shareTheme },
@@ -241,9 +251,27 @@ function checks(rootSel) {
 const browser = await chromium.launch();
 let failed = 0;
 
-/** Checks the page as it is now, and says what's wrong with it. */
-async function judge(page, name, file, root, inFrame = false, tablet = false) {
+/** A page's words for keys, in the language it's in. */
+const words = (tag) => (key, how = "part") => word(key, { how, tag });
+
+/** The same page in English, for what doesn't fit there either (only in a language). */
+async function inEnglish(open) {
+  if (!LANG) return null;
+  try {
+    const { page, done } = await open(null);
+    const fit = await page.evaluate(textFit, done.root);
+    await done.close();
+    return fit;
+  } catch {
+    return { cut: [], spill: [], scroll: [] }; // (the page in the language says what's wrong)
+  }
+}
+
+/** Checks the page as it is now, and says what's wrong with it. `english` is what doesn't
+ *  fit in the same page in English, when the page is in another language. */
+async function judge(page, name, file, root, inFrame = false, tablet = false, english = null) {
   const c = await page.evaluate(checks, root);
+  const fit = english ? unfit(await page.evaluate(textFit, root), english) : [];
   if (SHOTS) {
     fs.mkdirSync(SHOTS, { recursive: true });
     await page.screenshot({ path: path.join(SHOTS, `${file}.png`) });
@@ -254,6 +282,7 @@ async function judge(page, name, file, root, inFrame = false, tablet = false) {
     c.sideways && "the page scrolls sideways",
     ...c.off.map((o) => `off the screen: ${o}`),
     ...c.small.map((o) => `too small to tap: ${o}`),
+    ...fit,
   ].filter(Boolean);
   if (problems.length) {
     failed++;
@@ -269,19 +298,26 @@ for (const [size, viewport] of Object.entries(SIZES)) {
   for (const s of SURFACES) {
     if (process.env.PHONE_ONLY && !s.name.startsWith(process.env.PHONE_ONLY)) continue;
     if (s.phoneOnly && TABLETS.has(size)) continue; // (a phone's section; a tablet has no More)
-    const page = await ctx.newPage();
     const name = `${s.name} ${size}`;
-    try {
-      await page.goto(BASE + s.url);
+    const open = async (tag) => {
+      const page = await ctx.newPage();
+      await page.goto(BASE + inLang(s.url, tag));
       await page.waitForSelector(s.wait, { timeout: 20_000 });
       await sleep(2500);
-      if (s.act) await s.act(page).then(() => sleep(500));
-      await judge(page, name, `${s.name}-${size}`, s.root, s.root === "#demo > .frame", TABLETS.has(size));
+      if (s.act) await s.act(page, words(tag)).then(() => sleep(500));
+      return { page, done: { root: s.root, close: () => page.close() } };
+    };
+    const english = inEnglish(open);
+    let page = null;
+    try {
+      ({ page } = await open(LANG));
+      await judge(page, name, `${s.name}-${size}`, s.root, s.root === "#demo > .frame", TABLETS.has(size), await english);
     } catch (e) {
       failed++;
       console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
     }
-    await page.close();
+    await english;
+    await page?.close();
   }
   await ctx.close();
 }
@@ -290,7 +326,7 @@ server.close();
 if (process.env.PHONE_OPS !== "0") await opsCheck();
 await browser.close();
 if (failed) {
-  console.log(`\n${failed} failed. Phones and tablets need: no sideways scrolling, nothing off the screen, 44 px to tap (spec decisions 67, 85).`);
+  console.log(`\n${failed} failed${LANG ? ` in ${LANG}` : ""}. Phones and tablets need: no sideways scrolling, nothing off the screen, 44 px to tap (spec decisions 67, 85)${LANG ? ", and no text cut off that English shows whole (decision 343.1)" : ""}.`);
   process.exit(1);
 }
 
@@ -328,20 +364,21 @@ async function opsCheck() {
     // Who looks, and how they get there. On a phone, Ops is a section of its own; your
     // live op shows first, All ops beside it. On a tablet (the desktop layouts) the live op
     // has a tab of its own beside Ops.
+    // (Convoy run is the op's own title, as its planner typed it: the same in every language.)
     const onPhone = async (page) => (await page.locator("nav.phone-nav").count()) > 0;
-    const opsSection = async (page) => {
+    const opsSection = async (page, w) => {
       if (await onPhone(page)) {
         const nav = page.locator("nav.phone-nav");
-        await nav.getByRole("button", { name: "Ops" }).or(nav.getByRole("tab", { name: "Ops" })).first().click();
+        await nav.getByRole("button", { name: w("fleet.board.section.ops") }).or(nav.getByRole("tab", { name: w("fleet.board.tab.ops") })).first().click();
       } else await page.getByRole("tab", { name: /Convoy run/ }).first().click();
       await sleep(800);
     };
-    const allOps = async (page) => {
+    const allOps = async (page, w) => {
       if (await onPhone(page)) {
-        await opsSection(page);
-        const all = page.getByRole("tab", { name: "All ops" });
+        await opsSection(page, w);
+        const all = page.getByRole("tab", { name: w("fleet.board.tab.all_ops") });
         if (await all.count()) await all.click();
-      } else await page.getByRole("tab", { name: /^Ops/ }).first().click();
+      } else await page.getByRole("tab", { name: w("fleet.board.tab.ops", "start") }).first().click();
       await sleep(800);
     };
     const visible = (page, name) => page.getByRole("button", { name }).filter({ visible: true }).first();
@@ -349,10 +386,10 @@ async function opsCheck() {
       { name: "ops", who: "Han", go: allOps },
       { name: "op-member", who: "Chani", hash: `#op=${up}` },
       { name: "op-planner", who: "Leia", hash: `#op=${up}` },
-      { name: "op-change", who: "Leia", hash: `#op=${up}`, go: async (p) => (await visible(p, /^Change/).click(), await sleep(1000)) },
-      { name: "op-new", who: "Leia", go: async (p) => (await allOps(p), await visible(p, /Plan an op/).click(), await sleep(1000)) },
+      { name: "op-change", who: "Leia", hash: `#op=${up}`, go: async (p, w) => (await visible(p, w("oppage.change", "start")).click(), await sleep(1000)) },
+      { name: "op-new", who: "Leia", go: async (p, w) => (await allOps(p, w), await visible(p, w("ops.list.plan")).click(), await sleep(1000)) },
       { name: "live-commander", who: "Han", go: opsSection },
-      { name: "live-readiness", who: "Han", go: async (p) => (await opsSection(p), await p.getByRole("tab", { name: "Readiness" }).click(), await sleep(800)) },
+      { name: "live-readiness", who: "Han", go: async (p, w) => (await opsSection(p, w), await p.getByRole("tab", { name: w("command.tabs.readiness") }).click(), await sleep(800)) },
       { name: "live-member", who: "Chani", go: opsSection },
       { name: "live-planner", who: "Leia", hash: `#op=${live}` },
       // Fleet's places, picked from a sheet (decision 358.1); a tablet has tabs instead.
@@ -363,19 +400,25 @@ async function opsCheck() {
       for (const s of OPS) {
         if (process.env.PHONE_ONLY && !s.name.startsWith(process.env.PHONE_ONLY)) continue;
         const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
-        const page = await ctx.newPage();
         const name = `${s.name} ${size}`;
-        try {
+        const open = async (tag) => {
+          const page = await ctx.newPage();
           await page.goto(`${hub}/auth/dev?name=${s.who}`);
-          await page.goto(`${hub}/?board${s.hash ?? ""}`); // ?board: past the "set up this PC" steps
+          await page.goto(hub + inLang(`/?board${s.hash ?? ""}`, tag)); // ?board: past the "set up this PC" steps
           await page.waitForSelector(".board", { timeout: 20_000 });
           await sleep(1500);
-          if (s.go) await s.go(page);
-          await judge(page, name, `ops-${s.name}-${size}`, "body", false, TABLETS.has(size));
+          if (s.go) await s.go(page, words(tag));
+          return { page, done: { root: "body", close: () => page.close() } };
+        };
+        const english = inEnglish(open);
+        try {
+          const { page } = await open(LANG);
+          await judge(page, name, `ops-${s.name}-${size}`, "body", false, TABLETS.has(size), await english);
         } catch (e) {
           failed++;
           console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
         }
+        await english;
         await ctx.close();
       }
     }

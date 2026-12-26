@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import { drawer, slides } from "../lib/motion";
+  import { snug } from "../lib/snug.svelte";
   import { COMPACT_PRESETS, presetKey, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
@@ -172,7 +173,7 @@
       </div>
       <button class="done tap" onclick={onClose}>{t("kit.done")}</button>
     </header>
-    <div class="set-tabs" use:slides={tab} role="tablist" aria-label={t("settings.title")}>
+    <div class="set-tabs" use:slides={tab} use:snug role="tablist" aria-label={t("settings.title")}>
       {#each TABS as id (id)}
         <button role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => (tab = id)}>{t(`settings.tab.${id}`)}</button>
       {/each}
@@ -454,6 +455,7 @@
     top: 0;
     z-index: 2; /* over the switches and choices that scroll under it */
     display: grid;
+    grid-template-columns: minmax(0, 1fr); /* (the tabs' words never widen it: they close up, lib/snug) */
     gap: 12px;
     padding: calc(16px + var(--safe-top)) calc(18px + var(--safe-right)) 0 18px;
     background: color-mix(in srgb, var(--bg) 97%, transparent);
@@ -522,6 +524,17 @@
   }
   .design b {
     font-size: 0.68rem;
+  }
+  /* A name longer than its card (another language's, spec decision 343.1) takes a second
+     line, breaking inside the word if it's one word, before it runs over the next card. */
+  .design b,
+  .preset b {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .design b {
+    text-align: center;
   }
   .design .pv {
     width: 44px;

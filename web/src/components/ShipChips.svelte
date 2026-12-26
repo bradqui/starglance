@@ -36,7 +36,7 @@
 
 <div class="lamps" class:column>
   {#each lamps as l (l.key)}
-    <span class="chip" class:on={l.lit} class:warn={l.moving} class:pulse={l.moving} title={l.title}>{l.text}</span>
+    <span class="chip" class:on={l.lit} class:warn={l.moving} class:pulse={l.moving} title={l.title} data-fit="cut">{l.text}</span>
   {/each}
 </div>
 

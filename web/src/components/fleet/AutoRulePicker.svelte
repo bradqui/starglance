@@ -21,7 +21,7 @@
 </script>
 
 <span class="rule">
-  <select class="set-select" bind:value={kind} aria-label={label} {disabled}>
+  <select class="set-select" data-fit="cut" bind:value={kind} aria-label={label} {disabled}>
     <option value="">{t("ops.auto.by_hand")}</option>
     {#each AUTO_KINDS as a (a.kind)}<option value={a.kind}>{t(`ops.auto.pick.${a.kind}`)}</option>{/each}
   </select>

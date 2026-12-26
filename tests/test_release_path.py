@@ -243,9 +243,18 @@ def test_the_phone_legs_are_every_size_the_phone_check_has():
     )
     assert len(sizes) >= 5 and sorted(legs) == sorted(sizes)
     assert "PHONE_SIZE: ${{ matrix.size }}" in phones and "run: npm run phone\n" in phones + "\n"
-    # Nothing else narrows a leg: every page and the ops, at its size.
-    for never in ("PHONE_ONLY", "PHONE_OPS", "SCREENS_ONLY", "continue-on-error"):
+    # Each size again in the made-up language (decision 343.1), English first and whole.
+    assert re.search(r'(?m)^        lang: \["", en-XA\]$', phones), "the legs' languages"
+    assert "LANG_TAG: ${{ matrix.lang }}" in phones
+    screens = lines(jobs(PAGES)["screens"])
+    assert re.search(r'(?m)^        lang: \["", en-XA\]$', screens)
+    assert "LANG_TAG: ${{ matrix.lang }}" in screens and "fail-fast: false" in screens
+    # Nothing else narrows a leg: every page and the ops, at its size. Only a language's
+    # legs leave the ops out (they're run in a language by hand), never English's.
+    for never in ("PHONE_ONLY", "SCREENS_ONLY", "continue-on-error"):
         assert never not in PAGES, never
+    assert PAGES.count("PHONE_OPS") == 1
+    assert "PHONE_OPS: ${{ matrix.lang && '0' || '' }}" in phones
     assert "fail-fast: false" in phones  # one size's failure doesn't hide another's
     assert "process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]" in script
     ops = script.split("async function opsCheck()", 1)[1]

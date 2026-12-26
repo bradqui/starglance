@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ease, slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import { chipOf } from "../../lib/mode";
   import { driveOfMember } from "../../lib/quantum";
   import { ago, placeName, roleName } from "../../lib/format";
@@ -117,7 +118,7 @@
       <span class="label panel-title">{t("roster.title")}</span>
       {#if onHide}<DockHide edge="left" title={t("dock.hide.roster")} {onHide} />{/if}
     </div>
-    <div class="view-tabs small seg" use:slides={by} role="radiogroup" aria-label={t("roster.group_by")}>
+    <div class="view-tabs small seg" use:slides={by} use:snug role="radiogroup" aria-label={t("roster.group_by")}>
       {#each choices as id (id)}
         <button class="tap" role="radio" aria-checked={by === id} class:on={by === id} onclick={() => pick(id)}>{t(`roster.by.${id}`)}</button>
       {/each}
@@ -145,7 +146,7 @@
               <b
                 >{#if wing}<WingTag {wing} />{" "}{/if}{m.name}{#if rank}{" "}<RankChip {rank} />{/if}{#if lead}<span class="lead" title={t("roster.lead.title")}>{t("roster.lead.chip")}</span>{/if}</b
               >
-              <small>{line(m)}</small>
+              <small data-fit="cut">{line(m)}</small>
             </span>
             <span class="tags">
               {#if m.location?.armistice}<span class="z good" title={t("roster.tag.arm_title")}>{t("roster.tag.arm")}</span>{/if}
@@ -222,6 +223,16 @@
   .seg button {
     flex: 1 1 auto;
     padding: 3px 5px;
+  }
+  /* Longer words than English's (lib/snug.svelte.ts): closer together before they take a
+     second line. */
+  .seg:global([data-snug]) button {
+    padding-inline: 3px;
+    letter-spacing: min(var(--label-spacing), 0.05em);
+  }
+  .seg:global(:is([data-snug="2"], [data-snug="3"])) button {
+    padding-inline: 2px;
+    letter-spacing: 0;
   }
   .list {
     overflow-y: auto;

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { slides } from "../../lib/motion";
+  import { snug } from "../../lib/snug.svelte";
   import { onMount, untrack, type Snippet } from "svelte";
   import type { ActionsDock } from "../../lib/actions/dock";
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
@@ -594,7 +595,7 @@
           {/if}
           {#if phone.on}
             {#if phoneSec === "ops" && tabOp}
-              <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label={t("fleet.board.tablist.ops")}>
+              <div class="view-tabs views" use:slides={shownView} use:snug role="tablist" aria-label={t("fleet.board.tablist.ops")}>
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
                   ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title={t("fleet.board.live.this")}></span>{/if}</button
                 >
@@ -602,7 +603,7 @@
               </div>
             {/if}
           {:else}
-          <div class="view-tabs views" use:slides={view} role="tablist" aria-label={t("fleet.board.tablist.view")}>
+          <div class="view-tabs views" use:slides={view} use:snug role="tablist" aria-label={t("fleet.board.tablist.view")}>
             <button class="tap" role="tab" aria-selected={view === "overview"} class:on={view === "overview"} onclick={() => setView("overview")}
               >{t("fleet.board.tab.overview")}</button
             >
@@ -830,6 +831,8 @@
     overflow-y: auto;
     overflow-x: hidden;
     display: grid;
+    /* (never wider than its room, however long a row of tabs' words are in a language) */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     align-content: start;
   }
@@ -853,6 +856,7 @@
   }
   .tabsrow {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .deciding {
     display: flex;

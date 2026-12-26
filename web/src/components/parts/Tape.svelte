@@ -13,7 +13,7 @@
   const marks = $derived(Array.from({ length: n * 2 + 1 }, (_, i) => mid - n + i).filter((i) => i >= 0));
 </script>
 
-<div class="tape" style:--c={color} bind:clientHeight={h} role="img" aria-label={t("gauge.dial.label", { label, display: text, unit })}>
+<div class="tape" data-fit="cut" style:--c={color} bind:clientHeight={h} role="img" aria-label={t("gauge.dial.label", { label, display: text, unit })}>
   {#if value != null}
     <div class="run" style:transform="translate3d(0, {((at.at / step) * GAP).toFixed(1)}px, 0)">
       {#each marks as i (i)}<span class="m num" style:top="{-i * GAP}px">{whole(i * step)}</span><i style:top="{-(i + 0.5) * GAP}px"></i>{/each}

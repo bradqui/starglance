@@ -921,6 +921,13 @@ html.fx [data-design="holo"] .tank .fill {
   color: var(--text-3);
   white-space: nowrap;
 }
+/* A language's longer words (spec decision 343.1; English is as it was): both sides give
+   way and end in "…", where the second would have been pushed out of the button. */
+:where(:root:not([lang="en"]) .act-side) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 :where(.act.off .side-off) {
   color: var(--text);
   font-weight: 700;

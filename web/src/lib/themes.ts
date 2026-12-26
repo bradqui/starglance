@@ -725,6 +725,11 @@ export function shapeOf(theme: Theme, design: Design): Pick<Theme, "fonts" | "di
 
 const applied = new WeakMap<HTMLElement, { look: string; own: string[] }>();
 
+/** What stands behind a theme's typefaces where the page says nothing else (app.css says
+ *  the same, and names the system's own families for Chinese, Japanese and Korean). */
+const FACES = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+const FACES_MONO = "ui-monospace, Consolas, monospace";
+
 /** Set a theme's tokens, drawn in a design, on an element: the page (<html>) or one part of
  * it (a member's card). Asking for the look an element already wears does nothing: setting
  * some eighty properties again restyles everything inside it, and whatever watches its
@@ -741,7 +746,9 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
   const { fonts, displayWeight, displaySpacing, radius, radiusChip } = shapeOf(theme, design);
   const p = palette(theme, scheme);
   const stack = (f: string, rest: string) => `"${f}", ${rest}`;
-  const ui = 'system-ui, -apple-system, "Segoe UI", sans-serif';
+  // What a theme's typefaces fall back to is the language's (`--faces` in app.css, decision
+  // 343.1): the system's own for Chinese, Japanese and Korean, which no bundled face has.
+  const ui = `var(--faces, ${FACES})`;
   const vars: Record<string, string> = {
     "--bg": p.bg,
     "--bg-2": p.bg2,
@@ -776,7 +783,7 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     "--brand-star": BRAND[scheme].star,
     "--font": stack(fonts.body, ui),
     "--font-display": stack(fonts.display, stack(fonts.body, ui)),
-    "--mono": stack(fonts.mono, "ui-monospace, Consolas, monospace"),
+    "--mono": stack(fonts.mono, `var(--faces-mono, ${FACES_MONO})`),
     "--display-weight": String(displayWeight),
     "--display-style": theme.displayStyle ?? "normal",
     "--display-spacing": displaySpacing,

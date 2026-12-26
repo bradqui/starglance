@@ -112,7 +112,7 @@
 
 <div class="deck" class:fill class:bottom={tabs === "bottom"} class:docked={!!title}>
   <nav class="tabs" aria-label={t("actions.deck.pages")}>
-    <div class="tab-list" role="tablist">
+    <div class="tab-list" role="tablist" data-fit="cut scroll">
       {#each store.deck.pages as p (p.id)}
         <button
           type="button"
