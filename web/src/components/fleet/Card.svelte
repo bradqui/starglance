@@ -3,6 +3,7 @@
   import Logo from "../Logo.svelte";
   import type { Snippet } from "svelte";
   import type { HubHost } from "../../lib/types";
+  import { t } from "../../lib/lang/lang.svelte";
 
   // A centered card for the pages before the fleet (sign in, join, link).
   let {
@@ -24,8 +25,8 @@
   </section>
   {#if host}
     <p class="host">
-      Hosted by {host.name}{#if webUrl(host.url)}{" · "}<a href={webUrl(host.url)} target="_blank" rel="noopener noreferrer"
-          >Privacy and terms</a
+      {t("card.hosted", { name: host.name })}{#if webUrl(host.url)}{" · "}<a href={webUrl(host.url)} target="_blank" rel="noopener noreferrer"
+          >{t("card.privacy")}</a
         >{/if}
     </p>
   {/if}

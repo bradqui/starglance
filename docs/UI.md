@@ -274,6 +274,27 @@ Text in the app and on the site should read like a person explaining something t
 - The app never plays sounds; the game does.
 - Examples, demos and screenshots use names from space films and Star Trek (Leia, Han, Leeloo, Picard; `fleet.example.org`). Tests keep their own made-up names (Rook, Ace, Kestrel; `TestPilot` and `Wingmate` in recordings). Never a real player, org or server.
 
+## Words in other languages
+
+Every string a page shows is a key in `web/src/lang/en.json`, and code shows it with `t()` (decisions 326.1 to 326.5). Starglance comes in the languages the game does, and each is a file of the same keys.
+
+- **Write the English in `en.json`, never in the component.** `{t("settings.done")}`, `title={t("tip.title")}`. Keys are typed, so a wrong one fails `npm run check`.
+- **Name a key by where it is and what it is:** `topbar.mark.title`, `display.awake.hint`. Lowercase, dots between the parts, and no key that's the start of another. **A key is never renamed.** If the English changes what it means, give it a new key.
+- **A whole sentence is one message.** Put what varies in as a value (`t("update.get", { version })` for "Update {version}"). Don't glue pieces together, don't add an "s" in code, and don't lowercase a label to drop it into a sentence. Other languages order the words differently and change their endings.
+- **A number given as a value is written the language's way** (12,345), so give a year, a version or an id as text.
+- **Counts are plurals:** `{n, plural, one {# ship} other {# ships}}`. A choice between a few wordings is `{kind, select, mine {…} other {…}}`, picked by an id, never by another string.
+- **A bold word or a link** is a tag in the message and `<T id="…" />` in the page: `Choose <b>{open}</b>.` A link's address is given by the page (`{#snippet a(words)}`), never by the message. Nothing is ever drawn with `{@html}`.
+- **A sentence that names a button** takes that button's own string as a value, so the two stay alike.
+- **Tables hold ids or keys, not words.** `t()` only follows the language where it's called while drawing, so a table made when the page loads would stay in the language it was made in. Look the words up where they're drawn: ``t(`deck.${d.id}.name`)``.
+- **Numbers, dates and lists** go through `whole`, `fixed`, `when` and `listed` (`lib/lang/lang.svelte.ts`), or `lib/format.ts`, which uses them. Not `toLocaleString`, which follows the browser, and not `toFixed` for something shown.
+- **Never read your own words.** Compare ids and codes, not labels (`role === "commander"`, not `label === "Commander"`).
+- **A short word with a set room** (a three-letter chip, a tab) gets a `max` in `web/src/lang/notes.json`, and a note there when a translator couldn't guess what it's for. Leave room: German and French run about a third longer than English.
+- **Names stay as they are:** Starglance, makers, ships, and whatever people typed.
+
+Look at your change with `?lang=en-XA`, a made-up language of accented, longer words in brackets. Text still in plain English isn't a key yet, and a missing closing bracket is text that's cut off. `?lang=fr` shows a real one.
+
+`web/lang-rules.test.ts` fails on words written into a file that was moved to keys. Files from before are listed in `web/lang-not-yet.json`. Take a file off the list when you move it, and never add one. The one exception is Tools, while it's still being built in other pull requests: `components/tools/` waits as a whole folder, new files in it too, and a tool's new file outside it (`lib/<tool>.ts`) may be added by name. All of Tools is moved in one pass, and the exception goes with it.
+
 ## Accessibility
 
 - Use roles that say what a control is: `tablist`/`tab` with `aria-selected`, `radiogroup`/`radio` with `aria-checked` (as `Seg` does), `switch` (as `Toggle` does), `aria-pressed` on toggle buttons.
@@ -289,6 +310,7 @@ Text in the app and on the site should read like a person explaining something t
 - [ ] Looked at in all five designs, dark and light: `?design=holo&scheme=light` (and `?theme=DRAK` for a maker).
 - [ ] Desktop: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, with no scrollbar and nothing cut off. Fleet cards also at 2560×1440.
 - [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 and 1180×820, with touch on (`?phone=1` previews the phone layout in a desktop browser; a tablet needs a touch emulation, as `site/scripts/phone.mjs` does). With a mouse, nothing should have grown.
+- [ ] New words are keys in `web/src/lang/en.json`, and the change reads right with `?lang=en-XA`: nothing in plain English, nothing cut off.
 - [ ] Nothing jumps while readings change (play a recording: `uv run python -m starglance run --replay --open`).
 - [ ] What moves follows [PERFORMANCE.md](PERFORMANCE.md); if it changed what moves, compared by pixels against the build before.
 - [ ] `npm run check` and `npm test` in `web/`; `npm run demo && npm run phone && npm run screens` in `site/` (CI runs them too; `phone` checks the tablet sizes too, and the Ops screens on a test hub, so it needs `uv`).

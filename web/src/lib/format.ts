@@ -1,8 +1,10 @@
+import { fixed, maybe, t, when, whole } from "./lang/lang.svelte";
+
 export const DASH = "—";
 
 export function num(v: number | null | undefined, digits = 0): string {
   // (A little under zero rounds to "-0".)
-  return v == null || !Number.isFinite(v) ? DASH : v.toFixed(digits).replace(/^-(0(\.0*)?)$/, "$1");
+  return v == null || !Number.isFinite(v) ? DASH : fixed(v, digits).replace(/^-(0([.,]0*)?)$/, "$1");
 }
 
 export function pct(v: number | null | undefined): string {
@@ -10,14 +12,14 @@ export function pct(v: number | null | undefined): string {
 }
 
 export function speed(v: number | null | undefined): string {
-  return v == null ? DASH : Math.round(Math.abs(v) < 0.5 ? 0 : v).toLocaleString();
+  return v == null ? DASH : whole(Math.round(Math.abs(v) < 0.5 ? 0 : v));
 }
 
 /** Altitude: metres under 10 km, else km. null means "in space". */
 export function altitude(v: number | null | undefined): { value: string; unit: string } {
   if (v == null) return { value: "SPACE", unit: "" };
-  if (Math.abs(v) >= 10_000) return { value: (v / 1000).toFixed(1), unit: "km" };
-  return { value: Math.round(v).toLocaleString(), unit: "m" };
+  if (Math.abs(v) >= 10_000) return { value: fixed(v / 1000, 1), unit: "km" };
+  return { value: whole(Math.round(v)), unit: "m" };
 }
 
 export function heading(v: number | null | undefined): string {
@@ -27,7 +29,7 @@ export function heading(v: number | null | undefined): string {
 }
 
 export function temp(v: number | null | undefined): string {
-  return v == null ? DASH : `${v.toFixed(v <= -100 || v >= 100 ? 0 : 1)}°C`;
+  return v == null ? DASH : `${fixed(v, v <= -100 || v >= 100 ? 0 : 1)}°C`;
 }
 
 export function ago(t: number, now: number): string {
@@ -41,13 +43,13 @@ export function ago(t: number, now: number): string {
 /** aUEC short enough for a tile: 9,850 · 45.2k · 845k · 1.24M · 12.4M. */
 export function auec(n: number): string {
   const a = Math.abs(n);
-  if (a < 10_000) return n.toLocaleString();
-  if (a < 1_000_000) return `${(n / 1000).toFixed(a < 100_000 ? 1 : 0)}k`;
-  return `${(n / 1_000_000).toFixed(a < 10_000_000 ? 2 : 1)}M`;
+  if (a < 10_000) return whole(n);
+  if (a < 1_000_000) return `${fixed(n / 1000, a < 100_000 ? 1 : 0)}k`;
+  return `${fixed(n / 1_000_000, a < 10_000_000 ? 2 : 1)}M`;
 }
 
 export function clock(t: number): string {
-  return new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return when(t, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export function titleCase(s: string): string {
@@ -226,8 +228,8 @@ export function shardLabel(shard: string | null | undefined): string | null {
 
 /** Speed in the chosen unit. */
 export function speedIn(v: number | null | undefined, unit: "ms" | "kmh"): { value: string; unit: string } {
-  if (v == null) return { value: DASH, unit: unit === "kmh" ? "km/h" : "m/s" };
-  return unit === "kmh" ? { value: speed(v * 3.6), unit: "km/h" } : { value: speed(v), unit: "m/s" };
+  if (v == null) return { value: DASH, unit: t(`unit.${unit}`) };
+  return unit === "kmh" ? { value: speed(v * 3.6), unit: t("unit.kmh") } : { value: speed(v), unit: t("unit.ms") };
 }
 
 /** A round scale maximum at or above v. */
@@ -257,7 +259,7 @@ export function timeLeft(at: number, now: number): string {
 export function distance(m: number): string {
   const [div, unit] = m >= 1e9 ? [1e9, "Gm"] : m >= 1e6 ? [1e6, "Mm"] : m >= 1e3 ? [1e3, "km"] : [1, "m"];
   const v = m / div;
-  return `${v >= 100 || div === 1 ? Math.round(v) : v.toFixed(1)} ${unit}`;
+  return `${v >= 100 || div === 1 ? Math.round(v) : fixed(v, 1)} ${unit}`;
 }
 
 /** Short relative time: "now", "12s", "4m", "1h". */
@@ -283,7 +285,19 @@ export function eventPanel(kind: string): string | null {
   return null;
 }
 
-/** Warning light names, as the header and roster spell them out. */
+/** A warning light's name in the language on show (`light.pwr`): the code in capitals for
+ *  one this page doesn't know. */
+export function lightName(light: string): string {
+  return maybe(`light.${light}`) ?? light.toUpperCase();
+}
+
+/** A seat's name (`role.pilot`), or the role as it came. */
+export function roleName(role: string): string {
+  return maybe(`role.${role}`) ?? role;
+}
+
+/** Warning light names, as the header and roster spell them out. Pages not moved to keys yet
+ *  read these (lang-rules.test.ts lists them): new code uses `lightName`. */
 export const LIGHT_NAMES: Record<string, string> = {
   pwr: "Power",
   wpn: "Weapons",
@@ -297,6 +311,7 @@ export const LIGHT_NAMES: Record<string, string> = {
   misl: "Missile lock",
 };
 
+/** As LIGHT_NAMES: new code uses `roleName`. */
 export const ROLE_NAMES: Record<string, string> = {
   pilot: "Pilot",
   copilot: "Co-pilot",
