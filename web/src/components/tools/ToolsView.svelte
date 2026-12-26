@@ -14,6 +14,7 @@
     sessionCall,
     startNewRecords,
     spanNames,
+    leaveAnyway,
     pickTool,
     toolPick,
     toolLine,
@@ -35,6 +36,7 @@
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
+  import Destroyed from "./Destroyed.svelte";
   import PhonePick from "../PhonePick.svelte";
 
   let {
@@ -251,13 +253,14 @@
   {/if}
 {/snippet}
 
-{#if unsaved.next}
-  {@const to = unsaved.next}
-  <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
-    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {toolName(to)} now.</p>
+{#if unsaved.next || unsaved.leave}
+  <!-- For another tool, or (decision 382.2) another view. -->
+  {@const stay = () => (unsaved.next = unsaved.leave = null)}
+  <Dialog title="Leave {tool.name}?" onClose={stay}>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you {unsaved.next ? `go to ${toolName(unsaved.next)}` : "leave"} now.</p>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
-      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
+      <button type="button" class="set-btn" onclick={stay}>Stay here</button>
+      <button type="button" class="set-btn danger" onclick={leaveAnyway}>Leave without saving</button>
     {/snippet}
   </Dialog>
 {/if}
@@ -322,6 +325,8 @@
       {#if !tools.kept}
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
+
+      {#if may("cargo")}<Destroyed asked={tools.destroyed ?? []} {now} />{/if}
 
       {#if part?.error}
         <p class="set-alert warn" role="status">{part.error}</p>

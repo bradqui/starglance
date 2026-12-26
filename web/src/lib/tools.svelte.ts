@@ -4,6 +4,7 @@
 // device may start and end a session (decision 271.4: the same route on its own server).
 
 import type { Snippet } from "svelte";
+import { ownWindow } from "./appwin.svelte";
 import type { MTotals } from "./mining";
 import type { Prefs } from "./prefs.svelte";
 
@@ -47,12 +48,26 @@ export interface ToolsState {
   offer: string | null;
   /** The game closed while a session ran: offer to end it. */
   end_offer: boolean;
+  /** Ships of yours the game's log says were destroyed, with something in one that could be it:
+   * asked about (decision 380.3). Absent from an agent before it. */
+  destroyed?: LostShip[];
   running: ToolSession | null;
   recent: ToolSession[];
   /** Ore names and quality bands, the same for every tool. */
   materials: Materials;
   /** Each tool's own part, by its id: it comes by itself, and only when it changed (318.1). */
   parts: Record<string, ToolPart>;
+}
+
+export interface LostShip {
+  id: string;
+  t: number;
+  /** Its model, as the records call it. */
+  what: string;
+  /** How many of that model are yours: with more than one, the game can't say which. */
+  of: number;
+  /** Those with something in them, and what, in a few words. */
+  ships: { id: string; name: string; aboard: string }[];
 }
 
 export interface Materials {
@@ -109,7 +124,7 @@ export interface ToolHostInfo {
 
 /** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
  * place and only what's shown; its id is what everything is kept under, and never changes. */
-export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "cargo";
+export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "spacedock" | "cargo";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
@@ -140,6 +155,13 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
   },
   {
+    id: "spacedock",
+    name: "Spacedock",
+    sub: "What's on a ship, and what fits it",
+    // A ship seen from above, between a dock's two arms.
+    icon: "M8 2.5 10.2 8.5 8 11.5 5.8 8.5z M2.5 3v10.5H5 M13.5 3v10.5H11 M5.8 8.5H2.5 M10.2 8.5h3.3",
+  },
+  {
     id: "cargo",
     name: "Ledger",
     sub: "Everything you have, and where it is",
@@ -168,10 +190,13 @@ export function alsoSaid(also: Also | undefined): string {
 
 export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
 
-const PICK_KEY = "sg.tool";
+const MAIN_KEY = "sg.tool";
+/** The Tools window's own pick (decision 382.2), so the two windows can be on different tools. */
+const WINDOW_KEY = "sg.tool.window";
+const PICK_KEY = ownWindow === "tools" ? WINDOW_KEY : MAIN_KEY;
 function savedTool(): ToolId {
   try {
-    const v = localStorage.getItem(PICK_KEY);
+    const v = localStorage.getItem(PICK_KEY) ?? localStorage.getItem(MAIN_KEY);
     if (TOOLS.some((t) => t.id === v)) return v as ToolId;
   } catch {
     /* storage unavailable */
@@ -182,7 +207,23 @@ function savedTool(): ToolId {
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
 /** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page
  * says so, and picking another tool asks first (318.1). */
-export const unsaved = $state<{ what: string | null; next: ToolId | null }>({ what: null, next: null });
+export const unsaved = $state<{ what: string | null; next: ToolId | null; leave: (() => void) | null }>({
+  what: null,
+  next: null,
+  leave: null,
+});
+/** Leave the tools for another view; with something unsaved, ask first (382.2). */
+export function leaveTools(go: () => void): void {
+  if (unsaved.what) unsaved.leave = go;
+  else go();
+}
+/** The answer was to go. */
+export function leaveAnyway(): void {
+  const { next, leave } = unsaved;
+  unsaved.what = unsaved.next = unsaved.leave = null;
+  if (leave) leave();
+  else if (next) pickTool(next, true);
+}
 /** Pick a tool; with something unsaved, ask first. `sure`: asked, and the answer was to go. */
 export function pickTool(id: ToolId, sure = false): void {
   if (unsaved.what && !sure && id !== toolPick.id) {
@@ -196,6 +237,25 @@ export function pickTool(id: ToolId, sure = false): void {
   } catch {
     /* storage unavailable: fine */
   }
+}
+
+/** The Tools window opens on the tool shown here, or goes to it if it's open. */
+export function showInWindow(): void {
+  try {
+    localStorage.setItem(WINDOW_KEY, toolPick.id);
+  } catch {
+    /* storage unavailable: it opens on its own pick */
+  }
+}
+/** In the Tools window: go where the main window sends it, asking first as any pick does. */
+export function followPick(): () => void {
+  if (ownWindow !== "tools") return () => {};
+  const on = (e: StorageEvent) => {
+    const to = TOOLS.find((t) => e.key === WINDOW_KEY && t.id === e.newValue);
+    if (to) pickTool(to.id);
+  };
+  addEventListener("storage", on);
+  return () => removeEventListener("storage", on);
 }
 
 /** A line about a tool where one is picked: the session it has running, else what it's for. */

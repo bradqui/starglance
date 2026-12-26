@@ -1,9 +1,10 @@
 <script lang="ts">
   import FleetYardsMark from "./FleetYardsMark.svelte";
   import { onMount } from "svelte";
-  import { useDesign, type DesignId } from "../lib/designs";
-  import type { Face, GunState, HoloColors, HoloStyle, HoloView } from "../lib/holo/engine";
+  import { useDesign } from "../lib/designs";
+  import type { Face, GunState, HoloView } from "../lib/holo/engine";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
+  import { STYLE, tints } from "../lib/holo/tints";
   import type { Prefs } from "../lib/prefs.svelte";
   import type { Deployment } from "../lib/types";
 
@@ -57,7 +58,6 @@
 
   const design = useDesign();
   const d = $derived(design());
-  const STYLE: Record<DesignId, HoloStyle> = { precision: "holo", holo: "holo", glass: "glass", instrument: "screen", bold: "flat" };
   const choice = $derived(modelsChoice(prefs));
   const real = $derived(choice === "real" && modelsAllowed.fleetyards);
   const asking = $derived(!mini && choice === "ask" && modelsAllowed.fleetyards);
@@ -69,38 +69,17 @@
   let holo = $state<HoloView | null>(null);
   let failed = $state(false);
 
-  // The design's colours, read from the tokens where the view sits (a member's card wears
-  // its own).
-  const hex = (s: string) => {
-    let h = s.trim().replace("#", "");
-    if (h.length === 3) h = [...h].map((c) => c + c).join("");
-    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-  };
-  const mixHex = (a: string, b: string, k: number) =>
-    "#" + hex(a).map((x, i) => Math.round(x * (1 - k) + hex(b)[i] * k).toString(16).padStart(2, "0")).join("");
-  function colors(): Partial<HoloColors> {
-    const cs = getComputedStyle(host);
-    // (A player's theme may have a see-through accent: the ship is drawn in it solid.)
-    const v = (n: string) => cs.getPropertyValue(n).trim().slice(0, 7) || "#5fd4e8";
-    const acc = v("--accent");
-    const data = v("--data");
-    const base = { data, ring: data, missile: data, warn: v("--warn"), hit: v("--bad"), off: v("--text-3"), weapon: v("--text") };
-    if (d === "holo") return { ...base, hull: acc, data: acc, ring: acc, missile: acc };
-    if (d === "glass") return { ...base, hull: mixHex(data, v("--text"), 0.5) };
-    if (d === "bold") return { ...base, hull: v("--text") };
-    return { ...base, hull: data };
-  }
   // Only when the tints or the effect really changed (the watcher below hears every write
   // to those attributes, same value or not).
   let styled = "";
   function restyle() {
     if (!holo || !host) return;
-    const tints = colors();
-    const key = `${STYLE[d]}|${JSON.stringify(tints)}`;
+    const now = tints(host, d);
+    const key = `${STYLE[d]}|${JSON.stringify(now)}`;
     if (key === styled) return;
     styled = key;
     host.style.setProperty("--hv-accent", getComputedStyle(host).getPropertyValue("--accent").trim());
-    holo.setStyle(STYLE[d], tints);
+    holo.setStyle(STYLE[d], now);
   }
 
   onMount(() => {
@@ -111,7 +90,7 @@
         if (gone) return;
         holo = new HoloView(host, {
           style: STYLE[d],
-          colors: colors(),
+          colors: tints(host, d),
           mini,
           view,
           zoom,

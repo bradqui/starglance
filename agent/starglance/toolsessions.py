@@ -25,12 +25,14 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
+from .gamelog import Destroyed
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
 from .toolregistry import TOOLS
+from .toolships import YourShips
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -114,6 +116,10 @@ class ToolSessions:
         self._ship_id: str | None = None
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
+        self.yours = YourShips(self)
+        """The ships you own, whichever tool added each (decision 377.1)."""
+        self.asked: list[dict] = []
+        """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
         """Open spans of the running session: kind -> (rowid, value, start)."""
         self.running: str | None = None
@@ -167,6 +173,8 @@ class ToolSessions:
     def on_pipeline(self, kind: str, payload: object) -> None:
         if kind == "snapshot":
             self.feed(payload)  # type: ignore[arg-type]
+        elif kind == "destroyed":
+            self._destroyed(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -179,6 +187,33 @@ class ToolSessions:
                 self._close_all(self._last_t)
             self._last_t = None
             self._set_offer(None)
+
+    def _destroyed(self, one: Destroyed) -> None:
+        """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
+        in it is lost is asked, never recorded by itself. The log can't tell two of a model
+        apart, and which of yours it was may not be in the records."""
+        if self.store.newer or (one.yours is None and self.owner):
+            return  # the ship you were in is somebody else's, by its comms channel
+        self.asked = [*self.asked, {"id": uuid.uuid4().hex, "t": one.t, "cls": one.cls}][-5:]
+        self.changed()
+
+    def _asking(self) -> list[dict]:
+        """What's asked about destroyed ships: only while one of yours of that model has
+        anything in it, since else there's nothing to say."""
+        out = []
+        for one in self.asked:
+            has = [(r, self.yours.aboard(r["id"])) for r in self.yours.of(one["cls"])]
+            ships = [{"id": r["id"], "name": r["name"], "aboard": x} for r, x in has if x]
+            if ships:
+                said = {"what": has[0][0]["what"], "of": len(has), "ships": ships}
+                out.append({"id": one["id"], "t": one["t"], **said})
+        self.asked = [one for one in self.asked if any(o["id"] == one["id"] for o in out)]
+        return out
+
+    def answered(self, one: str) -> None:
+        """A question about a destroyed ship was answered, whichever way."""
+        self.asked = [x for x in self.asked if x["id"] != one]
+        self.changed()
 
     def feed(self, snap: Snapshot) -> None:
         st = snap.status
@@ -517,6 +552,7 @@ class ToolSessions:
             "activities": [{"id": a.id, "label": a.label} for a in self.activities.values()],
             "offer": self.offer,
             "end_offer": self.end_offer,
+            "destroyed": self._asking(),
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
             "materials": shared(),
