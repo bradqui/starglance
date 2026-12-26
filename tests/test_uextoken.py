@@ -109,3 +109,29 @@ def test_the_spec_packs_it_only_when_told_and_only_in_the_exe():
 
 def test_a_token_file_is_never_committed():
     assert "uex-token" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_the_agent_reads_it():
+    """So a release without the token stops, rather than only warns (decisions 287.7, 350.1)."""
+    assert uextoken.reads()
+    from starglance import publiclists
+
+    assert uextoken.AGENT / uextoken.NAME.rsplit("/", 1)[1] == publiclists.KEY_FILE
+    assert not publiclists.KEY_FILE.exists(), "never in the source"
+
+
+@pytest.mark.parametrize("size", [7, 8, 1024, 1025])
+def test_what_the_build_writes_is_what_the_agent_reads(tmp_path, monkeypatch, size):
+    """Both sides mean the same by one plain line: a length one took and the other didn't
+    would be a release that sends no token and says nothing."""
+    from starglance import publiclists
+
+    file = tmp_path / "uex-token"
+    file.write_text("k" * size, encoding="ascii")
+    read = publiclists.app_key(file)
+    monkeypatch.setenv(uextoken.ENV, "k" * size)
+    if read is None:
+        with pytest.raises(SystemExit):
+            uextoken.write(file)
+    else:
+        assert uextoken.write(file) and publiclists.app_key(file) == read

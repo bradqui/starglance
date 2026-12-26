@@ -1980,5 +1980,6 @@
   "amount.celsius": { "note": "A temperature in degrees Celsius." },
   "amount.degrees": { "note": "A compass heading: 045°." },
   "amount.thousands": { "note": "aUEC in thousands, short enough for a tile: 45.2k. Keep it as short." },
-  "amount.millions": { "note": "aUEC in millions: 1.24M. Keep it as short." }
+  "amount.millions": { "note": "aUEC in millions: 1.24M. Keep it as short." },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }

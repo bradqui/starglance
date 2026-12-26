@@ -98,9 +98,9 @@
   }
 </script>
 
-<Dialog title="Mining settings" wide onClose={close}>
+<Dialog title="Quarry settings" wide onClose={close}>
   <div class="ms">
-    <div class="set-tabs" use:slides={tab} role="tablist" aria-label="Mining settings">
+    <div class="set-tabs" use:slides={tab} role="tablist" aria-label="Quarry settings">
       {#each TABS as [id, label] (id)}
         <button type="button" role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => ((last = id), (error = ""))}>{label}</button>
       {/each}

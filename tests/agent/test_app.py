@@ -217,7 +217,7 @@ def test_a_window_in_the_tray_tells_its_page_nobody_can_see_it(monkeypatch):
     monkeypatch.setattr(app, "save_prefs", lambda prefs: None)
     a = app.App.__new__(app.App)
     a.window, a.prefs, a.maximized, a.hidden, a.quitting = Window(), {}, False, False, False
-    a.port = 8740
+    a.port, a.fleet_window = 8740, None
 
     app.Api(a).hide()  # the page's own close button
     assert did == [("seen", False), "hide"] and a.hidden
@@ -295,6 +295,8 @@ def test_page_state_without_a_window():
         "maximized": False,
         "autostart": None,
         "show_in": "both",
+        "keep_front": False,
+        "pane": "main",
     }
 
 
@@ -314,7 +316,8 @@ def _app(monkeypatch, did, **prefs):
     monkeypatch.setattr(app, "taskbar_button", lambda w, on: did.append(("button", on)))
     a = app.App.__new__(app.App)
     a.window, a.prefs, a.maximized, a.hidden, a.quitting = _Window(did), prefs, False, False, False
-    a.settings = a.actions_window = a.icon = a.loop = a.stop = None
+    a.settings = a.actions_window = a.fleet_window = a.icon = a.loop = a.stop = None
+    a.fleet_maximized, a.was_front = False, None
     a.port = 8740
     return a
 
@@ -402,6 +405,7 @@ TRAY = [
     "Revoke all crew Actions",
     "-",
     "Always on top",
+    "Keep the game in front",
     "Hide the title bar",
     "Start with Windows",
     "Show Starglance in",
