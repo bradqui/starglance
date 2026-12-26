@@ -44,18 +44,57 @@ __all__ = [
     "Invalid",
     "Notice",
     "Sentence",
+    "Value",
     "answer",
     "back",
     "beside",
     "carried",
     "failed",
     "fields",
+    "plain",
     "recast",
     "refusal",
     "said",
+    "scu",
     "told",
     "wrong",
 ]
+
+
+class Scu(float):
+    """An amount in SCU as a value. The English has it to two places, as the game's panels
+    do; a page gets the number, to the same two places, and writes it its language's way.
+    Its name in a sentence ends in ``scu``, which is how a page knows
+    (``tests/agent/test_error_codes.py`` holds the two together)."""
+
+    def __new__(cls, amount: float) -> Scu:
+        return super().__new__(cls, round(amount, 2))
+
+    def __format__(self, spec: str) -> str:
+        return format(float(self), spec or ".2f")
+
+    def __str__(self) -> str:
+        return format(float(self), ".2f")
+
+
+def scu(amount: float) -> Scu:
+    return Scu(amount)
+
+
+class Plain(float):
+    """A number as short as it is (2.5, never 2.50): what a list wants of something, which
+    can be a count or SCU."""
+
+    def __format__(self, spec: str) -> str:
+        return format(float(self), spec or "g")
+
+    def __str__(self) -> str:
+        return format(float(self), "g")
+
+
+def plain(number: float) -> int | Plain:
+    """A whole number is one for a page too, so its language can make a plural of it."""
+    return int(number) if float(number).is_integer() else Plain(number)
 
 
 class Sentence(Coded):

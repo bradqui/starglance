@@ -109,8 +109,8 @@ PASSED_ON = {
     ("selfupdate.py", "self.check_error"): "an UpdateError.of() for a sentence that was "
     "set without its code (nothing in the agent does)",
     ("lanview.py", "self.error"): "Show on other devices' state, with error_code beside it",
-    ("publiclists.py", "self._error or self._unreadable()"): "the public lists' state (the "
-    "Market, decision 287.1): no code yet, it waits with Tools",
+    ("publiclists.py", 'told["error"] if told else None'): "the public lists' state (the "
+    "Market, decision 287.1): from said(), with **beside(told)",
     ("lanview.py", "self.secure.error if self.secure else None"): "the secure name's "
     "state, the same way",
     ("toolsessions.py", 'told["error"]'): "a tool's part that can't be shown: from said(), "
@@ -158,56 +158,58 @@ ASKED = (
     "crew.py",
     "fleetlink.py",
     "gamecfg.py",
+    "gamedb.py",
+    "gamefacts.py",
     "gamepass.py",
     "hotkey.py",
+    "itemtext.py",
     "kept.py",
     "lanview.py",
     "localserver.py",
     "looks.py",
+    "publiclists.py",
     "readscreen.py",
+    "recipes.py",
     "report.py",
     "securename.py",
     "selfupdate.py",
+    "shipfacts.py",
     "toolcapture.py",
+    "toolcargo.py",
+    "toolchanges.py",
+    "toolfinder.py",
     "toolhost.py",
     "toolkit.py",
     "toolledger.py",
+    "toolmaterials.py",
     "toolmining.py",
+    "toolrefinery.py",
+    "toolregistry.py",
+    "toolsales.py",
     "toolsessions.py",
+    "toolshopping.py",
     "toolstore.py",
     "uplink.py",
 )
 """The modules whose exceptions the servers answer with (``_agent_call``, the tools'
-routes): none of them raises a sentence without a code."""
+routes), every tool's among them, and those that read the public lists and the game's files
+for a tool's page: none of them raises a sentence without a code, but the ones in ``BARE``."""
 
-BARE: dict[tuple[str, str], str] = {}
+BARE: dict[tuple[str, str], str] = {
+    ("publiclists.py", "ClientError"): "a status UEX answered with, caught where the list is "
+    "fetched: the page is told the lists' state, that UEX can't be reached "
+    "(lists.uex_unreachable)",
+    ("gamedb.py", "DbError"): "the game's own database, read and found wrong: caught where "
+    "it's read (gamefacts.GameReading) and logged; a page only ever sees that nothing was read",
+    ("gamefacts.py", "P4kError"): "the same, for a file the game's archive lacks",
+}
 """A plain exception with words in one of those modules (the file, the kind), and why no
-page sees it. None so far."""
+page sees it: its words go to the log, which stays English."""
 
-TOOLS_WAIT: dict[str, str] = {
-    "toolcargo.py": "the Ledger (decision 356.1): no codes yet",
-    "toolledger.py": "what Refinery and selling added to the ledger",
-    "toolmining.py": "selling's part of Mining",
-    "toolrefinery.py": "Refinery (decision 309.1): no codes yet",
-    "toolsales.py": "selling (decision 327.1): no codes yet",
-    "toolshopping.py": "Requisitions (decision 290.1): no codes yet",
-}
-"""Tools is still being built in other pull requests, so what a tool says that is newer
-than its codes waits, as its pages wait for their words (the language work's
-``web/lang-not-yet.json``). A plain ``ValueError`` with words in one of these modules is
-answered as it always was, ``request.invalid`` with its English as the value, and a page
-shows that English. The
-errors that have codes keep them and are held like any other. A new tool's module goes here
-with what it is; all of Tools gets its codes in one pass, and this list goes with it."""
-
-NOTICES_WAIT = {
-    "changed your Refinery records",
-    "changed your shopping lists",
-    "changed your Ledger",
-}
-"""The same for what the PC's notice says a device with Full control did to a tool
-(``lanview.FULL_ROUTES``): one that has no code yet goes out in English alone, which
-``lanview`` has always allowed for."""
+VALUE_NAMES = {"scu": "scu"}
+"""How a number is written is in its name (what the name ends in: what makes the value), so a
+page knows without a table: ``scu`` is an amount in SCU, written to two places. Any other
+number is a count or a limit, written as it is."""
 
 
 @dataclass(frozen=True)
@@ -330,6 +332,15 @@ def scan() -> tuple[list[Site], list[str]]:
                     f"{where}: {template!r} names {sorted(set(errors.fields(template)))} "
                     f"and is given {list(values)}"
                 )
+            for kw in made.keywords:
+                by = _name(kw.value.func) if isinstance(kw.value, ast.Call) else None
+                ending = next((e for e in VALUE_NAMES if (kw.arg or "").endswith(e)), None)
+                made_by = VALUE_NAMES.get(ending) if ending is not None else None
+                if (by in VALUE_NAMES.values() or ending is not None) and made_by != by:
+                    problems.append(
+                        f"{where}: {kw.arg}: a value's name ends in what it's made by "
+                        f"({VALUE_NAMES}), so a page knows how to write it"
+                    )
             sites.append(Site(where, template, code.value, values))
     return sites, problems
 
@@ -451,8 +462,7 @@ def test_statuses_and_notices_have_their_words_in_the_list():
         "started a session",
         "ended a session",
     }
-    assert did >= NOTICES_WAIT, "no longer a notice: take it off NOTICES_WAIT"
-    assert did - NOTICES_WAIT == set(lanview.DID), "every notice has a code, or waits"
+    assert did == set(lanview.DID), "every notice has a code"
     for sentence, code in lanview.DID.items():
         assert listed[code] == sentence
 
@@ -508,8 +518,6 @@ def test_no_error_goes_out_another_way():
                     or (isinstance(a, ast.Constant) and isinstance(a.value, str))
                     for a in node.exc.args
                 )
-                if worded and kind == "ValueError" and file in TOOLS_WAIT:
-                    continue  # (a tool's newer error, waiting for its code)
                 if worded and kind not in MAKERS and kind.endswith(("Error", "Exception")):
                     seen_bare.add((file, kind))
                     if (file, kind) not in BARE:
@@ -523,26 +531,12 @@ def test_no_error_goes_out_another_way():
     assert seen_bare == set(BARE) and seen_pairing == PAIRING_PAGE, "no longer there"
 
 
-def test_every_tool_that_says_something_is_placed():
-    """A tool's module that raises words is either held to its codes (``ASKED``) or listed as
-    waiting (``TOOLS_WAIT``), so a new tool can't slip by unseen, and nothing waits that has
-    nothing left to wait for."""
-    plain: dict[str, int] = {}
-    for file, tree in sources().items():
-        if not file.startswith("tool"):
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
-                worded = any(
-                    isinstance(a, ast.JoinedStr)
-                    or (isinstance(a, ast.Constant) and isinstance(a.value, str))
-                    for a in node.exc.args
-                )
-                if worded and _name(node.exc.func) == "ValueError":
-                    plain[file] = plain.get(file, 0) + 1
-    unplaced = sorted(set(plain) - set(TOOLS_WAIT))
-    assert not unplaced, f"give its errors codes, or add it to TOOLS_WAIT: {unplaced}"
-    assert set(TOOLS_WAIT) <= set(plain), "nothing plain left in it: take it off TOOLS_WAIT"
+def test_every_tool_is_held_to_its_codes():
+    """Every tool's module is among those whose exceptions are held (``ASKED``), so a new
+    tool can't say something plain unseen: none of Tools waits any more."""
+    tools = {file for file in sources() if file.startswith("tool")}
+    assert tools <= set(ASKED), f"add to ASKED: {sorted(tools - set(ASKED))}"
+    assert set(ASKED) <= set(sources()), "no longer a module"
 
 
 # ---------------------------------------------------------------- what an answer carries
@@ -907,6 +901,102 @@ def test_a_limit_in_a_sentence_is_a_value():
         "code": "mining.bad_quality_unnamed",
         "values": {"most": 1000},
     }
+
+
+def test_what_a_tool_refuses_has_a_code_and_its_values():
+    """Every tool's errors, as its route answers them: a whole sentence for each way a thing
+    can be wrong, what's filled in as values, and an amount as a number a page can write its
+    own way (its name ends in ``scu``)."""
+    from .test_tool_contract import ask, cargo_samples, new, refinery_samples, shopping_samples
+
+    def refused(tools, tool, body) -> dict:
+        with pytest.raises(errors.Invalid) as exc:
+            ask(tools, tool, body)
+        return exc.value.said
+
+    tools = new()
+    start = next(refinery_samples(tools))
+    too_much = {**start, "lines": [{**start["lines"][0], "amount": 12}]}
+    told = refused(tools, "refinery", too_much)
+    assert told == {
+        "error": "Prospector has 9.00 SCU of Gold 640.",
+        "code": "tools.ship_has",
+        "values": {"ship": "Prospector", "scu": 9.0, "what": "Gold 640"},
+    }
+    assert json.loads(json.dumps(told))["values"]["scu"] == 9.0, "a number, on the wire too"
+    assert refused(tools, "refinery", {**start, "minutes": "soon"}) == {
+        "error": "Time: a number.",
+        "code": "refinery.bad_time",
+    }
+    assert refused(tools, "refinery", {**start, "lines": [{"what": "", "amount": "x"}]}) == {
+        "error": "A line: a number.",
+        "code": "tools.not_a_number_unnamed",
+    }
+    assert refused(tools, "refinery", {"action": "cancel", "id": "nope"})["code"] == (
+        "refinery.no_job"
+    )
+
+    # What's in something that's moved or leaves: one thing by its name, or how many.
+    samples = cargo_samples(tools)
+    for body in samples:
+        ask(tools, "cargo", body)
+        if body["action"] == "move":
+            break
+    things = {t["what"]: t for t in tools.tool("cargo").state()["things"] if t["free"]}
+    hauler = things["Example Hauler"]["id"]
+    assert refused(tools, "cargo", {"action": "move", "id": hauler, "place": "Lorville"}) == {
+        "error": "There's Example Shield in Example Hauler. Does it go along, or stay where it is?",
+        "code": "cargo.aboard_goes_along_one",
+        "values": {"thing": "Example Shield", "holder": "Example Hauler"},
+    }
+    ask(tools, "cargo", {"action": "add", "name": "Example Cooler", "into": hauler})
+    assert refused(tools, "cargo", {"action": "lost", "id": hauler}) == {
+        "error": "There's 2 things in Example Hauler. Was that lost too, or do you still have it?",
+        "code": "cargo.aboard_lost_too",
+        "values": {"count": 2, "holder": "Example Hauler"},
+    }
+    assert refused(tools, "cargo", {"action": "sold", "id": hauler, "price": -1}) == {
+        "error": "Example Hauler: how many aUEC did you get?",
+        "code": "sales.bad_price",
+        "values": {"what": "Example Hauler"},
+    }
+
+    # An Undo that came too late is one sentence, whichever part of it found out.
+    cargo = tools.tool("cargo")
+    assert refused(tools, "cargo", {"action": "undo", "rev": cargo.rev - 1}) == {
+        "error": "Something else changed since, so that can't be undone.",
+        "code": "tools.changed_since",
+    }
+    with tools.store.write() as db, pytest.raises(errors.Invalid) as late:
+        tools.ledger.put_back(db, hauler, None, {"holdings": []})
+    assert late.value.said["code"] == "tools.changed_since"
+
+    lists = new()
+    for body in shopping_samples(lists):
+        ask(lists, "shopping", body)
+        if body["action"] == "got":
+            break
+    need = lists.tool("shopping").state()["lists"][0]["lines"][0]
+    assert refused(lists, "shopping", {"action": "amount", "need": need["id"], "amount": 0}) == {
+        "error": "How many? A whole number from 1 to 9999.",
+        "code": "tools.bad_count",
+        "values": {"most": 9999},
+    }
+    told = refused(lists, "shopping", {"action": "quality", "need": "nope", "quality": 5})
+    assert told == {"error": "That line is gone.", "code": "shopping.line_gone"}
+
+
+def test_the_public_lists_say_why_with_a_code():
+    """The Market's lists: why they couldn't be fetched is in their state, with the code
+    beside it, and gone with the reason."""
+    from starglance.publiclists import PublicLists
+
+    lists = PublicLists()
+    assert lists.state()["uex"]["error"] is None and "error_code" not in lists.state()["uex"]
+    lists._failed(errors.said("UEX is busy", "lists.uex_busy"), 60)
+    said = lists.state()["uex"]
+    assert (said["error"], said["error_code"]) == ("UEX is busy", "lists.uex_busy")
+    assert catalog()["lists.uex_busy"] == "UEX is busy"
 
 
 def test_show_on_other_devices_refuses_with_codes(tmp_path, monkeypatch):

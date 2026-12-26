@@ -17,6 +17,7 @@ import sqlite3
 
 from starglance_shared.prices import SHIPS, games_own
 
+from .errors import Invalid
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import Users, rounded
@@ -44,6 +45,69 @@ def _title(h: sqlite3.Row) -> str:
 
 def _many(n: float, h: sqlite3.Row) -> str:
     return f"{n:g} × {_title(h)}" if n > 1 else _title(h)
+
+
+def _aboard_asked(own: list[sqlite3.Row], holder: str, why: str) -> Invalid:
+    """What's to become of the things in something that's moved (``why`` empty) or leaves your
+    hands: a whole sentence for each way it goes, and for one thing by its name or several."""
+    one = _title(own[0]) if len(own) == 1 else None
+    match why, one:
+        case "", str():
+            return Invalid(
+                "There's {thing} in {holder}. Does it go along, or stay where it is?",
+                "cargo.aboard_goes_along_one",
+                thing=one,
+                holder=holder,
+            )
+        case "", None:
+            return Invalid(
+                "There's {count} things in {holder}. Does it go along, or stay where it is?",
+                "cargo.aboard_goes_along",
+                count=len(own),
+                holder=holder,
+            )
+        case "used", str():
+            return Invalid(
+                "There's {thing} in {holder}. Was that used too, or do you still have it?",
+                "cargo.aboard_used_too_one",
+                thing=one,
+                holder=holder,
+            )
+        case "used", None:
+            return Invalid(
+                "There's {count} things in {holder}. Was that used too, or do you still have it?",
+                "cargo.aboard_used_too",
+                count=len(own),
+                holder=holder,
+            )
+        case "lost", str():
+            return Invalid(
+                "There's {thing} in {holder}. Was that lost too, or do you still have it?",
+                "cargo.aboard_lost_too_one",
+                thing=one,
+                holder=holder,
+            )
+        case "lost", None:
+            return Invalid(
+                "There's {count} things in {holder}. Was that lost too, or do you still have it?",
+                "cargo.aboard_lost_too",
+                count=len(own),
+                holder=holder,
+            )
+        case _, str():
+            return Invalid(
+                "There's {thing} in {holder}. Was that sold too, or do you still have it?",
+                "cargo.aboard_sold_too_one",
+                thing=one,
+                holder=holder,
+            )
+        case _:
+            return Invalid(
+                "There's {count} things in {holder}. Was that sold too, or do you still have it?",
+                "cargo.aboard_sold_too",
+                count=len(own),
+                holder=holder,
+            )
 
 
 class Cargo(Changing):
@@ -122,9 +186,9 @@ class Cargo(Changing):
     def _mine(self, ask: Ask) -> sqlite3.Row:
         row = self.ledger.entry(ask.text("id"))
         if row is None:
-            raise ValueError("That's not in your records any more.")
+            raise Invalid("That's not in your records any more.", "tools.not_in_records")
         if not self._free(row):
-            raise ValueError("Another tool keeps that. Change it there.")
+            raise Invalid("Another tool keeps that. Change it there.", "cargo.another_tools")
         return row
 
     @staticmethod
@@ -134,9 +198,9 @@ class Cargo(Changing):
         if n is None:
             return have
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
-            raise ValueError("How many? A whole number.")
+            raise Invalid("How many? A whole number.", "cargo.bad_count")
         if n > have:
-            raise ValueError(f"You have only {have}.")
+            raise Invalid("You have only {have}.", "cargo.only_have", have=have)
         return n
 
     def _where(self, ask: Ask) -> tuple[sqlite3.Row | None, str | None]:
@@ -145,7 +209,7 @@ class Cargo(Changing):
             return None, " ".join(ask.text("place").split())[:MAX_TEXT] or None
         ship = self.ledger.entry(ask.text("into"), "ship")
         if ship is None:
-            raise ValueError("That ship isn't in your records any more.")
+            raise Invalid("That ship isn't in your records any more.", "cargo.ship_gone")
         return ship, None
 
     def _put(self, db, eid: str, kind: str, ship: str | None, place: str | None, t: int) -> None:
@@ -162,15 +226,14 @@ class Cargo(Changing):
         return [self.ledger.entry(i) for i in self.ledger.inside(h["id"])]
 
     @staticmethod
-    def _answer(ask: Ask, h: sqlite3.Row, own: list[sqlite3.Row], along: str) -> bool:
+    def _answer(ask: Ask, h: sqlite3.Row, own: list[sqlite3.Row], why: str = "") -> bool:
         """What's to become of the things in it, which only the player can say: whether they
-        stay behind."""
+        stay behind. ``why``: how it leaves your hands; nothing when it's only moved."""
         if not own:
             return False
         said = ask.body.get("aboard")
         if said not in ("along", "stay"):
-            what = _title(own[0]) if len(own) == 1 else f"{len(own)} things"
-            raise ValueError(f"There's {what} in {_title(h)}. {along}")
+            raise _aboard_asked(own, _title(h), why)
         return said == "stay"
 
     def _stay(self, db, touched: Touched, h: sqlite3.Row, own: list[sqlite3.Row], t: int) -> None:
@@ -186,17 +249,19 @@ class Cargo(Changing):
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         name = " ".join(ask.text("name").split())[:MAX_TEXT]
         if not name:
-            raise ValueError("What is it?")
+            raise Invalid("What is it?", "cargo.what_is_it")
         thing = catalog.find(ask.text("item"), name) if catalog is not None else None
         kind = ask.text("kind") or "item"
         if thing is not None:
             name, kind = thing.name, "ship" if thing.section == SHIPS else "item"
         if kind not in IN_LISTS:
-            raise ValueError("Is it an item or a ship?")
+            raise Invalid("Is it an item or a ship?", "cargo.bad_kind")
         n = ask.body.get("amount", 1)
         most = MAX_SHIPS if kind == "ship" else MAX_AMOUNT
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
-            raise ValueError(f"How many? A whole number from 1 to {most}.")
+            raise Invalid(
+                "How many? A whole number from 1 to {most}.", "tools.bad_count", most=most
+            )
         into, place = self._where(ask)
         own = thing is not None and games_own(thing.id)
 
@@ -235,12 +300,12 @@ class Cargo(Changing):
         h, (into, place) = self._mine(ask), self._where(ask)
         n = self._some(ask, h)
         if into is None and place is None:
-            raise ValueError("Where is it now?")
+            raise Invalid("Where is it now?", "cargo.where_now")
         there = into["id"] if into is not None else None
         if h["container_id"] == there and (there or h["place"] == place):
-            raise ValueError("It's there already.")
+            raise Invalid("It's there already.", "cargo.there_already")
         own = [x for x in self._aboard(h) if x["container_id"] == h["id"] and self._free(x)]
-        stay = self._answer(ask, h, own, "Does it go along, or stay where it is?")
+        stay = self._answer(ask, h, own)
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
@@ -257,7 +322,7 @@ class Cargo(Changing):
 
     def do_used(self, ask: Ask) -> dict:
         if (h := self._mine(ask))["kind"] == "ship":
-            raise ValueError("A ship is sold or lost, not used.")
+            raise Invalid("A ship is sold or lost, not used.", "cargo.ship_not_used")
         return self._leave(ask, h, "used")
 
     def do_lost(self, ask: Ask) -> dict:
@@ -273,13 +338,22 @@ class Cargo(Changing):
         """All or some of it leaves your hands."""
         n, inside = self._some(ask, h), self._aboard(h)
         if other := next((x for x in inside if not self._free(x)), None):
-            what = "Material" if other["unit"] == "SCU" else _title(other)
-            raise ValueError(
-                f"{what} in {_title(h)} is another tool's. Take it out there first, in Quarry "
-                "or Refinery."
+            if other["unit"] == "SCU":
+                raise Invalid(
+                    "Material in {holder} is another tool's. Take it out there first, in Quarry "
+                    "or Refinery.",
+                    "cargo.material_is_another_tools",
+                    holder=_title(h),
+                )
+            raise Invalid(
+                "{thing} in {holder} is another tool's. Take it out there first, in Quarry "
+                "or Refinery.",
+                "cargo.thing_is_another_tools",
+                thing=_title(other),
+                holder=_title(h),
             )
         own = [x for x in inside if x["container_id"] == h["id"]]
-        stay = self._answer(ask, h, own, f"Was that {why} too, or do you still have it?")
+        stay = self._answer(ask, h, own, why)
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
@@ -328,11 +402,21 @@ class Cargo(Changing):
         h = self._mine(ask)
         also = self.ledger.others(h, self.id)
         if not self._removable(h, also):
-            raise ValueError("A list in Requisitions counts that. Take it off there.")
+            raise Invalid(
+                "A list in Requisitions counts that. Take it off there.", "cargo.list_counts_it"
+            )
         if self.ledger.inside(h["id"]):
-            raise ValueError(f"There are things in {_title(h)}. Take them out first.")
+            raise Invalid(
+                "There are things in {holder}. Take them out first.",
+                "tools.things_inside",
+                holder=_title(h),
+            )
         if also.claims and ask.body.get("still") is not False:
-            raise ValueError(f"Do you still have {_title(h)}? Something else here uses it too.")
+            raise Invalid(
+                "Do you still have {name}? Something else here uses it too.",
+                "tools.still_have",
+                name=_title(h),
+            )
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])

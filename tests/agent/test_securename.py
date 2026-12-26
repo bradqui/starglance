@@ -693,11 +693,7 @@ def test_full_control_changes_mining_as_the_pc_does(tmp_path):
     assert out["no_origin"] == 403 and out["paused"] == 403
     assert out["on"][0] == 200 and rates == {"Gold": 6000.0}
     assert out["job_off"][0] == 403
-    # (Refinery's errors wait for their codes: a plain one goes out as request.invalid.)
-    assert out["job_on"] == (
-        400,
-        {"error": "No such job.", "code": "request.invalid", "values": {"detail": "No such job."}},
-    )
+    assert out["job_on"] == (400, {"error": "No such job.", "code": "refinery.no_job"})
     notices = [p["text"] for kind, p in seen if kind == "device_action"]
     assert out["shop_off"][0] == 403 and out["shop_on"][0] == 200
     assert out["plan"][0] == 200, "where to go is asked for, and is no change"

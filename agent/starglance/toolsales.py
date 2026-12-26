@@ -12,6 +12,7 @@ from __future__ import annotations
 import sqlite3
 from typing import NamedTuple
 
+from .errors import Invalid
 from .toolkit import Ask, Tool
 from .toolledger import Came, by_run, merge, rounded
 
@@ -48,7 +49,7 @@ def portions(held: list[float], amount: float) -> list[float]:
 
 def price_of(v: object, name: str) -> int:
     if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v <= MAX_PRICE:
-        raise ValueError(f"{name}: how many aUEC did you get?")
+        raise Invalid("{what}: how many aUEC did you get?", "sales.bad_price", what=name)
     return round(v)
 
 
@@ -66,14 +67,14 @@ class Selling(Tool):
         """The last ``most`` sales: those before the ones in the state."""
         most = ask.number("most")
         if not 1 <= most <= 1e6:
-            raise ValueError("How many?")
+            raise Invalid("How many?", "sales.how_many")
         return self.sales_state(int(most))
 
     def _sell(
         self, db: sqlite3.Connection, sale: Sale, *, why: str, place: str | None, t: int
     ) -> None:
         if why not in WHYS:
-            raise ValueError("Was it sold, or handed in?")
+            raise Invalid("Was it sold, or handed in?", "sales.bad_why")
         led = self.ledger
         gone = [led.part(db, eid, amount, why, t) for eid, amount in sale.parts]
         came: Came = {}
@@ -113,7 +114,7 @@ class Selling(Tool):
         where a bag is gone since, and the money goes."""
         found = next(((r, d) for r, d in self._sales() if r["id"] == eid), None)
         if found is None:
-            raise ValueError("No such sale.")
+            raise Invalid("No such sale.", "sales.no_sale")
         row, d = found
         t = self.sessions.clock()
         with self.store.write() as db:

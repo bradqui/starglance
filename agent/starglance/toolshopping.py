@@ -34,9 +34,11 @@ from collections import defaultdict
 
 from starglance_shared.prices import CRAFT, SHIPS, Catalog, Thing, games_own, same
 
+from .errors import Invalid, plain
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import EPS, Source, rounded
+from .toolmaterials import QUALITY_MAX
 
 MAX_AMOUNT = 9999
 MAX_LISTS = 200
@@ -112,16 +114,18 @@ class Shopping(Changing):
         v = ask.body.get("amount")
         if unit == "count":
             if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= MAX_AMOUNT:
-                raise ValueError(f"How many? A whole number from 1 to {MAX_AMOUNT}.")
+                raise Invalid(
+                    "How many? A whole number from 1 to {most}.", "tools.bad_count", most=MAX_AMOUNT
+                )
             return v
         if isinstance(v, bool) or not isinstance(v, int | float) or not EPS < v <= MAX_AMOUNT:
-            raise ValueError(f"How much? SCU, up to {MAX_AMOUNT}.")
+            raise Invalid("How much? SCU, up to {most}.", "shopping.bad_amount", most=MAX_AMOUNT)
         return rounded(v)
 
     def _list(self, lid: str) -> sqlite3.Row:
         row = self.db.execute("SELECT * FROM needs_lists WHERE id = ?", (lid,)).fetchone()
         if row is None:
-            raise ValueError("That list is gone.")
+            raise Invalid("That list is gone.", "shopping.list_gone")
         return row
 
     def _need(self, ask: Ask) -> sqlite3.Row:
@@ -130,20 +134,22 @@ class Shopping(Changing):
     def _need_of(self, nid: str) -> sqlite3.Row:
         row = self.db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
         if row is None:
-            raise ValueError("That line is gone.")
+            raise Invalid("That line is gone.", "shopping.line_gone")
         return row
 
     def _holding(self, ask: Ask) -> sqlite3.Row:
         row = self.ledger.entry(ask.text("holding"))
         if row is None:
-            raise ValueError("That's not in your records any more.")
+            raise Invalid("That's not in your records any more.", "tools.not_in_records")
         return row
 
     def _item(self, ask: Ask) -> sqlite3.Row:
         """One of the list's own lines, not a material they need."""
         need = self._need(ask)
         if self._material(need):
-            raise ValueError("The list works that out from what you're crafting.")
+            raise Invalid(
+                "The list works that out from what you're crafting.", "shopping.worked_out"
+            )
         return need
 
     def _wants(self, need: sqlite3.Row) -> float:
@@ -179,7 +185,11 @@ class Shopping(Changing):
 
     def _new_list(self, db: sqlite3.Connection, touched: Touched, name: str, t: int) -> str:
         if db.execute("SELECT COUNT(*) FROM needs_lists").fetchone()[0] >= MAX_LISTS:
-            raise ValueError(f"{MAX_LISTS} lists is the most. Delete one first.")
+            raise Invalid(
+                "{most} lists is the most. Delete one first.",
+                "shopping.too_many_lists",
+                most=MAX_LISTS,
+            )
         lid = touched("needs_lists", uuid.uuid4().hex, new=True)
         db.execute(
             "INSERT INTO needs_lists (id, tool, name, state, created) VALUES (?,?,?,?,?)",
@@ -190,7 +200,7 @@ class Shopping(Changing):
     def do_list_add(self, ask: Ask) -> dict:
         name = self._text(ask, "name")
         if not name:
-            raise ValueError("Give the list a name.")
+            raise Invalid("Give the list a name.", "shopping.list_needs_name")
 
         def work(db, touched, t):
             lid = self._new_list(db, touched, name, t)
@@ -201,7 +211,7 @@ class Shopping(Changing):
     def do_list_rename(self, ask: Ask) -> dict:
         row, name = self._list(ask.text("list")), self._text(ask, "name")
         if not name:
-            raise ValueError("Give the list a name.")
+            raise Invalid("Give the list a name.", "shopping.list_needs_name")
 
         def work(db, touched, t):
             lid = touched("needs_lists", row["id"])
@@ -223,7 +233,7 @@ class Shopping(Changing):
         """Finished, or picked up again. The player's to say, never worked out."""
         row, done = self._list(ask.text("list")), ask.body.get("done")
         if not isinstance(done, bool):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
 
         def work(db, touched, t):
             lid = touched("needs_lists", row["id"])
@@ -273,16 +283,18 @@ class Shopping(Changing):
             return None
         if way == CRAFT:
             if thing is None or thing.id not in catalog.recipes:
-                raise ValueError("There's no recipe for that in your game's files.")
+                raise Invalid(
+                    "There's no recipe for that in your game's files.", "shopping.no_recipe"
+                )
             return {"t": CRAFT}
         if way not in ("buy", "rent"):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if shop is None:
             return {"t": way}
         if catalog is None or thing is None:
-            raise ValueError("Picking a shop needs the price lists.")
+            raise Invalid("Picking a shop needs the price lists.", "shopping.needs_price_lists")
         if not any(o.at == shop and o.way == way for o in thing.offers):
-            raise ValueError("That shop doesn't list it any more.")
+            raise Invalid("That shop doesn't list it any more.", "shopping.shop_dropped_it")
         s = catalog.shops[shop]
         return {"t": way, "at": shop, **{k: s[k] for k in ("shop", "place", "system")}}
 
@@ -290,14 +302,18 @@ class Shopping(Changing):
         catalog = self._catalog(ask)
         thing = catalog.get(ask.text("item")) if catalog is not None else None
         if thing is None:
-            raise ValueError("The Market doesn't list that any more.")
+            raise Invalid("The Market doesn't list that any more.", "shopping.not_listed")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         if how is None and not thing.offers:
             how = {"t": CRAFT}  # nobody sells it
         recipe = self._recipe(how, thing, catalog)
         row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
         if row is not None and row["state"] != "open":
-            raise ValueError(f"{row['name']} is finished. Open it again to add to it.")
+            raise Invalid(
+                "{list} is finished. Open it again to add to it.",
+                "shopping.list_finished",
+                list=row["name"],
+            )
         name = row["name"] if row is not None else FIRST_LIST
 
         def work(db, touched, t):
@@ -308,7 +324,11 @@ class Shopping(Changing):
             if line is not None:
                 total = int(line["amount"]) + amount
                 if total > MAX_AMOUNT:
-                    raise ValueError(f"{MAX_AMOUNT} of one thing is the most.")
+                    raise Invalid(
+                        "{most} of one thing is the most.",
+                        "shopping.too_many_of_one",
+                        most=MAX_AMOUNT,
+                    )
                 nid = touched("needs", line["id"])
                 # A way picked now replaces the line's; none leaves it.
                 db.execute(
@@ -320,7 +340,11 @@ class Shopping(Changing):
                 said = f"{thing.name} is now {total} on {name}."
             else:
                 if len(lines) >= MAX_LINES:
-                    raise ValueError(f"{MAX_LINES} lines is the most for a list.")
+                    raise Invalid(
+                        "{most} lines is the most for a list.",
+                        "shopping.too_many_lines",
+                        most=MAX_LINES,
+                    )
                 nid = touched("needs", uuid.uuid4().hex, new=True)
                 own = games_own(thing.id)
                 details = {"section": thing.section, "category": thing.category}
@@ -427,7 +451,7 @@ class Shopping(Changing):
         the player says), or whatever works."""
         need, catalog = self._need(ask), self._catalog(ask)
         if not self._material(need):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if ask.body.get("way") == MINE:
             place = self._text(ask, "place", 80)
             how = {"t": MINE, **({"place": place} if place else {})}
@@ -435,7 +459,7 @@ class Shopping(Changing):
             good = catalog.materials.get(need["what"].casefold()) if catalog is not None else None
             how = self._way(ask, good if need["unit"] == "SCU" else None, catalog)
         else:
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
 
         def work(db, touched, t):
             db.execute(
@@ -457,14 +481,14 @@ class Shopping(Changing):
     def _several(self, ids: object) -> list[sqlite3.Row]:
         """One material, as several open lists need it."""
         if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_LISTS:
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if not all(isinstance(i, str) for i in ids) or len(set(ids)) < len(ids):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         needs = [self._need_of(i) for i in ids]
         if not all(map(self._material, needs)) or len({self._key(n) for n in needs}) > 1:
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if any(self._list(n["list_id"])["state"] != "open" for n in needs):
-            raise ValueError("One of those lists is finished.")
+            raise Invalid("One of those lists is finished.", "shopping.a_list_finished")
         return needs
 
     def do_mine_at(self, ask: Ask) -> dict:
@@ -509,11 +533,13 @@ class Shopping(Changing):
         """The quality to aim for in a material, on this list. None: any."""
         need, least = self._need(ask), ask.body.get("quality")
         if not self._material(need) or need["unit"] != "SCU":
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if least is not None and (
-            isinstance(least, bool) or not isinstance(least, int) or not 1 <= least <= 1000
+            isinstance(least, bool) or not isinstance(least, int) or not 1 <= least <= QUALITY_MAX
         ):
-            raise ValueError("A quality from 1 to 1000, or none.")
+            raise Invalid(
+                "A quality from 1 to {most}, or none.", "shopping.bad_quality_aim", most=QUALITY_MAX
+            )
 
         def work(db, touched, t):
             nid = touched("needs", need["id"])
@@ -530,9 +556,9 @@ class Shopping(Changing):
         need = self._item(ask)
         recipe, amount = self._own(need).get("recipe"), int(self._amount(ask))
         if not recipe:
-            raise ValueError("That line isn't one you're crafting.")
+            raise Invalid("That line isn't one you're crafting.", "shopping.not_crafting")
         if amount > self._left(need):
-            raise ValueError("That's more than the list still wants.")
+            raise Invalid("That's more than the list still wants.", "shopping.more_than_wanted")
         place = self._text(ask, "place", 80) or None
 
         def work(db, touched, t):
@@ -653,31 +679,44 @@ class Shopping(Changing):
         weighed = need["unit"] == "SCU"
         amount, left = self._amount(ask, need["unit"]), self._left(need)
         if left <= EPS:
-            raise ValueError("You have all of those already.")
+            raise Invalid("You have all of those already.", "shopping.have_all")
         price = ask.body.get("price")
         if price is not None and (
             isinstance(price, bool) or not isinstance(price, int) or not 0 <= price < 10**12
         ):
-            raise ValueError("What you paid: a whole number, or nothing.")
+            raise Invalid("What you paid: a whole number, or nothing.", "shopping.bad_price")
         ship = need["kind"] == "ship"
         if ship and amount > MAX_SHIPS:
-            raise ValueError(f"{MAX_SHIPS} ships at once is the most.")
+            raise Invalid(
+                "{most} ships at once is the most.", "shopping.too_many_ships", most=MAX_SHIPS
+            )
         place = self._text(ask, "place", 80) or None
         quality = ask.body.get("quality") if weighed else None
         if quality is not None and (
-            isinstance(quality, bool) or not isinstance(quality, int) or not 0 <= quality <= 1000
+            isinstance(quality, bool)
+            or not isinstance(quality, int)
+            or not 0 <= quality <= QUALITY_MAX
         ):
-            raise ValueError("A quality from 0 to 1000, or nothing.")
+            raise Invalid(
+                "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
+            )
         least = self._least(need, self._asked(need))
         if least and weighed and (quality or 0) < least:
-            raise ValueError(f"This list wants quality {least} or better.")
+            raise Invalid(
+                "This list wants quality {least} or better.",
+                "shopping.quality_too_low",
+                least=least,
+            )
         by, ledger = ask.body.get("by"), ask.body.get("ledger", True)
         if (by is not None and by not in CAME_BY) or not isinstance(ledger, bool):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if not self._material(need) and (by is not None or not ledger):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         if price is not None and (by in ("looted", "mined") or not ledger):
-            raise ValueError("What you paid goes with something you bought, in the Ledger.")
+            raise Invalid(
+                "What you paid goes with something you bought, in the Ledger.",
+                "shopping.price_needs_purchase",
+            )
         if not ledger:
             return self._got_loose(need, rounded(min(amount, left)), quality, by, place)
 
@@ -704,7 +743,10 @@ class Shopping(Changing):
         """Some of a material that counts for this list and is in no ledger."""
         loose = self._own(need).get("loose", [])
         if len(loose) >= MAX_LOOSE:
-            raise ValueError("That's a lot of entries for one material. Take some off first.")
+            raise Invalid(
+                "That's a lot of entries for one material. Take some off first.",
+                "shopping.too_many_entries",
+            )
 
         def work(db, touched, t):
             one = {"id": uuid.uuid4().hex, "n": n, "t": t}
@@ -723,7 +765,7 @@ class Shopping(Changing):
         loose = self._own(need).get("loose", [])
         rest = [x for x in loose if x["id"] != one]
         if len(rest) == len(loose):
-            raise ValueError("That's not counted here any more.")
+            raise Invalid("That's not counted here any more.", "shopping.not_counted")
 
         def work(db, touched, t):
             self._set_loose(db, touched, need, rest)
@@ -799,11 +841,15 @@ class Shopping(Changing):
         free = next((x for r, x in self._spare(need) if r["id"] == h["id"]), 0.0)
         n = rounded(min(free, self._left(need)))
         if n <= EPS:
-            raise ValueError("That can't be counted for this line.")
+            raise Invalid("That can't be counted for this line.", "shopping.cant_count")
         if ask.body.get("amount") is not None:
             asked = self._amount(ask, need["unit"])
             if asked > n + EPS:
-                raise ValueError(f"{n:g} is the most of that this list can use.")
+                raise Invalid(
+                    "{most} is the most of that this list can use.",
+                    "shopping.most_usable",
+                    most=plain(n),
+                )
             n = min(asked, n)
 
         def work(db, touched, t):
@@ -830,9 +876,13 @@ class Shopping(Changing):
         """Entered here by mistake: it's no longer yours, and it cost nothing."""
         h = self._holding(ask)
         if not self._entered(h):
-            raise ValueError("Another tool keeps that. Take it off there.")
+            raise Invalid("Another tool keeps that. Take it off there.", "shopping.another_tools")
         if self.ledger.inside(h["id"]):
-            raise ValueError(f"There are things in {h['name']}. Take them out first.")
+            raise Invalid(
+                "There are things in {holder}. Take them out first.",
+                "tools.things_inside",
+                holder=h["name"],
+            )
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])

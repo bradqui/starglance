@@ -108,7 +108,8 @@ class Refinery(Tool):
         return self.done(["Started at ARC-L1."])
 ```
 
-- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
+- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`.
+- **Say what's wrong with `Invalid`** (`errors.py`, decision 336.1): a whole sentence for the player, with named values, and a code beside it that a page in another language says it by: `raise Invalid("{ship} has {count} bags on its rack: stow or move some first.", "mining.rack_too_full", ship=name, count=n)`. One sentence for each outcome, never one put together from pieces; a limit is `{most}`; an amount in SCU is `scu(x)` under a name that ends in `scu`. Then write the list again: `uv run python -m tests.agent.test_error_codes`.
 - **`seen`, `session_started`, `session_ended`, `totals`** are there when it needs them.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.

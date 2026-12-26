@@ -88,7 +88,8 @@ class Ask:
 
 class Tool:
     """One tool. ``do_<action>(ask)`` is each thing its page can ask for, and what it returns
-    is the answer; ``ValueError`` says what's wrong, for the player."""
+    is the answer; ``Invalid`` says what's wrong, for the player, with its code (spec decision
+    336.1)."""
 
     id: ClassVar[str]
     """In its route, its events, its details and the page: never changed or used again."""

@@ -40,7 +40,7 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .errors import Invalid
+from .errors import Invalid, scu
 from .shipfacts import Bag, Ship
 from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
@@ -161,7 +161,7 @@ class Mining(Selling):
         to, place = ask.text("to") or None, ask.text("place") or None
         still = ask.body.get("still")
         if still is not None and not isinstance(still, bool):
-            raise ValueError("Do you still have it? Yes or no.")
+            raise Invalid("Do you still have it? Yes or no.", "mining.still_yes_or_no")
         return self.ship_remove(ask.text("id"), ask.text("aboard"), to=to, place=place, still=still)
 
     def do_ship_lost(self, ask: Ask) -> dict:
@@ -476,10 +476,12 @@ class Mining(Selling):
         and what it cost. ``name`` is your name for it in every tool."""
         row = next((r for r in self._owned() if r["id"] == cid), None)
         if row is None:
-            raise ValueError("That ship isn't one you can add. It may be here already.")
+            raise Invalid(
+                "That ship isn't one you can add. It may be here already.", "mining.cant_add_ship"
+            )
         name = name.strip()
         if not name:
-            raise ValueError("A ship needs a name.")
+            raise Invalid("A ship needs a name.", "mining.ship_needs_name")
         self._ship_fits(role, rack, bag_type)
         bag_type = self._own_type(bag_type)
         details = {"role": role, "rack": rack, "bag_type": bag_type}
@@ -532,21 +534,34 @@ class Mining(Selling):
         new = {**was, **sent}
         changed = {k: [was[k], new[k]] for k in was if new[k] != was[k]}
         if not changed:
-            raise ValueError("Nothing is changed.")
+            raise Invalid("Nothing is changed.", "mining.nothing_changed")
         name = new["name"]
         if not name:
-            raise ValueError("A ship needs a name.")
+            raise Invalid("A ship needs a name.", "mining.ship_needs_name")
         if "name" in changed and any(
             r["id"] != cid and (r["name"] or "").lower() == name.lower()
             for r in self.ledger.entries("ship")
         ):
-            raise ValueError(f"You have another ship named {name}.")
+            raise Invalid(
+                "You have another ship named {name}.", "mining.ship_name_taken", name=name
+            )
         self._ship_fits(new["role"], new["rack"], new["bag_type"])
         on = self._bags_in(cid, "attached")
         mines = new["role"] == "mining"
         if mines and new["rack"] is not None and len(on) > new["rack"]:
-            has = f"{len(on)} bag{'' if len(on) == 1 else 's'}"
-            raise ValueError(f"{row['name']} has {has} on its rack: stow or move some first.")
+            if len(on) == 1:
+                raise Invalid(
+                    "{ship} has {count} bag on its rack: stow or move some first.",
+                    "mining.rack_too_full_one",
+                    ship=row["name"],
+                    count=len(on),
+                )
+            raise Invalid(
+                "{ship} has {count} bags on its rack: stow or move some first.",
+                "mining.rack_too_full",
+                ship=row["name"],
+                count=len(on),
+            )
         if "bag_type" in changed:
             new["bag_type"] = self._own_type(new["bag_type"])
             changed["bag_type"][1] = new["bag_type"]
@@ -739,7 +754,11 @@ class Mining(Selling):
         row = self._container(cid, "ship")
         name = row["name"]
         if still is None and self.ledger.others(row, self.id):
-            raise ValueError(f"Do you still have {name}? Something else here uses it too.")
+            raise Invalid(
+                "Do you still have {name}? Something else here uses it too.",
+                "tools.still_have",
+                name=name,
+            )
         still = bool(still)
         bags = self._bags_in(cid)
         lines = self.ledger.lines(cid, *(CARGO if still else ()))
@@ -766,7 +785,7 @@ class Mining(Selling):
                 raise Invalid("Name the station.", "mining.name_station")
             if not bags and not stores and not things:
                 raise Invalid(
-                    "Loose ore can't be left at a station.", "mining.loose_ore_at_station"
+                    "Loose ore can't be left at a station.", "mining.cant_be_left_at_station"
                 )
         t = self._now()
         said = f"{name} is off {self.label}'s list. It's still yours." if still else ""
@@ -880,7 +899,7 @@ class Mining(Selling):
     def _game_bag(self, cls: str) -> Bag:
         ships = self.sessions.ships
         if ships is None or cls not in ships.bags:
-            raise ValueError("No such bag type.")
+            raise Invalid("No such bag type.", "mining.no_bag_type")
         return ships.bags[cls]
 
     def _presets(self) -> list[dict]:
@@ -1181,7 +1200,7 @@ class Mining(Selling):
             for key in self._parse([ln]):
                 name = key[0] if key[2] is None else f"{key[0]} {key[2]}"
                 if key in prices:
-                    raise ValueError(f"{name} is there twice.")
+                    raise Invalid("{what} is there twice.", "tools.line_twice", what=name)
                 prices[key] = price_of(ln.get("price"), name)
         sales = []
         for key, amount in self._parse(lines).items():
@@ -1189,16 +1208,22 @@ class Mining(Selling):
             rows = [x[key] for x in held if key in x]
             total = sum(r["amount"] for r in rows)
             if amount < 0.005:
-                raise ValueError(f"{name}: how many SCU?")
+                raise _bad_amount(name)
             if amount > total + 0.006:  # the panel's two places, against thousandths
-                raise ValueError(f"{ship['name']} has {total:.2f} SCU of {name}.")
+                raise Invalid(
+                    "{ship} has {scu} SCU of {what}.",
+                    "tools.ship_has",
+                    ship=ship["name"],
+                    scu=scu(total),
+                    what=name,
+                )
             taken = portions(
                 [r["amount"] for r in rows], amount if amount < total - 0.006 else total
             )
             parts = [(r["id"], x) for r, x in zip(rows, taken, strict=True) if x]
             sales.append(Sale(*key, parts, prices[key], ship_id))
         if not sales:
-            raise ValueError("What did you sell?")
+            raise Invalid("What did you sell?", "mining.nothing_sold")
         t = self._now()
         with self.store.write() as db:
             for sale in sales:

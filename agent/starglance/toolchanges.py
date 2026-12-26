@@ -13,6 +13,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any, ClassVar, NamedTuple
 
+from .errors import Invalid
 from .toolkit import Ask, Tool
 
 SINCE = "Something else changed since, so that can't be undone."
@@ -94,21 +95,21 @@ class Changing(Tool):
 
     def do_undo(self, ask: Ask) -> dict:
         if self._undo is None or ask.body.get("rev") != self.rev:
-            raise ValueError(SINCE)
+            raise Invalid(SINCE, "tools.changed_since")
         touched, said = self._undo
         t = self.sessions.clock()
         rows = [(what, rid) for what, rid in touched.before if what != "entry"]
         rows.sort(key=lambda r: self.tables.index(r[0]))  # a list before its lines
         with self.store.write() as db:
             if any(self.picture(*key) != touched.after[key] for key in rows):
-                raise ValueError(SINCE)
+                raise Invalid(SINCE, "tools.changed_since")
             for (what, rid), before in touched.before.items():
                 after = touched.after[what, rid]
                 if what == "entry" and before != after:
                     self.ledger.put_back(db, rid, before, after)
             # After all of them: a ship and what was in it can both be coming back.
             if any(what == "entry" and self._astray(rid) for what, rid in touched.before):
-                raise ValueError(SINCE)
+                raise Invalid(SINCE, "tools.changed_since")
             for what, rid in reversed(rows):  # new ones go, a list after its lines
                 if touched.before[what, rid] is None:
                     db.execute(f"DELETE FROM {what} WHERE id = ?", (rid,))
