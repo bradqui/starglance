@@ -1445,7 +1445,7 @@ export class HoloView {
     this.stale = true;
   }
 
-  /** What's on the ship that it doesn't come with (decision 0.1). */
+  /** What's on the ship that it doesn't come with (decision 385.1). */
   setParts(worn: WornPart[]) {
     this.worn = worn;
     void this.dress();

@@ -43,7 +43,7 @@ export function shortWay(from: number, to: number): number {
 
 // ---------------------------------------------------------------- other parts than it comes with
 
-/** What's at a place of the ship (decision 0.1): its class, "" for nothing. */
+/** What's at a place of the ship (decision 385.1): its class, "" for nothing. */
 export interface WornPart {
   /** The place's path from the hull in. */
   spot: string;

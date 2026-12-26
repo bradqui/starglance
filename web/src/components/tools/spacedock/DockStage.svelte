@@ -136,7 +136,7 @@
     draw();
     void holo.show({ source: "fleetyards", cls, name, weapons: true });
   });
-  // Other parts than it comes with, once they're fitted (decision 0.1).
+  // Other parts than it comes with, once they're fitted (decision 385.1).
   $effect(() => holo?.setParts(wornOf(ship.mounts)));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;

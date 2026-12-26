@@ -219,7 +219,7 @@ export async function gunHolo(name: string): Promise<string | null> {
 
 type Component = { scKey?: string | null; slug?: string; media?: { holo?: { url?: string } } };
 const partHolos = new Map<string, string>();
-/** A part's hologram, as a ship's own list says it (decision 0.1): not asked for again. */
+/** A part's hologram, as a ship's own list says it (decision 385.1): not asked for again. */
 export function keepHolo(cls: string, url: string): void {
   partHolos.set(cls.toLowerCase(), url);
 }

@@ -219,7 +219,7 @@ export function placesOf(m: DockMount): string[][] {
 }
 
 /** What's on the ship that it doesn't come with, and every place on that, the outer ones first
- * (decision 0.1). */
+ * (decision 385.1). */
 export function wornOf(mounts: DockMount[], under = ""): WornPart[] {
   // One place on a part, or several alike: the rows are of every part alike, so each spot counts
   // those on the same one.
