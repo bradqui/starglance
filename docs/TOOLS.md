@@ -83,6 +83,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 - **`yours.ships()`** is their entries, oldest first. Two of a model are two entries.
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
+- **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
 - **`yours.called(name)`** is a name no other ship has, for one your tool adds.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
 

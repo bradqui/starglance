@@ -763,7 +763,8 @@ class Shopping(Changing):
             state="owned" if need["kind"] == "ship" else "stored",
             whose=whose,
             place=place,
-            name=need["what"] if need["kind"] == "ship" else None,  # it can hold things
+            # A ship can hold things, so it has a name of its own.
+            name=self.sessions.yours.called(need["what"]) if need["kind"] == "ship" else None,
             tool=self.id,
             unit=need["unit"],
             quality=quality,
