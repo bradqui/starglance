@@ -1,30 +1,42 @@
 <script lang="ts">
   // What an item's prices come down to (decision 287.8): the nearest and the cheapest, one
   // when they're the same, and only the cheapest when nobody knows where you are.
-  import { best, price, RINGS, trust, whereabouts, type Offer } from "../../../lib/finder.svelte";
+  import { best, price, ringName, trust, whereabouts, type Offer } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
+  import T from "../../T.svelte";
 
   let { offers, patch, now }: { offers: Offer[]; patch: string | null | undefined; now: number } = $props();
   const sum = $derived(best(offers));
-  const shown = $derived.by((): { label: string; o: Offer }[] => {
+  /** Each one's label is `market.best.<id>`. */
+  const shown = $derived.by((): { id: "near" | "low" | "both"; o: Offer }[] => {
     if (!sum) return [];
     const { near, low } = sum;
     if (near && near.price > low.price)
       return [
-        { label: "Nearest", o: near },
-        { label: "Cheapest", o: low },
+        { id: "near", o: near },
+        { id: "low", o: low },
       ];
-    return [{ label: near ? "Nearest and cheapest" : "Cheapest", o: near ?? low }];
+    return [{ id: near ? "both" : "low", o: near ?? low }];
   });
 </script>
 
 {#if sum}
   <div class="sum">
-    {#each shown as s (s.label)}
+    {#each shown as s (s.id)}
       <div>
-        <span class="label">{s.label}</span>
-        <span><b class="price num">{price(s.o.price)}</b>{#if sum.way === "rent"}<span class="sub"> a day</span>{/if}</span>
-        <span class="sub">{s.o.shop}, {whereabouts(s.o)}</span>
-        <span class="sub num" class:late={s.o.old}>{s.o.ring === null ? "" : `${RINGS[s.o.ring]} · `}{trust(s.o, patch, now)}</span>
+        <span class="label">{t(`market.best.${s.id}`)}</span>
+        <span>
+          {#if sum.way === "rent"}
+            <T id="market.best.rent" values={{ price: price(s.o.price) }}>
+              {#snippet b(words: string)}<b class="price num">{words}</b>{/snippet}
+              {#snippet day(words: string)}<span class="sub">{words}</span>{/snippet}
+            </T>
+          {:else}
+            <b class="price num">{price(s.o.price)}</b>
+          {/if}
+        </span>
+        <span class="sub">{t("market.offer.at", { shop: s.o.shop, where: whereabouts(s.o) })}</span>
+        <span class="sub num" class:late={s.o.old}>{s.o.ring === null ? trust(s.o, patch, now) : t("market.best.where", { ring: ringName(s.o.ring), trust: trust(s.o, patch, now) })}</span>
       </div>
     {/each}
   </div>

@@ -2,6 +2,7 @@
 // price lists are on the PC and the agent searches them, so a page only ever holds the
 // results it shows and one item's prices. Nothing here contacts UEX.
 
+import { t, whole } from "./lang/lang.svelte";
 import { ask, type ListsSection } from "./lists.svelte";
 import type { Recipe } from "./recipes";
 
@@ -181,16 +182,17 @@ export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem>
 }
 
 // ---------------------------------------------------------------- words
+// (Looked up when they're called, so call these while drawing: they follow the language.)
 
 /** Which ships something goes on, in one line, yours first; the rest are opened. */
 export function fitLine(f: Fits): string {
-  const others = `${f.others.length}${f.yours.length ? " other" : ""} ship${f.others.length === 1 ? "" : "s"}`;
+  const n = f.others.length;
   if (f.yours.length) {
-    const yours = f.yours.map((s) => (s.places > 1 ? `${s.name} (${s.places})` : s.name)).join(", ");
-    return `Yours: ${yours}${f.others.length ? `, and ${others}` : ""}`;
+    const yours = f.yours.map((s) => (s.places > 1 ? t("market.goes.places", { name: s.name, n: String(s.places) }) : s.name)).join(", ");
+    return n ? t("market.goes.yours_others", { yours, n }) : t("market.goes.yours", { yours });
   }
-  if (!f.others.length) return "No ship Starglance knows of comes with one like it.";
-  return f.have ? `None of yours, but ${others}` : others;
+  if (!n) return t("market.goes.none");
+  return f.have ? t("market.goes.not_yours", { n }) : t("market.goes.others", { n });
 }
 
 /** How many shops an item shows before it's asked for the rest (decision 287.6). */
@@ -215,42 +217,74 @@ export function best(offers: Offer[]): { way: Way; near: Offer | null; low: Offe
   return { way, near: mine[0].ring == null ? null : mine[0], low };
 }
 
-export const RINGS = ["Where you are", "Around the same planet", "In this system", "Elsewhere"];
+/** An offer's `ring`, as the agent counts it: each one's words are `market.ring.<id>`. */
+const RING_IDS = ["here", "planet", "system", "elsewhere"] as const;
+const ELSEWHERE = 3;
 
-/** An item's prices for one way to get it, in groups: by how near, or by system when the
- * agent doesn't know where you are. They come nearest first, then cheapest. */
-export function groupOffers(offers: Offer[], way: Way): { name: string; offers: Offer[] }[] {
-  const groups = new Map<string, Offer[]>();
-  for (const o of offers) {
-    if (o.way !== way) continue;
-    const name = o.ring == null ? o.system || "Elsewhere" : RINGS[o.ring];
-    const list = groups.get(name);
-    if (list) list.push(o);
-    else groups.set(name, [o]);
-  }
-  return [...groups].map(([name, list]) => ({ name, offers: list }));
+/** How near a ring is, in words: "Where you are", "In this system". */
+export function ringName(ring: number): string {
+  return t(`market.ring.${RING_IDS[ring] ?? RING_IDS[ELSEWHERE]}`);
 }
 
-export function days(t: number, now: number): number {
-  return Math.max(0, Math.floor((now - t) / 86400000));
+/** The same by its number, for the pages that read it as a list (`RINGS[ring]`). It holds no
+ * words: each is looked up as it's read, so read it while drawing. New code calls `ringName`. */
+export const RINGS: Readonly<Record<number, string>> = {
+  get 0() {
+    return ringName(0);
+  },
+  get 1() {
+    return ringName(1);
+  },
+  get 2() {
+    return ringName(2);
+  },
+  get 3() {
+    return ringName(3);
+  },
+};
+
+/** An item's prices for one way to get it, in groups: by how near, or by system when the
+ * agent doesn't know where you are. They come nearest first, then cheapest. A group's `key`
+ * is what it is (a ring or a system), its `name` what to call it. */
+export function groupOffers(offers: Offer[], way: Way): { key: string; name: string; offers: Offer[] }[] {
+  const groups = new Map<string, { key: string; name: string; offers: Offer[] }>();
+  for (const o of offers) {
+    if (o.way !== way) continue;
+    // A place whose ring and system are both unknown is elsewhere.
+    const ring = o.ring ?? (o.system ? null : ELSEWHERE);
+    const key = ring == null ? `system ${o.system}` : `ring ${ring}`;
+    const group = groups.get(key);
+    if (group) group.offers.push(o);
+    else groups.set(key, { key, name: ring == null ? o.system : ringName(ring), offers: [o] });
+  }
+  return [...groups.values()];
+}
+
+export function days(at: number, now: number): number {
+  return Math.max(0, Math.floor((now - at) / 86400000));
 }
 
 /** How old a price is, in a few characters: "today", "3 d", "5 mo", "2 y". */
-export function age(t: number, now: number): string {
-  const d = days(t, now);
-  if (d < 1) return "today";
-  if (d < 60) return `${d} d`;
-  if (d < 730) return `${Math.floor(d / 30)} mo`;
-  return `${Math.floor(d / 365)} y`;
+export function age(at: number, now: number): string {
+  const d = days(at, now);
+  // (The numbers go as text: they're written as they always were.)
+  if (d < 1) return t("market.age.today");
+  if (d < 60) return t("market.age.days", { n: String(d) });
+  if (d < 730) return t("market.age.months", { n: String(Math.floor(d / 30)) });
+  return t("market.age.years", { n: String(Math.floor(d / 365)) });
 }
 
 /** An offer's age and how far to trust it: "3 d", "2 mo, old, before 5.0". */
 export function trust(o: Offer, patch: string | null | undefined, now: number): string {
-  return `${age(o.t, now)}${o.old ? ", old" : ""}${patch && o.before ? `, before ${patch}` : ""}`;
+  const said = age(o.t, now);
+  const before = patch && o.before ? patch : "";
+  if (o.old) return before ? t("market.trust.old_before", { age: said, patch: before }) : t("market.trust.old", { age: said });
+  return before ? t("market.trust.before", { age: said, patch: before }) : said;
 }
 
+/** A price, or a count, with the language's thousands. */
 export function price(n: number): string {
-  return n.toLocaleString("en-US");
+  return whole(n);
 }
 
 /** "Lorville, Hurston"; the system too when it's another one, or yours isn't known (unless
