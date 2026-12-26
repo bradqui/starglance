@@ -14,6 +14,7 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from .shipfacts import ShipFacts
 from .toolsessions import ToolSessions
 from .toolstore import CantOpen, ToolStore, universe
 
@@ -32,6 +33,8 @@ class ToolHost:
         self.server = server
         self.universe = universe(channel)
         self.in_memory = in_memory
+        self.ships: ShipFacts | None = None
+        """What ships are, from the game's files, for whichever records are open."""
         self.again = False
         """They couldn't be opened, and trying again later may work."""
         self._stop_watching: Callable[[], None] | None = None
@@ -71,8 +74,15 @@ class ToolHost:
             return
         self.again = False
         server.tools, server.tools_problem = tools, None
+        tools.know(self.ships)
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
         tools.changed()
+
+    def know(self, read: dict) -> None:
+        """Another build's ships were read from the game's files (``shipfacts``)."""
+        self.ships = ShipFacts(read)
+        if self.server.tools is not None:
+            self.server.tools.know(self.ships)
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None

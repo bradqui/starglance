@@ -1945,5 +1945,6 @@
   "oppage.note.example": { "note": "An example in the empty field." },
   "oppage.waitlist.held": { "note": "{team} is a team of the op, {wing} the org's wing it was brought from, {time} a date and time." },
   "oppage.prep.todo": { "locked": true, "note": "Can't is the answer 'prep.answer.cant'." },
-  "oppage.closed.draft": { "locked": true }
+  "oppage.closed.draft": { "locked": true },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }
