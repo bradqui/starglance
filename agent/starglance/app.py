@@ -389,20 +389,52 @@ class TrayItem:
 SEPARATOR = TrayItem()
 
 
+class Pane:
+    """A view in a window of its own, for a second monitor: the fleet (spec decision 364.2)
+    or Tools (382.2). One of each at a time. Its place, and whether it was open when
+    Starglance quit, are kept in the prefs under ``key``."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.key = f"{name}_window"
+        self.window = None
+        """The window, while it's open."""
+        self.maximized = False
+        self.frame = (0, 0)
+        """What its borders and title bar add to its size (App._measure_frame)."""
+
+    @property
+    def title(self) -> str:
+        """Its window's title, in the language chosen (``words.py``)."""
+        return say(f"appwin.title.{self.name}")
+
+
+def view_panes() -> dict[str, Pane]:
+    """The views that can have a window of their own, by the page's names for them."""
+    return {p.name: p for p in (Pane("fleet"), Pane("tools"))}
+
+
 class Api:
     """What the page may ask of the app (window.pywebview.api): its window, and links.
-    ``pane``: which window the page is in, "main" or "fleet" (the fleet in a window of its
-    own, spec decision 364.2)."""
+    ``pane``: which window the page is in, "main" or one of ``view_panes`` (a view in a window
+    of its own, spec decisions 364.2 and 382.2)."""
 
     def __init__(self, app: App | None = None, pane: str = "main") -> None:
         self._app = app
         self._pane = pane
 
+    def _own(self) -> Pane | None:
+        """The view this page is, in a window of its own; None in the main window."""
+        if self._app is None or self._pane == "main":
+            return None
+        return self._app.panes.get(self._pane)
+
     def _window(self):
         """The window this page is in."""
         if self._app is None:
             return None
-        return self._app.fleet_window if self._pane == "fleet" else self._app.window
+        own = self._own()
+        return own.window if own else self._app.window
 
     def open_external(self, url: str) -> bool:
         """Open a link in the default browser: http(s) only."""
@@ -419,12 +451,13 @@ class Api:
         a.open_actions()
         return True
 
-    def open_fleet(self) -> bool:
-        """The fleet in a window of its own, for a second monitor (spec decision 364.2)."""
+    def open_pane(self, name: str) -> bool:
+        """The fleet or Tools in a window of its own, for a second monitor (spec decisions
+        364.2 and 382.2)."""
         a = self._app
-        if a is None or a.webview is None:
+        if a is None or a.webview is None or name not in a.panes:
             return False
-        a.open_fleet()
+        a.open_pane(name)
         return True
 
     def typing(self, on: bool) -> None:
@@ -502,12 +535,12 @@ class Api:
         }
 
     def _maximized(self) -> bool:
-        a = self._app
-        return bool(a and (a.fleet_maximized if self._pane == "fleet" else a.maximized))
+        own = self._own()
+        return bool(own.maximized if own else self._app and self._app.maximized)
 
     def minimize(self) -> None:
         """The page's minimize button: to the tray when there's no taskbar button."""
-        if self._pane == "fleet":
+        if self._own():
             if (window := self._window()) is not None:
                 window.minimize()
         elif self._app and self._app.window:
@@ -527,10 +560,9 @@ class Api:
 
     def hide(self) -> None:
         """The page's close button, like the title bar's: to the tray, or quit when there's
-        no tray icon. The fleet's window just closes."""
-        if self._pane == "fleet":
-            if self._app:
-                self._app.close_fleet()
+        no tray icon. A view's own window just closes."""
+        if own := self._own():
+            self._app.close_pane(own)
         elif self._app and self._app.window:
             if self._app.show_in == "taskbar":
                 self._app.quit_soon()
@@ -583,10 +615,9 @@ class App:
         """The Fleet settings window, while it's open (one at a time)."""
         self.actions_window = None
         """The Actions pop-out, while it's open (spec decision 60)."""
-        self.fleet_window = None
-        """The fleet in a window of its own, while it's open (spec decision 364.2)."""
+        self.panes = view_panes()
+        """The fleet and Tools in windows of their own (spec decisions 364.2 and 382.2)."""
         self.maximized = False
-        self.fleet_maximized = False
         self.was_front = None
         """The window that was in front before somebody began to type here."""
         self.icon = None
@@ -758,67 +789,68 @@ class App:
         if self.actions_window is window:
             self.actions_window = None
 
-    # -- the fleet in a window of its own (spec decision 364.2)
+    # -- a view in a window of its own (spec decisions 364.2 and 382.2)
 
-    def open_fleet(self) -> None:
-        """The fleet beside the cockpit, for a second monitor. An ordinary window: with the
-        title bar or without, as the main one, at the place it was left; closing it closes
-        it, and one left open when Starglance quits opens again with it. Opening it again
-        brings it back."""
-        w = self.fleet_window
+    def open_pane(self, name: str) -> None:
+        """The fleet or Tools beside the cockpit, for a second monitor. An ordinary window:
+        with the title bar or without, as the main one, at the place it was left; closing it
+        closes it, and one left open when Starglance quits opens again with it. Opening it
+        again brings it back."""
+        pane = self.panes[name]
+        w = pane.window
         if w is not None:
             try:
                 w.show()
-                if not self.fleet_maximized:
+                if not pane.maximized:
                     w.restore()
-                self._bring_back(w, "fleet_window")
+                self._bring_back(w, pane.key)
                 self._shown(w)
                 return
             except Exception:  # noqa: BLE001 (closed under us)
-                self.fleet_window = None
-        p = self.prefs.setdefault("fleet_window", {})
+                pane.window = None
+        p = self.prefs.setdefault(pane.key, {})
         place = winplace.saved_place(p, *USUAL_SIZE)
-        self.fleet_maximized = bool(p.get("maximized"))
+        pane.maximized = bool(p.get("maximized"))
         w = self.webview.create_window(
-            say("appwin.title.fleet"),
-            self.url("?window=fleet#fleet"),
-            js_api=Api(self, "fleet"),
+            pane.title,
+            self.url(f"?window={name}#{name}"),
+            js_api=Api(self, name),
             **place,
             min_size=MIN_SIZE,
-            maximized=self.fleet_maximized,
+            maximized=pane.maximized,
             frameless=bool(self.prefs.get("frameless", FRAMELESS_DEFAULT)),
             easy_drag=False,
             background_color=BG,
         )
-        if not self.fleet_maximized:
+        if not pane.maximized:
             size = (place["width"], place["height"])
-            w.events.shown += lambda: self._measure_frame(w, size, "_fleet_frame")
-        w.events.shown += lambda: self._bring_back(w, "fleet_window")
+            w.events.shown += lambda: self._measure_frame(w, size, pane)
+        w.events.shown += lambda: self._bring_back(w, pane.key)
         w.events.shown += lambda: self._shown(w)
-        w.events.maximized += lambda: self._set_fleet_maximized(True)
-        w.events.restored += lambda: self._set_fleet_maximized(False)
-        w.events.closing += lambda: self._remember_fleet(w)
-        w.events.closed += lambda: self._fleet_closed(w)
-        self.fleet_window = w
+        w.events.maximized += lambda: self._set_pane_maximized(pane, True)
+        w.events.restored += lambda: self._set_pane_maximized(pane, False)
+        w.events.closing += lambda: self._remember_pane(pane, w)
+        w.events.closed += lambda: self._pane_closed(pane, w)
+        pane.window = w
         if not p.get("open"):
             p["open"] = True
             save_prefs(self.prefs)
 
-    def _set_fleet_maximized(self, on: bool) -> None:
-        self.fleet_maximized = on
+    def _set_pane_maximized(self, pane: Pane, on: bool) -> None:
+        pane.maximized = on
 
-    def _remember_fleet(self, window) -> None:
+    def _remember_pane(self, pane: Pane, window) -> None:
         """Its place, and whether to open it with Starglance: it's closing because
         Starglance is, or because the player closed it."""
-        if window is not self.fleet_window:
+        if window is not pane.window:
             return
-        p = self.prefs.setdefault("fleet_window", {})
+        p = self.prefs.setdefault(pane.key, {})
         p["open"] = self.quitting
-        dw, dh = getattr(self, "_fleet_frame", (0, 0))
+        dw, dh = pane.frame
         with contextlib.suppress(Exception):
             if winplace.worth_keeping(window):
-                p["maximized"] = self.fleet_maximized
-                if self.fleet_maximized:
+                p["maximized"] = pane.maximized
+                if pane.maximized:
                     # Which screen it fills: a place a little inside it, and the size from
                     # before, for when it's made smaller again.
                     p.update(x=window.x + 40, y=window.y + 40)
@@ -831,22 +863,23 @@ class App:
                     )
         save_prefs(self.prefs)
 
-    def _fleet_closed(self, window) -> None:
-        if self.fleet_window is window:
-            self.fleet_window = None
+    def _pane_closed(self, pane: Pane, window) -> None:
+        if pane.window is window:
+            pane.window = None
 
-    def close_fleet(self) -> None:
+    def close_pane(self, pane: Pane) -> None:
         """The page's close button, on a thread of its own: the page is waiting for an
         answer, and its window is what closes."""
-        w = self.fleet_window
+        w = pane.window
         if w is not None:
-            threading.Thread(target=w.destroy, name="close-fleet", daemon=True).start()
+            threading.Thread(target=w.destroy, name=f"close-{pane.name}", daemon=True).start()
 
-    def _fleet_again(self) -> None:
-        """It was open when Starglance last quit: open it with the main window (so not while
+    def _panes_again(self) -> None:
+        """Those open when Starglance last quit: open them with the main window (so not while
         that waits in the tray)."""
-        if self.fleet_window is None and (self.prefs.get("fleet_window") or {}).get("open"):
-            self.open_fleet()
+        for name, pane in self.panes.items():
+            if pane.window is None and (self.prefs.get(pane.key) or {}).get("open"):
+                self.open_pane(name)
 
     # -- keeping the game in front (spec decision 364.1)
 
@@ -865,7 +898,7 @@ class App:
         self.prefs["keep_front"] = on
         save_prefs(self.prefs)
         self.was_front = None
-        for w in (self.window, self.fleet_window):
+        for w in (self.window, *(p.window for p in self.panes.values())):
             if w is not None:
                 self._keep_front(w)
 
@@ -903,7 +936,7 @@ class App:
         self.hidden = False
         self._taskbar(self.window)
         self._shown(self.window)
-        self._fleet_again()
+        self._panes_again()
 
     def _bring_back(self, window, key: str | None = None) -> None:
         """A window that's on no screen can't be seen or dragged back, however often it's
@@ -943,13 +976,16 @@ class App:
         with contextlib.suppress(Exception):
             window.restore()  # hidden, so nothing shows: the next show isn't minimized
 
-    def _measure_frame(self, window, asked: tuple[int, int], keep: str = "_frame") -> None:
+    def _measure_frame(self, window, asked: tuple[int, int], pane: Pane | None = None) -> None:
         """A window is made at its outer size but reports its inner size (no borders or
         title bar): remember the difference, or it would shrink a little every launch."""
         with contextlib.suppress(Exception):
             dw, dh = asked[0] - window.width, asked[1] - window.height
             if 0 <= dw <= 80 and 0 <= dh <= 120:
-                setattr(self, keep, (dw, dh))
+                if pane is not None:
+                    pane.frame = (dw, dh)
+                else:
+                    self._frame = (dw, dh)
 
     def _remember(self) -> None:
         w = self.window
@@ -1133,13 +1169,14 @@ class App:
         self.window = self._create_window(hidden=False)
         with contextlib.suppress(Exception):
             old.destroy()
-        fleet = self.fleet_window
-        if fleet is not None:
-            self._remember_fleet(fleet)
-            self.fleet_window = None
-            self.open_fleet()
+        for name, pane in self.panes.items():
+            if (was := pane.window) is None:
+                continue
+            self._remember_pane(pane, was)
+            pane.window = None
+            self.open_pane(name)
             with contextlib.suppress(Exception):
-                fleet.destroy()
+                was.destroy()
 
     # -- after an update (selfupdate): the new exe is in place
 
@@ -1213,7 +1250,8 @@ class App:
         self._stop_tray()
         if self.loop is not None and self.stop is not None:
             self.loop.call_soon_threadsafe(self.stop.set)
-        for w in (self.settings, self.actions_window, self.fleet_window, self.window):
+        views = (p.window for p in self.panes.values())
+        for w in (self.settings, self.actions_window, *views, self.window):
             if w is not None:
                 with contextlib.suppress(Exception):
                     w.destroy()
@@ -1331,19 +1369,19 @@ class App:
 
     def language_changed(self) -> None:
         """Another language was chosen (spec decision 344.4): the tray menu is made again
-        with its words, and the Actions window and the fleet's own get their titles in it.
+        with its words, and the Actions window and each view's own get their titles in it.
         No restart."""
         icon = self.icon
         if icon is not None:
             with contextlib.suppress(Exception):
                 icon.update_menu()
         for w, title in (
-            (self.actions_window, "appwin.title.actions"),
-            (self.fleet_window, "appwin.title.fleet"),
+            (self.actions_window, say("appwin.title.actions")),
+            *((pane.window, pane.title) for pane in self.panes.values()),
         ):
             if w is not None:
                 with contextlib.suppress(Exception):
-                    w.set_title(say(title))
+                    w.set_title(title)
 
     # -- run
 
@@ -1422,7 +1460,7 @@ class App:
         webview.settings["DRAG_REGION_DIRECT_TARGET_ONLY"] = False
         self.window = self._create_window(hidden=bool(getattr(self.args, "hidden", False)))
         if not self.hidden:
-            self._fleet_again()
+            self._panes_again()
         if self.show_in != "taskbar":
             self.icon = self._tray()
             self.icon.run_detached()

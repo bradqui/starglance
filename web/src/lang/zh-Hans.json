@@ -181,6 +181,7 @@
   "appwin.title.actions": "动作 · Starglance",
   "appwin.title.fleet_settings": "舰队设置 · Starglance",
   "appwin.title.fleet": "舰队 · Starglance",
+  "appwin.title.tools": "工具 · Starglance",
   "appwin.file_type": "Starglance 文件",
   "appwin.no_start.why": "Starglance 无法启动：{why}。\n\n详情见 {log}。",
   "appwin.no_start.slow": "Starglance 无法启动，因为花的时间太长了。\n\n详情见 {log}。",
