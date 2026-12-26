@@ -106,8 +106,9 @@ class Game(GameDbFile):
         self.helmet = self.tag("Helmet")
         self.armor = self.tag("Armor", self.helmet)
         self.gun = self.tag("Gun")
+        self.storm = self.tag("StormBreaker")
         self.party, self.fair = self.tag("Part1"), self.tag("Fair")
-        self.event = self.tag("Event", self.tag("ASDDelving", self.party), self.fair)
+        self.event = self.tag("Event", self.tag("ASDDelving", self.party), self.fair, self.storm)
         self.tag("LootGeneration", self.event)
         self.song = self.tag("SoO")
         self.tag("Music", self.tag("Event", self.song))
@@ -236,15 +237,19 @@ def test_an_events_items_have_its_place_wherever_its_loot_is(g):
     g.item("Fair Hat", g.helmet, g.fair)
     g.item("Hat", g.helmet)
     g.item("Song Hat", g.helmet, g.song)
+    g.item("Storm Hat", g.helmet, g.storm)
     g.item("Party Pistol", g.gun, g.party)
     out = ("Cumulative", [], [g.event])
-    party = g.theme(out, ("Additive", [g.party], []), ("Additive", [g.fair], []))
+    party = g.theme(
+        out, ("Additive", [g.party], []), ("Additive", [g.fair], []), ("Additive", [g.storm], [])
+    )
     g.place("ContestedZone_9", g.new(g.armor), themes=[party])
     read = g.read()
     assert {n: i["at"] for n, i in read.items()} == {
         "Party Hat": ["onyx"],
         "Hat": [],
         "Song Hat": [],
+        "Storm Hat": [],
     }, "an event that isn't known is left out, and so is what no loot asks for"
 
 

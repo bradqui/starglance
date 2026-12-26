@@ -39,6 +39,7 @@ EVENTS = {
     "DCDelving": "distribution",
     "ASDDelving": "onyx",
     "Orbageddon": "orbital",
+    "StormBreaker": "",  # one of the two below, and the files don't say which
     "DataCentre": "farro",
     "Lab": "lazarus",
     "RockCracker": "breaker",
@@ -46,8 +47,9 @@ EVENTS = {
     "WelcomeToNyx": "logistics",
     "SoO": "orison",
 }
-"""Where the items of each event's tag are, by the tag's name below ``EVENT``. An event that
-isn't here gives no place, and its items aren't said to turn up anywhere."""
+"""Where the items of each event's tag are, by the tag's name below ``EVENT``; "": no certain
+place. An event that isn't here gives none, and its items aren't said to turn up anywhere."""
+UNKNOWN = "?"
 PLACES = (
     ("onyx", r"asddelving"),
     ("orbital", r"orbageddon|^orb_"),
@@ -114,12 +116,12 @@ class _Loot(_Reading):
             tag = self.above.get(tag, "")
 
     def event(self, tag: str) -> str | None:
-        """Where an event's tag puts its items: "" for one that isn't known, None for a tag
+        """Where an event's tag puts its items: ``UNKNOWN`` for one that isn't, None for a tag
         that isn't an event's. The nearest that's known counts."""
         path = [self.names.get(t, "") for t in self.up(tag)]
         if EVENT not in path[1:] or path[path.index(EVENT, 1) + 1 :] != [LOOT]:
             return None
-        return next((EVENTS[n] for n in path if n in EVENTS), "")
+        return next((EVENTS[n] for n in path if n in EVENTS), UNKNOWN)
 
     # ------------------------------------------------------------ rules
 
@@ -270,10 +272,10 @@ def extract(data: bytes, ini: str) -> dict:
             at = named.get(rid, set())
             if len(at) > MANY or item["kind"][0] in PLAIN:
                 at = set()
-        elif at == {""}:
+        elif at == {UNKNOWN}:
             continue
         rarity = RARITIES[loot.rare[rid]] if rid in loot.rare else ""
-        items[rid] = {**item, "name": name, "rarity": rarity, "at": sorted(at - {""})}
+        items[rid] = {**item, "name": name, "rarity": rarity, "at": sorted(at - {"", UNKNOWN})}
     return {"items": items, "left": left}
 
 
