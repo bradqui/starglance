@@ -3,6 +3,7 @@
   import { chipOf } from "../../lib/mode";
   import {
     CATEGORIES,
+    categoryName,
     eventCategory,
     eventText,
     eventTone,
@@ -20,6 +21,8 @@
   import EventIcon from "../EventIcon.svelte";
   import { crews, online, wingOrder } from "./roster";
   import WingTag from "./WingTag.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
+  import T from "../T.svelte";
 
   // The fleet with nobody opened: what everyone did this session, and everything as it happens.
   let {
@@ -55,7 +58,8 @@
       const op = opOf.get(m.id);
       if (op) n.set(op.title, (n.get(op.title) ?? 0) + 1);
     }
-    return [...n].map(([t, k]) => `${k} on ${t}`).join(", ");
+    // (One for each op, side by side: a list, not a sentence.)
+    return [...n].map(([op, k]) => t("overview.wings.on_op", { n: k, op })).join(", ");
   }
 
   const rows = $derived(Object.values(roster));
@@ -67,32 +71,33 @@
     })),
   );
   const totals = $derived.by(() => {
-    const t = { kills: 0, contracts: 0, quantum: 0, earned: 0, lost: 0, downed: 0 };
+    const sum = { kills: 0, contracts: 0, quantum: 0, earned: 0, lost: 0, downed: 0 };
     const sessions: Session[] = [];
     for (const m of rows) {
       const s = m.session;
       if (!s || m.presence === "offline") continue;
       sessions.push(s);
-      t.kills += s.kills;
-      t.quantum += s.quantum_trips;
-      t.earned += s.earned;
-      t.lost += s.ships_lost;
-      t.downed += s.incaps + s.deaths;
+      sum.kills += s.kills;
+      sum.quantum += s.quantum_trips;
+      sum.earned += s.earned;
+      sum.lost += s.ships_lost;
+      sum.downed += s.incaps + s.deaths;
     }
-    t.contracts = fleetContracts(sessions); // a shared contract once (decision 83)
-    return t;
+    sum.contracts = fleetContracts(sessions); // a shared contract once (decision 83)
+    return sum;
   });
   const tiles = $derived([
-    { label: "Kills", value: totals.kills, tone: totals.kills ? "good" : "" },
-    { label: "Contracts", value: totals.contracts, tone: totals.contracts ? "good" : "" },
-    { label: "Quantum trips", value: totals.quantum, tone: "" },
+    { id: "kills", label: t("activity.stat.kills"), value: totals.kills, tone: totals.kills ? "good" : "" },
+    { id: "contracts", label: t("activity.stat.contracts"), value: totals.contracts, tone: totals.contracts ? "good" : "" },
+    { id: "quantum", label: t("overview.stat.quantum"), value: totals.quantum, tone: "" },
     {
-      label: "aUEC earned",
+      id: "earned",
+      label: t("activity.stat.earned"),
       value: auec(totals.earned),
       tone: totals.earned ? "good" : "",
     },
-    { label: "Ships lost", value: totals.lost, tone: totals.lost ? "bad" : "" },
-    { label: "Downed", value: totals.downed, tone: totals.downed ? "bad" : "" },
+    { id: "ships_lost", label: t("activity.stat.ships_lost"), value: totals.lost, tone: totals.lost ? "bad" : "" },
+    { id: "downed", label: t("activity.stat.downed"), value: totals.downed, tone: totals.downed ? "bad" : "" },
   ]);
 
   let filter = $state<EventCategory | "all" | `op:${number}`>("all");
@@ -137,10 +142,10 @@
 
 <div class="overview" in:ease>
   <section class="tiles">
-    {#each tiles as t (t.label)}
-      <div class="tile stat {t.tone}">
-        <span class="n num display">{t.value}</span>
-        <span class="label">{t.label}</span>
+    {#each tiles as tile (tile.id)}
+      <div class="tile stat {tile.tone}">
+        <span class="n num display">{tile.value}</span>
+        <span class="label">{tile.label}</span>
       </div>
     {/each}
   </section>
@@ -149,44 +154,48 @@
   {#if wings.length}
     <section class="panel panel-frame wingbox">
       <div class="feed-head">
-        <span class="label panel-title">Wings</span>
-        {#if onWing}<button class="manage" onclick={() => onWing(null)}>Manage</button>{/if}
+        <span class="label panel-title">{t("overview.wings.title")}</span>
+        {#if onWing}<button class="manage" onclick={() => onWing(null)}>{t("overview.wings.manage")}</button>{/if}
       </div>
       {#each wingList as { w, on, lead } (w.id)}
         <button class="wing" onclick={() => onWing?.(w.id)} disabled={!onWing}>
           <WingTag wing={w} title={false} />
           <b>{w.name}</b>
-          {#if w.id === myWing}<small class="yours">your wing</small>{/if}
-          {#if w.kind === "pickup"}<small class="kind">pick-up</small>{/if}
-          <span class="wn"><b class="num">{on}</b>/{w.members.length} on{lead ? ` · ${lead}` : ""}</span>
+          {#if w.id === myWing}<small class="yours">{t("overview.wings.yours")}</small>{/if}
+          {#if w.kind === "pickup"}<small class="kind">{t("overview.wings.pickup")}</small>{/if}
+          <span class="wn"
+            ><T id={lead ? "overview.wings.on_lead" : "overview.wings.on"} values={{ on, total: w.members.length, lead: lead ?? "" }}
+              >{#snippet b(words: string)}<b class="num">{words}</b>{/snippet}</T
+            ></span
+          >
           {#if onOps(w)}<small class="onop">{onOps(w)}</small>{/if}
         </button>
       {/each}
     </section>
   {/if}
   <section class="panel panel-frame ships">
-    <span class="label panel-title">Ships out</span>
+    <span class="label panel-title">{t("overview.ships.title")}</span>
     {#each shipCrews as crew (crew[0].ship!.id)}
       {@const s = crew[0].ship!}
       <button class="ship" onclick={() => onOpen(crew[0].id)}>
-        <span class="mode {s.quantum ? 'qt' : (chipOf(s)?.cls ?? 'off')}">{s.quantum ? "QT" : (chipOf(s)?.text ?? "—")}</span>
+        <span class="mode {s.quantum ? 'qt' : (chipOf(s)?.cls ?? 'off')}">{s.quantum ? t("mode.qt") : (chipOf(s)?.text ?? "—")}</span>
         <b>{s.model}</b>
         <small>{crew.map((m) => m.name).join(", ")}</small>
         {#if s.alarm}<span class="alarm {s.alarm}">!</span>{/if}
       </button>
     {:else}
-      <p class="muted">Nobody is in a ship right now.</p>
+      <p class="muted">{t("overview.ships.none")}</p>
     {/each}
   </section>
   </div>
 
   <section class="panel panel-frame feed">
     <div class="feed-head">
-      <span class="label panel-title">Fleet activity</span>
+      <span class="label panel-title">{t("overview.activity.title")}</span>
       <div class="filters">
-        <button class:on={filter === "all"} onclick={() => (filter = "all")}>All</button>
+        <button class:on={filter === "all"} onclick={() => (filter = "all")}>{t("activity.filter.all")}</button>
         {#each CATEGORIES.filter((c) => c.id !== "you") as c (c.id)}
-          <button class:on={filter === c.id} onclick={() => (filter = c.id)}>{c.label}</button>
+          <button class:on={filter === c.id} onclick={() => (filter = c.id)}>{categoryName(c.id)}</button>
         {/each}
         {#each liveOps as o (o.id)}
           <button class="opf" class:on={filter === `op:${o.id}`} onclick={() => (filter = `op:${o.id}`)}>{o.title}</button>
@@ -197,12 +206,12 @@
       {#each keyedEvents(feed) as { e, key } (key)}
         <li in:pop={{ from: "top", scale: 1 }} class="{eventTone(e.kind, e.data)} cat-{eventCategory(e.kind)}" class:nearby={e.kind === "vehicle_destroyed"}>
           <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
-          <button class="name tap" style:--tap="14px" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? "Someone"}</button>
+          <button class="name tap" style:--tap="14px" onclick={() => onOpen(e.member)}>{roster[e.member]?.name ?? t("overview.activity.someone")}</button>
           <span class="text">{eventText(e.kind, e.data)}</span>
           <time class="num">{since(e.t, now)}</time>
         </li>
       {:else}
-        <li class="empty">Nothing has happened yet. Events from everyone show up here as they happen.</li>
+        <li class="empty">{t("overview.activity.empty")}</li>
       {/each}
     </ol>
   </section>

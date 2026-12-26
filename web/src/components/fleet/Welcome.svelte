@@ -2,6 +2,7 @@
   // Where a new member lands (joined with an invite or with Discord, no PC linked yet), and
   // /setup for adding a PC later: get Starglance onto this PC and link it, or skip to watch.
   import { untrack } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { Account, HubMode } from "../../lib/types";
   import Card from "./Card.svelte";
   import SetupPC from "./SetupPC.svelte";
@@ -13,21 +14,21 @@
 
 <Card title={mode.org} subtitle="Starglance" host={mode.host}>
   <div class="intro">
-    <h1>{first ? `Welcome aboard, ${me.name}` : "Set up Starglance on this PC"}</h1>
+    <h1>{first ? t("welcome.title.first", { name: me.name }) : t("welcome.title.again")}</h1>
     <p>
       {linked
-        ? "You're all set. Start Star Citizen, and you'll show up in the fleet."
+        ? t("welcome.text.linked")
         : first
-        ? "You're in the fleet. Set up Starglance on the PC you play on, so you and the fleet can see each other's ships, crew, and status live."
-        : "Link the PC you play on, and it sends to the fleet whenever Starglance is running."}
+        ? t("welcome.text.first")
+        : t("welcome.text.again")}
     </p>
   </div>
   <SetupPC {mode} onLinked={() => (linked = true)} />
   <div class="actions end">
     {#if linked}
-      <button class="set-btn primary" onclick={onDone}>Go to the fleet</button>
+      <button class="set-btn primary" onclick={onDone}>{t("welcome.go")}</button>
     {:else}
-      <button class="skip" onclick={onDone}>{first ? "Skip for now and just watch the fleet" : "Back to the fleet"}</button>
+      <button class="skip" onclick={onDone}>{first ? t("welcome.skip") : t("welcome.back")}</button>
     {/if}
   </div>
 </Card>

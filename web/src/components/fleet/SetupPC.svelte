@@ -6,9 +6,11 @@
   import { onDestroy } from "svelte";
   import { api } from "../../lib/api";
   import { DISCORD_URL } from "../../lib/help";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { HubMode } from "../../lib/types";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
+  import T from "../T.svelte";
 
   let { mode, onLinked }: { mode: HubMode; onLinked?: (machine: string) => void } = $props();
 
@@ -79,45 +81,43 @@
   }
 </script>
 
-<Group title="Set up this PC">
+<Group title={t("setup.title")}>
   {#if phase === "linked"}
-    <Row label="{linked} is linked" hint="Starglance sends to the fleet whenever it's running.">
+    <Row label={t("setup.linked.label", { pc: linked })} hint={t("setup.linked.hint")}>
       <span class="set-dot ok" aria-hidden="true"></span>
     </Row>
   {:else if !windows}
     <Row
-      label="On the PC you play on"
-      hint="Starglance runs on the Windows PC you play Star Citizen on. On that PC, open this page and sign in, then follow the steps."
+      label={t("setup.other.label")}
+      hint={t("setup.other.hint")}
       stack
     >
       <div class="set-inline">
-        <input class="set-input" type="text" readonly value={setupUrl} aria-label="This page's address" />
-        <button class="set-btn" onclick={copy}>{copied ? "Copied" : "Copy"}</button>
+        <input class="set-input" type="text" readonly value={setupUrl} aria-label={t("setup.other.address")} />
+        <button class="set-btn" onclick={copy}>{copied ? t("setup.other.copied") : t("setup.other.copy")}</button>
       </div>
     </Row>
   {:else}
-    <Row label="1. Download Starglance">
-      {#snippet hint()}One file, <code>starglance.exe</code>. Save it anywhere, because it installs itself when you open it.{/snippet}
-      <a class="set-btn primary" href={download}>Download</a>
+    <Row label={t("setup.download.label")}>
+      {#snippet hint()}<T id="setup.download.hint" />{/snippet}
+      <a class="set-btn primary" href={download}>{t("setup.download.button")}</a>
     </Row>
-    <Row label="2. Open it">
-      {#snippet hint()}If Windows says it protected your PC, choose <b>More info → Run anyway</b>. It warns about a new release until
-        enough people have run it. If Windows says <b>Smart App Control</b> blocked it, see
-        <a href="https://www.starglance.app/guide/updates#if-smart-app-control-blocks-it" target="_blank" rel="noopener noreferrer"
-          >what to do</a
-        >.{/snippet}
+    <Row label={t("setup.open.label")}>
+      {#snippet hint()}<T id="setup.open.hint"
+          >{#snippet a(words: string)}<a href="https://www.starglance.app/guide/updates#if-smart-app-control-blocks-it" target="_blank" rel="noopener noreferrer"
+              >{words}</a
+            >{/snippet}</T
+        >{/snippet}
     </Row>
-    <Row label="3. Link this PC">
-      {#snippet hint()}Your browser will ask to open Starglance. Allow it, then choose <b>Join</b> in Starglance.{/snippet}
+    <Row label={t("setup.link.label")}>
+      {#snippet hint()}<T id="setup.link.hint" values={{ join: t("setup.link.join") }} />{/snippet}
       <button class="set-btn primary" disabled={phase === "opening"} onclick={linkPC}
-        >{phase === "idle" ? "Link this PC" : "Try again"}</button
+        >{phase === "idle" ? t("setup.link.button") : t("setup.link.again")}</button
       >
       {#snippet more()}
         {#if phase === "waiting" || phase === "opening"}
-          <p class="set-alert warn" aria-live="polite">
-            Waiting for Starglance… If nothing happens, make sure Starglance is open (step 2) and click <b>Try again</b>. You can also
-            go to <b>Settings → Agent</b> in Starglance, choose <b>Enter the hub's address</b>, and type <code>{location.host}</code>.
-          </p>
+          <!-- The button's own word for trying again, so the two can't drift apart. -->
+          <p class="set-alert warn" aria-live="polite"><T id="setup.link.waiting" values={{ again: t("setup.link.again"), host: location.host }} /></p>
         {/if}
         {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
       {/snippet}
@@ -126,6 +126,6 @@
 </Group>
 {#if phase !== "linked"}
   <p class="set-note">
-    If you get stuck, ask on the <a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Starglance Discord</a>.
+    <T id="setup.stuck">{#snippet a(words: string)}<a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>
   </p>
 {/if}

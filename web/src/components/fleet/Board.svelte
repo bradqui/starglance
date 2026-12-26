@@ -50,6 +50,7 @@
   import Row from "../settings/Row.svelte";
   import WhatsNew from "../WhatsNew.svelte";
   import WhatsNewRow from "../WhatsNewRow.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
 
   let {
     mode,
@@ -353,10 +354,10 @@
   }
   // The places in the roster's section, and Ops in the cockpit (decision 292.1).
   const places = $derived<Place[]>([
-    { id: "roster", name: "Roster", icon: ICONS.roster, line: rosterLine(rows) },
-    { id: "cards", name: "Cards", icon: ICONS.cards, line: { text: "Everyone's ship at a glance", live: false } },
-    ...(onSection ? [{ id: "ops", name: "Ops", icon: ICONS.ops, line: opsLine(fleet.ops, now, tabOp) }] : []),
-    ...(toSave ? [{ id: "looks", name: "Looks", icon: ICONS.looks, line: { text: "Layouts and themes you can copy", live: false } }] : []),
+    { id: "roster", name: t("fleet.board.tab.roster"), icon: ICONS.roster, line: rosterLine(rows) },
+    { id: "cards", name: t("fleet.board.tab.cards"), icon: ICONS.cards, line: { text: t("fleet.board.place.cards"), live: false } },
+    ...(onSection ? [{ id: "ops", name: t("fleet.board.tab.ops"), icon: ICONS.ops, line: opsLine(fleet.ops, now, tabOp) }] : []),
+    ...(toSave ? [{ id: "looks", name: t("fleet.board.tab.looks"), icon: ICONS.looks, line: { text: t("fleet.board.place.looks"), live: false } }] : []),
   ]);
   function pickPlace(id: string) {
     if (id === "ops") return onSection?.("ops");
@@ -386,11 +387,11 @@
     });
   });
   const phoneSections = $derived<PhoneSection[]>([
-    { id: "roster", label: "Roster", icon: ICONS.roster },
-    { id: "overview", label: "Overview", icon: ICONS.overview },
-    ...(showOps ? [{ id: "ops", label: "Ops", icon: ICONS.ops, dot: liveOps ? ("good" as const) : null }] : []),
-    ...(hangar.on ? [{ id: "hangar", label: "Hangar", icon: ICONS.hangar }] : []),
-    { id: "more", label: "More", icon: ICONS.more },
+    { id: "roster", label: t("fleet.board.section.roster"), icon: ICONS.roster },
+    { id: "overview", label: t("fleet.board.section.overview"), icon: ICONS.overview },
+    ...(showOps ? [{ id: "ops", label: t("fleet.board.section.ops"), icon: ICONS.ops, dot: liveOps ? ("good" as const) : null }] : []),
+    ...(hangar.on ? [{ id: "hangar", label: t("fleet.board.section.hangar"), icon: ICONS.hangar }] : []),
+    { id: "more", label: t("fleet.board.section.more"), icon: ICONS.more },
   ]);
   const tabOthers = $derived(
     [...watching, ...(yourOp ? [yourOp] : [])].filter((o, i, all) => o.id !== tabOp?.id && all.findIndex((x) => x.id === o.id) === i),
@@ -475,15 +476,15 @@
     />
     <div class="body" class:folded={!prefs.rosterOpen} class:picking>
       {#if picking}
-        <PhonePick title="Fleet" what="Fleet" {places} at={phoneSec} mark={onSection && liveOps && phoneSec !== "ops" ? "Op live" : null} onPick={pickPlace} />
+        <PhonePick title={t("fleet.board.tablist.fleet")} what={t("fleet.board.tablist.fleet")} {places} at={phoneSec} mark={onSection && liveOps && phoneSec !== "ops" ? t("fleet.board.live.mark") : null} onPick={pickPlace} />
       {/if}
       <aside>
         {#if !prefs.rosterOpen}
           <!-- Folded (spec decision 69): a bar down the edge, the whole of it opening the roster. -->
           <div class="rail">
-            <DockRail edge="left" name="Roster" what="the roster" onOpen={() => (prefs.rosterOpen = true)}>
-              {#if rosterWarn}<i class="warn-dot" title="Someone has a warning"></i>{/if}
-              <b class="num online" title="Online">{rows.filter((r) => r.presence !== "offline").length}</b>
+            <DockRail edge="left" name={t("fleet.board.rail.name")} what={t("fleet.board.rail.what")} onOpen={() => (prefs.rosterOpen = true)}>
+              {#if rosterWarn}<i class="warn-dot" title={t("fleet.board.rail.warning")}></i>{/if}
+              <b class="num online" title={t("fleet.board.rail.online")}>{rows.filter((r) => r.presence !== "offline").length}</b>
             </DockRail>
           </div>
         {/if}
@@ -536,40 +537,40 @@
           <div class="phone-more">
             <Group>
                 {#if wingsDialog}
-                <Row label="Wings" hint="Who flies with whom">
-                  <button type="button" class="set-btn" onclick={() => openWings()}>Open</button>
+                <Row label={t("fleet.board.more.wings.label")} hint={t("fleet.board.more.wings.hint")}>
+                  <button type="button" class="set-btn" onclick={() => openWings()}>{t("fleet.board.more.open")}</button>
                 </Row>
               {/if}
-              <Row label="Theme and layout" hint="How this page looks on this phone">
-                <button type="button" class="set-btn" onclick={() => (customizing = true)}>Open</button>
+              <Row label={t("fleet.board.more.look.label")} hint={t("fleet.board.more.look.hint")}>
+                <button type="button" class="set-btn" onclick={() => (customizing = true)}>{t("fleet.board.more.open")}</button>
               </Row>
               {#if !embedded}<WhatsNewRow onOpen={() => (dialog = "whatsnew")} />{/if}
             </Group>
             <Group>
               {#if !demo}
-                <Row label="Your account" hint={me.name}>
-                  <button type="button" class="set-btn" onclick={() => (dialog = "account")}>Open</button>
+                <Row label={t("fleet.board.more.account.label")} hint={me.name}>
+                  <button type="button" class="set-btn" onclick={() => (dialog = "account")}>{t("fleet.board.more.open")}</button>
                 </Row>
               {/if}
               {#if onSettings}
-                <Row label="Fleet settings">
-                  <button type="button" class="set-btn" onclick={() => onSettings("account")}>Open</button>
+                <Row label={t("fleet.board.more.settings.label")}>
+                  <button type="button" class="set-btn" onclick={() => onSettings("account")}>{t("fleet.board.more.open")}</button>
                 </Row>
               {/if}
               {#if me.role === "admin" && !demo && !onSettings}
-                <Row label="Admin" hint="Members, invites, ranks and reports">
-                  <button type="button" class="set-btn" onclick={() => (dialog = "admin")}>Open</button>
+                <Row label={t("fleet.board.more.admin.label")} hint={t("fleet.board.more.admin.hint")}>
+                  <button type="button" class="set-btn" onclick={() => (dialog = "admin")}>{t("fleet.board.more.open")}</button>
                 </Row>
               {/if}
-              <Row label="Get help" hint="Ask on the Starglance Discord">
+              <Row label={t("fleet.board.more.help.label")} hint={t("fleet.board.more.help.hint")}>
                 <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
               </Row>
-              <Row label="Support Starglance" hint="A tip on Ko-fi keeps it going">
-                <a class="set-btn" href={TIP_URL} target="_blank" rel="noopener noreferrer">Tip</a>
+              <Row label={t("fleet.board.more.tip.label")} hint={t("fleet.board.more.tip.hint")}>
+                <a class="set-btn" href={TIP_URL} target="_blank" rel="noopener noreferrer">{t("tip.label")}</a>
               </Row>
               {#if !demo}
-                <Row label="Sign out">
-                  <button type="button" class="set-btn" onclick={signOut}>Sign out</button>
+                <Row label={t("fleet.board.more.sign_out.label")}>
+                  <button type="button" class="set-btn" onclick={signOut}>{t("fleet.board.more.sign_out.button")}</button>
                 </Row>
               {/if}
             </Group>
@@ -580,37 +581,38 @@
           {#if fleet.crew.length}
             <div class="deciding crewing">
               {#each keyed(fleet.crew, (x) => x.member) as { e: c, key } (key)}
-                <span>You're crew on {c.name}'s ship ({ROLE_NAMES[c.role as CrewRole] ?? c.role}).</span>
-                <button onclick={() => open(c.member)}>Open</button>
+                <!-- (The role's name is still the Actions table's own: its keys aren't in yet.) -->
+                <span>{t("fleet.board.crew.on", { name: c.name, role: ROLE_NAMES[c.role as CrewRole] ?? c.role })}</span>
+                <button onclick={() => open(c.member)}>{t("fleet.board.crew.open")}</button>
               {/each}
             </div>
           {/if}
           {#if deciding.length}
             <div class="deciding" role="alert">
-              <span>{deciding.length === 2 ? "Two" : deciding.length} of your ops are live. Which are you on?</span>
+              <span>{t("fleet.board.deciding", { n: deciding.length })}</span>
               {#each deciding as o (o.id)}<button onclick={() => beOn(o.id)}>{o.title}</button>{/each}
             </div>
           {/if}
           {#if phone.on}
             {#if phoneSec === "ops" && tabOp}
-              <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label="Ops">
+              <div class="view-tabs views" use:slides={shownView} role="tablist" aria-label={t("fleet.board.tablist.ops")}>
                 <button class="tap optab" role="tab" aria-selected={shownView === "command"} class:on={shownView === "command"} onclick={() => (opsPick = "op")}
-                  ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title="Live"></span>{/if}</button
+                  ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title={t("fleet.board.live.this")}></span>{/if}</button
                 >
-                <button class="tap" role="tab" aria-selected={shownView === "ops"} class:on={shownView === "ops"} onclick={() => (opsPick = "all")}>All ops</button>
+                <button class="tap" role="tab" aria-selected={shownView === "ops"} class:on={shownView === "ops"} onclick={() => (opsPick = "all")}>{t("fleet.board.tab.all_ops")}</button>
               </div>
             {/if}
           {:else}
-          <div class="view-tabs views" use:slides={view} role="tablist" aria-label="Fleet view">
+          <div class="view-tabs views" use:slides={view} role="tablist" aria-label={t("fleet.board.tablist.view")}>
             <button class="tap" role="tab" aria-selected={view === "overview"} class:on={view === "overview"} onclick={() => setView("overview")}
-              >Overview</button
+              >{t("fleet.board.tab.overview")}</button
             >
             <button class="tap" role="tab" aria-selected={view === "cards"} class:on={view === "cards"} onclick={() => setView("cards")}
-              >Cards</button
+              >{t("fleet.board.tab.cards")}</button
             >
             {#if showOps}
               <button class="tap" role="tab" aria-selected={view === "ops"} class:on={view === "ops"} onclick={() => setView("ops")}
-                >Ops{#if liveOps}<span class="live-dot" title="An op is live"></span>{/if}</button
+                >{t("fleet.board.tab.ops")}{#if liveOps}<span class="live-dot" title={t("fleet.board.live.any")}></span>{/if}</button
               >
             {/if}
             {#if tabOp}
@@ -621,16 +623,16 @@
                 class:on={view === "command"}
                 title={tabOp.title}
                 onclick={() => setView("command")}
-                ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title="Live"></span>{/if}</button
+                ><span class="optitle">{tabOp.title}</span>{#if tabOp.state === "live"}<span class="live-dot" title={t("fleet.board.live.this")}></span>{/if}</button
               >
             {/if}
             {#if hangar.on}
               <button class="tap" role="tab" aria-selected={view === "hangar"} class:on={view === "hangar"} onclick={() => (setView("hangar"), loadHangar())}
-                >Hangar</button
+                >{t("fleet.board.tab.hangar")}</button
               >
             {/if}
             {#if toSave}
-              <button class="tap" role="tab" aria-selected={view === "looks"} class:on={view === "looks"} onclick={() => setView("looks")}>Looks</button>
+              <button class="tap" role="tab" aria-selected={view === "looks"} class:on={view === "looks"} onclick={() => setView("looks")}>{t("fleet.board.tab.looks")}</button>
             {/if}
           </div>
           {/if}

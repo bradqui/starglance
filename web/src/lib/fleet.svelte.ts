@@ -1,5 +1,6 @@
 import { flushSync } from "svelte";
 import { onNextBeat } from "./beat";
+import { t } from "./lang/lang.svelte";
 import { parseCardLook, parsePageLook, type CardLook, type PageLook } from "./look/card";
 import { applyPatch } from "./patch";
 import { whileSeen } from "./seen";
@@ -20,8 +21,13 @@ export class FleetConnection {
   officerCan = $state<string[]>([]);
   /** Local only: this PC isn't linked to a fleet. */
   unlinked = $state(false);
-  /** Local only: why the agent couldn't reach the hub. */
-  problem = $state<string | null>(null);
+  /** Local only: why the agent couldn't reach the hub, as the agent said it (data, shown as
+   * it came); `true` when it gave no reason, which the page says in its own words. */
+  #problem = $state<string | true | null>(null);
+  /** (Read while drawing, so the page's own words follow the language on show.) */
+  get problem(): string | null {
+    return this.#problem === true ? t("fleet.conn.unreachable") : this.#problem;
+  }
   readonly local: boolean;
   /** Local: which of this PC's fleets (its hub); none: the agent's first. */
   readonly hub: string | null;
@@ -189,13 +195,13 @@ export class FleetConnection {
         this.org = (msg.org as string | undefined) ?? null;
         this.officerCan = Array.isArray(msg.officer_can) ? (msg.officer_can as string[]) : [];
         this.unlinked = false;
-        this.problem = null;
+        this.#problem = null;
         break;
       case "unlinked":
         this.unlinked = true;
         break;
       case "error":
-        this.problem = String(msg.message ?? "Can't reach the fleet hub.");
+        this.#problem = msg.message == null ? true : String(msg.message);
         break;
       case "roster":
         this.roster = msg.members as Record<string, MemberSummary>;
