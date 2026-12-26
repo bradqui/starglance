@@ -49,6 +49,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | Tools / a tool | Ferramentas / ferramenta |
 | Quarry / Refinery / Market | Pedreira / Refinaria / Mercado |
 | Requisitions / Ledger | Requisições / Livro-razão |
+| Spacedock | Doca espacial |
 | run, session | sessão |
 | records | registros |
 | mining / to mine / mined | mineração / minerar / minerado |
@@ -72,7 +73,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | enter (type in) / entered | inserir / inserido |
 | craft / recipe / blueprint | fabricar / receita / projeto |
 | buy / rent / shop | comprar / alugar / loja |
-| loot, looted | saqueado |
+| to loot / looted / loot (the noun) | saquear / saqueado / saque |
 | price lists | tabelas de preços |
 | item / material | item / material |
 | used / sold / handed in / lost | usado / vendido / entregue / perdido |
@@ -84,6 +85,20 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | inert material / loose ore | material inerte / minério a granel |
 | already had (ore that was aboard) | já estava a bordo |
 | entries (of one material on a list) | entradas |
+| a ship's part | peça |
+| mount (the place on a ship a part goes on) | engate |
+| as it comes / comes with | como vem de fábrica, de fábrica / vem com |
+| fits, goes on (a ship, a mount) | serve em |
+| gun / gun mount / turret | arma / engate para arma / torreta |
+| missile rack / bomb rack | suporte de mísseis / suporte de bombas |
+| pod / flight blade / EMP | cápsula / lâmina de voo / EMP |
+| mining laser / mining module / salvage head | laser de mineração / módulo de mineração / cabeçote de recuperação |
+| tractor beam / interdiction device | raio de tração / dispositivo de interdição |
+| shield health / EM and IR signature | integridade do escudo / sinal EM e IR |
+| rate of fire / range / lock (a missile's) | taxa de disparo / alcance / trava |
+| spool / cooldown (a quantum drive's) | preparação / resfriamento |
+| destroyed (a ship) / claim it again | destruída / solicitá-la de novo ao seguro |
+| liveries | pinturas |
 
 A tool's name goes into a sentence without an article, as a name: "Abrir Mercado", "em Pedreira", "Adicionar a Livro-razão". A string that writes a name out itself uses one ("no Mercado"). UEX takes "o", as FleetYards does ("do UEX").
 
@@ -126,6 +141,19 @@ What the tools say back was added on 2026-12-26, by a machine too: the line a to
 27. **What a list says to do with a thing** is an infinitive, as on the page: "comprar em {shop}", "alugar", "conseguir", "fabricar", "minerar em {place}".
 28. **A sentence that follows another** in the same line: "O conteúdo dele, {scu} SCU, foi perdido; o que você minerou continua contando." after "Removido: Saco 1.", "O {count} saco dela foi perdido." after the ship's own sentence, where "dela" is the ship.
 29. **What a device did,** in the PC's notice: "alterou o seu Livro-razão", "alterou os seus registros de Pedreira", "alterou as suas listas de Requisições".
+
+Spacedock (Doca espacial), a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
+
+30. **"engate" for a mount,** the place on a ship where a gun, a rack, a shield or a cooler goes. It is the game's word ("Engate para arma" for a gun mount), and "encaixe" is a mining bag's slot. Players may say "hardpoint", and "ponto de montagem" was the other choice.
+31. **"Doca espacial" for Spacedock.** It goes into sentences without an article, like the other tools.
+32. **"Saquear" for loot,** the game's own word, and "saque" for the noun ("Saque: {places}", "aparece como saque").
+33. **The places loot turns up** (`market.loot.kind.*`). The game's Portuguese has no names for them yet, so these are this file's: "Zonas contestadas", "Centros de distribuição", "Instalações Onyx", "Plataformas de laser orbital", "Centros de dados Farro", "Complexos Lazarus", "Estações QV Breaker", "Estações de extração QV", "Estações de logística QV", "Cerco de Orison".
+34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Ele então vê o seu endereço IP e quais naves você escolhe aqui." These ask for trust and must say exactly what the English says.
+35. **A destroyed ship:** "Destruída", "Você vai solicitá-la de novo ao seguro", "continua sua, vazia". The game's "Claim" is "Solicitar".
+36. **"Arma" for a gun,** as the game says, so the group "Armas" and the mount "Armas, S3" share a word. "Canhão" is one kind of gun in the game.
+37. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Sustentado" for Sustained, "Dano por disparo", "Volta após", "Guiado por" for what a missile follows, "Seção transversal" for cross section, "Trava em" for a missile's lock, "Preparação" for a quantum drive's spool, "Sinal EM" and "Sinal IR" as the game's scanner says, "Saúde própria" for a part's own health.
+38. **"Dispersando" for a rock's Cluster figure** (`item.stat.rock.cluster`). It is what the game's mining screen says for Clustering, though it reads as the opposite. "Aglomeração" was the other choice. The rest of `item.stat.rock.*` follows that screen too: "Janela de carga", "Taxa de carga", "Dano de fragmentação", "Taxa de sobrecarga".
+39. **Where a mount is** (`spacedock.where.*`): "nariz", "queixo", "ponta da asa", "fuselagem", "barriga", "em cima" and "embaixo".
 
 ## Errors
 

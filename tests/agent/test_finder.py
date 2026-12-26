@@ -2,9 +2,11 @@
 Every shop and price here is made up (tools/fake_uex.py)."""
 
 import asyncio
+import itertools
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import aiohttp
@@ -279,6 +281,36 @@ def test_sold_here_ways_and_sections(catalog):
     assert names(catalog.search(section=prices.SHIPS, category="Ground vehicles")) == [
         "Example Dune Mole"
     ]
+
+
+def test_the_sections_to_pick_from_follow_every_filter(catalog):
+    everything = [t.id for t in catalog.things.values()]
+    found = {"kind": ["Example", ""], "maker": "", "rarity": "", "at": []}
+    lootable = [t.name for t in catalog.things.values()][::4] + ["Example Nobody Sells"]
+    catalog.loot({f"game-{n}": {"name": name, **found} for n, name in enumerate(lootable)})
+    filters = {
+        "way": ("", "buy", "rent", "craft", "loot"),
+        "here": (False, True),
+        "ids": (None, everything[::2], []),
+        "only": (None, set(everything[::3])),
+    }
+    said = set()
+    for picked in itertools.product(*filters.values()):
+        on = dict(zip(filters, picked, strict=True))
+        found = catalog.search(AREA18, limit=100, **on)
+        assert found["total"] == len(found["rows"]), "all of them on one page"
+        want = Counter((r["section"], r["category"]) for r in found["rows"])
+        if not any((on["way"], on["here"], on["ids"] is not None, on["only"] is not None)):
+            assert found["within"] is None, "no filter: every section"
+            continue
+        got = {(s["name"], c["name"]): c["n"] for s in found["within"] for c in s["categories"]}
+        assert got == want, on
+        said.add(tuple(sorted(got.items())))
+        # What's looked for among them doesn't change what there is to pick from.
+        for ask in ({"q": "shield"}, {"section": "Systems"}, {"section": "Armor", "category": "x"}):
+            assert catalog.search(AREA18, **on, **ask)["within"] == found["within"]
+    assert len(said) > 6, "they do differ"
+    assert catalog.search(None, here=True)["within"] == [], "nowhere known"
 
 
 def test_only_what_was_viewed_in_its_order(catalog):

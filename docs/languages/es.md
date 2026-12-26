@@ -73,6 +73,26 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | entered / worked out, assumed / seen | introducido / deducido, supuesto / visto en el juego |
 | station / inventory / terminal | estación / inventario / el terminal |
 | coolers / power plants / quantum drives / jump drives / missile racks | radiadores / generadores / motores cuánticos / vinculadores de salto / portamisiles |
+| Spacedock | Astillero |
+| mount (the place on a ship a part goes on) | anclaje, after the game's "punto de anclaje"; never "ranura", which is a bag's slot |
+| gun mount (a gimbal) / turret | afuste de armas / torreta |
+| ship part | componente |
+| as it comes, comes with (a ship's stock parts) | de serie |
+| guns / bomb racks / shields (the part) | cañones / portabombas / escudos |
+| mining laser / laser module / tractor beam | láser de minería / módulo de láser / rayo tractor |
+| salvage head / salvage module | cabezal de reciclaje / módulo de reciclaje (de recuperación in Latin America) |
+| pod (ore or cargo, outside the ship) | cápsula |
+| flight blade / EMP / interdiction device | módulo de vuelo / PEM / dispositivo de bloqueo cuántico |
+| livery | pintura |
+| loot, the way to get something / what turns up | saquear / botín |
+| contested zones | zonas disputadas (zonas en disputa in Latin America) |
+| destroyed / claim again | destruida / reclamar de nuevo |
+| damage / rate of fire / range / spread | daño / cadencia (cadencia de disparo in Latin America) / alcance / dispersión |
+| lock (a missile's) / aim assist | fijar, fijación / puntería asistida |
+| shield health, a part's own health | integridad (the shield's is "estado del escudo" in Latin America) |
+| spool / cooldown (a quantum drive's) | carga / tiempo de espera (tiempo de recuperación in Latin America) |
+| EM, IR signature | huella EM, huella IR (señal in Latin America) |
+| charge window / charge rate / shatter damage | ventana de carga / índice de carga / daño a la estructura |
 
 The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU) and cUCE (cSCU), CTA (ATC), CPS (ESP). aUEC stays as it is. Warning-light codes (PWR, SHLD) stay as they are.
 
@@ -82,6 +102,7 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 - "la PC" for "el PC", with every agreement. That is about 110 of the 452.
 - Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 - In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
+- In Spacedock and a part's figures, again where the game's two files differ: "de recuperación" for "de reciclaje", "señal EM" and "señal IR", "cadencia de disparo", "tiempo de recuperación", "estado del escudo", "zonas en disputa".
 
 ## What to read first
 
@@ -101,6 +122,13 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 14. "sesión" for both session and run, and "cubierta" for a line of a list that is met.
 15. Tight labels in Tools: "TRAB.", "OBJ.", "Rend., cUCE", "Manual" for a session entered afterwards, "Capturas" for the Screenshots tab.
 16. A tool's name inside a sentence has no article ("Termínala antes en Cantera", "Abrir Mercado").
+17. "Astillero" for Spacedock, and "anclaje" for a mount: the game says "punto de anclaje" for a fixed mount and "afuste" for a gun's.
+18. A size is "S3" (`spacedock.size`, `spacedock.mount.sized`, `spacedock.mount.sized_range`, `item.stat.value.holds`), as players write it, while the game's Spanish writes "T3" ("Cañón XIAN T3"). Which should it be?
+19. "Cápsula" for a pod in Spacedock, the game's word ("Cápsula de minería"), beside "bolsa" for the same thing in Quarry.
+20. A part's figures (`item.stat.*`, `spacedock.fig.*`) against the game's own screens: "Daño por segundo", "Cadencia", "Fija en", "Guiado por", "Integridad del escudo", "Se carga en", "Vuelve tras", and "Utilitarios" for the Utility group.
+21. The kinds of place loot turns up at (`market.loot.kind.*`). The game's Spanish has none of them yet, so they were written here: "Zonas disputadas", "Centros de distribución", "Instalaciones Onyx", "Plataformas láser orbitales", "Centros de datos Farro", "Complejos Lazarus", "Asedio de Orison".
+22. What FleetYards sees (`market.mounts.*`, `spacedock.ship.inside_ask`, `spacedock.model.*`): "El sitio ve entonces tu dirección IP y qué naves eliges aquí." must say exactly what the English says.
+23. A destroyed ship (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): "Perdido: {things}.", "{names} sigue siendo tuya, vacía.", "La reclamarás de nuevo".
 
 
 ## Errors

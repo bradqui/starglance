@@ -63,8 +63,11 @@ class Changing(Tool):
         """Goes up with every change, so Undo is only ever of the one a page saw."""
         self._undo: tuple[Touched, Did] | None = None
 
+    def _now(self) -> int:
+        return self.sessions.clock()
+
     def _change(self, kind: str, work: Callable[[sqlite3.Connection, Touched, int], Said]) -> dict:
-        t = self.sessions.clock()
+        t = self._now()
         touched = Touched(self)
         with self.store.write() as db:
             said = work(db, touched, t)
@@ -78,8 +81,9 @@ class Changing(Tool):
     @staticmethod
     def _saying(text: Did) -> dict:
         """What a change did, as an answer carries it: the English (``said``), and its
-        sentences as codes and values (``said_told``)."""
-        return {"said": str(text), "said_told": list(text.told)}
+        sentences as codes and values (``said_told``): none for words that came without, as a
+        line's (``telling``)."""
+        return {"said": str(text), "said_told": list(getattr(text, "told", ()))}
 
     def undo_state(self) -> dict | None:
         """The change that can be undone, for the page."""

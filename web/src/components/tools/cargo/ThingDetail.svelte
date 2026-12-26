@@ -1,14 +1,16 @@
 <script lang="ts">
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
-  import { age, picked } from "../../../lib/finder.svelte";
+  import { age, finderItem, picked } from "../../../lib/finder.svelte";
   import { amount, around, called, goneSaid, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
+  import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import PartStats from "../PartStats.svelte";
   import Changes from "./Changes.svelte";
   import Mark from "./Mark.svelte";
 
@@ -33,6 +35,20 @@
   const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === it.id));
   const tool = $derived(runs(it));
   const gone = $derived(!by.has(it.id));
+  // What a ship's part does, as in the Market (decision 372.1). By value: only another thing asks.
+  let stats = $state.raw<Stats | null>(null);
+  const part = $derived(it.kind === "item" ? (known?.id ?? "") : "");
+  $effect(() => {
+    const id = part;
+    stats = null;
+    if (!id) return;
+    const stop = new AbortController();
+    finderItem(id, stop.signal).then(
+      (i) => (stats = i.stats),
+      () => {}, // the rest of what's known of it stands
+    );
+    return () => stop.abort();
+  });
   /** How it's known, and since when: "Entered today", "Seen in the game 3 d ago". Under a day
    * is today, as the Market's ages have it. */
   const how = (x: Thing) => (!x.t ? t("ledger.how.plain", { source: x.source }) : now - x.t < 86400000 ? t("ledger.how.today", { source: x.source }) : t("ledger.how.ago", { source: x.source, age: age(x.t, now) }));
@@ -55,6 +71,10 @@
   </header>
 {/if}
 {#if it.kind === "item" || it.kind === "ship"}<ItemText name={it.what} id={known?.id} ship={it.kind === "ship"} />{/if}
+{#if stats}
+  <p class="sub">{t("ledger.detail.size", { size: String(stats.size) })}</p>
+  <PartStats {stats} />
+{/if}
 
 {#snippet listed(x: Thing)}
   {#if x.counted}<span class="chip waychip listed" title={t("ledger.listed.title", { tool: toolName("shopping") })}>{x.counted === x.n ? t("ledger.row.listed") : t("ledger.listed.some", { amount: amount(x, x.counted) })}</span>{/if}
@@ -104,7 +124,7 @@
 
 {#if tool || known}
   <div class="foot">
-    {#if tool && !gone}<button type="button" class="set-btn small" title={t("ledger.detail.runs", { tool: toolName(tool) })} onclick={() => pickTool(tool)}>{t("ledger.detail.open", { tool: toolName(tool) })}</button>{/if}
+    {#if tool && !gone}<button type="button" class="set-btn small" title={it.free ? t("ledger.detail.listed", { tool: toolName(tool) }) : t("ledger.detail.runs", { tool: toolName(tool) })} onclick={() => pickTool(tool)}>{t("ledger.detail.open", { tool: toolName(tool) })}</button>{/if}
     {#if known}
       <button
         type="button"

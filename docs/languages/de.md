@@ -64,7 +64,7 @@ The form of address is "du", as the game's German uses.
 | list / line | Liste / Posten |
 | met (a line) / stop | erfüllt / Stopp |
 | buy / rent / craft | kaufen / ausleihen / herstellen |
-| loot, looted | erbeutet |
+| loot (what turns up) / to loot, looted | Beute / erbeuten, erbeutet |
 | shop | Laden |
 | price lists / section | Preislisten / Kategorie |
 | recipe / blueprint | Rezept / Bauplan |
@@ -74,10 +74,27 @@ The form of address is "du", as the game's German uses.
 | used / sold / handed in / lost / gone | verbraucht / verkauft / abgegeben / verloren / weg |
 | process (a refinery's) | Verfahren |
 | reputation | Ruf |
+| Spacedock | Raumdock |
+| mount (the place on a ship a part goes on) | Steckplatz |
+| ship part | Teil |
+| as it comes, comes with / inside it | ab Werk / verbaut |
+| gun / gun mount / turret | Kanone / Waffenhalterung / Geschütz, as the game says them |
+| missile rack / bomb rack | Raketenständer / Bombenhalter, as the game says them |
+| pod (on a ship's mount) / module place (on a mining laser) | Kapsel / Modulplatz |
+| liveries | Lackierungen |
+| get ships' mounts (from FleetYards) | Steckplätze der Schiffe abrufen |
+| destroyed / claim again | zerstört / bei der Versicherung wieder einfordern |
+| stays yours, empty | bleibt deins, leer |
+| damage / damage a second / rate of fire | Schaden / Schaden pro Sekunde / Feuerrate |
+| lock (a missile's) / arms | Erfassung / scharf |
+| shield health / a part's own health | Schildleistung, as the game's shop says it / eigene Haltbarkeit |
+| power made / power used / laser power | erzeugte Energie / Energieverbrauch / Laserleistung |
+| spool / cooldown (a quantum drive's) | Anlauf / Abkühlung |
+| distortion / stun | Verzerrung / Betäubung |
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
 
-The five tools' names go into sentences as `{tool}`. Where the English names one tool, the German takes its gender: "den {tool}", "im {tool}" and "aus dem {tool}" for Markt, "im {tool}" for Steinbruch, "die {tool}" for Beschaffung, "ins {tool}" for Hauptbuch. Where it can be any tool, the sentence needs no article: "unter {tool}", "{tool} öffnen". A new name for a tool has to fit those, or they change with it.
+The tools' names go into sentences as `{tool}`. Where the English names one tool, the German takes its gender: "den {tool}", "im {tool}" and "aus dem {tool}" for Markt, "im {tool}" for Steinbruch, "die {tool}" for Beschaffung, "ins {tool}" for Hauptbuch, "das {tool}" for Raumdock ("Das {tool} liest seine Schiffe"). Where it can be any tool, the sentence needs no article: "unter {tool}", "{tool} öffnen". A new name for a tool has to fit those, or they change with it.
 
 Short times are "{h} h {m} min" and "3 Tg.", "5 Mon.", "2 J." for a price's age. The price lists' sections keep their English letters (SHIP, FPS, ARM), since the section's English name stands beside them.
 
@@ -103,6 +120,15 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 16. **"Deine Preise" for your rates** in Steinbruch, beside the shops' prices in Markt.
 17. **Short ones made to fit:** "ITEM" on a tile, "+ Dazu" for + Add, "Nachtrag" for a session entered afterwards, "Ohne Angabe" for Not entered, "In Arbeit" for Refining, "Minimal" and "Maximal" for the lowest and best quality.
 18. **The trust questions in the tools:** UEX's price lists, pictures from FleetYards, Capture Cargo's screenshots, starting new records, and what removing a ship or a bag loses.
+19. **"Steckplatz" for a ship's mount,** for guns and racks as for shields and coolers, where players may say "Hardpoint". "Waffenhalterung" is the game's own word for a gun mount, and "Halterung" alone stays the rack a mining bag sits on.
+20. **"Raumdock" for Spacedock,** "ab Werk" for a ship as it comes and "verbaut" for what's inside it.
+21. **What FleetYards sees and what a destroyed ship loses:** `market.mounts.*`, `spacedock.ship.whole`, `fetching` and `inside_ask`, `spacedock.mounts.get`, `spacedock.model.*`, `quarryform.remove.says.*`. They must say exactly what the English says.
+22. **"Bei der Versicherung wieder einfordern" for claiming a ship again** (`ledger.change.destroyed_title`), after the game's "Fahrzeugversicherung einfordern". Players say "claimen".
+23. **The game's own words for parts and figures, where they sound odd:** "Schildleistung" for shield health, "Raketenständer" beside "Bombenhalter", "Flugadapter" for a flight blade, "Quantenverzögerungsgerät" for an interdiction device, "Bergbaumodul" for a mining laser's module, "Kapsel" for a pod beside "Sack" for a mining bag, and "Streuung" for a gun's spread and for a rock's cluster alike.
+24. **Words the game has none for:** "Nutzgeräte" over the mounts for mining, salvage and tractor beams (the game's menus say "Versorgung" and "Nutzen" for Utility), "Nutzgeschütz", "Werkzeugarm", "Bergungsmodul", "Durchschlag" for penetration, "Im Dauerfeuer" for sustained damage, "Erfasst in" and "Scharf nach" for a missile, "Verträgt Verzerrung".
+25. **The places loot turns up,** which the game's German doesn't name yet: Umkämpfte Zonen, Verteilzentren, Onyx-Anlagen, Orbitale Laserplattformen, Farro-Rechenzentren, Lazarus-Komplexe, QV-Breaker-Stationen, QV-Abbaustationen, QV-Logistikstationen, Belagerung von Orison. Would players keep "Contested Zones"?
+26. **"Energie" for a part's power,** as the cockpit says it, where the game's engineering screen says "Leistung"; and "Tempo" for a missile's and a quantum drive's speed beside "Mündungsgeschwindigkeit" for a shot's.
+27. **Where a mount is** (`spacedock.where.*`): nouns keep their capital (Bug, Kinn, Flügel, Heck, Bauch), the others are small (vorn, hinten, oben, unten, seitlich, mittig).
 
 ## Errors
 

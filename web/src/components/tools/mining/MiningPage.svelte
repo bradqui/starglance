@@ -6,7 +6,7 @@
   // (293.4), the Now card stays and each column scrolls by itself. Rates, screenshots and
   // history are in Settings (MiningSettings).
   import { when } from "../../../lib/tools.svelte";
-  import {
+  import { aboardSaid,
     addUp,
     assignSlots,
     auec,
@@ -36,7 +36,7 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
-  import { duration, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
@@ -315,7 +315,7 @@
     });
   });
   /** With its bags: only a ship whose slots are known came with them. */
-  const withBags = $derived(shipRole === "mining" && !!shipRoom?.slots && !!shipBagType);
+  const withBags = $derived(shipRole === "mining" && !!shipRoom?.slots && !!shipBagType && !shipOwn?.bags);
   const twin = $derived(shipOwn ? undefined : ownedTwin(owned, shipType));
   function openShip() {
     const seen = m.seen_ship && !m.ships.some((s) => s.type === m.seen_ship) ? m.seen_ship : "";
@@ -437,6 +437,10 @@
   /** Where bags out of a ship are, as the page groups them. */
   const LOOSE = ["transit", "station"] as const;
   let removingLoose = $state<(typeof LOOSE)[number] | "">("");
+  /** Takes the last change back, where it can be (decision 380.1): said in the result line. */
+  const undo = $derived(m.undo && writes ? () => void call({ action: "undo", rev: m.undo!.rev }) : undefined);
+  /** What that would take back, by its codes where the agent sends them: the button's title. */
+  const undoes = $derived(m.undo ? undoSaid(m.undo) : undefined);
 
   // Bags not in a ship: in transit, or at a station.
   const loose = $derived(m.bags.filter((b) => b.in == null));
@@ -467,6 +471,7 @@
         <p class="warn">{failed}</p>
       {:else if m.result}
         {#each resultLines as l, i (i)}<p>{l()}</p>{/each}
+        {#if undo}<button type="button" class="set-btn small" disabled={busy} title={undoes} onclick={undo}>{t("tools.said.undo")}</button>{/if}
       {/if}
     {/key}
   </div>
@@ -500,7 +505,7 @@
           </div>
           {#if !docked}<button type="button" class="set-btn pclose" aria-label={t("kit.close")} title={t("kit.close")} onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? resultLines : []} {failed} />
+        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? resultLines : []} onundo={docked && !busy ? undo : undefined} {undoes} {failed} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
@@ -571,7 +576,7 @@
                 {t("quarry.ship.add.which")}
                 <div class="owned" role="radiogroup" aria-label={t("quarry.ship.add.which")}>
                   {#each owned as o (o.id)}
-                    <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{o.place ?? ""}</small></label>
+                    <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{[o.place, aboardSaid(o.aboard, o.aboard_told)].filter(Boolean).join(" · ")}</small></label>
                   {/each}
                   <label class:on={!shipOwn}><input type="radio" name="own-ship" checked={!shipOwn} onchange={() => pickShip("")} /><span>{t("quarry.ship.add.another")}</span></label>
                 </div>
@@ -958,6 +963,11 @@
     margin: 0;
     flex: none;
     accent-color: var(--accent);
+  }
+  .owned small {
+    text-align: right;
+    max-width: 50%;
+    overflow-wrap: anywhere;
   }
   .owned label > span {
     flex: 1;

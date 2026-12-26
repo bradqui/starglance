@@ -78,6 +78,7 @@ def test_the_market_finds_what_goes_on_a_ship(lists):
     assert [(s["name"], s["n"]) for s in kite["sections"]] == [("Systems", 2)]
     looked = lists.catalog.search(None, only=lists.fitting("TEST_Kite"), section="Armor", q="x")
     assert looked["rows"] == [] and looked["within"] == kite["sections"], "still to pick from"
+    assert lists.catalog.search(None, only=lists.fitting("TEST_Kite"), way="rent")["within"] == []
     assert lists.catalog.search(None)["within"] is None
 
 
@@ -85,6 +86,7 @@ def test_a_part_says_which_ships_it_goes_on(lists):
     mini = lists.goes_on(game_id(2), {"TEST_Kite", "TEST_Heron"})
     assert mini == {
         "size": 1,
+        "all": True,
         "have": 2,
         "yours": [{"name": "Test Kite", "places": 2}],
         "others": [],
@@ -120,6 +122,7 @@ def test_the_pages_ask_for_a_ship_and_know_which_are_yours(lists):
                 assert (await get("ships"))["yours"] == [], "no records"
                 tools, _, _ = keeper(ToolStore(None))
                 server.tools = tools
+                tools.know(lists.ships)  # one reading of the files tells both
                 owned(tools, "Kite")
                 owned(tools, "Some Ship")
                 assert (await get("ships"))["yours"] == ["TEST_Kite"]

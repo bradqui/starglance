@@ -8,7 +8,8 @@
   import { phone } from "../../../lib/phone.svelte";
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { lootPlaceSaid } from "../../../lib/loot";
+  import { byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -98,17 +99,10 @@
   const gather = $derived(materials.filter((m) => m.left));
   const yours = $derived([...toGet, ...gather].filter((l) => l.have.length));
   const route = $derived(stops([...toGet, ...gather]));
-  const nowhere = $derived([...toGet.filter((l) => !l.offer && !l.craft), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
+  const nowhere = $derived([...toGet.filter((l) => !l.offer && !l.craft && l.how?.t !== "loot"), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
   /** To mine or pick up: what was picked to be, and what no shop has. By place, where one was said. */
-  const mines = $derived.by(() => {
-    const out = new Map<string, Material[]>();
-    for (const m of gather) {
-      if (m.offer || m.how?.t === "buy") continue;
-      const at = m.how?.place ?? "";
-      out.set(at, [...(out.get(at) ?? []), m]);
-    }
-    return [...out].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
-  });
+  const mines = $derived(byPicked(gather.filter((m) => !m.offer && m.how?.t !== "buy")));
+  const loots = $derived(byPicked(toGet.filter((l) => l.how?.t === "loot")));
   /** Still counted for a craft that's off the list. */
   const over = $derived(materials.filter((m) => !m.amount));
   /** Opens a material at what you got of it. */
@@ -150,6 +144,7 @@
       const waits = waitsFor(l, materials);
       return waits.length ? t("req.status.craft_waiting", { n, materials: waits.join(", ") }) : t("req.status.craft_ready", { n });
     }
+    if (l.how?.t === "loot") return l.how.place ? t("req.status.loot_at", { n, place: lootPlaceSaid(l.how.place) }) : t("req.status.loot", { n });
     if (l.offer) return l.offer.way === "rent" ? t("req.status.rent", { n, shop: l.offer.shop, place: whereabouts(l.offer) }) : t("req.status.buy", { n, shop: l.offer.shop, place: whereabouts(l.offer) });
     if (l.how?.shop) return t("req.status.get_at", { n, shop: l.how.shop, place: l.how.place ?? "" });
     return priced ? t("req.status.unsold", { n }) : t("req.status.get", { n });
@@ -187,7 +182,7 @@
       <span class="sub">{status(l)}</span>
       {#if l.left && (l.offer || l.how)}
         {@const way = l.offer?.way ?? l.how!.t}
-        <span class="tags"><span class="chip waychip {way}">{t(`req.way.${way === "buy" || way === "rent" ? way : "craft"}`)}</span>{#if l.how && !l.craft}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
+        <span class="tags"><span class="chip waychip {way}">{t(`req.way.${way === "buy" || way === "rent" || way === "loot" ? way : "craft"}`)}</span>{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
       {/if}
     </span>
     <span class="cost">
@@ -360,6 +355,21 @@
                   {/each}
                 </section>
               {/each}
+              {#if loots.length}
+                <section class="step loot">
+                  <h3>{t("req.loot.title")}</h3>
+                  {#each loots as [at, ls] (at)}
+                    {#if at || loots.length > 1}<p class="shopname">{at ? lootPlaceSaid(at) : t("req.loot.anywhere")}</p>{/if}
+                    {#each ls as l (l.id)}
+                      <div class="go" class:two={!edits}>
+                        <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
+                        <span class="note num">{t("req.loot.left", { n: String(l.left) })}</span>
+                        {#if edits}<button type="button" class="set-btn small" disabled={shopping.busy} title={t("req.loot.got", { n: l.left, count: String(l.left) })} onclick={() => changeShopping({ action: "got", need: l.id, amount: l.left, place: known?.here ?? "" })}>{t("req.got.it")}</button>{/if}
+                      </div>
+                    {/each}
+                  {/each}
+                </section>
+              {/if}
               {#if mines.length}
                 <section class="step mine">
                   <h3>{t("req.mine.title")}<span class="note">{priced ? t("req.mine.note.priced") : t("req.mine.note.plain")}</span><button type="button" class="set-btn small all" title={t("req.mine.all", { tool: t("tool.mining.name") })} onclick={() => pickTool("mining")}>{t("req.open.mining", { tool: t("tool.mining.name") })}</button></h3>
@@ -472,6 +482,10 @@
   }
   .step.mine {
     border-left-color: var(--good);
+    border-left-style: dashed;
+  }
+  .step.loot {
+    border-left-color: color-mix(in srgb, var(--nav) 45%, var(--bad));
     border-left-style: dashed;
   }
   .step.craft {

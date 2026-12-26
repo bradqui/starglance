@@ -19,6 +19,8 @@ spaceport ``product/tools.md``, "Needs").
 - **A material fills up** (decisions 365.1, 365.2) with any part of what you have, or with what
   you enter: bought, looted or mined, as much as it was. What's entered goes in the ledger,
   unless the player says it's for this list alone (``loose``, on the material's own line).
+- **A line can be looted** (decision 369.3), at a place the Market or the player names, or
+  anywhere. The plan has no shop for it.
 - **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the
   page: here are only which materials no shop has (``unsold``), and one place for several lists.
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart):
@@ -32,7 +34,7 @@ import sqlite3
 import uuid
 from collections import defaultdict
 
-from starglance_shared.prices import CRAFT, SHIPS, Catalog, Thing, games_own, same
+from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_own, same
 
 from .errors import Did, Invalid, Names, did, plain, sentences
 from .toolchanges import Changing, Said, Touched
@@ -295,6 +297,9 @@ class Shopping(Changing):
                     "There's no recipe for that in your game's files.", "shopping.no_recipe"
                 )
             return {"t": CRAFT}
+        if way == LOOT:  # anywhere the player says: they may know more than the files do
+            place = Shopping._text(ask, "place", 80)
+            return {"t": LOOT, **({"place": place} if place else {})}
         if way not in ("buy", "rent"):
             raise Invalid("Bad request.", "request.bad")
         if shop is None:
@@ -313,7 +318,7 @@ class Shopping(Changing):
             raise Invalid("The Market doesn't list that any more.", "shopping.not_listed")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         if how is None and not thing.offers:
-            how = {"t": CRAFT}  # nobody sells it
+            how = {"t": CRAFT if thing.id in catalog.recipes else LOOT}  # nobody sells it
         recipe = self._recipe(how, thing, catalog)
         row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
         if row is not None and row["state"] != "open":
@@ -725,6 +730,15 @@ class Shopping(Changing):
             rent = bool(how) and how["t"] == "rent"
             if recipe:
                 said = did("{what}: craft it.", "shopping.did_craft_it", what=what)
+            elif how and how["t"] == LOOT and "place" in how:
+                said = did(
+                    "{what}: loot it at {place}.",
+                    "shopping.did_loot_it_at",
+                    what=what,
+                    place=how["place"],
+                )
+            elif how and how["t"] == LOOT:
+                said = did("{what}: loot it.", "shopping.did_loot_it", what=what)
             elif how and "at" in how and rent:
                 said = did(
                     "{what}: rent it at {shop}, {place}.",
@@ -953,7 +967,8 @@ class Shopping(Changing):
             state="owned" if need["kind"] == "ship" else "stored",
             whose=whose,
             place=place,
-            name=need["what"] if need["kind"] == "ship" else None,  # it can hold things
+            # A ship can hold things, so it has a name of its own.
+            name=self.sessions.yours.called(need["what"]) if need["kind"] == "ship" else None,
             tool=self.id,
             unit=need["unit"],
             quality=quality,
@@ -1096,8 +1111,14 @@ class Shopping(Changing):
             if h["unit"] == unit
             and (unit == "count" or h["kind"] == need["kind"])
             and (least is None or (h["quality"] or 0) >= least)
-            and same(me, _who(h, self.details(h)))
+            and same(me, self._what(h))
         ]
+
+    def _what(self, h: sqlite3.Row) -> tuple[str, str]:
+        """What an entry is, for ``same``: a ship by the game's id for its model, however it
+        got here, so one marked as yours is the one a list wants (decision 377.1)."""
+        tid, name = _who(h, self.details(h))
+        return self.sessions.yours.game_id(h) or tid, name
 
     def _thing(self, need: sqlite3.Row, catalog: Catalog | None) -> Thing | None:
         return catalog.find(*self._me(need)) if catalog is not None else None
@@ -1252,6 +1273,8 @@ class Shopping(Changing):
                 now = catalog.recipes.get(thing.id)
                 if now is not None and takes(now) != self._own(n).get("recipe"):
                     renew.append(n["id"])
+            elif how is not None and how["t"] == LOOT:
+                continue  # no shop is wanted
             elif (left := self._left(n)) > EPS:
                 wants.append((n["id"], thing, how, int(left)))
         uses = self._uses(lines)

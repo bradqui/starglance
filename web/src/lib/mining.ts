@@ -7,7 +7,7 @@
 import type { Sentence } from "./didsay";
 import { fixed, t, whole } from "./lang/lang.svelte";
 import type { Sale } from "./sales";
-import { toolCall, type Also, type Materials, type ToolResult } from "./tools.svelte";
+import { toolCall, type Also, type Materials, type ToolResult, type UndoState } from "./tools.svelte";
 import { whatAt, type Named } from "./toolwords";
 
 export interface MLine {
@@ -67,7 +67,7 @@ export interface MShip {
   refined?: MLine[];
   /** What else is in it, whichever tool put it there: never its bags. Absent from an agent
    * before it, as `also` is. */
-  things?: { name: string; amount: number }[];
+  things?: { name: string; amount: number; kind?: string }[];
   also?: Also;
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
@@ -82,6 +82,12 @@ export interface OwnedShip {
   type: string;
   place: string | null;
   room?: Room | null;
+  /** What's in it, in a few words, "" for nothing, and how many bags: they come with it. Absent
+   * from an agent before it. */
+  aboard?: string;
+  /** The same in figures, for a page in another language. */
+  aboard_told?: AboardTold;
+  bags?: number;
 }
 
 /** The ship you own that was typed as another one, by its type or your name for it. */
@@ -121,6 +127,20 @@ export function misfit(kind: BagKind | undefined, room: Room | null | undefined,
 export function thingsSaid(things: { name: string; amount: number }[] | undefined): string {
   const n = Math.round((things ?? []).reduce((x, thing) => x + thing.amount, 0));
   return !n ? "" : n === 1 ? things![0].name : t("quarry.things.count", { n });
+}
+
+/** What's in a ship, as the agent counts it beside its own phrase (`aboard_told`, decision
+ * 375.1): how many bags, each other thing with how many, and the SCU of what's loose. */
+export interface AboardTold {
+  bags: number;
+  things: { name: string; amount: number }[];
+  scu: number;
+}
+/** "4 bags, Medpen and 6.00 SCU", "" for nothing, in the language on show: from the figures
+ * the agent sends beside its phrase, and the phrase as it came from an agent that sends none. */
+export function aboardSaid(came: string | undefined, told: AboardTold | undefined): string {
+  if (!told || typeof told.bags !== "number" || !Array.isArray(told.things) || typeof told.scu !== "number") return came ?? "";
+  return andList([told.bags ? t("ledger.holds.bags", { n: told.bags }) : "", thingsSaid(told.things), told.scu ? t("ledger.holds.scu", { amount: fixed(told.scu, 2) }) : ""].filter(Boolean));
 }
 
 /** "a, b and c". */
@@ -195,6 +215,8 @@ export interface MiningState {
   /** Ships you own that aren't here, the one you're in first. Absent from an agent before it. */
   owned?: OwnedShip[];
   bags: MBag[];
+  /** The last change, while it can be undone (decision 380.1): off the list, destroyed or gone. */
+  undo?: UndoState | null;
   session: MTotals | null;
   /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
   sales?: Sale[];

@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sayOf, Told } from "./actions/said";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { changeFailed, changeSaid, partSaid, pickTool, problemSaid, toolCall, toolLine, toolName, toolPick, toolSub, TOOLS, undoSaid, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
+import { changeFailed, changeSaid, leaveAnyway, leaveTools, partSaid, pickTool, problemSaid, toolCall, toolLine, toolName, toolPick, toolSub, TOOLS, undoSaid, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
 
 // Two tools' names, whatever the list has: only their being different matters here.
 const [here, there] = ["mining", "another"] as ToolId[];
 
 describe("picking a tool with something unsaved (318.1)", () => {
   beforeEach(() => {
-    unsaved.what = unsaved.next = null;
+    unsaved.what = unsaved.next = unsaved.leave = null;
     pickTool(here);
   });
   it("goes at once when nothing is", () => {
@@ -23,6 +23,24 @@ describe("picking a tool with something unsaved (318.1)", () => {
     pickTool(there, true);
     expect(toolPick.id).toBe(there);
     expect([unsaved.what, unsaved.next]).toEqual([null, null]);
+  });
+  it("asks before leaving for another view too (382.2)", () => {
+    let left = 0;
+    leaveTools(() => left++);
+    expect(left).toBe(1);
+    unsaved.what = "Update contents";
+    leaveTools(() => left++);
+    expect(left).toBe(1);
+    leaveAnyway();
+    expect(left).toBe(2);
+    expect([unsaved.what, unsaved.next, unsaved.leave]).toEqual([null, null, null]);
+    expect(toolPick.id).toBe(here);
+  });
+  it("goes to the tool asked for once the answer is to leave", () => {
+    unsaved.what = "Update contents";
+    pickTool(there);
+    leaveAnyway();
+    expect(toolPick.id).toBe(there);
   });
   it("doesn't ask about the tool it's on", () => {
     unsaved.what = "Update contents";

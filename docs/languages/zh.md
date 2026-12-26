@@ -1,6 +1,6 @@
 # Chinese: Simplified (`zh-Hans`) and Traditional (`zh-Hant`)
 
-Translated by a machine on 2026-12-24, the Tools pages and what the tools say back on 2026-12-26, and waiting for somebody who speaks Chinese and plays the game to read each through. The files are `web/src/lang/zh-Hans.json`, in mainland usage, and `web/src/lang/zh-Hant.json`, in Taiwan's. Each has every string: one doesn't fill in for the other. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, the Tools pages, what the tools say back and Tools' newer pages (Spacedock, a part's figures, loot, ships' mounts, ships that stay yours) on 2026-12-26, and waiting for somebody who speaks Chinese and plays the game to read each through. The files are `web/src/lang/zh-Hans.json`, in mainland usage, and `web/src/lang/zh-Hant.json`, in Taiwan's. Each has every string: one doesn't fill in for the other. See [README.md](README.md) for how to help.
 
 The Simplified file was written from the English. The Traditional one was made from it with Taiwan's software terms and then corrected by hand, so it is the weaker of the two and wants a reader most.
 
@@ -58,7 +58,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | met / counted for a list | 已备齐 / 已计入 | 已備齊 / 已計入 |
 | stop (of a plan) | 停靠点 | 停靠點 |
 | craft / blueprint / recipe | 制作 / 蓝图 / 配方 | 製作 / 藍圖 / 配方 |
-| loot | 掠夺 | 搜刮 |
+| loot, to loot / still to loot | 掠夺 / 待掠夺 | 搜刮 / 待搜刮 |
 | shop / buy / rent | 商店 / 购买 / 租赁 | 商店 / 購買 / 租用 |
 | quality | 品质 | 品質 |
 | price lists / your rates / unrated | 价格表 / 你的单价 / 未定价 | 價格表 / 你的單價 / 未定價 |
@@ -72,6 +72,29 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | Mined: / Already had: / Corrected: | 已采： / 原本就有： / 已更正： | 已採： / 原本就有： / 已更正： |
 | not mined | 不计为已采 | 不計為已採 |
 | loose ore / Unknown ore | 散装矿石 / 未知矿石 | 散裝礦石 / 未知礦石 |
+| Spacedock | 船坞 | 船塢 |
+| mount (the place on a ship a part goes on) | 挂点 | 掛載點 |
+| a ship's part / as it comes / comes with | 部件 / 出厂状态 / 出厂自带 | 組件 / 原廠狀態 / 原廠配備 |
+| gun / gun mount (a gimbal) / turret | 枪炮 / 武器支架 / 炮塔 | 槍炮 / 武器支架 / 炮塔 |
+| missile rack / bomb rack | 导弹架 / 炸弹架 | 飛彈架 / 炸彈架 |
+| shield (the part) / power plant / cooler | 护盾生成器 / 发电机 / 冷却器 | 護盾生成器 / 發電機 / 冷卻器 |
+| quantum drive / jump drive | 量子驱动 / 跃迁驱动 | 量子驅動 / 躍遷驅動 |
+| tractor beam / utility turret / tool arm | 牵引光束 / 工具炮塔 / 工具臂 | 牽引光束 / 工具炮塔 / 工具臂 |
+| mining laser / laser module / salvage head | 采矿激光 / 激光模组 / 打捞头 | 採礦雷射 / 雷射模組 / 打撈頭 |
+| pod / module (a section of a ship) | 吊舱 / 模块 | 莢艙 / 模組 |
+| flight blade / interdiction device | 飞行模片 / 拦截装置 | 飛行模片 / 攔截裝置 |
+| Utility (a group of mounts) | 实用工具 | 實用工具 |
+| nose / chin / body / tail / belly | 机头 / 机头下方 / 机身 / 机尾 / 机腹 | 船首 / 船首下方 / 船身 / 船尾 / 船腹 |
+| damage a second / a shot / sustained | 每秒伤害 / 单发伤害 / 持续每秒伤害 | 每秒傷害 / 單發傷害 / 持續每秒傷害 |
+| range / rate of fire / shot speed | 射程 / 射速 / 弹速 | 射程 / 射速 / 彈速 |
+| shield health / regen a second | 护盾健康值 / 每秒恢复 | 護盾生命值 / 每秒恢復 |
+| spool / cooldown (a quantum drive's) | 上链时间 / 冷却时间 | 纏繞時間 / 冷卻時間 |
+| EM / IR signature | 电磁信号 / 红外信号 | 電磁訊號 / 紅外線訊號 |
+| distortion / stun (kinds of damage) | 扭曲 / 击晕 | 扭曲 / 擊暈 |
+| resistance / instability / overcharge rate | 阻力 / 不稳定性 / 过载率 | 阻力 / 不穩定性 / 過充率 |
+| contested zones / distribution centers | 争夺区 / 配送中心 | 爭奪區 / 配送中心 |
+| destroyed / claim again | 被摧毁 / 重新索赔 | 被摧毀 / 重新申請理賠 |
+| livery | 涂装 | 塗裝 |
 
 Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stands in quotes where a sentence names it (“矿场”, 「礦場」), so the sentence reads right whatever the name is. Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 
@@ -91,6 +114,12 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 12. **Tools' trust and can't-undo strings:** UEX's price lists (what UEX sees), pictures from FleetYards, starting new records, removing a ship or a bag and what is lost with it, deleting Capture Cargo's screenshots.
 13. **What a tool says it did** (`error.mining.did_*`, `error.cargo.did_*`, `error.refinery.did_*`, `error.sales.did_*`, `error.shopping.did_*`), each a line under the page after a change. Read the ones that follow another in the same line with it: 已移除 Prospector。船上的 4.00 SCU 已损失；你已采的量仍然算数。 The lines for what was left at a station put the place first (已留在 {place}：…), so they read the same for one bag and for a list of them. 原本就有 (Already had) and 它当时没有在装矿 (it wasn't being filled) are the ones most worth a second look.
 14. **未知矿石 / 未知礦石 for "Unknown ore"** in `error.capture.note_unknown_ore*`. The line itself is still named in English in the list (`Unknown ore (read …)`), so the note and the list don't match until that name is translated.
+15. **Spacedock's words made up here:** 船坞 / 船塢 (Spacedock), and 挂点 / 掛載點 for a mount, the place on a ship a part goes on: Simplified has the military word, and Traditional the longer one because 掛點 is slang in Taiwan for dying or breaking down. It stands for a shield's or a cooler's place too, where players may say 组件槽. Also 吊舱 / 莢艙 for a pod, 武器支架 for a gun mount (the game's word for a weapon mount), 工具炮塔 and 工具臂, 模块 in Simplified for a ship's module beside 模组 for a mining laser's, and 实用工具 / 實用工具 for the Utility group: the game's Traditional file says 工具 there, which is the Tools view's name here.
+16. **The game's words that were chosen between:** 扭曲 for distortion, as in the weapons' names (the shop's own figure says 失真 in Simplified); 炸弹架 for a bomb rack, where the game's Simplified file says 炮架; 护盾健康值, the game's own, and 護盾生命值; 电磁信号 and 红外信号, the game's own, and 電磁訊號 and 紅外線訊號, where the game's old Traditional file only has 電磁排放 for emissions; 机头 and 船首 for the nose, each from its own game file; 飛行模片, the Simplified game's word in Traditional characters. The mining figures (阻力, 不稳定性, 最佳充能窗口, 最佳充能率, 聚集度, 粉碎伤害, 过载率 / 過充率) are the mining screen's own.
+17. **Where loot turns up** (`market.loot.kind.*`): the game has no Chinese for any of them. 争夺区, 配送中心 and 轨道激光平台 are what players say; Onyx, Farro, Lazarus, QV and Breaker stay in Latin letters; 采掘站 and 物流站 are made up here; 奥瑞森围攻战 has the game's name for Orison.
+18. **The figures** (`item.stat.*`, `spacedock.fig.*`): a label comes before its number (每秒伤害 350, 锁定时间 2.5 s), and a rate of fire reads 每分钟 600 发. Look at 持续开火 and 恢复时间 (Fires for, Back after), 武装延迟 (Arms after), 失效后延迟 (Delay once down), 全力距离 (Full force to), 模组位 (Module places), 扭曲承受量 (Distortion it takes) and 提取 (Extraction), which were made up here.
+19. **The new trust and can't-undo strings:** what FleetYards sees (`market.mounts.*`, `spacedock.ship.whole`, `fetching`, `inside_ask`, `spacedock.mounts.get`, `spacedock.model.*`: 对方随后会看到你的 IP 地址，以及你在这里选了哪些飞船。), and what is lost with a ship (`quarryform.remove.says.destroyed`, `still`, `still_with`, `gone_lost`). Those last ones are several sentences in a row, with no space between them, as Chinese is written. 索赔 for claiming a ship again is the game's Simplified word; the Traditional file says 申請理賠, Taiwan's word for an insurance claim, because the game's Traditional file has none.
+20. **掠夺 / 搜刮 where English has the noun** ("Loot: many places", "turns up as loot"): the strings say it with the verb (掠夺：很多地方, 很多地方都能掠夺到它). 战利品 may read better for the thing itself.
 
 ## Errors
 

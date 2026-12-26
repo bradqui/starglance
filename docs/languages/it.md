@@ -47,6 +47,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | Tools / a tool | Strumenti / strumento |
 | Quarry / Refinery / Market | Cava / Raffineria / Mercato |
 | Requisitions / Ledger | Requisizioni / Libro mastro |
+| Spacedock | Bacino spaziale |
 | run, session | sessione |
 | records | registri |
 | mining / to mine / mined | estrazione / estrarre / estratto |
@@ -69,7 +70,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | counted for a list | contato per una lista |
 | craft / recipe / blueprint | fabbricare / ricetta / progetto |
 | buy / rent / shop | acquistare / noleggiare / negozio |
-| loot, looted | saccheggiato |
+| loot (the noun, the way to get something) / to loot / looted | bottino / saccheggiare / saccheggiato |
 | price lists | listini prezzi |
 | item / material | oggetto / materiale |
 | used / sold / handed in / lost | usato / venduto / consegnato / perso |
@@ -81,6 +82,20 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | inert material / loose ore | materiale inerte / minerale sfuso |
 | already had (ore that was aboard) | c’era già |
 | entries (of one material on a list) | voci |
+| a ship's part | componente |
+| mount (the place on a ship a part goes on) | alloggiamento |
+| as it comes, comes with | di serie |
+| fits (a ship, a mount) | compatibile |
+| gun / gun mount / turret | cannone / supporto per armamento / torretta |
+| missile rack / bomb rack | rastrelliera per missili / rastrelliera per bombe |
+| pod / flight blade / EMP | capsula / scheda di volo / IEM |
+| mining laser / mining module / salvage head | laser minerario / modulo minerario / testa di recupero |
+| tractor beam / interdiction device | raggio traente / dispositivo di interdizione |
+| shield health / EM and IR signature | integrità dello scudo / impronta EM e IR |
+| rate of fire / range / lock (a missile's) | cadenza di tiro / portata / aggancio |
+| spool / cooldown (a quantum drive's) | a regime / recupero |
+| destroyed (a ship) / claim it again | distrutta / richiederla di nuovo all’assicurazione |
+| liveries | livree |
 
 A tool's name goes into a sentence without an article, as a name: "Apri Mercato", "in Cava", "Aggiungi a Libro mastro". A string that writes a name out itself uses one ("nel Mercato").
 
@@ -123,6 +138,19 @@ What the tools say back was added on 2026-12-26, by a machine too: the line a to
 27. **"{amount} da ciò che avevi già"** for what a list counted from what you already had, and "Dei suoi materiali ({materials}) non tutto è stato contato qui."
 28. **A sentence that follows another** in the same line: "Il suo contenuto, {scu} SCU, è andato perso; ciò che hai estratto conta ancora." after "Rimosso: Sacca 1.", "La sua {count} sacca è andata persa." after the ship's own sentence.
 29. **What a device did,** in the PC's notice: "ha modificato il tuo Libro mastro", "ha modificato i tuoi registri di Cava", "ha modificato le tue liste di Requisizioni".
+
+Spacedock (Bacino spaziale), a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
+
+30. **"Bacino spaziale" for Spacedock.** "Cantiere" was the other choice. It goes into sentences without an article, like the other tools.
+31. **"alloggiamento" for a mount,** the place on a ship where a gun, a rack, a shield or a cooler goes. "Slot" is a mining bag's and an op's, and "attacco" also reads as an attack. The game says "Supporto per armamento" for a gun mount, and that is kept for the gimbal itself.
+32. **"Bottino" on the two small chips** (`market.way.loot`, `req.way.loot`), where "Saccheggiare" is too long beside "Acquistare", "Noleggiare" and "Fabbricare". Sentences use the verb: "da saccheggiare", "Saccheggialo ovunque". The game's own "Loot" is "Perquisisci".
+33. **The places loot turns up** (`market.loot.kind.*`). The game's Italian has no names for them yet, so these are this file's: "Zone contese", "Centri di distribuzione", "Strutture Onyx", "Piattaforme laser orbitali", "Centri dati Farro", "Complessi Lazarus", "Stazioni QV Breaker", "Stazioni di estrazione QV", "Stazioni logistiche QV", "Assedio di Orison".
+34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Il sito vede così il tuo indirizzo IP e quali navi scegli qui." These ask for trust and must say exactly what the English says.
+35. **A destroyed ship:** "Distrutta", "La richiederai di nuovo all’assicurazione", "resta tua, vuota". The game's "Claim" is "Richiesta".
+36. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Fuoco continuo" for Sustained, "Danni per colpo", "Riprende dopo", "Guida" for what a missile follows, "Sezione radar" for cross section, "A regime in" for a quantum drive's spool and "Recupero" for its cooldown, "Energia prodotta" and "Energia consumata" for power, "Salute propria" for a part's own health.
+37. **What a mining laser changes about a rock** (`item.stat.rock.*`) follows the game's mining screen: "Finestra di carica", "Indice di carica", "Aggregamento", "Danno da frantumazione", "Indice di sovraccarico".
+38. **Where a mount is** (`spacedock.where.*`): "muso", "mento", "punta alare", "fusoliera", "ventre", and "prua" and "poppa" for front and rear.
+39. **"elenco" for Quarry's list of ships** ("Fuori elenco", "resta nell’elenco"), since "lista" is a list in Requisizioni.
 
 ## Errors
 

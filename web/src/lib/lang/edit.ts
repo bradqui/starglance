@@ -24,7 +24,7 @@ export const AREAS = {
   files: ["share"],
   reports: ["report"],
   fleet: ["fleet", "fleetplaces", "roster", "member", "cards", "card", "overview", "hangar", "wingmates", "wings", "wingcolor", "standing", "account", "dock"],
-  tools: ["tool", "tools", "quarry", "quarryform", "sell", "refinery", "market", "req", "ledger", "item"],
+  tools: ["tool", "tools", "quarry", "quarryform", "sell", "refinery", "market", "req", "ledger", "item", "spacedock"],
   joining: ["link", "join", "linkpc", "setup", "signin", "welcome", "discord", "hubpage"],
   admin: ["admin", "manage", "perm", "scope"],
   ops: ["op", "ops", "opstate", "planner", "opreport", "prep", "command", "brief", "oppage", "live"],

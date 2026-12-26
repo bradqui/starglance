@@ -128,18 +128,8 @@ class Refinery(Selling):
                 self.changed()
 
     def _aboard(self, ships: list[sqlite3.Row]) -> str | None:
-        """The one of your ships you're in, by the game's name for it (``"MISC Prospector"``;
-        one added as just ``"Prospector"`` matches too)."""
-        low, owner = (self._at[0] or "").lower(), (self.sessions.owner or "").lower()
-        mine = [r for r in ships if not owner or (r["whose"] or "").lower() == owner]
-        for same in (
-            lambda what: what == low,
-            lambda what: low.endswith(" " + what),
-        ):
-            for r in mine:
-                if low and same(r["what"].lower()):
-                    return r["id"]
-        return None
+        """The one of your ships you're in, by the game's name for it (``YourShips.named``)."""
+        return self.sessions.yours.named(self._at[0], ships)
 
     # ------------------------------------------------------------ helpers
 

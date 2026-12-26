@@ -43,6 +43,7 @@ class Game(GameDbFile):
                 "Type": "enum",
                 "SubType": "enum",
                 "Size": "int32",
+                "Tags": "text",
                 "RequiredTags": "text",
                 "Localization": ("class", "SCItemLocalization"),
             },
@@ -88,8 +89,9 @@ class Game(GameDbFile):
             f"EntityClassDefinition.{cls}", "EntityClassDefinition", {"Components": parts}
         )
 
-    def part(self, cls: str, name: str, kind: str, size: int, needs="", rid=None) -> str:
+    def part(self, cls: str, name: str, kind: str, size: int, needs="", rid=None, **kw) -> str:
         what = {"Type": kind, "Size": size, "RequiredTags": needs}
+        what |= {"SubType": kw.get("sub", "UNDEFINED"), "Tags": kw.get("tags", "")}
         what["Localization"] = {"Name": self.key(name) if name else "@not_there"}
         parts = [("SAttachableComponentParams", {"AttachDef": what})]
         name = f"EntityClassDefinition.{cls}"

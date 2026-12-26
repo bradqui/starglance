@@ -128,9 +128,11 @@ def test_the_app_says_only_keys_from_the_list_and_every_one_of_them():
     said = set(re.findall(rf"\bsay(?:_in|_first)?\(\s*(?:\w+,\s*)?{key}", others))
     said |= set(re.findall(rf"\bitem\(\s*{key}", others))  # the tray's
     said |= {f"tray.show.{where}" for where in app.SHOW_IN}  # built from where it shows
+    said |= {f"appwin.title.{name}" for name in app.view_panes()}  # and from the view
     assert said - set(words.FALLBACK) == set()
     assert set(words.FALLBACK) - said == set()
     assert 'f"tray.show.{where}"' in code["app.py"]
+    assert 'f"appwin.title.{self.name}"' in code["app.py"]
 
 
 def test_a_language_is_based_on_the_same_one_as_on_the_page():

@@ -11,7 +11,9 @@
     finderItem,
     finderShips,
     forgetRecent,
+    goOn,
     PAGE,
+    pickable,
     picked,
     price,
     query,
@@ -20,6 +22,7 @@
     viewed,
     whereabouts,
     type FinderItem,
+    type FinderRow,
     type FinderResults,
     type FitShips,
     type Get,
@@ -28,7 +31,8 @@
   } from "../../../lib/finder.svelte";
   import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { mountsWhy as whyNoMounts, FLEETYARDS_URL, lists, openLists, switchMounts, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -60,6 +64,8 @@
   let failed = $state.raw<Words | null>(null);
   /** How many things are crafted: more to find once the PC has read them. */
   const recipes = $derived(s?.recipes ?? 0);
+  /** And how many are loot, the same way. */
+  const loot = $derived(s?.loot ?? 0);
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
@@ -92,6 +98,23 @@
   const yours = $derived(fleet.ships.filter((x) => fleet.yours.includes(x.cls)));
   const fitsOn = $derived(fleet.ships.find((x) => x.cls === query.fits)?.name ?? "");
 
+  const mounts = $derived(s?.mounts ?? null);
+  const mounted = $derived(!!mounts?.known.includes(query.fits));
+  /** Why the picked ship's mounts aren't here, in the agent's own words: it starts a sentence of the page's. */
+  const mountsWhy = $derived(whyNoMounts(mounts, query.fits));
+  let mountsFailed = $state.raw<Words | null>(null);
+  async function setMounts(on: boolean) {
+    switching = true;
+    mountsFailed = null;
+    try {
+      await switchMounts(on, query.fits);
+    } catch (e) {
+      mountsFailed = sayOf(e);
+    } finally {
+      switching = false;
+    }
+  }
+
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
@@ -121,6 +144,8 @@
   /** What you viewed is only asked for again when that's what is shown. */
   const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : query.shop === "lists" ? listed : [] }));
   let lastAsked = "";
+  /** The filters the last answer was for. */
+  let answered = "";
 
   $effect(() => {
     if (!s?.ready) {
@@ -129,10 +154,13 @@
     }
     void s.uex.fetched;
     void recipes;
+    void loot;
     void known;
+    void mounted;
     void where;
     const next = asked;
     const changed = next !== lastAsked;
+    const filters = [query.shop, query.way, query.fits].join("|");
     const typing = changed && lastAsked !== "" && JSON.parse(lastAsked).q !== query.q;
     const stop = new AbortController();
     const timer = setTimeout(
@@ -143,6 +171,11 @@
             results = r;
             searchFailed = null;
             if (changed) list?.scrollTo({ top: 0 });
+            if (filters === answered) return;
+            answered = filters;
+            // A section picked before the filter, with nothing left in it, would only be empty.
+            const next = goOn(r.within, query.section, query.category);
+            if (next !== null) section(next);
           },
           (e: Error) => {
             if (e.name !== "AbortError") searchFailed = sayOf(e);
@@ -176,15 +209,10 @@
   const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop || query.fits));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
-  /** The ones to pick from: with a ship picked, only those with something that goes on it. */
-  const sections = $derived((query.fits && results?.within) || (s?.sections ?? []));
-  // A section picked before the ship, with nothing for it, would only ever be empty.
-  $effect(() => {
-    if (!query.fits || !results?.within || !query.section) return;
-    const sec = results.within.find((x) => x.name === query.section);
-    if (!sec) section("");
-    else if (query.category && !sec.categories.some((c) => c.name === query.category)) section(sec.name);
-  });
+  /** The ones to pick from: only those the filters leave something in. */
+  /** A section's categories are only worth showing when there's a choice, or one is picked. */
+  const parted = (sec: { name: string; categories: unknown[] }) => sec.categories.length > 1 || (query.section === sec.name && !!query.category);
+  const sections = $derived(pickable(results?.within ?? s?.sections ?? [], query.section, query.category));
   let root = $state<HTMLElement>();
   function section(name: string, category = "") {
     query.section = name;
@@ -207,7 +235,9 @@
     void where;
     void s?.uex.fetched;
     void recipes;
+    void loot;
     void known;
+    void mounts?.known.length;
     if (!id) {
       item = null;
       itemFailed = null;
@@ -265,7 +295,13 @@
     { id: "buy", label: t("market.way.buy") },
     { id: "rent", label: t("market.way.rent") },
     ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: t("market.way.craft") }] : []),
+    ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: t("market.way.loot") }] : []),
   ]);
+  /** How + Add puts it on a list: the way that's looked for, else a shop, else what's left. */
+  function addBy(r: FinderRow): "craft" | "loot" | undefined {
+    if (query.way === "craft" || query.way === "loot") return query.way;
+    return r.near ? undefined : r.ways.includes("craft") ? "craft" : "loot";
+  }
   /** The place's name once an answer said it, so the button says where "here" is. */
   const here = $derived(results?.here ?? null);
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
@@ -299,6 +335,8 @@
               ? t("market.none.lists")
             : query.way === "craft"
               ? t("market.none.craft")
+              : query.way === "loot"
+              ? t("market.none.loot")
               : t("market.none.sold"),
   );
   /** Why the last download failed, in the agent's sentence: by its code where the page has the
@@ -348,6 +386,15 @@
     yes={t("market.uex.off")}
     onyes={() => set(false)}
   />
+  {#if mounts?.on}
+    <Ask
+      class="set-btn small"
+      label={t("market.mounts.off_label")}
+      question={t("market.mounts.off_ask")}
+      yes={t("market.mounts.off")}
+      onyes={() => setMounts(false)}
+    />
+  {/if}
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
@@ -418,10 +465,10 @@
                 type="button"
                 class="sec"
                 class:on={query.section === sec.name && !query.category}
-                aria-expanded={sec.categories.length > 1 ? query.section === sec.name : undefined}
+                aria-expanded={parted(sec) ? query.section === sec.name : undefined}
                 onclick={() => section(sec.name)}><span>{sec.name}</span><span class="n num">{sec.n}</span></button
               >
-              {#if query.section === sec.name && sec.categories.length > 1}
+              {#if query.section === sec.name && parted(sec)}
                 {#each sec.categories as c (c.name)}
                   <button type="button" class="sec sub" class:on={query.category === c.name} onclick={() => section(sec.name, c.name)}
                     ><span>{c.name}</span><span class="n num">{c.n}</span></button
@@ -443,7 +490,7 @@
                   <option value="">{t("market.sections.all")}</option>
                   {#each sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
-                    {#if sec.categories.length > 1}
+                    {#if parted(sec)}
                       {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
                     {/if}
                   {/each}
@@ -472,7 +519,23 @@
               <p class="note">{t("market.note.unlocated")}</p>
             {/if}
             {#if fitsOn}
-              <p class="note">{t("market.note.fits")}</p>
+              {#if mounted}
+                <p class="note">
+                  <T id="market.mounts.note.known">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>
+                </p>
+              {:else if mounts?.fetching === query.fits}
+                <p class="note" aria-live="polite">{t("market.mounts.note.fetching")}</p>
+              {:else}
+                <p class="note">
+                  {t("market.mounts.note.inside")}
+                  {#if mounts?.on}{#if mountsWhy}{t("market.mounts.failed", { error: mountsWhy() })}{/if}{:else if mounts}<T id="market.mounts.ask.text">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>{/if}
+                </p>
+                {#if mounts && !mounts.on}
+                  {#if view.remote}<p class="note">{t("market.uex.at_pc")}</p>
+                  {:else}<div><button type="button" class="set-btn small" disabled={switching} onclick={() => setMounts(true)}>{t("market.mounts.on")}</button></div>{/if}
+                {/if}
+              {/if}
+              {#if mountsFailed}<p class="set-alert warn">{mountsFailed()}</p>{/if}
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed()}</p>{/if}
           </div>
@@ -506,7 +569,7 @@
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
-                      <span class="sub">{r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : t("market.row.unsold")}</span>
+                      <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
                       <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: String(x.amount) })).join(", ")}>{t("market.row.listed", { n: String(on.reduce((n, x) => n + x.amount, 0)) })}</span>{/if}</span>
                     </span>
                     {#if r.near}
@@ -517,7 +580,7 @@
                       </span>
                     {/if}
                   </button>
-                  {#if adds}{@const craft = !r.near || query.way === "craft"}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={craft ? t("market.add.craft_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(craft ? { way: "craft" as const } : {}) })}>{t("market.add.button")}</button>{/if}
+                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}
@@ -539,7 +602,7 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label={t("market.item.aria")}>
-          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} crafting={query.way === "craft"} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} way={query.way} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>

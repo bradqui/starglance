@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Taking bags and ships off your list (decision 308.1): bags that went missing, a ship that
-  // was destroyed and will be claimed again, or one that's gone or was swapped for another.
-  // It says exactly what goes before anything does, so its last button is the question.
+  // Bags that went missing, a ship that goes off Quarry's list, and one that was destroyed (decisions
+  // 308.1 and 380.1). It says exactly what goes before anything does, so its last button is the
+  // question; what it does to a ship can be undone from the result line.
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { bagName } from "../../../lib/toolwords";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -33,8 +33,8 @@
   const cargo = $derived(!!ship && (bags.length > 0 || ship.fill > 0.0005 || !!ship.things?.length));
   const WHATS = $derived<{ id: What; label: string }[]>([
     ...(bags.length ? [{ id: "bags" as What, label: t("quarryform.remove.what.bags") }] : []),
-    ...(ship && cargo ? [{ id: "all" as What, label: t("quarryform.remove.what.all") }] : []),
-    ...(ship ? [{ id: "ship" as What, label: t("quarryform.remove.what.ship") }] : []),
+    ...(ship ? [{ id: "ship" as What, label: t("quarryform.remove.what.off") }] : []),
+    ...(ship && cargo ? [{ id: "all" as What, label: t("quarryform.remove.what.destroyed") }] : []),
   ]);
   let picked = $state<What | null>(null);
   const what = $derived(WHATS.some((w) => w.id === picked) ? picked! : (WHATS[0]?.id ?? "bags"));
@@ -44,28 +44,40 @@
   const going = $derived(bags.filter((b) => chosen.includes(b.id)));
   const toggle = (id: string) => (chosen = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
 
-  // The ship: whether you still have it, asked when something else uses it (decision 357.1), and what became
-  // of what's aboard. Off Quarry only, what isn't Quarry's stays in it.
-  const used = $derived(!!ship?.also && ship.also.tools.length + ship.also.claims.length > 0);
-  const also = $derived(alsoSaid(ship?.also));
+  // Off the list: whether you still have it, asked of any ship of yours, as it stays yours with all
+  // that's in it (decision 380.1). One you no longer have is gone in every tool, so what became of
+  // what's aboard is asked.
+  const mine = $derived(!!ship && !ship.whose);
+  /** What else uses it. The Ledger has every ship, so it goes without saying. */
+  const uses = $derived(ship?.also && { ...ship.also, tools: ship.also.tools.filter((x) => x !== "cargo") });
+  const used = $derived(!!uses && uses.tools.length + uses.claims.length > 0);
+  const also = $derived(alsoSaid(uses));
+  const asks = $derived(mine || used);
   let kept = $state("yes");
-  const still = $derived(what === "ship" && used && kept === "yes");
+  const still = $derived(what === "ship" && asks && kept === "yes");
   let fate = $state("lost");
   let place = $state("");
   const others = $derived(m.ships.filter((s) => s.id !== ship?.id));
   const own = $derived(ship ? ship.lines.reduce((x, l) => x + l.amount, 0) : 0);
   const refined = $derived(ship?.refined?.reduce((x, l) => x + l.amount, 0) ?? 0);
+  /** Whether there are any: a count, never the words for them. */
+  const any = (things: { amount: number }[] | undefined) => Math.round((things ?? []).reduce((x, thing) => x + thing.amount, 0)) > 0;
   /** There are things aboard that go with it. */
-  const some = $derived(!still && Math.round((ship?.things ?? []).reduce((x, thing) => x + thing.amount, 0)) > 0);
-  const things = $derived(some ? thingsSaid(ship?.things) : "");
-  /** The SCU this is about. */
-  const load = $derived(!ship ? 0 : still ? own + sumFill(bags) : ship.fill);
+  const some = $derived(any(ship?.things));
+  const things = $derived(thingsSaid(ship?.things));
+  /** Your ships in it are never lost with it: you claim those too (380.2). */
+  const inside = $derived((ship?.things ?? []).filter((x) => x.kind === "ship").map((x) => x.name));
+  /** What's in it that isn't a ship of yours. */
+  const rest = $derived(ship?.things?.filter((x) => x.kind !== "ship"));
+  const load = $derived(ship?.fill ?? 0);
   const full = $derived(!!ship && (bags.length > 0 || some || load > 0.0005));
-  const aboard = $derived(
-    andList([bags.length ? t("quarryform.remove.part.bags", { n: bags.length }) : "", things, load > 0.0005 ? t("quarryform.amount.scu", { amount: scu(load) }) : ""].filter(Boolean)),
-  );
+  const all = (things: string) => andList([bags.length ? t("quarryform.remove.part.bags", { n: bags.length }) : "", things, load > 0.0005 ? t("quarryform.amount.scu", { amount: scu(load) }) : ""].filter(Boolean));
+  const aboard = $derived(all(things));
+  const loses = $derived(all(thingsSaid(rest)));
+  /** Something is lost with it; with ore among it, what was mined still counts. */
+  const lost = $derived(load > 0.0005 ? "counts" : bags.length > 0 || any(rest) ? "yes" : "no");
   /** What a station takes: all but loose ore. */
-  const taken = $derived([...(bags.length ? (["bags"] as const) : []), ...(!still && refined > 0.0005 ? (["refined"] as const) : [])]);
+  const taken = $derived([...(bags.length ? (["bags"] as const) : []), ...(refined > 0.0005 ? (["refined"] as const) : [])]);
   /** The same in words; `lead`: at the start of a sentence. */
   const leaves = (lead: boolean) => andList([...taken.map((id, i) => (lead && i === 0 ? t(`quarryform.remove.leaves.${id}_first`) : t(`quarryform.remove.leaves.${id}`))), things].filter(Boolean));
 
@@ -75,13 +87,21 @@
       const n = sumFill(going);
       return n > 0.0005 ? t("quarryform.remove.says.bags_lost", { n: going.length, amount: scu(n) }) : t("quarryform.remove.says.bags_empty", { n: going.length });
     }
-    const counts = load > 0.0005 ? "yes" : "no";
-    if (what === "all") return t("quarryform.remove.says.all", { aboard, ship: ship?.name ?? "", counts });
-    // The ship itself: nothing else uses it; it stays yours; it's gone, and a list may still count it.
-    const how = !used ? "none" : still ? "still" : ship?.also?.claims.length ? "listed" : "gone";
+    // The ships that stay yours, empty: this one when it's destroyed, and yours inside it.
+    const stay = [...(what === "all" && mine ? [ship!.name] : []), ...inside];
+    const names = andList(stay);
+    // (Sentences one after another: one that isn't said leaves a space at the start.)
+    if (what === "all") return t("quarryform.remove.says.destroyed", { lost, things: loses, listed: mine ? "no" : "yes", ship: ship?.name ?? "", n: stay.length, names }).trim();
     const add = t("quarry.have.add_ship");
+    if (still) {
+      const whose = mine ? "mine" : "other";
+      const tool = t("tool.mining.name");
+      return full ? t("quarryform.remove.says.still_with", { whose, tool, add, aboard }) : t("quarryform.remove.says.still", { whose, tool, add });
+    }
+    // Nothing else uses it and it isn't yours; it's gone; it's gone, and a list still counts it.
+    const how = !asks ? "none" : ship?.also?.claims.length ? "listed" : "gone";
     if (!full) return t("quarryform.remove.says.nothing", { also: how, add });
-    if (fate === "lost") return t("quarryform.remove.says.lost", { also: how, add, aboard, counts });
+    if (fate === "lost") return t("quarryform.remove.says.gone_lost", { how, lost, things: loses, n: stay.length, names }).trim();
     if (fate === "station") return t("quarryform.remove.says.station", { also: how, add, leaves: leaves(false), own: own > 0.0005 ? "yes" : "no", amount: scu(own) });
     return t("quarryform.remove.says.moved", { also: how, add, to: others.find((s) => s.id === fate)?.name ?? "", aboard });
   });
@@ -93,12 +113,12 @@
           ? t("quarryform.remove.yes.bags", { n: going.length })
           : t("quarryform.remove.yes.plain")
       : what === "all"
-        ? t("quarryform.remove.yes.empty")
+        ? t("quarryform.remove.yes.destroyed")
         : still
           ? t("quarryform.remove.yes.off", { tool: t("tool.mining.name") })
           : t("quarryform.remove.yes.named", { name: ship?.name ?? "" }),
   );
-  const ready = $derived(!dirty && (what === "bags" ? going.length > 0 : what === "ship" && full && fate === "station" ? !!place.trim() : true));
+  const ready = $derived(!dirty && (what === "bags" ? going.length > 0 : what === "ship" && !still && full && fate === "station" ? !!place.trim() : true));
 
   let busy = $state(false);
   async function go() {
@@ -109,7 +129,7 @@
       else if (what === "all") await miningCall({ action: "ship_lost", id: ship!.id });
       else {
         const to = fate !== "lost" && fate !== "station" ? fate : null;
-        await miningCall({ action: "ship_remove", id: ship!.id, ...(used ? { still } : {}), ...(full ? { aboard: to ? "ship" : fate, to, place: fate === "station" ? place : null } : {}) });
+        await miningCall({ action: "ship_remove", id: ship!.id, ...(asks ? { still } : {}), ...(full && !still ? { aboard: to ? "ship" : fate, to, place: fate === "station" ? place : null } : {}) });
       }
       onresult(null);
       onclose();
@@ -123,7 +143,7 @@
 
 <div class="remove" transition:fold role="group" aria-label={ship ? t("quarryform.remove.label.ship", { name: ship.name }) : t("quarryform.remove.label.bags")}>
   {#if WHATS.length > 1}
-    <div class="set-field gone">{t("quarryform.remove.what.ask")}<Seg options={WHATS} bind:value={() => what, (v) => (picked = v)} label={t("quarryform.remove.what.ask")} /></div>
+    <div class="set-field gone">{t("quarryform.remove.what.happened")}<Seg options={WHATS} bind:value={() => what, (v) => (picked = v)} label={t("quarryform.remove.what.happened")} /></div>
   {/if}
   {#if what === "bags"}
     <span class="picks">
@@ -134,14 +154,14 @@
         <button type="button" class="set-btn small" onclick={() => (chosen = going.length === bags.length ? [] : bags.map((b) => b.id))}>{going.length === bags.length ? t("quarryform.remove.pick.none") : t("quarryform.remove.pick.all")}</button>
       {/if}
     </span>
-  {:else if what === "ship" && used}
-    <div class="set-field gone">{t("quarryform.remove.still.ask_also", { also })}<Seg options={[{ id: "yes", label: t("quarryform.remove.still.yes", { tool: t("tool.mining.name") }) }, { id: "no", label: t("quarryform.remove.still.no") }]} bind:value={kept} label={t("quarryform.remove.still.ask")} /></div>
+  {:else if what === "ship" && asks}
+    <div class="set-field gone">{used ? t("quarryform.remove.still.ask_also", { also }) : t("quarryform.remove.still.ask")}<Seg options={[{ id: "yes", label: t("quarryform.remove.still.have") }, { id: "no", label: t("quarryform.remove.still.no") }]} bind:value={kept} label={t("quarryform.remove.still.ask")} /></div>
   {/if}
-  {#if what === "ship" && full}
+  {#if what === "ship" && full && !still}
     <label class="set-field">
       {t("quarryform.remove.aboard", { aboard })}
       <select class="set-select" bind:value={fate}>
-        <option value="lost">{still ? t("quarryform.remove.fate.lost") : t("quarryform.remove.fate.lost_with")}</option>
+        <option value="lost">{t("quarryform.remove.fate.lost_with")}</option>
         {#each others as s (s.id)}<option value={s.id}>{t("quarryform.remove.fate.moved", { to: s.name })}</option>{/each}
         {#if taken.length || some}<option value="station">{t("quarryform.remove.fate.station", { leaves: leaves(true) })}</option>{/if}
       </select>
@@ -170,6 +190,13 @@
   .gone {
     justify-items: start;
     align-items: flex-start;
+  }
+  /* The narrowest phones: the choices' words, not the room around them. */
+  @media (max-width: 350px) {
+    .gone :global(.set-seg button) {
+      padding-inline: 5px;
+      font-size: 0.76rem;
+    }
   }
   .picks {
     display: flex;

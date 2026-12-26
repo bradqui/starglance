@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, oreColour, sameBag, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, oreColour, sameBag, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -179,5 +179,22 @@ describe("what the agent says beside a name (decision 375.1)", () => {
     expect(sameBag(yours, { name: "MOLE bag", cls: "cargo_shipmining_pod_prospector" })).toBe(false);
     expect(sameBag({ name: "MOLE bag" }, { name: "MOLE bag" })).toBe(true);
     expect(sameBag({ name: "MOLE bag", cls: null }, { name: "Prospector bag" })).toBe(false);
+  });
+});
+
+describe("what's aboard a ship, from the agent's figures (decision 375.1)", () => {
+  afterEach(showDefault);
+  const told = { bags: 4, things: [{ name: "Medpen", amount: 1 }], scu: 6 };
+  it("reads in English exactly as the agent's own phrase", () => {
+    expect(aboardSaid("4 bags, Medpen and 6.00 SCU", told)).toBe("4 bags, Medpen and 6.00 SCU");
+    expect(aboardSaid("1 bag and 3 items", { bags: 1, things: [{ name: "Medpen", amount: 2 }, { name: "Cola", amount: 1 }], scu: 0 })).toBe("1 bag and 3 items");
+    expect(aboardSaid("12.50 SCU", { bags: 0, things: [], scu: 12.5 })).toBe("12.50 SCU");
+    expect(aboardSaid("", { bags: 0, things: [], scu: 0 })).toBe("");
+  });
+  it("is said in the page's language, and what an older agent sent stays as it came", () => {
+    showWords("fr", [{ "ledger.holds.bags": "{n, plural, one {# sac} other {# sacs}}", "ledger.holds.scu": "{amount}\u00a0SCU", "quarry.list.and": "{rest} et {last}" }]);
+    expect(aboardSaid("4 bags, Medpen and 6.00 SCU", told)).toBe("4 sacs, Medpen et 6,00\u00a0SCU");
+    expect(aboardSaid("4 bags, Medpen and 6.00 SCU", undefined)).toBe("4 bags, Medpen and 6.00 SCU");
+    expect(aboardSaid(undefined, undefined)).toBe("");
   });
 });

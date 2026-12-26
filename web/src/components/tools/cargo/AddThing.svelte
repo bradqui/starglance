@@ -1,6 +1,7 @@
 <script lang="ts">
   // Something you have, entered by hand (decision 356.4). The name is yours to type: the price
   // lists on the PC only offer the ones they know, which then have their section and picture.
+  // Ships are picked from what the game's files know, once those are read (377.2).
   import { untrack } from "svelte";
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
@@ -11,18 +12,26 @@
   import Seg from "../../settings/Seg.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "../shopping/Amount.svelte";
+  import PickShips from "./PickShips.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
 
-  let { ships, places, here, into, back, onadded, onclose }: { ships: Thing[]; places: Spot[]; here: string; into: To | null; back: boolean; onadded: (id: string | null) => void; onclose: () => void } = $props();
+  let { ships, models, first, places, here, into, back, onadded, onclose }: { ships: Thing[]; models: number; first: "item" | "ship"; places: Spot[]; here: string; into: To | null; back: boolean; onadded: (id: string | null) => void; onclose: () => void } = $props();
 
   let name = $state("");
   let item = $state<FinderRow | null>(null);
-  let kind = $state<"item" | "ship">("item");
+  let kind = $state<"item" | "ship">(untrack(() => first));
+  let typing = $state(false); // a ship the files don't have
+  const picking = $derived(kind === "ship" && models > 0 && !typing && !name);
   let n = $state(1);
   let to = $state<To>(untrack(() => into ?? { into: null, place: here }));
   let offered = $state.raw<FinderRow[]>([]);
   const isShip = $derived(item ? item.section === SHIPS : kind === "ship");
   const most = $derived(isShip ? 20 : 9999);
+
+  // The ships to pick from are read from the game's files once per version, when they're needed.
+  $effect(() => {
+    if (kind === "ship") void fetch("/api/shipfacts", { cache: "no-store" }).catch(() => {});
+  });
 
   // Whether there are price lists to offer names from. For the Ledger none is ever downloaded.
   if (!lists.state) openLists("cargo").catch(() => {});
@@ -62,6 +71,10 @@
 
 <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button></div>
 <h2>{t("ledger.add.title")}</h2>
+{#if !item}<div class="kind"><Seg options={[{ id: "item", label: t("ledger.kind.item") }, { id: "ship", label: t("ledger.kind.ship") }]} bind:value={kind} label={t("ledger.add.kind")} /></div>{/if}
+{#if picking}
+  <PickShips {models} {onadded} ontype={() => (typing = true)} />
+{:else}
 <form
   onsubmit={(e) => {
     e.preventDefault();
@@ -81,12 +94,12 @@
     </div>
   {/if}
   <div class="fields">
-    {#if !item}<div class="set-field kind"><span>{t("ledger.add.kind")}</span><Seg options={[{ id: "item", label: t("ledger.kind.item") }, { id: "ship", label: t("ledger.kind.ship") }]} bind:value={kind} label={t("ledger.add.kind")} /></div>{/if}
     <span class="set-field"><span>{t("ledger.count.label")}</span><Amount label={t("ledger.count.label")} max={most} bind:value={n} /></span>
     <WhereTo bind:to {ships} {places} label={t("ledger.add.where")} optional />
   </div>
   <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>{t("ledger.add.button")}</button>
 </form>
+{/if}
 
 <style>
   .top {
@@ -111,8 +124,7 @@
     gap: 10px;
   }
   .kind {
-    justify-items: start;
-    align-items: flex-start;
+    margin-bottom: 12px;
   }
   .offered {
     display: flex;

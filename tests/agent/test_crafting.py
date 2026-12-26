@@ -494,3 +494,25 @@ def test_what_no_shop_sells_is_to_mine_too(shop):
     assert set(shop.do("unsold")["needs"]) == {*glow, metal}, "no shop says its quality"
     shop.do("list_done", list=a, done=True)
     assert set(shop.do("unsold")["needs"]) == {glow[1], metal}
+
+
+# ---------------------------------------------------------------- looting (decision 369.3)
+
+
+def test_a_line_can_be_looted_instead(shop):
+    lost = "00000000-0000-0000-0000-0000000abcdf"
+    found = {"kind": ["Gun", "Small"], "maker": "", "rarity": "Rare", "at": []}
+    shop.desk.lists.catalog.loot({lost: {"name": "Lost Carbine", **found}})
+    lid = shop.do("add", list=None, item=lost, amount=1)["list"]
+    line = shop.line("Lost Carbine")
+    assert line["how"] == {"t": "loot"}, "nobody sells it, and it has no recipe"
+    out = shop.do("way", need=line["id"], way="loot", place="  Example   Wreck ")
+    assert "loot it at Example Wreck" in json.dumps(out)
+    assert shop.line("Lost Carbine")["how"] == {"t": "loot", "place": "Example Wreck"}
+    shop.add(SHIELD, 1, lid)
+    shield = shop.line(SHIELD)["id"]
+    assert shield in shop.do("plan", list=lid)["offers"]
+    shop.do("way", need=shield, way="loot")
+    assert not shop.do("plan", list=lid)["offers"], "no shop is wanted for it"
+    shop.do("got", need=line["id"], amount=1)
+    assert shop.line("Lost Carbine")["left"] == 0

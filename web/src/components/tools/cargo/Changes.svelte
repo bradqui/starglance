@@ -1,31 +1,41 @@
 <script lang="ts">
   // What can be said of one thing no other tool runs (decision 356.4): moved, used, sold, lost,
-  // still there, entered by mistake. With nothing to ask, a button does it at once: the result
+  // still there, entered by mistake; and of any ship of yours, whichever tool added it (380.4):
+  // moved, renamed, destroyed, still there, removed. With nothing to ask, a button does it at once: the result
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
-  import { aboard, title, type Spot, type Thing } from "../../../lib/cargo";
+  import { aboard, holds, inside, title, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
+  import { andList } from "../../../lib/mining";
   import { calm, fold } from "../../../lib/motion";
   import { parsePrice } from "../../../lib/shopping.svelte";
-  import { alsoSaid } from "../../../lib/tools.svelte";
+  import { alsoSaid, toolName } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Amount from "../shopping/Amount.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
 
   let { thing, all, ships, places, here, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; places: Spot[]; here: string; onchanged: (id: string | null) => void } = $props();
 
-  type What = "move" | "used" | "sold" | "lost" | "forget";
+  type What = "move" | "rename" | "used" | "sold" | "lost" | "destroyed" | "forget";
   const ship = $derived(thing.kind === "ship");
   const inIt = $derived(aboard(thing, all));
-  /** A list counts on it: removing it asks first, in the words every tool uses (decision 357.1). */
-  const also = $derived(alsoSaid({ tools: [], claims: thing.also.claims }));
+  /** A list counts on it, or another tool runs the ship: removing it asks first, in the words every
+   * tool uses (decision 357.1). */
+  const also = $derived(alsoSaid({ tools: ship ? thing.also.tools.filter((x) => x !== "shopping") : [], claims: thing.also.claims }));
+  /** A ship that goes: everything in it, at any depth, is asked about. */
+  const load = $derived(inside(thing, all));
+  const full = $derived(holds(load));
+  const loose = $derived(load.some((x) => x.in === thing.id && x.unit === "SCU"));
+  const lost = $derived(holds(load.filter((x) => x.kind !== "ship")));
+  const kept = $derived(load.filter((x) => x.kind === "ship").map(title));
   /** The ships it can go in: never itself. One it's inside of already is where it is. */
   const others = $derived(ships.filter((s) => s.id !== thing.id && s.id !== thing.in));
 
   let open = $state<What | null>(null);
   let n = $state(1);
   let paid = $state("");
+  let called = $state("");
   let to = $state<To>({ into: null, place: "" });
   let rest = $state<"along" | "stay" | "">("");
   // Another thing, or another number of it: the question starts over.
@@ -42,22 +52,26 @@
     }
     n = thing.n;
     paid = "";
+    called = title(thing);
     rest = "";
     to = { into: null, place: thing.place === here ? "" : here };
-    if ((what === "used" || what === "lost") && thing.n === 1 && !inIt.length) void say(what);
-    else if (what === "forget" && !also) void say(what);
+    if (what === "destroyed" || ((what === "used" || what === "lost") && thing.n === 1)) void say(what);
+    else if (what === "forget" && !also && !full) void say(what);
     else open = what;
   }
   const price = $derived(parsePrice(paid));
   const badPrice = $derived(open === "sold" && Number.isNaN(price));
-  const ready = $derived(!cargo.busy && !badPrice && (!inIt.length || rest !== "") && (open !== "move" || !!to.into || !!to.place.trim()));
+  /** What's in it goes along or stays. */
+  const asks = $derived(open === "move" && inIt.length > 0);
+  const ready = $derived(!cargo.busy && !badPrice && (!asks || rest !== "") && (open !== "rename" || (!!called.trim() && called.trim() !== title(thing))) && (open !== "move" || !!to.into || !!to.place.trim()));
 
   async function say(action: string) {
     const body: Record<string, unknown> = { action, id: thing.id };
-    if (open === "forget") body.still = false;
+    if (open === "forget") Object.assign(body, { still: false }, full ? { aboard: rest } : {});
     else if (open) {
       if (thing.n > 1) body.amount = n;
-      if (inIt.length) body.aboard = rest;
+      if (asks) body.aboard = rest;
+      if (action === "rename") body.name = called;
       if (action === "move") Object.assign(body, to.into ? { into: to.into } : { place: to.place });
       if (action === "sold" && price !== null) body.price = price;
     }
@@ -68,27 +82,47 @@
   }
   /** "What about Bag 1 in it?", "What about the 3 things in it?" */
   const restAsk = $derived(inIt.length === 1 ? t("ledger.change.rest.one", { name: title(inIt[0]) }) : t("ledger.change.rest.many", { n: inIt.length }));
-  /** What can be said of it that asks something first. A button and the one that answers its
-   * question say the same word: `ledger.change.<what>`. */
-  const CHOICES = ["move", "used", "sold", "lost"] as const;
+  /** What can be said of it that asks something first, or (destroyed) is done at once. A button
+   * and the one that answers its question say the same word: `ledger.change.<what>`. */
+  const CHOICES = ["move", "rename", "used", "sold", "lost", "destroyed"] as const;
+  /** The game has no way to sell a ship, and one that's destroyed is claimed again (decision 380.2). */
+  const choices = $derived(CHOICES.filter((c) => (ship ? c === "move" || c === "rename" || (c === "destroyed" && thing.mine) : c !== "rename" && c !== "destroyed")));
+  const removing = $derived(ship ? t("ledger.change.remove.title_ship") : t("ledger.change.remove.title"));
+  /** What becomes of what's in a ship that goes: one whole sentence for each outcome. */
+  const goes = $derived.by(() => {
+    if (rest === "along") {
+      const names = andList(kept);
+      return lost && kept.length ? t("ledger.change.goes.lost_kept", { things: lost, n: kept.length, names }) : lost ? t("ledger.change.goes.lost", { things: lost }) : kept.length ? t("ledger.change.goes.kept", { n: kept.length, names }) : "";
+    }
+    if (rest !== "stay") return "";
+    if (loose) return t("ledger.change.goes.loose", { tool: toolName("mining"), remove: t("quarry.remove.open") });
+    return thing.place ? t("ledger.change.goes.still_at", { things: full, place: thing.place }) : t("ledger.change.goes.still", { things: full });
+  });
   /** On a phone the result line stays over the foot of the page: a question opens clear of it. */
   const clear = (e: Event) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
 </script>
 
 <section>
   <div class="acts">
-    {#each CHOICES.filter((c) => !(ship && c === "used")) as c (c)}
-      <button type="button" class="set-btn small" aria-expanded={open === c} disabled={cargo.busy} onclick={() => ask(c)}>{t(`ledger.change.${c}`)}</button>
+    {#each choices as c (c)}
+      <button type="button" class="set-btn small" title={c === "destroyed" ? t("ledger.change.destroyed_title") : undefined} aria-expanded={c === "destroyed" ? undefined : open === c} disabled={cargo.busy} onclick={() => ask(c)}>{t(`ledger.change.${c}`)}</button>
     {/each}
     <button type="button" class="set-btn small" title={t("ledger.change.still.title")} disabled={cargo.busy} onclick={() => say("known")}>{t("ledger.change.still.button")}</button>
-    {#if thing.removable}<button type="button" class="set-btn small danger" title={t("ledger.change.remove.title")} disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>{t("ledger.change.remove.button")}</button>{/if}
+    {#if thing.removable}<button type="button" class="set-btn small danger" title={removing} disabled={cargo.busy} aria-expanded={also || full ? open === "forget" : undefined} onclick={() => ask("forget")}>{t("ledger.change.remove.button")}</button>{/if}
   </div>
   {#if open === "forget"}
     <div class="still" transition:fold onintroend={clear} role="group" aria-label={t("ledger.change.forget.ask")}>
       <p>{t("ledger.change.forget.ask")} {also}</p>
+      {#if full}
+        <div class="set-field rest">
+          <span>{t("ledger.change.forget.rest", { things: full })}</span>
+          <Seg options={[{ id: "along", label: t("ledger.change.rest.along.gone") }, { id: "stay", label: t("ledger.change.rest.stay.kept") }]} bind:value={rest} label={t("ledger.change.forget.rest_label", { things: full })} />
+        </div>
+        {#if goes}<p class="sub" class:warn={rest === "stay" && loose} aria-live="polite">{goes}</p>{/if}
+      {/if}
       <div class="acts end">
         <button type="button" class="set-btn small" onclick={() => (open = null)}>{t("ledger.change.forget.keep")}</button>
-        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={() => say("forget")}>{t("ledger.change.forget.remove")}</button>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy || (!!full && (!rest || (rest === "stay" && loose)))} onclick={() => say("forget")}>{t("ledger.change.forget.remove")}</button>
       </div>
     </div>
   {:else if open}
@@ -103,12 +137,13 @@
       <div class="fields">
         {#if thing.n > 1}<span class="set-field"><span>{t("ledger.count.of", { n: String(thing.n) })}</span><Amount label={t("ledger.count.label")} max={thing.n} bind:value={n} /></span>{/if}
         {#if open === "move"}<WhereTo bind:to ships={others} {places} label={t("ledger.change.where")} />{/if}
+        {#if open === "rename"}<label class="set-field"><span>{t("ledger.change.name")}</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
         {#if open === "sold"}<label class="set-field"><span>{thing.n > 1 && n > 1 ? t("ledger.change.paid.all", { n: String(n) }) : t("ledger.change.paid.one")}</span><input class="set-input num" inputmode="numeric" placeholder={t("ledger.optional")} bind:value={paid} /></label>{/if}
       </div>
-      {#if inIt.length}
+      {#if asks}
         <div class="set-field rest">
           <span>{restAsk}</span>
-          <Seg options={[{ id: "along", label: open === "move" ? t("ledger.change.rest.along.move") : open === "sold" ? t("ledger.change.rest.along.sold") : t("ledger.change.rest.along.lost") }, { id: "stay", label: open === "move" ? t("ledger.change.rest.stay.move") : t("ledger.change.rest.stay.kept") }]} bind:value={rest} label={restAsk} />
+          <Seg options={[{ id: "along", label: t("ledger.change.rest.along.move") }, { id: "stay", label: t("ledger.change.rest.stay.move") }]} bind:value={rest} label={restAsk} />
         </div>
       {/if}
       {#if badPrice}<p class="set-alert warn">{t("ledger.change.bad_price")}</p>{/if}
@@ -161,5 +196,8 @@
   }
   p {
     margin: 0;
+  }
+  .warn {
+    color: var(--warn);
   }
 </style>

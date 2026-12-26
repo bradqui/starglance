@@ -75,6 +75,7 @@ FALLBACK = {
     "appwin.title.actions": "Actions · Starglance",
     "appwin.title.fleet_settings": "Fleet settings · Starglance",
     "appwin.title.fleet": "Fleet · Starglance",
+    "appwin.title.tools": "Tools · Starglance",
     "appwin.file_type": "Starglance file",
     "appwin.no_start.why": "Starglance couldn't start: {why}.\n\nDetails are in {log}.",
     "appwin.no_start.slow": "Starglance couldn't start: it took too long.\n\nDetails are in {log}.",

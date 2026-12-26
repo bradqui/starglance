@@ -106,10 +106,10 @@ describe("what a tool said it did (lib/told.ts)", () => {
   });
 
   it("writes a number as Python does", () => {
-    const lost = (scu: number) => didSay([{ code: "mining.did_ship_lost_scu", values: { ship: "MOLE", scu } }], CAME)();
-    expect(lost(7.46)).toBe("MOLE: 7.46 SCU lost.");
-    expect(lost(12)).toBe("MOLE: 12.00 SCU lost.");
-    expect(lost(-0)).toBe("MOLE: -0.00 SCU lost.");
+    const lost = (scu: number) => didSay([{ code: "mining.did_ship_lost_scu", values: { scu } }], CAME)();
+    expect(lost(7.46)).toBe("7.46 SCU lost.");
+    expect(lost(12)).toBe("12.00 SCU lost.");
+    expect(lost(-0)).toBe("-0.00 SCU lost.");
     const got = (amount: number) => didSay([{ code: "shopping.did_got_scu", values: { amount, what: "Titanium" } }], CAME)();
     expect(got(2.5)).toBe("Got 2.5 SCU of Titanium.");
     expect(got(3)).toBe("Got 3 SCU of Titanium.");

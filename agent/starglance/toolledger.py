@@ -339,6 +339,11 @@ class Ledger:
         """What the player calls one that holds things. What it is (``what``) stays."""
         db.execute("UPDATE containers SET name = ? WHERE id = ?", (name, eid))
 
+    def called(self, eid: str) -> str | None:
+        """The player's name for one that holds things, or held them: a gone one's too."""
+        row = self.db.execute("SELECT name FROM containers WHERE id = ?", (eid,)).fetchone()
+        return row["name"] if row is not None else None
+
     def inside(self, eid: str) -> list[str]:
         """Everything in it you still have, at any depth, itself not included."""
         return [
@@ -905,7 +910,14 @@ class Ledger:
                 (*row.values(), eid),
             )
         for table, col, _ in self._ABOUT:
-            if table in parts:
+            if table == "containers" and table in parts and before[table] and after[table]:
+                # In its place: what's in it points at this row.
+                named = before[table][0]
+                db.execute(
+                    "UPDATE containers SET name = ?, capacity = ? WHERE id = ?",
+                    (named["name"], named["capacity"], eid),
+                )
+            elif table in parts:
                 db.execute(f"DELETE FROM {table} WHERE {col} = ?", (eid,))
                 for r in before[table]:
                     db.execute(

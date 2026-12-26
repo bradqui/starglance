@@ -1,5 +1,5 @@
 // Where ship holograms come from (spec decision 53): FleetYards' public API, read by the page
-// that shows them (the agent never contacts FleetYards). Nothing is stored or re-hosted: the
+// that shows them (the agent asks FleetYards only for the mounts of a ship picked in the Market, decision 370.1). Nothing is stored or re-hosted: the
 // browser keeps the files in its own cache, and we keep only the index from class names (and
 // model names, for a ship known only by name) to FleetYards' model names, for a week, in this
 // browser.

@@ -14,9 +14,12 @@ export interface AppState {
   /** Clicking or touching Starglance leaves the game in front (decision 364.1). An app from
    * before it has none. */
   keep_front?: boolean;
-  /** Which window this page is in: the main one, or the fleet's own (decision 364.2). */
-  pane?: "main" | "fleet";
+  /** Which window this page is in: the main one, or a view's own (decisions 364.2, 382.2). */
+  pane?: "main" | OwnView;
 }
+
+/** The views that can have a window of their own, for a second monitor. */
+export type OwnView = "fleet" | "tools";
 
 export type ShowIn = "both" | "tray" | "taskbar";
 
@@ -35,8 +38,8 @@ interface AppApi {
   open_settings(url: string, title: string): Promise<boolean>;
   /** Actions in a small window of their own, on top of the game (spec decision 60). */
   open_actions(): Promise<boolean>;
-  /** The fleet in a window of its own (decision 364.2). */
-  open_fleet?(): Promise<boolean>;
+  /** The fleet or Tools in a window of its own (decisions 364.2 and 382.2). */
+  open_pane?(view: OwnView): Promise<boolean>;
   set_keep_front?(on: boolean): Promise<AppState>;
   /** A text box was tapped, or left, with the game kept in front. */
   typing?(on: boolean): Promise<void>;
@@ -135,12 +138,16 @@ export async function popOutActions(): Promise<void> {
   window.open(`${location.origin}/?popout#actions`, "starglance-actions", "popup,width=520,height=560");
 }
 
-/** This page is the fleet in a window of its own (decision 364.2). */
-export const fleetWindow = typeof location !== "undefined" && new URLSearchParams(location.search).get("window") === "fleet";
+/** The view this page is, when it's in a window of its own (decisions 364.2 and 382.2). */
+export const ownWindow: OwnView | null = (() => {
+  if (typeof location === "undefined") return null;
+  const v = new URLSearchParams(location.search).get("window");
+  return v === "fleet" || v === "tools" ? v : null;
+})();
 
-/** The fleet in a window of its own, for a second monitor: the app's, or a browser's. */
-export async function popOutFleet(): Promise<void> {
+/** A view in a window of its own, for a second monitor: the app's, or a browser's. */
+export async function popOutView(view: OwnView): Promise<void> {
   const api = window.pywebview?.api;
-  if (api?.open_fleet && (await api.open_fleet())) return;
-  window.open(`${location.origin}/?window=fleet#fleet`, "starglance-fleet", "popup,width=1280,height=800");
+  if (api?.open_pane && (await api.open_pane(view))) return;
+  window.open(`${location.origin}/?window=${view}#${view}`, `starglance-${view}`, "popup,width=1280,height=800");
 }

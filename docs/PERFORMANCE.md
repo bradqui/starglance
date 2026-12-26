@@ -45,7 +45,7 @@ How the pages stay light, and what every change to them must keep to. The reason
 
 13. **A ship's model is made ready once and shared** by every view that shows it (`holo/cache.ts`); views hold it and give it back; models nobody shows are freed past a limit. Never build geometry per view or per update.
 14. **A model is thinned to what its view can show, off the page's thread** (`holo/lean.ts` in `lean.worker.ts`), one ship at a time. Never draw a FleetYards model as it comes.
-15. **Every view draws through the one shared renderer** (`holo/engine.ts`), big views on the beat and small ones on every other beat.
+15. **Every view draws through the one shared renderer** (`holo/engine.ts`), big views on the beat and small ones on every other beat. Spacedock's (`dock`) is still, and draws only when something changed: whatever changes in it calls for a frame (`stale`).
 
 ### When nobody is looking
 

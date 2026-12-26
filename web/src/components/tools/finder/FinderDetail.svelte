@@ -3,7 +3,7 @@
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
   import type { Said } from "../../../lib/actions/said";
-  import { best, fitLine, groupOffers, NEAREST, noteSaid, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { best, fitLine, groupOffers, NEAREST, noteSaid, price, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
@@ -11,8 +11,10 @@
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import T from "../../T.svelte";
+  import PartStats from "../PartStats.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
+  import LootPlaces from "./LootPlaces.svelte";
   import Recipe from "./Recipe.svelte";
 
   let {
@@ -23,7 +25,7 @@
     patch,
     back,
     adds,
-    crafting,
+    way: asked,
     onclose,
   }: {
     item: FinderItem | null;
@@ -37,8 +39,8 @@
     back: boolean;
     /** It can be added to a list from here. */
     adds: boolean;
-    /** The results are what can be crafted, so the recipe goes before the shops (360.3). */
-    crafting: boolean;
+    /** What the results are found by: crafted or looted goes before the shops (360.3). */
+    way: "" | Get;
     onclose: () => void;
   } = $props();
 
@@ -80,33 +82,34 @@
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
   <Best offers={item.offers} {patch} {now} />
   {#if item.fits}
-    {#if item.fits.others.length}
+    {#if item.fits.all && item.fits.others.length}
       <details class="fits">
         <summary><span class="label">{t("market.goes.label", { size: String(item.fits.size) })}</span> {fitLine(item.fits)}</summary>
         <p class="sub">{item.fits.others.join(", ")}</p>
       </details>
     {:else}
       <p class="sub fits"><span class="label">{t("market.goes.label", { size: String(item.fits.size) })}</span> {fitLine(item.fits)}</p>
+      {#if !item.fits.all}<p class="sub fits">{t("market.goes.only_picked", { label: t("market.fits.label") })}</p>{/if}
     {/if}
+  {/if}
+  {#if item.stats}
+    {#if !item.fits}<p class="fits"><span class="label">{t("item.stat.size", { size: String(item.stats.size) })}</span></p>{/if}
+    <PartStats stats={item.stats} />
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: String(w.amount), met: String(w.met) }) : t("market.listed.wanted", { list: w.list, n: String(w.amount) })}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}
-  {#if adds && item.offers.length}
+  {#if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
     <div class="addbar">
       <Amount label={t("market.add.how_many")} bind:value={amount} />
-      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.add.shop")}</button>
-      {#if item.craft}<button type="button" class="set-btn" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>{t("market.add.craft")}</button>{/if}
+      {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.add.shop")}</button>{/if}
+      {#if item.craft}<button type="button" class="set-btn" class:primary={!item.offers.length} onclick={() => addToList({ item: item.id, amount, way: "craft" })}>{t("market.add.craft")}</button>{/if}
+      {#if item.loot}<button type="button" class="set-btn" class:primary={!item.offers.length && !item.craft} onclick={() => addToList({ item: item.id, amount, way: "loot" })}>{t("market.add.loot")}</button>{/if}
     </div>
   {/if}
-  {#if adds && item.craft && !item.offers.length}
-    <div class="addbar">
-      <Amount label={t("market.add.how_many")} bind:value={amount} />
-      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>{t("market.add.craft")}</button>
-    </div>
-  {/if}
-  {#if item.craft && crafting}<Recipe recipe={item.craft} />{/if}
+  {#if item.craft && asked === "craft"}<Recipe recipe={item.craft} />{/if}
+  {#if item.loot && asked === "loot"}<LootPlaces loot={item.loot} />{/if}
   {#each WAYS as way (way)}
     {@const key = `${item.id} ${way}`}
     {@const all = opened.includes(key)}
@@ -145,7 +148,8 @@
       </section>
     {/if}
   {/each}
-  {#if item.craft && !crafting}<Recipe recipe={item.craft} />{/if}
+  {#if item.loot && asked !== "loot"}<LootPlaces loot={item.loot} />{/if}
+  {#if item.craft && asked !== "craft"}<Recipe recipe={item.craft} />{/if}
   {#if item.offers.length}<p class="foot">{patch && item.offers.some((o) => o.before) ? t("market.item.foot_before", { patch }) : t("market.item.foot")}</p>{/if}
 {:else}
   <p class="foot">{t("market.item.looking")}</p>
@@ -171,6 +175,9 @@
     margin: 0 0 10px;
     font-size: 0.84rem;
     color: var(--text-2);
+  }
+  p.fits {
+    margin: 0 0 8px;
   }
   .fits summary {
     cursor: pointer;

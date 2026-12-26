@@ -119,9 +119,9 @@ def test_refined_material_in_a_ship_is_never_mined(two_runs):
     assert m.totals(tools.running)["ore"] == 0
     assert tools.tool("refinery").state()["stock"][0]["amount"] == 4.5  # and it's still there
     # It goes where the ship's own hold does, and is lost with the ship: not as mined ore.
-    m.ship_remove(p, "ship", to=ships["Liberator"])
+    m.ship_remove(p, "ship", to=ships["Liberator"], still=False)
     assert tools.tool("refinery").state()["stock"][0]["ship_name"] == "Liberator"
-    m.ship_remove(ships["Liberator"], "lost")
+    m.ship_remove(ships["Liberator"], "lost", still=False)
     assert tools.tool("refinery").state()["stock"] == []
     assert m.totals(tools.running)["lost"] == 0
 
@@ -146,7 +146,7 @@ def test_a_job_goes_back_to_the_ship_when_its_bag_moved_on(two_runs):
     tools.tool("refinery").cancel(j["id"])
     assert amount(bag(m, "Bag 1")) == 0
     assert came(tools) == {a: 4, b: 6}
-    m.ship_remove(ships["Prospector"], "lost")
+    m.ship_remove(ships["Prospector"], "lost", still=False)
 
 
 def test_what_a_job_refuses(two_runs):
@@ -307,7 +307,7 @@ def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
         r.collect(j["id"], {j["lines"][0]["id"]: back}, None if back == 2 else p)
     clock.t += HOUR
     tools.start("mining")
-    said = m.ship_remove(p, "station", place="HUR-L1")["lines"][0]
+    said = m.ship_remove(p, "station", place="HUR-L1", still=False)["lines"][0]
     assert said.endswith("Bag 4, plus 2.50 SCU of refined material left at HUR-L1.")
     (stock,) = r.state()["stock"]
     assert (stock["amount"], stock["place"], stock["ship"]) == (4.5, "HUR-L1", None)
@@ -317,8 +317,8 @@ def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
     m.bags_remove([x["id"] for x in m.state()["bags"] if x["in"] == lib])
     m.update(lib, [line(Q7, 3)])
     with pytest.raises(ValueError, match="Loose ore can't"):
-        m.ship_remove(lib, "station", place="ARC-L1")
+        m.ship_remove(lib, "station", place="ARC-L1", still=False)
     r.move(stock["id"], to=lib)
-    said = m.ship_remove(lib, "station", place="ARC-L1")["lines"][0]
+    said = m.ship_remove(lib, "station", place="ARC-L1", still=False)["lines"][0]
     assert "4.50 SCU of refined material left at ARC-L1. 3.00 SCU in its own hold is lost" in said
     assert r.state()["stock"][0]["place"] == "ARC-L1"

@@ -18,6 +18,7 @@
     sessionCall,
     startNewRecords,
     spanNames,
+    leaveAnyway,
     pickTool,
     toolPick,
     toolLine,
@@ -40,6 +41,7 @@
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
+  import Destroyed from "./Destroyed.svelte";
   import PhonePick from "../PhonePick.svelte";
   import T from "../T.svelte";
 
@@ -265,13 +267,14 @@
   {/if}
 {/snippet}
 
-{#if unsaved.next}
-  {@const to = unsaved.next}
-  <Dialog title={t("tools.leave.title", { tool: name })} onClose={() => (unsaved.next = null)}>
-    <p>{t("tools.leave.text", { what: unsaved.what ?? "", tool: toolName(to) })}</p>
+{#if unsaved.next || unsaved.leave}
+  <!-- For another tool, or (decision 382.2) another view. -->
+  {@const stay = () => (unsaved.next = unsaved.leave = null)}
+  <Dialog title={t("tools.leave.title", { tool: name })} onClose={stay}>
+    <p>{unsaved.next ? t("tools.leave.text", { what: unsaved.what ?? "", tool: toolName(unsaved.next) }) : t("tools.leave.text_view", { what: unsaved.what ?? "" })}</p>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>{t("tools.leave.stay")}</button>
-      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>{t("tools.leave.go")}</button>
+      <button type="button" class="set-btn" onclick={stay}>{t("tools.leave.stay")}</button>
+      <button type="button" class="set-btn danger" onclick={leaveAnyway}>{t("tools.leave.go")}</button>
     {/snippet}
   </Dialog>
 {/if}
@@ -330,6 +333,8 @@
       {#if !tools.kept}
         <p class="foot">{t("tools.replay")}</p>
       {/if}
+
+      {#if may("cargo")}<Destroyed asked={tools.destroyed ?? []} {now} />{/if}
 
       {#if part?.error}
         <p class="set-alert warn" role="status">{partError ? partError() : part.error}</p>

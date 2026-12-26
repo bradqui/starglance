@@ -74,6 +74,25 @@ One word for one thing. If you change a term, change it everywhere.
 | Gone (what left your hands) | 手元にないもの |
 | on its way (ore that becomes a material) | 入手見込み |
 | entered / assumed / seen in the game | 入力 / 推定 / ゲームで確認 |
+| Spacedock (the tool's name) | 宇宙ドック |
+| mount (the place on a ship a part goes on) | マウント (never スロット, which is a mining bag's or a module's) |
+| a ship's part | パーツ |
+| as it comes / comes with it / comes empty | 標準状態 / 標準装備 / 標準では空 |
+| goes on / goes inside / fits | 取り付けられる / 内部に取り付ける / 適合する |
+| gun / gun mount / turret / missile rack / bomb rack | 銃 / 銃マウント / タレット / ミサイルラック / 爆弾ラック (the game's) |
+| shield (the part) / power plant / cooler | シールドジェネレーター / 動力装置 / クーラー (the game's) |
+| quantum drive / jump drive / radar / tractor beam | 量子ドライブ / ジャンプドライブ / レーダー / トラクタービーム (the game's) |
+| mining laser / laser module / salvage head / salvage module | 採掘レーザー / 採掘モジュール / サルベージヘッド / サルベージモジュール |
+| pod / module / tool arm / flight blade / interdiction device | ポッド / モジュール / ツールアーム / フライトブレード / 量子実行装置 |
+| livery | ペイント (the game's) |
+| damage / a second / a shot / range / rate of fire | ダメージ / 毎秒 / 1発 / 射程 / 発射速度 |
+| shield health / regen / power made / power used / cooling | シールドヘルス / 再生 / 発電量 / 消費電力 / 冷却 |
+| spool / cooldown / EM, IR signature / mass | スプール / クールダウン / EM、IRシグネチャー / 質量 |
+| physical / energy / distortion / thermal / biochemical / stun | 物理 / エネルギー / ディストーション / 熱 / 生化学 / スタン |
+| loot (a way to get something) / to loot / it can turn up | 拾得 / 拾得する / 見つかることがあります |
+| destroyed / claim again | 破壊された / 再請求 |
+| stays yours, empty | 空の状態で引き続きあなたのものです |
+| Quarry's list of ships (not a list in Requisitions) | 一覧 |
 
 The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Short chips keep their Latin letters where Japanese wouldn't fit (ARM, SRV, SHLD, HP, O2, QT). So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, BAG, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 
@@ -87,6 +106,11 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 - Crafting, blueprint, loot and reputation: the game has no Japanese for them yet. This file uses クラフト, 設計図, 拾得 and 評判.
 - Hold: the game has 貨物倉, 貨物庫 and 貨物ベイ. This file uses 貨物倉 for a mining ship's own hold.
 - Mining bag: the game has no Japanese name for one. This file says バッグ.
+- Where loot turns up: the game's Japanese has none of these places yet and shows their English names. This file says コンテステッドゾーン (Contested zones), 配送センター (Distribution centers), 軌道レーザープラットフォーム, QVブレーカーステーション, QV抽出ステーション, QV物流ステーション and オリソン包囲戦, and keeps Onyx, Farro, Lazarus and QV in Latin letters (Onyx施設, Farroデータセンター, Lazarus複合施設).
+- Interdiction device: the game's part is the Quantum Enforcement Device, 量子実行装置 in its Japanese. This file uses that, though 実行 isn't what "enforcement" means there.
+- Gun: the game has 銃, 銃器 and 砲. This file uses 銃, the game's name for the kind of part.
+- Laser power: the game has レーザー電力 and パワー. This file uses レーザー電力.
+- What a mining laser changes about a rock: 抵抗力, 不安定度, チャージウィンドウ, チャージ率, クラスター, 破砕ダメージ and オーバーチャージ率 are the game's. Inert material stays 不活性素材 there too, this file's word.
 
 ## What to read first
 
@@ -100,6 +124,12 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 8. Tools' words a miner would know better: 荷降ろし (unload), 格納 (stowed), ラックに装着 (on the rack), 運搬船 (carrier), 収量 (yield), 精製方式 (process), 拾得 (looted), 確保済み (met), 立ち寄り先 (stop).
 9. What can't be undone in Tools: removing a ship or bags with what's aboard (the sentences that end 採掘した分は、引き続き採掘量に数えられます), starting new records, and switching UEX's price lists on and off.
 10. Ages and times: 3日前, 2か月前 beside a price, and 1時間31分 for how long.
+11. The switches that let the PC ask FleetYards.net (`market.mounts.*`, `spacedock.ship.inside_ask`, `spacedock.model.*`): they are locked, and say what FleetYards sees as あなたのIPアドレスと、あなたがここでどの船を選んだかが伝わります.
+12. 宇宙ドック (Spacedock) and マウント (mount), and the parts' names against the game's own: 銃, 銃マウント, 量子実行装置, シールドジェネレーター.
+13. A destroyed ship (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 破壊された, 再請求, and 空の状態で引き続きあなたのものです for "stays yours, empty".
+14. 拾得 for loot, now a way to get a line too (拾得する, 残り3を拾得), and the ten places under `market.loot.kind.*`. Players may say ルート or the English names.
+15. A part's figures (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (毎秒ダメージ 350), units stay as they are (s, m, km, kN), and a rate of fire is 毎分750発. The short ones a pilot would know better: 持続時 (sustained), 復帰まで (back after), 安全解除まで (arms after), 全力が届く距離 (full force to), ディストーション耐久 (distortion it takes).
+16. Where a mount is (`spacedock.where.*`): 機首, 機首下 (chin), 翼, 翼端, 胴体, 尾部, 腹部.
 
 ## Errors
 

@@ -114,8 +114,9 @@
 }
 /* The side's narrow column in a language whose words are longer than English's (never in
    English: lib/snug.svelte.ts marks a row only in another language, spec decision 343.1). Three
-   or four choices that don't fit as they're drawn take a second row, each word whole and with
-   its air, before they're pressed together or a word is broken in two. */
+   to five choices that don't fit as they're drawn go two to a row (with Loot, a third row for
+   the fifth), each word whole and with its air, before they're pressed together or a word is
+   broken in two. */
 .shop .side .set-seg[data-snug] {
   flex-wrap: wrap;
 }
@@ -127,13 +128,18 @@
 .shop .side .set-seg[data-snug] button:nth-child(n + 3) {
   border-top: 1px solid var(--line);
 }
-.shop .side .set-seg[data-snug] button:nth-child(3) {
+/* (The first of each row after the first.) */
+.shop .side .set-seg[data-snug] button:nth-child(2n + 3) {
   border-left: 0;
 }
 .shop .here {
   justify-content: center;
 }
 .shop .off {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
   margin-top: auto;
 }
 .shop .sec {
@@ -208,6 +214,11 @@
 .shop .tight .field {
   flex: 1 1 180px;
   min-width: 0;
+}
+/* As wide as its words, on a row of its own where the others leave less. */
+.shop .tight .field:has(> .set-seg) {
+  flex: 1 0 auto;
+  max-width: 100%;
 }
 .shop .tight .here {
   flex: 1 1 150px;
@@ -372,13 +383,14 @@
 .shop .waychip.rent,
 .shop .waychip.craft,
 .shop .waychip.mine,
+.shop .waychip.loot,
 .shop .waychip.listed {
   color: color-mix(in srgb, var(--way) 60%, var(--text));
   border-color: color-mix(in srgb, var(--way) 40%, transparent);
   background: color-mix(in srgb, var(--way) 13%, transparent);
 }
 /* Bold fills its status chips and leaves the rest gray: these are filled too. */
-[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .mine, .listed) {
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .mine, .loot, .listed) {
   background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
   color: color-mix(in srgb, var(--way) 45%, var(--text));
 }
@@ -390,6 +402,9 @@
 }
 .shop .waychip.mine {
   --way: var(--good);
+}
+.shop .waychip.loot {
+  --way: color-mix(in srgb, var(--nav) 45%, var(--bad));
 }
 .shop .waychip.craft {
   --way: var(--accent-2);
