@@ -1,0 +1,146 @@
+<script lang="ts">
+  // Something you have, entered by hand (decision 356.4). The name is yours to type: the price
+  // lists on the PC only offer the ones they know, which then have their section and picture.
+  import { untrack } from "svelte";
+  import type { Spot, Thing } from "../../../lib/cargo";
+  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { searchFinder, type FinderRow } from "../../../lib/finder.svelte";
+  import { lists, openLists } from "../../../lib/lists.svelte";
+  import Seg from "../../settings/Seg.svelte";
+  import SectionTile from "../SectionTile.svelte";
+  import Amount from "../shopping/Amount.svelte";
+  import WhereTo, { type To } from "./WhereTo.svelte";
+
+  let { ships, places, here, into, back, onadded, onclose }: { ships: Thing[]; places: Spot[]; here: string; into: To | null; back: boolean; onadded: (id: string | null) => void; onclose: () => void } = $props();
+
+  let name = $state("");
+  let item = $state<FinderRow | null>(null);
+  let kind = $state<"item" | "ship">("item");
+  let n = $state(1);
+  let to = $state<To>(untrack(() => into ?? { into: null, place: here }));
+  let offered = $state.raw<FinderRow[]>([]);
+  const SHIPS = "Ships and vehicles"; // as the price lists' section is called
+  const isShip = $derived(item ? item.section === SHIPS : kind === "ship");
+  const most = $derived(isShip ? 20 : 9999);
+
+  // Whether there are price lists to offer names from. For the Ledger none is ever downloaded.
+  if (!lists.state) openLists("cargo").catch(() => {});
+  const looked = $derived(item ? "" : name.trim());
+  $effect(() => {
+    const q = looked;
+    if (q.length < 2 || !lists.state?.ready) {
+      offered = [];
+      return;
+    }
+    const stop = new AbortController();
+    const wait = setTimeout(
+      () =>
+        searchFinder({ q, section: "", category: "", way: "", shop: "", fits: "", sort: "name" }, 0, stop.signal).then(
+          (r) => (offered = r.rows.slice(0, 6)),
+          () => {}, // the name can be typed all the same
+        ),
+      150,
+    );
+    return () => {
+      clearTimeout(wait);
+      stop.abort();
+    };
+  });
+  function choose(r: FinderRow) {
+    item = r;
+    name = r.name;
+    offered = [];
+    if (r.section === SHIPS) n = Math.min(n, 20);
+  }
+  async function add() {
+    if (!name.trim() || cargo.busy) return;
+    const id = await changeCargo({ action: "add", name, amount: Math.min(n, most), kind, ...(item ? { item: item.id } : {}), ...(to.into ? { into: to.into } : { place: to.place }) });
+    if (id !== undefined) onadded(id);
+  }
+</script>
+
+<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back" : "Close"}</button></div>
+<h2>Add something you have</h2>
+<form
+  onsubmit={(e) => {
+    e.preventDefault();
+    void add();
+  }}
+>
+  <label class="set-field">
+    <span>What is it?</span>
+    <!-- svelte-ignore a11y_autofocus -- it opened to be typed in -->
+    <input class="set-input" autofocus maxlength="80" autocomplete="off" spellcheck="false" placeholder="Its name" value={name} oninput={(e) => ((name = e.currentTarget.value), (item = null))} />
+  </label>
+  {#if offered.length}
+    <div class="offered" role="group" aria-label="From the price lists">
+      {#each offered as r (r.id)}
+        <button type="button" class="offer" onclick={() => choose(r)}><SectionTile section={r.section} /><span><b>{r.name}</b><span class="sub">{r.category}</span></span></button>
+      {/each}
+    </div>
+  {/if}
+  <div class="fields">
+    {#if !item}<div class="set-field kind"><span>Kind</span><Seg options={[{ id: "item", label: "Item" }, { id: "ship", label: "Ship" }]} bind:value={kind} label="Kind" /></div>{/if}
+    <span class="set-field"><span>How many</span><Amount label="How many" max={most} bind:value={n} /></span>
+    <WhereTo bind:to {ships} {places} label="Where is it?" optional />
+  </div>
+  <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>Add</button>
+</form>
+
+<style>
+  .top {
+    margin-bottom: 10px;
+  }
+  h2 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+  }
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  form > .set-btn {
+    justify-content: center;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    align-items: end;
+    gap: 10px;
+  }
+  .kind {
+    justify-items: start;
+    align-items: flex-start;
+  }
+  .offered {
+    display: flex;
+    flex-direction: column;
+  }
+  .offer {
+    all: unset;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    padding: 5px 8px;
+    border-radius: var(--radius-sm);
+    font-size: 0.86rem;
+    cursor: pointer;
+  }
+  .offer > span {
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+  }
+  .offer:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .offer:hover {
+      background: var(--panel-2);
+    }
+  }
+</style>

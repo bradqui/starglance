@@ -1371,5 +1371,6 @@
   "backdrop.finish.grain": { "note": "A light film grain over the page." },
   "font.display.label": { "note": "Which text a typeface is picked for." },
   "ready.blueprint.blurb": { "note": "The ready.*.blurb lines each say what a ready-made theme looks like. Their names (Blueprint, Night watch) stay as they are." },
-  "ready.paper.blurb": { "note": "'In light' is the light side of a theme." }
+  "ready.paper.blurb": { "note": "'In light' is the light side of a theme." },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }
