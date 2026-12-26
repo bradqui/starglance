@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { figures, findMount, howMany, mountGroups, mountName, sortParts, sortsFor, type DockMount, type FitPart } from "./spacedock";
+import { figures, findMount, howMany, mountGroups, mountName, placesOf, sidesOf, sortParts, sortsFor, whereOf, type DockMount, type FitPart } from "./spacedock";
 
-const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, on: [], ...o });
+const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, stock: false, listed: false, sold: null, ...o });
 const sold = (price: number, ring: number) => ({ near: { price, ring } as never, low: price, shops: 1, ways: ["buy" as const] });
 
@@ -44,5 +44,24 @@ describe("the parts that go there", () => {
     expect([names("dps"), names("price"), names("near"), names("name")]).toEqual(["CABD", "ABCD", "BACD", "ABCD"]);
     expect(sortsFor(parts).map((s) => s.id)).toEqual(["dps", "range", "near", "price", "name"]);
     expect(sortsFor([gun("C", 200)]).map((s) => s.id)).toEqual(["dps", "range", "name"]);
+  });
+});
+
+describe("where mounts are on the 3D ship", () => {
+  const gun = mount("0.0", "WeaponGun", { spots: ["left_wing_gun/g", "right_wing_gun/g"] });
+  const wings = mount("0", "Turret", { n: 2, spots: ["left_wing_gun", "right_wing_gun"], on: [gun] });
+  it("says it in a word when they agree", () => {
+    expect([whereOf(wings), whereOf(gun), whereOf(mount("1", "Shield", { spots: ["wing_a", "nose"] })), whereOf(mount("1", "Shield"))]).toEqual(["wing", "", "", ""]);
+  });
+  it("goes by what's on it, on its own side, when a place isn't known", () => {
+    expect(placesOf(wings)).toEqual([["left_wing_gun", "left_wing_gun/g"], ["right_wing_gun", "right_wing_gun/g"]]);
+  });
+  it("puts about as much on each side, by where they are, from the top down", () => {
+    const one = (at: string) => mount(at, "Shield");
+    const all = [one("1"), one("2"), one("3"), one("4"), one("5"), wings];
+    const { left, right } = sidesOf(all, { "1": [[900, 50]], "2": [[100, 400]], "3": [[120, 90]], "4": [null], "0": [[80, 200], [90, 220]], "5": [[800, 300]] });
+expect([left.map((m) => m.at), right.map((m) => m.at)], "4 has no place, so it's last").toEqual([["0", "2", "4"], ["1", "3", "5"]]);
+    const none = sidesOf(all, {});
+    expect(none.left.length + none.right.length, "before the ship is here, all are somewhere").toBe(6);
   });
 });

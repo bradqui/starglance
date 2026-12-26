@@ -133,6 +133,12 @@ class Mount(NamedTuple):
     """The class of what the ship comes with there, in lower case; "" for nothing."""
     on: tuple[Mount, ...] = ()
     """The places on that."""
+    name: str = ""
+    """What FleetYards calls the place, in lower case: its 3D ships go by the same names."""
+
+    def alike(self) -> tuple:
+        """The same for two mounts that differ only in where they are."""
+        return self[:5] + (tuple(m.alike() for m in self.on),)
 
 
 class ShipFacts:

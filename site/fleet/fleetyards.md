@@ -17,9 +17,9 @@ Starglance uses FleetYards.net's public data and models in five places. We're gr
 
 ## Real ship models
 
-The **Ship** panel in your cockpit shows your ship as a hologram of its real model from FleetYards.net, with its shields around it and its guns on the hull. On the fleet page, you'll see the same models on the big member cards and in a member's full view.
+The **Ship** panel in your cockpit shows your ship as a hologram of its real model from FleetYards.net, with its shields around it and its guns on the hull. On the fleet page, you'll see the same models on the big member cards and in a member's full view. [Spacedock](/guide/tools#spacedock) shows any ship you pick, with a line to each of its mounts.
 
-The Ship panel asks you the first time. Until you say yes, it shows a generic ship and doesn't contact anyone. You can change your mind later under **Settings → Display → Ship models** ([Customizing](/guide/customize#display)). Your browser loads each model straight from FleetYards.net and only asks for the model it needs, and the Starglance app itself never asks for one. Admins can turn real models off for their fleet page under **Admin → Settings → Ship models**.
+The Ship panel or Spacedock asks you the first time. Until you say yes, it shows a generic ship and doesn't contact anyone. You can change your mind later under **Settings → Display → Ship models** ([Customizing](/guide/customize#display)). Your browser loads each model straight from FleetYards.net and only asks for the model it needs, and the Starglance app itself never asks for one. Admins can turn real models off for their fleet page under **Admin → Settings → Ship models**.
 
 ## Pictures of items and ships
 

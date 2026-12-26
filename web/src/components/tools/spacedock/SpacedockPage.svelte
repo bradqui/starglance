@@ -11,6 +11,8 @@
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { FLEETYARDS_URL, lists, openLists, switchMounts } from "../../../lib/lists.svelte";
+  import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
+  import { drawer } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -18,6 +20,7 @@
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Said from "../Said.svelte";
   import "../shop.css";
+  import DockStage from "./DockStage.svelte";
   import FitPanel from "./FitPanel.svelte";
   import Mount from "./Mount.svelte";
 
@@ -122,6 +125,18 @@
   const aside = $derived(!single && width >= 1000);
   const panel = $derived(!!shown && !!pick.at);
 
+  // ---------------------------------------------------------------- the ship in 3D
+  // Under the one answer about FleetYards' models (decision 53), asked here where it wasn't yet.
+  const choice = $derived(modelsChoice(host.prefs));
+  const drawable = $derived(modelsAllowed.fleetyards && canDraw());
+  /** The ships it couldn't be shown for: their mounts are a list. */
+  let missing = $state<string[]>([]);
+  const three = $derived(!!shown && drawable && choice === "real" && !missing.includes(shown.cls));
+  /** Boxes on both sides of the ship, and a mount's page over its right side. */
+  const flank = $derived(three && aside && width >= 1100);
+  let stageWidth = $state(0);
+  const over = $derived(Math.round(Math.min(540, stageWidth * 0.46)));
+
   // On a phone a mount's page opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement>();
   let last = "";
@@ -136,6 +151,23 @@
 </script>
 
 <svelte:window {onkeydown} />
+
+{#snippet fits(ship: DockShip)}
+  <FitPanel {ship} at={pick.at} bind:part={pick.part} now={host.now} where={host.where} prefs={host.prefs} back={single} {adds} onclose={() => (pick.at = "")} />
+{/snippet}
+
+{#snippet list()}
+  <div class="mounts">
+    {#each groups as g (g.name)}
+      <section class="group" aria-label={g.name}>
+        <h3 class="label">{g.name}</h3>
+        {#each g.mounts as m (m.at)}<Mount mount={m} picked={pick.at} onpick={mount} />{/each}
+      </section>
+    {:else}
+      <p class="none">Your game files don't say what's inside this one.</p>
+    {/each}
+  </div>
+{/snippet}
 
 <div class="shop dock" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
@@ -152,7 +184,7 @@
         <optgroup label="All ships">{#each fleet.ships as x (x.cls)}{#if !fleet.yours.some((y) => y.cls === x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}</optgroup>
       </select>
     {/if}
-    <div class="cols" class:aside class:open={panel && !single}>
+    <div class="cols" class:aside class:open={panel && !single && !flank}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Ships">
           <input class="set-input" type="search" placeholder="Find a ship" aria-label="Find a ship" autocomplete="off" spellcheck="false" bind:value={q} />
@@ -174,7 +206,7 @@
       {/if}
 
       {#if !(single && panel)}
-        <section class="card panel-frame results" aria-label={shown?.name ?? "The picked ship"}>
+        <section class="card panel-frame results" bind:clientWidth={stageWidth} aria-label={shown?.name ?? "The picked ship"}>
           {#if !pick.cls}
             <p class="none">Pick a ship to see what's on it, and what else fits.</p>
           {:else if shipFailed}
@@ -200,28 +232,35 @@
                   {:else}<div><button type="button" class="set-btn small" disabled={busy} onclick={getMounts}>Get ships' mounts</button></div>{/if}
                 {/if}
               {/if}
+              {#if drawable && choice === "ask"}
+                <p class="note">Show the ship in 3D, with where each mount is? The model comes from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, which then sees your IP address and which ships you open.</p>
+                <div class="yes">
+                  <button type="button" class="set-btn small primary" onclick={() => (host.prefs.shipModels = "real")}>Show it</button>
+                  <button type="button" class="set-btn small" onclick={() => (host.prefs.shipModels = "generic")}>Not now</button>
+                </div>
+              {:else if drawable && choice === "generic"}
+                <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => (host.prefs.shipModels = "real")}>Show it in 3D</button></div>
+              {:else if missing.includes(shown.cls)}
+                <p class="note">FleetYards' 3D ship can't be shown right now.</p>
+              {/if}
               {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
             </div>
-            <div class="mounts">
-              {#each groups as g (g.name)}
-                <section class="group" aria-label={g.name}>
-                  <h3 class="label">{g.name}</h3>
-                  {#each g.mounts as m (m.at)}<Mount mount={m} picked={pick.at} onpick={mount} />{/each}
-                </section>
-              {:else}
-                <p class="none">Your game files don't say what's inside this one.</p>
-              {/each}
-            </div>
+            {#if three}
+              <DockStage ship={shown} picked={pick.at} {flank} covered={flank && panel ? over : 0} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+            {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>
           {/if}
         </section>
       {/if}
-
       {#if panel && shown}
-        <section class="card panel-frame detail" aria-label="What fits there">
-          <FitPanel ship={shown} at={pick.at} bind:part={pick.part} now={host.now} where={host.where} prefs={host.prefs} back={single} {adds} onclose={() => (pick.at = "")} />
-        </section>
+        {#if flank}
+          <div class="over" style:width="{over}px" transition:drawer={{ from: "right" }}>
+            <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
+          </div>
+        {:else}
+          <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
+        {/if}
       {/if}
     </div>
     {#if cargo.said}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
@@ -232,6 +271,28 @@
 <style>
   .dock {
     scroll-margin-top: 72px; /* the top bar stays over the page */
+  }
+  .cols {
+    position: relative;
+    overflow: hidden; /* what slides in over the ship comes from the edge */
+  }
+  .over {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    /* Every design draws its own panels, some see-through: nothing under this one shows. */
+    background: var(--bg);
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 1px var(--line); /* its edge, where a design's panels have none */
+  }
+  .yes {
+    display: flex;
+    gap: 6px;
+  }
+  .dock:not(.page) :global(.stage.flank) {
+    min-height: 520px;
   }
   .far {
     content-visibility: auto;

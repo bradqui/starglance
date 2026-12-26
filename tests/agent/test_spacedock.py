@@ -60,6 +60,23 @@ def test_a_ship_has_its_mounts_as_it_comes(lists):
     ]
 
 
+def test_each_mount_says_where_it_is_on_the_3d_ship(lists):
+    """By FleetYards' names for them, from the hull in: every one of those alike."""
+    wings, nose, *rest = mount(lists).ship("TEST_Kite")["mounts"]
+    assert wings["spots"] == ["wing_left", "wing_right"]
+    assert wings["on"][0]["spots"] == ["wing_left/g", "wing_right/g"] and wings["on"][0]["n"] == 1
+    assert (nose["spots"], nose["on"][0]["spots"]) == (["nose"], ["nose/g"])
+    assert all(m["spots"] for m in rest)
+    lists.mounts.ships.clear()
+    assert [m["spots"] for m in Dock(lists).ship("TEST_Kite")["mounts"]] == [[]], "nobody said"
+
+
+def test_mounts_that_differ_inside_are_rows_of_their_own(lists):
+    left, right = KITE[0], {**KITE[1], "hardpoints": [place("g", 3)]}
+    a, b = mount(lists, [left, right]).ship("TEST_Kite")["mounts"]
+    assert (a["at"], a["n"], b["at"], b["n"]) == ("0", 1, "1", 1)
+
+
 def test_without_its_mounts_only_the_inside_is_known(lists):
     ship = Dock(lists).ship("TEST_Kite")
     assert not ship["whole"]

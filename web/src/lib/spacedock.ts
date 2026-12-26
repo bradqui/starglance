@@ -39,6 +39,8 @@ export interface DockMount {
   has: DockPart | null;
   /** Something is there that the game's files don't tell. */
   unknown: boolean;
+  /** Where each of them is on the 3D ship, by FleetYards' names from the hull in. */
+  spots: string[];
   on: DockMount[];
 }
 export interface DockShip {
@@ -139,6 +141,45 @@ export function findMount(mounts: DockMount[], at: string): { mount: DockMount; 
 }
 /** Every number along the way: two wings with a gun each are two guns. */
 export const howMany = (found: { mount: DockMount; around: DockMount[] }): number => [...found.around, found.mount].reduce((n, m) => n * m.n, 1);
+
+// ---------------------------------------------------------------- where a mount is
+
+const WHERE = ["nose", "chin", "wing", "wingtip", "body", "tail", "side", "top", "bottom", "belly", "center", "front", "rear"];
+/** The one word that says where they all are ("wing"), as FleetYards names them; "" for none. */
+export function whereOf(m: DockMount): string {
+  const said = m.spots.map((s) => s.split("/").at(-1)!.split(/[_\W]+/));
+  return WHERE.find((w) => said.length > 0 && said.every((words) => words.includes(w))) ?? "";
+}
+
+/** Each of a mount's places on the 3D ship, with what to go by when FleetYards doesn't say where
+ * it is itself: what's on it, the nearest in first. */
+export function placesOf(m: DockMount): string[][] {
+  if (m.kind === "FlightController") return []; // in the ship's computer: nowhere on the hull
+  const under = (x: DockMount): string[] => [...x.on.flatMap((y) => y.spots), ...x.on.flatMap(under)];
+  const deeper = under(m);
+  return m.spots.map((s) => [s, ...deeper.filter((d) => d.startsWith(`${s}/`))]);
+}
+
+export type Marks = Record<string, ([number, number] | null)[]>;
+/** Which side of the ship each box goes, from where its mounts are on the screen: about as much on
+ * each, from the top down, so few lines cross. One with no known place goes last. */
+export function sidesOf(mounts: DockMount[], at: Marks): { left: DockMount[]; right: DockMount[] } {
+  const size = (m: DockMount): number => 1 + m.on.reduce((n, x) => n + size(x), 0);
+  const middle = (m: DockMount): [number, number] | null => {
+    const known = (at[m.at] ?? []).filter((p) => p !== null);
+    return known.length ? [known.reduce((n, p) => n + p[0], 0) / known.length, known.reduce((n, p) => n + p[1], 0) / known.length] : null;
+  };
+  const placed = mounts.map((m) => ({ m, p: middle(m), n: size(m) }));
+  const across = placed.filter((x) => x.p).sort((a, b) => a.p![0] - b.p![0]);
+  const half = across.reduce((n, x) => n + x.n, 0) / 2;
+  const sides = { left: [] as typeof across, right: [] as typeof across };
+  const taken = { left: 0, right: 0 };
+  const put = (side: "left" | "right", x: (typeof across)[number]) => (sides[side].push(x), (taken[side] += x.n));
+  for (const x of across) put(taken.left + x.n / 2 <= half ? "left" : "right", x);
+  for (const side of [sides.left, sides.right]) side.sort((a, b) => a.p![1] - b.p![1]);
+  for (const x of placed.filter((y) => !y.p)) put(taken.left <= taken.right ? "left" : "right", x);
+  return { left: sides.left.map((x) => x.m), right: sides.right.map((x) => x.m) };
+}
 
 // ---------------------------------------------------------------- comparing parts
 

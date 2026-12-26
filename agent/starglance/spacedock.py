@@ -7,13 +7,14 @@ are the price lists' (``publiclists.py``), and whose a ship is, the ledger's (``
 
 - **A mount goes by its path**, ``"3.0"``: the first place on the fourth mount. Mounts alike side by
   side are one, with how many. A mining laser's own places are ``"3.m"``: no source lists them.
+- **Where it is** on the 3D ship is its ``spots``: the names FleetYards has for each of them, from
+  the hull in (``"left_wing/gun"``), which the page finds in the model's own list (0.1).
 - **Without the mounts** only what's inside the ship is there, from what it comes with, and the
   page says so.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from starglance_shared.prices import MAX_ROWS
@@ -29,6 +30,9 @@ FIRST = ("WeaponGun", "MissileLauncher", "BombLauncher", "Turret")
 """What an empty mount is called by, when it takes more than one kind."""
 MODULES = "m"
 """The last step of a path to a mining laser's places for modules."""
+
+Placed = tuple[tuple[Mount, ...], str]
+"""The mounts of one part, and the path of names that leads to them ("" for the ship's own)."""
 
 
 class Dock:
@@ -57,23 +61,26 @@ class Dock:
             "name": ship.name,
             "id": ship.id,
             "whole": whole,
-            "mounts": self._places(mounts, ""),
+            "mounts": self._places([(mounts, "")], ""),
         }
 
-    def _places(self, mounts: Iterable[Mount], under: str) -> list[dict]:
+    def _places(self, same: list[Placed], under: str) -> list[dict]:
+        """Rows for the mounts of a ship, or of a part. ``same``: the mounts, and the path of the
+        part they're on, once for each of several alike, which are one row."""
         out: list[dict] = []
-        alike: dict[Mount, dict] = {}
-        for i, m in enumerate(mounts):
-            if (same := alike.get(m)) is not None:
-                same["n"] += 1
+        rows: dict[tuple, dict] = {}
+        on: dict[str, list[Placed]] = {}
+        for i, m in enumerate(same[0][0]):
+            spots = [f"{pre}{mounts[i].name}" for mounts, pre in same if mounts[i].name]
+            deeper = [(mounts[i].on, f"{pre}{mounts[i].name}/") for mounts, pre in same]
+            if (row := rows.get(m.alike())) is not None:
+                row["n"] += 1
+                row["spots"] += spots
+                on[row["at"]] += deeper
                 continue
-            at = f"{under}{i}"
             here = self.facts.part(m.has)
-            on = self._places(m.on, f"{at}.")
-            if here is not None and here.kind == "WeaponMining" and here.stats.get("modules"):
-                on.append(self._modules(at, here))
-            alike[m] = {
-                "at": at,
+            row = rows[m.alike()] = {
+                "at": f"{under}{i}",
                 "n": 1,
                 "kind": here.kind if here else self._empty(m),
                 "least": m.least,
@@ -81,9 +88,15 @@ class Dock:
                 "fixed": self.facts.stays(m),
                 "has": self._part(here) if here else None,
                 "unknown": bool(m.has) and here is None,
-                "on": on,
+                "spots": spots,
+                "on": [],
             }
-            out.append(alike[m])
+            on[row["at"]] = deeper
+            out.append(row)
+            if here is not None and here.kind == "WeaponMining" and here.stats.get("modules"):
+                row["on"].append(self._modules(row["at"], here))
+        for row in out:
+            row["on"][:0] = self._places(on[row["at"]], f"{row['at']}.")
         return out
 
     @staticmethod
@@ -94,7 +107,8 @@ class Dock:
     def _modules(at: str, laser: Part) -> dict:
         n = int(laser.stats["modules"])
         one = {"kind": "MiningModifier", "least": 0, "most": 0, "fixed": False}
-        return {"at": f"{at}.{MODULES}", "n": n, **one, "has": None, "unknown": False, "on": []}
+        none = {"has": None, "unknown": False, "spots": [], "on": []}
+        return {"at": f"{at}.{MODULES}", "n": n, **one, **none}
 
     @staticmethod
     def _part(part: Part) -> dict[str, Any]:
