@@ -10,15 +10,18 @@
   // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { FLEETYARDS_URL, lists, openLists, switchMounts } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists } from "../../../lib/lists.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
   import { drawer } from "../../../lib/motion";
+  import { asksBoth } from "../../../lib/mountsyes";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { dockShip, dockShips, findMount, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import FleetYardsAsk from "../../FleetYardsAsk.svelte";
+  import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
   import "../shop.css";
   import DockStage from "./DockStage.svelte";
@@ -118,19 +121,6 @@
     Object.assign(pick, { loadout, part: "" });
   }
   const writes = $derived(host.writes && !!part);
-  let busy = $state(false);
-  let mountsFailed = $state("");
-  async function getMounts() {
-    busy = true;
-    mountsFailed = "";
-    try {
-      await switchMounts(true, pick.cls);
-    } catch (e) {
-      mountsFailed = (e as Error).message;
-    } finally {
-      busy = false;
-    }
-  }
 
   /** The ledger is the Ledger's to change, and lists are Requisitions'. */
   const owns = $derived(host.may("cargo") && !!host.part("cargo"));
@@ -255,30 +245,15 @@
               <Totals ship={shown} />
               {#if shown.whole}
                 <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files. Liveries aren't in it.</p>
-              {:else if mounts?.fetching === shown.cls}
-                <p class="note" aria-live="polite">What's inside it. Getting its mounts from FleetYards.net, for the guns and the rest…</p>
-              {:else}
-                <p class="note">
-                  Only what's inside it: shields, coolers, power plants, quantum and jump drives.
-                  {#if mounts?.on}{mounts.errors[shown.cls] ? `${mounts.errors[shown.cls]}, so guns, racks and the rest aren't shown.` : ""}{:else if mounts}Guns, racks and the rest need its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. It then sees your IP address and which ships you pick here.{/if}
-                </p>
-                {#if mounts && !mounts.on}
-                  {#if view.remote}<p class="note">You can switch this on at the PC.</p>
-                  {:else}<div><button type="button" class="set-btn small" disabled={busy} onclick={getMounts}>Get ships' mounts</button></div>{/if}
-                {/if}
-              {/if}
-              {#if drawable && choice === "ask"}
-                <p class="note">Show the ship in 3D, with where each mount is? The model comes from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, which then sees your IP address and which ships you open.</p>
-                <div class="yes">
-                  <button type="button" class="set-btn small primary" onclick={() => (host.prefs.shipModels = "real")}>Show it</button>
-                  <button type="button" class="set-btn small" onclick={() => (host.prefs.shipModels = "generic")}>Not now</button>
-                </div>
+              {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} />{/if}
+              {#if asksBoth(mounts, choice, !view.remote, drawable) && !shown.whole}<!-- one question, above -->
+              {:else if drawable && choice === "ask"}
+                <FleetYardsAsk what="Show the ship in 3D, with where each mount is?" prefs={host.prefs} />
               {:else if drawable && choice === "generic"}
                 <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => (host.prefs.shipModels = "real")}>Show it in 3D</button></div>
               {:else if missing.includes(shown.cls)}
                 <p class="note">FleetYards' 3D ship can't be shown right now.</p>
               {/if}
-              {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
             </div>
             {#if three}
               <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
@@ -322,10 +297,6 @@
     background: var(--bg);
     border-radius: var(--radius);
     box-shadow: 0 0 0 1px var(--line); /* its edge, where a design's panels have none */
-  }
-  .yes {
-    display: flex;
-    gap: 6px;
   }
   .dock:not(.page) :global(.stage.flank) {
     min-height: 520px;

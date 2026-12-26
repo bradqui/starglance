@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { chooseModels, choosePictures } from "../lib/fleetyardsyes";
   import { drawer, slides } from "../lib/motion";
   import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
@@ -121,7 +122,7 @@
     {
       id: "real",
       label: "Real",
-      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs.",
+      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs. On your PC, Starglance also gets the mounts of the ships you pick in Spacedock and the Market from there.",
     },
     {
       id: "generic",
@@ -406,14 +407,14 @@
 
       <Group title="Ships">
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
-          <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
+          <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => chooseModels(prefs, v)} fill />
         </Row>
         {#if tools}
           <Toggle
             label="Show pictures from FleetYards"
             hint="Shows a picture of each item or ship you open in the Market, on a list in Requisitions or in the Ledger. This browser loads it from FleetYards, a community site, which sees your IP address and which one you open."
             checked={prefs.itemPictures === "on"}
-            onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
+            onchange={(on) => choosePictures(prefs, on)}
           />
         {/if}
         <Toggle
