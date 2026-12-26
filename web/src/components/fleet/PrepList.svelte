@@ -75,7 +75,7 @@
   const shown = (l: PrepLine): PrepState => (writing[l.item.id] ? "cant" : (pending[l.item.id] ?? l.state));
 </script>
 
-{#each groups as g (g.title)}
+{#each groups as g (g.id)}
   <small class="label from">{g.title}</small>
   <ol class="items">
     {#each g.lines as l (l.item.id)}

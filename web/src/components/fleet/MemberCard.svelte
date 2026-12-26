@@ -162,16 +162,19 @@
   const shieldLevel = $derived(
     shieldFaces.length ? shieldFaces.reduce((a, b) => a + b, 0) / shieldFaces.length : (s?.shields.level ?? null),
   );
-  // What runs out, those the game sends (today's live game sends no hull or shields).
+  // What runs out, those the game sends (today's live game sends no hull or shields). A meter
+  // is known by its reading's id, never by its label: the label is only what's shown.
+  type MeterId = "hydrogen" | "shields" | "hull" | "quantum-fuel" | "health" | "oxygen" | "hunger" | "thirst";
+  const METER_NAME: Record<MeterId, string> = { hydrogen: "Fuel", shields: "Shields", hull: "Hull", "quantum-fuel": "Quantum", health: "Health", oxygen: "Oxygen", hunger: "Food", thirst: "Water" };
   const meters = $derived(
     s
       ? (
           [
-            ["Fuel", s.h2_fuel, true],
-            ["Shields", shieldLevel, false],
-            ["Hull", s.hull, false],
-            ["Quantum", s.qt_fuel, true],
-          ] as [string, number | null | undefined, boolean][]
+            ["hydrogen", s.h2_fuel, true],
+            ["shields", shieldLevel, false],
+            ["hull", s.hull, false],
+            ["quantum-fuel", s.qt_fuel, true],
+          ] as [MeterId, number | null | undefined, boolean][]
         )
           .filter(([, x]) => x != null)
           .slice(0, wide ? 4 : 3)
@@ -193,14 +196,14 @@
   // ---- on foot ----
   const eva = $derived(m.locomotion === "eva");
   // The gauge that matters most takes the speed dial's place: oxygen on an EVA, else health.
-  const hero = $derived(eva ? { label: "Oxygen", value: v?.oxygen ?? null } : { label: "Health", value: v?.health ?? null });
+  const hero = $derived(eva ? { label: METER_NAME.oxygen, value: v?.oxygen ?? null } : { label: METER_NAME.health, value: v?.health ?? null });
   const rest = $derived(
     v
       ? ([
-          eva ? ["Health", v.health] : ["Oxygen", v.oxygen],
-          ["Food", v.hunger],
-          ["Water", v.thirst],
-        ] as [string, number | null][])
+          eva ? ["health", v.health] : ["oxygen", v.oxygen],
+          ["hunger", v.hunger],
+          ["thirst", v.thirst],
+        ] as [MeterId, number | null][])
       : [],
   );
   const aboard = $derived(m.location?.aboard ?? null);
@@ -261,11 +264,10 @@
   const climbOwn = $derived(lg ? round("climb", 104, 104) : null);
   const gOwn = $derived(lg ? round("g", 104, 104) : null);
   const heroOwn = $derived(round(eva ? "oxygen" : "health", dialPx, dialPx - 14));
-  const METER: Record<string, ReadingId> = { Fuel: "hydrogen", Shields: "shields", Hull: "hull", Quantum: "quantum-fuel", Health: "health", Oxygen: "oxygen", Food: "hunger", Water: "thirst" };
   // A large card has the height for the round ones among its meters.
   const RING_H = 66;
-  const rings = $derived(lg && s && meters.some(([label]) => ringOf(label)));
-  const ringOf = (label: string): Slot => slot(METER[label], RING_H, RING_H);
+  const rings = $derived(lg && s && meters.some(([id]) => ringOf(id)));
+  const ringOf = (id: MeterId): Slot => slot(id, RING_H, RING_H);
   let meterW = $state(0);
   /** Inside one of the boxes beside the dial (two to a row; two px of border, 16 of room).
    * Where that's narrow its unit goes, so the number is never cut short. */
@@ -305,22 +307,23 @@
   // This session goes in the body when the corner holds the ship, or there's no corner.
   const sessionInBody = $derived(!!session && !(corner && !holoShown && tally));
   /** What a meter's label says where the whole word would run into its number (a narrow card). */
-  const BRIEF: Record<string, string> = { Oxygen: "O2", Health: "HP", Shields: "Shld", Quantum: "QT" };
+  const BRIEF: Partial<Record<MeterId, string>> = { oxygen: "O2", health: "HP", shields: "Shld", "quantum-fuel": "QT" };
   const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
   const tone = (x: number | null | undefined) => (x == null ? "" : x < 0.25 ? "bad" : x < 0.5 ? "warn" : "good");
 </script>
 
-{#snippet meterRow(items: [string, number | null | undefined, boolean][])}
+{#snippet meterRow(items: [MeterId, number | null | undefined, boolean][])}
   <div class="meters" style:--n={items.length}>
-    {#each items as [label, x, data] (label)}
+    {#each items as [id, x, data] (id)}
+      {@const label = METER_NAME[id]}
       <!-- (They're all as wide as the first.) -->
       <div bind:clientWidth={() => meterW, (w) => (meterW = w)} class="meter {data ? 'data' : tone(x)}">
         <div class="meter-row">
           <span class="label whole">{label}</span>
-          <span class="label brief" title={label}>{BRIEF[label] ?? label}</span>
+          <span class="label brief" title={label}>{BRIEF[id] ?? label}</span>
           <b class="num">{pct(x)}</b>
         </div>
-        {#if cctx && strip(METER[label]) && meterW}<CardInstrument part={strip(METER[label])!} ctx={cctx} w={meterW} h={15} />{:else}<i style:--v={x ?? 0}></i>{/if}
+        {#if cctx && strip(id) && meterW}<CardInstrument part={strip(id)!} ctx={cctx} w={meterW} h={15} />{:else}<i style:--v={x ?? 0}></i>{/if}
       </div>
     {/each}
   </div>
@@ -477,10 +480,11 @@
       </div>
       {#if rings && cctx}
         <div class="meters round" data-p="2" style:--n={meters.length}>
-          {#each meters as [label, x, data] (label)}
-            {@const o = ringOf(label)}
+          {#each meters as [id, x, data] (id)}
+            {@const label = METER_NAME[id]}
+            {@const o = ringOf(id)}
             <div class="mini">
-              {#if o}<CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span>{:else}<div class="alone">{@render meterRow([[label, x, data]])}</div>{/if}
+              {#if o}<CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span>{:else}<div class="alone">{@render meterRow([[id, x, data]])}</div>{/if}
             </div>
           {/each}
         </div>
@@ -605,13 +609,14 @@
         {/if}
         {#if lg}
           <div class="rings" data-p="2">
-            {#each rest as [label, x] (label)}
-              {@const o = ringOf(label)}
-              {#if o && cctx && mine?.get(METER[label])?.display !== "ring"}<div class="mini"><CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span></div>{:else}<Ring value={x} {label} size={66} />{/if}
+            {#each rest as [id, x] (id)}
+              {@const label = METER_NAME[id]}
+              {@const o = ringOf(id)}
+              {#if o && cctx && mine?.get(id)?.display !== "ring"}<div class="mini"><CardInstrument {...o} ctx={cctx} /><span class="label">{label}</span></div>{:else}<Ring value={x} {label} size={66} />{/if}
             {/each}
           </div>
         {:else}
-          <div data-p="2">{@render meterRow(rest.map(([l, x]) => [l, x, l === "Oxygen"]))}</div>
+          <div data-p="2">{@render meterRow(rest.map(([id, x]) => [id, x, id === "oxygen"]))}</div>
         {/if}
         {#if injured.length && (lg || injured.length > 1)}
           <ul class="hurt" data-p="3" aria-label="Injuries">

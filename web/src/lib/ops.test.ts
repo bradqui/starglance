@@ -100,7 +100,16 @@ describe("the after-action report as text", () => {
     people: [{ member: "1", name: "Rook", role: "Commander", wing: null, colour: null, minutes: 60, ships: [], earned: null, kills: 0, lost: 0, downed: 0 }],
     timeline: [{ t: 60_000, kind: "quantum", text: "Rook arrived at Area18" }],
   };
-  const op = { id: 7, title: "Night run" };
+  const op = { id: 7, title: "Night run", commander: "1" };
+  it("lists the commander even if they never flew, by who they are and not by the word for it", () => {
+    type Person = Parameters<typeof reportText>[1]["people"][number];
+    const person: Person = { ...report.people[0], minutes: 0 };
+    const list = (people: Person[]) => reportText(op, { ...report, people }, null);
+    expect(list([person])).toContain("- **Rook** (Commander)");
+    expect(list([{ ...person, role: "Commandant" }])).toContain("- **Rook** (Commandant)");
+    // Somebody else whose slot happens to be called Commander, and who never flew, isn't listed.
+    expect(list([{ ...person, member: "2", name: "Ace", wing: "Alpha" }])).not.toContain("Ace");
+  });
   it("links to the op on the hub's page", () => {
     expect(reportText(op, report, "https://fleet.example.org").endsWith("\n\nhttps://fleet.example.org/#op=7")).toBe(true);
   });
