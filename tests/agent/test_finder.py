@@ -285,8 +285,11 @@ def test_sold_here_ways_and_sections(catalog):
 
 def test_the_sections_to_pick_from_follow_every_filter(catalog):
     everything = [t.id for t in catalog.things.values()]
+    found = {"kind": ["Example", ""], "maker": "", "rarity": "", "at": []}
+    lootable = [t.name for t in catalog.things.values()][::4] + ["Example Nobody Sells"]
+    catalog.loot({f"game-{n}": {"name": name, **found} for n, name in enumerate(lootable)})
     filters = {
-        "way": ("", "buy", "rent", "craft"),
+        "way": ("", "buy", "rent", "craft", "loot"),
         "here": (False, True),
         "ids": (None, everything[::2], []),
         "only": (None, set(everything[::3])),
