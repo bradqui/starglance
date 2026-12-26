@@ -2,7 +2,8 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, goneSaid, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
@@ -27,72 +28,74 @@
     onclose,
   }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
 
-  const t = $derived(same.first);
+  const it = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
-  const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === t.id));
-  const tool = $derived(runs(t));
-  const gone = $derived(!by.has(t.id));
-  const how = (x: Thing) => [x.source === "seen" ? "Seen in the game" : x.source === "assumed" ? "Worked out" : "Entered", x.t ? (age(x.t, now) === "today" ? "today" : `${age(x.t, now)} ago`) : ""].filter(Boolean).join(" ");
+  const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === it.id));
+  const tool = $derived(runs(it));
+  const gone = $derived(!by.has(it.id));
+  /** How it's known, and since when: "Entered today", "Seen in the game 3 d ago". Under a day
+   * is today, as the Market's ages have it. */
+  const how = (x: Thing) => (!x.t ? t("ledger.how.plain", { source: x.source }) : now - x.t < 86400000 ? t("ledger.how.today", { source: x.source }) : t("ledger.how.ago", { source: x.source, age: age(x.t, now) }));
 </script>
 
 <div class="top">
-  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back" : "Close"}</button>
+  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button>
 </div>
 {#snippet words()}
-  {#if t.kind !== "inert"}<p class="sub">{known && known.section !== kindSaid(t) ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(t)}</p>{/if}
+  {#if it.kind !== "inert"}<p class="sub">{known ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(it)}</p>{/if}
   <h2 class="display">{called(same)}</h2>
-  {#if same.parts.length === 1 && t.name && t.name !== t.what}<p class="sub">{t.what}</p>{/if}
+  {#if same.parts.length === 1 && it.name && it.name !== it.what}<p class="sub">{it.what}</p>{/if}
 {/snippet}
 {#if known}
   <ItemPicture item={known} {prefs}>{@render words()}</ItemPicture>
 {:else}
   <header>
-    <Mark thing={t} {known} big />
+    <Mark thing={it} {known} big />
     <div>{@render words()}</div>
   </header>
 {/if}
-{#if t.kind === "item" || t.kind === "ship"}<ItemText name={t.what} id={known?.id} ship={t.kind === "ship"} />{/if}
+{#if it.kind === "item" || it.kind === "ship"}<ItemText name={it.what} id={known?.id} ship={it.kind === "ship"} />{/if}
 
 {#snippet listed(x: Thing)}
-  {#if x.counted}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}
+  {#if x.counted}<span class="chip waychip listed" title={t("ledger.listed.title", { tool: toolName("shopping") })}>{x.counted === x.n ? t("ledger.row.listed") : t("ledger.listed.some", { amount: amount(x, x.counted) })}</span>{/if}
 {/snippet}
 
-{#if t.name === null || same.parts.length > 1}
-  <p class="much num">{amount(t, same.n)}{#if t.quality !== null}<span class="sub">Quality {qualityLabel(t.quality)}</span>{/if}</p>
+{#if it.name === null || same.parts.length > 1}
+  <p class="much num">{amount(it, same.n)}{#if it.quality !== null}<span class="sub">{t("ledger.detail.quality", { q: qualityLabel(it.quality) })}</span>{/if}</p>
 {/if}
 
 <section>
-  <h3>{gone ? "What became of it" : "Where it is"}</h3>
+  <h3>{gone ? t("ledger.detail.gone") : t("ledger.detail.where")}</h3>
   {#each same.parts as x (x.id)}
     {#if x.name !== null && same.parts.length > 1}
       {@const full = all.filter((y) => y.in === x.id && y.unit === "SCU").reduce((n, y) => n + y.n, 0)}
       <button type="button" class="part" onclick={() => onpick(x)}>
-        <span class="at"><b>{x.name}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : "Empty"}</span>
+        <span class="at"><b>{x.name}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : t("ledger.detail.empty")}</span>
       </button>
     {:else if writes && x.free && same.parts.length > 1}
-      <button type="button" class="part" title="Change this one" onclick={() => onpick(x)}>
+      <button type="button" class="part" title={t("ledger.detail.change")} onclick={() => onpick(x)}>
         <span class="at"><b>{whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
         <span class="n num">{amount(x, x.n)}{@render listed(x)}</span>
       </button>
     {:else}
     <div class="part">
-      <span class="at"><b>{gone ? x.state[0].toUpperCase() + x.state.slice(1) : whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+      <span class="at"><b>{gone ? goneSaid(x.state) : whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
       <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if !gone}{@render listed(x)}{/if}</span>
     </div>
     {/if}
   {/each}
 </section>
 
-{#if writes && t.free && !gone && same.parts.length === 1}
-  <Changes thing={t} {all} {ships} {places} {here} {onchanged} />
+{#if writes && it.free && !gone && same.parts.length === 1}
+  <Changes thing={it} {all} {ships} {places} {here} {onchanged} />
 {/if}
 
 {#if inside.length}
   <section>
-    <h3>In it</h3>
+    <h3>{t("ledger.detail.inside")}</h3>
     {#each inside as x (x.id)}
       <button type="button" class="part" onclick={() => onpick(x)}>
-        <span class="at"><b>{title(x)}</b><span class="sub">{kindSaid(x)}{x.quality !== null ? ` · quality ${qualityLabel(x.quality)}` : ""}</span></span>
+        <span class="at"><b>{title(x)}</b><span class="sub">{[kindSaid(x), x.quality !== null ? t("ledger.row.quality", { q: qualityLabel(x.quality) }) : ""].filter(Boolean).join(" · ")}</span></span>
         <span class="n num">{x.name === null ? amount(x, x.n) : ""}</span>
       </button>
     {/each}
@@ -101,7 +104,7 @@
 
 {#if tool || known}
   <div class="foot">
-    {#if tool && !gone}<button type="button" class="set-btn small" title="{toolName(tool)} keeps this one, so it's changed there" onclick={() => pickTool(tool)}>Open {toolName(tool)}</button>{/if}
+    {#if tool && !gone}<button type="button" class="set-btn small" title={t("ledger.detail.runs", { tool: toolName(tool) })} onclick={() => pickTool(tool)}>{t("ledger.detail.open", { tool: toolName(tool) })}</button>{/if}
     {#if known}
       <button
         type="button"
@@ -109,7 +112,7 @@
         onclick={() => {
           picked.id = known.id;
           pickTool("finder");
-        }}>See it in the Market</button
+        }}>{t("ledger.detail.market", { tool: toolName("finder") })}</button
       >
     {/if}
   </div>

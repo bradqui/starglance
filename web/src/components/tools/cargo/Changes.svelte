@@ -5,6 +5,7 @@
   import { untrack } from "svelte";
   import { aboard, title, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { calm, fold } from "../../../lib/motion";
   import { parsePrice } from "../../../lib/shopping.svelte";
   import { alsoSaid } from "../../../lib/tools.svelte";
@@ -65,32 +66,29 @@
     open = null;
     onchanged(id);
   }
-  const names = $derived(inIt.length === 1 ? title(inIt[0]) : `the ${inIt.length} things`);
-  const CHOICES: { what: What; label: string; go: string }[] = [
-    { what: "move", label: "Move", go: "Move" },
-    { what: "used", label: "Used", go: "Used" },
-    { what: "sold", label: "Sold", go: "Sold" },
-    { what: "lost", label: "Lost", go: "Lost" },
-  ];
+  /** "What about Bag 1 in it?", "What about the 3 things in it?" */
+  const restAsk = $derived(inIt.length === 1 ? t("ledger.change.rest.one", { name: title(inIt[0]) }) : t("ledger.change.rest.many", { n: inIt.length }));
+  /** What can be said of it that asks something first. A button and the one that answers its
+   * question say the same word: `ledger.change.<what>`. */
+  const CHOICES = ["move", "used", "sold", "lost"] as const;
   /** On a phone the result line stays over the foot of the page: a question opens clear of it. */
   const clear = (e: Event) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
-  const go = $derived(CHOICES.find((c) => c.what === open)?.go);
 </script>
 
 <section>
   <div class="acts">
-    {#each CHOICES.filter((c) => !(ship && c.what === "used")) as c (c.what)}
-      <button type="button" class="set-btn small" aria-expanded={open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
+    {#each CHOICES.filter((c) => !(ship && c === "used")) as c (c)}
+      <button type="button" class="set-btn small" aria-expanded={open === c} disabled={cargo.busy} onclick={() => ask(c)}>{t(`ledger.change.${c}`)}</button>
     {/each}
-    <button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>
-    {#if thing.removable}<button type="button" class="set-btn small danger" title="Entered by mistake: it's no longer recorded as yours" disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>Remove</button>{/if}
+    <button type="button" class="set-btn small" title={t("ledger.change.still.title")} disabled={cargo.busy} onclick={() => say("known")}>{t("ledger.change.still.button")}</button>
+    {#if thing.removable}<button type="button" class="set-btn small danger" title={t("ledger.change.remove.title")} disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>{t("ledger.change.remove.button")}</button>{/if}
   </div>
   {#if open === "forget"}
-    <div class="still" transition:fold onintroend={clear} role="group" aria-label="Do you still have it?">
-      <p>Do you still have it? {also}</p>
+    <div class="still" transition:fold onintroend={clear} role="group" aria-label={t("ledger.change.forget.ask")}>
+      <p>{t("ledger.change.forget.ask")} {also}</p>
       <div class="acts end">
-        <button type="button" class="set-btn small" onclick={() => (open = null)}>Yes, keep it</button>
-        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={() => say("forget")}>No, remove it</button>
+        <button type="button" class="set-btn small" onclick={() => (open = null)}>{t("ledger.change.forget.keep")}</button>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={() => say("forget")}>{t("ledger.change.forget.remove")}</button>
       </div>
     </div>
   {:else if open}
@@ -103,20 +101,20 @@
       }}
     >
       <div class="fields">
-        {#if thing.n > 1}<span class="set-field"><span>How many, of {thing.n}</span><Amount label="How many" max={thing.n} bind:value={n} /></span>{/if}
-        {#if open === "move"}<WhereTo bind:to ships={others} {places} label="Where is it now?" />{/if}
-        {#if open === "sold"}<label class="set-field"><span>Got for {thing.n > 1 && n > 1 ? `all ${n}` : "it"}, aUEC</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+        {#if thing.n > 1}<span class="set-field"><span>{t("ledger.count.of", { n: String(thing.n) })}</span><Amount label={t("ledger.count.label")} max={thing.n} bind:value={n} /></span>{/if}
+        {#if open === "move"}<WhereTo bind:to ships={others} {places} label={t("ledger.change.where")} />{/if}
+        {#if open === "sold"}<label class="set-field"><span>{thing.n > 1 && n > 1 ? t("ledger.change.paid.all", { n: String(n) }) : t("ledger.change.paid.one")}</span><input class="set-input num" inputmode="numeric" placeholder={t("ledger.optional")} bind:value={paid} /></label>{/if}
       </div>
       {#if inIt.length}
         <div class="set-field rest">
-          <span>What about {names} in it?</span>
-          <Seg options={[{ id: "along", label: open === "move" ? "Goes along" : open === "sold" ? "Sold too" : "Lost too" }, { id: "stay", label: open === "move" ? "Stays there" : "Still have it" }]} bind:value={rest} label="What about {names} in it?" />
+          <span>{restAsk}</span>
+          <Seg options={[{ id: "along", label: open === "move" ? t("ledger.change.rest.along.move") : open === "sold" ? t("ledger.change.rest.along.sold") : t("ledger.change.rest.along.lost") }, { id: "stay", label: open === "move" ? t("ledger.change.rest.stay.move") : t("ledger.change.rest.stay.kept") }]} bind:value={rest} label={restAsk} />
         </div>
       {/if}
-      {#if badPrice}<p class="set-alert warn">What you got is a whole number, or nothing.</p>{/if}
+      {#if badPrice}<p class="set-alert warn">{t("ledger.change.bad_price")}</p>{/if}
       <div class="acts end">
-        <button type="button" class="set-btn small" onclick={() => (open = null)}>Cancel</button>
-        <button type="submit" class="set-btn small primary" disabled={!ready}>{go}</button>
+        <button type="button" class="set-btn small" onclick={() => (open = null)}>{t("kit.cancel")}</button>
+        <button type="submit" class="set-btn small primary" disabled={!ready}>{t(`ledger.change.${open}`)}</button>
       </div>
     </form>
   {/if}

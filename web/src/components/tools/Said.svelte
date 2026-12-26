@@ -3,6 +3,7 @@
   // change did, with Undo, or why it couldn't be made. It goes with ✕ or on leaving the tool:
   // the last change can still be undone from the page's own Undo.
   import { onDestroy, untrack } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { ChangeSaid } from "../../lib/tools.svelte";
 
   let { tool, onundo }: { tool: { said: ChangeSaid | null; busy: boolean }; onundo: (rev: number) => void } = $props();
@@ -15,9 +16,9 @@
 <div class="said" class:empty={!said} class:bad={said?.error} role="status">
   <span class="text">{said?.text ?? ""}</span>
   {#if said?.undo != null}
-    <button type="button" class="set-btn small" disabled={tool.busy} onclick={() => onundo(said.undo!)}>Undo</button>
+    <button type="button" class="set-btn small" disabled={tool.busy} onclick={() => onundo(said.undo!)}>{t("tools.said.undo")}</button>
   {/if}
-  <button type="button" class="set-btn small close" title="Close" aria-label="Close this message" onclick={close}>
+  <button type="button" class="set-btn small close" title={t("kit.close")} aria-label={t("tools.said.close")} onclick={close}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
   </button>
 </div>

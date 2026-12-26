@@ -6,6 +6,7 @@
   // The PC changes them; a paired device reads them.
   // Built from the settings kit, so it moves as the kit does (docs/MOTION.md): rows fold open,
   // and another tool's page, keyed by the tool, rises into the last one's place.
+  import { maybe, t } from "../../lib/lang/lang.svelte";
   import { phone } from "../../lib/phone.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import {
@@ -18,6 +19,7 @@
     toolPick,
     toolLine,
     toolName,
+    toolSub,
     TOOLS,
     unsaved,
     when,
@@ -36,6 +38,7 @@
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
   import PhonePick from "../PhonePick.svelte";
+  import T from "../T.svelte";
 
   let {
     tools,
@@ -58,8 +61,12 @@
     prefs: Prefs;
   } = $props();
 
-  const tool = $derived(TOOLS.find((t) => t.id === toolPick.id) ?? TOOLS[0]);
-  const activity = $derived(tools?.activities.find((a) => a.id === tool.id) ?? { id: tool.id, label: tool.name });
+  const tool = $derived(TOOLS.find((x) => x.id === toolPick.id) ?? TOOLS[0]);
+  const name = $derived(toolName(tool.id));
+  const activity = $derived(tools?.activities.find((a) => a.id === tool.id) ?? { id: tool.id, label: name });
+  /** What you're doing, by its id: mining has words of its own in every sentence, and one this
+   * page doesn't know yet goes in by the name the agent gives it. */
+  const doing = $derived({ activity: activity.id, label: activity.label });
   const running = $derived(tools?.running?.activity === tool.id ? tools.running : null);
   /** Another activity's session runs (one at a time). */
   const other = $derived(tools?.running && tools.running.activity !== tool.id ? tools.running : null);
@@ -102,8 +109,8 @@
   let entering = $state(false);
   let from = $state("");
   let to = $state("");
-  function local(t: number): string {
-    const d = new Date(t - new Date(t).getTimezoneOffset() * 60000);
+  function local(at: number): string {
+    const d = new Date(at - new Date(at).getTimezoneOffset() * 60000);
     return d.toISOString().slice(0, 16);
   }
   function openEnter() {
@@ -115,9 +122,9 @@
     if (!entering) return "";
     const a = Date.parse(from);
     const b = Date.parse(to);
-    if (Number.isNaN(a) || Number.isNaN(b)) return "Fill in both times.";
-    if (b <= a) return "It ends after it starts.";
-    if (b > Date.now() + 60000) return "It can't end in the future.";
+    if (Number.isNaN(a) || Number.isNaN(b)) return t("tools.enter.error.both");
+    if (b <= a) return t("tools.enter.error.order");
+    if (b > Date.now() + 60000) return t("tools.enter.error.future");
     return "";
   });
   async function saveEntered() {
@@ -127,13 +134,11 @@
 
   function summary(s: ToolSession): string {
     const active = activeMs(s, now);
-    const parts = [`${duration(active)} in the game`];
-    const t = s.totals;
-    if (t && (t.ore > 0 || t.inert > 0)) {
-      let mined = `${scu(t.ore)} SCU mined`;
-      if (t.lost) mined += `, ${scu(t.lost)} lost`;
-      parts.push(mined);
-      const worth = madeLabel(t, active);
+    const parts = [t("tools.session.time", { time: duration(active) })];
+    const made = s.totals;
+    if (made && (made.ore > 0 || made.inert > 0)) {
+      parts.push(made.lost ? t("tools.session.mined_lost", { ore: scu(made.ore), lost: scu(made.lost) }) : t("tools.session.mined", { ore: scu(made.ore) }));
+      const worth = madeLabel(made, active);
       if (worth) parts.push(worth);
     }
     const ships = spanNames(s.ships);
@@ -142,6 +147,8 @@
     if (places) parts.push(places);
     return parts.join(" · ");
   }
+  /** An activity's name: this page's word for one it knows, else the agent's. */
+  const activityName = (a: { id: string; label: string }) => maybe(`tools.activity.${a.id}`) ?? a.label;
   function length(s: ToolSession): string {
     return s.ended ? duration(s.ended - s.started) : "";
   }
@@ -155,13 +162,11 @@
     if (running) {
       const place = running.places.length ? running.places[running.places.length - 1].value : "";
       const ships = spanNames(running.ships);
-      const away = running.active_since == null ? "not in the game now" : "";
-      return [activity.label, place, `${duration(activeMs(running, now))} in the game`, ships, away].filter(Boolean).join(" · ");
+      const away = running.active_since == null ? t("tools.now.away") : "";
+      return [activityName(activity), place, t("tools.session.time", { time: duration(activeMs(running, now)) }), ships, away].filter(Boolean).join(" · ");
     }
-    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${toolName(other.activity)} first.`;
-    return offered
-      ? `No session running · you're ${activity.label.toLowerCase()} now.`
-      : "No session running. Start one when you begin; nothing starts by itself.";
+    if (other) return t("tools.line.other", { activity: other.activity, label: other.label, tool: toolName(other.activity) });
+    return offered ? t("tools.line.doing", doing) : t("tools.line.none");
   });
 
   const host = $derived<ToolHostInfo>({
@@ -195,47 +200,50 @@
 
 <!-- The sessions kept. On the page, or in the settings of a tool with a page of its own
      (Mining: decision 293.4). -->
+<!-- A number in a sentence, in the page's figures. -->
+{#snippet num(words: string)}<span class="num">{words}</span>{/snippet}
+
 {#snippet records()}
   {#if tools}
     {#if ownNow && error}<p class="set-alert warn">{error}</p>{/if}
     {#if writes}
-      <Group title="Forgot to start one?">
+      <Group title={t("tools.enter.title")}>
         {#if entering}
-          <Row label="Started" stack>
+          <Row label={t("tools.enter.started")} stack>
             <input class="set-input" type="datetime-local" bind:value={from} max={to} />
           </Row>
-          <Row label="Ended" stack>
+          <Row label={t("tools.enter.ended")} stack>
             <input class="set-input" type="datetime-local" bind:value={to} min={from} />
           </Row>
-          <Row label="Add it" hint={enterError || "Times can be rough. All of it counts as time in the game."}>
-            <button type="button" class="set-btn" onclick={() => (entering = false)}>Cancel</button>
-            <button type="button" class="set-btn" disabled={busy || !!enterError} onclick={saveEntered}>Save</button>
+          <Row label={t("tools.enter.add.label")} hint={enterError || t("tools.enter.add.hint")}>
+            <button type="button" class="set-btn" onclick={() => (entering = false)}>{t("kit.cancel")}</button>
+            <button type="button" class="set-btn" disabled={busy || !!enterError} onclick={saveEntered}>{t("kit.save")}</button>
           </Row>
         {:else}
-          <Row label="Enter a session afterwards" hint="When it started and ended, roughly.">
-            <button type="button" class="set-btn" onclick={openEnter}>Enter…</button>
+          <Row label={t("tools.enter.label")} hint={t("tools.enter.hint")}>
+            <button type="button" class="set-btn" onclick={openEnter}>{t("tools.enter.button")}</button>
           </Row>
         {/if}
       </Group>
     {/if}
 
-    <Group title="History" note={history.length ? undefined : "Sessions you end show here."} bare={!history.length}>
+    <Group title={t("tools.history.title")} note={history.length ? undefined : t("tools.history.none")} bare={!history.length}>
       {#if week}
         <p class="week">
-          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0}{" · "}<span class="num">{scu(week.ore)}</span> SCU mined{/if}{#if week.made != null}{week.left ? " ≈ " : " · "}<span class="num">{auec(week.made)}</span> aUEC{/if}
+          <T id="tools.week.sessions" values={{ n: week.n, count: String(week.n) }} {num} />{#if week.ore > 0}{" · "}<T id="tools.week.mined" values={{ ore: scu(week.ore) }} {num} />{/if}{#if week.made != null}{week.left ? " ≈ " : " · "}<T id="tools.week.made" values={{ auec: auec(week.made) }} {num} />{/if}
         </p>
       {/if}
       {#each history as s (s.id)}
         <Row label="{when(s.started, now)} · {length(s)}" hint={summary(s)}>
-          {#if s.source === "entered"}<span class="chip src" title="Entered afterwards: its times are rough">Entered</span>{/if}
-          {#if s.ended_how === "idle"}<span class="chip src" title="Nothing happened for 4 hours, so it ended by itself">Ended by itself</span>{/if}
+          {#if s.source === "entered"}<span class="chip src" title={t("tools.history.entered.title")}>{t("tools.history.entered.chip")}</span>{/if}
+          {#if s.ended_how === "idle"}<span class="chip src" title={t("tools.history.idle.title")}>{t("tools.history.idle.chip")}</span>{/if}
           {#if writes}
             <Ask
               class="set-btn small danger"
-              label="Delete"
-              question="Delete this session?"
-              yes="Delete it"
-              no="Keep it"
+              label={t("tools.history.delete.button")}
+              question={t("tools.history.delete.ask")}
+              yes={t("tools.history.delete.yes")}
+              no={t("tools.history.delete.no")}
               danger
               onyes={() => call({ action: "delete", id: s.id })}
             />
@@ -245,31 +253,31 @@
     </Group>
 
     <p class="foot">
-      {tools.kept ? "Kept on this PC, with a copy a day. Nothing here goes to a fleet." : ""}
-      {view.remote ? (view.full ? "Entering or deleting a session is done on the PC." : "Start and end sessions here; other changes are made on the PC, or from a device with Full control.") : ""}
+      {tools.kept ? t("tools.foot.kept") : ""}
+      {view.remote ? (view.full ? t("tools.foot.full") : t("tools.foot.device")) : ""}
     </p>
   {/if}
 {/snippet}
 
 {#if unsaved.next}
   {@const to = unsaved.next}
-  <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
-    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {toolName(to)} now.</p>
+  <Dialog title={t("tools.leave.title", { tool: name })} onClose={() => (unsaved.next = null)}>
+    <p>{t("tools.leave.text", { what: unsaved.what ?? "", tool: toolName(to) })}</p>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
-      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
+      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>{t("tools.leave.stay")}</button>
+      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>{t("tools.leave.go")}</button>
     {/snippet}
   </Dialog>
 {/if}
 
-<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? tool.name : `${tool.name}: your records`}>
+<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? name : t("tools.label", { tool: name })}>
   {#if phone.on && TOOLS.length > 1}
     <!-- Over everything, so a tool that keeps no records can be reached when the records can't
          be opened (decision 287.5). -->
     <PhonePick
-      title="Tools"
-      what="Tool"
-      places={TOOLS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, line: toolLine(t, tools?.running ?? null, now) }))}
+      title={t("nav.tools")}
+      what={t("tools.pick.label")}
+      places={TOOLS.map((x) => ({ id: x.id, name: toolName(x.id), icon: x.icon, line: toolLine({ id: x.id, sub: toolSub(x.id) }, tools?.running ?? null, now) }))}
       at={tool.id}
       onPick={(id) => pickTool(id as ToolId)}
     />
@@ -283,14 +291,14 @@
       <p class="set-alert warn" role="status">{problem.problem}</p>
       {#if problem.can_start_new}
         <Group>
-          <Row label="Start new records" hint={view.remote ? "On the PC only." : "The old file is kept beside them."}>
+          <Row label={t("tools.records.new.label")} hint={view.remote ? t("tools.records.new.pc_only") : t("tools.records.new.hint")}>
             {#if !view.remote}
               <Ask
                 class="set-btn"
-                label="Start…"
-                question="Start with no ships, bags or sessions? The old file is kept."
-                yes="Start"
-                no="Not now"
+                label={t("tools.records.new.button")}
+                question={t("tools.records.new.ask")}
+                yes={t("tools.records.new.yes")}
+                no={t("tools.records.new.no")}
                 onyes={startNew}
               />
             {/if}
@@ -300,27 +308,21 @@
       {#if error}<p class="set-alert warn">{error}</p>{/if}
     </div>
   {:else if !tools}
-    <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
+    <p class="wait">{socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none")}</p>
   {:else}
     {#key tool.id}
     <div class="set-page">
       {#if tools.newer}
-        <p class="set-alert warn">
-          These records were changed by a newer version of Starglance. They're shown as they are; update Starglance to
-          change them.
-        </p>
+        <p class="set-alert warn">{t("tools.newer")}</p>
       {/if}
       {#if tools.set_aside}
-        <p class="set-alert warn">
-          Your tool records were damaged, so new ones were started. The damaged file is kept as {tools.set_aside}, and the
-          last week's copies are in the backups folder beside it.
-        </p>
+        <p class="set-alert warn">{t("tools.set_aside", { file: tools.set_aside })}</p>
       {/if}
       {#if tools.universe}
-        <p class="foot">Your {tools.universe} records. LIVE's are kept apart and come back when you play there.</p>
+        <p class="foot">{t("tools.universe", { universe: tools.universe })}</p>
       {/if}
       {#if !tools.kept}
-        <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
+        <p class="foot">{t("tools.replay")}</p>
       {/if}
 
       {#if part?.error}
@@ -328,33 +330,31 @@
       {/if}
 
       {#if part?.error && page.sessions}
-      <Group title="Now">
+      <Group title={t("tools.now.title")}>
         {#if running}
-          <Row label="{activity.label} session" hint="Started {when(running.started, now)}">
+          <Row label={t("tools.now.session", doing)} hint={t("tools.now.started", { when: when(running.started, now) })}>
             {#if startEnd}
-              <button type="button" class="set-btn" disabled={busy} onclick={() => call({ action: "end" })}>End session</button>
+              <button type="button" class="set-btn" disabled={busy} onclick={() => call({ action: "end" })}>{t("tools.now.end")}</button>
             {/if}
             {#snippet more()}
-              <p class="line"><span class="num">{duration(activeMs(running, now))}</span> in the game{#if running.active_since == null}<span class="muted"> · not in the game now</span>{/if}</p>
-              {#if running.ships.length}<p class="line"><span class="k label">Ships</span> {spanNames(running.ships)}</p>{/if}
-              {#if running.places.length}<p class="line"><span class="k label">Places</span> {spanNames(running.places)}</p>{/if}
+              <p class="line"><T id="tools.now.time" values={{ time: duration(activeMs(running, now)) }} {num} />{#if running.active_since == null}<span class="muted">{" · "}{t("tools.now.away")}</span>{/if}</p>
+              {#if running.ships.length}<p class="line"><span class="k label">{t("tools.now.ships")}</span> {spanNames(running.ships)}</p>{/if}
+              {#if running.places.length}<p class="line"><span class="k label">{t("tools.now.places")}</span> {spanNames(running.places)}</p>{/if}
               {#if tools.end_offer}
-                <p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>
+                <p class="set-alert">{t("tools.now.closed")}</p>
               {/if}
             {/snippet}
           </Row>
         {:else if other}
-          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {toolName(other.activity)} first." off />
+          <Row label={t("tools.now.other.label", { activity: other.activity, label: other.label })} hint={t("tools.now.other.hint", { tool: toolName(other.activity) })} off />
         {:else}
           <Row
-            label="No session running"
-            hint={offered
-              ? `You're ${activity.label.toLowerCase()} now.`
-              : `Start one when you begin. Nothing starts by itself.`}
+            label={t("tools.now.none.label")}
+            hint={offered ? t("tools.now.none.doing", doing) : t("tools.now.none.hint")}
           >
             {#if startEnd}
               <button type="button" class="set-btn primary" disabled={busy} onclick={() => call({ action: "start", activity: tool.id })}
-                >Start a session</button
+                >{t("tools.now.start")}</button
               >
             {/if}
           </Row>
@@ -366,7 +366,7 @@
       {#if ownNow}
         <page.page state={part?.state} {host} />
       {:else if !part}
-        <p class="wait">Waiting for the agent…</p>
+        <p class="wait">{t("tools.wait.agent")}</p>
       {/if}
 
       {#if part?.error && page.sessions}{@render records()}{/if}
