@@ -38,7 +38,7 @@ def facts() -> ShipFacts:
     g.ship("TEST_Kite", "Test Kite", on("shld_stock"), on("SHLD_Mini"), drive, on("gun"))
     g.ship("TEST_Barge", "Test Barge", on("shld_bastion"))
     g.ship("TEST_Heron", "Test Heron", on("shld_own"))
-    g.ship("TEST_Dish", "Test Dish", on("gun"))
+    g.ship("TEST_Dish", "Test Dish\\n", on("gun"))
     return ShipFacts(g.read())
 
 
@@ -55,6 +55,7 @@ def test_a_place_takes_parts_like_the_one_it_comes_with(facts):
     assert takes("TEST_Heron") == {"Heron's Own Shield": 1}, "made for it, so nothing else"
     assert takes("TEST_Barge") == {"Bastion Shield Generator": 1}
     assert takes("TEST_Dish") == {}, "a gun's mount may be fixed, and nothing says so"
+    assert facts.ships["TEST_Dish"].name == "Test Dish", "without the line break it ends in"
 
 
 @pytest.fixture

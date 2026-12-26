@@ -214,7 +214,9 @@ def extract(data: bytes, ini: str) -> dict:
         elif (part := reading.part(cls, parts)) is not None:
             inside[cls] = part
         vehicle = reading.go(parts.get("VehicleComponentParams"))
-        if not (name := reading.text(vehicle.get("vehicleName"))):
+        # One of the game's names ends in a line break, written out.
+        name = " ".join(reading.text(vehicle.get("vehicleName")).replace("\\n", " ").split())
+        if not name:
             continue
         maker = reading.go(reading.go(vehicle.get("manufacturer")).get("Localization"))
         loadout = reading.go(parts.get("SEntityComponentDefaultLoadoutParams")).get("loadout")
