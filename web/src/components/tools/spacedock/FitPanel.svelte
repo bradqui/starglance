@@ -111,7 +111,7 @@
 
 {#if open?.listed}
   {#if adds}<div class="top"><AddingTo /></div>{/if}
-  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} crafting={false} onclose={() => (part = "")} />
+  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (part = "")} />
 {:else if open}
   <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
   <p class="sub">{found ? mountName(found.mount) : ""}</p>
