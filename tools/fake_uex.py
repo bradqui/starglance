@@ -82,6 +82,25 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         for n, (name, cat, offers) in enumerate(goods, 1)
         for at, price, days in offers
     ]
+    # Sold by the SCU, in boxes: (shop, price for 1 SCU, boxes, days ago).
+    metals = [
+        ("Titanium", [(1, 900, "1,2,4", 1), (4, 800, "4,8", 3), (6, 700, "8,16", 20)]),
+        ("Copper", [(4, 300, "1,2,4", 2), (5, 280, "", 2)]),
+        ("Laranite", [(9, 100, "1", 1)]),
+        ("Only Bought Here", [(1, 0, "1", 1)]),
+    ]
+    goods_prices = [
+        {
+            "id_commodity": n,
+            "id_terminal": at,
+            "price_buy": price,
+            "container_sizes": boxes,
+            "date_modified": now - days * DAY,
+            "commodity_name": name,
+        }
+        for n, (name, offers) in enumerate(metals, 1)
+        for at, price, boxes, days in offers
+    ]
     vehicles = [
         {"id": 1, "name": "Heron", "name_full": "Example Heron", "company_name": "Example Yards"},
         {"id": 2, "name": "Mole", "name_full": "Example Dune Mole", "company_name": "Test Motors"},
@@ -103,6 +122,7 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             {"id_vehicle": v, "id_terminal": t, "price_rent": p, "date_modified": now - d * DAY}
             for v, t, p, d in rent
         ],
+        "commodities_prices_all": goods_prices,
         "data_parameters": {
             "global": {"game_version": "9.1.1", "game_version_ptu": None},
             "commodity": {"ttl": 15},

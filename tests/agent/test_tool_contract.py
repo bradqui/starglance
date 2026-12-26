@@ -30,6 +30,25 @@ SHELF = Catalog(
     [Thing(THING, "Example Shield", "Systems", "Shields", offers=[Price(1, 50, 1, "buy", "test")])],
 )
 """One made-up thing in one made-up shop, for tools that look at the price lists."""
+SHELF.craft(
+    {
+        THING: {
+            "name": "Example Shield",
+            "kind": ["Shield", "Small"],
+            "maker": "",
+            "s": 60,
+            "pick": 1,
+            "parts": [
+                {
+                    "name": "Core",
+                    "pick": 1,
+                    "of": [{"name": "Titanium", "id": "", "min": 0, "scu": 0.5}],
+                    "makes": [],
+                }
+            ],
+        }
+    }
+)
 
 
 def mining_samples(tools):
@@ -123,6 +142,12 @@ def shopping_samples(tools):
     yield {"action": "use", "need": need, "holding": held}
     yield {"action": "undo", "rev": s.rev}
     yield {"action": "forget", "holding": held}
+    yield {"action": "way", "need": need, "way": "craft"}
+    metal = lambda: s.state()["lists"][0]["materials"][0]  # noqa: E731
+    yield {"action": "offers", "need": metal()["id"]}
+    yield {"action": "material", "need": metal()["id"], "way": "mine", "place": "Lyria"}
+    yield {"action": "quality", "need": metal()["id"], "quality": 500}
+    yield {"action": "crafted", "need": need, "amount": 1}
     yield {"action": "remove", "need": need}
     yield {"action": "list_rename", "list": lid, "name": "Else"}
     yield {"action": "list_done", "list": lid, "done": True}
@@ -159,7 +184,7 @@ SAMPLES = {
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
-    "shopping": {"plan"},
+    "shopping": {"plan", "offers"},
     "cargo": {"look"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
