@@ -226,23 +226,6 @@ export function ringName(ring: number): string {
   return t(`market.ring.${RING_IDS[ring] ?? RING_IDS[ELSEWHERE]}`);
 }
 
-/** The same by its number, for the pages that read it as a list (`RINGS[ring]`). It holds no
- * words: each is looked up as it's read, so read it while drawing. New code calls `ringName`. */
-export const RINGS: Readonly<Record<number, string>> = {
-  get 0() {
-    return ringName(0);
-  },
-  get 1() {
-    return ringName(1);
-  },
-  get 2() {
-    return ringName(2);
-  },
-  get 3() {
-    return ringName(3);
-  },
-};
-
 /** An item's prices for one way to get it, in groups: by how near, or by system when the
  * agent doesn't know where you are. They come nearest first, then cheapest. A group's `key`
  * is what it is (a ring or a system), its `name` what to call it. */

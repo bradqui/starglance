@@ -22,7 +22,7 @@
   const shown = $derived(mine && !list.shown.includes(mine) ? [...list.shown, mine] : list.shown);
 </script>
 
-{#each groupOffers(shown, way) as g (g.name)}
+{#each groupOffers(shown, way) as g (g.key)}
   <p class="ring">{g.name}</p>
   {#each g.offers as o (o.at)}
     <button type="button" class="pickway" aria-pressed={picked === o.at} {disabled} onclick={() => picked !== o.at && onpick(o)}>
