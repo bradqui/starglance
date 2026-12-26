@@ -29,6 +29,9 @@ export interface ListsState {
   loot: number;
   /** How many ships it's known of what goes inside them (decision 368.1). */
   ships: number;
+  /** The mounts of the ships picked, from FleetYards, with a switch of its own (decision 370.1);
+   * null in a replay. */
+  mounts: MountsState | null;
   sections: ListsSection[];
   /** Days until an item's price is marked old. */
   old_days: number;
@@ -36,6 +39,17 @@ export interface ListsState {
   patch: string | null;
 }
 
+export interface MountsState {
+  on: boolean;
+  /** The class of the ship being asked for. */
+  fetching: string | null;
+  /** The classes of the ships whose mounts are here. */
+  known: string[];
+  /** Why there are none, or no newer ones, by class. */
+  errors: Record<string, string>;
+}
+
+export const FLEETYARDS_URL = "https://fleetyards.net";
 export const UEX_URL = "https://uexcorp.space";
 
 /** The agent's state: asked for when a tool that needs it opens, then kept by the live feed. */
@@ -62,5 +76,14 @@ export async function switchUex(on: boolean, tool: ToolId): Promise<void> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ uex: on, for: tool }),
+  });
+}
+
+/** Ships' mounts from FleetYards, on or off: the PC's own page only, too. `ship`: the one picked. */
+export async function switchMounts(on: boolean, ship = ""): Promise<void> {
+  lists.state = await ask<ListsState>("/api/finder/mounts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ on, ship }),
   });
 }
