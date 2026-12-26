@@ -857,7 +857,7 @@ class Hub:
         token = request.match_info["token"]
         member = self.db.use_login_link(token)
         if member is None or not member.active:
-            return page(410, "Link expired", "Open the fleet from your agent again.")
+            return page(request, 410, "link_expired", self.web_dir)
         resp = web.HTTPFound(valid_next(request.query.get("next", "/")))
         # A link a paired device asked the PC for (decision 269.9): a day, and limited.
         self.auth.sign_in(

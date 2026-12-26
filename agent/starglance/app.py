@@ -44,7 +44,7 @@ from starglance_shared.versions import is_beta, version_name
 
 from . import BUILD, DISCORD_URL, __version__, handover, localcall, paths, winplace, words
 from .errors import Invalid, said, wrong
-from .words import say
+from .words import say, say_first
 
 log = logging.getLogger(__name__)
 
@@ -395,6 +395,13 @@ def file_type() -> str:
     letters, digits and spaces only, so a translation with anything else gives the English."""
     name = say("appwin.file_type")
     return name if re.fullmatch(r"[\w ]+", name) else words.FALLBACK["appwin.file_type"]
+
+
+def tray_tip() -> str:
+    """What the tray icon says under the pointer: the app and its version, and a test
+    build's name (decision 282.1)."""
+    name = f"{APP_NAME} {version_name(__version__)}"
+    return say("tray.test_build", name=name, build=BUILD) if BUILD else name
 
 
 @dataclass(frozen=True)
@@ -1045,7 +1052,11 @@ class App:
 
         error = asyncio.run_coroutine_threadsafe(go(), self.loop).result(900)
         if error:
-            _message(error)
+            # The log keeps the English; the box says it by its code's words (374.3).
+            log.error(error)
+            told = getattr(updater, "error_told", None)
+            same = isinstance(told, dict) and told.get("error") == error
+            _message(words.told(told) if same else error, logged=False)
 
     # -- quit
 
@@ -1163,7 +1174,7 @@ class App:
         return pystray.Icon(
             APP_NAME,
             draw_icon(64),
-            f"{APP_NAME} {version_name(__version__)}" + (f", test build {BUILD}" if BUILD else ""),
+            tray_tip(),
             menu=pystray.Menu(*(made(i) for i in self.tray_items())),
         )
 
@@ -1174,6 +1185,8 @@ class App:
         if icon is not None:
             with contextlib.suppress(Exception):
                 icon.update_menu()
+            with contextlib.suppress(Exception):
+                icon.title = tray_tip()
         w = self.actions_window
         if w is not None:
             with contextlib.suppress(Exception):
@@ -1214,10 +1227,11 @@ class App:
         if self.server is None:
             where = paths.logs_dir() / "starglance.log"
             log.error("Starglance couldn't start: %s", self.failed or "it took too long")
+            # Where no page could have asked: Windows' language while none is chosen.
             _message(
-                say("appwin.no_start.why", why=self.failed, log=where)
+                say_first("appwin.no_start.why", why=self.failed, log=where)
                 if self.failed
-                else say("appwin.no_start.slow", log=where),
+                else say_first("appwin.no_start.slow", log=where),
                 logged=False,
             )
             return 1

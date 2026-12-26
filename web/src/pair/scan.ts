@@ -4,8 +4,10 @@
 // which the agent serves to devices not paired yet, and loaded only when someone taps Scan.
 // The browser's own reader where there is one (Chrome on Android), else qr's (Safari,
 // Firefox). Frames stay on the device, and a scanned address is never opened.
-// Its words stay here in English (web/lang-not-yet.json): it's one file served before pairing,
-// so it can't use t(), which brings the page's words and fetches a language from the page.
+// It has no words of its own (decision 374.2): it's one file served before pairing, so it
+// can't use t(), which brings the page's words and fetches a language from the page. The PC
+// writes the pairing page in the language the browser asks for, and puts what this file
+// says on the page's <video> as data- attributes (agent/starglance/lanview.py).
 import { decodeQR } from "qr/decode.js";
 
 interface Detector {
@@ -32,13 +34,20 @@ export function codeFrom(text: string, here: string): { code: string } | { other
   return { code };
 }
 
-/** Why the camera didn't start, in words for the page. */
-export function whyNot(name: string): string {
-  if (name === "NotAllowedError" || name === "SecurityError")
-    return "The camera isn't allowed here. Allow it for this page in your browser's or phone's settings, or type the code.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "There's no camera here. Type the code instead.";
-  if (name === "NotReadableError") return "Another app is using the camera. Close it, or type the code.";
-  return "The camera didn't start. Type the code instead.";
+/** What this file can say: each is the attribute `data-<name>` on the page's <video>, where
+ *  the PC wrote the words in the page's language (a test holds the page to this list). */
+export const WORDS = ["denied", "none", "busy", "failed", "other", "unknown"] as const;
+export type Word = (typeof WORDS)[number];
+
+/** One of them, as the page has it. */
+export const said = (video: HTMLVideoElement, word: Word): string => video.dataset[word] ?? "";
+
+/** Why the camera didn't start. */
+export function whyNot(name: string): Word {
+  if (name === "NotAllowedError" || name === "SecurityError") return "denied";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "none";
+  if (name === "NotReadableError") return "busy";
+  return "failed";
 }
 
 async function reader(): Promise<(frame: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => Promise<string[]>> {
@@ -71,7 +80,7 @@ export async function scan(video: HTMLVideoElement, found: (code: string) => voi
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
   } catch (e) {
-    throw new Error(whyNot((e as DOMException)?.name ?? ""));
+    throw new Error(said(video, whyNot((e as DOMException)?.name ?? "")));
   }
   let timer = 0;
   let over = false;
@@ -86,7 +95,7 @@ export async function scan(video: HTMLVideoElement, found: (code: string) => voi
     await video.play();
   } catch {
     stop();
-    throw new Error(whyNot(""));
+    throw new Error(said(video, whyNot("")));
   }
   const read = await reader();
   const frame = document.createElement("canvas");
@@ -107,7 +116,7 @@ export async function scan(video: HTMLVideoElement, found: (code: string) => voi
           found(got.code);
           return;
         }
-        say(got ? "That code is for another PC." : "That's not a Starglance pairing code.");
+        say(said(video, got ? "other" : "unknown"));
       }
     }
     if (!over) timer = window.setTimeout(look, EVERY_MS);

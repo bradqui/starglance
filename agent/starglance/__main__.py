@@ -95,12 +95,13 @@ def cmd_uninstall(args) -> None:
         mode = localcall.ask(8740, "/api/mode")  # what anyone may ask: nothing of ours in it
         return bool(mode and mode.get("mode") == "local")
 
-    result = uninstall(running=running)
-    print(result)
+    result, shown = uninstall(running=running)
+    print(result)  # English, like the rest of the command line
     if sys.platform == "win32" and getattr(sys, "frozen", False) and sys.stdout is None:
         import ctypes
 
-        ctypes.windll.user32.MessageBoxW(None, result, "Starglance", 0x40)
+        # Windows' Settings ran it: a box, in the player's language (decision 374.3).
+        ctypes.windll.user32.MessageBoxW(None, shown, "Starglance", 0x40)
 
 
 def _follow(pipeline, loop, install: Install, watch=None, still=lambda: True):
