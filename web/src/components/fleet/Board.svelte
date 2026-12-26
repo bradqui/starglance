@@ -1,6 +1,7 @@
 <script lang="ts">
   import { slides } from "../../lib/motion";
-  import { onMount, untrack } from "svelte";
+  import { onMount, untrack, type Snippet } from "svelte";
+  import type { ActionsDock } from "../../lib/actions/dock";
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
@@ -70,6 +71,8 @@
     hangarUrl,
     section,
     onSection,
+    actions,
+    actionsDock = "right",
   }: {
     mode: HubMode;
     me: Account;
@@ -105,6 +108,9 @@
     /** The cockpit's phone layout has Ops inside Fleet (decision 292.1): the places to
      * pick (PhonePick) gain Ops, and pick it here. */
     onSection?: (s: "roster" | "ops") => void;
+    /** The cockpit page: your own Actions, docked to an edge under the top bar (364.3). */
+    actions?: Snippet;
+    actionsDock?: ActionsDock;
   } = $props();
 
   // Overview (totals, ships, activity) or Cards (everyone's numbers), remembered per browser.
@@ -195,8 +201,15 @@
 
   // Back to the fleet: Esc (unless a dialog or the Customize drawer has it), or clicking
   // the open member in the roster again.
+  // Something open in the docked Actions has Esc first: its menu, its editor, a lifted cover.
+  // (Looked at before anybody answers the key, since that closes it.)
+  let openThere = false;
+  function beforeKey(e: KeyboardEvent) {
+    openThere =
+      e.key === "Escape" && !!actions && !!document.querySelector('[aria-modal="true"], .drawer [aria-expanded="true"], .drawer .act.open');
+  }
   function onKey(e: KeyboardEvent) {
-    if (e.key !== "Escape" || customizing || dialog || pickSheet.open) return;
+    if (e.key !== "Escape" || openThere || customizing || dialog || pickSheet.open) return;
     if (fleet.focus) open(null);
     else onBack?.(); // the cockpit page: Esc on the fleet goes back to your dashboard
   }
@@ -431,11 +444,11 @@
   }
 </script>
 
-<svelte:window onkeydown={onKey} />
+<svelte:window onkeydowncapture={beforeKey} onkeydown={onKey} />
 
 {#if !embedded}<PageBack {theme} {scheme} design={pageDesign} effects={prefs.effects} />{/if}
 <div class="board" class:embedded class:paged={!!theme.mine?.[scheme].page} bind:this={root}>
-  <main class:detail={!!member} class:phone={phone.on} class="sec-{phoneSec}">
+  <main class:detail={!!member} class:phone={phone.on} class:acting={!!actions} class="sec-{phoneSec} act-{actionsDock}">
     <FleetBar
       alerts={prefs.alerts.fleet}
       only={alarmOnly}
@@ -692,6 +705,7 @@
         {/if}
       </section>
     </div>
+    {@render actions?.()}
   </main>
 
   {#if phone.on && !embedded}
@@ -744,6 +758,32 @@
   }
   .embedded main {
     height: 100%;
+  }
+  /* Your Actions docked beside the page (the cockpit's fleet view), under the top bar. */
+  main.acting.act-right {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    grid-template-areas: "bar bar" "body acts";
+  }
+  main.acting.act-left {
+    grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr);
+    grid-template-areas: "bar bar" "acts body";
+  }
+  main.acting.act-top {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas: "bar" "acts" "body";
+  }
+  main.acting.act-bottom {
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template-areas: "bar" "body" "acts";
+  }
+  main.acting > :global(.topbar) {
+    grid-area: bar;
+  }
+  main.acting > .body {
+    grid-area: body;
+  }
+  main.acting > :global(:is(.drawer, .rail)) {
+    grid-area: acts;
   }
   .body {
     display: grid;
