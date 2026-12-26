@@ -131,6 +131,9 @@ class Catalog:
         self._found: dict[str, dict] = {}
         self._sites: dict[str, list[dict]] = {}
         self._unsold_named: dict[str, Thing] = {}
+        self._merged: dict[str, Thing] = {}
+        """The other ids of unsold things that are one here by their name. A line may have been
+        kept by one of them: which id is the thing's can change with a build of the game."""
         self.old_days = old_days or {}
         self.patch = patch
         self._clock = clock
@@ -203,6 +206,7 @@ class Catalog:
                     shelves.setdefault(like, Counter())[thing.section, thing.category] += 1
         self.unsold = {}
         self._unsold_named = {}
+        self._merged = {}
         for rid, item, crafted in unsold:
             thing = self.unsold.get(rid)
             if thing is None and not crafted:
@@ -218,6 +222,8 @@ class Catalog:
                 recipes[rid] = item
             else:
                 turns_up(thing.id, item)
+                if thing.id != rid:
+                    self._merged[rid] = thing
         self._index(self.unsold.values())
         self.recipes, self.looted = recipes, looted
 
@@ -295,13 +301,17 @@ class Catalog:
 
     def get(self, tid: str) -> Thing | None:
         """What a page picked here, sold or not."""
-        return self.things.get(tid) or self.unsold.get(tid)
+        return self.things.get(tid) or self.unsold.get(tid) or self._merged.get(tid)
 
     def find(self, tid: str, name: str) -> Thing | None:
         """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
         A source's own number only picks between two of one name. What somebody sells first,
         then the rest."""
-        return self._sold(tid, name) or self._among(self.unsold, self._unsold_named, tid, name)
+        return (
+            self._sold(tid, name)
+            or self._merged.get(tid)
+            or self._among(self.unsold, self._unsold_named, tid, name)
+        )
 
     def _sold(self, tid: str, name: str) -> Thing | None:
         return self._among(self.things, self._by_name, tid, name)

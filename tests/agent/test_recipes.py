@@ -460,6 +460,18 @@ def test_loot_is_found_with_a_certain_place_first(catalog):
     assert catalog.get(guid(5)) is None and not catalog.search(way="loot")["rows"]
 
 
+def test_loot_of_one_name_is_found_by_every_id(catalog):
+    lost = loot("Lost Helmet", "Rare", "onyx")
+    catalog.loot({guid(28): lost})
+    assert catalog.find(guid(28), "Lost Helmet").id == guid(28)
+    catalog.loot({guid(27): lost, guid(28): lost})  # the next build has another, before it
+    assert catalog.find(guid(28), "Lost Helmet").id == guid(27), "a line kept by it"
+    assert catalog.get(guid(28)).id == catalog.item(guid(28))["id"] == guid(27)
+    assert catalog.search(way="loot")["total"] == 1
+    catalog.loot({guid(27): lost})
+    assert catalog.get(guid(28)) is None, "gone from the game"
+
+
 # ---------------------------------------------------------------- once per game build
 
 
