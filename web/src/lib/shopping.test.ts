@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCraft, lineCost, listedIds, materialsOf, much, parsePrice, parseQuality, parseScu, shown, stopCost, stops, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
+import { byPlace, canCraft, heldAt, lineCost, listedIds, materialsOf, much, oreComing, parsePrice, parseQuality, parseScu, progress, shown, stopCost, stops, toMine, towards, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
 
 const line = (what: string, place: string, ring: number | null, extra: Partial<Line> = {}, shop = "Example Outfitters", price = 10): Line => ({
   id: what,
@@ -102,6 +102,8 @@ describe("crafting", () => {
     left: Math.max(0, amount - met),
     quality: null,
     asked: 0,
+    loose: [],
+    coming: [],
     for: [{ id: "gun", what: "Gun", n: amount }],
     ...extra,
   });
@@ -134,9 +136,55 @@ describe("crafting", () => {
     expect(materialsOf(list, { ...where, list: "b" })[0].offer).toBeNull();
   });
 
+  it("says how far along a material is, where it is and what ore is on its way", () => {
+    expect(progress(metal("Titanium", 0.3, 0.42))).toBe("0.3 of 0.42 SCU");
+    expect(progress(stones(4))).toBe("4 of 6");
+    expect([heldAt({ place: "ARC-L1", inside: "Mule" }), heldAt({ place: "ARC-L1" }), heldAt({ place: null })]).toEqual(["in Mule, at ARC-L1", "at ARC-L1", "place not said"]);
+    const ore = (n: number) => ({ id: `${n}`, n, quality: null, place: null, inside: null, refining: false, ready: null });
+    expect(oreComing(metal("Titanium", 0, 1, { coming: [ore(0.1), ore(0.2)] }))).toBe(0.3);
+  });
+
   it("reads amounts and qualities as they're typed", () => {
     expect(["0.42", "0,42", "3", "0", "-1", "1.2345", ""].map(parseScu)).toEqual([0.42, 0.42, 3, NaN, NaN, NaN, NaN]);
     expect(["", "0", "1000", "1001", "7.5"].map(parseQuality)).toEqual([null, 0, 1000, NaN, NaN]);
     expect([much(0.42, "SCU"), much(1200, "count")]).toEqual(["0.42 SCU", "1,200"]);
+  });
+
+  describe("what to mine, for all the lists", () => {
+    const list = (id: string, done: boolean, ...materials: Material[]): List => ({ id, name: id, done, closed: null, lines: [], materials, met: 0, spent: 0 });
+    const ti = (id: string, left: number, how: Material["how"], extra: Partial<Material> = {}) => metal("Titanium", 0, left, { id, how, ...extra });
+    const s = {
+      undo: null,
+      lists: [
+        list("A", false, ti("a", 0.1, { t: "mine", place: "Lyria" }), metal("Copper", 0, 1, { id: "c", how: null })),
+        list("B", false, ti("b", 0.2, { t: "mine", place: "lyria" }), metal("Gold", 0, 1, { id: "g", how: { t: "buy" } })),
+        list("C", false, ti("d", 0.3, { t: "mine", place: "Daymar" })),
+        list("Old", true, ti("o", 9, { t: "mine" })),
+      ],
+    };
+
+    it("adds up what the open ones mine, and what no shop has", () => {
+      expect(toMine(s, null).map((d) => [d.what, d.left, d.parts.map((p) => p.list)])).toEqual([["Titanium", 0.6, ["A", "B", "C"]]]);
+      expect(toMine(s, ["c"]).map((d) => d.what)).toEqual(["Copper", "Titanium"]);
+    });
+
+    it("is by place, however that was typed, and what has none is last", () => {
+      const at = byPlace(toMine(s, ["c"])).map((p) => [p.place, p.digs.map((d) => [d.dig.what, d.left])]);
+      expect(at).toEqual([
+        ["Daymar", [["Titanium", 0.3]]],
+        ["Lyria", [["Titanium", 0.3]]],
+        ["", [["Copper", 1]]],
+      ]);
+    });
+
+    it("says what you have towards it, each entry once, and how much ore is good enough", () => {
+      const ore = (id: string, n: number, quality: number, refining = false) => ({ id, n, quality, place: null, inside: null, refining, ready: null });
+      const have = [{ id: "h", n: 0.4 }] as Material["have"];
+      const mine = { t: "mine" } as const;
+      const a = ti("a", 1, mine, { coming: [ore("x", 1.2, 560), ore("y", 0.5, 720), ore("z", 2, 810, true)], have });
+      const b = ti("b", 1, mine, { quality: 700, coming: [ore("y", 0.5, 720), ore("z", 2, 810, true)], have });
+      const [dig] = toMine({ undo: null, lists: [list("A", false, a), list("B", false, b)] }, null);
+      expect(towards(dig)).toEqual({ ore: 1.7, refining: 2, refined: 0.4, best: 700, good: 2.5 });
+    });
   });
 });
