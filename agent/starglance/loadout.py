@@ -138,17 +138,18 @@ def totals(parts: Iterable[Part]) -> dict[str, float]:
             out[key] = out.get(key, 0) + n
 
     for p in parts:
+        apart = False
         if p.kind == "WeaponGun":
             add("guns", 1)
             if "dps" not in p.stats:
                 add("uncounted", 1)
             elif p.stats.get("kinds") == "distortion":
                 add("distortion", p.stats["dps"])
-                continue
+                apart = True
         if p.kind in ("Missile", "Bomb"):
             add(p.kind.lower() + "s", 1)
         for kind, key in SUMS:
-            if p.kind == kind:
+            if p.kind == kind and not apart:
                 add(f"{kind}.{key}", p.stats.get(key))
         if p.kind == "QuantumDrive":  # there's one, so it isn't a sum
             for key in ("speed", "spool", "fuel"):

@@ -40,7 +40,7 @@ PARTS = {
     "gimbal_s2": part("Small", "Turret", 3, "GunTurret", [spot("gun", "WeaponGun", 2)]),
     "gun": part("Gun", "WeaponGun", 3, "Gun", dps=100, alpha=10, kinds="energy", power=2),
     "gun_b": part("Gun B", "WeaponGun", 3, "Gun", dps=150, alpha=30, kinds="physical", power=3),
-    "zap": part("Zap", "WeaponGun", 3, "Gun", dps=90, alpha=9, kinds="distortion"),
+    "zap": part("Zap", "WeaponGun", 3, "Gun", dps=90, alpha=9, kinds="distortion", power=7),
     "odd": part("Odd", "WeaponGun", 3, "Gun", alpha=5, rate=500, rate_or=900),
     "gun_s2": part("Gun 2", "WeaponGun", 2, "Gun", dps=40),
     "quad": rack("Quad", 4, 2),
@@ -172,6 +172,7 @@ def test_what_it_all_comes_to():
     parts = {"left/gun": "zap", "right/gun": "odd", "spare": "shield_b"}
     new = loadout.totals(loadout.aboard(FACTS, STOCK, parts))
     assert (new["distortion"], new["uncounted"], new["guns"]) == (90, 1, 2)
+    assert new["power"] == 7 + 1 + 4, "what it uses is used all the same"
     assert new.get("WeaponGun.dps") is None and new["Shield.shield"] == 7000
 
 
@@ -202,7 +203,8 @@ def test_a_mount_on_a_part_is_fixed_when_the_part_says_so():
     modules = [spot(f"mod_{i}", "MiningModifier", 1) for i in (1, 2)]
     laser = part("Laser", "WeaponMining", 1, places=modules)
     facts = ShipFacts({"bags": {}, "ships": {}, "parts": {**PARTS, "t": turret, "l": laser}})
-    raw = [place("top", 5, ("t", "Turret"), place("gun", 3, GUN)), place("l", 1, ("l", "WeaponMining"))]
+    raw = [place("top", 5, ("t", "Turret"), place("gun", 3, GUN))]
+    raw.append(place("l", 1, ("l", "WeaponMining")))
     have = mounts.mounts(trim(raw))
     assert not have[0].on[0].fixed
     top, arm = facts.full(have)
