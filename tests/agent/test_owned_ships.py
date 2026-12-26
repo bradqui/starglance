@@ -130,6 +130,15 @@ def test_a_ship_has_your_name_for_it_and_no_two_the_same(tools):
     assert tools.ledger.entry(mined)["name"] == "Heron"
 
 
+def test_a_new_name_is_taken_back_with_things_in_the_ship(tools):
+    ship = do(tools, "own", ships=["TEST_Kite"])["thing"]
+    pen = do(tools, "add", name="Medpen", amount=3, into=ship)["thing"]
+    out = do(tools, "rename", id=ship, name="Night Kite")
+    do(tools, "undo", rev=out["undo"])
+    assert tools.ledger.entry(ship)["name"] == "Test Kite"
+    assert tools.ledger.entry(pen)["container_id"] == ship
+
+
 def test_a_ship_marked_as_yours_is_the_one_a_list_wants(tools):
     """Marked with no price lists here it has the game's name, and the list has the shops'."""
     do(tools, "own", ships=["TEST_Kite", "TEST_Barge"])
