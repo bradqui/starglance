@@ -1,4 +1,4 @@
-"""What Spacedock shows (spec decision 0.1): any ship as it comes, each of its mounts, and what
+"""What Spacedock shows (spec decision 378.1): any ship as it comes, each of its mounts, and what
 goes there, with what each part does and where it's sold.
 
 Nothing here is a source of its own: what a part is and does is from the player's game files

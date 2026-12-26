@@ -1,4 +1,4 @@
-// Spacedock (spec decisions 0.1 and 0.2): any ship as it comes, its mounts, and what goes on
+// Spacedock (spec decisions 378.1 and 378.2): any ship as it comes, its mounts, and what goes on
 // each. The agent works it out (spacedock.py); what a mount is called, how parts are compared
 // and sorted, is here.
 import type { Get, Offer } from "./finder.svelte";

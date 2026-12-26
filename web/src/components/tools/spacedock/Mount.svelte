@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A mount and what's on it (decision 0.1): a gun on a gimbal is a row inside the gimbal's, as
+  // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
   // deep as it goes. One that's part of the ship says so, and has nothing to pick.
   import { figures, mountName, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";

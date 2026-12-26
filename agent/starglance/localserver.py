@@ -1112,7 +1112,7 @@ class LocalServer:
         )
 
     async def _spacedock(self, request: web.Request) -> web.Response:
-        """Spacedock (decision 0.1): ``ships``, every one the game's files know and the ones you
+        """Spacedock (decision 378.1): ``ships``, every one the game's files know and the ones you
         own; ``ship?cls=``, one and its mounts, which is picking it; ``fits?cls=&at=``, what goes
         on one mount."""
         facts = self.lists.ships if self.lists is not None else None

@@ -1,4 +1,4 @@
-"""Spacedock: a ship as it comes, and what goes on each mount (decisions 0.1 and 0.2). Every
+"""Spacedock: a ship as it comes, and what goes on each mount (decisions 378.1 and 378.2). Every
 ship, part, mount and price is made up."""
 
 import asyncio

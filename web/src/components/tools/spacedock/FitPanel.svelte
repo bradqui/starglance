@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What goes on the picked mount (decision 0.2): what's there now, what shops sell, then what
+  // What goes on the picked mount (decision 378.2): what's there now, what shops sell, then what
   // nobody sells. A part opens here too: its shops as in the Market, or what it does.
   import { untrack } from "svelte";
   import { age, finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";

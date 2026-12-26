@@ -6,7 +6,7 @@
 </script>
 
 <script lang="ts">
-  // Spacedock's page (decision 0.1), in the Market's frame: your ships and all others, the picked
+  // Spacedock's page (decision 378.1), in the Market's frame: your ships and all others, the picked
   // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
