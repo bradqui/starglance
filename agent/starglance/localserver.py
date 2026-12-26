@@ -1065,7 +1065,7 @@ class LocalServer:
         return {s.cls for s in found if s is not None}
 
     async def _finder_ships(self, _request: web.Request) -> web.Response:
-        """The ships the Market can say what goes on (decision 0.2): yours, and all."""
+        """The ships the Market can say what goes on (decision 368.2): yours, and all."""
         facts = self.lists.ships if self.lists is not None else None
         ships = [s for s in facts.ships.values() if s.places] if facts else []
         ships.sort(key=lambda s: s.name.casefold())

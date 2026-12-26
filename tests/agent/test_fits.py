@@ -1,4 +1,4 @@
-"""What goes inside a ship, and the Market's search for it (decisions 0.1 and 0.2). Every
+"""What goes inside a ship, and the Market's search for it (decisions 368.1 and 368.2). Every
 ship, part, shop and price is made up."""
 
 import asyncio

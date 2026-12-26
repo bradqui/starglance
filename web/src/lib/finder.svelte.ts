@@ -74,7 +74,7 @@ export interface FinderItem {
   located: boolean;
   offers: Offer[];
   craft: Recipe | null;
-  /** The ships it goes on; null when it isn't known (decision 0.2). */
+  /** The ships it goes on; null when it isn't known (decision 368.2). */
   fits: Fits | null;
 }
 
