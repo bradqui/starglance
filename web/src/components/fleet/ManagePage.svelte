@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { fetchHangar, type Hangar } from "../../lib/fleetyards";
+  import { t } from "../../lib/lang/lang.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
   import { applyTheme, forcedTheme, gaugesOf, resolveLook } from "../../lib/themes";
   import type { Account, HubMode } from "../../lib/types";
@@ -71,7 +72,7 @@
   $effect(() => {
     applyTheme(document.documentElement, theme, scheme, design);
     document.documentElement.classList.toggle("fx", store.value.effects);
-    document.title = `${mode.org} settings · Starglance`;
+    document.title = t("manage.page_title", { org: mode.org });
   });
   onMount(() => {
     const stop = fleet.start();
@@ -89,12 +90,8 @@
     if (fleet.signedOut) location.reload(); // back to the sign-in page
   });
 
-  const sections = $derived<[Section, string][]>([
-    ["account", "Your account"],
-    ["wings", "Wings"],
-    ["ops", "Ops"],
-    ...(me.role === "admin" ? ([["admin", "Admin"]] as [Section, string][]) : []),
-  ]);
+  // (Ids: each one's name is looked up where it's drawn.)
+  const sections = $derived<Section[]>(["account", "wings", "ops", ...(me.role === "admin" ? (["admin"] as Section[]) : [])]);
   const noop = () => {};
 </script>
 
@@ -103,20 +100,20 @@
   <header>
     <Logo />
     <div class="what">
-      <b class="display">{mode.org} settings</b>
-      <small>{location.host} · signed in as {me.name}</small>
+      <b class="display">{t("manage.heading", { org: mode.org })}</b>
+      <small>{t("manage.signed_in", { host: location.host, name: me.name })}</small>
     </div>
     <span class="grow"></span>
     <TipLink />
   </header>
   <div class="body">
-    <nav aria-label="Settings">
-      {#each sections as [id, label] (id)}
+    <nav aria-label={t("manage.nav")}>
+      {#each sections as id (id)}
         <button class:on={place.section === id} aria-current={place.section === id ? "page" : undefined} onclick={() => go(id)}
-          >{label}</button
+          >{t(`manage.section.${id}`)}</button
         >
       {/each}
-      <a class="help" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Help on Discord</a>
+      <a class="help" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">{t("manage.help")}</a>
     </nav>
     <main>
       {#if place.section === "ops"}
