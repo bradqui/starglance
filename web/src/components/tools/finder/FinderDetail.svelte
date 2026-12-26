@@ -3,11 +3,13 @@
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
   import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import T from "../../T.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
   import Recipe from "./Recipe.svelte";
@@ -24,6 +26,7 @@
     onclose,
   }: {
     item: FinderItem | null;
+    /** What the agent said went wrong, as it came. */
     failed: string;
     now: number;
     prefs: Prefs;
@@ -45,10 +48,8 @@
     amount = 1;
   });
 
-  const WAYS: { way: Way; title: string }[] = [
-    { way: "buy", title: "Buy" },
-    { way: "rent", title: "Rent" },
-  ];
+  /** Each one's word is `market.way.<id>`. */
+  const WAYS: Way[] = ["buy", "rent"];
   /** The lowest price is said at the top already, for this way. */
   const said = $derived(best(item?.offers ?? [])?.way);
   /** The lists opened in full, by item, so another item starts short again. */
@@ -60,9 +61,9 @@
 
 <div class="top">
   {#if back}
-    <button type="button" class="set-btn" onclick={onclose}>Back to the results</button>
+    <button type="button" class="set-btn" onclick={onclose}>{t("market.item.back")}</button>
   {:else}
-    <button type="button" class="set-btn small close" title="Close (Esc)" aria-label="Close" onclick={onclose}>
+    <button type="button" class="set-btn small close" title={t("market.item.close")} aria-label={t("kit.close")} onclick={onclose}>
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
     </button>
   {/if}
@@ -80,39 +81,39 @@
   {#if item.fits}
     {#if item.fits.others.length}
       <details class="fits">
-        <summary><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</summary>
+        <summary><span class="label">{t("market.goes.label", { size: String(item.fits.size) })}</span> {fitLine(item.fits)}</summary>
         <p class="sub">{item.fits.others.join(", ")}</p>
       </details>
     {:else}
-      <p class="sub fits"><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</p>
+      <p class="sub fits"><span class="label">{t("market.goes.label", { size: String(item.fits.size) })}</span> {fitLine(item.fits)}</p>
     {/if}
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
-    <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
+    <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: String(w.amount), met: String(w.met) }) : t("market.listed.wanted", { list: w.list, n: String(w.amount) })}</p>
   {/each}
-  {#if !item.offers.length}<p class="sub">Nobody sells it, as far as UEX knows.</p>{/if}
+  {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}
   {#if adds && item.offers.length}
     <div class="addbar">
-      <Amount label="How many" bind:value={amount} />
-      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>
-      {#if item.craft}<button type="button" class="set-btn" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>{/if}
+      <Amount label={t("market.add.how_many")} bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.add.shop")}</button>
+      {#if item.craft}<button type="button" class="set-btn" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>{t("market.add.craft")}</button>{/if}
     </div>
   {/if}
   {#if adds && item.craft && !item.offers.length}
     <div class="addbar">
-      <Amount label="How many" bind:value={amount} />
-      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>
+      <Amount label={t("market.add.how_many")} bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>{t("market.add.craft")}</button>
     </div>
   {/if}
   {#if item.craft && crafting}<Recipe recipe={item.craft} />{/if}
-  {#each WAYS as { way, title } (way)}
+  {#each WAYS as way (way)}
     {@const key = `${item.id} ${way}`}
     {@const all = opened.includes(key)}
     {@const { shown, more, count, low } = shopsFor(item.offers, way, all)}
     {#if count}
       <section class="way">
-        <h3><span class="chip waychip {way}">{title}</span>{#if way === "rent"}<span class="sub">per day</span>{/if}</h3>
-        {#each groupOffers(shown, way) as g (g.name)}
+        <h3><span class="chip waychip {way}">{t(`market.way.${way}`)}</span>{#if way === "rent"}<span class="sub">{t("market.way.per_day")}</span>{/if}</h3>
+        {#each groupOffers(shown, way) as g (g.key)}
           <h4 class="label">{g.name}</h4>
           <ul>
             {#each g.offers as o, i (i)}
@@ -122,8 +123,8 @@
                   <span class="price num">{price(o.price)}</span>
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
-                {#if low?.price === o.price && count > 1}<span class="chip on low">Lowest</span>{/if}
-                {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
+                {#if low?.price === o.price && count > 1}<span class="chip on low">{t("market.offer.lowest")}</span>{/if}
+                {#if adds}<button type="button" class="set-btn small add" aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
               </li>
             {/each}
           </ul>
@@ -131,10 +132,12 @@
         {#if count > NEAREST}
           <div class="rest">
             {#if low && !shown.some((o) => o.price === low.price) && way !== said}
-              <p class="sub">Lowest of all: <b class="num">{price(low.price)}</b> at {low.shop}, {whereabouts(low)}</p>
+              <p class="sub">
+                <T id="market.offer.lowest_of_all" values={{ price: price(low.price), shop: low.shop, where: whereabouts(low) }}>{#snippet b(words: string)}<b class="num">{words}</b>{/snippet}</T>
+              </p>
             {/if}
             <button type="button" class="set-btn" aria-expanded={all} onclick={() => toggle(key)}
-              >{all ? `Show only the ${item.located ? "nearest" : "first"} ${NEAREST}` : more === 1 ? "Show the other shop" : `Show the other ${more} shops`}</button
+              >{all ? (item.located ? t("market.shops.nearest", { n: String(NEAREST) }) : t("market.shops.first", { n: String(NEAREST) })) : t("market.shops.rest", { n: more })}</button
             >
           </div>
         {/if}
@@ -142,9 +145,9 @@
     {/if}
   {/each}
   {#if item.craft && !crafting}<Recipe recipe={item.craft} />{/if}
-  {#if item.offers.length}<p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>{/if}
+  {#if item.offers.length}<p class="foot">{patch && item.offers.some((o) => o.before) ? t("market.item.foot_before", { patch }) : t("market.item.foot")}</p>{/if}
 {:else}
-  <p class="foot">Looking it up…</p>
+  <p class="foot">{t("market.item.looking")}</p>
 {/if}
 
 <style>
