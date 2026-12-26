@@ -2,6 +2,7 @@
 // shows: in game, on the op's server, in the ship the slot asks for (or crewing it), at the
 // meeting point, fuel. A check the player doesn't share is unknown, never failed.
 import { fits, matchModel, type Hangar } from "./fleetyards";
+import { t } from "./lang/lang.svelte";
 import { shipText } from "./ops";
 import { prepTallies } from "./prep";
 import type { MemberSummary, Op } from "./types";
@@ -223,18 +224,18 @@ export function needsYou(
         ? fitting(slot)
             .filter(why)
             .slice(0, 2)
-            .map((s) => ({ label: `Swap in ${s.name}`, kind: "swap" as const, member: p.member, with: s.member, slot: slot.id }))
+            .map((s) => ({ label: t("command.fix.swap", { name: s.name }), kind: "swap" as const, member: p.member, with: s.member, slot: slot.id }))
         : [];
     if (!r || c?.game !== "good") {
       out.push({
         key: `game:${p.member}`,
         team: teamOf(p.slot),
-        text: `${p.name} ${!r ? "has no PC linked" : r.presence === "offline" ? "is offline" : "isn't in game"}`,
+        text: !r ? t("command.need.no_pc", { name: p.name }) : r.presence === "offline" ? t("command.need.offline", { name: p.name }) : t("command.need.not_in_game", { name: p.name }),
         tone: "bad",
         fixes: [
           ...swaps((s) => inGame(s.member)),
-          ...(reserveOn ? [{ label: "To reserve", kind: "move" as const, member: p.member, slot: null }] : []),
-          { label: "Remove", kind: "remove", member: p.member, ask: `Take ${p.name} off ${op.title}?` },
+          ...(reserveOn ? [{ label: t("command.fix.reserve"), kind: "move" as const, member: p.member, slot: null }] : []),
+          { label: t("command.fix.remove"), kind: "remove", member: p.member, ask: t("command.fix.remove_ask", { name: p.name, op: op.title }) },
         ],
       });
       continue;
@@ -243,34 +244,45 @@ export function needsYou(
       out.push({
         key: `ship:${p.member}`,
         team: teamOf(p.slot),
-        text: `${p.name} isn't in ${slot.ship_kind === "crew" ? "the ship they crew" : `the ship for ${slot.role} (${shipText(slot, op)})`}`,
+        text:
+          slot.ship_kind === "crew"
+            ? t("command.need.ship_crew", { name: p.name })
+            : t("command.need.ship", { name: p.name, role: slot.role, ship: shipText(slot, op) }),
         tone: "bad",
         fixes: swaps((s) => checksFor(op, slot, s.member, roster, shard, hangar).ship === "good"),
       });
     }
-    if (c.srv === "bad") out.push({ key: `srv:${p.member}`, team: teamOf(p.slot), text: `${p.name} is on another server`, tone: "warn", fixes: [] });
-    if (c.fuel === "warn") out.push({ key: `fuel:${p.member}`, team: teamOf(p.slot), text: `${p.name} is low on fuel`, tone: "warn", fixes: [] });
+    if (c.srv === "bad") out.push({ key: `srv:${p.member}`, team: teamOf(p.slot), text: t("command.need.server", { name: p.name }), tone: "warn", fixes: [] });
+    if (c.fuel === "warn") out.push({ key: `fuel:${p.member}`, team: teamOf(p.slot), text: t("command.need.fuel", { name: p.name }), tone: "warn", fixes: [] });
     if (c.meet === "bad" && op.phase !== "running")
-      out.push({ key: `meet:${p.member}`, team: teamOf(p.slot), text: `${p.name} isn't at ${op.meeting ?? "the meeting point"}`, tone: "warn", fixes: [] });
+      out.push({
+        key: `meet:${p.member}`,
+        team: teamOf(p.slot),
+        text: op.meeting != null ? t("command.need.meeting_at", { name: p.name, place: op.meeting }) : t("command.need.meeting", { name: p.name }),
+        tone: "warn",
+        fixes: [],
+      });
   }
   // Prep (decision 104): a can't until someone acknowledges it (whatever the phase), and
   // what's left while the op forms.
   const nameOf = (id: string) => op.signups.find((s) => s.member === id)?.name ?? op.names?.[id] ?? roster[id]?.name ?? "?";
-  for (const [id, t] of prepTallies(op, roster)) {
+  for (const [id, tally] of prepTallies(op, roster)) {
     const team = teamOf(op.signups.find((s) => s.member === id && !s.waitlist && s.answer !== "cant")?.slot ?? null);
-    for (const l of t.unacked) {
+    for (const l of tally.unacked) {
       const why = l.answer?.reason;
       out.push({
         key: `prep-cant:${id}:${l.item.id}`,
         team,
-        text: `${nameOf(id)} can't: ${l.item.text}${why ? ` ("${why}")` : ""}`,
+        text: why
+          ? t("command.need.prep_cant_why", { name: nameOf(id), item: l.item.text, why })
+          : t("command.need.prep_cant", { name: nameOf(id), item: l.item.text }),
         tone: "bad",
-        fixes: [{ label: "Acknowledge", kind: "ack", member: id, item: l.item.id }],
+        fixes: [{ label: t("command.fix.ack"), kind: "ack", member: id, item: l.item.id }],
       });
     }
-    const left = t.of - t.done - t.cant.length;
+    const left = tally.of - tally.done - tally.cant.length;
     if (left > 0 && op.phase !== "running")
-      out.push({ key: `prep:${id}`, team, text: `${nameOf(id)} has ${left} prep item${left === 1 ? "" : "s"} left`, tone: "warn", fixes: [] });
+      out.push({ key: `prep:${id}`, team, text: t("command.need.prep_left", { name: nameOf(id), n: left }), tone: "warn", fixes: [] });
   }
   for (const slot of op.slots) {
     const taken = people.filter((s) => s.slot === slot.id).length;
@@ -279,11 +291,11 @@ export function needsYou(
     out.push({
       key: `open:${slot.id}`,
       team: slot.wing,
-      text: `${team?.name ?? "A team"}: ${slot.role} ${slot.count - taken > 1 ? `×${slot.count - taken} ` : ""}open`,
+      text: t("command.need.open", { team: team?.name ?? t("command.need.a_team"), role: slot.role, n: slot.count - taken }),
       tone: "warn",
       fixes: fitting(slot)
         .slice(0, 2)
-        .map((s) => ({ label: `Send ${s.name}`, kind: "move" as const, member: s.member, slot: slot.id })),
+        .map((s) => ({ label: t("command.fix.send", { name: s.name }), kind: "move" as const, member: s.member, slot: slot.id })),
     });
   }
   return out.sort((a, b) => Number(b.tone === "bad") - Number(a.tone === "bad"));
