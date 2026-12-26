@@ -5,13 +5,14 @@
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
-  import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { byPlace, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, toMine, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { pickTool, toolCall, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
   import "../shop.css";
   import SectionTile from "../SectionTile.svelte";
+  import HaulDetail from "./HaulDetail.svelte";
   import LineDetail from "./LineDetail.svelte";
   import MaterialDetail from "./MaterialDetail.svelte";
   import Said from "../Said.svelte";
@@ -63,11 +64,44 @@
 
   let tab = $state<"what" | "how">("what");
   let line = $state<string | null>(null);
-  const chosen = $derived(lines.find((l) => l.id === line) ?? null);
-  const material = $derived(materials.find((m) => m.id === line) ?? null);
+  /** What to mine for all the lists is shown, instead of a list. */
+  let mining = $state(false);
+  const chosen = $derived(mining ? null : (lines.find((l) => l.id === line) ?? null));
+  const material = $derived(mining ? null : (materials.find((m) => m.id === line) ?? null));
   function pickList(id: string) {
     line = null;
+    mining = false;
     workOn(id);
+  }
+
+  // What to mine for all the lists (decision 366.1): instead of a list, from the same places.
+  let unsold = $state.raw<string[] | null>(null);
+  const unpicked = $derived(JSON.stringify(open.flatMap((l) => l.materials.filter((m) => m.left && !m.how).map((m) => [m.id, m.quality]))));
+  $effect(() => {
+    void [prices.state?.uex.fetched, prices.state?.ready];
+    if (socket !== "open" || unpicked === "[]" || (view.remote && !writes)) return;
+    let gone = false;
+    toolCall<{ needs: string[] }>("shopping", { action: "unsold" }).then(
+      (r) => {
+        if (!gone) unsold = r.needs;
+      },
+      () => {},
+    );
+    return () => (gone = true);
+  });
+  const digs = $derived(toMine(s, unsold));
+  const digPlaces = $derived(byPlace(digs));
+  const dig = $derived(mining ? (digs.find((d) => d.key === line) ?? null) : null);
+  function showMining(key: string | null = null) {
+    line = key;
+    naming = null;
+    mining = true;
+  }
+  /** One of its lists, at the material. */
+  function openOn(list: string, need: string) {
+    pickList(list);
+    tab = "how";
+    line = need;
   }
 
   // A new list, or another name.
@@ -104,6 +138,9 @@
   });
   /** Still counted for a craft that's off the list. */
   const over = $derived(materials.filter((m) => !m.amount));
+  /** Others need something mined too. */
+  const alsoMined = $derived(digs.some((d) => d.parts.some((p) => p.list !== summary?.id)));
+  const at = $derived(open.findIndex((l) => l.id === summary?.id));
   /** Opens a material at what you got of it. */
   let enter = $state(false);
   function enterFor(id: string) {
@@ -123,10 +160,12 @@
       .join(" · "),
   );
 
+  /** What to mine, in the lists' select. */
+  const ALL = "*";
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const listShown = $derived(!single || !(chosen || material));
+  const listShown = $derived(!single || !(chosen || material || dig));
   const PLANS: { id: Plan; label: string }[] = [
     { id: "cheap", label: "Cheapest" },
     { id: "fewest", label: "Fewest stops" },
@@ -183,23 +222,29 @@
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else}
-    <div class="cols" class:aside class:open={!!(chosen || material) && !single}>
+    <div class="cols" class:aside class:open={!!(chosen || material || dig) && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Your lists">
           <div class="field">
             <span class="label">Lists</span>
             {#each open as l (l.id)}
-              <button type="button" class="sec" class:on={l.id === summary?.id} aria-current={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.met} of {l.lines.length}</span></button>
+              <button type="button" class="sec" class:on={!mining && l.id === summary?.id} aria-current={!mining && l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.met} of {l.lines.length}</span></button>
             {/each}
             {#if writes}
               {#if naming === "new"}{@render nameForm()}{:else}<button type="button" class="sec" onclick={() => start("new")}><span>+ New list</span></button>{/if}
             {/if}
           </div>
+          {#if digs.length || mining}
+            <div class="field">
+              <span class="label">All your lists</span>
+              <button type="button" class="sec" class:on={mining} aria-current={mining} onclick={() => showMining()}><span>What to mine</span><span class="n num">{digs.length}</span></button>
+            </div>
+          {/if}
           {#if done.length}
             <div class="field">
               <span class="label">Finished</span>
               {#each done as l (l.id)}
-                <button type="button" class="sec" class:on={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.closed ? age(l.closed, now) : ""}</span></button>
+                <button type="button" class="sec" class:on={!mining && l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{l.closed ? age(l.closed, now) : ""}</span></button>
               {/each}
             </div>
           {/if}
@@ -207,12 +252,13 @@
       {/if}
 
       {#if listShown}
-        <section class="card panel-frame results" aria-label={summary?.name ?? "Your list"}>
+        <section class="card panel-frame results" aria-label={mining ? "What to mine" : (summary?.name ?? "Your list")}>
           <div class="head">
             {#if !aside}
               <div class="tight">
                 {#if s.lists.length}
-                  <select class="set-select pick" aria-label="List" value={summary?.id} onchange={(e) => pickList(e.currentTarget.value)}>
+                  <select class="set-select pick" aria-label="List" value={mining ? ALL : summary?.id} onchange={(e) => (e.currentTarget.value === ALL ? showMining() : pickList(e.currentTarget.value))}>
+                    {#if digs.length || mining}<option value={ALL}>What to mine, all lists ({digs.length})</option>{/if}
                     {#each s.lists as l (l.id)}<option value={l.id}>{l.name} ({l.done ? "finished" : `${l.met} of ${l.lines.length}`})</option>{/each}
                   </select>
                 {/if}
@@ -220,7 +266,10 @@
               </div>
               {#if naming === "new"}{@render nameForm()}{/if}
             {/if}
-            {#if summary}
+            {#if mining}
+              <h2 class="title">What to mine</h2>
+              <p class="note">Materials your open lists still need that you'll mine or find, by place. Enter what you got once, and split it between them.</p>
+            {:else if summary}
               {#if naming === "rename"}
                 {@render nameForm()}
               {:else}
@@ -242,6 +291,8 @@
                             <button type="button" role="menuitem" title={last.said} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>Undo the last change</button>
                           {/if}
                           <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>Rename</button>
+                          {#if at > 0}<button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_move", list: summary.id, by: -1 }), close())}>Move up</button>{/if}
+                          {#if at >= 0 && at < open.length - 1}<button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_move", list: summary.id, by: 1 }), close())}>Move down</button>{/if}
                           <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? "Open it again" : "Finish the list"}</button>
                           <Ask
                             class="danger"
@@ -279,11 +330,26 @@
                 </div>
               {/if}
             {/if}
-            {#if failed}<p class="set-alert warn">{failed}</p>{/if}
+            {#if failed && !mining}<p class="set-alert warn">{failed}</p>{/if}
           </div>
 
-          <div class="list" class:how={tab === "how"}>
-            {#if !summary}
+          <div class="list" class:how={mining || tab === "how"}>
+            {#if mining}
+              {#each digPlaces as p (p.place)}
+                <section class="step mine">
+                  <h3>{p.place || "Place not said"}<span class="note">{p.digs.length} {p.digs.length === 1 ? "material" : "materials"}</span></h3>
+                  {#each p.digs as d (d.dig.key)}
+                    <div class="go" class:two={!writes}>
+                      <button type="button" class="link" onclick={() => (line = d.dig.key)}>{d.dig.what}<span class="note">{d.parts.map((x) => `${x.name} ${much(x.m.left, "count")}${x.m.quality ? ` (${x.m.quality}+)` : ""}`).join(" · ")}{d.dig.coming.length ? " · ore on its way" : ""}</span></button>
+                      <span class="note num">{much(d.left, d.dig.unit)}</span>
+                      {#if writes}<button type="button" class="set-btn small" onclick={() => enterFor(d.dig.key)}>I got some</button>{/if}
+                    </div>
+                  {/each}
+                </section>
+              {:else}
+                <p class="none">Nothing to mine for your lists right now.</p>
+              {/each}
+            {:else if !summary}
               <p class="none">
                 {writes ? "No list yet. Make one, or add something from the Market." : "No lists yet. Make one on the PC, or from a device with Full control."}
                 <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button>
@@ -339,7 +405,7 @@
               {/each}
               {#if mines.length}
                 <section class="step mine">
-                  <h3>Mine or find<span class="note">{priced ? "No shop to buy these from, or you picked mining" : "Materials for crafting"}</span></h3>
+                  <h3>Mine or find<span class="note">{priced ? "No shop to buy these from, or you picked mining" : "Materials for crafting"}</span>{#if alsoMined}<button type="button" class="set-btn small all" onclick={() => showMining()}>For all your lists</button>{/if}</h3>
                   {#each mines as [at, ms] (at)}
                     {#if at || mines.length > 1}<p class="shopname">{at || "Place not said"}</p>{/if}
                     {#each ms as m (m.id)}
@@ -386,7 +452,11 @@
         </section>
       {/if}
 
-      {#if material}
+      {#if dig}
+        <section class="card panel-frame detail" aria-label="The picked material">
+          <HaulDetail {dig} {now} here={known?.here ?? null} {writes} back={single} bind:enter onpick={openOn} onclose={() => (line = null)} />
+        </section>
+      {:else if material}
         <section class="card panel-frame detail" aria-label="The picked material">
           <MaterialDetail m={material} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} bind:enter onpick={(id) => (line = id)} onclose={() => (line = null)} />
         </section>
@@ -462,6 +532,9 @@
   }
   .step h3 .note {
     font-weight: 400;
+  }
+  .all {
+    margin-left: auto;
   }
   .nr {
     color: var(--text-3);

@@ -93,6 +93,8 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Fill a material up.** Each one shows how much of it you have so far, like 0.3 of 0.42 SCU, and there are two ways to add to it:
   - **Use what I have** counts material from your Ledger, all of it or as much as you type. What you count for one list isn't offered to another, until you choose **Not for this list**.
   - **Enter what I got** takes any amount, with its quality if you know it, and whether you bought, looted or mined it. If you got more than the list needs, the rest stays yours. Switch off **Add to Ledger** if you only want it to count for this list. The rest isn't kept then.
+- **What to mine** adds up what all your open lists still need that you'll mine or find, grouped by the places you typed. Click a material to set one place for all your lists, or to enter what you got: type the whole amount once, and it's split between your lists. You can change the split before you save it, and split material you already have the same way. Enter refined material, not ore.
+- **The order of your lists** decides which one fills up first. Use **Move up** and **Move down** in a list's **…** menu.
 - **On its way** shows ore you have that turns into the material, and what's being refined. It counts once you've collected it from the refinery.
 - **Crafted** records the item as yours and takes the materials counted for the list off your records. If you got the item some other way, use **Got it another way**.
 - **Undo** takes back the last change you made, until you make another one or the thing itself changes. After you close the line that offers it, or switch tools, it's in the list's **…** menu.

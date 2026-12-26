@@ -1,4 +1,4 @@
-// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 and 365.1 to 365.3 for crafting): your lists, kept on the PC. They come in the live
+// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 365.1 to 365.3 and 366.1 to 366.3 for crafting): your lists, kept on the PC. They come in the live
 // feed, like every tool's; where to go is worked out by the agent from the price lists, for
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
@@ -239,6 +239,74 @@ export function canCraft(line: Line, materials: Material[]): number {
   // A hair over, so that 0.3 of 0.1 is three.
   const each = line.craft.of.map((t) => Math.floor((met.get(keyOf(t.unit, t.what)) ?? 0) / t.n + 0.002));
   return Math.min(line.left, ...each);
+}
+
+// ---------------------------------------------------------------- what to mine, for all the lists
+
+/** A material that's to mine or find, for every open list that needs it. */
+export interface Dig {
+  /** Which material it is. */
+  key: string;
+  what: string;
+  unit: string;
+  left: number;
+  /** In the lists' order: a haul fills the first ones first. */
+  parts: { list: string; name: string; m: Material }[];
+  coming: Coming[];
+}
+
+/** The open lists' materials picked to be mined, or that no shop answers for (`unsold`, from the
+ * agent; null: not known, so only what was picked). */
+export function toMine(s: ShoppingPart | null, unsold: string[] | null): Dig[] {
+  const none = new Set(unsold);
+  const out = new Map<string, Dig>();
+  for (const l of s?.lists ?? []) {
+    if (l.done) continue;
+    for (const m of l.materials) {
+      if (!m.left || !(m.how ? m.how.t === "mine" : none.has(m.id))) continue;
+      const key = keyOf(m.unit, m.what);
+      let dig = out.get(key);
+      if (!dig) out.set(key, (dig = { key, what: m.what, unit: m.unit, left: 0, parts: [], coming: [] }));
+      dig.parts.push({ list: l.id, name: l.name, m });
+      dig.left = Math.round((dig.left + m.left) * 1e5) / 1e5;
+      for (const c of m.coming) if (!dig.coming.some((x) => x.id === c.id)) dig.coming.push(c);
+    }
+  }
+  return [...out.values()].sort((a, b) => a.what.localeCompare(b.what));
+}
+
+/** Those, by the place to mine them, as the player typed it; the ones with none last. A material
+ * its lists want from two places is at both, with what's wanted from each. */
+export function byPlace(digs: Dig[]): { place: string; digs: { dig: Dig; left: number; parts: Dig["parts"] }[] }[] {
+  const out = new Map<string, { place: string; digs: { dig: Dig; left: number; parts: Dig["parts"] }[] }>();
+  for (const dig of digs) {
+    for (const p of dig.parts) {
+      const place = p.m.how?.place ?? "";
+      const at = out.get(place.toLowerCase()) ?? { place, digs: [] };
+      out.set(place.toLowerCase(), at);
+      let row = at.digs.find((d) => d.dig === dig);
+      if (!row) at.digs.push((row = { dig, left: 0, parts: [] }));
+      row.left = Math.round((row.left + p.m.left) * 1e5) / 1e5;
+      row.parts.push(p);
+    }
+  }
+  return [...out.values()].sort((a, b) => Number(!a.place) - Number(!b.place) || a.place.localeCompare(b.place));
+}
+
+/** A haul split between lists: what the player typed for one stands, and the rest goes to the
+ * others in order, each up to what it needs. */
+export function split(amount: number, parts: { need: string; left: number; fits: boolean }[], typed: Map<string, number>): Map<string, number> {
+  const fit = parts.filter((p) => p.fits);
+  let rest = amount - fit.reduce((sum, p) => sum + (typed.get(p.need) || 0), 0);
+  return new Map(
+    fit.map((p) => {
+      const said = typed.get(p.need);
+      if (said !== undefined) return [p.need, said || 0];
+      const n = Math.max(0, Math.round(Math.min(rest, p.left) * 1e5) / 1e5);
+      rest -= n;
+      return [p.need, n];
+    }),
+  );
 }
 
 /** One change. What it did, or why it couldn't, shows in the result line; what it did isn't
