@@ -48,6 +48,7 @@ import json
 import logging
 import re
 import secrets
+import sqlite3
 import time
 from collections import deque
 from pathlib import Path
@@ -352,6 +353,7 @@ class LocalServer:
                 web.post("/api/lists", self._lists_set),
                 web.get("/api/finder/search", self._finder_search),
                 web.get("/api/finder/item", self._finder_item),
+                web.get("/api/finder/ships", self._finder_ships),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -978,8 +980,8 @@ class LocalServer:
         if self.lists is None:
             return web.json_response({"error": "Public lists aren't running."}, status=503)
         self.lists.touch(tool := request.query.get("for", ""))
-        if tool in ("finder", "shopping") and self.lists.on and self.recipes is not None:
-            self.recipes.touch()
+        if tool in ("finder", "shopping") and self.lists.on:
+            self._read_game()
         return web.json_response(self.lists.state())
 
     async def _lists_set(self, request: web.Request) -> web.Response:
@@ -997,9 +999,15 @@ class LocalServer:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
-        if on and self.recipes is not None:
-            self.recipes.touch()
+        if on:
+            self._read_game()
         return web.json_response(self.lists.state())
+
+    def _read_game(self) -> None:
+        """What the Market shows from the game's own files: read now, once per build."""
+        for reading in (self.recipes, self.ships):
+            if reading is not None:
+                reading.touch()
 
     def _where(self):
         latest = self.pipeline.latest
@@ -1009,6 +1017,7 @@ class LocalServer:
         if self.lists is None or self.lists.catalog is None:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
         ask = request.query
+        fits = ask.get("fits", "")
 
         def number(name: str, default: int) -> int:
             v = ask.get(name, "")
@@ -1023,6 +1032,7 @@ class LocalServer:
                 way=ask.get("way", ""),
                 here=ask.get("here") == "1",
                 ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
+                only=self.lists.fitting(fits) if fits else None,
                 sort=ask.get("sort", "near"),
                 offset=number("offset", 0),
                 limit=number("limit", 40),
@@ -1032,12 +1042,40 @@ class LocalServer:
     async def _finder_item(self, request: web.Request) -> web.Response:
         if self.lists is None or self.lists.catalog is None:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
-        item = self.lists.catalog.item(request.query.get("id", ""), self._where())
+        tid = request.query.get("id", "")
+        item = self.lists.catalog.item(tid, self._where())
         if item is None:
             return web.json_response(
                 {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
             )
-        return web.json_response(item)
+        return web.json_response({**item, "fits": self.lists.goes_on(tid, self._your_ships())})
+
+    def _your_ships(self) -> set[str]:
+        """The classes of the ships you have, whichever tool added them. The Market works
+        without the records, so when they can't be read it's as if you had none."""
+        facts = self.lists.ships
+        if self.tools is None or facts is None:
+            return set()
+        try:
+            rows = self.tools.ledger.entries("ship")
+        except sqlite3.Error:
+            log.exception("Tools: your ships can't be read")
+            return set()
+        found = (facts.ship(r["what_id"], r["what"]) for r in rows)
+        return {s.cls for s in found if s is not None}
+
+    async def _finder_ships(self, _request: web.Request) -> web.Response:
+        """The ships the Market can say what goes on (decision 0.2): yours, and all."""
+        facts = self.lists.ships if self.lists is not None else None
+        ships = [s for s in facts.ships.values() if s.places] if facts else []
+        ships.sort(key=lambda s: s.name.casefold())
+        yours = self._your_ships() if ships else set()
+        return web.json_response(
+            {
+                "ships": [{"cls": s.cls, "name": s.name} for s in ships],
+                "yours": [s.cls for s in ships if s.cls in yours],
+            }
+        )
 
     def tools_state(self) -> dict | None:
         """What the tools share in the live feed: the sessions, or why there's nothing

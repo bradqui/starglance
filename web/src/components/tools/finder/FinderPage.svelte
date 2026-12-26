@@ -8,6 +8,7 @@
   import {
     age,
     finderItem,
+    finderShips,
     forgetRecent,
     PAGE,
     picked,
@@ -19,6 +20,7 @@
     whereabouts,
     type FinderItem,
     type FinderResults,
+    type FitShips,
     type Get,
     type Shop,
     type Sort,
@@ -67,6 +69,22 @@
     if (s && !s.uex.on && recent.ids.length) forgetRecent();
   });
 
+  // ---------------------------------------------------------------- what goes on a ship
+  let fleet = $state.raw<FitShips>({ ships: [], yours: [] });
+  /** Changes when the PC has read them from the game's files. */
+  const known = $derived(s?.ships ?? 0);
+  $effect(() => {
+    if (!known || socket !== "open") return;
+    const stop = new AbortController();
+    finderShips(stop.signal).then(
+      (f) => (fleet = f),
+      () => {}, // the rest of the Market works without
+    );
+    return () => stop.abort();
+  });
+  const yours = $derived(fleet.ships.filter((x) => fleet.yours.includes(x.cls)));
+  const fitsOn = $derived(fleet.ships.find((x) => x.cls === query.fits)?.name ?? "");
+
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
@@ -104,6 +122,7 @@
     }
     void s.uex.fetched;
     void recipes;
+    void known;
     void where;
     const next = asked;
     const changed = next !== lastAsked;
@@ -147,7 +166,7 @@
   }
 
   const located = $derived(results?.located ?? false);
-  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop));
+  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop || query.fits));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
   let root = $state<HTMLElement>();
@@ -161,7 +180,7 @@
     if (!framed) root?.scrollIntoView({ block: "start" });
   }
   function clear() {
-    Object.assign(query, { q: "", section: "", category: "", way: "", shop: "" });
+    Object.assign(query, { q: "", section: "", category: "", way: "", shop: "", fits: "" });
   }
 
   // ---------------------------------------------------------------- the picked item
@@ -172,6 +191,7 @@
     void where;
     void s?.uex.fetched;
     void recipes;
+    void known;
     if (!id) {
       item = null;
       itemFailed = "";
@@ -216,7 +236,7 @@
   const listShown = $derived(!single || !picked.id);
   // On a phone the filters fold behind a button, which says how many are on.
   let unfolded = $state(false);
-  const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0));
+  const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0) + (query.fits ? 1 : 0));
 
   const SORTS: { id: Sort; label: string }[] = [
     { id: "near", label: "Nearest" },
@@ -243,12 +263,15 @@
       query.shop || !query.section ? SHOPS.find((x) => x.id === query.shop)?.label : "",
       query.section,
       query.category !== query.section ? query.category : "",
+      fitsOn && `Fits ${fitsOn}`,
     ]
       .filter(Boolean)
       .join(" › "),
   );
   const nothing = $derived(
-    query.shop === "recent" && !recent.ids.length
+    fitsOn
+      ? `Nothing like that is known to go on the ${fitsOn}.`
+      : query.shop === "recent" && !recent.ids.length
       ? "Nothing viewed yet. What you open shows here."
       : query.shop === "here" && !located
         ? "Starglance doesn't know where you are right now."
@@ -272,6 +295,20 @@
     <span class="label">Get it by</span>
     <Seg label="Get it by" options={WAYS} bind:value={query.way} fill />
   </div>
+  {#if fleet.ships.length}
+    <div class="field">
+      <label class="label" for="finder-fits">Fits my ship</label>
+      <select class="set-select" id="finder-fits" bind:value={query.fits}>
+        <option value="">Any ship</option>
+        {#if yours.length}
+          <optgroup label="Yours">{#each yours as x (x.cls)}<option value={x.cls}>{x.name}</option>{/each}</optgroup>
+        {/if}
+        <optgroup label={yours.length ? "Other ships" : "Ships"}>
+          {#each fleet.ships as x (x.cls)}{#if !fleet.yours.includes(x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}
+        </optgroup>
+      </select>
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet off()}
@@ -408,6 +445,9 @@
             </div>
             {#if results?.rows.length && !browse && !located && query.sort === "near" && !kept}
               <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
+            {/if}
+            {#if fitsOn}
+              <p class="note">What goes inside it: shields, coolers, power plants, quantum and jump drives. Starglance can't tell yet which guns, racks and other parts go on it.</p>
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>

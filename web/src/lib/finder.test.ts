@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, best, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+import { age, best, fitLine, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -97,7 +97,7 @@ describe("what was viewed", () => {
     viewed("i9");
     expect(recent.ids.slice(0, 2)).toEqual(["i9", `i${MAX_RECENT + 2}`]);
     expect([recent.ids.length, new Set(recent.ids).size]).toEqual([MAX_RECENT, MAX_RECENT]);
-    const none = { q: "", section: "", category: "", way: "" as const, shop: "recent" as const, sort: "near" as const };
+    const none = { q: "", section: "", category: "", way: "" as const, shop: "recent" as const, fits: "", sort: "near" as const };
     expect(toParams(none).get("ids")).toBe(recent.ids.join(","));
   });
   it("is nothing when what was kept isn't a list", () => {
@@ -107,9 +107,25 @@ describe("what was viewed", () => {
 
 describe("a search", () => {
   it("sends only what's set", () => {
-    const none = { q: "  ", section: "", category: "", way: "" as const, shop: "" as const, sort: "near" as const };
+    const none = { q: "  ", section: "", category: "", way: "" as const, shop: "" as const, fits: "", sort: "near" as const };
     expect(toParams(none).toString()).toBe("sort=near&limit=40");
     const p = toParams({ ...none, q: " beam & co ", shop: "here", way: "rent" }, 40);
     expect([p.get("q"), p.get("here"), p.get("way"), p.get("offset")]).toEqual(["beam & co", "1", "rent", "40"]);
+    expect(toParams({ ...none, fits: "TEST_Kite" }).get("fits")).toBe("TEST_Kite");
+  });
+});
+
+describe("which ships a part goes on", () => {
+  const fits = (yours: [string, number][], others: number, have = 1) =>
+    fitLine({ size: 1, have, yours: yours.map(([name, places]) => ({ name, places })), others: Array(others).fill("Test Barge") });
+  it("says yours first, with how many places when there are more", () => {
+    expect(fits([["Test Kite", 2], ["Test Heron", 1]], 12)).toBe("Yours: Test Kite (2), Test Heron, and 12 other ships");
+    expect(fits([["Test Kite", 1]], 1)).toBe("Yours: Test Kite, and 1 other ship");
+    expect(fits([["Test Kite", 1]], 0)).toBe("Yours: Test Kite");
+  });
+  it("says when it's none of yours, and nothing about yours when you have none", () => {
+    expect(fits([], 3)).toBe("None of yours, but 3 ships");
+    expect(fits([], 3, 0)).toBe("3 ships");
+    expect(fits([], 0)).toBe("No ship Starglance knows of comes with one like it.");
   });
 });
