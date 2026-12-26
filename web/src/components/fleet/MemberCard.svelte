@@ -10,6 +10,7 @@
     eventTone,
     heading,
     niceMax,
+    pct,
     placeName,
     roleName,
     speedIn,
@@ -343,7 +344,6 @@
     hunger: "card.meter_short.hunger",
     thirst: "card.meter_short.thirst",
   };
-  const pct = (x: number | null | undefined) => (x == null ? "—" : `${Math.round(x * 100)}%`);
   const tone = (x: number | null | undefined) => (x == null ? "" : x < 0.25 ? "bad" : x < 0.5 ? "warn" : "good");
 </script>
 
@@ -501,14 +501,14 @@
             </div>
             <div class="tiles" class:narrow={tileW < tight}>
               <div class="tile"><span class="label">{t("card.tile.alt")}</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
-              <div class="tile"><span class="label">{t("card.tile.hdg")}</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
+              <div class="tile"><span class="label">{t("card.tile.hdg")}</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : t("amount.degrees", { n: heading(s.heading) })}</b>{/if}</div>
             </div>
           </div>
         {:else}
           <div class="tiles" class:narrow={tileW < tight}>
             <div class="tile"><span class="label">{t("card.tile.alt")}</span>{#if figure("altitude") && cctx}{@render figureOr("altitude", tileW)}{:else}<b class="num">{alt.value}<small>{alt.unit}</small></b>{/if}</div>
             <div class="tile"><span class="label">{t("card.tile.vs")}</span>{#if figure("climb") && cctx}{@render figureOr("climb", tileW)}{:else}<b class="num">{signed(s.vsi)}{#if tileW >= 84 || signed(s.vsi).length < 4}<small>{t("unit.ms")}</small>{/if}</b>{/if}</div>
-            <div class="tile"><span class="label">{t("card.tile.hdg")}</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : `${heading(s.heading)}°`}</b>{/if}</div>
+            <div class="tile"><span class="label">{t("card.tile.hdg")}</span>{#if figure("heading") && cctx}{@render figureOr("heading", tileW)}{:else}<b class="num">{s.heading == null ? "—" : t("amount.degrees", { n: heading(s.heading) })}</b>{/if}</div>
             <div class="tile"><span class="label">{t("flight.g.short")}</span>{#if figure("g") && cctx}{@render figureOr("g", tileW)}{:else}<b class="num">{s.g == null ? "—" : fixed(s.g, 1)}</b>{/if}</div>
           </div>
         {/if}
@@ -599,7 +599,7 @@
             {#if lg}
               <div class="tile wide thermo {bodyTone}">
                 <span class="label">{t("card.tile.body", { tone: bodyTone })}</span>
-                <b class="num">{v.body_temp == null ? "—" : `${fixed(v.body_temp, 1)}°C`}</b>
+                <b class="num">{v.body_temp == null ? "—" : t("amount.celsius", { n: fixed(v.body_temp, 1) })}</b>
                 {#if v.body_temp != null}
                   <span class="scale"
                     ><span class="ok" style:left="{tempAt(36.1)}%" style:right="{100 - tempAt(37.5)}%"></span><span
@@ -612,7 +612,7 @@
             {:else}
               <div class="tile {bodyTone}">
                 <span class="label">{t("vitals.body")}</span>
-                <b class="num">{v.body_temp == null ? "—" : fixed(v.body_temp, 1)}<small>°C</small></b>
+                <b class="num">{v.body_temp == null ? "—" : fixed(v.body_temp, 1)}<small>{t("unit.celsius")}</small></b>
               </div>
               {#if eva}
                 <!-- Oxygen has the dial on an EVA: health takes this box. -->
@@ -635,7 +635,7 @@
           <!-- Outside: before food and water on an EVA, after them elsewhere. -->
           <div class="env" data-p={eva ? "2" : "3"} aria-label={t("env.outside")}>
             <span class="label">{t("env.outside")}</span>
-            {#if env.temperature != null}<b class="num">{env.temperature}°C</b>{/if}
+            {#if env.temperature != null}<b class="num">{t("amount.celsius", { n: String(env.temperature) })}</b>{/if}
             {#if env.breathable != null}<span class="air" class:bad={!env.breathable}>{t("card.outside.air", { air: env.breathable ? "yes" : "no" })}</span>{/if}
             {#if env.radiation != null}<span class="rad" class:warn={env.radiation > 0}
                 ><span class="label">{t("card.outside.rad")}</span> <b class="num">{fixed(env.radiation, 2)}</b></span

@@ -32,7 +32,7 @@ export type ActionsSource =
   | { kind: "relay"; member: string; hub: string | null };
 
 /** Your PC doesn't let this fleet's page use Actions: where to switch them on. */
-export const FLEET_OFF: Said = () => t("actions.error.fleet_off");
+export const FLEET_OFF: Said = () => t("actions.error.fleet_off", { settings: t("settings.title"), agent: t("settings.tab.agent") });
 const UNAVAILABLE: Said = () => t("actions.error.unavailable");
 
 export class ActionsStore {

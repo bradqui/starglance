@@ -21,7 +21,7 @@
   </svg>
   <svg viewBox="0 0 360 130" aria-hidden="true" class="own">
     <polygon points="180,34 169,14 191,14" class="here" />
-    <text x="180" y="120" class="now display">{heading == null ? DASH : `${fmt(heading)}°`}</text>
+    <text x="180" y="120" class="now display">{heading == null ? DASH : t("amount.degrees", { n: fmt(heading) })}</text>
   </svg>
 </div>
 

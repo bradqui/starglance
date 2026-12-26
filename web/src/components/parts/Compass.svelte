@@ -44,7 +44,7 @@
   </svg>
   <svg viewBox="0 0 240 240" class="own" aria-hidden="true">
     {#if !needle}<polygon points="120,30 111,10 129,10" class="to" />{/if}
-    <text x="120" y={needle ? 128 : 133} class="now display" class:small={needle} class:inst>{heading == null ? DASH : `${fmt(heading)}°`}</text>
+    <text x="120" y={needle ? 128 : 133} class="now display" class:small={needle} class:inst>{heading == null ? DASH : t("amount.degrees", { n: fmt(heading) })}</text>
   </svg>
 </div>
 

@@ -219,7 +219,7 @@
   {/if}
 {:else}
   <div class="rail" class:side>
-    <DockRail edge={dock} name={t("panel.actions.title")} onOpen={onToggle}>
+    <DockRail edge={dock} name={t("panel.actions.title")} title={t("dock.show.actions")} onOpen={onToggle}>
       {#if crew > 0}<i class="crew-dot" title={t("crew.count", { n: crew })}></i>{/if}
     </DockRail>
   </div>

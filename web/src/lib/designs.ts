@@ -14,11 +14,9 @@ export type DesignId = "precision" | "holo" | "glass" | "instrument" | "bold";
 export const DESIGN_IDS: DesignId[] = ["precision", "holo", "glass", "instrument", "bold"];
 export const DEFAULT_DESIGN: DesignId = "precision";
 
+/** A design. Its name and its one line for the picker are `design.<id>.name` and `design.<id>.blurb`. */
 export interface Design {
   id: DesignId;
-  name: string;
-  /** One line for the picker. */
-  blurb: string;
   /** Typefaces for the house themes (Starlight, Deep Space); maker themes keep their own. */
   fonts: { display: string; body: string; mono: string };
   load: () => Promise<unknown>;
@@ -34,8 +32,6 @@ const all = (...loads: Promise<unknown>[]) => Promise.all(loads);
 export const DESIGNS: Design[] = [
   {
     id: "precision",
-    name: "Precision",
-    blurb: "Crisp lines, thin arcs with fine ticks, and warning lights that glow",
     fonts: { display: "Chakra Petch", body: "IBM Plex Sans", mono: "IBM Plex Mono" },
     load: () =>
       all(
@@ -55,8 +51,6 @@ export const DESIGNS: Design[] = [
   },
   {
     id: "holo",
-    name: "Holo",
-    blurb: "A projected display with segmented arcs and glowing type",
     fonts: { display: "Oxanium", body: "Oxanium", mono: "JetBrains Mono" },
     load: () =>
       all(
@@ -73,8 +67,6 @@ export const DESIGNS: Design[] = [
   },
   {
     id: "glass",
-    name: "Glass",
-    blurb: "Frosted panels and dials under glass, with a glowing blade for a needle",
     fonts: { display: "Archivo Variable", body: "Archivo Variable", mono: "IBM Plex Mono" },
     load: () =>
       all(
@@ -89,8 +81,6 @@ export const DESIGNS: Design[] = [
   },
   {
     id: "instrument",
-    name: "Instrument",
-    blurb: "A real cockpit panel with LED rings and backlit warning lights",
     fonts: { display: "Barlow Semi Condensed", body: "Barlow", mono: "IBM Plex Mono" },
     load: () =>
       all(
@@ -109,8 +99,6 @@ export const DESIGNS: Design[] = [
   },
   {
     id: "bold",
-    name: "Bold",
-    blurb: "Flat blocks of color and numbers you can read from across the desk",
     fonts: { display: "Red Hat Display", body: "Red Hat Display", mono: "Red Hat Mono" },
     load: () =>
       all(

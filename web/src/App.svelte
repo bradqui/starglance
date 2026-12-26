@@ -488,8 +488,8 @@
   const WHY = ["off", "not_served", "passphrase"];
   const why = $derived.by(() => {
     const reason = live.agent?.reason ?? "";
-    if (reason === "passphrase" && view.remote) return t("app.why.passphrase_device");
-    return (WHY.includes(reason) ? maybe(`app.why.${reason}`) : null) ?? t("app.why.other");
+    if (reason === "passphrase" && view.remote) return t("app.why.passphrase_device", { settings: t("settings.title"), agent: t("settings.tab.agent") });
+    return (WHY.includes(reason) ? maybe(`app.why.${reason}`, { settings: t("settings.title"), agent: t("settings.tab.agent") }) : null) ?? t("app.why.other");
   });
   // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
   // (A phone has its Actions section instead.)

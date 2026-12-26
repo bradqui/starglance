@@ -135,6 +135,12 @@ describe("the made-up language", () => {
     expect(padding(2)).toBe(0);
   });
 
+  it("leaves a number and its mark as they are", () => {
+    expect(format(pseudo(parse("{n}%")!), { n: 80 }, en)).toBe("80%");
+    expect(format(pseudo(parse("{value} {unit}")!), { value: "120", unit: "m/s" }, en)).toBe("120 m/s");
+    expect(format(pseudo(parse("{n}k")!), { n: "45.2" }, en)).toBe("45.2k");
+  });
+
   it("only accents a word that has just so much room", () => {
     expect(pseudo("NAV", 3)).toBe("ÑÁV");
   });

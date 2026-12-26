@@ -62,7 +62,7 @@
     {#if t.text}<span class="tl num" style:top="{(t.y / H) * 100}%">{t.text}</span>{/if}
   {/each}
   {#if alt == null}
-    <span class="space">{t("gauge.alt.space")}</span>
+    <span class="space">{t("place.altitude.space")}</span>
   {:else}
     <span class="now num" class:near>{shown.value}<small>{shown.unit}</small></span>
   {/if}

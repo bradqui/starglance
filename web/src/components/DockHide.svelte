@@ -8,10 +8,10 @@
   // the dock sits on; the word goes when there's no room for it.
   import { t } from "../lib/lang/lang.svelte";
 
-  let { edge, what, onHide }: { edge: DockEdge; /** For the tooltip: "Hide the roster". */ what: string; onHide: () => void } = $props();
+  let { edge, title, onHide }: { edge: DockEdge; /** The tooltip, a whole sentence of the caller's own: "Hide the roster". */ title: string; onHide: () => void } = $props();
 </script>
 
-<button type="button" class="dock-hide tap edge-{edge}" onclick={onHide} title={t("dock.hide.what", { what })} aria-label={t("dock.hide.what", { what })}>
+<button type="button" class="dock-hide tap edge-{edge}" onclick={onHide} {title} aria-label={title}>
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h11v11h-11z M10.5 2.5v11 M5.25 5.75 7.5 8l-2.25 2.25" /></svg>
   <span class="word">{t("dock.hide.word")}</span>
 </button>

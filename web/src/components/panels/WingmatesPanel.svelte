@@ -83,7 +83,7 @@
 {#if !wing || wing.unlinked}
   <p class="muted">
     {#if !asPC()}
-      {t("wingmates.unlinked.device")}
+      {t("wingmates.unlinked.device", { settings: t("settings.title"), agent: t("settings.tab.agent") })}
     {:else}
       <T id="wingmates.unlinked.pc">{#snippet join(words: string)}<button class="join" onclick={joinFleet}>{words}</button>{/snippet}</T>
     {/if}

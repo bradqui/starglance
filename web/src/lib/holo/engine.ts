@@ -18,6 +18,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
+import { fixed as decimals, t } from "../lang/lang.svelte";
 import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
@@ -28,6 +29,8 @@ import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
 export type GunState = "ready" | "notready" | "off";
 export type Face = "front" | "right" | "rear" | "left";
+/** Why the generic ship stands in for a real model: FleetYards has none, or it didn't load. */
+export type HoloNote = "none" | "failed";
 
 export interface HoloColors {
   hull: string;
@@ -72,8 +75,9 @@ export interface HoloOptions {
   mini?: boolean;
   zoom?: number;
   /** Only when the generic ship stands in for a real model the person asked for (FleetYards
-   * has none, or it didn't load); "" otherwise: which model it is goes without saying. */
-  onNote?: (note: string) => void;
+   * has none, or it didn't load); "" otherwise: which model it is goes without saying. Which
+   * of the two, not words: the page says it where it's drawn (`holo.note.<note>`). */
+  onNote?: (note: HoloNote | "") => void;
   /** FleetYards' model or nothing: never the generic ship (the fleet page's cards). */
   realOnly?: boolean;
   /** Whether a ship is on show, each time that's settled. */
@@ -1118,11 +1122,11 @@ export class HoloView {
         this.loadTimer = 0;
         this.loadEl.hidden = false;
       }, 250);
-    const mb = (n: number) => (n / 1048576).toFixed(1);
+    const mb = (n: number) => decimals(n / 1048576, 1);
     if (total) {
       this.barEl.classList.remove("busy");
       this.barI.style.width = `${Math.min(100, (got / total) * 100).toFixed(1)}%`;
-      this.loadTxt.textContent = this.opts.mini ? "" : unit ? `${label} · ${mb(got)} of ${mb(total)} MB` : label;
+      this.loadTxt.textContent = this.opts.mini ? "" : unit ? t("holo.load.size", { label, got: mb(got), total: mb(total) }) : label;
     } else {
       this.barEl.classList.add("busy");
       this.loadTxt.textContent = this.opts.mini ? "" : label;
@@ -1137,20 +1141,21 @@ export class HoloView {
 
   private async fromFleetYards(ship: HoloShip, slug: string, landed: boolean, token: number, bag: Bag): Promise<{ root: Root; fitFrom: Root | null } | null> {
     const name = ship.name || slug;
-    this.progress(`Finding ${name}`);
+    // (The bar's words are written as they're set, in the language the page is in.)
+    this.progress(t("holo.load.finding", { name }));
     const model = await getJSON<{ media?: Record<string, { url?: string } | undefined> }>(`${FY}/models/${slug}/`);
     if (token !== this.token) return null;
     const media = model.media ?? {};
     // Downloading, then our own work on it (the bar says which).
     const mine: Progress = (got, total, done) => {
       if (token !== this.token) return;
-      if (done) this.progress(`Preparing ${name}`);
-      else this.progress(`Loading ${name}`, got, total);
+      if (done) this.progress(t("holo.load.preparing", { name }));
+      else this.progress(t("holo.load.loading", { name }), got, total);
     };
     // One model of a ship for every view of it, small ones too (lean.ts says why).
     const budget = BUDGET.ship;
     const get = (url: string) => bag.lease.take(glb(url, budget, mine));
-    this.progress(`Loading ${name}`); // (another view may already be fetching it)
+    this.progress(t("holo.load.loading", { name })); // (another view may already be fetching it)
     if (landed) {
       const url = (media.landedHoloLite ?? media.landedHolo)?.url;
       if (!url) throw new Error("no landed model");
@@ -1223,7 +1228,7 @@ export class HoloView {
           } catch {
             /* a part we can't find just isn't drawn */
           }
-          if (token === this.token) this.progress(`Mounting weapons ${++n} of ${mounts.length}`, n, mounts.length, "");
+          if (token === this.token) this.progress(t("holo.load.weapons", { n: String(++n), total: String(mounts.length) }), n, mounts.length, "");
         }),
       );
       return { root, fitFrom: hull };
@@ -1252,7 +1257,7 @@ export class HoloView {
       this.fit = null;
     }
     const token = ++this.token;
-    const say = (n: string) => this.opts.onNote?.(n);
+    const say = (n: HoloNote | "") => this.opts.onNote?.(n);
     const none = () => {
       if (token !== this.token) return;
       this.empty();
@@ -1275,7 +1280,7 @@ export class HoloView {
           const gen = await genericShip(!!ship.landed, bag.lease);
           if (token !== this.token) return;
           got = { root: this.holo(gen.root, "hull", bag), fitFrom: gen.fitFrom };
-          say(ship.source === "fleetyards" ? "FleetYards has no model of this ship" : "");
+          say(ship.source === "fleetyards" ? "none" : "");
         }
         if (token !== this.token) return;
         if (!this.fit || !ship.landed) this.fit = this.fitOf(got.fitFrom ?? got.root);
@@ -1294,7 +1299,7 @@ export class HoloView {
         this.fit = this.fitOf(gen.fitFrom ?? g);
         this.roots[want] = this.place(g, this.fit, bag);
         kept = true;
-        say(ship.source === "fleetyards" ? "Couldn't load the model from FleetYards" : "");
+        say(ship.source === "fleetyards" ? "failed" : "");
       }
     } finally {
       // A load that was overtaken or failed gives back what it took.

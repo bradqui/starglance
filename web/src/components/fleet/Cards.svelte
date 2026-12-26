@@ -305,7 +305,7 @@
     </span>
     {#if listed.length > 1}
       <button class="set-btn" class:primary={arranging} aria-pressed={arranging} onclick={() => (arranging = !arranging)}
-        >{arranging ? t("cards.arrange.done") : t("cards.arrange.start")}</button
+        >{arranging ? t("kit.done") : t("cards.arrange.start")}</button
       >
     {/if}
   {:else}

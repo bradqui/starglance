@@ -230,7 +230,7 @@
 <div class="editor" transition:dialog|global role="dialog" aria-modal="true" aria-label={t("actions.editor.title")}>
   <header class="topbar">
     <h2 class="title">{t("actions.editor.title")}</h2>
-    <button type="button" class="set-btn primary" onclick={close}>{t("settings.done")}</button>
+    <button type="button" class="set-btn primary" onclick={close}>{t("kit.done")}</button>
   </header>
   <div class="tabs">
     <div class="set-tabs pages" use:slides={page?.id} role="tablist" aria-label={t("actions.deck.pages")}>
@@ -398,7 +398,7 @@
             {#if asking === "restore"}
               <Row label={t("actions.editor.restore.ask")} hint={t("actions.editor.restore.ask_hint")}>
                 <button type="button" class="set-btn danger" onclick={restore}>{t("actions.editor.restore.yes")}</button>
-                <button type="button" class="set-btn" onclick={() => (asking = null)}>{t("actions.editor.restore.no")}</button>
+                <button type="button" class="set-btn" onclick={() => (asking = null)}>{t("kit.cancel")}</button>
               </Row>
             {:else}
               <Row label={t("actions.editor.restore.label")} hint={t("actions.editor.restore.hint", { pages: listed(readyNames()) })}>

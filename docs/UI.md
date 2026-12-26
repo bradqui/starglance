@@ -278,25 +278,27 @@ Text in the app and on the site should read like a person explaining something t
 
 Every string a page shows is a key in `web/src/lang/en.json`, and code shows it with `t()` (decisions 326.1 to 326.5). Starglance comes in the languages the game does, and each is a file of the same keys.
 
-- **Write the English in `en.json`, never in the component.** `{t("settings.done")}`, `title={t("tip.title")}`. Keys are typed, so a wrong one fails `npm run check`.
+- **Write the English in `en.json`, never in the component.** `{t("kit.done")}`, `title={t("tip.title")}`. Keys are typed, so a wrong one fails `npm run check`.
 - **Name a key by where it is and what it is:** `topbar.mark.title`, `display.awake.hint`. Lowercase, dots between the parts, and no key that's the start of another. **A key is never renamed.** If the English changes what it means, give it a new key.
 - **A whole sentence is one message.** Put what varies in as a value (`t("update.get", { version })` for "Update {version}"). Don't glue pieces together, don't add an "s" in code, and don't lowercase a label to drop it into a sentence. Other languages order the words differently and change their endings.
-- **A number given as a value is written the language's way** (12,345), so give a year, a version or an id as text.
+- **A number given as a value is written the language's way** (12,345), so give a year, a version or an id as text. A count that was written bare gains the thousands mark the same way when it becomes a number in a message: give it as text (`String(n)`) to keep it as it was.
 - **Counts are plurals:** `{n, plural, one {# ship} other {# ships}}`. A choice between a few wordings is `{kind, select, mine {…} other {…}}`, picked by an id, never by another string.
-- **A bold word or a link** is a tag in the message and `<T id="…" />` in the page: `Choose <b>{open}</b>.` A link's address is given by the page (`{#snippet a(words)}`), never by the message. Nothing is ever drawn with `{@html}`.
+- **A bold word or a link** is a tag in the message and `<T id="…" />` in the page: `Choose <b>{open}</b>.` A link's address is given by the page (`{#snippet a(words)}`), never by the message. Nothing is ever drawn with `{@html}`. The `<b>` or `<code>` is drawn inside `T.svelte`, so your component's own style doesn't reach it: style it with `:global` under a parent of yours (`.note :global(b)`).
 - **A sentence that names a button** takes that button's own string as a value, so the two stay alike.
-- **Tables hold ids or keys, not words.** `t()` only follows the language where it's called while drawing, so a table made when the page loads would stay in the language it was made in. Look the words up where they're drawn: ``t(`deck.${d.id}.name`)``.
+- **Tables hold ids or keys, not words.** `t()` only follows the language where it's called while drawing, so a table made when the page loads would stay in the language it was made in. Look the words up where they're drawn: ``t(`deck.${d.id}.name`)``. A table that other pages read gets a helper that gives the word (`readingName(id)`, `screenName(id)`), and no table carries words beside its keys.
+- **A message made outside drawing is kept as what to say, not as text.** An error caught in a handler or the result of saving a file is a function, or a key with its values (`Said` in `lib/actions/said.ts`: `said = () => t("looksof.not_saved", { error })`), and it's worded where it's drawn (`{said()}`), so it follows the language.
 - **A prop's default is worked out once,** like a table, so don't give a prop words for its default. Leave it unset and look the fallback up where it's drawn: `{empty ?? t("gauge.no_data")}`.
 - **Don't call a variable `t`.** It hides `t()` in that block (`{#each teams as row}`, not `as t`).
 - **Numbers, dates and lists** go through `whole`, `fixed`, `when` and `listed` (`lib/lang/lang.svelte.ts`), or `lib/format.ts`, which uses them. Not `toLocaleString`, which follows the browser, and not `toFixed` for something shown.
 - **Never read your own words.** Compare ids and codes, not labels (`role === "commander"`, not `label === "Commander"`).
-- **Units are keys too** (`unit.m`, `unit.kmh`, `unit.percent`). Use the one that's there before adding another.
+- **Units are keys too** (`unit.m`, `unit.kmh`, `unit.percent`). Use the one that's there before adding another. A number with its mark is a message with the number as a value (`amount.percent` is `{n}%`, which French writes `80 %`), and `pct`, `temp` and `auec` in `lib/format.ts` use them: don't glue a `%` or a `°C` on in code.
 - **A short word with a set room** (a three-letter chip, a tab) gets a `max` in `web/src/lang/notes.json`, and a note there when a translator couldn't guess what it's for. Leave room: German and French run about a third longer than English. A `max` goes on a plain string only: a message that chooses between wordings is measured whole, so give each wording its own key when its room is set.
-- **Names stay as they are:** Starglance, makers, ships, and whatever people typed.
+- **Names stay as they are:** Starglance, makers, ships, typefaces, themes, and whatever people typed.
+- **Words that are saved into a player's file aren't changed without a decision.** A new group's title, a starter layout's name and the name a layout or a theme gets when it has none are written into `layouts.json` and `themes.json` in English, as if the player had typed them. Show them by a key where you can, and leave what's saved alone.
 
 Look at your change with `?lang=en-XA`, a made-up language of accented, longer words in brackets. Text still in plain English isn't a key yet, and a missing closing bracket is text that's cut off. `?lang=fr` shows a real one.
 
-`web/lang-rules.test.ts` fails on words written into a file that was moved to keys. Files from before are listed in `web/lang-not-yet.json`. Take a file off the list when you move it, and never add one. The one exception is Tools, while it's still being built in other pull requests: `components/tools/` waits as a whole folder, new files in it too, and a tool's new file outside it (`lib/<tool>.ts`) may be added by name. All of Tools is moved in one pass, and the exception goes with it.
+`web/lang-rules.test.ts` fails on words written into a file that was moved to keys. Files from before are listed in `web/lang-not-yet.json`. Take a file off the list when you move it, and never add one. The one exception is Tools, while it's still being built in other pull requests: `components/tools/` waits as a whole folder, new files in it too, and a tool's new file outside it (`lib/<tool>.ts`) may be added by name. All of Tools is moved in one pass, and the exception goes with it. A name or a piece of data that has to stay as written goes in that test's `KEPT` list with a true reason, by how it starts or as a table's names (`names`).
 
 ## Accessibility
 

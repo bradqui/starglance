@@ -8,7 +8,7 @@
   const name = $derived(heading == null ? DASH : t(`heading.card.${POINTS[Math.round(heading / 45) % 8]}`));
 </script>
 
-<div class="letters" style:--c={color} role="img" aria-label={t("shown.letters.label", { name })}><b class="display">{name}</b><span class="num">{heading == null ? "" : `${fmt(heading)}°`}</span></div>
+<div class="letters" style:--c={color} role="img" aria-label={t("shown.letters.label", { name })}><b class="display">{name}</b><span class="num">{heading == null ? "" : t("amount.degrees", { n: fmt(heading) })}</span></div>
 
 <style>
   .letters {

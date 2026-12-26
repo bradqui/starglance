@@ -104,7 +104,7 @@
       {#if switched}
         <p class="set-alert warn"><T id="link.telemetry.switched" values={{ channel: offer.telemetry?.channel ?? "" }} /></p>
       {:else if offer.telemetry}
-        <p class="set-alert warn">{t("link.telemetry.still_off")}</p>
+        <p class="set-alert warn">{t("link.telemetry.still_off", { settings: t("settings.title"), agent: t("settings.tab.agent") })}</p>
       {/if}
     {:else}
       <Group>
@@ -139,7 +139,7 @@
           />
         </Group>
       {/if}
-      <p class="set-note"><T id="link.note" values={{ link: t("link.this_pc"), cancel: t("link.cancel") }} /></p>
+      <p class="set-note"><T id="link.note" values={{ link: t("link.this_pc"), cancel: t("link.cancel"), settings: t("settings.title"), agent: t("settings.tab.agent") }} /></p>
     {/if}
   </div>
 

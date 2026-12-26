@@ -43,7 +43,7 @@
       </span>
     {/each}
     <div class="caret">
-      <span class="num">{String(Math.round(h) % 360).padStart(3, "0")}°</span>
+      <span class="num">{t("amount.degrees", { n: String(Math.round(h) % 360).padStart(3, "0") })}</span>
     </div>
   {/if}
 </div>

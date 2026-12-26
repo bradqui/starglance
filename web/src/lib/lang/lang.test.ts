@@ -19,12 +19,12 @@ describe("the page's language", () => {
     expect(lang.tag).toBe("fr");
     expect(t("settings.title")).toBe("Paramètres");
     expect(t("update.get", { version: "1.7.0" })).toBe("Mettre à jour 1.7.0");
-    expect(t("settings.done")).toBe("Done");
+    expect(t("kit.done")).toBe("Done");
   });
 
   it("fills a language's gaps from the one it's based on, before English", () => {
-    showWords("es-419", [{ "settings.done": "Listo" }, { "settings.done": "Hecho", "settings.title": "Ajustes" }]);
-    expect(t("settings.done")).toBe("Listo");
+    showWords("es-419", [{ "kit.done": "Listo" }, { "kit.done": "Hecho", "settings.title": "Ajustes" }]);
+    expect(t("kit.done")).toBe("Listo");
     expect(t("settings.title")).toBe("Ajustes");
     expect(t("look.scheme.dark")).toBe("Dark");
   });
@@ -35,14 +35,14 @@ describe("the page's language", () => {
         "update.get": "Mettre à jour {versoin}", // a value English never gives
         "settings.title": "{broken", // not a message
         "notconnected.also": "Lancez <a>starglance cockpit</a>.", // a tag the page doesn't draw there
-        "settings.done": "Terminé",
+        "kit.done": "Terminé",
         "not.a.key": "x",
       },
     ]);
     expect(t("update.get", { version: "1.7.0" })).toBe("Update 1.7.0");
     expect(t("settings.title")).toBe("Settings");
     expect(t("notconnected.also")).toContain("You can also run");
-    expect(t("settings.done")).toBe("Terminé");
+    expect(t("kit.done")).toBe("Terminé");
     expect(maybe("not.a.key")).toBeNull();
   });
 

@@ -2,8 +2,8 @@
   import { t } from "../../lib/lang/lang.svelte";
   import { PANEL_IDS, PANELS } from "../../lib/panels";
   import { displaysFor } from "../../lib/parts/displays";
-  import { ABOUT } from "../../lib/parts/about";
-  import { GROUPS, READING_IDS, READINGS } from "../../lib/parts/readings";
+  import { aboutReading } from "../../lib/parts/about";
+  import { groupName, GROUPS, READING_IDS, readingName, READINGS, type GroupId } from "../../lib/parts/readings";
   import type { NewPart as Part_ } from "../../lib/custom/model";
 
   // (This list is made once, so it holds what each thing is and never its words: those are
@@ -38,7 +38,7 @@
     const p = i.part;
     switch (p.kind) {
       case "reading":
-        return READINGS[p.reading].name;
+        return readingName(p.reading);
       case "panel":
         return t(`panel.${p.panel}.title`);
       case "group":
@@ -54,7 +54,7 @@
     const p = i.part;
     switch (p.kind) {
       case "reading":
-        return ABOUT[p.reading];
+        return aboutReading(p.reading);
       case "panel":
         return t("custom.library.panel_about", { blurb: t(`panel.${p.panel}.blurb`) });
       case "group":
@@ -66,7 +66,7 @@
     }
   }
   /** A section's title. */
-  const titleOf = (id: string): string => (id === "blocks" ? t("custom.library.blocks") : id === "panels" ? t("custom.library.panels") : (GROUPS.find((g) => g.id === id)?.name ?? ""));
+  const titleOf = (id: string): string => (id === "blocks" ? t("custom.library.blocks") : id === "panels" ? t("custom.library.panels") : GROUPS.some((g) => g.id === id) ? groupName(id as GroupId) : "");
 </script>
 
 <script lang="ts">
@@ -76,7 +76,7 @@
   import { sizeOf, type CustomLayout, type LayoutPart, type NewPart } from "../../lib/custom/model";
   import { sample, sampleEvents } from "../../lib/custom/sample";
   import { fade, fold, pop, USUAL } from "../../lib/motion";
-  import { DISPLAYS, type DisplayId } from "../../lib/parts/displays";
+  import { displayName, type DisplayId } from "../../lib/parts/displays";
   import { missing } from "../../lib/parts/readings";
   import { zoomOf } from "../../lib/scale";
   import { touch } from "../../lib/touch.svelte";
@@ -294,7 +294,7 @@
           onclick={() => {
             as = d;
             if (!touch.on) add(i);
-          }}>{DISPLAYS[d].name}</button
+          }}>{displayName(d)}</button
         >
       {/each}
     </div>

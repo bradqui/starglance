@@ -494,9 +494,9 @@
           </Row>
           <Row label={t("planner.team.colour_lead")}>
             <select class="set-select" bind:value={w.colour} aria-label={t("planner.team.colour")}>
-              {#each WING_COLOURS as c (c)}<option value={c}>{t(`planner.colour.${c}`)}</option>{/each}
+              {#each WING_COLOURS as c (c)}<option value={c}>{t(`wingcolor.${c}`)}</option>{/each}
             </select>
-            <select class="set-select" bind:value={w.lead} aria-label={t("planner.team.lead")}>
+            <select class="set-select" bind:value={w.lead} aria-label={t("wings.form.lead")}>
               <option value="">{t("planner.team.no_lead")}</option>
               {#each people as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
             </select>

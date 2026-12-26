@@ -66,7 +66,7 @@
   <Group title={t("signin.code.title")}>
     <Row label={t("signin.code.label")} stack>
       <!-- (The menu's own word for the account, so the two can't drift apart.) -->
-      {#snippet hint()}<T id="signin.code.hint" values={{ account: t("fleet.bar.menu.account") }} />{/snippet}
+      {#snippet hint()}<T id="signin.code.hint" values={{ account: t("fleet.bar.menu.account"), code: t("account.code.title") }} />{/snippet}
       <form class="set-inline" onsubmit={useCode}>
         <input
           class="set-input"

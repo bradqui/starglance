@@ -248,7 +248,7 @@
     <Group title={t("account.code.title")}>
       {#if deviceCode && left > 0}
         <Row label={t("account.code.yours")} stack>
-          {#snippet hint()}<T id="account.code.how" values={{ hub }} />{/snippet}
+          {#snippet hint()}<T id="account.code.how" values={{ hub, code: t("signin.code.title") }} />{/snippet}
           {#snippet more()}
             <div class="code">
               <b class="display">{deviceCode?.code}</b>

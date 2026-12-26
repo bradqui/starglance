@@ -274,7 +274,7 @@
       {#if tl.fleets.length}
         <Group
           title={t("report.send.title")}
-          note={fleetLabel != null ? t("report.send.note", { fleet: fleetLabel }) : t("report.send.note_yours")}
+          note={fleetLabel != null ? t("report.send.note", { fleet: fleetLabel, account: t("account.title") }) : t("report.send.note_yours", { account: t("account.title") })}
         >
           {#if tl.fleets.length > 1}
             <Row label={t("report.send.fleet")}>
@@ -285,7 +285,7 @@
           {/if}
           <Row
             label={fleetLabel != null ? t("report.send.to", { fleet: fleetLabel }) : t("report.send.title")}
-            hint={t(sentTo.includes(hub) ? "report.send.sent_hint" : "report.send.hint")}
+            hint={sentTo.includes(hub) ? t("report.send.sent_hint", { admin: t("admin.title"), reports: t("admin.tab.reports") }) : t("report.send.hint")}
           >
             <button class="set-btn primary" disabled={busy === "send" || sentTo.includes(hub)} onclick={send}
               >{t(sentTo.includes(hub) ? "report.send.done" : busy === "send" ? "report.send.busy" : "report.send.button")}</button

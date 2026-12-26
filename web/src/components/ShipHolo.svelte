@@ -3,7 +3,7 @@
   import T from "./T.svelte";
   import { onMount } from "svelte";
   import { useDesign } from "../lib/designs";
-  import type { Face, GunState, HoloView } from "../lib/holo/engine";
+  import type { Face, GunState, HoloNote, HoloView } from "../lib/holo/engine";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
   import { t } from "../lib/lang/lang.svelte";
   import { STYLE, tints } from "../lib/holo/tints";
@@ -49,7 +49,7 @@
     shieldsOff?: boolean;
     view?: "orbit" | "top";
     labels?: Partial<Record<Face, HTMLElement>> | null;
-    onNote?: (note: string) => void;
+    onNote?: (note: HoloNote | "") => void;
     /** FleetYards' model or nothing, never the generic ship (the fleet page's cards). */
     realOnly?: boolean;
     /** Whether a ship is on show. */

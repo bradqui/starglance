@@ -36,18 +36,17 @@ export type Kind =
   | "lights"; // the ten warning lights
 
 export type GroupId = "flight" | "ship" | "weapons" | "foot" | "place" | "contracts" | "fleet" | "performance" | "clock";
-/** The library's groups, in order. Their names are `part.group.<id>` (`groupName`); `name` is
- *  for the pages not moved to keys yet, and a test should hold the two alike until they are. */
-export const GROUPS: { id: GroupId; name: string }[] = [
-  { id: "flight", name: "Flight" },
-  { id: "ship", name: "Ship" },
-  { id: "weapons", name: "Weapons" },
-  { id: "foot", name: "On foot" },
-  { id: "place", name: "Location & server" },
-  { id: "contracts", name: "Contracts & session" },
-  { id: "fleet", name: "Fleet" },
-  { id: "performance", name: "Performance" },
-  { id: "clock", name: "Clock" },
+/** The library's groups, in order. Their names are `part.group.<id>` (`groupName`). */
+export const GROUPS: { id: GroupId }[] = [
+  { id: "flight" },
+  { id: "ship" },
+  { id: "weapons" },
+  { id: "foot" },
+  { id: "place" },
+  { id: "contracts" },
+  { id: "fleet" },
+  { id: "performance" },
+  { id: "clock" },
 ];
 /** A group's name in the language on show. */
 export const groupName = (id: GroupId): string => t(`part.group.${id}`);
@@ -86,10 +85,8 @@ export interface Look {
 /** What a reading says, in the forms a display may need. */
 export type Said = Pick<Look, "text" | "digits" | "after" | "plain">;
 
+/** A reading. Its name is `reading.<id>.name` (`readingName`). */
 export interface Reading {
-  /** Its name in English, for the pages not moved to keys yet (a test should hold it to
-   * `reading.<id>.name` until they are): new code uses `readingName`. */
-  name: string;
   group: GroupId;
   kind: Kind;
   /** What it can't be read without: a ship, or the game's telemetry (not its log alone). */
@@ -151,10 +148,10 @@ const along = (l: Look, max: number, o: { min?: number; labels?: number; alarm?:
 /** A temperature's number as `temp` writes it, by itself: a gauge and a row of digits have
  * a place of their own for its sign. */
 const degreesOf = (v: number) => fixed(v, v <= -100 || v >= 100 ? 0 : 1);
-const hot = (v: number | null | undefined, tone: Tone = ""): Look => (v == null ? { value: null, text: temp(v), tone } : { value: v, text: temp(v), digits: degreesOf(v), after: "°C", tone });
+const hot = (v: number | null | undefined, tone: Tone = ""): Look => (v == null ? { value: null, text: temp(v), tone } : { value: v, text: temp(v), digits: degreesOf(v), after: t("unit.celsius"), tone });
 const degrees = (v: number | null | undefined, min: number, max: number, tone: Tone = ""): Look => {
   const said = hot(v, tone);
-  const l = along(said, max, { min, labels: 4, display: said.digits ?? said.text, unit: v == null ? "" : "°C" });
+  const l = along(said, max, { min, labels: 4, display: said.digits ?? said.text, unit: v == null ? "" : t("unit.celsius") });
   return tone ? l : { ...l, dial: { ...l.dial!, tone: "data" } };
 };
 /** The last hour before something: full until then, empty when it's here. `unit`: the word
@@ -178,7 +175,7 @@ export function levelLook(v: number | null | undefined, how: "health" | "fuel" |
   if (v == null || !Number.isFinite(v)) return { value: null, text: DASH, tone: "muted" };
   const x = Math.max(0, Math.min(1, v));
   const [warn, bad] = how === "fuel" ? [0.25, 0.1] : [0.5, 0.25];
-  return { value: x, text: pct(x), digits: String(Math.round(x * 100)), after: "%", tone: how === "plain" ? "accent" : x < bad ? "bad" : x < warn ? "warn" : "good" };
+  return { value: x, text: pct(x), digits: String(Math.round(x * 100)), after: t("unit.percent"), tone: how === "plain" ? "accent" : x < bad ? "bad" : x < warn ? "warn" : "good" };
 }
 
 const figure = (v: number | null | undefined, digits: number, unit: string, warn = false): Look =>
@@ -250,7 +247,7 @@ function earned(n: number): Said {
   const text = auec(n);
   const a = Math.abs(n);
   if (a < 10_000) return { text, digits: text, plain: String(n) };
-  return a < 1_000_000 ? { text, digits: fixed(n / 1000, a < 100_000 ? 1 : 0), after: "k" } : { text, digits: fixed(n / 1_000_000, a < 10_000_000 ? 2 : 1), after: "M" };
+  return a < 1_000_000 ? { text, digits: fixed(n / 1000, a < 100_000 ? 1 : 0), after: t("unit.thousands") } : { text, digits: fixed(n / 1_000_000, a < 10_000_000 ? 2 : 1), after: t("unit.millions") };
 }
 
 // -- the room a reading keeps (`longest`), from the language's own words and numbers
@@ -285,7 +282,7 @@ const WIDE_TIME_UTC = Date.UTC(2000, 0, 1, 12, 59);
 const READINGS_ = {
   // -- Flight
   speed: {
-    ...ofShip({ name: "Speed", group: "flight", kind: "scale", longest: asCount(1399) }, (s, f, ctx) => {
+    ...ofShip({ group: "flight", kind: "scale", longest: asCount(1399) }, (s, f, ctx) => {
       const l = dialed(speedDial(s, ctx.trends.peakSpeed, ctx.prefs.speedUnit));
       // In a jump: the time left, which is digits, or the letters QT.
       if (f.quantum) return f.qt_eta == null ? l : figures(l);
@@ -301,7 +298,7 @@ const READINGS_ = {
     history: { pick: (s, ctx) => (s.speed == null ? null : s.speed * kmhOf(ctx)), format: speedText },
   },
   altitude: {
-    ...ofShip({ name: "Altitude", group: "flight", kind: "altitude", longest: asCount(9999) }, (_, f) => {
+    ...ofShip({ group: "flight", kind: "altitude", longest: asCount(9999) }, (_, f) => {
       const a = altitude(f.alt);
       if (f.alt == null) return { value: f.alt, text: a.value, unit: a.unit };
       // (Kilometers from 10 km up, as `altitude` writes them, have no thousands.)
@@ -309,20 +306,20 @@ const READINGS_ = {
     }),
     history: { pick: (s) => s.alt, format: (v) => (Math.abs(v) >= 10_000 ? t("gauge.thousands", { n: fixed(v / 1000, 1) }) : speedText(v)), zero: false },
   },
-  agl: ofShip({ name: "Height above ground", group: "flight", kind: "height", longest: asCount(9999) }, (_, f) =>
+  agl: ofShip({ group: "flight", kind: "height", longest: asCount(9999) }, (_, f) =>
     along(f.radar_alt == null ? NOTHING : { value: f.radar_alt, ...counted(Math.round(f.radar_alt)), unit: t("unit.m"), tone: f.radar_alt < 50 ? "warn" : "" }, niceMax(f.radar_alt ?? 0, 1000)),
   ),
-  climb: ofShip({ name: "Climb rate", group: "flight", kind: "climb", longest: asIs("−500") }, (_, f) => figures(dialed(climbDial(f)))),
+  climb: ofShip({ group: "flight", kind: "climb", longest: asIs("−500") }, (_, f) => figures(dialed(climbDial(f)))),
   g: {
-    ...ofShip({ name: "G-force", group: "flight", kind: "scale", longest: asFigure(12, 1) }, (_, f) => figures(dialed(gDial(f)))),
+    ...ofShip({ group: "flight", kind: "scale", longest: asFigure(12, 1) }, (_, f) => figures(dialed(gDial(f)))),
     history: { pick: (s) => s.g, format: (v) => fixed(v, 1) },
   },
-  heading: ofShip({ name: "Heading", group: "flight", kind: "heading", longest: () => ({ text: "000°", digits: "000", after: "°" }) }, (_, f) => {
+  heading: ofShip({ group: "flight", kind: "heading", longest: () => ({ text: t("amount.degrees", { n: "000" }), digits: "000", after: t("unit.degrees") }) }, (_, f) => {
     if (f.heading == null) return { value: null, text: DASH, sub: f.alt == null ? t("heading.deep_space") : t("heading.none") };
     const digits = heading(f.heading);
-    return { value: f.heading, text: `${digits}°`, digits, after: "°" };
+    return { value: f.heading, text: t("amount.degrees", { n: digits }), digits, after: t("unit.degrees") };
   }),
-  mode: ofShip({ name: "Master mode", group: "flight", kind: "text", also: ["badge"], longest: longer("flight.dial.quantum", "flight.dial.stealth") }, (s, f) => {
+  mode: ofShip({ group: "flight", kind: "text", also: ["badge"], longest: longer("flight.dial.quantum", "flight.dial.stealth") }, (s, f) => {
     // (Its color goes by the mode, not by the word shown for it.)
     const m = modeOf(s);
     const text = f.quantum ? t("flight.dial.quantum") : m ? modeWord(m) : s.powered === false ? t("flight.dial.off") : null;
@@ -330,7 +327,6 @@ const READINGS_ = {
   }),
   quantum: ofShip(
     {
-      name: "Quantum drive",
       group: "flight",
       kind: "text",
       longest: () => {
@@ -345,92 +341,91 @@ const READINGS_ = {
       return words(driveFrom(f)?.text ?? (ready ? t("reading.quantum.ready") : null), "nav");
     },
   ),
-  atmosphere: ofShip({ name: "Atmosphere", group: "flight", kind: "figure", longest: asFigure(0, 2) }, (_, f) =>
+  atmosphere: ofShip({ group: "flight", kind: "figure", longest: asFigure(0, 2) }, (_, f) =>
     along(f.atmo_density != null && f.atmo_density < 0.005 ? { value: 0, text: t("flight.atmo.vacuum") } : figure(f.atmo_density, 2, t("unit.kgm3")), niceMax(f.atmo_density ?? 0, 2)),
   ),
-  coupled: ofShip({ name: "Coupled flight", group: "flight", kind: "state", speaks: true, longest: longer("flight.chip.coupled", "flight.chip.decoupled") }, (_, f) =>
+  coupled: ofShip({ group: "flight", kind: "state", speaks: true, longest: longer("flight.chip.coupled", "flight.chip.decoupled") }, (_, f) =>
     state(f.coupled, "flight.chip.coupled", "flight.chip.decoupled", "lit", "minor"),
   ),
-  gsafe: ofShip({ name: "G-safe", group: "flight", kind: "state", longest: longer(ON, OFF) }, (_, f) => state(f.g_safe, ON, OFF, "lit", "minor")),
-  cruise: ofShip({ name: "Cruise", group: "flight", kind: "state", longest: longer(ON, OFF) }, (_, f) => state(f.cruise, ON, OFF)),
-  landed: ofShip({ name: "Landed or flying", group: "flight", kind: "state", speaks: true, longest: longer("ship.flight.landed", "ship.flight.flying") }, (s) =>
+  gsafe: ofShip({ group: "flight", kind: "state", longest: longer(ON, OFF) }, (_, f) => state(f.g_safe, ON, OFF, "lit", "minor")),
+  cruise: ofShip({ group: "flight", kind: "state", longest: longer(ON, OFF) }, (_, f) => state(f.cruise, ON, OFF)),
+  landed: ofShip({ group: "flight", kind: "state", speaks: true, longest: longer("ship.flight.landed", "ship.flight.flying") }, (s) =>
     state(s.landed, "ship.flight.landed", "ship.flight.flying"),
   ),
 
   // -- Ship
-  ship: ofShip({ name: "Ship", group: "ship", kind: "text", longest: asWords("part.sample.ship") }, (s) => words(s.model)),
-  hull: ofShip({ name: "Hull", group: "ship", kind: "level", longest: FULL }, (s) => levelLook(s.hull)),
+  ship: ofShip({ group: "ship", kind: "text", longest: asWords("part.sample.ship") }, (s) => words(s.model)),
+  hull: ofShip({ group: "ship", kind: "level", longest: FULL }, (s) => levelLook(s.hull)),
   // Where the game says each face and no total, their average, as a pilot would judge it.
-  shields: ofShip({ name: "Shields", group: "ship", kind: "level", longest: FULL }, (s) => {
+  shields: ofShip({ group: "ship", kind: "level", longest: FULL }, (s) => {
     const faces = faceList(s.shields.faces);
     const all = s.shields.level ?? (faces.length ? faces.reduce((n, f) => n + f.level, 0) / faces.length : null);
     if (all != null) return levelLook(all);
     // 4.x says only whether they're up.
     return { value: null, text: s.shields.powered ? t("reading.shields.up") : s.shields.powered === false ? t("reading.shields.down") : DASH, tone: s.shields.powered ? "good" : "muted" };
   }),
-  "shield-faces": ofShip({ name: "Shield faces", group: "ship", kind: "faces", longest: FULL }, () => ({ value: null, text: "" })),
-  lights: ofShip({ name: "Warning lights", group: "ship", kind: "lights", longest: asWords("warn.code.qdrv") }, () => ({ value: null, text: "" })),
-  hydrogen: ofShip({ name: "Hydrogen fuel", group: "ship", kind: "level", longest: FULL }, (_, f) => levelLook(f.h2_fuel, "fuel")),
-  "quantum-fuel": ofShip({ name: "Quantum fuel", group: "ship", kind: "level", longest: FULL }, (_, f) => levelLook(f.qt_fuel, "fuel")),
-  boost: ofShip({ name: "Boost", group: "ship", kind: "level", longest: FULL }, (_, f) => {
+  "shield-faces": ofShip({ group: "ship", kind: "faces", longest: FULL }, () => ({ value: null, text: "" })),
+  lights: ofShip({ group: "ship", kind: "lights", longest: asWords("warn.code.qdrv") }, () => ({ value: null, text: "" })),
+  hydrogen: ofShip({ group: "ship", kind: "level", longest: FULL }, (_, f) => levelLook(f.h2_fuel, "fuel")),
+  "quantum-fuel": ofShip({ group: "ship", kind: "level", longest: FULL }, (_, f) => levelLook(f.qt_fuel, "fuel")),
+  boost: ofShip({ group: "ship", kind: "level", longest: FULL }, (_, f) => {
     const l = levelLook(f.boost_reserve, "plain");
     return f.boost_critical ? { ...l, tone: "bad" } : l;
   }),
-  power: ofShip({ name: "Power", group: "ship", kind: "state", longest: longer(ON, OFF) }, (s) => state(s.powered, ON, OFF)),
-  engines: ofShip({ name: "Engines", group: "ship", kind: "state", longest: longer(ON, OFF) }, (s) => state(s.power.engines, ON, OFF)),
-  gear: ofShip({ name: "Landing gear", group: "ship", kind: "state", longest: longer("reading.gear.deployed", "reading.gear.deploying", "reading.gear.retracted", "reading.gear.retracting") }, (s) => {
+  power: ofShip({ group: "ship", kind: "state", longest: longer(ON, OFF) }, (s) => state(s.powered, ON, OFF)),
+  engines: ofShip({ group: "ship", kind: "state", longest: longer(ON, OFF) }, (s) => state(s.power.engines, ON, OFF)),
+  gear: ofShip({ group: "ship", kind: "state", longest: longer("reading.gear.deployed", "reading.gear.deploying", "reading.gear.retracted", "reading.gear.retracting") }, (s) => {
     if (!s.gear) return state(null, ON, OFF);
     const moving = s.gear === "deploying" || s.gear === "retracting";
     const level: Lamp = moving ? "minor" : s.gear === "deployed" ? "lit" : "off";
     // Down, Lowering, Up, Raising.
     return { value: s.gear === "deployed" ? 1 : 0, text: t(`reading.gear.${s.gear}`), level, tone: toneOf(level) };
   }),
-  headlights: ofShip({ name: "Headlights", group: "ship", kind: "state", longest: longer(ON, OFF) }, (s) => state(s.exterior_lights, ON, OFF)),
-  doors: ofShip({ name: "Doors", group: "ship", kind: "state", longest: longer("reading.doors.open", "reading.doors.closed") }, (s) => state(s.doors_open, "reading.doors.open", "reading.doors.closed", "minor")),
+  headlights: ofShip({ group: "ship", kind: "state", longest: longer(ON, OFF) }, (s) => state(s.exterior_lights, ON, OFF)),
+  doors: ofShip({ group: "ship", kind: "state", longest: longer("reading.doors.open", "reading.doors.closed") }, (s) => state(s.doors_open, "reading.doors.open", "reading.doors.closed", "minor")),
 
   // -- Weapons
-  guns: ofShip({ name: "Guns ready", group: "weapons", kind: "count", also: ["pips"], longest: asIs("10/10") }, (_s, _f, ctx) => {
+  guns: ofShip({ group: "weapons", kind: "count", also: ["pips"], longest: asIs("10/10") }, (_s, _f, ctx) => {
     const guns = ctx.snap.weapons?.guns;
     if (!guns) return NOTHING;
     const ready = guns.filter((g) => g.ready).length;
     const text = `${ready}/${guns.length}`;
     return { value: ready, of: guns.length, text, digits: text, tone: guns.length && ready < guns.length ? "warn" : "" };
   }),
-  "weapon-group": ofShip({ name: "Weapon group", group: "weapons", kind: "text", also: ["badge"], longest: () => ({ text: t("weapons.group", { n: 2 }) }) }, (_s, _f, ctx) => {
+  "weapon-group": ofShip({ group: "weapons", kind: "text", also: ["badge"], longest: () => ({ text: t("weapons.group", { n: 2 }) }) }, (_s, _f, ctx) => {
     const w = ctx.snap.weapons;
     return words(w?.group == null ? null : (w.group_name ?? t("weapons.group", { n: w.group + 1 })));
   }),
-  gimbals: ofShip({ name: "Gimbals", group: "weapons", kind: "state", longest: longer("reading.gimbals.locked", "reading.gimbals.free") }, (_s, _f, ctx) =>
+  gimbals: ofShip({ group: "weapons", kind: "state", longest: longer("reading.gimbals.locked", "reading.gimbals.free") }, (_s, _f, ctx) =>
     state(ctx.snap.weapons?.gimbals_locked, "reading.gimbals.locked", "reading.gimbals.free"),
   ),
-  decoys: ofShip({ name: "Decoys", group: "weapons", kind: "count", longest: asCount(99) }, (_s, _f, ctx) => count(cm(ctx, "decoy"), cm(ctx, "decoy") === 0 ? "bad" : "")),
-  noise: ofShip({ name: "Noise", group: "weapons", kind: "count", longest: asCount(99) }, (_s, _f, ctx) => count(cm(ctx, "noise"), cm(ctx, "noise") === 0 ? "bad" : "")),
+  decoys: ofShip({ group: "weapons", kind: "count", longest: asCount(99) }, (_s, _f, ctx) => count(cm(ctx, "decoy"), cm(ctx, "decoy") === 0 ? "bad" : "")),
+  noise: ofShip({ group: "weapons", kind: "count", longest: asCount(99) }, (_s, _f, ctx) => count(cm(ctx, "noise"), cm(ctx, "noise") === 0 ? "bad" : "")),
 
   // -- On foot
-  health: ofBody({ name: "Health", group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.health)),
-  oxygen: ofBody({ name: "Oxygen", group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.oxygen)),
-  hunger: ofBody({ name: "Hunger", group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.hunger)),
-  thirst: ofBody({ name: "Thirst", group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.thirst)),
-  heart: ofBody({ name: "Heart rate", group: "foot", kind: "heart", longest: asCount(188) }, (v) =>
+  health: ofBody({ group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.health)),
+  oxygen: ofBody({ group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.oxygen)),
+  hunger: ofBody({ group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.hunger)),
+  thirst: ofBody({ group: "foot", kind: "level", longest: FULL }, (v) => levelLook(v.thirst)),
+  heart: ofBody({ group: "foot", kind: "heart", longest: asCount(188) }, (v) =>
     scaled(v.heart_rate, 200, { unit: t("unit.bpm"), tone: (v.heart_rate ?? 0) > 150 ? "warn" : "good", alarm: 150 }),
   ),
-  "body-temperature": ofBody({ name: "Body temperature", group: "foot", kind: "temperature", longest: () => hot(37) }, (v) => degrees(v.body_temp, 25, 45)),
-  injuries: ofBody({ name: "Injuries", group: "foot", kind: "count", longest: asCount(9) }, (v) => count(v.injuries?.length, v.injuries?.length ? "warn" : "")),
-  "outside-temperature": ofBody({ name: "Outside temperature", group: "foot", kind: "temperature", longest: () => hot(-100) }, (v) => {
+  "body-temperature": ofBody({ group: "foot", kind: "temperature", longest: () => hot(37) }, (v) => degrees(v.body_temp, 25, 45)),
+  injuries: ofBody({ group: "foot", kind: "count", longest: asCount(9) }, (v) => count(v.injuries?.length, v.injuries?.length ? "warn" : "")),
+  "outside-temperature": ofBody({ group: "foot", kind: "temperature", longest: () => hot(-100) }, (v) => {
     const out = v.environment.temperature;
     const far = out != null && Math.abs(out) > 100 ? niceMax(Math.abs(out), 200) : 100;
     return degrees(out, -far, far, out != null && (out < -40 || out > 60) ? "warn" : "");
   }),
-  gravity: ofBody({ name: "Gravity", group: "foot", kind: "figure", longest: asFigure(1, 2) }, (v) => along(figure(v.gravity, 2, t("unit.g")), niceMax(v.gravity ?? 0, 2))),
-  pressure: ofBody({ name: "Pressure", group: "foot", kind: "figure", longest: asFigure(0, 2) }, (v) =>
+  gravity: ofBody({ group: "foot", kind: "figure", longest: asFigure(1, 2) }, (v) => along(figure(v.gravity, 2, t("unit.g")), niceMax(v.gravity ?? 0, 2))),
+  pressure: ofBody({ group: "foot", kind: "figure", longest: asFigure(0, 2) }, (v) =>
     along(v.pressure != null && v.pressure < 0.01 ? { value: 0, text: t("env.vacuum"), tone: "warn" } : figure(v.pressure, 2, t("unit.atm")), niceMax(v.pressure ?? 0, 2)),
   ),
-  radiation: ofBody({ name: "Radiation", group: "foot", kind: "figure", longest: asFigure(0, 2) }, (v) => along(figure(v.environment.radiation, 2, "", !!v.environment.radiation), niceMax(v.environment.radiation ?? 0, 10))),
-  air: ofBody({ name: "Air", group: "foot", kind: "state", longest: longer("reading.air.yes", "reading.air.no") }, (v) => state(v.environment.breathable, "reading.air.yes", "reading.air.no", "lit", "major")),
+  radiation: ofBody({ group: "foot", kind: "figure", longest: asFigure(0, 2) }, (v) => along(figure(v.environment.radiation, 2, "", !!v.environment.radiation), niceMax(v.environment.radiation ?? 0, 10))),
+  air: ofBody({ group: "foot", kind: "state", longest: longer("reading.air.yes", "reading.air.no") }, (v) => state(v.environment.breathable, "reading.air.yes", "reading.air.no", "lit", "major")),
 
   // -- Location & server (Game.log)
   place: {
-    name: "Where you are",
     group: "place",
     kind: "text",
     longest: () => ({ text: t("place.landing.flying", { place: t("part.sample.place") }) }),
@@ -443,10 +438,9 @@ const READINGS_ = {
         }),
       ),
   },
-  system: { name: "Star system", group: "place", kind: "text", also: ["badge"], longest: asWords("part.sample.system"), read: (ctx) => words(loc(ctx)?.system) },
-  jurisdiction: { name: "Jurisdiction", group: "place", kind: "text", also: ["badge"], longest: asWords("part.sample.jurisdiction"), read: (ctx) => words(loc(ctx)?.jurisdiction) },
+  system: { group: "place", kind: "text", also: ["badge"], longest: asWords("part.sample.system"), read: (ctx) => words(loc(ctx)?.system) },
+  jurisdiction: { group: "place", kind: "text", also: ["badge"], longest: asWords("part.sample.jurisdiction"), read: (ctx) => words(loc(ctx)?.jurisdiction) },
   route: {
-    name: "Quantum route",
     group: "place",
     kind: "text",
     longest: () => ({ text: t("reading.route.named", { destination: t("part.sample.place"), state: "en_route" }) }),
@@ -457,30 +451,27 @@ const READINGS_ = {
       return words(r.destination == null ? t("reading.route.unnamed", { state: r.state }) : t("reading.route.named", { destination: r.destination, state: r.state }), r.state === "blocked" ? "bad" : "nav");
     },
   },
-  server: { name: "Server", group: "place", kind: "text", longest: () => ({ text: "use1b · 150" }), read: (ctx) => words(shardLabel(loc(ctx)?.shard)) },
-  armistice: { name: "Armistice", group: "place", kind: "state", longest: longer("reading.armistice.yes", "reading.armistice.no"), read: (ctx) => state(loc(ctx)?.armistice, "reading.armistice.yes", "reading.armistice.no") },
+  server: { group: "place", kind: "text", longest: () => ({ text: "use1b · 150" }), read: (ctx) => words(shardLabel(loc(ctx)?.shard)) },
+  armistice: { group: "place", kind: "state", longest: longer("reading.armistice.yes", "reading.armistice.no"), read: (ctx) => state(loc(ctx)?.armistice, "reading.armistice.yes", "reading.armistice.no") },
   crimestat: {
-    name: "CrimeStat",
     group: "place",
     kind: "count",
     also: ["stars"],
     longest: asCount(5),
     read: (ctx) => ({ ...count(loc(ctx)?.crime_stat, loc(ctx)?.crime_stat ? "bad" : ""), of: 5 }),
   },
-  monitored: { name: "Monitored space", group: "place", kind: "state", longest: longer(YES, NO), read: (ctx) => state(loc(ctx)?.monitored, YES, NO, "lit", "minor") },
-  comms: { name: "Comm array", group: "place", kind: "state", longest: longer("reading.comms.up", "reading.comms.down"), read: (ctx) => state(loc(ctx)?.comms, "reading.comms.up", "reading.comms.down", "lit", "minor") },
-  restricted: { name: "Restricted area", group: "place", kind: "state", longest: longer(YES, NO), read: (ctx) => state(loc(ctx)?.restricted, YES, NO, "major") },
+  monitored: { group: "place", kind: "state", longest: longer(YES, NO), read: (ctx) => state(loc(ctx)?.monitored, YES, NO, "lit", "minor") },
+  comms: { group: "place", kind: "state", longest: longer("reading.comms.up", "reading.comms.down"), read: (ctx) => state(loc(ctx)?.comms, "reading.comms.up", "reading.comms.down", "lit", "minor") },
+  restricted: { group: "place", kind: "state", longest: longer(YES, NO), read: (ctx) => state(loc(ctx)?.restricted, YES, NO, "major") },
 
   // -- Contracts & session (Game.log)
   contract: {
-    name: "Contract",
     group: "contracts",
     kind: "text",
     longest: asWords("part.sample.contract"),
     read: (ctx) => words(tracked(ctx)?.title ?? (tracked(ctx) ? t("reading.contract.unnamed") : t("reading.contract.none")), tracked(ctx) ? "" : "muted"),
   },
   objective: {
-    name: "Objective",
     group: "contracts",
     kind: "text",
     longest: asWords("part.sample.contract"),
@@ -490,7 +481,6 @@ const READINGS_ = {
     },
   },
   "objectives-done": {
-    name: "Objectives done",
     group: "contracts",
     kind: "count",
     also: ["pips"],
@@ -504,7 +494,6 @@ const READINGS_ = {
     },
   },
   "contract-time": {
-    name: "Contract time left",
     group: "contracts",
     kind: "time",
     longest: asIs("0:00:00"),
@@ -518,33 +507,29 @@ const READINGS_ = {
     },
   },
   earned: {
-    name: "Earned this session",
     group: "contracts",
     kind: "count",
     longest: () => earned(1_240_000),
     read: (ctx) => (ctx.snap.session ? { value: ctx.snap.session.earned, ...earned(ctx.snap.session.earned), unit: "aUEC" } : NOTHING),
   },
-  "contracts-done": { name: "Contracts done", group: "contracts", kind: "count", longest: asCount(99), read: (ctx) => count(ctx.snap.session?.contracts) },
-  kills: { name: "Kills", group: "contracts", kind: "count", longest: asCount(99), read: (ctx) => count(ctx.snap.session?.kills) },
-  deaths: { name: "Deaths", group: "contracts", kind: "count", longest: asCount(99), read: (ctx) => count(ctx.snap.session?.deaths) },
+  "contracts-done": { group: "contracts", kind: "count", longest: asCount(99), read: (ctx) => count(ctx.snap.session?.contracts) },
+  kills: { group: "contracts", kind: "count", longest: asCount(99), read: (ctx) => count(ctx.snap.session?.kills) },
+  deaths: { group: "contracts", kind: "count", longest: asCount(99), read: (ctx) => count(ctx.snap.session?.deaths) },
 
   // -- Fleet (relayed from the hub)
   "fleet-playing": {
-    name: "Members playing",
     group: "fleet",
     kind: "count",
     longest: asCount(99),
     read: (ctx) => count(roster(ctx)?.filter((m) => m.presence === "live").length),
   },
   "next-op": {
-    name: "Your next op",
     group: "fleet",
     kind: "text",
     longest: asWords("part.sample.op"),
     read: (ctx) => words(nextOp(ctx)?.title ?? (ctx.wing ? t("reading.next_op.none") : null), nextOp(ctx) ? "" : "muted"),
   },
   "next-op-time": {
-    name: "Your next op starts",
     group: "fleet",
     kind: "time",
     longest: asIs("00:00:00"),
@@ -559,9 +544,8 @@ const READINGS_ = {
   },
 
   // -- Performance (5.0, with Game Telemetry Debug Info on)
-  fps: { name: "FPS", group: "performance", kind: "scale", needs: "stream", longest: asCount(144), read: (ctx) => scaled(ctx.snap.performance?.fps, niceMax(ctx.snap.performance?.fps ?? 0, 120), {}) },
+  fps: { group: "performance", kind: "scale", needs: "stream", longest: asCount(144), read: (ctx) => scaled(ctx.snap.performance?.fps, niceMax(ctx.snap.performance?.fps ?? 0, 120), {}) },
   ping: {
-    name: "Ping",
     group: "performance",
     kind: "scale",
     needs: "stream",
@@ -569,18 +553,16 @@ const READINGS_ = {
     read: (ctx) => scaled(ctx.snap.performance?.ping, niceMax(ctx.snap.performance?.ping ?? 0, 200), { unit: t("unit.millis"), tone: (ctx.snap.performance?.ping ?? 0) > 200 ? "warn" : "accent" }),
   },
   "server-fps": {
-    name: "Server FPS",
     group: "performance",
     kind: "scale",
     needs: "stream",
     longest: asCount(30),
     read: (ctx) => scaled(ctx.snap.performance?.server_fps, niceMax(ctx.snap.performance?.server_fps ?? 0, 30), { labels: 3, tone: (ctx.snap.performance?.server_fps ?? 99) < 10 ? "warn" : "accent" }),
   },
-  "packet-loss": { name: "Packet loss", group: "performance", kind: "figure", needs: "stream", longest: asFigure(10, 1), read: (ctx) => along(figure(ctx.snap.performance?.loss, 1, t("unit.percent"), !!ctx.snap.performance?.loss), niceMax(ctx.snap.performance?.loss ?? 0, 10)) },
-  "cpu-time": { name: "CPU time", group: "performance", kind: "figure", needs: "stream", longest: asFigure(99.9, 1), read: (ctx) => along(figure(ctx.snap.performance?.main_ms, 1, t("unit.millis")), niceMax(ctx.snap.performance?.main_ms ?? 0, 40)) },
-  "gpu-time": { name: "GPU time", group: "performance", kind: "figure", needs: "stream", longest: asFigure(99.9, 1), read: (ctx) => along(figure(ctx.snap.performance?.gpu_ms, 1, t("unit.millis")), niceMax(ctx.snap.performance?.gpu_ms ?? 0, 40)) },
+  "packet-loss": { group: "performance", kind: "figure", needs: "stream", longest: asFigure(10, 1), read: (ctx) => along(figure(ctx.snap.performance?.loss, 1, t("unit.percent"), !!ctx.snap.performance?.loss), niceMax(ctx.snap.performance?.loss ?? 0, 10)) },
+  "cpu-time": { group: "performance", kind: "figure", needs: "stream", longest: asFigure(99.9, 1), read: (ctx) => along(figure(ctx.snap.performance?.main_ms, 1, t("unit.millis")), niceMax(ctx.snap.performance?.main_ms ?? 0, 40)) },
+  "gpu-time": { group: "performance", kind: "figure", needs: "stream", longest: asFigure(99.9, 1), read: (ctx) => along(figure(ctx.snap.performance?.gpu_ms, 1, t("unit.millis")), niceMax(ctx.snap.performance?.gpu_ms ?? 0, 40)) },
   "video-memory": {
-    name: "Video memory",
     group: "performance",
     kind: "level",
     needs: "stream",
@@ -594,8 +576,8 @@ const READINGS_ = {
   },
 
   // -- Clock: this device's time, in its own 12 or 24 hours. `value`: seconds into the day.
-  clock: { name: "Time", group: "clock", kind: "clock", longest: () => timeOfDay(WIDE_TIME), read: (ctx) => timeOfDay(ctx.now) },
-  "clock-utc": { name: "Time, UTC", group: "clock", kind: "clock", longest: () => timeOfDay(WIDE_TIME_UTC, "UTC"), read: (ctx) => ({ ...timeOfDay(ctx.now, "UTC"), sub: "UTC" }) },
+  clock: { group: "clock", kind: "clock", longest: () => timeOfDay(WIDE_TIME), read: (ctx) => timeOfDay(ctx.now) },
+  "clock-utc": { group: "clock", kind: "clock", longest: () => timeOfDay(WIDE_TIME_UTC, "UTC"), read: (ctx) => ({ ...timeOfDay(ctx.now, "UTC"), sub: "UTC" }) },
 } satisfies Record<string, Reading>;
 
 export type ReadingId = keyof typeof READINGS_;

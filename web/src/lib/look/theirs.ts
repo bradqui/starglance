@@ -5,7 +5,7 @@ import { parseLayout, type CustomLayout } from "../custom/model";
 import { t } from "../lang/lang.svelte";
 import { openPicked } from "../share/ask";
 import { fileName, pack, toText, type Doc } from "../share/file";
-import { saveFile } from "../share/pc";
+import { saved } from "../share/pc";
 import { parseTheme, type CustomTheme } from "./model";
 
 export interface Theirs {
@@ -37,11 +37,13 @@ export function asFile(by: string, what: { layout: CustomLayout; theme?: CustomT
   const { layout, theme } = what;
   return {
     doc: { kind: layout ? "layout" : "theme", version: "", by, layouts: layout ? [layout] : [], themes: theme ? [theme] : [], pages: [], look: null },
-    name: fileName((layout ?? theme)!.name, layout ? (theme ? "layout and theme" : "layout") : "theme"),
+    name: fileName((layout ?? theme)!.name, layout ? (theme ? "both" : "layout") : "theme"),
   };
 }
 /** The cockpit asks before it adds one, as for any file (components/share/Files.svelte). */
 export async function addTheirs(f: { doc: Doc; name: string }): Promise<void> {
   openPicked(new File([await pack(toText(f.doc))], f.name));
 }
-export const keepFile = (f: { doc: Doc; name: string }) => saveFile(f.doc, f.name);
+/** Saves one where the player says. What happened, to say where it's shown; null when they
+ * changed their mind. */
+export const keepFile = (f: { doc: Doc; name: string }) => saved(f.doc, f.name);

@@ -9,21 +9,7 @@ export const levelLabel = (level: LooksLevel): string => t(`lookedit.fleet.${lev
 /** What a level means for this fleet, in the language on show. */
 export const levelHint = (level: LooksLevel, fleet: string): string => t(`lookedit.fleet.${level}.hint`, { fleet });
 
-/** The levels, with their names in English for the pages not moved to keys yet (as
- *  `looksHint` is; look.test.ts holds them to the keys): new code uses `levelLabel` and
- *  `levelHint`. */
-export const LOOKS_LEVELS: { id: LooksLevel; label: string }[] = [
-  { id: "off", label: "Off" },
-  { id: "me", label: "Only me" },
-  { id: "fleet", label: "Can see" },
-  { id: "save", label: "Can save" },
-];
-
-export function looksHint(level: LooksLevel, fleet: string): string {
-  return {
-    off: `This PC doesn't send them to ${fleet}.`,
-    me: `${fleet}'s page looks the way yours does when you open it, but nobody else in the fleet gets them.`,
-    fleet: "Everyone in the fleet sees your card and your page the way you made them.",
-    save: "Everyone in the fleet sees them, and can save a copy of your layouts and themes for themselves.",
-  }[level];
-}
+/** The levels, in order. Their words are `lookedit.fleet.<id>.label` and `.hint`. */
+export const LOOKS_LEVELS: { id: LooksLevel }[] = [{ id: "off" }, { id: "me" }, { id: "fleet" }, { id: "save" }];
+/** The levels as a choice, named in the language on show. */
+export const levelChoices = (): { id: LooksLevel; label: string }[] => LOOKS_LEVELS.map((l) => ({ id: l.id, label: levelLabel(l.id) }));

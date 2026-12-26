@@ -72,7 +72,7 @@
             <Ask role="menuitem" class="" label={t("custom.list.duplicate")} disabled={!layoutStore.room} onyes={() => (close(), layoutStore.duplicate(l.id))} />
             <Ask role="menuitem" class="" label={t("custom.list.share")} onyes={() => (close(), share({ layout: l }))} />
             {#if fleetPick.choices.length || l.private}
-              <Ask role="menuitem" class="" label={l.private ? t("custom.list.stop_private") : t("custom.list.keep_private")} onyes={() => (close(), layoutStore.keepPrivate(l.id, !l.private))} />
+              <Ask role="menuitem" class="" label={l.private ? t("custom.list.stop_private") : t("looksq.keep")} onyes={() => (close(), layoutStore.keepPrivate(l.id, !l.private))} />
             {/if}
             <Ask role="menuitem" class="" label={t("custom.list.up")} disabled={layoutStore.all[0]?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, -1))} />
             <Ask role="menuitem" class="" label={t("custom.list.down")} disabled={layoutStore.all.at(-1)?.id === l.id} onyes={() => (close(), layoutStore.move(l.id, 1))} />
@@ -99,8 +99,8 @@
             }
           }}
         />
-        <button class="set-btn primary" type="submit">{t("custom.list.save")}</button>
-        <button class="set-btn" type="button" onclick={() => named(false)}>{t("custom.list.back")}</button>
+        <button class="set-btn primary" type="submit">{t("kit.save")}</button>
+        <button class="set-btn" type="button" onclick={() => named(false)}>{t("kit.back")}</button>
       </form>
     {/if}
   </div>

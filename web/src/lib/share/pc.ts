@@ -45,9 +45,6 @@ export async function saved(d: Doc, name: string): Promise<Said | null> {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
   return () => t("share.saved.download", { name });
 }
-/** The same, in words as the page's language has them when it's saved: for the pages that
- * aren't moved to keys yet, which show it as text. */
-export const saveFile = async (d: Doc, name: string): Promise<string | null> => (await saved(d, name))?.() ?? null;
 
 // -- everything, for a backup
 

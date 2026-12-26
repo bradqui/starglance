@@ -7,8 +7,9 @@ export function num(v: number | null | undefined, digits = 0): string {
   return v == null || !Number.isFinite(v) ? DASH : fixed(v, digits).replace(/^-(0([.,]0*)?)$/, "$1");
 }
 
+/** A level from 0 to 1 as a percentage: "80%" ("80 %" in French). */
 export function pct(v: number | null | undefined): string {
-  return v == null ? DASH : `${Math.round(v * 100)}%`;
+  return v == null ? DASH : t("amount.percent", { n: String(Math.round(v * 100)) });
 }
 
 export function speed(v: number | null | undefined): string {
@@ -29,7 +30,7 @@ export function heading(v: number | null | undefined): string {
 }
 
 export function temp(v: number | null | undefined): string {
-  return v == null ? DASH : `${fixed(v, v <= -100 || v >= 100 ? 0 : 1)}°C`;
+  return v == null ? DASH : t("amount.celsius", { n: fixed(v, v <= -100 || v >= 100 ? 0 : 1) });
 }
 
 export function ago(at: number, now: number): string {
@@ -45,8 +46,8 @@ export function ago(at: number, now: number): string {
 export function auec(n: number): string {
   const a = Math.abs(n);
   if (a < 10_000) return whole(n);
-  if (a < 1_000_000) return `${fixed(n / 1000, a < 100_000 ? 1 : 0)}k`;
-  return `${fixed(n / 1_000_000, a < 10_000_000 ? 2 : 1)}M`;
+  if (a < 1_000_000) return t("amount.thousands", { n: fixed(n / 1000, a < 100_000 ? 1 : 0) });
+  return t("amount.millions", { n: fixed(n / 1_000_000, a < 10_000_000 ? 2 : 1) });
 }
 
 export function clock(t: number): string {
@@ -180,15 +181,8 @@ export function eventTone(kind: string, data: Record<string, unknown>): "info" |
 
 export type EventCategory = "flight" | "combat" | "mission" | "location" | "you";
 
-/** The filters' order. Their names are `activity.category.<id>` (`categoryName`); `label` is
- *  for the pages not moved to keys yet, and a test should hold the two alike until they are. */
-export const CATEGORIES: { id: EventCategory; label: string }[] = [
-  { id: "flight", label: "Flight" },
-  { id: "combat", label: "Combat" },
-  { id: "mission", label: "Contracts" },
-  { id: "location", label: "Location" },
-  { id: "you", label: "You" },
-];
+/** The filters' order. Their names are `activity.category.<id>` (`categoryName`). */
+export const CATEGORIES: { id: EventCategory }[] = [{ id: "flight" }, { id: "combat" }, { id: "mission" }, { id: "location" }, { id: "you" }];
 
 /** A filter's name in the language on show. */
 export function categoryName(id: EventCategory): string {
@@ -310,26 +304,3 @@ export function lightName(light: string): string {
 export function roleName(role: string): string {
   return maybe(`role.${role}`) ?? role;
 }
-
-/** Warning light names, as the header and roster spell them out. Pages not moved to keys yet
- *  read these (lang-rules.test.ts lists them): new code uses `lightName`. */
-export const LIGHT_NAMES: Record<string, string> = {
-  pwr: "Power",
-  wpn: "Weapons",
-  thr: "Thrusters",
-  shld: "Shields",
-  cool: "Cooling",
-  qdrv: "Quantum drive",
-  radr: "Radar",
-  prox: "Proximity",
-  hit: "Taking hits",
-  misl: "Missile lock",
-};
-
-/** As LIGHT_NAMES: new code uses `roleName`. */
-export const ROLE_NAMES: Record<string, string> = {
-  pilot: "Pilot",
-  copilot: "Co-pilot",
-  gunner: "Gunner",
-  crew: "Crew",
-};

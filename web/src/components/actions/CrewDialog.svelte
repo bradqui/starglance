@@ -139,7 +139,7 @@
   <div class="box set-page">
     <header>
       <h2 class="title">{t("crew.title")}</h2>
-      <button type="button" class="set-btn primary" onclick={onClose}>{t("settings.done")}</button>
+      <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
     </header>
     <p class="set-note">{t("crew.about")}</p>
 
@@ -156,7 +156,7 @@
     {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
 
     {#if !fleet}
-      <p class="set-note">{t("crew.no_fleet")}</p>
+      <p class="set-note">{t("crew.no_fleet", { settings: t("settings.title"), agent: t("settings.tab.agent") })}</p>
     {:else if !fleet.connected}
       <p class="set-note">{fleet.org == null ? t("crew.offline.unnamed") : t("crew.offline.named", { fleet: fleet.org })}</p>
     {:else if loading && !members.length}

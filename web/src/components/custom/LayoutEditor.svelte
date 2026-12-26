@@ -15,9 +15,9 @@
   import { layoutStore } from "../../lib/custom/store.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { DECKS, type Deck } from "../../lib/layouts";
-  import { DISPLAYS, displaysFor, type DisplayId } from "../../lib/parts/displays";
+  import { displayName, DISPLAYS, displaysFor, type DisplayId } from "../../lib/parts/displays";
   import { ALIGNS } from "../../lib/parts/size";
-  import { READINGS } from "../../lib/parts/readings";
+  import { readingName } from "../../lib/parts/readings";
   import { phone } from "../../lib/phone.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { share } from "../../lib/share/ask";
@@ -332,7 +332,7 @@
       const r = withBox(base, next.id, { x, y, w, h });
       if (r) return void commit(r);
     }
-    said = () => t("custom.editor.said.display_needs", { display: DISPLAYS[display].name, w: least[0], h: least[1] });
+    said = () => t("custom.editor.said.display_needs", { display: displayName(display), w: least[0], h: least[1] });
   }
   /** Move or resize by whole cells; moving skips over what's in the way. */
   function nudge(dx: number, dy: number, dw = 0, dh = 0) {
@@ -393,7 +393,7 @@
   function nameOf(p: LayoutPart): string {
     switch (p.kind) {
       case "reading":
-        return p.title || READINGS[p.reading].name;
+        return p.title || readingName(p.reading);
       case "panel":
         return p.title || t(`panel.${p.panel}.title`);
       case "action":
@@ -501,7 +501,7 @@
       <span class="gap"></span>
       <button type="button" class="set-btn" disabled={!steps.canUndo} onclick={() => steps.undo()} title={t("custom.editor.undo.title")}>{t("custom.editor.undo.label")}</button>
       <button type="button" class="set-btn" disabled={!steps.canRedo} onclick={() => steps.redo()} title={t("custom.editor.redo.title")}>{t("custom.editor.redo.label")}</button>
-      <button type="button" class="set-btn primary" onclick={onClose}>{t("settings.done")}</button>
+      <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
       <WindowButtons />
     </header>
 
@@ -587,7 +587,7 @@
       {#if selected}
         {@const p = selected}
         {#if p.kind === "reading"}
-          <Group title={READINGS[p.reading].name} bare>
+          <Group title={readingName(p.reading)} bare>
             <div class="displays" role="radiogroup" aria-label={t("custom.displays.label")}>
               {#each displaysFor(p.reading) as d (d)}
                 {@const [dw, dh] = DISPLAYS[d].size}
@@ -598,7 +598,7 @@
                       <Part ctx={slow} reading={p.reading} display={d} named={false} pieces={p.pieces} color={p.color} inner={p.inner} />
                     </span>
                   </span>
-                  <span>{DISPLAYS[d].name}</span>
+                  <span>{displayName(d)}</span>
                 </button>
               {/each}
             </div>
@@ -633,7 +633,7 @@
                 aria-label={p.kind === "note" ? t("custom.editor.name.text") : t("custom.editor.name.label")}
                 maxlength={NAME_LEN}
                 value={p.title ?? ""}
-                placeholder={p.kind === "reading" ? READINGS[p.reading].name : p.kind === "panel" ? t(`panel.${p.panel}.title`) : ""}
+                placeholder={p.kind === "reading" ? readingName(p.reading) : p.kind === "panel" ? t(`panel.${p.panel}.title`) : ""}
                 oninput={(e) => setTitle(e.currentTarget.value)}
               />
             </Row>

@@ -30,7 +30,7 @@
   import type { FleetConnection } from "../../lib/fleet.svelte";
   import { memberLook, type CardLook, type PageLook } from "../../lib/look/card";
   import { phone } from "../../lib/phone.svelte";
-  import { ROLE_NAMES as CREW_ROLES, type CrewRole } from "../../lib/actions/crew";
+  import { crewRoleName } from "../../lib/actions/crew";
 
   let {
     member,
@@ -202,7 +202,7 @@
         onclick={() => (actionsOpen = true)}
         title={isMe ? t("member.actions.title_own") : t("member.actions.title_crew", { name: member.name })}
       >
-        {isMe ? t("member.actions.button") : t("member.actions.button_crew", { role: CREW_ROLES[crewRole as CrewRole] ?? t("member.actions.crew") })}
+        {isMe ? t("member.actions.button") : t("member.actions.button_crew", { role: crewRoleName(crewRole) ?? t("member.actions.crew") })}
       </button>
     {/if}
     {#if crewRole && onDevice && member.presence === "live"}
@@ -252,7 +252,7 @@
 {#if taking && theirs}
   <Dialog title={t("member.looks.title", { name: member.name })} onClose={() => (taking = false)}>
     <div class="set-page"><LooksOf {member} look={theirs} hub={lookHub} {prefs} scheme={forced.scheme ?? prefs.scheme} mayAdd={mayAddLooks} before={() => (taking = false)} /></div>
-    {#snippet footer()}<button type="button" class="set-btn" onclick={() => (taking = false)}>{t("settings.done")}</button>{/snippet}
+    {#snippet footer()}<button type="button" class="set-btn" onclick={() => (taking = false)}>{t("kit.done")}</button>{/snippet}
   </Dialog>
 {/if}
 

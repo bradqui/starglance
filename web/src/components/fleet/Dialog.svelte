@@ -63,7 +63,7 @@
   <div class="dialog panel-frame" transition:dialog|global class:wide class:short class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
-      <button class="x tap" style:--tap-x="10px" onclick={close} aria-label={t("dialog.close")}>×</button>
+      <button class="x tap" style:--tap-x="10px" onclick={close} aria-label={t("kit.close")}>×</button>
     </header>
     {#if leaving}
       <div class="unsaved set-alert warn" transition:fold role="alertdialog" aria-label={t("dialog.unsaved.label")}>

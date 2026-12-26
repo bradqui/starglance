@@ -41,12 +41,12 @@ export interface Palette {
   boost?: string;
 }
 
+/** A theme. Its name and short name are names, alike in every language; its one line for
+ *  the picker is the key `theme.<id, lowercase>.tagline`. */
 export interface Theme {
   id: string;
   name: string;
   short: string;
-  /** One line for the picker. */
-  tagline: string;
   fonts: { display: string; body: string; mono: string };
   /** Loads this theme's typefaces (bundled, latin subset). */
   load: () => Promise<unknown>;
@@ -148,7 +148,6 @@ export const THEMES: Theme[] = [
     id: "SL",
     name: "Starglance Starlight",
     short: "Starlight",
-    tagline: "Our own: warm midnight, amber leads, ice cyan",
     house: true,
     design: "precision",
     fonts: { display: "Chakra Petch", body: "IBM Plex Sans", mono: "IBM Plex Mono" },
@@ -168,7 +167,6 @@ export const THEMES: Theme[] = [
     id: "SG",
     name: "Starglance Deep Space",
     short: "Deep Space",
-    tagline: "Our own: ink blue, ice cyan, amber",
     house: true,
     design: "precision",
     fonts: { display: "Chakra Petch", body: "IBM Plex Sans", mono: "IBM Plex Mono" },
@@ -198,7 +196,6 @@ export const THEMES: Theme[] = [
     id: "AEGS",
     name: "Aegis Dynamics",
     short: "Aegis",
-    tagline: "Military steel, stark",
     fonts: { display: "Saira Condensed", body: "Saira", mono: "Share Tech Mono" },
     load: () =>
       all(
@@ -223,7 +220,6 @@ export const THEMES: Theme[] = [
     id: "ANVL",
     name: "Anvil Aerospace",
     short: "Anvil",
-    tagline: "Frontline curves and circles",
     fonts: { display: "Exo 2", body: "Exo 2", mono: "JetBrains Mono" },
     load: () =>
       all(
@@ -249,7 +245,6 @@ export const THEMES: Theme[] = [
     id: "ORIG",
     name: "Origin Jumpworks",
     short: "Origin",
-    tagline: "Luxury silver and ivory",
     fonts: { display: "Jost", body: "Jost", mono: "IBM Plex Mono" },
     load: () =>
       all(
@@ -276,7 +271,6 @@ export const THEMES: Theme[] = [
     id: "RSI",
     name: "Roberts Space Industries",
     short: "RSI",
-    tagline: "The heritage navy and blue",
     fonts: { display: "Titillium Web", body: "Titillium Web", mono: "Roboto Mono" },
     load: () =>
       all(
@@ -302,7 +296,6 @@ export const THEMES: Theme[] = [
     id: "CRUS",
     name: "Crusader Industries",
     short: "Crusader",
-    tagline: "Airliner calm above Orison",
     fonts: { display: "Manrope", body: "Manrope", mono: "IBM Plex Mono" },
     load: () =>
       all(
@@ -329,7 +322,6 @@ export const THEMES: Theme[] = [
     id: "DRAK",
     name: "Drake Interplanetary",
     short: "Drake",
-    tagline: "Scrappy hazard yellow",
     fonts: { display: "Saira Stencil One", body: "Barlow Condensed", mono: "Share Tech Mono" },
     load: () =>
       all(
@@ -355,7 +347,6 @@ export const THEMES: Theme[] = [
     id: "MISC",
     name: "MISC",
     short: "MISC",
-    tagline: "Japanese industrial, modular",
     fonts: { display: "Zen Kaku Gothic New", body: "Zen Kaku Gothic New", mono: "M PLUS 1 Code" },
     load: () =>
       all(
@@ -380,7 +371,6 @@ export const THEMES: Theme[] = [
     id: "CNOU",
     name: "Consolidated Outland",
     short: "C.O.",
-    tagline: "Startup amber, unconventional",
     fonts: { display: "Sora", body: "Sora", mono: "Space Mono" },
     load: () =>
       all(
@@ -406,7 +396,6 @@ export const THEMES: Theme[] = [
     id: "ARGO",
     name: "Argo Astronautics",
     short: "Argo",
-    tagline: "Workhorse orange on black",
     fonts: { display: "Chakra Petch", body: "Chakra Petch", mono: "Share Tech Mono" },
     load: () =>
       all(
@@ -431,7 +420,6 @@ export const THEMES: Theme[] = [
     id: "MRAI",
     name: "Mirai",
     short: "Mirai",
-    tagline: "Racing livery, italic speed",
     fonts: { display: "Kanit", body: "Kanit", mono: "Azeret Mono" },
     load: () =>
       all(
@@ -460,7 +448,6 @@ export const THEMES: Theme[] = [
     id: "KRIG",
     name: "Kruger Intergalactic",
     short: "Kruger",
-    tagline: "Retro-futurist precision",
     fonts: { display: "Michroma", body: "Red Hat Text", mono: "Red Hat Mono" },
     load: () =>
       all(
@@ -487,7 +474,6 @@ export const THEMES: Theme[] = [
     id: "ESPR",
     name: "Esperia",
     short: "Esperia",
-    tagline: "Alien replicas, a reddish-orange HUD",
     fonts: { display: "Cinzel", body: "Jura", mono: "Jura" },
     load: () =>
       all(
@@ -512,7 +498,6 @@ export const THEMES: Theme[] = [
     id: "AOPOA",
     name: "Aopoa",
     short: "Aopoa",
-    tagline: "Xi'an jade, organic and luminous",
     fonts: { display: "Comfortaa", body: "Quicksand", mono: "Fira Code" },
     load: () =>
       all(
@@ -539,7 +524,6 @@ export const THEMES: Theme[] = [
     id: "GAMA",
     name: "Gatac Manufacture",
     short: "Gatac",
-    tagline: "Xi'an violet holograms",
     fonts: { display: "Oxanium", body: "Jura", mono: "Fira Code" },
     load: () =>
       all(
@@ -566,7 +550,6 @@ export const THEMES: Theme[] = [
     id: "BANU",
     name: "Banu",
     short: "Banu",
-    tagline: "Guild-built brass, patched",
     fonts: { display: "Philosopher", body: "Philosopher", mono: "Courier Prime" },
     load: () =>
       all(
@@ -591,7 +574,6 @@ export const THEMES: Theme[] = [
     id: "GRIN",
     name: "Greycat Industrial",
     short: "Greycat",
-    tagline: "Work-site safety yellow",
     fonts: { display: "Barlow", body: "Barlow", mono: "Roboto Mono" },
     load: () =>
       all(
@@ -618,7 +600,6 @@ export const THEMES: Theme[] = [
     id: "TMBL",
     name: "Tumbril Land Systems",
     short: "Tumbril",
-    tagline: "Desert-ready ground forces",
     fonts: { display: "Teko", body: "Barlow Condensed", mono: "Share Tech Mono" },
     load: () =>
       all(

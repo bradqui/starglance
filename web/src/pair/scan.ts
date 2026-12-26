@@ -4,6 +4,8 @@
 // which the agent serves to devices not paired yet, and loaded only when someone taps Scan.
 // The browser's own reader where there is one (Chrome on Android), else qr's (Safari,
 // Firefox). Frames stay on the device, and a scanned address is never opened.
+// Its words stay here in English (web/lang-not-yet.json): it's one file served before pairing,
+// so it can't use t(), which brings the page's words and fetches a language from the page.
 import { decodeQR } from "qr/decode.js";
 
 interface Detector {

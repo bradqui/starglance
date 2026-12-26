@@ -95,7 +95,7 @@
 <Dialog title={t("share.restore.title")} {onClose}>
   <div class="set-page">
     {#if done}
-      <p class="set-note" role="status"><T id="share.restore.done" values={{ backup: t("share.backup.title") }} /></p>
+      <p class="set-note" role="status"><T id="share.restore.done" values={{ backup: t("share.backup.title"), settings: t("settings.title"), agent: t("settings.tab.agent") }} /></p>
     {:else}
       <Group note={madeOn ? (file.version ? t("share.restore.made_with", { date: madeOn, version: versionName(file.version) }) : t("share.restore.made", { date: madeOn })) : undefined}>
         <Row label={t("share.restore.in_file")} hint={counted({ layouts: file.layouts.length, themes: file.themes.length, pages: file.pages.length }) || t("share.restore.only_look")} />
@@ -131,9 +131,9 @@
   </div>
   {#snippet footer()}
     {#if done}
-      <button type="button" class="set-btn primary" onclick={onClose}>{t("settings.done")}</button>
+      <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
     {:else}
-      <button type="button" class="set-btn" onclick={onClose}>{t("share.cancel")}</button>
+      <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>
       <button type="button" class="set-btn primary" disabled={busy || !next || nothing} onclick={put}>{t("share.restore.yes")}</button>
     {/if}
   {/snippet}

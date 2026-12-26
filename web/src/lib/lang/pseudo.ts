@@ -25,7 +25,10 @@ export function pseudo(m: Message, max?: number): Message {
   if (max) return accented;
   // (Its length without its values: they're as long in every language.)
   const blank = Object.fromEntries([...asks(m).values].map((v) => [v, ""]));
-  const pad = "·".repeat(padding(format(m, blank, NO_RULES).length));
+  const own = format(m, blank, NO_RULES);
+  // A number and its mark ("{n}%", "{value} {unit}") has no words of its own to grow.
+  if ((own.match(/\p{L}/gu) ?? []).length < 2) return accented;
+  const pad = "·".repeat(padding(own.length));
   const nodes: Node[] = typeof accented === "string" ? [accented] : accented;
   const first = nodes[0];
   const last = nodes[nodes.length - 1];

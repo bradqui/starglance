@@ -117,7 +117,7 @@
   title={layout ? t("style.title") : t("style.title_deck")}
   {groups}
   {align}
-  footer={layout ? t("style.footer") : undefined}
+  footer={layout ? t("style.footer", { settings: t("settings.title"), layout: t("settings.tab.layout") }) : undefined}
   onPick={pick}
 >
   {#snippet face()}

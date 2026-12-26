@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { t } from "../lib/lang/lang.svelte";
   import { fade, USUAL } from "../lib/motion";
   import type { Snippet } from "svelte";
   import type { DockEdge } from "./DockHide.svelte";
@@ -11,15 +10,15 @@
   let {
     edge,
     name,
-    what,
+    title,
     onOpen,
     children,
   }: {
     edge: DockEdge;
     /** The dock's name: "Roster", "Actions". */
     name: string;
-    /** For the tooltip: "Show the roster". */
-    what?: string;
+    /** The tooltip, a whole sentence of the caller's own: "Show the roster". */
+    title: string;
     onOpen: () => void;
     children?: Snippet;
   } = $props();
@@ -34,7 +33,7 @@
   };
 </script>
 
-<button type="button" in:fade|global={{ duration: USUAL }} class="dock-rail panel-frame edge-{edge}" class:side onclick={onOpen} title={t("dock.show.what", { what: what ?? name })} aria-label={t("dock.show.what", { what: what ?? name })}>
+<button type="button" in:fade|global={{ duration: USUAL }} class="dock-rail panel-frame edge-{edge}" class:side onclick={onOpen} {title} aria-label={title}>
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d={CHEVRON[edge]} /></svg>
   <span class="name">{name}</span>
   {#if children}<span class="status">{@render children()}</span>{/if}
