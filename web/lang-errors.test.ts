@@ -25,8 +25,18 @@ function sample(template: string, how: number): Record<string, string | number> 
   const kinds: (string | number)[] = ["Example Org", 8742, 40, "it's {here} <b>", 1234567];
   return Object.fromEntries(fields(template).map((name, i) => [name, kinds[(i + how) % kinds.length]]));
 }
+/** A value as the server writes it into its own sentence: a number by what its name ends in
+ *  (agent/starglance/errors.py: `scu` to two places, `1` to one, `auec` in thousands), and
+ *  anything else as it is. */
+function written(name: string, v: string | number): string {
+  if (typeof v === "string") return v;
+  if (name.endsWith("scu")) return v.toFixed(2);
+  if (name.endsWith("1")) return v.toFixed(1);
+  if (name.endsWith("auec")) return v.toLocaleString("en-US");
+  return String(v);
+}
 /** The sentence as the server makes it. */
-const filled = (template: string, values: Record<string, string | number>) => template.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name: string) => String(values[name]));
+const filled = (template: string, values: Record<string, string | number>) => template.replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name: string) => written(name, values[name]));
 
 describe("an error's words (lib/told.ts)", () => {
   it("has a key for every code, and a code behind every key", () => {
@@ -74,6 +84,26 @@ describe("an error's words (lib/told.ts)", () => {
     showWords("fr", []);
     expect(told({ error: "Port 8742 (HTTPS) is in use or blocked.", code: "device.https_port_blocked", values: { port: 8742 } })!()).toBe("Port 8742 (HTTPS) is in use or blocked.");
     showDefault();
+  });
+
+  it("writes an amount as the server wrote it, by its value's name", () => {
+    // An error's value may be an amount: `scu` is one in SCU, which the agent's English has
+    // to two places (9.00) and JSON carries as a number (9.0, which is 9 to a page).
+    const has = { error: "Prospector has 9.00 SCU of Gold 640.", code: "tools.ship_has", values: { ship: "Prospector", scu: 9.0, what: "Gold 640" } };
+    const only = { error: "You have 2.50 SCU of Quartz there.", code: "refinery.have_only", values: { scu: 2.5, what: "Quartz" } };
+    for (const show of [showDefault, () => showWords("en", [])]) {
+      show();
+      expect(told(has)!()).toBe(has.error);
+      expect(told(only)!()).toBe(only.error);
+      expect(told({ ...only, values: { scu: 1234.5, what: "Quartz" } })!()).toBe("You have 1234.50 SCU of Quartz there.");
+    }
+    // In another language the amount has that language's decimal sign, and no thousands.
+    showWords("fr", [{ "error.tools.ship_has": "{ship} a {scu}\u00a0SCU de {what}." }]);
+    expect(told(has)!()).toBe("Prospector a 9,00\u00a0SCU de Gold 640.");
+    expect(told({ ...has, values: { ...has.values, scu: 1234.5 } })!()).toBe("Prospector a 1234,50\u00a0SCU de Gold 640.");
+    showDefault();
+    // The hub makes no such value, and names none that way: a number of its own is as it is.
+    for (const [code, template] of Object.entries(list("hub/starglance_hub/error_codes.json"))) for (const name of fields(template)) expect(/(scu|1|auec)$/.test(name), `${code}: {${name}}`).toBe(false);
   });
 
   it("shows what it can't say by a code as it came", () => {

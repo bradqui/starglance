@@ -36,6 +36,12 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | gimbals | cardans |
 | kills | éliminations |
 | GitHub issue | ticket GitHub |
+| Quarry / Refinery / Market / Requisitions / Ledger | la Carrière / la Raffinerie / le Marché / les Réquisitions / le Registre |
+| bag / rack / stowed / hold | sac / support / en soute / soute |
+| mining ship / carrier | vaisseau de minage / vaisseau de transport |
+| refinery job / process / yield | tâche / procédé / rendement |
+| shop / craft / rent | boutique / fabriquer / louer |
+| a tool's records | relevés |
 
 ## What to read first
 
@@ -48,3 +54,4 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 7. **Ops words:** "Lancer", "Prêt", "Rassemblement", "Prendre acte" for acknowledge, "Impossible" for can't.
 8. **Windows' and Discord's own words,** which were written from memory of their French interfaces.
 9. **Gender:** the masculine is used throughout ("Vous êtes invité").
+10. **What a tool says it did** (`error.*.did_*`, `error.capture.note_*`): one sentence serves one bag and several, and a thing of either gender, so many are written without a word that has to agree ("Retiré : {bags}", "Laissé à {place} : …", "Détaché, en transit : {bags}"), and the past participle of a single thing is masculine ("{name} : vendu."). "Déjà présent" stands for "Already had", "Matériau inerte" for the game's Inert material, and "le minerai inconnu (lu …)" for a line the list still calls "Unknown ore (read …)". Stowed is "en soute" here and "rangés" in `error.mining.bad_how`: it should be one.
