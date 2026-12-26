@@ -23,7 +23,9 @@
 
   // It keeps no records yet, so its state is empty.
   let { host }: { state?: unknown; host: ToolHostInfo } = $props();
+  // By value: the host is made anew on every clock tick, and a tick asks for nothing again.
   const socket = $derived(host.socket);
+  const where = $derived(host.where);
   const s = $derived(lists.state);
   const mounts = $derived(s?.mounts ?? null);
   let failed = $state("");
@@ -41,10 +43,11 @@
   /** The ships in the records: when they change, yours are asked for again. */
   const kept = $derived(JSON.stringify(((host.part("cargo") as { things?: { kind: string; id: string; name: string | null; place: string | null }[] } | undefined)?.things ?? []).filter((t) => t.kind === "ship").map((t) => [t.id, t.name, t.place])));
   const known = $derived(s?.ships ?? 0);
+  const ready = $derived(!!s);
   $effect(() => {
     void kept;
     void known;
-    if (!s || socket !== "open") return;
+    if (!ready || socket !== "open") return;
     const stop = new AbortController();
     dockShips(stop.signal).then(
       (f) => (fleet = f),
@@ -61,12 +64,13 @@
   // ---------------------------------------------------------------- the picked one
   let ship = $state.raw<DockShip | null>(null);
   let shipFailed = $state("");
+  const listed = $derived(!!fleet);
   const mounted = $derived(!!mounts?.known.includes(pick.cls));
   $effect(() => {
     const cls = pick.cls;
     void mounted;
     void known;
-    if (!cls || !fleet || socket !== "open") return;
+    if (!cls || !listed || socket !== "open") return;
     const stop = new AbortController();
     dockShip(cls, stop.signal).then(
       (x) => {
@@ -220,7 +224,7 @@
 
       {#if panel && shown}
         <section class="card panel-frame detail" aria-label="What fits there">
-          <FitPanel ship={shown} at={pick.at} bind:part={pick.part} now={host.now} where={host.where} prefs={host.prefs} back={single} {adds} onclose={() => (pick.at = "")} />
+          <FitPanel ship={shown} at={pick.at} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onclose={() => (pick.at = "")} />
         </section>
       {/if}
     </div>

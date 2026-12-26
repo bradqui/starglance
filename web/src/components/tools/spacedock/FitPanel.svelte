@@ -26,11 +26,14 @@
 
   let fits = $state.raw<Fitting | null>(null);
   let failed = $state("");
+  // By value: what a prop comes from is made anew on every clock tick, and a tick isn't news.
+  const cls = $derived(ship.cls);
+  const spot = $derived(where);
   const fetched = $derived(lists.state?.uex.fetched);
   $effect(() => {
-    void where;
+    void spot;
     void fetched;
-    const [cls, to] = [ship.cls, at];
+    const to = at;
     const stop = new AbortController();
     untrack(() => fits?.at !== to && (fits = null)); // watched, its own answer would ask again
     dockFits(cls, to, stop.signal).then(
@@ -62,10 +65,13 @@
 
   let item = $state.raw<FinderItem | null>(null);
   let itemFailed = $state("");
+  const listed = $derived(open?.listed ? open.id : "");
   $effect(() => {
-    void where;
-    const id = open?.listed ? open.id : "";
-    item = null;
+    void spot;
+    void fetched;
+    const id = listed;
+    // The one that's open stays while it's looked up again.
+    untrack(() => item?.id !== id && (item = null));
     itemFailed = "";
     if (!id) return;
     const stop = new AbortController();
