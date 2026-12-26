@@ -3,7 +3,7 @@
   // the bags it takes. It says what a change does before it's saved, and sends only what was
   // changed, so another device's change to the rest stays.
   import { untrack } from "svelte";
-  import { bagNames, miningCall, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
+  import { bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import Seg from "../../settings/Seg.svelte";
 
@@ -35,6 +35,9 @@
   });
   const changes = $derived(shipChanges(opened, d));
   const changed = $derived(Object.keys(changes).length > 0);
+
+  const kinds = $derived(bagsFor(m, opened.room, opened.bag_type ?? ""));
+  const nofit = $derived(d.role === "mining" ? misfit(kinds.find((k) => k.id === d.bag_type), opened.room, ship.name) : "");
 
   const wrong = $derived.by(() => {
     const name = d.name.trim().toLowerCase();
@@ -76,11 +79,11 @@
       Bags it takes
       <select class="set-select" bind:value={d.bag_type}>
         <option value="">Not set</option>
-        {#each m.bag_types as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+        {#each kinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
       </select>
     </label>
   {/if}
-  {#if wrong || says}<p class="small full" class:warn={!!wrong} aria-live="polite">{wrong || says}</p>{/if}
+  {#if wrong || says || nofit}<p class="small full" class:warn={!!wrong} aria-live="polite">{wrong || says || nofit}</p>{/if}
   <span class="acts full">
     <button type="button" class="set-btn small" onclick={onclose}>Cancel</button>
     <button type="button" class="set-btn small primary" disabled={!changed || !!wrong || busy} onclick={save}>Save</button>

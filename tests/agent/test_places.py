@@ -3,6 +3,7 @@
 import struct
 import zlib
 
+import pytest
 import zstandard
 from starglance import places
 from starglance.gamelog import LogState, parse_line
@@ -98,6 +99,22 @@ def _p4k(path, files):
     locator = struct.pack("<IIQI", 0x07064B50, 0, eocd64_at, 1)
     eocd = struct.pack("<IHHHHIIH", 0x06054B50, 0, 0, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0)
     path.write_bytes(bytes(body + central + eocd64 + locator + eocd))
+
+
+def test_the_archives_list_is_read_in_pieces(tmp_path, monkeypatch):
+    monkeypatch.setattr(places, "_PIECE", 170)
+    monkeypatch.setattr(places, "_ENTRY_MOST", 150)
+    files = {f"Data\\Some\\file{i}.txt": b"%d" % i for i in range(50)}
+    _p4k(tmp_path / "Data.p4k", files)
+    p4k = tmp_path / "Data.p4k"
+    assert {e.name: places.p4k_read(p4k, e) for e in places.p4k_entries(p4k)} == files
+    found = places.p4k_find(p4k, "data\\some\\file7.txt", "data\\some\\nothing.txt")
+    assert [*found] == ["data\\some\\file7.txt"]
+    whole = p4k.read_bytes()
+    at = whole.rindex(b"PK\x01\x02")
+    p4k.write_bytes(whole[:at] + b"XXXX" + whole[at + 4 :])
+    with pytest.raises(places.P4kError):
+        list(places.p4k_entries(p4k))
 
 
 def test_reads_names_from_the_games_archive_and_caches_them(tmp_path, monkeypatch):
