@@ -4,9 +4,13 @@
   export const COMPACT_ICON = "M5.5 1.5h5v13h-5z M7 12.5h2";
   /** Tools' icon: a wrench. */
   export const TOOLS_ICON = ICONS.tools;
+  /** A window of its own: the pop-out arrow Actions has. */
+  export const WINDOW_ICON = "M9 2.5h4.5V7 M13.5 2.5 7.5 8.5 M11.5 9.5v4h-9v-9h4";
 </script>
 
 <script lang="ts">
+  import { popOutFleet } from "../../lib/appwin.svelte";
+  import { view as page } from "../../lib/remote.svelte";
   import { ICONS } from "../PhoneNav.svelte";
   import PickList from "./PickList.svelte";
   // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
@@ -36,6 +40,7 @@
     withTools?: boolean;
   } = $props();
 
+  const WINDOW = "fleet-window";
   const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", compact: "Compact", fleet: "Fleet", tools: "Tools" };
   const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet, tools: TOOLS_ICON };
   const groups = $derived([
@@ -51,7 +56,17 @@
           : []),
       ],
     },
+    // The fleet beside the cockpit, on a second monitor (decision 364.2): on the PC only.
+    ...(withFleet && withTools && !page.remote
+      ? [{ options: [{ id: WINDOW, name: "Fleet in its own window", sub: "For a second monitor", icon: WINDOW_ICON, on: false }] }]
+      : []),
   ]);
+  function pick(id: string) {
+    if (id === WINDOW) {
+      void popOutFleet();
+      if (view === "fleet") onPick("cockpit"); // it's over there now
+    } else if (id !== view) onPick(id as ViewPick);
+  }
 </script>
 
 <PickList
@@ -61,7 +76,7 @@
   title={view === "fleet" ? fleetTitle : "Pick a view"}
   {groups}
   footer={view === "fleet" ? "Esc comes back to the cockpit" : undefined}
-  onPick={(id) => id !== view && onPick(id as ViewPick)}
+  onPick={pick}
 >
   {#snippet face()}{NAMES[view]}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{/snippet}
 </PickList>
