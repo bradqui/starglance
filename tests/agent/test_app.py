@@ -429,7 +429,7 @@ def test_the_tray_menu_in_english_reads_as_it_always_did(monkeypatch):
     a = _app(monkeypatch, [])
     items = a.tray_items()
     assert _said(items) == TRAY
-    assert [i.default for i in items if i.key] == [True] + [False] * 15
+    assert [i.default for i in items if i.key] == [True] + [False] * 16
     (show,) = [i for i in items if i.items]
     assert _said(show.items) == ["Taskbar and tray", "Tray only", "Taskbar only (closing quits)"]
     assert all(i.radio and i.checked for i in show.items)
@@ -484,7 +484,7 @@ def test_the_tray_menu_follows_the_language_without_a_restart(monkeypatch):
     french = shown()
     assert a.icon.made == 1 and did == ["Actions · Starglance"]
     assert french[0] == "Ouvrir Starglance" and french[-1] == "Quitter Starglance"
-    assert french[15] == "Ouvrir dans le navigateur" and french.count("-") == TRAY.count("-")
+    assert french[16] == "Ouvrir dans le navigateur" and french.count("-") == TRAY.count("-")
     assert not set(french) & set(TRAY) - {"-"}, "every item has French words"
     (show,) = [i for i in a.icon.menu.items if i != "-" and isinstance(i.action, Menu)]
     assert shown(show.action)[1] == "Zone de notification seulement"
