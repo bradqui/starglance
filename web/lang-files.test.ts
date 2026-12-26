@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { NO_CAUTION } from "./src/lib/alerts";
 import { DESIGNS } from "./src/lib/designs";
 import { CATEGORIES, LIGHT_NAMES, ROLE_NAMES } from "./src/lib/format";
+import { ROLE_NAMES as CREW_ROLES } from "./src/lib/actions/crew";
 import { COMPACT_PRESETS, PANEL_IDS, PANELS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
 import { FACE_LABEL } from "./src/lib/shields";
 import { THEMES } from "./src/lib/themes";
@@ -56,6 +57,7 @@ describe("the English file", () => {
     for (const th of THEMES) expect(english[`theme.${th.id.toLowerCase()}.tagline`], th.id).toBe(th.tagline);
     for (const [k, name] of Object.entries(LIGHT_NAMES)) expect(english[`light.${k}`], k).toBe(name);
     for (const c of CATEGORIES) expect(english[`activity.category.${c.id}`], c.id).toBe(c.label);
+    for (const [role, name] of Object.entries(CREW_ROLES)) expect(english[`crew.role.${role}`], role).toBe(name);
     for (const [k, name] of Object.entries(ROLE_NAMES)) expect(english[`role.${k}`], k).toBe(name);
     for (const id of PANEL_IDS) expect([english[`panel.${id}.title`], english[`panel.${id}.blurb`]], id).toEqual([PANELS[id].title, PANELS[id].blurb]);
     for (const [face, name] of Object.entries(FACE_LABEL)) expect(english[`shield.face.${face}`], face).toBe(name);

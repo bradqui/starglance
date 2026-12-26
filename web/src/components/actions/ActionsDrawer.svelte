@@ -1,6 +1,7 @@
 <script lang="ts">
   import { pop } from "../../lib/motion";
   import { popOutActions } from "../../lib/appwin.svelte";
+  import { t, whole } from "../../lib/lang/lang.svelte";
   import { COLS, edgeAt, ROWS, sideways, sizeFor, type ActionsAlign, type ActionsDock } from "../../lib/actions/dock";
   import { zoomOf } from "../../lib/scale";
   import type { Snapshot } from "../../lib/types";
@@ -114,24 +115,27 @@
   }
 
   // Lining up along the dock: left to right on the top or bottom, top to bottom at the side.
-  const ALIGNS = $derived<{ id: ActionsAlign; name: string; path: string }[]>(
+  // (Their names are the keys `actions.dock.align.<side or flat>.<id>`: Top, Middle, Bottom
+  // at the side, and Left, Center, Right along the top or bottom.)
+  const ALIGNS = $derived<{ id: ActionsAlign; path: string }[]>(
     side
       ? [
-          { id: "start", name: "Top", path: "M3 2.5h10 M5.5 5h5v3.5h-5z" },
-          { id: "center", name: "Middle", path: "M5.5 6.25h5v3.5h-5z M3 2.5h10 M3 13.5h10" },
-          { id: "end", name: "Bottom", path: "M3 13.5h10 M5.5 7.5h5V11h-5z" },
+          { id: "start", path: "M3 2.5h10 M5.5 5h5v3.5h-5z" },
+          { id: "center", path: "M5.5 6.25h5v3.5h-5z M3 2.5h10 M3 13.5h10" },
+          { id: "end", path: "M3 13.5h10 M5.5 7.5h5V11h-5z" },
         ]
       : [
-          { id: "start", name: "Left", path: "M2.5 3v10 M5 5.5h3.5v5H5z" },
-          { id: "center", name: "Center", path: "M6.25 5.5h3.5v5h-3.5z M2.5 3v10 M13.5 3v10" },
-          { id: "end", name: "Right", path: "M13.5 3v10 M7.5 5.5H11v5H7.5z" },
+          { id: "start", path: "M2.5 3v10 M5 5.5h3.5v5H5z" },
+          { id: "center", path: "M6.25 5.5h3.5v5h-3.5z M2.5 3v10 M13.5 3v10" },
+          { id: "end", path: "M13.5 3v10 M7.5 5.5H11v5H7.5z" },
         ],
   );
-  const EDGES: { id: ActionsDock; name: string; path: string }[] = [
-    { id: "left", name: "Left", path: "M2.5 2.5h11v11h-11z M2.5 2.5h4v11h-4z" },
-    { id: "top", name: "Top", path: "M2.5 2.5h11v11h-11z M2.5 2.5h11v4h-11z" },
-    { id: "bottom", name: "Bottom", path: "M2.5 2.5h11v11h-11z M2.5 9.5h11v4h-11z" },
-    { id: "right", name: "Right", path: "M2.5 2.5h11v11h-11z M9.5 2.5h4v11h-4z" },
+  /** Each one's name is the key `actions.dock.edge.<id>`. */
+  const EDGES: { id: ActionsDock; path: string }[] = [
+    { id: "left", path: "M2.5 2.5h11v11h-11z M2.5 2.5h4v11h-4z" },
+    { id: "top", path: "M2.5 2.5h11v11h-11z M2.5 2.5h11v4h-11z" },
+    { id: "bottom", path: "M2.5 2.5h11v11h-11z M2.5 9.5h11v4h-11z" },
+    { id: "right", path: "M2.5 2.5h11v11h-11z M9.5 2.5h4v11h-4z" },
   ];
 </script>
 
@@ -148,18 +152,18 @@
 
 {#if open}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions (its name drags it; More does the same) -->
-  <aside in:pop={{ from: dock, by: 18, scale: 1 }} class="drawer panel-frame dock-{dock}" class:side class:sizing style:--n={n} aria-label="Actions" bind:this={box} onpointerdown={nameDown}>
+  <aside in:pop={{ from: dock, by: 18, scale: 1 }} class="drawer panel-frame dock-{dock}" class:side class:sizing style:--n={n} aria-label={t("panel.actions.title")} bind:this={box} onpointerdown={nameDown}>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a separator that moves is a control) -->
     <div
       class="grip"
       role="separator"
       tabindex="0"
       aria-orientation={side ? "vertical" : "horizontal"}
-      aria-label={side ? "Columns of buttons" : "Rows of buttons"}
+      aria-label={t(side ? "actions.dock.cols" : "actions.dock.rows")}
       aria-valuemin={lo}
       aria-valuemax={hi}
       aria-valuenow={n}
-      title="Drag to make it bigger or smaller"
+      title={t("actions.dock.grip")}
       onpointerdown={gripDown}
       onpointermove={gripMove}
       onpointerup={gripUp}
@@ -173,36 +177,36 @@
       flow={{ axis: side ? "cols" : "rows", n, align }}
       onPopout={() => void popOutActions()}
       {onWhole}
-      title="Actions"
+      title={t("panel.actions.title")}
       {crew}
       edge={dock}
       onHide={onToggle}
     >
       {#snippet more()}
         <div class="dock-set">
-          <span class="label">{where === "fleet" ? "Dock to the page's" : "Dock to the dashboard's"}</span>
+          <span class="label">{t(where === "fleet" ? "actions.dock.edge.label_page" : "actions.dock.edge.label")}</span>
           <div class="edges">
             {#each EDGES as e (e.id)}
               <button type="button" class:on={dock === e.id} aria-pressed={dock === e.id} onclick={() => onDock({ dock: e.id })}>
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d={e.path} /></svg>
-                <span>{e.name}</span>
+                <span>{t(`actions.dock.edge.${e.id}`)}</span>
               </button>
             {/each}
           </div>
-          <span class="label">Line the buttons up at the</span>
+          <span class="label">{t("actions.dock.align.label")}</span>
           <div class="edges three">
             {#each ALIGNS as a (a.id)}
               <button type="button" class:on={align === a.id} aria-pressed={align === a.id} onclick={() => onDock({ align: a.id })}>
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d={a.path} /></svg>
-                <span>{a.name}</span>
+                <span>{t(`actions.dock.align.${side ? "side" : "flat"}.${a.id}`)}</span>
               </button>
             {/each}
           </div>
-          <span class="label">{side ? "Columns of buttons" : "Rows of buttons"}</span>
+          <span class="label">{side ? t("actions.dock.cols") : t("actions.dock.rows")}</span>
           <div class="stepper">
-            <button type="button" onclick={() => step(-1)} disabled={n <= lo} aria-label="Fewer">−</button>
-            <b>{n}</b>
-            <button type="button" onclick={() => step(1)} disabled={n >= hi} aria-label="More">+</button>
+            <button type="button" onclick={() => step(-1)} disabled={n <= lo} aria-label={t("actions.dock.fewer")}>−</button>
+            <b>{whole(n)}</b>
+            <button type="button" onclick={() => step(1)} disabled={n >= hi} aria-label={t("actions.dock.more")}>+</button>
           </div>
         </div>
       {/snippet}
@@ -215,8 +219,8 @@
   {/if}
 {:else}
   <div class="rail" class:side>
-    <DockRail edge={dock} name="Actions" onOpen={onToggle}>
-      {#if crew > 0}<i class="crew-dot" title="{crew} crew can use Actions on your ship"></i>{/if}
+    <DockRail edge={dock} name={t("panel.actions.title")} onOpen={onToggle}>
+      {#if crew > 0}<i class="crew-dot" title={t("crew.count", { n: crew })}></i>{/if}
     </DockRail>
   </div>
 {/if}

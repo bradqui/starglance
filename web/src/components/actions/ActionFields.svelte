@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { itemLabel } from "../../lib/actions/defaults";
   import { ICONS, defaultTreatment, iconFor, shortName } from "../../lib/actions/info";
   import { KINDS, TREATMENTS, type ItemKind, type Treatment } from "../../lib/actions/model";
   import type { Button, Half } from "../../lib/actions/pick";
   import { hasState } from "../../lib/actions/state";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
   import ActionPicker from "./ActionPicker.svelte";
@@ -24,64 +26,67 @@
     onAction: (half: Half, name: string) => void;
     onKind: (kind: ItemKind) => void;
     /** Null: the suggested one. */
-    onTreatment: (t: Treatment | null) => void;
+    onTreatment: (how: Treatment | null) => void;
     onLabel: (text: string) => void;
   } = $props();
 
   const info = $derived(store.action(button.action));
   const info2 = $derived(store.action(button.action2));
-  /** What the chosen press does (or the suggested one). */
-  const pressHint = $derived.by(() => {
-    const id = button.treatment ?? defaultTreatment(button.action, info?.mode);
-    return TREATMENTS.find((t) => t.id === id)?.blurb ?? "";
-  });
+  /** The one suggested for this action. */
+  const suggested = $derived(defaultTreatment(button.action, info?.mode));
+  /** What the chosen behavior does (or the suggested one). */
+  const pressHint = $derived(t(`act.behavior.${button.treatment ?? suggested}.blurb`));
 </script>
 
 {#snippet choice(half: Half, name: string | null, i: typeof info)}
   <button type="button" class="action" onclick={() => (picking = half)}>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(name)]} /></svg>
     <span class="set-text">
-      <span class="set-label">{name ? shortName(name, i?.label) : "Pick an action"}</span>
-      {#if i}<span class="set-hint">{i.label} · {i.api ? "through the game" : i.pressable ? i.keys : "not bound to a key"}</span>{/if}
+      <span class="set-label">{name ? shortName(name, i?.label) : t("act.pick")}</span>
+      {#if i}<span class="set-hint">{t("actions.fields.how", { action: i.label, how: i.api ? "game" : i.pressable ? "keys" : "none", keys: i.keys ?? "" })}</span>{/if}
     </span>
-    <span class="set-btn">Change</span>
+    <span class="set-btn">{t("actions.fields.change")}</span>
   </button>
 {/snippet}
 
-<Row label={button.kind === "rocker" ? "Up" : "Action"} stack>{@render choice("action", button.action, info)}</Row>
+<Row label={button.kind === "rocker" ? t("actions.fields.up") : t("actions.fields.action")} stack>{@render choice("action", button.action, info)}</Row>
 {#if button.kind === "rocker"}
-  <Row label="Down" stack>{@render choice("action2", button.action2 ?? null, info2)}</Row>
+  <Row label={t("actions.fields.down")} stack>{@render choice("action2", button.action2 ?? null, info2)}</Row>
 {/if}
 <Row
-  label="Type"
-  hint={button.kind === "toggle" && button.action && !hasState(button.action)
-    ? "The game doesn't say whether this is on, so the switch doesn't show a side."
-    : KINDS.find((k) => k.kind === button.kind)?.blurb}
+  label={t("actions.fields.type.label")}
+  hint={button.kind === "toggle" && button.action && !hasState(button.action) ? t("actions.fields.type.no_state") : t(`act.kind.${button.kind}.blurb`)}
   stack
 >
-  <Seg label="Type" fill value={button.kind} options={KINDS.map((k) => ({ id: k.kind, label: k.short, title: k.name }))} onchange={(kind) => onKind(kind)} />
+  <Seg
+    label={t("actions.fields.type.label")}
+    fill
+    value={button.kind}
+    options={KINDS.map((k) => ({ id: k.kind, label: t(`act.kind.${k.kind}.short`), title: t(`act.kind.${k.kind}.name`) }))}
+    onchange={(kind) => onKind(kind)}
+  />
 </Row>
 {#if button.kind !== "guarded"}
-  <Row label="Behavior" hint={pressHint} stack>
-    <select class="set-select" aria-label="Behavior" value={button.treatment ?? ""} onchange={(e) => onTreatment((e.currentTarget.value || null) as Treatment | null)}>
-      <option value="">Suggested: {TREATMENTS.find((t) => t.id === defaultTreatment(button.action, info?.mode))?.name}</option>
-      {#each TREATMENTS as t (t.id)}
-        <option value={t.id}>{t.name}</option>
+  <Row label={t("actions.fields.behavior.label")} hint={pressHint} stack>
+    <select class="set-select" aria-label={t("actions.fields.behavior.label")} value={button.treatment ?? ""} onchange={(e) => onTreatment((e.currentTarget.value || null) as Treatment | null)}>
+      <option value="">{t("actions.fields.behavior.suggested", { name: t(`act.behavior.${suggested}.name`) })}</option>
+      {#each TREATMENTS as how (how.id)}
+        <option value={how.id}>{t(`act.behavior.${how.id}.name`)}</option>
       {/each}
     </select>
   </Row>
 {:else}
-  <Row label="Behavior" hint="Tap to lift the cover, then hold to use it. A quick tap puts the cover back, and it closes by itself after 6 seconds." />
+  <Row label={t("actions.fields.behavior.label")} hint={t("actions.fields.behavior.guarded")} />
 {/if}
-<Row label="Label" hint="Leave it empty to use the action's own name." stack>
-  <input class="set-input" aria-label="Label" value={button.label ?? ""} placeholder={shortName(button.action, info?.label)} maxlength="40" oninput={(e) => onLabel(e.currentTarget.value)} />
+<Row label={t("actions.fields.name.label")} hint={t("actions.fields.name.hint")} stack>
+  <input class="set-input" aria-label={t("actions.fields.name.label")} value={itemLabel(button) ?? ""} placeholder={shortName(button.action, info?.label)} maxlength="40" oninput={(e) => onLabel(e.currentTarget.value)} />
 </Row>
 
 {#if picking}
   {@const half = picking}
   <ActionPicker
     current={half === "action2" ? button.action2 : button.action}
-    title={half === "action2" ? "Pick the down action" : button.kind === "rocker" ? "Pick the up action" : "Pick an action"}
+    title={half === "action2" ? t("actions.picker.title_down") : button.kind === "rocker" ? t("actions.picker.title_up") : undefined}
     onPick={(name) => {
       picking = null;
       onAction(half, name);

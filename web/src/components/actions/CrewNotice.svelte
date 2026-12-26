@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { listed, t } from "../../lib/lang/lang.svelte";
   import { pop } from "../../lib/motion";
+  import T from "../T.svelte";
   // You left your seat while crew still have Actions on your ship (spec decision 65): say
   // so, and offer to take them back. Keeping them is fine (a quick getaway after ground
   // combat): it goes away on its own.
@@ -12,16 +14,11 @@
   $effect(() => {
     if (!notice || !notice.names.length) return;
     shown = notice.names;
-    const t = setTimeout(() => (shown = null), SHOW_MS);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => (shown = null), SHOW_MS);
+    return () => clearTimeout(timer);
   });
 
-  const who = $derived.by(() => {
-    if (!shown) return "";
-    if (shown.length === 1) return shown[0];
-    if (shown.length === 2) return `${shown[0]} and ${shown[1]}`;
-    return `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
-  });
+  const who = $derived(shown ? listed(shown) : "");
 
   async function revoke(): Promise<void> {
     busy = true;
@@ -35,9 +32,9 @@
 
 {#if shown}
   <div transition:pop={{ from: "bottom", by: 14 }} class="notice" role="status" aria-live="polite">
-    <span>You left your seat. <b>{who}</b> can still use Actions on your ship.</span>
-    <button type="button" class="set-btn danger" disabled={busy} onclick={revoke}>Revoke all</button>
-    <button type="button" class="set-btn" onclick={() => (shown = null)}>Keep</button>
+    <span><T id="crew.left" values={{ who, n: shown.length }} /></span>
+    <button type="button" class="set-btn danger" disabled={busy} onclick={revoke}>{t("crew.revoke.all")}</button>
+    <button type="button" class="set-btn" onclick={() => (shown = null)}>{t("crew.keep")}</button>
   </div>
 {/if}
 
