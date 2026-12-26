@@ -123,7 +123,7 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 
 ## Errors
 
-The 836 strings under `error.` are what the hub and the agent answer when something can't be done, and what a tool says it did. 529 were translated from the English on 2026-12-24 and the 307 the tools say on 2026-12-26, each script written by hand: the Traditional ones are not the Simplified ones converted.
+The 897 strings under `error.` are what the hub and the agent answer when something can't be done, and what a tool says it did. 529 were translated from the English on 2026-12-24 and the 368 the tools say on 2026-12-26, each script written by hand: the Traditional ones are not the Simplified ones converted.
 
 A short refusal that the English writes without a capital or a full stop (`no such invite`, `admins only`) has no 。 either. Where the note says a sentence answers a program, the names the program sends (`grants`, `kind`, `phase`, `tap`) stay as they are and only the words around them are Chinese. Where English names a control, the string uses that control's name from the page, in the file's own quotation marks: “完全控制” and 「完全控制」.
 
