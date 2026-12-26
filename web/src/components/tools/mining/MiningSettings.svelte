@@ -146,7 +146,7 @@
       {:else if tab === "shots" && m.captures}
         <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
              how many are left and a way to delete them, never the player's own. -->
-        <Group note={t("quarryform.settings.shots.note", { capture: t("quarryform.capture.name") })}>
+        <Group note={t("quarryform.settings.shots.note", { capture: t("quarry.contents.capture") })}>
           <Row
             label={m.captures.count ? t("quarryform.settings.shots.count", { n: m.captures.count, size: fixed(m.captures.bytes / 1_048_576, 1) }) : t("quarryform.settings.shots.none")}
             hint={m.captures.count && m.captures.session ? t("quarryform.settings.shots.where_session", { n: m.captures.session }) : t("quarryform.settings.shots.where")}

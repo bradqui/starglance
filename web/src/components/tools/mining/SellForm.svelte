@@ -56,7 +56,7 @@
   const going = $derived(rows.filter((r) => r.price != null));
   const wrong = $derived(rows.find((r) => r.bad)?.bad ?? "");
   const says = $derived.by(() => {
-    if (dirty) return t("quarryform.save_first", { contents: t("quarryform.contents.name") });
+    if (dirty) return t("quarryform.save_first", { contents: t("quarry.contents.update") });
     if (wrong) return wrong;
     if (!going.length) return why === "sold" ? t("sell.form.hint.sold") : t("sell.form.hint.handed");
     const n = going.reduce((a, r) => a + r.x, 0);

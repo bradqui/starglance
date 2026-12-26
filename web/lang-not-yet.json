@@ -1,15 +1,3 @@
 [
-  "components/header/ToolPick.svelte",
-  "components/tools/",
-  "lib/cargo.ts",
-  "lib/finder.svelte.ts",
-  "lib/lists.svelte.ts",
-  "lib/mining.ts",
-  "lib/pictures.ts",
-  "lib/recipes.ts",
-  "lib/refinery.ts",
-  "lib/sales.ts",
-  "lib/shopping.svelte.ts",
-  "lib/tools.svelte.ts",
   "pair/scan.ts"
 ]

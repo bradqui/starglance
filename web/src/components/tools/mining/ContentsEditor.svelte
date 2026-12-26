@@ -399,9 +399,9 @@
               >{countdown > 0 ? t("quarryform.capture.timed", { s: String(countdown) }) : reading ? t("quarryform.capture.busy") : t("quarryform.capture.timed", { s: String(COUNTDOWN_S) })}</button
             >
           {:else}
-            <button type="button" class="set-btn keeps" data-label={t("quarryform.capture.name")} disabled={reading} onclick={() => readScreen("capture")}>{reading ? t("quarryform.capture.busy") : t("quarryform.capture.name")}</button>
+            <button type="button" class="set-btn keeps" data-label={t("quarry.contents.capture")} disabled={reading} onclick={() => readScreen("capture")}>{reading ? t("quarryform.capture.busy") : t("quarry.contents.capture")}</button>
           {/if}
-          <span class="help" role="note" title={captureHelp} aria-label={t("quarryform.capture.help.label", { capture: t("quarryform.capture.name"), help: captureHelp })}>?</span>
+          <span class="help" role="note" title={captureHelp} aria-label={t("quarryform.capture.help.label", { capture: t("quarry.contents.capture"), help: captureHelp })}>?</span>
         {/if}
         {#if !low}{@render saves()}{/if}
       </div>

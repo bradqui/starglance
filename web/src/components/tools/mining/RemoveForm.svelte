@@ -77,7 +77,7 @@
     if (what === "all") return t("quarryform.remove.says.all", { aboard, ship: ship?.name ?? "", counts });
     // The ship itself: nothing else uses it; it stays yours; it's gone, and a list may still count it.
     const how = !used ? "none" : still ? "still" : ship?.also?.claims.length ? "listed" : "gone";
-    const add = t("quarryform.remove.add_ship");
+    const add = t("quarry.have.add_ship");
     if (!full) return t("quarryform.remove.says.nothing", { also: how, add });
     if (fate === "lost") return t("quarryform.remove.says.lost", { also: how, add, aboard, counts });
     if (fate === "station") return t("quarryform.remove.says.station", { also: how, add, leaves: leaves(false), own: own > 0.0005 ? "yes" : "no", amount: scu(own) });
@@ -148,7 +148,7 @@
       <label class="set-field">{t("quarryform.remove.station.label")}<input class="set-input" bind:value={place} placeholder={t("quarryform.remove.station.example")} /></label>
     {/if}
   {/if}
-  <p class="small" class:warn={dirty} aria-live="polite">{dirty ? t("quarryform.save_first", { contents: t("quarryform.contents.name") }) : says}</p>
+  <p class="small" class:warn={dirty} aria-live="polite">{dirty ? t("quarryform.save_first", { contents: t("quarry.contents.update") }) : says}</p>
   <span class="acts">
     <button type="button" class="set-btn small" onclick={onclose}>{t("kit.cancel")}</button>
     <button type="button" class="set-btn small {still ? 'primary' : 'danger'}" disabled={!ready || busy} onclick={go}>{yes}</button>

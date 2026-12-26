@@ -42,7 +42,7 @@
 
   const wrong = $derived.by(() => {
     const name = d.name.trim().toLowerCase();
-    const saveFirst = () => (changes.role && dirty ? t("quarryform.save_first", { contents: t("quarryform.contents.name") }) : "");
+    const saveFirst = () => (changes.role && dirty ? t("quarryform.save_first", { contents: t("quarry.contents.update") }) : "");
     if (!name) return t("quarryform.edit.wrong.name");
     if (changes.name && m.ships.some((s) => s.id !== ship.id && s.name.toLowerCase() === name)) return t("quarryform.edit.wrong.taken");
     if (d.role !== "mining") return saveFirst();
