@@ -8,6 +8,7 @@ comes with (``loadout.py``).
 - **What a ship comes with is never changed:** the first change to it starts a loadout.
 - **A loadout is for one ship of yours,** or for any of its model: one you plan has no ship, and
   is that ship's once you have it.
+- **Its livery** (386.1) is one of those FleetYards lists for the model, kept with its name.
 - **Which one is fitted** is for the player to say: the game doesn't.
 - **Every change applies at once,** and the last can be taken back (``Changing``).
 """
@@ -67,15 +68,20 @@ class Spacedock(Changing):
                     "name": r["name"],
                     # One whose ship is gone isn't on anything.
                     "fitted": bool(r["fitted"]) and ship is not None,
-                    "changes": len(json.loads(r["parts"])),
+                    "changes": len(json.loads(r["parts"])) + bool(self._livery(r)),
                 }
             )
         return {"loadouts": out, "undo": self.undo_state()}
 
-    def parts(self, lid: str) -> tuple[str, loadout.Parts]:
-        """A loadout's model and what differs, for what the page shows of it."""
+    @staticmethod
+    def _livery(row: sqlite3.Row) -> dict | None:
+        """``{"id", "name"}``, None for the factory's."""
+        return json.loads(row["details"]).get("livery")
+
+    def parts(self, lid: str) -> tuple[str, loadout.Parts, dict | None]:
+        """A loadout's model, what differs and its livery, for what the page shows of it."""
         row = self._row(lid)
-        return row["cls"], json.loads(row["parts"])
+        return row["cls"], json.loads(row["parts"]), self._livery(row)
 
     # ------------------------------------------------------------ what was sent, checked
 
@@ -116,12 +122,14 @@ class Spacedock(Changing):
             n += 1
         return f"Loadout {n}"
 
-    def _new(self, db, touched, t: int, cls: str, ship: str | None, name: str, parts: dict) -> str:
+    def _new(
+        self, db, touched, t: int, cls: str, ship: str | None, name: str, parts: dict, livery=None
+    ) -> str:
         if len(self._rows()) >= MOST:
             raise ValueError(f"There are {MOST} loadouts already. Delete one first.")
         lid = uuid.uuid4().hex
         facts = self.sessions.ships
-        model = {"model": facts.ships[cls].name}
+        model = {"model": facts.ships[cls].name} | ({"livery": livery} if livery else {})
         db.execute(
             "INSERT INTO loadouts (id, cls, ship_id, name, parts, created, changed, details) "
             "VALUES (?,?,?,?,?,?,?,?)",
@@ -143,9 +151,10 @@ class Spacedock(Changing):
             raise ValueError("Your game files don't have that ship.")
         ship, name = self._for(ask, cls), self._name(ask.text("name"), cls)
         parts = json.loads(source["parts"]) if source is not None else {}
+        livery = self._livery(source) if source is not None else None
 
         def work(db, touched, t):
-            lid = self._new(db, touched, t, cls, ship, name, parts)
+            lid = self._new(db, touched, t, cls, ship, name, parts, livery)
             of = f", a copy of {source['name']}" if source is not None else ""
             return self._said(f"Started {name}{of}.", lid, {"cls": cls, "name": name})
 
@@ -194,6 +203,37 @@ class Spacedock(Changing):
             return self._said(said, lid, {"at": places, "part": part, "off": off})
 
         return self._change("fitted", work)
+
+    def do_livery(self, ask: Ask) -> dict:
+        """Its livery, by FleetYards' id for it (``livery``); "" is the factory's. With no loadout
+        (``id``) this starts one."""
+        row = self._row(ask.text("id")) if ask.text("id") else None
+        cls = row["cls"] if row is not None else ask.text("cls")
+        self._model(ask, cls)
+        want, made = ask.text("livery"), ask.desk.lists.mounts.liveries.get(cls, ())
+        livery = next((p._asdict() for p in made if p.id == want), None)
+        if want and livery is None:
+            raise ValueError("FleetYards doesn't list that livery for this ship any more.")
+        if livery == (self._livery(row) if row is not None else None):
+            raise ValueError("That's on it already.")
+        whose = self._for(ask, cls) if row is None else None
+
+        def work(db, touched, t):
+            if row is None:
+                name = self._name("", cls)
+                lid = self._new(db, touched, t, cls, whose, name, {}, livery)
+            else:
+                name, lid = row["name"], touched("loadouts", row["id"])
+                details = {k: v for k, v in json.loads(row["details"]).items() if k != "livery"}
+                details |= {"livery": livery} if livery else {}
+                db.execute(
+                    "UPDATE loadouts SET details = ?, changed = ? WHERE id = ?",
+                    (json.dumps(details), t, lid),
+                )
+            said = f"{name}: {livery['name'] if livery else 'factory'} livery."
+            return self._said(said, lid, {"livery": livery})
+
+        return self._change("livery", work)
 
     @staticmethod
     def _walk(facts: ShipFacts, ship: Ship, mounts: tuple[Mount, ...], parts: loadout.Parts):

@@ -14,6 +14,7 @@
 import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
@@ -22,11 +23,14 @@ import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
+import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
 import { OUTSIDE, closeUp, faceOn, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
 export type GunState = "ready" | "notready" | "off";
+/** What became of a livery that was asked for; "" for the hologram. */
+export type CoatState = "" | "on" | "none" | "big" | "failed";
 export type Face = "front" | "right" | "rear" | "left";
 
 export interface HoloColors {
@@ -93,6 +97,10 @@ export interface HoloOptions {
     onMarks: (at: Record<string, ([number, number] | null)[]>) => void;
     /** The ship is here, or was turned by hand and let go: the marks come right after. */
     onSettled: () => void;
+    /** What became of the livery it was to wear (decision 386.1): it's "on", or the ship is a
+     * hologram since there's none for it ("none"), its file is too much for this device ("big")
+     * or it didn't load ("failed"). */
+    onCoat: (state: CoatState) => void;
   };
 }
 
@@ -127,7 +135,7 @@ function parseGlb(buf: ArrayBuffer): Promise<THREE.Object3D> {
     // given and keeps that, and what takes the time is the thinning after it, not this
     // (four ships were ready as soon with one thread as with four, at 1 GB less).
     const draco = new DRACOLoader().setWorkerLimit(1).setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
-    loader = { gltf: new GLTFLoader().setDRACOLoader(draco), draco };
+    loader = { gltf: new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder), draco };
   }
   const { gltf } = loader;
   clearTimeout(closing);
@@ -155,6 +163,9 @@ const models = new Keep<THREE.Object3D>((coarse ? 128 : 384) * 1048576, (scene, 
   }),
 );
 type Model = Kept<THREE.Object3D>;
+/** A painted hull's file at most where there's little memory: about what a medium ship's is. */
+const PAINTED_MAX = coarse ? 16 * 1048576 : Infinity;
+const PAINT_IDLE_MS = 30_000;
 const UNUSED = new THREE.MeshBasicMaterial();
 const pause = () => new Promise<void>((r) => setTimeout(r));
 
@@ -647,6 +658,7 @@ function shared(): THREE.WebGLRenderer | null {
     });
     canvas.addEventListener("webglcontextrestored", () => {
       lost = false;
+      dark();
       for (const v of views) v.wake();
     });
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
@@ -687,7 +699,7 @@ type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boole
  * point it looks at. */
 type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; x: number; y: number; z: number };
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
-type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[]; /** Of the parts put on it since. */ worn?: Bag };
+type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[]; /** Of the parts put on it since. */ worn?: Bag; /** Its painted hull. */ painted?: PaintedShip };
 /** One shield face's piece of the ring: its faint track (full strength), its bar and the
  * bar's halo. */
 type Arc = {
@@ -816,6 +828,14 @@ export class HoloView {
   /** The parts on the ship now that it doesn't come with, and what they took the place of. */
   private dressed: { key: string; hidden: THREE.Object3D[]; tops: THREE.Object3D[]; spots: Map<string, THREE.Object3D> } | null = null;
   private dressing = 0;
+  private sun: THREE.DirectionalLight | null = null;
+  private coat: string | null = null;
+  private painting = 0;
+  private washing = 0;
+  /** The painted hull on its way, and of which ship. */
+  private hull: { ship: Root; ready: Promise<void> } | null = null;
+  /** The ship on show is painted, not a hologram. */
+  private solid = false;
   /** How much of each side is covered, in the page's pixels: the ship keeps to the rest. */
   private room = { left: 0, right: 0 };
   private close = 1;
@@ -856,6 +876,11 @@ export class HoloView {
     this.barI = this.barEl.querySelector("i")!;
     this.loadTxt = this.loadEl.querySelector("span")!;
     this.scene.add(this.world, this.base);
+    if (opts.dock) {
+      this.sun = new THREE.DirectionalLight("#fff4e6", 2.2);
+      this.sun.position.set(3, 6, 4);
+      this.scene.add(this.sun);
+    }
 
     if (!opts.mini) {
       this.canvas.addEventListener("pointerdown", (e) => {
@@ -969,6 +994,8 @@ export class HoloView {
   /** A ship's materials and its hold on the models, given back. */
   private discard(bag: Bag | undefined) {
     if (!bag) return;
+    bag.painted?.dispose();
+    bag.painted = undefined;
     this.discard(bag.worn);
     bag.worn = undefined;
     bag.lease.release();
@@ -997,6 +1024,7 @@ export class HoloView {
       e.depthTest = false;
     }
     for (const me of meshes) {
+      if (role !== "hull") me.userData.holo = m;
       if (!me.geometry.attributes.normal) me.geometry.computeVertexNormals();
       if (!over) {
         const occ = new THREE.Mesh(me.geometry, OCCLUDE);
@@ -1185,6 +1213,7 @@ export class HoloView {
       if (token !== this.token) return null;
       const root = new THREE.Group();
       root.add(this.holo(hull, "hull", bag));
+      root.userData.slug = slug;
       // The ports: position and rotation in the model's frame (metres), nested ones relative
       // to their parent. The guns are the ones fitted (from the telemetry), placed on mounts
       // of their size, since the telemetry doesn't say which mount.
@@ -1325,6 +1354,7 @@ export class HoloView {
     if (this.opts.dock) {
       this.light(this.lit);
       void this.dress();
+      void this.paint();
       this.going = null;
       this.close = 1;
       this.eye = { x: 0, y: 0, z: 0 };
@@ -1357,6 +1387,7 @@ export class HoloView {
   /** The ships kept for this model aren't wanted any more. One still on show is let go when
    * it has faded out (unshow). */
   private dropRoots() {
+    this.lay(false); // a hologram fades, a painted hull can't
     for (const r of Object.values(this.roots)) if (r && r.parent !== this.world) this.discard(r.userData.bag as Bag);
     this.roots = {};
     this.dressed = null;
@@ -1500,6 +1531,95 @@ export class HoloView {
     this.light(this.lit);
     if (this.mount) this.turnTo(this.mount);
   }
+
+  /** In a livery, by FleetYards' id for it, "" for the paint it comes in, or as the hologram:
+   * null (decision 386.1). */
+  setCoat(coat: string | null) {
+    if (coat === this.coat) return;
+    this.coat = coat;
+    void this.paint();
+  }
+  private async paint() {
+    const ship = this.active;
+    if (!ship || !Object.values(this.roots).includes(ship)) return;
+    const turn = ++this.painting;
+    const coat = this.coat;
+    const still = () => turn === this.painting && this.active === ship;
+    const say = (state: CoatState) => {
+      this.loaded();
+      this.lay(state === "on");
+      this.opts.dock?.onCoat(state);
+    };
+    const bag = ship.userData.bag as Bag;
+    clearTimeout(this.washing);
+    if (coat === null) {
+      // Beside a game its memory is the game's, unless it's only a moment.
+      this.washing = window.setTimeout(() => {
+        bag.painted?.dispose();
+        bag.painted = undefined;
+        this.hull = null;
+      }, PAINT_IDLE_MS);
+      return say("");
+    }
+    const slug = ship.children[0].userData.slug as string | undefined;
+    try {
+      const file = slug ? await hullOf(slug) : null;
+      const has = slug && coat ? (await coatsOf(slug)).get(coat)?.coat : null;
+      if (!still()) return;
+      if (!file || (coat && !has)) return say("none");
+      if (file.bytes > PAINTED_MAX) return say("big");
+      if (!bag.painted) {
+        // Once, however many liveries are tried while it loads.
+        if (this.hull?.ship !== ship) this.hull = { ship, ready: this.paintable(file.url, ship) };
+        const { hull } = this;
+        try {
+          await hull.ready;
+        } catch (e) {
+          if (this.hull === hull) this.hull = null;
+          throw e;
+        }
+        if (!still()) return;
+      }
+      if (bag.painted!.now !== coat) this.progress("Painting it");
+      if ((await bag.painted!.wear(coat, has ?? null, still)) && still()) say("on");
+    } catch {
+      if (still()) say("failed");
+    }
+  }
+  /** Its painted hull, on the ship and out of sight, unless the ship went meanwhile. */
+  private async paintable(url: string, ship: Root): Promise<void> {
+    const here = () => this.active === ship;
+    const buf = await download(url, (got, total, done) => here() && this.coat !== null && this.progress(done ? "Preparing the painted ship" : "Loading the painted ship", got, total));
+    const painted = await inTurn(async () => {
+      if (!here()) throw new Error("another ship");
+      return PaintedShip.of(await parseGlb(coarse ? withoutDecals(buf) : buf));
+    });
+    if (!here()) {
+      painted.dispose();
+      throw new Error("another ship");
+    }
+    painted.root.visible = false;
+    (ship.userData.bag as Bag).painted = painted;
+    ship.children[0].add(painted.root);
+  }
+  /** The ship painted, with its parts in metal; or the hologram again. */
+  private lay(on: boolean) {
+    const ship = this.active;
+    const painted = (ship?.userData.bag as Bag | undefined)?.painted;
+    if (!ship || (on && !painted)) return;
+    this.solid = on;
+    const root = ship.children[0];
+    if (root.userData.slug) root.children[0].visible = !on;
+    if (painted) painted.root.visible = on;
+    PICKED.emissive.set(this.colors.lit ?? "#8a5a12").multiplyScalar(0.45);
+    root.traverse((o) => {
+      const own = o.userData.holo as ShaderMat | undefined;
+      if (!own) return;
+      (o as THREE.Mesh).material = on ? (own.userData.lit ? PICKED : METAL) : own;
+      for (const c of o.children) if (c instanceof THREE.LineSegments || (c as THREE.Mesh).material === OCCLUDE) c.visible = !on;
+    });
+    this.stale = true;
+  }
   /** As it comes again. */
   private undress() {
     const was = this.dressed;
@@ -1523,6 +1643,7 @@ export class HoloView {
       m.depthTest = !m.userData.lit && !["weapon", "warn", "off"].includes(m.userData.role);
       this.tint(m);
     }
+    if (this.solid) this.lay(true);
     this.stale = true;
   }
 
@@ -1721,6 +1842,10 @@ export class HoloView {
     if (size.x < this.w || size.y < this.h) r.setSize(Math.max(size.x, this.w), Math.max(size.y, this.h), false);
     const full = r.getSize(new THREE.Vector2());
     r.setViewport(0, 0, this.w, this.h);
+    // Only a painted ship has light on it: every view shares the renderer, not the scene.
+    this.scene.environment = this.solid ? studio(r) : null;
+    if (this.sun) this.sun.visible = this.solid;
+    r.toneMapping = this.solid ? THREE.NeutralToneMapping : THREE.NoToneMapping;
     r.render(this.scene, cam);
     this.ctx2d.clearRect(0, 0, this.w, this.h);
     this.ctx2d.drawImage(r.domElement, 0, full.y - this.h, this.w, this.h, 0, 0, this.w, this.h);
@@ -1759,6 +1884,7 @@ export class HoloView {
     views.delete(this);
     this.token++;
     clearTimeout(this.loadTimer);
+    clearTimeout(this.washing);
     this.ro?.disconnect();
     this.io?.disconnect();
     for (const r of new Set([...Object.values(this.roots), ...this.world.children])) this.discard(r?.userData.bag as Bag | undefined);

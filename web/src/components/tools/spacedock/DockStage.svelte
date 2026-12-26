@@ -5,7 +5,7 @@
   // by the engine's own frames, which come only when something changed.
   import { onMount, untrack, type Snippet } from "svelte";
   import { useDesign } from "../../../lib/designs";
-  import type { HoloView } from "../../../lib/holo/engine";
+  import type { CoatState, HoloView } from "../../../lib/holo/engine";
   import { STYLE, tints } from "../../../lib/holo/tints";
   import { findMount, placesOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
@@ -16,6 +16,12 @@
     flank,
     focus,
     covered,
+    coat,
+    oncoat,
+    livery,
+    stay,
+    painted,
+    onpainted,
     onpick,
     onmissing,
     list,
@@ -28,6 +34,16 @@
     focus: boolean;
     /** How much of the right a mount's page covers, in the page's pixels. */
     covered: number;
+    /** The livery it's shown in, "" for the paint it comes in, null for the hologram. */
+    coat: string | null;
+    oncoat: (state: CoatState) => void;
+    /** The ship's livery, as a box of its own; null where none are known. */
+    livery: DockMount | null;
+    /** The ship stays in view while the page scrolls under it. */
+    stay: boolean;
+    /** Shown painted for good, and how to change that; null while its liveries are open. */
+    painted: boolean | null;
+    onpainted: (on: boolean) => void;
     onpick: (at: string) => void;
     /** FleetYards has no 3D ship of it, or it can't be loaded or drawn. */
     onmissing: () => void;
@@ -113,6 +129,7 @@
               } else draw();
             },
             onSettled: () => (sort = true),
+            onCoat: (state) => oncoat(state),
           },
         });
         mo = new MutationObserver(() => holo?.setStyle(STYLE[design()], tints(host, design())));
@@ -138,6 +155,7 @@
   });
   // Other parts than it comes with, once they're fitted (decision 385.1).
   $effect(() => holo?.setParts(wornOf(ship.mounts)));
+  $effect(() => holo?.setCoat(coat));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;
     holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [] });
@@ -169,7 +187,7 @@
   {/each}
 {/snippet}
 
-<div class="stage" class:flank class:focus bind:clientWidth={width}>
+<div class="stage" class:flank class:focus class:stay bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
     <svg bind:this={svg}>
@@ -177,8 +195,14 @@
       <g data-at={PICKED} class="ring"><path /></g>
     </svg>
   </div>
+  {#if livery && painted !== null}
+    <button type="button" class="set-btn small coat" class:on={painted} style:left="calc(50% - {flank ? covered / 2 : 0}px)" aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>Painted</button>
+  {/if}
   {#if flank}
-    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">{@render boxes(sides.left)}</div>
+    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
+      {@render boxes(sides.left)}
+      {#if livery}<div><Mount mount={livery} {picked} {onpick} /></div>{/if}
+    </div>
     <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
   {:else if !focus}
     {@render list()}
@@ -193,6 +217,7 @@
     display: flex;
     flex-direction: column;
     border-top: 1px solid var(--line);
+    scroll-margin-top: 64px;
   }
   .sight {
     position: relative;
@@ -208,10 +233,33 @@
     min-height: 240px;
     height: auto;
   }
+  .stay {
+    overflow-anchor: none; /* the list under it comes and goes: the page keeps its place by the ship */
+  }
+  /* A livery is picked by looking at the ship, so it stays while the list goes by under it. */
+  .stay > .sight {
+    position: sticky;
+    top: 64px;
+    z-index: 1;
+    background: var(--bg);
+    box-shadow: 0 -14px 0 var(--bg); /* up to the top bar */
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  }
   .flank > .sight {
     position: absolute;
     inset: 0;
     height: auto;
+  }
+  /* In the ship's middle, clear of the boxes, at the foot of the picture. */
+  .coat {
+    position: absolute;
+    z-index: 1;
+    top: clamp(170px, 30vh, 300px);
+    transform: translate(-50%, calc(-100% - 8px));
+  }
+  .flank > .coat,
+  .focus > .coat {
+    top: 100%;
   }
   .view {
     position: absolute;

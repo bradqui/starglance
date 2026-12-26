@@ -4,7 +4,7 @@ it. Every ship, part, mount and price is made up (``test_loadout.py``)."""
 from types import SimpleNamespace
 
 import pytest
-from starglance.mounts import Mounts
+from starglance.mounts import Livery, Mounts
 from starglance.publiclists import PublicLists
 from starglance.spacedock import Dock
 from starglance.toolkit import Ask
@@ -29,6 +29,7 @@ class Bay:
         self.lists = PublicLists(clock=lambda: NOW)
         mounts = Mounts()
         mounts.ships = {"KITE": STOCK}
+        mounts.liveries = {"KITE": (Livery("p1", "Dawn"), Livery("p2", "Solar Winds"))}
         self.lists.mounts = mounts
         self.lists.fit(FACTS)
         self.dock = self.tools.tool("spacedock")
@@ -45,7 +46,7 @@ class Bay:
         return self.dock.state()["loadouts"]
 
     def shown(self, lid: str = "") -> dict:
-        return Dock(self.lists).ship("KITE", self.dock.parts(lid)[1] if lid else None)
+        return Dock(self.lists).ship("KITE", *(self.dock.parts(lid)[1:] if lid else ()))
 
 
 @pytest.fixture
@@ -194,3 +195,54 @@ def test_what_it_costs(bay):
     lid = bay.fit(["left/gun", "right/gun"], "gun_b")["loadout"]
     bay.fit("spare", "shield_b", id=lid)
     assert bay.shown(lid)["cost"] == {"parts": 3, "low": 1800, "unsold": 1}
+
+
+# ---------------------------------------------------------------- liveries (386.1)
+
+
+def test_a_livery_is_a_part_of_the_loadout(bay):
+    out = bay.do("livery", cls="KITE", livery="p2")
+    assert out["said"] == "Loadout 1: Solar Winds livery."
+    lid = out["loadout"]
+    assert bay.all()[0]["changes"] == 1
+    assert bay.shown(lid)["livery"] == {"id": "p2", "name": "Solar Winds"}
+    assert (bay.shown()["livery"], bay.shown()["liveries"]) == (None, 2)
+    bay.fit("left/gun", "gun_b", id=lid)
+    copy = bay.do("new", **{"from": lid})["loadout"]
+    assert bay.shown(copy)["livery"]["name"] == "Solar Winds", "a copy has it too"
+    out = bay.do("livery", id=lid, livery="")
+    assert out["said"] == "Loadout 1: factory livery." and bay.shown(lid)["livery"] is None
+    assert bay.all()[0]["model"] == "Test Kite", "what else is kept with it stays"
+    bay.do("undo", rev=out["undo"])
+    assert bay.shown(lid)["livery"]["name"] == "Solar Winds"
+    for body, why in (
+        ({"id": lid, "livery": "p2"}, "on it already"),
+        ({"id": copy, "livery": "p9"}, "doesn't list"),
+        ({"cls": "KITE", "livery": ""}, "on it already"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            bay.do("livery", **body)
+
+
+def test_a_liverys_price_is_found_by_its_name(bay):
+    paint = lambda n, p: Thing(n, n, "Liveries", "Liveries", offers=[Price(1, p, 1, "buy", "t")])  # noqa: E731
+    dock = Dock(bay.lists)
+    assert dock.liveries("KITE")["prices"] is False
+    bay.lists.catalog = Catalog(
+        [SHOP],
+        [
+            paint("Kite Dawn Livery", 700),
+            paint("Barge Solar Winds Livery", 90),
+            Thing("x", "Kite Solar Winds", "Hats", "Hats", offers=[Price(1, 5, 1, "buy", "t")]),
+        ],
+    )
+    lid = bay.do("livery", cls="KITE", livery="p1")["loadout"]
+    rows = dock.liveries("KITE", now=bay.dock.parts(lid)[2])["liveries"]
+    assert [(r["name"], r["now"], r["thing"]) for r in rows] == [
+        ("Dawn", True, "Kite Dawn Livery"),
+        ("Solar Winds", False, None),  # another ship's, and a hat
+    ]
+    assert rows[0]["sold"]["low"] == 700
+    assert bay.shown(lid)["cost"] == {"parts": 1, "low": 700, "unsold": 0}
+    bay.do("livery", id=lid, livery="p2")
+    assert bay.shown(lid)["cost"] == {"parts": 0, "low": 0, "unsold": 0}, "not known to be sold"

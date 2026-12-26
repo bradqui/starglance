@@ -140,7 +140,20 @@ A loadout is a ship with the parts you'd put in it. You can make as many as you 
 
 You need **Get ships' mounts** for loadouts.
 
-**The 3D ship** shows the guns, racks and pods you fit. FleetYards.net doesn't have a model of every part, so now and then one is missing. Missiles on a rack you add may be missing too, since nobody lists where they go.
+#### Liveries
+
+A loadout can have a livery too. Click **Livery**, under the ship's mounts.
+
+- **Click one** to see it on the 3D ship. That's only a look: **Put it on** keeps it in the loadout. The guns and other parts on the ship are plain metal while it's painted.
+- **Not in 3D** marks those FleetYards.net can't show on the ship. With pictures switched on, you see most of them anyway.
+- **Painted**, under the ship, shows it in its livery all the time. Switch it off for the hologram.
+- **A price** shows for the few that shops in the game sell, with **Where to buy it**.
+
+A painted ship is a bigger download, about 5 to 40 MB for each ship, and takes a few seconds. Some big ships are too much for a phone or tablet.
+
+#### The 3D ship
+
+The 3D ship shows the guns, racks and pods you fit. FleetYards.net doesn't have a model of every part, so now and then one is missing. Missiles on a rack you add may be missing too, since nobody lists where they go.
 
 Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Liveries aren't in it yet.
 

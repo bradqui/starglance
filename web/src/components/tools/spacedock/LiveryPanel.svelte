@@ -1,0 +1,263 @@
+<script lang="ts">
+  // The ship's livery (decision 386.1): every one FleetYards lists for it. Picking one is only a
+  // look, on the 3D ship where there is one; putting it on keeps it in the loadout.
+  import { FLEETYARDS_URL } from "../../../lib/fleetyards";
+  import { finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
+  import type { CoatState } from "../../../lib/holo/engine";
+  import { liveriesOf } from "../../../lib/holo/models";
+  import { lists } from "../../../lib/lists.svelte";
+  import { didntLoad, PICTURES_AT } from "../../../lib/pictures";
+  import type { Prefs } from "../../../lib/prefs.svelte";
+  import { changeDock, dock } from "../../../lib/spacedock.svelte";
+  import { dockLiveries, FACTORY, type DockShip, type Livery } from "../../../lib/spacedock";
+  import AddingTo from "../shopping/AddingTo.svelte";
+  import FinderDetail from "../finder/FinderDetail.svelte";
+
+  let {
+    ship,
+    loadout,
+    mine,
+    fitting,
+    rev,
+    look = $bindable(),
+    drawn,
+    state: coat,
+    now,
+    where,
+    prefs,
+    back,
+    adds,
+    onfit,
+    onclose,
+  }: {
+    ship: DockShip;
+    loadout: string;
+    mine: string;
+    fitting: boolean;
+    /** Another with every change to what's on show. */
+    rev: string;
+    /** The one that's looked at: its id, ``FACTORY``, or "" for the one that's on. */
+    look: string;
+    /** The ship is in 3D beside this. */
+    drawn: boolean;
+    /** What became of the one it should wear there. */
+    state: CoatState;
+    now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onfit: (loadout: string) => void; onclose: () => void } = $props();
+
+  let made = $state.raw<{ prices: boolean; liveries: Livery[] } | null>(null);
+  let failed = $state("");
+  const cls = $derived(ship.cls);
+  const name = $derived(ship.name);
+  const spot = $derived(where);
+  const fetched = $derived(lists.state?.uex.fetched);
+  $effect(() => {
+    void spot;
+    void fetched;
+    void rev;
+    const stop = new AbortController();
+    dockLiveries(cls, loadout, stop.signal).then(
+      (x) => ((made = x), (failed = "")),
+      (e: Error) => e.name !== "AbortError" && (failed = e.message),
+    );
+    return () => stop.abort();
+  });
+
+  // What FleetYards can show of them: under the yes for its 3D ships, or the one for its pictures.
+  let shown = $state.raw<Map<string, { painted: boolean; picture: string | null }> | null>(null);
+  const pictures = $derived(prefs.itemPictures === "on");
+  const may = $derived(drawn || pictures);
+  $effect(() => {
+    const of = cls;
+    shown = null;
+    if (!may) return;
+    liveriesOf(of, name).then(
+      (x) => of === cls && (shown = x),
+      () => {}, // names will do
+    );
+  });
+  let lost = $state<string[]>([]);
+  const pictured = (id: string) => {
+    const url = pictures && !lost.includes(id) ? shown?.get(id)?.picture : null;
+    return url?.startsWith(PICTURES_AT) ? url : null;
+  };
+
+  const on = $derived(ship.livery?.id ?? FACTORY);
+  const at = $derived(look || on);
+  const rows = $derived([{ id: FACTORY, name: "The paint it comes in", now: on === FACTORY, thing: null, sold: null } as Livery, ...(made?.liveries ?? [])]);
+  const picked = $derived(rows.find((r) => r.id === at) ?? null);
+  /** One that was put on and FleetYards doesn't list any more. */
+  const gone = $derived(!!made && !!ship.livery && !made.liveries.some((l) => l.id === ship.livery!.id));
+  const NOTE: Record<CoatState, string> = {
+    "": "",
+    on: "",
+    none: "FleetYards can't show this one on the 3D ship.",
+    big: "This ship is too big to show painted on this device.",
+    failed: "The painted ship didn't load from FleetYards.",
+  };
+  async function put(id: string) {
+    const lid = await changeDock({ action: "livery", livery: id === FACTORY ? "" : id, ...(loadout ? { id: loadout } : { cls, ...(mine ? { ship: mine } : {}) }) });
+    if (lid) onfit(lid);
+  }
+
+  let shop = $state("");
+  let item = $state.raw<FinderItem | null>(null);
+  let itemFailed = $state("");
+  $effect(() => {
+    void spot;
+    void fetched;
+    item = null;
+    itemFailed = "";
+    if (!shop) return;
+    const stop = new AbortController();
+    finderItem(shop, stop.signal).then(
+      (i) => (item = i),
+      (e: Error) => e.name !== "AbortError" && (itemFailed = e.message),
+    );
+    return () => stop.abort();
+  });
+</script>
+
+{#if shop}
+  {#if adds}<div class="top"><AddingTo /></div>{/if}
+  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (shop = "")} />
+{:else}
+  <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the mounts" : "Close"}</button></div>
+  <p class="sub">{ship.name}</p>
+  <h2 class="display">Livery</h2>
+  <p class="sub">On it now: {ship.livery?.name ?? "the paint it comes in"}{gone ? ". FleetYards doesn't list it any more." : ""}</p>
+  <p class="note said" aria-live="polite">{drawn ? NOTE[coat] || "Pick one to see it on the ship." : "With the ship in 3D, you can see them on it."}</p>
+  {#if prefs.itemPictures === "ask" && made?.liveries.length}
+    <div class="ask">
+      <span><b>Show pictures of them?</b> They come from FleetYards.net, which then sees which ship's liveries and which items you open.</span>
+      <span class="btns">
+        <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show pictures</button>
+        <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>Not now</button>
+      </span>
+    </div>
+  {/if}
+  {#if failed}<p class="set-alert warn">{failed}</p>{/if}
+  {#if !made && !failed}
+    <p class="note">Looking them up…</p>
+  {:else}
+    <div class="coats" class:pictures>
+      {#each rows as r (r.id)}
+        {@const url = pictured(r.id)}
+        <div class="coat" class:on={r.id === at}>
+          <button type="button" class="see" aria-pressed={r.id === at} onclick={() => (look = r.id)}>
+            {#if pictures}
+              <span class="pic">{#if url}<img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror={() => ((lost = [...lost, r.id]), didntLoad())} />{/if}</span>
+            {/if}
+            <span class="name">{r.name}</span>
+            {#if r.now || r.sold?.near || (drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted)}
+              <span class="sub">{[r.now ? "On it now" : "", drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted ? "Not in 3D" : "", r.sold?.near ? `${price(r.sold.near.price)} aUEC, ${r.sold.near.shop}, ${whereabouts(r.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+            {/if}
+          </button>
+          {#if r === picked && ((fitting && !r.now) || r.thing)}
+            <span class="acts">
+              {#if fitting && !r.now}<button type="button" class="set-btn small primary" disabled={dock.busy} onclick={() => put(r.id)}>Put it on</button>{/if}
+              {#if r.thing}<button type="button" class="set-btn small" onclick={() => (shop = r.thing!)}>Where to buy it</button>{/if}
+            </span>
+          {/if}
+        </div>
+      {/each}
+    </div>
+    <p class="note">Liveries from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>. Artwork © Cloud Imperium.{made?.prices ? " Few are sold in the game's shops: a price shows where UEX knows one." : ""}</p>
+  {/if}
+{/if}
+
+<style>
+  .top {
+    margin-bottom: 10px;
+  }
+  h2 {
+    margin: 2px 0;
+    font-size: 1.2rem;
+  }
+  p {
+    margin: 0 0 8px;
+  }
+  .said {
+    min-height: 1.3em;
+  }
+  .ask {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 10px;
+    font-size: 0.76rem;
+    color: var(--text-2);
+  }
+  .ask > :first-child {
+    flex: 1 1 220px;
+  }
+  .btns,
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .coats {
+    display: grid;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .coats.pictures {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .coat {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .coat.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .see {
+    all: unset;
+    box-sizing: border-box;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 44px;
+    justify-content: center;
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+  .pictures .see {
+    justify-content: flex-start;
+    padding: 0 0 7px;
+  }
+  .pictures .see > :not(.pic) {
+    padding: 0 10px;
+  }
+  .see:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .pic {
+    display: block;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 4px;
+    background: var(--panel-2);
+  }
+  .pic img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .acts {
+    padding: 0 10px 8px;
+  }
+  @media (hover: hover) {
+    .coat:not(.on):hover {
+      background: var(--panel-2);
+    }
+  }
+</style>
