@@ -415,6 +415,7 @@ class LanView:
                 web.get("/api/finder/search", local._finder_search),
                 web.get("/api/finder/item", local._finder_item),
                 web.get("/api/finder/ships", local._finder_ships),
+                web.get("/api/spacedock/{what:ships|ship|fits}", local._spacedock),
                 # Your own layouts (decision 283.2) and themes, to show here. Changing them: below.
                 web.get("/api/layouts", local._layouts),
                 web.get("/api/themes", local._themes),

@@ -48,15 +48,21 @@ from starglance_shared.prices import OLD_DAYS, Catalog
 from starglance_shared.uex import BadList
 
 from . import __version__, paths
+from .shipfacts import INSIDE
 
 if TYPE_CHECKING:
-    from .shipfacts import Part, ShipFacts
+    from .mounts import Mounts
+    from .shipfacts import Part, Ship, ShipFacts
 
 log = logging.getLogger(__name__)
 
 FORMAT = 1
 """The shape of the files kept: another one is fetched again, not guessed at."""
-NEEDS = {"finder": uex.SHOPS + uex.AGES, "shopping": uex.SHOPS + uex.AGES + uex.GOODS}
+NEEDS = {
+    "finder": uex.SHOPS + uex.AGES,
+    "shopping": uex.SHOPS + uex.AGES + uex.GOODS,
+    "spacedock": uex.SHOPS + uex.AGES,
+}
 """The lists each tool needs, fetched while it's open."""
 HOUR = 3600
 MAX_BYTES = 40_000_000
@@ -108,13 +114,13 @@ def _load() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def load_on() -> bool:
-    return _load().get(uex.SOURCE) is True
+def load_on(source: str = uex.SOURCE) -> bool:
+    return _load().get(source) is True
 
 
-def save_on(on: bool) -> None:
+def save_on(on: bool, source: str = uex.SOURCE) -> None:
     """Keys a newer version added stay as they are."""
-    settings_file().write_text(json.dumps({**_load(), uex.SOURCE: on}, indent=2), encoding="utf-8")
+    settings_file().write_text(json.dumps({**_load(), source: on}, indent=2), encoding="utf-8")
 
 
 class KeyRefused(RuntimeError):
@@ -167,9 +173,15 @@ class PublicLists:
         self.recipes: dict[str, dict] = {}
         """How things are crafted (recipes.py), for the catalog to know. Not a public list:
         it's from the player's own game files."""
+        self.looted: dict[str, dict] = {}
+        """What can turn up as loot (loot.py), the same way."""
+        self.sites: dict[str, list[dict]] = {}
+        """The sites of each kind of place it's at, by name."""
         self.ships: ShipFacts | None = None
         """What ships are (shipfacts.py), for the Market to say what goes on one. From the
         player's own game files too."""
+        self.mounts: Mounts | None = None
+        """The mounts of the ships picked (mounts.py), with a switch of their own."""
         self._notify = notify
         self._clock = clock
         self._lists: dict[str, list[dict]] = {}
@@ -204,7 +216,12 @@ class PublicLists:
 
         self.catalog = await asyncio.to_thread(read)
         if self.catalog is not None:
-            self.catalog.craft(self.recipes)
+            self._tell(self.catalog)
+
+    def _tell(self, catalog: Catalog) -> None:
+        """What the player's own game files say."""
+        catalog.craft(self.recipes)
+        catalog.loot(self.looted, self.sites)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -215,10 +232,15 @@ class PublicLists:
             self.catalog.craft(recipes)
             self._notify(self.state())
 
+    def loot(self, items: dict[str, dict], sites: dict[str, list[dict]]) -> None:
+        self.looted, self.sites = items, sites
+        if self.catalog is not None:
+            self.catalog.loot(items, sites)
+            self._notify(self.state())
+
     def fit(self, ships: ShipFacts) -> None:
         self.ships = ships
-        if self.catalog is not None:
-            self._notify(self.state())
+        self._notify(self.state())  # Spacedock works without the price lists
 
     def _parts(self) -> dict[str, Part]:
         """The parts the shops sell or that are crafted, by their id in the catalog."""
@@ -231,22 +253,48 @@ class PublicLists:
                 out[thing.id] = part
         return out
 
+    def changed(self) -> None:
+        """A ship's mounts came, or didn't."""
+        self._notify(self.state())
+
+    def _goes(self, part: Part, ship: Ship) -> int:
+        """In how many places of a ship a part goes: by its mounts where they're known, else
+        only what's inside it."""
+        known = self.mounts.ships.get(ship.cls) if self.mounts else None
+        return ship.takes(part) if known is None else self.ships.goes(part, ship, known)
+
     def fitting(self, cls: str) -> set[str]:
         """What goes on a ship, by its id in the catalog."""
         ship = self.ships.ships.get(cls) if self.ships else None
-        return {i for i, p in self._parts().items() if ship.takes(p)} if ship else set()
+        return {i for i, p in self._parts().items() if self._goes(p, ship)} if ship else set()
+
+    def stats(self, tid: str) -> dict | None:
+        """What a part does, in figures; None for what isn't one, or has none known."""
+        part = self._parts().get(tid)
+        if part is None or not part.stats:
+            return None
+        return {"kind": part.kind, "size": part.size, **part.stats}
 
     def goes_on(self, tid: str, yours: set[str]) -> dict | None:
         """The ships something goes on, ``yours`` (classes) first; None when it isn't a part
         this can be told of."""
         if self.ships is None or (part := self._parts().get(tid)) is None:
             return None
-        on = [s for s in self.ships.ships.values() if s.takes(part)]
+        ships = self.ships.ships.values()
+        inside = part.kind in INSIDE
+        if not inside:  # only a ship whose mounts are here can say
+            ships = [s for s in ships if self.mounts and s.cls in self.mounts.ships]
+            if not ships:
+                return None
+        on = [s for s in ships if self._goes(part, s)]
         on.sort(key=lambda s: s.name.casefold())
         return {
             "size": part.size,
+            "all": inside,
             "have": len(yours),
-            "yours": [{"name": s.name, "places": s.takes(part)} for s in on if s.cls in yours],
+            "yours": [
+                {"name": s.name, "places": self._goes(part, s)} for s in on if s.cls in yours
+            ],
             "others": [s.name for s in on if s.cls not in yours],
         }
 
@@ -266,7 +314,9 @@ class PublicLists:
             },
             "ready": c is not None,
             "recipes": len(c.recipes) if c is not None else 0,
+            "loot": len(c.looted) if c is not None else 0,
             "ships": sum(1 for s in self.ships.ships.values() if s.places) if self.ships else 0,
+            "mounts": self.mounts.state() if self.mounts else None,
             "sections": c.sections() if c is not None else [],
             "old_days": c.old_days.get("item", OLD_DAYS) if c is not None else OLD_DAYS,
             "patch": c.patch.version if c is not None and c.patch else None,
@@ -368,7 +418,7 @@ class PublicLists:
             if self._task is me:
                 if self._ready():
                     catalog = await asyncio.to_thread(self._join)
-                    catalog.craft(self.recipes)  # here, so none that just came are missed
+                    self._tell(catalog)  # here, so none that just came are missed
                     self.catalog = catalog
                 self._task = None
                 self._notify(self.state())

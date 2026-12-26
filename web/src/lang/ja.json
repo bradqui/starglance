@@ -181,6 +181,7 @@
   "appwin.title.actions": "アクション · Starglance",
   "appwin.title.fleet_settings": "フリート設定 · Starglance",
   "appwin.title.fleet": "フリート · Starglance",
+  "appwin.title.tools": "ツール · Starglance",
   "appwin.file_type": "Starglance ファイル",
   "appwin.no_start.why": "Starglanceを起動できませんでした：{why}。\n\n詳細は{log}にあります。",
   "appwin.no_start.slow": "時間がかかりすぎたため、Starglanceを起動できませんでした。\n\n詳細は{log}にあります。",

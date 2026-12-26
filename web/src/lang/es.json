@@ -181,6 +181,7 @@
   "appwin.title.actions": "Acciones · Starglance",
   "appwin.title.fleet_settings": "Ajustes de la flota · Starglance",
   "appwin.title.fleet": "Flota · Starglance",
+  "appwin.title.tools": "Utilidades · Starglance",
   "appwin.file_type": "Archivo de Starglance",
   "appwin.no_start.why": "Starglance no ha podido iniciarse: {why}.\n\nLos detalles están en {log}.",
   "appwin.no_start.slow": "Starglance no ha podido iniciarse, porque ha tardado demasiado.\n\nLos detalles están en {log}.",

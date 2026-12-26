@@ -181,6 +181,7 @@
   "appwin.title.actions": "動作 · Starglance",
   "appwin.title.fleet_settings": "艦隊設定 · Starglance",
   "appwin.title.fleet": "艦隊 · Starglance",
+  "appwin.title.tools": "工具 · Starglance",
   "appwin.file_type": "Starglance 檔案",
   "appwin.no_start.why": "Starglance 無法啟動：{why}。\n\n詳情見 {log}。",
   "appwin.no_start.slow": "Starglance 無法啟動，因為花的時間太長了。\n\n詳情見 {log}。",
