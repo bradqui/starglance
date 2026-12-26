@@ -11,7 +11,8 @@ import { refusal, type Refusal } from "./own";
 /** Each area's keys start with one of these. An area's name is `langedit.area.<id>`. A key
  *  that starts with none of them is under Other, so a new part of the page is listed there
  *  until it's given a place here. What the agent or a hub said went wrong is one area,
- *  whatever it's about: every such key is `error.<code>` (decision 341.1, lib/told.ts). */
+ *  whatever it's about: every such key is `error.<code>` (decision 341.1, lib/told.ts), and
+ *  with them are the words that reader fills a sentence in with (`told.bag`). */
 export const AREAS = {
   cockpit: ["conn", "topbar", "update", "view", "layout", "deck", "style", "window", "tip", "notconnected", "layoutset", "focus", "phase", "strip", "dash", "panel", "preset", "span", "nav", "app", "more", "whatsnew", "replay", "missing"],
   ship: ["mode", "role", "light", "alarm", "flight", "heading", "fuel", "power", "ship", "env", "perf", "weapons", "warn", "shield", "gauge", "quantum", "holo"],
@@ -28,7 +29,7 @@ export const AREAS = {
   admin: ["admin", "manage", "perm", "scope"],
   ops: ["op", "ops", "opstate", "planner", "opreport", "prep", "command", "brief", "oppage", "live"],
   app: ["tray", "appwin"],
-  errors: ["error"],
+  errors: ["error", "told"],
   common: ["kit", "dialog", "unit", "amount"],
 } as const satisfies Record<string, readonly string[]>;
 
