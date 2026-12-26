@@ -81,7 +81,7 @@ class Destroyed(NamedTuple):
         """Of a ship you're keeping, with those that were in it."""
         if mine:
             names = andlist([r["name"] or r["what"] for r in (self.row, *self.ships)])
-            keep = f"{names} {'are' if self.ships else 'is'} still yours, empty."
+            keep = f"{names} are still yours, empty." if self.ships else "It's still yours, empty."
         else:
             keep = f"It stays on the list, empty. {self.kept_said()}".strip()
         return " ".join(x for x in (f"{self.row['name']} was destroyed.", self.said(), keep) if x)

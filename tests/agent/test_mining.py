@@ -224,14 +224,14 @@ def test_a_destroyed_ship_you_claim_again_stays_empty(rig):
     res = m.ship_lost(ships["Prospector"])
     assert res["said"] == (
         "Prospector was destroyed. 4 bags and 6.00 SCU lost. What you mined still counts. "
-        "Prospector is still yours, empty."
+        "It's still yours, empty."
     )
     s = next(s for s in m.state()["ships"] if s["name"] == "Prospector")
     assert s["fill"] == 0 and s["rack"] == 4
     assert [b["name"] for b in m.state()["bags"]] == ["Bag 5", "Bag 6", "Bag 7", "Bag 8"]
     assert m.state()["session"]["ore"] == 6.0 and m.state()["session"]["lost"] == 6.0
     empty = m.ship_lost(ships["Prospector"])["said"]
-    assert empty == "Prospector was destroyed. Prospector is still yours, empty."
+    assert empty == "Prospector was destroyed. It's still yours, empty."
     # Its own hold's ore too, and mining it again after counts again.
     m.update(ships["Prospector"], [line(Q7, 2.0)])
     assert "destroyed. 2.00 SCU lost." in m.ship_lost(ships["Prospector"])["said"]
@@ -832,7 +832,7 @@ def test_an_item_is_lost_with_its_ship_or_all_its_cargo(rig):
     m.bags_remove([b["id"] for b in m.state()["bags"]])
     first = put_in(tools, p)
     assert m.ship_lost(p)["said"] == (
-        "Prospector was destroyed. Example Shield lost. Prospector is still yours, empty."
+        "Prospector was destroyed. Example Shield lost. It's still yours, empty."
     )
     second = put_in(tools, lib)
     said = m.ship_remove(lib, "lost", still=False)["said"]

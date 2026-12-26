@@ -729,7 +729,7 @@ class Mining(Selling, Changing):
                     " in it ", " in its own hold "
                 )
             self._remove(db, [cid], t, {"aboard": aboard})
-        return self.done([said])
+        return self._off(cid, self.done([said]))
 
     def _let_go(self, row: sqlite3.Row, mine: bool) -> dict:
         """Off Quarry's list, and nothing else: + Ship offers it again, with what's in it."""
@@ -743,9 +743,12 @@ class Mining(Selling, Changing):
             said += f", with {aboard} in it." if mine and aboard else "." if mine else ""
             return Said(said, "container", cid, {}, None)
 
-        out = self._change("let_go", work)
+        return self._off(cid, self._change("let_go", work))
+
+    def _off(self, cid: str, out: dict) -> dict:
+        """It's off the list: Quarry no longer says where it is, though you may be in it."""
         if self._aboard is not None and self._aboard[0] == cid:
-            self._aboard = None  # Quarry no longer says where it is
+            self._aboard = None
         return out
 
     def _gone(self, row: sqlite3.Row) -> dict:
@@ -758,7 +761,7 @@ class Mining(Selling, Changing):
             said = " ".join(x for x in (f"Removed {name}.", gone.said(), gone.kept_said()) if x)
             return Said(said, "container", cid, gone.data(), None)
 
-        return self._change("removed", work)
+        return self._off(cid, self._change("removed", work))
 
     def done(self, lines: list[str]) -> dict:
         """Undo is of the last change only, so one that has none ends it."""

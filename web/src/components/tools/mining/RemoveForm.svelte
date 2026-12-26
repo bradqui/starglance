@@ -29,9 +29,9 @@
   type What = "bags" | "all" | "ship";
   const cargo = $derived(!!ship && (bags.length > 0 || ship.fill > 0.0005 || !!ship.things?.length));
   const WHATS = $derived<{ id: What; label: string }[]>([
-    ...(bags.length ? [{ id: "bags" as What, label: "Some bags are gone" }] : []),
-    ...(ship ? [{ id: "ship" as What, label: "Take it off the list" }] : []),
-    ...(ship && cargo ? [{ id: "all" as What, label: "It was destroyed" }] : []),
+    ...(bags.length ? [{ id: "bags" as What, label: "Some bags" }] : []),
+    ...(ship ? [{ id: "ship" as What, label: "Off list" }] : []),
+    ...(ship && cargo ? [{ id: "all" as What, label: "Destroyed" }] : []),
   ]);
   let picked = $state<What | null>(null);
   const what = $derived(WHATS.some((w) => w.id === picked) ? picked! : (WHATS[0]?.id ?? "bags"));
@@ -45,7 +45,8 @@
   // that's in it (decision NNN.1). One you no longer have is gone in every tool, so what became of
   // what's aboard is asked.
   const mine = $derived(!!ship && !ship.whose);
-  const also = $derived(alsoSaid(ship?.also));
+  /** The Ledger has every ship, so it goes without saying. */
+  const also = $derived(alsoSaid(ship?.also && { ...ship.also, tools: ship.also.tools.filter((t) => t !== "cargo") }));
   const asks = $derived(mine || !!also);
   let kept = $state("yes");
   const still = $derived(what === "ship" && asks && kept === "yes");
@@ -125,7 +126,7 @@
       {/if}
     </span>
   {:else if what === "ship" && asks}
-    <div class="set-field gone">Do you still have it?{also ? ` ${also}` : ""}<Seg options={[{ id: "yes", label: "Yes, take it off Quarry" }, { id: "no", label: "No, it's gone" }]} bind:value={kept} label="Do you still have it?" /></div>
+    <div class="set-field gone">Do you still have it?{also ? ` ${also}` : ""}<Seg options={[{ id: "yes", label: "Yes" }, { id: "no", label: "No, it's gone" }]} bind:value={kept} label="Do you still have it?" /></div>
   {/if}
   {#if what === "ship" && full && !still}
     <label class="set-field">
@@ -160,6 +161,13 @@
   .gone {
     justify-items: start;
     align-items: flex-start;
+  }
+  /* The narrowest phones: the choices' words, not the room around them. */
+  @media (max-width: 350px) {
+    .gone :global(.set-seg button) {
+      padding-inline: 5px;
+      font-size: 0.76rem;
+    }
   }
   .picks {
     display: flex;

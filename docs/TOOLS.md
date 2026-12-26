@@ -61,7 +61,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
-- **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
+- **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), or it's a ship of the player's own, the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
 - **`gone` takes everything inside with it**, so ask what became of what's aboard first, whichever tool put it there: `lines` for material, `things` for the rest.
 - **A thing you own joins your tool when the player says so** (or by using it, as a mining session does), not because it exists.
 
@@ -85,6 +85,8 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
 - **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
 - **`yours.called(name)`** is a name no other ship has, for one your tool adds.
+- **It stays yours** (NNN.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
+- **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (NNN.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
 
 ## What happened: records and events
@@ -121,7 +123,7 @@ class Refinery(Tool):
 ```
 
 - **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
-- **`seen`, `session_started`, `session_ended`, `totals`** are there when it needs them.
+- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.
 - **What's written as the game goes on,** many times a second, uses `write(watching=True)` and tries again later.

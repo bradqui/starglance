@@ -41,7 +41,7 @@
   </div>
 {/each}
 {#if said}
-  <div class="set-alert ask" role="status" transition:fold>
+  <div class="set-alert ask done" role="status" transition:fold>
     <p>{said.text}</p>
     <span class="acts">
       {#if said.undo !== null}<button type="button" class="set-btn small" disabled={busy} onclick={() => tell({ action: "undo", rev: said!.undo })}>Undo</button>{/if}
@@ -56,6 +56,12 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 14px;
+  }
+  .done {
+    color: var(--text-2);
+    background: var(--panel);
+    border-color: var(--line);
+    border-left: 3px solid var(--good);
   }
   p {
     margin: 0;
