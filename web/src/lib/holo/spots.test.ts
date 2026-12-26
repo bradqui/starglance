@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, faceOn, portPaths, shortWay } from "./spots";
+import { closeUp, faceOn, placeKey, portPaths, refits, shortWay, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -46,5 +46,37 @@ describe("turning to a mount", () => {
     expect(shortWay(0.1, 2 * Math.PI - 0.1)).toBeCloseTo(-0.1);
     expect(shortWay(7, 0.5)).toBeCloseTo(0.5 + 2 * Math.PI);
     expect(shortWay(1, 1)).toBeCloseTo(1);
+  });
+});
+
+describe("other parts on the ship", () => {
+  const port = (cls: string, x: number, o: Partial<StockPort> = {}): StockPort => ({ cls, offset: { position: [x, 0, 0], rotation: [0, 0, 0, 1] }, known: true, inHull: false, hidden: false, ...o });
+  const part = (spot: string, cls: string, kind = "WeaponGun", alone = true): WornPart => ({ spot, cls, name: cls, kind, alone });
+  const stock = new Map([
+    ["wing", port("test_gimbal", 4, { inHull: true })],
+    ["wing/gun", port("test_gun", 0.2)],
+    ["nose", port("test_gun", 0)],
+    ["rack", port("test_rack", 1)],
+    ["rack/a", port("test_missile", 0.1)],
+    ["rack/b", port("test_missile", -0.1)],
+  ]);
+  const said = (worn: WornPart[], learned = new Map()) => refits(stock, worn, learned).map((r) => [r.spot, r.on, r.offset.position[0], r.drawn]);
+  it("go where the ship's own were, and only what differs", () => {
+    expect(said([part("nose", "test_cannon"), part("wing/gun", "TEST_Gun")])).toEqual([["nose", null, 0, true]]);
+    expect(said([part("nose", "")])).toEqual([["nose", null, 0, false]]);
+    expect(said([part("nowhere", "test_cannon"), part("cooler", "test_cooler", "Cooler")])).toEqual([]);
+  });
+  it("take what was on them along, and have the one on them where the last had it", () => {
+    // (A gimbal in the hull is there already.)
+    expect(said([part("wing/gun", "test_gun"), part("wing", "test_mount", "Turret")])).toEqual([
+      ["wing", null, 4, false],
+      ["wing/gun", "wing", 0.2, true],
+    ]);
+  });
+  it("have several where another ship showed them, and else not at all", () => {
+    const worn = [part("rack", "test_rack_2", "MissileLauncher"), part("rack/a", "test_missile", "Missile", false), part("rack/b", "", "Missile", false)];
+    expect(said(worn)).toEqual([["rack", null, 1, true], ["rack/a", "rack", 0, false], ["rack/b", "rack", 0, false]]);
+    const learned = new Map([[placeKey("TEST_Rack_2", "A"), { position: [0.5, 0, 0], rotation: [0, 0, 0, 1] }]]);
+    expect(said(worn, learned)[1]).toEqual(["rack/a", "rack", 0.5, true]);
   });
 });

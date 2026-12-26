@@ -1,0 +1,196 @@
+"""Loadouts as Spacedock keeps them (decision 383.2), and what its page shows of a ship with one on
+it. Every ship, part, mount and price is made up (``test_loadout.py``)."""
+
+from types import SimpleNamespace
+
+import pytest
+from starglance.mounts import Mounts
+from starglance.publiclists import PublicLists
+from starglance.spacedock import Dock
+from starglance.toolkit import Ask
+from starglance.toolstore import ToolStore
+from starglance_shared.prices import Catalog, Price, Thing
+
+from .test_finder import NOW
+from .test_loadout import FACTS, STOCK
+from .test_shipfacts import owned
+from .test_tools import keeper
+
+SHOP = {"id": 1, "shop": "Test Bench", "place": "Lorville", "shown": "Lorville"}
+SHOP |= {"system": "Stanton", "planet": "Hurston", "moon": ""}
+
+
+class Bay:
+    """Spacedock as its page uses it."""
+
+    def __init__(self) -> None:
+        self.tools, _, _ = keeper(ToolStore(None))
+        self.tools.know(FACTS)
+        self.lists = PublicLists(clock=lambda: NOW)
+        mounts = Mounts()
+        mounts.ships = {"KITE": STOCK}
+        self.lists.mounts = mounts
+        self.lists.fit(FACTS)
+        self.dock = self.tools.tool("spacedock")
+
+    def do(self, action: str, **body) -> dict:
+        ask = Ask({"action": action, **body}, SimpleNamespace(lists=self.lists))
+        return getattr(self.dock, f"do_{action}")(ask)
+
+    def fit(self, at: str | list[str], part: str, **more) -> dict:
+        places = [at] if isinstance(at, str) else at
+        return self.do("fit", **{"cls": "KITE", "at": places, "part": part, **more})
+
+    def all(self) -> list[dict]:
+        return self.dock.state()["loadouts"]
+
+    def shown(self, lid: str = "") -> dict:
+        return Dock(self.lists).ship("KITE", self.dock.parts(lid)[1] if lid else None)
+
+
+@pytest.fixture
+def bay() -> Bay:
+    return Bay()
+
+
+def test_the_first_change_to_a_ship_starts_a_loadout(bay):
+    out = bay.fit(["left/gun", "right/gun"], "gun_b")
+    assert out["said"] == "Loadout 1: 2 × Gun B fitted."
+    (one,) = bay.all()
+    assert (one["id"], one["name"], one["model"]) == (out["loadout"], "Loadout 1", "Test Kite")
+    assert (one["ship"], one["fitted"], one["changes"]) == (None, False, 2), "planned"
+    out = bay.fit("spare", "shield_b", id=one["id"])
+    assert out["loadout"] == one["id"] and bay.all()[0]["changes"] == 3
+    bay.do("undo", rev=out["undo"])
+    assert bay.all()[0]["changes"] == 2
+
+
+def test_undo_takes_back_the_loadout_it_started(bay):
+    out = bay.fit("left/gun", "gun_b")
+    bay.do("undo", rev=out["undo"])
+    assert bay.all() == []
+
+
+def test_what_came_off_is_said(bay):
+    assert bay.fit("rack", "dual")["said"].endswith("4 parts came off with what was there.")
+    assert bay.fit("left", "gimbal_s2")["said"].endswith("Gun came off with what was there.")
+    assert bay.fit("right/gun", "")["said"] == "Loadout 3: taken out."
+
+
+def test_only_some_of_those_alike_have_it_already(bay):
+    lid = bay.fit("left/gun", "gun_b")["loadout"]
+    assert "fitted" in bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)["said"]
+    with pytest.raises(ValueError, match="all of them"):
+        bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)
+
+
+def test_copies_names_and_deleting(bay):
+    first = bay.fit("left/gun", "gun_b")["loadout"]
+    second = bay.do("new", **{"from": first})["loadout"]
+    assert [r["name"] for r in bay.all()] == ["Loadout 1", "Loadout 2"]
+    assert bay.dock.parts(second) == bay.dock.parts(first)
+    bay.fit("left/gun", "gun", id=second)
+    assert bay.dock.parts(first)[1] == {"left/gun": "gun_b"}, "each is its own"
+    with pytest.raises(ValueError, match="another loadout"):
+        bay.do("rename", id=second, name="loadout 1")
+    bay.do("rename", id=second, name="  Bounty   hunting ")
+    out = bay.do("delete", id=second)
+    assert out["loadout"] is None and len(bay.all()) == 1
+    bay.do("undo", rev=out["undo"])
+    assert [r["name"] for r in bay.all()] == ["Loadout 1", "Bounty hunting"]
+    assert bay.do("new", cls="KITE")["said"] == "Started Loadout 2."
+
+
+def test_which_one_is_fitted_is_the_players_to_say(bay):
+    ship = owned(bay.tools, "Test Kite")
+    other = owned(bay.tools, "Test Kite")
+    a = bay.fit("left/gun", "gun_b")["loadout"]
+    b = bay.do("new", cls="KITE", ship=ship)["loadout"]
+    with pytest.raises(ValueError, match="Which of your ships"):
+        bay.do("fitted", id=a)
+    out = bay.do("fitted", id=a, ship=ship)
+    assert out["said"] == "Loadout 1 is on Test Kite now."
+    assert [(r["fitted"], r["ship"]) for r in bay.all()] == [(True, ship), (False, ship)]
+    bay.do("fitted", id=b, ship=ship)
+    assert [r["fitted"] for r in bay.all()] == [False, True], "one at a time"
+    with pytest.raises(ValueError, match="another ship's"):
+        bay.do("fitted", id=a, ship=other)
+    with pytest.raises(ValueError, match="already"):
+        bay.do("fitted", id=b, ship=ship)
+    out = bay.do("fitted", cls="KITE", ship=ship)
+    assert out["said"] == "What it comes with is on Test Kite now."
+    assert not any(r["fitted"] for r in bay.all())
+    bay.do("undo", rev=out["undo"])
+    assert [r["fitted"] for r in bay.all()] == [False, True]
+
+
+def test_a_loadout_stays_when_its_ship_goes(bay):
+    """Sold, or added by mistake and taken back: what you worked out for it is for the model."""
+    ship = bay.tools.tool("cargo").do_own(Ask({"action": "own", "ships": ["KITE"]}))
+    lid = bay.do("new", cls="KITE", ship=ship["thing"])["loadout"]
+    bay.do("fitted", id=lid, ship=ship["thing"])
+    bay.tools.tool("cargo").do_undo(Ask({"action": "undo", "rev": ship["undo"]}))
+    assert [(r["ship"], r["fitted"]) for r in bay.all()] == [(None, False)]
+
+
+@pytest.mark.parametrize(
+    ("body", "why"),
+    [
+        ({"at": []}, "Where"),
+        ({"at": ["left/gun"], "cls": "NOPE"}, "game files"),
+        ({"at": ["left/gun"], "part": "shield"}, "doesn't go"),
+        ({"at": ["left/gun"], "ship": "x"}, "isn't a ship of yours"),
+        ({"at": ["left/gun"], "id": "x"}, "isn't there"),
+        ({"at": ["drive"], "part": ""}, "part of the ship"),
+    ],
+)
+def test_what_cant_be_done_changes_nothing(bay, body, why):
+    with pytest.raises(ValueError, match=why):
+        bay.do("fit", **{"cls": "KITE", "part": "gun_b", **body})
+    assert bay.all() == []
+
+
+def test_a_loadout_needs_the_ships_mounts(bay):
+    bay.lists.mounts.ships.clear()
+    with pytest.raises(ValueError, match="mounts first"):
+        bay.fit("left/gun", "gun_b")
+
+
+# ---------------------------------------------------------------- what the page shows
+
+
+def test_a_ship_is_shown_with_a_loadout_on_it(bay):
+    lid = bay.fit("left/gun", "gun_b")["loadout"]
+    stock, ship = bay.shown(), bay.shown(lid)
+    assert stock["mounts"][0]["n"] == 2 and not any(m["changed"] for m in stock["mounts"])
+    left, right = ship["mounts"][:2]
+    assert (left["n"], left["on"][0]["has"]["name"], left["on"][0]["changed"]) == (1, "Gun B", True)
+    assert not left["changed"] and not right["on"][0]["changed"], "only the gun is another"
+    assert ship["stock"] == stock["totals"] and ship["totals"]["WeaponGun.dps"] == 250
+    lid = bay.fit("left", "gimbal_s2")["loadout"]
+    left = bay.shown(lid)["mounts"][0]
+    assert (left["changed"], left["on"][0]["changed"]) == (True, False), "it comes empty"
+
+
+def test_what_fits_says_whats_in_and_what_it_comes_with(bay):
+    lid = bay.fit("left/gun", "gun_b")["loadout"]
+    dock = Dock(bay.lists)
+    marks = lambda at, **kw: {  # noqa: E731
+        p["name"]: (p["now"], p["stock"])
+        for p in dock.fits("KITE", at, parts=bay.dock.parts(lid)[1], **kw)["parts"]
+        if p["now"] or p["stock"]
+    }
+    assert marks("0.0") == {"Gun B": (True, False), "Gun": (False, True)}
+    assert marks("1.0") == {"Gun": (True, True)}
+    lid = bay.fit("left", "gimbal_s2")["loadout"]
+    assert marks("0") == {"Small": (True, False), "Gimbal": (False, True)}
+    assert marks("0.0") == {}, "empty, and not what the ship's own gimbal had"
+
+
+def test_what_it_costs(bay):
+    assert bay.shown()["cost"] is None, "no price lists"
+    price = lambda n, p: Thing(n, n, "Guns", "Guns", offers=[Price(1, p, 1, "buy", "test")])  # noqa: E731
+    bay.lists.catalog = Catalog([SHOP], [price("Gun B", 900)])
+    lid = bay.fit(["left/gun", "right/gun"], "gun_b")["loadout"]
+    bay.fit("spare", "shield_b", id=lid)
+    assert bay.shown(lid)["cost"] == {"parts": 3, "low": 1800, "unsold": 1}

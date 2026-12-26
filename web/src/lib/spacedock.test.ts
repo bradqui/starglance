@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { figures, findMount, howMany, mountGroups, mountName, placesOf, sidesOf, sortParts, sortsFor, whereOf, type DockMount, type FitPart } from "./spacedock";
+import { costSaid, figures, findMount, howMany, loadoutsOf, mountGroups, mountName, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, type Loadout, wornOf, type DockMount, type FitPart } from "./spacedock";
 
-const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], on: [], ...o });
-const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, stock: false, listed: false, sold: null, ...o });
+const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, on: [], ...o });
+const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, listed: false, sold: null, ...o });
 const sold = (price: number, ring: number) => ({ near: { price, ring } as never, low: price, shops: 1, ways: ["buy" as const] });
 
 describe("a ship's mounts", () => {
@@ -63,5 +63,51 @@ describe("where mounts are on the 3D ship", () => {
 expect([left.map((m) => m.at), right.map((m) => m.at)], "4 has no place, so it's last").toEqual([["0", "2", "4"], ["1", "3", "5"]]);
     const none = sidesOf(all, {});
     expect(none.left.length + none.right.length, "before the ship is here, all are somewhere").toBe(6);
+  });
+});
+
+describe("loadouts", () => {
+  const load = (id: string, cls: string, ship: string | null): Loadout => ({ id, cls, model: `Test ${cls}`, ship, name: id, fitted: false, changes: 1 });
+  const all = [load("a", "Kite", "k1"), load("b", "Kite", null), load("c", "Barge", null), load("d", "Kite", "k2"), load("e", "Barge", null)];
+  it("are a ship's own and its model's, and the models you don't have are planned", () => {
+    expect([loadoutsOf(all, "Kite", "k1"), loadoutsOf(all, "Kite", ""), loadoutsOf(all, "Heron", "")].map((x) => x.map((l) => l.id).join(""))).toEqual(["ab", "abd", ""]);
+    expect(planned(all, [{ cls: "Kite" } as never])).toEqual([{ cls: "Barge", name: "Test Barge" }]);
+  });
+  it("keep a place open though its row parts or joins", () => {
+    const mounts = [mount("0", "Turret", { spots: ["left"], on: [mount("0.0", "WeaponGun", { spots: ["left/gun"] })] }), mount("1", "Turret", { spots: ["right"], on: [mount("1.0", "WeaponGun", { spots: ["right/gun"] })] })];
+    expect([rowOf(mounts, "right/gun"), rowOf(mounts, "left"), rowOf(mounts, "gone")]).toEqual(["1.0", "0", ""]);
+  });
+  it("say what's on the 3D ship that it doesn't come with, and every place on that", () => {
+    const has = (cls: string) => ({ id: cls, cls, name: cls.toUpperCase(), size: 3, stats: null });
+    const mounts = [
+      mount("0", "Turret", { spots: ["l", "r"], n: 2, on: [mount("0.0", "WeaponGun", { spots: ["l/gun"], has: has("a"), changed: true }), mount("0.1", "WeaponGun", { spots: ["r/gun"], has: has("b") })] }),
+      mount("1", "MissileLauncher", { spots: ["rack"], has: has("rack2"), changed: true, on: [mount("1.0", "Missile", { n: 2, spots: ["rack/1", "rack/2"] })] }),
+    ];
+    expect(wornOf(mounts)).toEqual([
+      { spot: "l/gun", cls: "a", name: "A", kind: "WeaponGun", alone: true },
+      { spot: "rack", cls: "rack2", name: "RACK2", kind: "MissileLauncher", alone: false },
+      { spot: "rack/1", cls: "", name: "", kind: "Missile", alone: false },
+      { spot: "rack/2", cls: "", name: "", kind: "Missile", alone: false },
+    ]);
+  });
+  it("say which of several alike is which", () => {
+    expect(sidesSaid(["hardpoint_left_wing/gun", "hardpoint_right_wing/gun"])).toEqual(["Left", "Right"]);
+    expect(sidesSaid(["rack/missile_01", "rack/missile_02"])).toEqual(["1", "2"]);
+    expect(sidesSaid(["left_a", "left_b"]), "both on one side").toEqual(["1", "2"]);
+  });
+  it("are added up beside the ship as it comes", () => {
+    const rows = totalRows({ "WeaponGun.dps": 1250, power: 12, "QuantumDrive.speed": 161e6 }, { "WeaponGun.dps": 1000, power: 10, "QuantumDrive.speed": 161e6, missiles: 4 });
+    expect(rows.map((r) => [r.key, r.value, r.diff, r.beside])).toEqual([
+      ["WeaponGun.dps", "1,250", "+250", 1],
+      ["missiles", "0", "−4", -1],
+      ["power", "12", "+2", -1],
+      ["QuantumDrive.speed", "161 Mm/s", "", 0],
+    ]);
+  });
+  it("say what they take", () => {
+    const said = (parts: number, low: number, unsold: number) => costSaid({ parts, low, unsold }, String);
+    expect([costSaid(null, String), said(0, 0, 0)]).toEqual(["", ""]);
+    expect(said(3, 1800, 1)).toBe("3 parts it doesn't come with: 1800 aUEC at the least, and 1 sold in no shop UEX knows");
+    expect(said(1, 0, 1)).toBe("1 part it doesn't come with, sold in no shop UEX knows");
   });
 });

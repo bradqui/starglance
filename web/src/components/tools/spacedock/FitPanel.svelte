@@ -5,7 +5,8 @@
   import { age, finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
-  import { dockFits, figures, findMount, howMany, mountName, sortParts, sortsFor, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { changeDock, dock } from "../../../lib/spacedock.svelte";
+  import { dockFits, figures, findMount, howMany, mountName, sidesSaid, sortParts, sortsFor, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool } from "../../../lib/tools.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
@@ -15,6 +16,10 @@
   let {
     ship,
     at,
+    loadout,
+    mine,
+    fitting,
+    rev,
     part = $bindable(),
     now,
     where,
@@ -22,8 +27,21 @@
     back,
     adds,
     onmount,
+    onfit,
     onclose,
-  }: { ship: DockShip; at: string; part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
+  }: {
+    ship: DockShip;
+    at: string;
+    /** The loadout on show, "" for the ship as it comes, and which ship of yours it's on. */
+    loadout: string;
+    mine: string;
+    /** Parts can be changed from here. */
+    fitting: boolean;
+    /** Another with every change to what's on show. */
+    rev: string;
+    /** A part went in: into which loadout, and one of its places, to keep open. */
+    onfit: (loadout: string, spot: string) => void;
+    part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
 
   let fits = $state.raw<Fitting | null>(null);
   let failed = $state("");
@@ -34,10 +52,11 @@
   $effect(() => {
     void spot;
     void fetched;
-    const to = at;
+    void rev;
+    const [to, on] = [at, loadout];
     const stop = new AbortController();
     untrack(() => fits?.at !== to && (fits = null)); // watched, its own answer would ask again
-    dockFits(cls, to, stop.signal).then(
+    dockFits(cls, to, on, stop.signal).then(
       (f) => ((fits = f), (failed = "")),
       (e: Error) => e.name !== "AbortError" && (failed = e.message),
     );
@@ -49,6 +68,25 @@
   const n = $derived(found ? howMany(found) : 1);
   /** The mounts it's on and those on it, to go to from here: the ship's other boxes aren't shown. */
   const near = $derived(found ? [...found.around.map((m) => ({ m, said: "It's on" })), ...found.mount.on.map((m) => ({ m, said: "On it" }))].filter((x) => !x.m.fixed) : []);
+
+  // Several alike are changed together, or only the ones picked.
+  const spots = $derived(found?.mount.spots ?? []);
+  const said = $derived(sidesSaid(spots));
+  const them = $derived(spots.join());
+  let without = $state<string[]>([]);
+  $effect(() => {
+    void them;
+    without = [];
+  });
+  const chosen = $derived(spots.filter((s) => !without.includes(s)));
+  const can = $derived(fitting && !found?.mount.fixed && spots.length > 0);
+  async function fit(to: string) {
+    const [first] = chosen;
+    const made = await changeDock({ action: "fit", at: chosen, part: to, ...(loadout ? { id: loadout } : { cls, ...(mine ? { ship: mine } : {}) }) });
+    if (made) onfit(made, first);
+  }
+  const each = $derived(chosen.length > 1 ? ` ${chosen.length}` : "");
+
   const all = $derived(fits?.parts ?? []);
   const sorts = $derived(sortsFor(all));
   let by = $state("");
@@ -86,15 +124,29 @@
   });
 </script>
 
+{#snippet fitButton(p: FitPart, big: boolean)}
+  {#if can}<button type="button" class="set-btn" class:small={!big} class:primary={big} disabled={dock.busy || !chosen.length || (p.now && chosen.length === spots.length)} aria-label="Fit {p.name}" onclick={() => fit(p.cls)}>{p.now && chosen.length === spots.length ? "Fitted" : `Fit${each}`}</button>{/if}
+{/snippet}
+
+{#snippet which()}
+  {#if can && spots.length > 1}
+    <div class="which" role="group" aria-label="Which of them">
+      <span class="label">Change</span>
+      {#each spots as s, i (s)}<button type="button" class="set-btn small" class:on={!without.includes(s)} aria-pressed={!without.includes(s)} onclick={() => (without = without.includes(s) ? without.filter((x) => x !== s) : [...without, s])}>{said[i]}</button>{/each}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet row(p: FitPart)}
+  <div class="withadd" class:nofit={!can}>
   <button type="button" class="item" data-part={p.id} onclick={() => (part = p.id)}>
     <span class="what">
       <span class="name">{p.name}</span>
-      <span class="sub">{[`S${p.size}`, p.stock ? "Comes with it" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[`S${p.size}`, p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
       <span class="figs">
-        {#each figures(p, p.stock ? null : own) as f (f.key)}
+        {#each figures(p, p.now ? null : own) as f (f.key)}
           <span class="fig" class:good={f.beside > 0} class:bad={f.beside < 0}
-            ><span class="label">{f.label}</span> <span class="num">{f.value}</span>{#if f.beside}<span aria-label={f.beside > 0 ? "better than what it comes with" : "worse than what it comes with"} role="img">{f.beside > 0 ? "▲" : "▼"}</span>{/if}</span
+            ><span class="label">{f.label}</span> <span class="num">{f.value}</span>{#if f.beside}<span aria-label={f.beside > 0 ? "better than what's on it" : "worse than what's on it"} role="img">{f.beside > 0 ? "▲" : "▼"}</span>{/if}</span
           >
         {/each}
       </span>
@@ -107,13 +159,18 @@
       </span>
     {:else if p.sold?.ways.includes("craft")}<span class="chip waychip craft">Craft</span>{/if}
   </button>
+  {@render fitButton(p, false)}
+  </div>
 {/snippet}
 
 {#if open?.listed}
-  {#if adds}<div class="top"><AddingTo /></div>{/if}
+  <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}</div>
+  {@render which()}
   <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (part = "")} />
 {:else if open}
   <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
+  <div class="top acts">{@render fitButton(open, true)}</div>
+  {@render which()}
   <p class="sub">{found ? mountName(found.mount) : ""}</p>
   <h2 class="display">{open.name}</h2>
   <ItemText name={open.name} id={open.id} />
@@ -124,7 +181,8 @@
   {#if found}
     <p class="sub">{ship.name}</p>
     <h2 class="display">{n > 1 ? `${n} × ` : ""}{mountName(found.mount)}</h2>
-    <p class="sub now">{own ? `Comes with ${own.name || "a part your game files don't name"}` : found.mount.unknown ? "Something your game files don't name is there" : "Comes empty"}</p>
+    <p class="sub now">{own ? `${ship.whole && loadout ? "On it now:" : "Comes with"} ${own.name || "a part your game files don't name"}` : found.mount.unknown ? "Something your game files don't name is there" : loadout ? "Nothing on it" : "Comes empty"}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>Take{each} out</button>{/if}</p>
+    {@render which()}
   {/if}
   {#if near.length}
     <div class="near">
@@ -174,6 +232,22 @@
   .now {
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
+  }
+  .acts,
+  .which {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .which {
+    margin-bottom: 10px;
+  }
+  .out {
+    margin-left: 10px;
+  }
+  .nofit {
+    grid-template-columns: minmax(0, 1fr);
   }
   .near {
     display: flex;

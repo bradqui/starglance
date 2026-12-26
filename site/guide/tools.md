@@ -126,7 +126,23 @@ Spacedock shows any ship the way it comes, and what else goes on it.
 - **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
 - **Guns, racks and the rest** need **Get ships' mounts**, the same switch as in the Market. Without it, you see what's inside the ship: shields, coolers, power plants, and quantum and jump drives.
 
-Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Spacedock shows ships as they come, not what you've fitted yourself. Liveries aren't in it yet.
+### Loadouts
+
+A loadout is a ship with the parts you'd put in it. You can make as many as you like, for ships you have and for ones you're planning.
+
+- **Fit a part** from the list on a mount. The first one starts a loadout. What the ship comes with is always there to go back to. If a mount has several of the same, pick which ones to change.
+- **When you change a mount,** what's on it stays if it fits the new one. The rest comes off, and Spacedock tells you. A gimbal or rack you add is empty, as in the game.
+- **The totals** show what it all comes to, and how that compares with the ship as it comes. **Damage a second** leaves out guns whose rate of fire isn't clear from your game files. Below them is how many parts the ship doesn't come with, and what those cost at the least.
+- **Copy**, **Rename** and **Delete** are beside the loadout's name. **Undo** takes back your last change.
+- **This is on it now** says which loadout your ship has. The game doesn't tell Starglance, so you do.
+- **Planned** lists ships you've made a loadout for and don't have yet.
+- **On a phone or tablet** with **Full control**, you can change loadouts too. Without it, you can look at them.
+
+You need **Get ships' mounts** for loadouts.
+
+**The 3D ship** shows the guns, racks and pods you fit. FleetYards.net doesn't have a model of every part, so now and then one is missing. Missiles on a rack you add may be missing too, since nobody lists where they go.
+
+Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Liveries aren't in it yet.
 
 ## Ledger
 
@@ -151,7 +167,7 @@ Starglance only knows what your tools know. The game doesn't tell it what's in y
 
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them, your rates, your refinery jobs, your shopping lists and what you enter in the Ledger are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates), Refinery, your shopping lists and the Ledger, as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them, your rates, your refinery jobs, your shopping lists, your loadouts and what you enter in the Ledger are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates), Refinery, your shopping lists, your loadouts and the Ledger, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 

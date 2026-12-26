@@ -21,8 +21,8 @@ import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
-import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
-import { closeUp, faceOn, portPaths, shortWay } from "./spots";
+import { FY, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
+import { OUTSIDE, closeUp, faceOn, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -98,6 +98,10 @@ export interface HoloOptions {
 
 // ---------------------------------------------------------------- loading files
 
+/** Where parts have their own places, learned from every ship shown that comes with them. */
+const learned = new Map<string, Offset>();
+/** What's drawn as the hull is and not over it: the guns are what to see, and pods are big. */
+const FAINT = /^(Missile|Bomb|Container)/;
 const WEAPON_TYPES = ["WeaponGun", "Turret", "MissileLauncher", "Missile", "TractorBeam", "WeaponMining", "UtilityTurret"];
 // The decoder works in threads of its own, which keep what they grew to (some 150 MB after
 // one small ship, 1.3 GB after four big ones): once nothing has been loading for a moment
@@ -683,7 +687,7 @@ type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boole
  * point it looks at. */
 type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; x: number; y: number; z: number };
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
-type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[] };
+type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[]; /** Of the parts put on it since. */ worn?: Bag };
 /** One shield face's piece of the ring: its faint track (full strength), its bar and the
  * bar's halo. */
 type Arc = {
@@ -808,6 +812,10 @@ export class HoloView {
   /** What's asked about, by its id: for each of its places, the paths to look for in turn. */
   private marks: Record<string, string[][]> = {};
   private lit: string[] = [];
+  private worn: WornPart[] = [];
+  /** The parts on the ship now that it doesn't come with, and what they took the place of. */
+  private dressed: { key: string; hidden: THREE.Object3D[]; tops: THREE.Object3D[]; spots: Map<string, THREE.Object3D> } | null = null;
+  private dressing = 0;
   /** How much of each side is covered, in the page's pixels: the ship keeps to the rest. */
   private room = { left: 0, right: 0 };
   private close = 1;
@@ -961,6 +969,8 @@ export class HoloView {
   /** A ship's materials and its hold on the models, given back. */
   private discard(bag: Bag | undefined) {
     if (!bag) return;
+    this.discard(bag.worn);
+    bag.worn = undefined;
     bag.lease.release();
     for (const m of bag.mats) {
       m.dispose();
@@ -1184,6 +1194,10 @@ export class HoloView {
       const mounts: { node: THREE.Object3D; url: Promise<string | null | undefined> | string | undefined; role: string; gun?: number; spot: string }[] = [];
       const paths = portPaths(lp.ports ?? []);
       const spots = (root.userData.spots = new Map<string, THREE.Object3D>());
+      const stock = (root.userData.stock = new Map<string, StockPort & { node: THREE.Object3D }>());
+      const outside = this.opts.dock ? OUTSIDE : WEAPON_TYPES;
+      const holds = new Map<string, string>();
+      for (const [cls, url] of items) if (url) keepHolo(cls, url);
       for (const [i, p] of (lp.ports ?? []).entries()) {
         const n = new THREE.Object3D();
         n.position.fromArray(p.position ?? [0, 0, 0]);
@@ -1192,9 +1206,14 @@ export class HoloView {
         nodes.set(p.name, n);
         const { path: spot, known } = paths[i];
         if (known && !spots.has(spot)) spots.set(spot, n);
+        const offset = { position: p.position ?? [0, 0, 0], rotation: p.rotation ?? [0, 0, 0, 1] };
+        const carrier = p.parent ? holds.get(p.parent) : undefined;
+        if (carrier && p.position) learned.set(placeKey(carrier, p.name), offset);
+        holds.set(p.name, p.defaultItem ?? "");
+        if (!stock.has(spot)) stock.set(spot, { cls: p.defaultItem ?? "", offset, known, inHull: !!p.defaultItem && !p.stripped, hidden: p.geometry === false, node: n });
         const types = (p.types ?? []).map((t) => t.type);
-        if (!p.defaultItem || !p.stripped || p.inParentHolo || p.geometry === false || !types.some((t) => WEAPON_TYPES.includes(t))) continue;
-        const missile = types.includes("Missile") || types.includes("MissileLauncher");
+        if (!p.defaultItem || !p.stripped || p.inParentHolo || p.geometry === false || !types.some((t) => outside.includes(t))) continue;
+        const missile = types.some((t) => FAINT.test(t));
         const gunSlot = !missile && types.includes("WeaponGun") && !/^mount_/.test(p.defaultItem);
         let url: Promise<string | null> | string | undefined = items.get(p.defaultItem);
         let state: GunState = "ready";
@@ -1305,6 +1324,7 @@ export class HoloView {
     this.settle();
     if (this.opts.dock) {
       this.light(this.lit);
+      void this.dress();
       this.going = null;
       this.close = 1;
       this.eye = { x: 0, y: 0, z: 0 };
@@ -1339,6 +1359,7 @@ export class HoloView {
   private dropRoots() {
     for (const r of Object.values(this.roots)) if (r && r.parent !== this.world) this.discard(r.userData.bag as Bag);
     this.roots = {};
+    this.dressed = null;
   }
   /** Off the stage; and let go, unless it's kept for a change of pose. */
   private unshow(obj: Root) {
@@ -1424,6 +1445,73 @@ export class HoloView {
     this.stale = true;
   }
 
+  /** What's on the ship that it doesn't come with (decision 385.1). */
+  setParts(worn: WornPart[]) {
+    this.worn = worn;
+    void this.dress();
+  }
+
+  /** The parts that are wanted onto the ship that's here. What's there stays until all of them
+   * are ready, so nothing blinks out; a change that comes meanwhile goes instead. */
+  private async dress() {
+    const ship = this.active;
+    const root = ship?.children[0];
+    const stock = root?.userData.stock as Map<string, StockPort & { node: THREE.Object3D }> | undefined;
+    // (One that's fading out keeps what it had: the next one is on its way.)
+    if (!ship || !stock || !Object.values(this.roots).includes(ship)) return;
+    const want = refits(stock, this.worn, learned);
+    const key = want.map((w) => `${w.spot}=${w.part.cls}`).join("|");
+    const turn = ++this.dressing;
+    if (key === (this.dressed?.key ?? "")) return;
+    const bag: Bag = { lease: new Lease(), mats: [] };
+    const made = new Map<string, THREE.Object3D>();
+    await Promise.all(
+      want.map(async (w) => {
+        const n = new THREE.Object3D();
+        n.position.fromArray(w.offset.position);
+        n.quaternion.fromArray(w.offset.rotation);
+        made.set(w.spot, n);
+        if (!w.drawn) return;
+        try {
+          const url = await partHolo(w.part.cls, w.part.name);
+          if (!url || turn !== this.dressing) return;
+          const model = await bag.lease.take(glb(url, BUDGET.part));
+          if (turn === this.dressing) n.add(this.holo(model, FAINT.test(w.part.kind) ? "missile" : "weapon", bag, undefined, w.spot));
+        } catch {
+          /* a part we can't find just isn't drawn */
+        }
+      }),
+    );
+    if (turn !== this.dressing || this.active !== ship) return this.discard(bag);
+    this.undress();
+    (ship.userData.bag as Bag).worn = bag; // let go with the ship
+    const hidden: THREE.Object3D[] = [];
+    for (const w of want) {
+      const n = made.get(w.spot)!;
+      if (w.on !== null) made.get(w.on)!.add(n);
+      else {
+        const { node } = stock.get(w.spot)!;
+        node.visible = false;
+        hidden.push(node);
+        node.parent!.add(n);
+      }
+    }
+    this.dressed = { key, hidden, spots: new Map(want.filter((w) => w.known).map((w) => [w.spot, made.get(w.spot)!])), tops: want.filter((w) => w.on === null).map((w) => made.get(w.spot)!) };
+    this.light(this.lit);
+    if (this.mount) this.turnTo(this.mount);
+  }
+  /** As it comes again. */
+  private undress() {
+    const was = this.dressed;
+    this.dressed = null;
+    if (!was) return;
+    for (const n of was.tops) n.removeFromParent();
+    for (const n of was.hidden) n.visible = true;
+    const own = this.active?.userData.bag as Bag | undefined;
+    this.discard(own?.worn);
+    if (own) own.worn = undefined;
+  }
+
   /** These places' parts, and what's on them, stand out. */
   light(spots: string[]) {
     this.lit = spots;
@@ -1431,6 +1519,8 @@ export class HoloView {
       const at = m.userData.spot;
       if (at === undefined) continue;
       m.userData.lit = spots.some((s) => at === s || at.startsWith(`${s}/`));
+      // Over the hull while it's picked: some racks are stowed in it.
+      m.depthTest = !m.userData.lit && !["weapon", "warn", "off"].includes(m.userData.role);
       this.tint(m);
     }
     this.stale = true;
@@ -1456,7 +1546,7 @@ export class HoloView {
 
   private spot(path: string): THREE.Object3D | undefined {
     // (The holder's only child is the ship.)
-    return (this.active?.children[0]?.userData.spots as Map<string, THREE.Object3D> | undefined)?.get(path);
+    return this.dressed?.spots.get(path) ?? (this.active?.children[0]?.userData.spots as Map<string, THREE.Object3D> | undefined)?.get(path);
   }
 
   /** Where the view is, or where it's on its way to. */
