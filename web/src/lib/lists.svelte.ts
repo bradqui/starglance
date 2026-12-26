@@ -23,6 +23,8 @@ export interface ListsState {
   };
   /** There are prices to search. */
   ready: boolean;
+  /** How many things are known to be crafted (decision 360.2). */
+  recipes: number;
   sections: ListsSection[];
   /** Days until an item's price is marked old. */
   old_days: number;
@@ -37,9 +39,12 @@ export const lists = $state<{ state: ListsState | null }>({ state: null });
 
 export async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, init);
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
-  return data as T;
+  if (!r.ok) {
+    const { error } = await r.json().catch(() => ({}));
+    throw new Error(error ?? `The agent said ${r.status}.`);
+  }
+  // Called off while the answer was still coming: that's an AbortError, not an empty answer.
+  return (await r.json()) as T;
 }
 
 /** A tool is open: the lists' state, and the PC downloads what that tool needs and is out of date. */

@@ -160,6 +160,9 @@ class PublicLists:
         self._key = key or app_key()
         self.on = False
         self.catalog: Catalog | None = None
+        self.recipes: dict[str, dict] = {}
+        """How things are crafted (recipes.py), for the catalog to know. Not a public list:
+        it's from the player's own game files."""
         self._notify = notify
         self._clock = clock
         self._lists: dict[str, list[dict]] = {}
@@ -193,9 +196,17 @@ class PublicLists:
                 return None
 
         self.catalog = await asyncio.to_thread(read)
+        if self.catalog is not None:
+            self.catalog.craft(self.recipes)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
+
+    def craft(self, recipes: dict[str, dict]) -> None:
+        self.recipes = recipes
+        if self.catalog is not None:
+            self.catalog.craft(recipes)
+            self._notify(self.state())
 
     def _ready(self) -> bool:
         return all(name in self._lists for name in uex.SHOPS)
@@ -212,6 +223,7 @@ class PublicLists:
                 "fetched": min(prices) * 1000 if c is not None and prices else None,
             },
             "ready": c is not None,
+            "recipes": len(c.recipes) if c is not None else 0,
             "sections": c.sections() if c is not None else [],
             "old_days": c.old_days.get("item", OLD_DAYS) if c is not None else OLD_DAYS,
             "patch": c.patch.version if c is not None and c.patch else None,
@@ -312,7 +324,9 @@ class PublicLists:
         finally:
             if self._task is me:
                 if self._ready():
-                    self.catalog = await asyncio.to_thread(self._join)
+                    catalog = await asyncio.to_thread(self._join)
+                    catalog.craft(self.recipes)  # here, so none that just came are missed
+                    self.catalog = catalog
                 self._task = None
                 self._notify(self.state())
 

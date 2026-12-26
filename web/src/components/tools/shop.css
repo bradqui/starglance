@@ -338,13 +338,14 @@
 }
 .shop .waychip.buy,
 .shop .waychip.rent,
+.shop .waychip.craft,
 .shop .waychip.listed {
   color: color-mix(in srgb, var(--way) 60%, var(--text));
   border-color: color-mix(in srgb, var(--way) 40%, transparent);
   background: color-mix(in srgb, var(--way) 13%, transparent);
 }
 /* Bold fills its status chips and leaves the rest gray: these are filled too. */
-[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .listed) {
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .listed) {
   background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
   color: color-mix(in srgb, var(--way) 45%, var(--text));
 }
@@ -353,6 +354,9 @@
 }
 .shop .waychip.rent {
   --way: var(--nav);
+}
+.shop .waychip.craft {
+  --way: var(--accent-2);
 }
 .shop .more {
   grid-column: 1 / -1;
