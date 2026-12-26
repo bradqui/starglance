@@ -3,7 +3,7 @@
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
 
-import type { Offer, Way } from "./finder.svelte";
+import type { Get, Offer, Way } from "./finder.svelte";
 import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
 
 /** Some of what you have: how many, where, and what you paid for each. */
@@ -83,7 +83,7 @@ export interface Line {
   met: number;
   left: number;
   /** The way picked; null: the plan picks. */
-  how: { t: Way | "craft" | "mine"; at?: number; shop?: string; place?: string } | null;
+  how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
   /** What crafting one takes, while that's its way. */
   craft?: Crafting;
   got: Held[];
@@ -228,6 +228,13 @@ export function oreComing(m: Material): number {
 }
 
 const keyOf = (unit: string, what: string) => `${unit} ${what.toLowerCase()}`;
+
+/** Lines or materials by the place picked for them, by name; those with none last. */
+export function byPicked<T extends Line>(lines: T[]): [string, T[]][] {
+  const out = new Map<string, T[]>();
+  for (const l of lines) out.set(l.how?.place ?? "", [...(out.get(l.how?.place ?? "") ?? []), l]);
+  return [...out].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+}
 
 /** What a craft still waits for: its materials the list hasn't enough of counted. */
 export function waitsFor(line: Line, materials: Material[]): string[] {
@@ -381,7 +388,7 @@ export function parseScu(s: string): number {
 }
 
 /** + Add. With no list yet, the agent makes the first one. */
-export async function addToList(what: { item: string; amount: number; way?: Way | "craft"; shop?: number }): Promise<void> {
+export async function addToList(what: { item: string; amount: number; way?: Get; shop?: number }): Promise<void> {
   const out = await changeShopping({ action: "add", list: target(shopping.part, shopping.list)?.id ?? null, ...what });
   if (out?.list) workOn(out.list);
 }
