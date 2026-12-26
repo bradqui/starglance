@@ -195,6 +195,11 @@
   flex: 1 1 180px;
   min-width: 0;
 }
+/* As wide as its words, on a row of its own where the others leave less. */
+.shop .tight .field:has(> .set-seg) {
+  flex: 1 0 auto;
+  max-width: 100%;
+}
 .shop .tight .here {
   flex: 1 1 150px;
 }

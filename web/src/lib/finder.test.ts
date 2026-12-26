@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { age, best, fitLine, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, pickable, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -17,6 +17,29 @@ const offer = (o: Partial<Offer> = {}): Offer => ({
   ...o,
 });
 const DAY = 86400000;
+
+describe("the sections to pick from", () => {
+  const cat = (name: string, n = 1) => ({ name, n });
+  const left = [
+    { name: "Armor", n: 3, categories: [cat("Arms"), cat("Helmets", 2)] },
+    { name: "Drinks", n: 1, categories: [cat("Drinks")] },
+  ];
+  it("keeps the picked one, with nothing in it", () => {
+    expect(pickable(left, "", "")).toBe(left);
+    expect(pickable(left, "Armor", "Arms")).toBe(left);
+    expect(pickable(left, "Systems", "").at(-1)).toEqual({ name: "Systems", n: 0, categories: [] });
+    expect(pickable(left, "Armor", "Legs")[0].categories.at(-1)).toEqual(cat("Legs", 0));
+    expect(pickable([], "Armor", "Legs")).toEqual([{ name: "Armor", n: 0, categories: [cat("Legs", 0)] }]);
+  });
+  it("lets it go when a filter leaves something, and nothing in it", () => {
+    expect(goOn(left, "Systems", "Coolers")).toBe("");
+    expect(goOn(left, "Armor", "Legs")).toBe("Armor");
+    expect(goOn(left, "Armor", "Arms")).toBeNull();
+    expect(goOn(left, "", "")).toBeNull();
+    expect(goOn([], "Armor", "")).toBeNull(); // nothing anywhere: where you are isn't known
+    expect(goOn(null, "Armor", "")).toBeNull(); // no filter
+  });
+});
 
 describe("the Market's words", () => {
   it("says how far to trust a price", () => {
