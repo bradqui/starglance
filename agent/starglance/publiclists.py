@@ -58,7 +58,11 @@ log = logging.getLogger(__name__)
 
 FORMAT = 1
 """The shape of the files kept: another one is fetched again, not guessed at."""
-NEEDS = {"finder": uex.SHOPS + uex.AGES, "shopping": uex.SHOPS + uex.AGES + uex.GOODS}
+NEEDS = {
+    "finder": uex.SHOPS + uex.AGES,
+    "shopping": uex.SHOPS + uex.AGES + uex.GOODS,
+    "spacedock": uex.SHOPS + uex.AGES,
+}
 """The lists each tool needs, fetched while it's open."""
 HOUR = 3600
 MAX_BYTES = 40_000_000
@@ -236,8 +240,7 @@ class PublicLists:
 
     def fit(self, ships: ShipFacts) -> None:
         self.ships = ships
-        if self.catalog is not None:
-            self._notify(self.state())
+        self._notify(self.state())  # Spacedock works without the price lists
 
     def _parts(self) -> dict[str, Part]:
         """The parts the shops sell or that are crafted, by their id in the catalog."""

@@ -198,6 +198,7 @@ SAMPLES = {
     "refinery": refinery_samples,
     "finder": finder_samples,
     "shopping": shopping_samples,
+    "spacedock": finder_samples,
     "cargo": cargo_samples,
 }
 QUIET = {
