@@ -21,6 +21,10 @@ if TYPE_CHECKING:
     from .toolstore import ToolStore
 
 
+ASKED = "asked"
+"""On a request to a tool: it only asked something, and changed nothing (``Tool.asks``)."""
+
+
 @dataclass(frozen=True)
 class Activity:
     """What a session can be of."""
@@ -91,6 +95,8 @@ class Tool:
     label: ClassVar[str]
     activity: ClassVar[Activity | None] = None
     """Its sessions, if it has any; its id is the tool's."""
+    asks: ClassVar[frozenset[str]] = frozenset()
+    """Its actions that change nothing at all: a device's isn't a change to tell the PC of."""
 
     def __init__(self, sessions: ToolSessions) -> None:
         self.sessions = sessions

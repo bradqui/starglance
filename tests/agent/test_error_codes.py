@@ -68,6 +68,13 @@ MAKERS: dict[str, tuple[int, tuple[str, ...]]] = {
     "Refused": (1, ()),
 }
 
+SAME_NAME = {
+    ("publiclists.py", "Refused"): "its own: UEX said to wait (a 429), which is never an "
+    "answer to a page; what the page is told of it is the lists' state",
+    ("publiclists.py", "refusal"): "uex.refusal: which of UEX's own refusals a body is",
+}
+"""A name that is a maker's somewhere and means something else in one file, and why."""
+
 KEYED = {
     "CantOpen": "it says one of toolstore.WHY's sentences, by its key; each of those is "
     "made with said()",
@@ -102,6 +109,8 @@ PASSED_ON = {
     ("selfupdate.py", "self.check_error"): "an UpdateError.of() for a sentence that was "
     "set without its code (nothing in the agent does)",
     ("lanview.py", "self.error"): "Show on other devices' state, with error_code beside it",
+    ("publiclists.py", "self._error or self._unreadable()"): "the public lists' state (the "
+    "Market, decision 287.1): no code yet, it waits with Tools",
     ("lanview.py", "self.secure.error if self.secure else None"): "the secure name's "
     "state, the same way",
     ("toolsessions.py", 'told["error"]'): "a tool's part that can't be shown: from said(), "
@@ -176,10 +185,12 @@ BARE: dict[tuple[str, str], str] = {}
 page sees it. None so far."""
 
 TOOLS_WAIT: dict[str, str] = {
+    "toolcargo.py": "the Ledger (decision 356.1): no codes yet",
     "toolledger.py": "what Refinery and selling added to the ledger",
     "toolmining.py": "selling's part of Mining",
     "toolrefinery.py": "Refinery (decision 309.1): no codes yet",
     "toolsales.py": "selling (decision 327.1): no codes yet",
+    "toolshopping.py": "Requisitions (decision 290.1): no codes yet",
 }
 """Tools is still being built in other pull requests, so what a tool says that is newer
 than its codes waits, as its pages wait for their words (the language work's
@@ -189,7 +200,11 @@ shows that English. The
 errors that have codes keep them and are held like any other. A new tool's module goes here
 with what it is; all of Tools gets its codes in one pass, and this list goes with it."""
 
-NOTICES_WAIT = {"changed your refinery records"}
+NOTICES_WAIT = {
+    "changed your Refinery records",
+    "changed your shopping lists",
+    "changed your Ledger",
+}
 """The same for what the PC's notice says a device with Full control did to a tool
 (``lanview.FULL_ROUTES``): one that has no code yet goes out in English alone, which
 ``lanview`` has always allowed for."""
@@ -283,7 +298,7 @@ def scan() -> tuple[list[Site], list[str]]:
         named = constants(tree)
         for made in _calls(tree):
             maker = _name(made.func)
-            if maker not in MAKERS:
+            if maker not in MAKERS or (file, maker) in SAME_NAME:
                 continue
             at, not_values = MAKERS[maker]
             where = f"{file}:{made.lineno}"

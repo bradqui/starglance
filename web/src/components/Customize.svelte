@@ -45,6 +45,7 @@
     at = null,
     selfAlerts = true,
     layouts = true,
+    tools = true,
     editLayouts = false,
     editThemes = false,
     fleet = false,
@@ -67,6 +68,8 @@
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** The tools are here, so what they show is set here too (the cockpit, not the hub's page). */
+    tools?: boolean;
     /** The player's own layouts can be changed here (the PC, or a device with Full control). */
     editLayouts?: boolean;
     /** And their themes. */
@@ -113,6 +116,7 @@
     { id: "strip", label: "Focus strip", hint: "Adds a band at the top with the numbers that matter right now." },
     { id: "both", label: "Both", hint: "Lights up the panels that matter and adds the band of numbers." },
   ];
+  const ICON_CREDITS = "https://github.com/bradqui/starglance/blob/main/web/src/assets/sections/CREDITS.md";
   const SHIP_MODELS: { id: "real" | "generic" | "outline"; label: string; hint: string }[] = [
     {
       id: "real",
@@ -132,6 +136,16 @@
     { id: "players", label: "Players", hint: "Adds ships destroyed nearby when a player shot or lost one. Those are smaller and gray." },
     { id: "all", label: "All", hint: "Adds every ship destroyed nearby, including NPCs. Those are smaller and gray." },
   ];
+  const BUTTONS = [
+    { id: "auto" as const, label: "Auto" },
+    { id: "touch" as const, label: "Touch" },
+    { id: "mouse" as const, label: "Mouse" },
+  ];
+  const BUTTONS_HINT = {
+    auto: "Buttons get bigger once you touch the screen.",
+    touch: "Big enough for a finger, even with a mouse.",
+    mouse: "Always the small ones.",
+  };
   const SIZES = $derived([
     { id: "auto" as const, label: "Auto" },
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
@@ -368,6 +382,9 @@
         >
           <Seg label="Size" options={SIZES} bind:value={prefs.scale} fill />
         </Row>
+        <Row label="Buttons for" hint={BUTTONS_HINT[prefs.buttonsFor]} stack>
+          <Seg label="Buttons for" options={BUTTONS} bind:value={prefs.buttonsFor} fill />
+        </Row>
         <Toggle label="Effects" hint="Glows, Holo's backdrop, and Glass's blur. Turn them off on an older PC." bind:checked={prefs.effects} />
         <Toggle
           label="Keep the screen awake"
@@ -391,6 +408,14 @@
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
+        {#if tools}
+          <Toggle
+            label="Show pictures from FleetYards"
+            hint="Shows a picture of each item or ship you open in the Market, on a list in Requisitions or in the Ledger. This browser loads it from FleetYards, a community site, which sees your IP address and which one you open."
+            checked={prefs.itemPictures === "on"}
+            onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
+          />
+        {/if}
         <Toggle
           label="Disable cockpit 3D ship rotation"
           hint={prefs.still === "all"
@@ -435,6 +460,13 @@
         site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud
         Imperium Rights LLC. Starglance is independent and neither endorsed nor supported by Roberts Space Industries or Cloud
         Imperium Games.</span
+      >
+    </p>
+    <!-- CC BY 3.0 asks for it (assets/sections/CREDITS.md has each title). -->
+    <p class="fan">
+      <span
+        ><a class="tap" href={ICON_CREDITS} target="_blank" rel="noopener noreferrer">Item icons</a> by Delapouite, Lorc, and sbed, from
+        game-icons.net (CC&nbsp;BY&nbsp;3.0), recolored.</span
       >
     </p>
   </div>
@@ -711,6 +743,15 @@
     font-size: 0.66rem;
     line-height: 1.45;
     color: var(--text-3);
+  }
+  .fan + .fan {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .fan a {
+    --tap: 16px;
+    color: var(--text-2);
   }
   .fan img {
     flex: none;
