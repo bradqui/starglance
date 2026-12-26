@@ -135,7 +135,7 @@ def test_a_thing_is_added_by_hand_and_known_by_the_price_lists(hold_):
     assert (row["what"], row["what_id"], row["place"]) == ("Example Shield", f"uuid:{THING}", None)
     hold_.add("Some ship", kind="ship", amount=2)
     ships = [t for t in hold_.all().values() if t["kind"] == "ship"]
-    assert [(t["name"], t["n"]) for t in ships] == [("Some ship", 1)] * 2
+    assert [(t["name"], t["n"]) for t in ships] == [("Some ship", 1), ("Some ship 2", 1)]
     assert hold_.rows("SELECT * FROM records") == [], "nothing was paid"
 
 

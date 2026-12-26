@@ -11,6 +11,7 @@ import pytest
 from starglance import lanview, report, toolstore
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
+from starglance.shipfacts import ShipFacts
 from starglance.toolkit import Activity, Ask, Refused, Tool
 from starglance.toolledger import HAD
 from starglance.toolregistry import TOOLS
@@ -49,6 +50,12 @@ SHELF.craft(
         }
     }
 )
+
+
+KITE = {"id": "00000000-0000-0000-0000-000000000002", "name": "Test Kite", "maker": ""}
+KITE |= {"also": "", "tags": [], "bags": [], "parts": []}
+FILES = ShipFacts({"ships": {"TEST_Kite": KITE}, "bags": {}, "parts": {}})
+"""One made-up ship in the game's files."""
 
 
 def mining_samples(tools):
@@ -162,10 +169,14 @@ def shopping_samples(tools):
 def cargo_samples(tools):
     """One of each thing the Ledger's page can ask for, on what was added there."""
     c = tools.tool("cargo")
+    tools.know(FILES)
     mine = lambda what: next(  # noqa: E731
         t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
     )
     yield {"action": "look"}
+    yield {"action": "ships"}
+    yield {"action": "own", "ships": ["TEST_Kite", "TEST_Kite"]}
+    yield {"action": "rename", "id": mine("Test Kite"), "name": "Racer"}
     yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
     yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
     shield = mine("Example Shield")
@@ -189,7 +200,7 @@ QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look"},
+    "cargo": {"look", "ships"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {

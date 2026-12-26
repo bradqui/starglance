@@ -880,8 +880,14 @@ class Shopping(Changing):
             if h["unit"] == unit
             and (unit == "count" or h["kind"] == need["kind"])
             and (least is None or (h["quality"] or 0) >= least)
-            and same(me, _who(h, self.details(h)))
+            and same(me, self._what(h))
         ]
+
+    def _what(self, h: sqlite3.Row) -> tuple[str, str]:
+        """What an entry is, for ``same``: a ship by the game's id for its model, however it
+        got here, so one marked as yours is the one a list wants (decision 377.1)."""
+        tid, name = _who(h, self.details(h))
+        return self.sessions.yours.game_id(h) or tid, name
 
     def _thing(self, need: sqlite3.Row, catalog: Catalog | None) -> Thing | None:
         return catalog.find(*self._me(need)) if catalog is not None else None

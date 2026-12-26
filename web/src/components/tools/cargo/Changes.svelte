@@ -14,7 +14,7 @@
 
   let { thing, all, ships, places, here, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; places: Spot[]; here: string; onchanged: (id: string | null) => void } = $props();
 
-  type What = "move" | "used" | "sold" | "lost" | "forget";
+  type What = "move" | "rename" | "used" | "sold" | "lost" | "forget";
   const ship = $derived(thing.kind === "ship");
   const inIt = $derived(aboard(thing, all));
   /** A list counts on it: removing it asks first, in the words every tool uses (decision 357.1). */
@@ -25,6 +25,7 @@
   let open = $state<What | null>(null);
   let n = $state(1);
   let paid = $state("");
+  let called = $state("");
   let to = $state<To>({ into: null, place: "" });
   let rest = $state<"along" | "stay" | "">("");
   // Another thing, or another number of it: the question starts over.
@@ -41,6 +42,7 @@
     }
     n = thing.n;
     paid = "";
+    called = title(thing);
     rest = "";
     to = { into: null, place: thing.place === here ? "" : here };
     if ((what === "used" || what === "lost") && thing.n === 1 && !inIt.length) void say(what);
@@ -49,14 +51,17 @@
   }
   const price = $derived(parsePrice(paid));
   const badPrice = $derived(open === "sold" && Number.isNaN(price));
-  const ready = $derived(!cargo.busy && !badPrice && (!inIt.length || rest !== "") && (open !== "move" || !!to.into || !!to.place.trim()));
+  /** What's in it has to go somewhere; a new name asks nothing of it. */
+  const asks = $derived(open !== "rename" && inIt.length > 0);
+  const ready = $derived(!cargo.busy && !badPrice && (!asks || rest !== "") && (open !== "rename" || (!!called.trim() && called.trim() !== title(thing))) && (open !== "move" || !!to.into || !!to.place.trim()));
 
   async function say(action: string) {
     const body: Record<string, unknown> = { action, id: thing.id };
     if (open === "forget") body.still = false;
     else if (open) {
       if (thing.n > 1) body.amount = n;
-      if (inIt.length) body.aboard = rest;
+      if (asks) body.aboard = rest;
+      if (action === "rename") body.name = called;
       if (action === "move") Object.assign(body, to.into ? { into: to.into } : { place: to.place });
       if (action === "sold" && price !== null) body.price = price;
     }
@@ -68,6 +73,7 @@
   const names = $derived(inIt.length === 1 ? title(inIt[0]) : `the ${inIt.length} things`);
   const CHOICES: { what: What; label: string; go: string }[] = [
     { what: "move", label: "Move", go: "Move" },
+    { what: "rename", label: "Rename", go: "Rename" },
     { what: "used", label: "Used", go: "Used" },
     { what: "sold", label: "Sold", go: "Sold" },
     { what: "lost", label: "Lost", go: "Lost" },
@@ -79,7 +85,7 @@
 
 <section>
   <div class="acts">
-    {#each CHOICES.filter((c) => !(ship && c.what === "used")) as c (c.what)}
+    {#each CHOICES.filter((c) => c.what !== (ship ? "used" : "rename")) as c (c.what)}
       <button type="button" class="set-btn small" aria-expanded={open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
     {/each}
     <button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>
@@ -105,9 +111,10 @@
       <div class="fields">
         {#if thing.n > 1}<span class="set-field"><span>How many, of {thing.n}</span><Amount label="How many" max={thing.n} bind:value={n} /></span>{/if}
         {#if open === "move"}<WhereTo bind:to ships={others} {places} label="Where is it now?" />{/if}
+        {#if open === "rename"}<label class="set-field"><span>Your name for it</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
         {#if open === "sold"}<label class="set-field"><span>Got for {thing.n > 1 && n > 1 ? `all ${n}` : "it"}, aUEC</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
       </div>
-      {#if inIt.length}
+      {#if asks}
         <div class="set-field rest">
           <span>What about {names} in it?</span>
           <Seg options={[{ id: "along", label: open === "move" ? "Goes along" : open === "sold" ? "Sold too" : "Lost too" }, { id: "stay", label: open === "move" ? "Stays there" : "Still have it" }]} bind:value={rest} label="What about {names} in it?" />
