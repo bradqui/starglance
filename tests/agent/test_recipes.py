@@ -448,7 +448,7 @@ def test_loot_is_found_with_a_certain_place_first(catalog):
     assert (rows[1]["section"], rows[1]["near"]) == ("Armor", None)
     assert catalog.item(guid(5))["loot"] == {"rarity": "Rare", "at": ["onyx"]}
     assert catalog.item(guid(4))["loot"] is None
-    assert catalog.find(guid(9), "Lost Helmet").id == guid(8)
+    assert catalog.find("uex-i9", "Lost Helmet").id == guid(8)
     assert not catalog.search(way="loot", here=True)["rows"]
     catalog.craft({})
     assert catalog.get(guid(5)) is not None, "still loot"

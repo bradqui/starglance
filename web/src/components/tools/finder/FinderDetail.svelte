@@ -2,10 +2,12 @@
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
-  import { best, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
+  import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
+  import ItemText from "../ItemText.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
   import Recipe from "./Recipe.svelte";
@@ -73,7 +75,18 @@
     <h2 class="display">{item.name}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
+  <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
   <Best offers={item.offers} {patch} {now} />
+  {#if item.fits}
+    {#if item.fits.others.length}
+      <details class="fits">
+        <summary><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</summary>
+        <p class="sub">{item.fits.others.join(", ")}</p>
+      </details>
+    {:else}
+      <p class="sub fits"><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</p>
+    {/if}
+  {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
   {/each}
@@ -149,6 +162,18 @@
   }
   .top > :global(.set-btn:not(.close)) {
     margin-right: auto;
+  }
+  .fits {
+    margin: 0 0 10px;
+    font-size: 0.84rem;
+    color: var(--text-2);
+  }
+  .fits summary {
+    cursor: pointer;
+  }
+  .fits .sub {
+    margin-top: 6px;
+    line-height: 1.5;
   }
   .onlist {
     margin: 0 0 8px;

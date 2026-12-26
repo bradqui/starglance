@@ -11,7 +11,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
-| What ships are | `shipfacts.py` | Which model a ship is, and what it has room for, from the player's own game files |
+| What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -69,9 +69,10 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 `self.sessions.ships` is a `ShipFacts`, or None until the game's files are read (363.1). **Never keep a table of ships of your own,** and never ask a tool about one.
 
 - **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
+- **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, quantum and jump drives. Say nothing about any other kind: the files don't tell which mounts are fixed.
 - **It fills in, it doesn't decide.** What the player entered stays, and what the files wouldn't allow is said, not refused.
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
-- **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build.
+- **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build. Opening the Market reads them too.
 - **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
 
 ## What happened: records and events

@@ -37,7 +37,7 @@ interface Row {
   storeImage?: Picture | null;
 }
 
-const SHIPS = "Ships and vehicles";
+export const SHIPS = "Ships and vehicles";
 type List = "components" | "equipment";
 /** Which of FleetYards' lists has a section's things. Any other section is gear. */
 const LISTS: Record<string, List[]> = {
