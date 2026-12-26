@@ -285,6 +285,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     if playhead is None:  # from the game's own files (359.1, 360.1, 363.1 and 369.1)
         from .itemtext import Descriptions
         from .loot import Loot
+        from .mounts import Mounts
         from .recipes import Recipes
         from .shipfacts import ShipReading
 
@@ -293,6 +294,10 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
         server.recipes = Recipes(folder, lists.craft)
         server.loot = Loot(folder, lambda read: lists.loot(read["items"], read["sites"]))
+
+        # Ships' mounts from FleetYards (decision 370.1): off until the player says yes too.
+        lists.mounts = Mounts(lists.changed)
+        await lists.mounts.start()
 
         def ships_read(read: dict) -> None:
             tools.know(read)
@@ -383,6 +388,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         bindings_watch.cancel()
         pruning.cancel()
         tool_ticking.cancel()
+        if lists.mounts is not None:
+            await lists.mounts.stop()
         await lists.stop()
         await tools.close()
         if log_watch is not None:

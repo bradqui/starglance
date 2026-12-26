@@ -435,15 +435,17 @@ class Catalog:
         """A page of results: each with its nearest price, its lowest, and how many shops.
         With nothing looked for, also which sections they're in, to pick one from. ``ids``:
         only among these, in their order (what the player viewed); ``only``: and of what's found,
-        only these (what goes on a ship), whose sections are then in ``within``, whatever else
-        is looked for. ``way``: "buy", "rent", "craft" or "loot", which has what's in a certain
-        place first; what nobody sells has no price (``near`` and ``low`` are None)."""
+        only these (what goes on a ship). ``way``: "buy", "rent", "craft" or "loot", which has
+        what's in a certain place first; what nobody sells has no price (``near`` and ``low``
+        are None). ``within``: the sections of all that these filters together leave, whatever
+        words or section are looked for, to pick another from; None with no filter on."""
         rings = self.rings(where)
         # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
         both = [(a, " ".join(b.split())) for a, b in map(spellings, q.split())]
         words = [w for w in both if w[0]][:8]
         phrases = {" ".join(w[n] for w in words) for n in (0, 1)}
-        found = []
+        found, left = [], []
+        filtered = bool(way or here) or ids is not None or only is not None
         others = {CRAFT: self.recipes, LOOT: self.looted}
         everything = self._all()
         among = everything.values()
@@ -452,9 +454,12 @@ class Catalog:
         for t in among:
             if only is not None and t.id not in only:
                 continue
-            if (section and t.section != section) or (category and t.category != category):
-                continue
-            if words and not all(a in t.words or b in t.words for a, b in words):
+            looked_for = (
+                (not section or t.section == section)
+                and (not category or t.category == category)
+                and all(a in t.words or b in t.words for a, b in words)
+            )
+            if not (looked_for or filtered):
                 continue
             if way in others and t.id not in others[way]:
                 continue
@@ -462,6 +467,9 @@ class Catalog:
             if here:
                 offers = [o for o in offers if rings and rings[o.at] == HERE]
             if not offers and (here or (way and way not in others)):
+                continue
+            left.append(t)
+            if not looked_for:
                 continue
             # A ship's rent and its price aren't compared: buying is the price it's known by.
             bought = [o for o in offers if o.way == "buy"] or offers
@@ -486,9 +494,7 @@ class Catalog:
             "sections": None
             if words or section or ids is not None
             else self.sections(f[1] for f in found),
-            "within": None
-            if only is None
-            else self.sections(t for t in everything.values() if t.id in only),
+            "within": self.sections(left) if filtered else None,
             "rows": [
                 {
                     "id": t.id,
