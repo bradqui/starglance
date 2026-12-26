@@ -166,6 +166,7 @@
   "tray.pause_devices": "他のデバイスを一時停止",
   "tray.revoke_crew": "クルーのアクションをすべて取り消す",
   "tray.on_top": "常に手前に表示",
+  "tray.keep_front": "ゲームを手前に保つ",
   "tray.hide_title_bar": "タイトルバーを隠す",
   "tray.autostart": "Windowsと同時に起動",
   "tray.show.title": "Starglanceの表示先",
@@ -179,6 +180,7 @@
 
   "appwin.title.actions": "アクション · Starglance",
   "appwin.title.fleet_settings": "フリート設定 · Starglance",
+  "appwin.title.fleet": "フリート · Starglance",
   "appwin.file_type": "Starglance ファイル",
   "appwin.no_start.why": "Starglanceを起動できませんでした：{why}。\n\n詳細は{log}にあります。",
   "appwin.no_start.slow": "時間がかかりすぎたため、Starglanceを起動できませんでした。\n\n詳細は{log}にあります。",

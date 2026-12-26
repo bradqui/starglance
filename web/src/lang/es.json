@@ -166,6 +166,7 @@
   "tray.pause_devices": "Pausar otros dispositivos",
   "tray.revoke_crew": "Revocar todas las Acciones de tripulación",
   "tray.on_top": "Siempre encima",
+  "tray.keep_front": "Mantener el juego en primer plano",
   "tray.hide_title_bar": "Ocultar la barra de título",
   "tray.autostart": "Iniciar con Windows",
   "tray.show.title": "Mostrar Starglance en",
@@ -179,6 +180,7 @@
 
   "appwin.title.actions": "Acciones · Starglance",
   "appwin.title.fleet_settings": "Ajustes de la flota · Starglance",
+  "appwin.title.fleet": "Flota · Starglance",
   "appwin.file_type": "Archivo de Starglance",
   "appwin.no_start.why": "Starglance no ha podido iniciarse: {why}.\n\nLos detalles están en {log}.",
   "appwin.no_start.slow": "Starglance no ha podido iniciarse, porque ha tardado demasiado.\n\nLos detalles están en {log}.",

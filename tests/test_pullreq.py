@@ -73,6 +73,39 @@ def test_hints_are_not_notes():
     assert pullreq.notes(NOTE) == NOTE
 
 
+SITE_ONLY = "None\n\n### The website\n\n- New screenshots."
+REMARK = "None\n\n(It isn't in a release yet, so nobody has seen this.)"
+STARTS_WITH_IT = "None of your layouts change.\n\n- **A fix.** Words."
+
+
+def test_none_is_for_the_heading_its_under():
+    assert pullreq.notes(SITE_ONLY) == "### The website\n\n- New screenshots."
+    both = f"### Fixes\n\n{NOTE}\n\n### The website\n\nNone."
+    assert pullreq.groups(pullreq.notes(both)) == [("Fixes", NOTE)]
+    assert pullreq.notes("None\n\n### The website\n\nNone") == ""
+    # Only the word by itself, first: a note that begins with it, or has it further on, stays.
+    for note in (STARTS_WITH_IT, "- None", f"{NOTE}\n\nNone", "Nothing changes on a phone."):
+        assert pullreq.notes(note) == note
+
+
+def test_none_is_never_printed_in_a_releases_notes():
+    found = pullreq.gather(
+        [
+            Pull(1, "Screenshots", body(SITE_ONLY)),
+            Pull(2, "Remark", body(REMARK)),
+            Pull(3, "Neither", body("None\n\n### The website\n\nNone")),
+            Pull(4, "Cards", body(NOTE)),
+        ]
+    )
+    app, site = pullreq.split_site(found.groups)
+    assert site == ["- New screenshots."]
+    # A merged description's remark is still a note, until it's edited.
+    assert pullreq.render(app) == (
+        f"### {pullreq.OTHER}\n\n(It isn't in a release yet, so nobody has seen this.)\n\n{NOTE}"
+    )
+    assert [pull.number for pull in found.quiet] == [3]
+
+
 def test_the_template_asks_for_the_section_and_fails_until_it_is_filled_in():
     template = (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
     assert pullreq.changelog_section(template) == ""
@@ -85,6 +118,15 @@ def test_the_template_asks_for_the_section_and_fails_until_it_is_filled_in():
 def test_a_filled_in_pull_request_passes():
     assert check() == []
     assert check(body=body("None")) == []
+
+
+def test_none_and_then_more_is_refused():
+    under = f"{NOTE}\n\n### The website\n\n{REMARK}"
+    for section in (REMARK, "None.\n- **A fix.** Words.", under):
+        (problem,) = check(body=body(section))
+        assert "leave only None" in problem
+    for section in (SITE_ONLY, STARTS_WITH_IT, "None\n\n<!-- a hint -->"):
+        assert check(body=body(section)) == []
 
 
 def test_the_section_is_required_of_people_on_feature_branches():

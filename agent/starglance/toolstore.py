@@ -348,6 +348,36 @@ MIGRATIONS: list[Change] = [
     """,
         shrinks=("refs",),
     ),
+    # 4 (decision 290.1): lists of what the player wants. What counts for a line is in
+    # ``claims``, which the ledger keeps (change 3).
+    Change(
+        "needs",
+        """
+    CREATE TABLE needs_lists (
+        id TEXT PRIMARY KEY,
+        tool TEXT NOT NULL,
+        name TEXT NOT NULL,
+        state TEXT NOT NULL,
+        created INTEGER NOT NULL,
+        closed INTEGER,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE TABLE needs (
+        id TEXT PRIMARY KEY,
+        list_id TEXT NOT NULL REFERENCES needs_lists(id) ON DELETE CASCADE,
+        what TEXT NOT NULL,
+        what_id TEXT,
+        kind TEXT NOT NULL,
+        quality_min INTEGER,
+        amount REAL NOT NULL,
+        unit TEXT NOT NULL,
+        how TEXT,
+        created INTEGER NOT NULL,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX needs_list ON needs(list_id);
+        """,
+    ),
 ]
 
 

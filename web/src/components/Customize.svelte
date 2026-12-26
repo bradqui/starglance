@@ -34,7 +34,7 @@
   import Toggle from "./settings/Toggle.svelte";
   import WhatsNewRow from "./WhatsNewRow.svelte";
   import { touch } from "../lib/touch.svelte";
-  import { maybe, t, type Key } from "../lib/lang/lang.svelte";
+  import { listed, maybe, t, type Key } from "../lib/lang/lang.svelte";
   import T from "./T.svelte";
 
   let {
@@ -49,6 +49,7 @@
     at = null,
     selfAlerts = true,
     layouts = true,
+    tools = true,
     editLayouts = false,
     editThemes = false,
     fleet = false,
@@ -71,6 +72,8 @@
     selfAlerts?: boolean;
     /** The layout choice (the cockpit view; the fleet page's member panes are always Grid). */
     layouts?: boolean;
+    /** The tools are here, so what they show is set here too (the cockpit, not the hub's page). */
+    tools?: boolean;
     /** The player's own layouts can be changed here (the PC, or a device with Full control). */
     editLayouts?: boolean;
     /** And their themes. */
@@ -103,8 +106,12 @@
   const wake = wakeSupport();
   // A choice's words are keys (`focus.spot.label`, `focus.spot.hint`), read when it's drawn.
   const FOCUS = $derived((["off", "spot", "strip", "both"] as Focus[]).map((id) => ({ id, label: t(`focus.${id}.label`) })));
+  const ICON_CREDITS = "https://github.com/bradqui/starglance/blob/main/web/src/assets/sections/CREDITS.md";
+  /** Who drew them: names, so no language file can leave one out (`sections.test.ts` holds them to the credits). */
+  const ICON_AUTHORS = ["Delapouite", "Lorc", "sbed"];
   const SHIP_MODELS = $derived((["real", "generic", "outline"] as const).map((id) => ({ id, label: t(`display.models.${id}.label`) })));
   const DESTROYED = $derived((["none", "fleet", "players", "all"] as Destroyed[]).map((id) => ({ id, label: t(`display.destroyed.${id}.label`) })));
+  const BUTTONS = $derived((["auto", "touch", "mouse"] as const).map((id) => ({ id, label: t(`display.buttons.${id}.label`) })));
   const SIZES = $derived([
     { id: "auto" as const, label: t("display.size.option_auto") },
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
@@ -335,6 +342,9 @@
         <Row label={t("display.size.label")} hint={sizeHint} stack>
           <Seg label={t("display.size.label")} options={SIZES} bind:value={prefs.scale} fill />
         </Row>
+        <Row label={t("display.buttons.label")} hint={t(`display.buttons.${prefs.buttonsFor}.hint`)} stack>
+          <Seg label={t("display.buttons.label")} options={BUTTONS} bind:value={prefs.buttonsFor} fill />
+        </Row>
         <Toggle label={t("display.effects.label")} hint={t("display.effects.hint")} bind:checked={prefs.effects} />
         <Toggle
           label={t("display.awake.label")}
@@ -358,6 +368,14 @@
         <Row label={t("display.models.label")} hint={t(`display.models.${shipModel}.hint`)} stack>
           <Seg label={t("display.models.label")} options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
         </Row>
+        {#if tools}
+          <Toggle
+            label={t("display.pictures.label")}
+            hint={t("display.pictures.hint")}
+            checked={prefs.itemPictures === "on"}
+            onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
+          />
+        {/if}
         <Toggle
           label={t("display.still.label")}
           hint={prefs.still === "all" ? t("display.still.hint_all") : t("display.still.hint", { touch: touch.on ? "yes" : "no" })}
@@ -400,6 +418,14 @@
         site not authored by its host or users are property of their respective owners. Star Citizen is a trademark of Cloud
         Imperium Rights LLC. Starglance is independent and neither endorsed nor supported by Roberts Space Industries or Cloud
         Imperium Games.</span
+      >
+    </p>
+    <!-- CC BY 3.0 asks for it (assets/sections/CREDITS.md has each title). -->
+    <p class="fan">
+      <span
+        ><T id="settings.credit.icons" values={{ authors: listed(ICON_AUTHORS) }}
+          >{#snippet a(words: string)}<a class="tap" href={ICON_CREDITS} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T
+        ></span
       >
     </p>
   </div>
@@ -688,6 +714,15 @@
     font-size: 0.66rem;
     line-height: 1.45;
     color: var(--text-3);
+  }
+  .fan + .fan {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .fan a {
+    --tap: 16px;
+    color: var(--text-2);
   }
   .fan img {
     flex: none;

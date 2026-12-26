@@ -30,12 +30,18 @@ import json
 import logging
 import re
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths
 
 log = logging.getLogger(__name__)
+
+_PIECE = 4 << 20
+"""How much of the central directory is read at a time: more than its longest entry."""
+_ENTRY_MOST = 46 + 3 * 0xFFFF
+"""The longest an entry in the central directory can be."""
 
 GLOBAL_INI = "data\\localization\\english\\global.ini"
 MAX_NAME = 48
@@ -65,8 +71,9 @@ class Entry:
     offset: int
 
 
-def p4k_entries(path: Path) -> list[Entry]:
-    """Every entry in the archive's central directory."""
+def p4k_entries(path: Path) -> Iterator[Entry]:
+    """Every entry in the archive's central directory, one at a time: the directory is
+    hundreds of MB, so it's read in pieces and nothing of it is kept here."""
     with open(path, "rb") as f:
         f.seek(0, 2)
         end = f.tell()
@@ -80,39 +87,51 @@ def p4k_entries(path: Path) -> list[Entry]:
         eocd = f.read(56)
         if eocd[:4] != b"PK\x06\x06":
             raise P4kError("No ZIP64 end of central directory.")
-        count, cd_size, cd_at = struct.unpack_from("<QQQ", eocd, 32)
+        count, left, cd_at = struct.unpack_from("<QQQ", eocd, 32)
         f.seek(cd_at)
-        cd = f.read(cd_size)
-    out: list[Entry] = []
-    p = 0
-    for _ in range(count):
-        if cd[p : p + 4] != b"PK\x01\x02":
-            raise P4kError("Damaged central directory.")
-        (method,) = struct.unpack_from("<H", cd, p + 10)
-        csize, size = struct.unpack_from("<II", cd, p + 20)
-        nlen, xlen, clen = struct.unpack_from("<HHH", cd, p + 28)
-        (offset,) = struct.unpack_from("<I", cd, p + 42)
-        name = cd[p + 46 : p + 46 + nlen].decode("utf-8", "replace")
-        extra = cd[p + 46 + nlen : p + 46 + nlen + xlen]
-        q = 0
-        while q + 4 <= len(extra):  # ZIP64 sizes and offset (the archive's own fields skipped)
-            tag, ln = struct.unpack_from("<HH", extra, q)
-            if tag == 0x0001:
-                body, r = extra[q + 4 : q + 4 + ln], 0
-                vals = []
-                for big in (size == 0xFFFFFFFF, csize == 0xFFFFFFFF, offset == 0xFFFFFFFF):
-                    if big and r + 8 <= len(body):
-                        vals.append(struct.unpack_from("<Q", body, r)[0])
-                        r += 8
-                    else:
-                        vals.append(None)
-                size = vals[0] if vals[0] is not None else size
-                csize = vals[1] if vals[1] is not None else csize
-                offset = vals[2] if vals[2] is not None else offset
-            q += 4 + ln
-        out.append(Entry(name, method, csize, size, offset))
-        p += 46 + nlen + xlen + clen
-    return out
+        cd, p = b"", 0
+        for _ in range(count):
+            if len(cd) - p < _ENTRY_MOST and left:
+                more = f.read(min(left, _PIECE))
+                left = left - len(more) if more else 0
+                cd, p = cd[p:] + more, 0
+            if cd[p : p + 4] != b"PK\x01\x02" or len(cd) - p < 46:
+                raise P4kError("Damaged central directory.")
+            (method,) = struct.unpack_from("<H", cd, p + 10)
+            csize, size = struct.unpack_from("<II", cd, p + 20)
+            nlen, xlen, clen = struct.unpack_from("<HHH", cd, p + 28)
+            (offset,) = struct.unpack_from("<I", cd, p + 42)
+            name = cd[p + 46 : p + 46 + nlen].decode("utf-8", "replace")
+            extra = cd[p + 46 + nlen : p + 46 + nlen + xlen]
+            q = 0
+            while q + 4 <= len(extra):  # ZIP64 sizes and offset (the archive's own skipped)
+                tag, ln = struct.unpack_from("<HH", extra, q)
+                if tag == 0x0001:
+                    body, r = extra[q + 4 : q + 4 + ln], 0
+                    vals = []
+                    for big in (size == 0xFFFFFFFF, csize == 0xFFFFFFFF, offset == 0xFFFFFFFF):
+                        if big and r + 8 <= len(body):
+                            vals.append(struct.unpack_from("<Q", body, r)[0])
+                            r += 8
+                        else:
+                            vals.append(None)
+                    size = vals[0] if vals[0] is not None else size
+                    csize = vals[1] if vals[1] is not None else csize
+                    offset = vals[2] if vals[2] is not None else offset
+                q += 4 + ln
+            yield Entry(name, method, csize, size, offset)
+            p += 46 + nlen + xlen + clen
+
+
+def p4k_find(path: Path, *names: str) -> dict[str, Entry]:
+    """The entries with these names (in lower case), those there are."""
+    found: dict[str, Entry] = {}
+    for e in p4k_entries(path):
+        if (name := e.name.lower()) in names:
+            found.setdefault(name, e)
+            if len(found) == len(names):
+                break
+    return found
 
 
 def p4k_read(path: Path, entry: Entry) -> bytes:
@@ -267,7 +286,7 @@ def load(game_dir: Path) -> Names | None:
         cache = cache_file(p4k)
         if cache.is_file():
             return Names(json.loads(gzip.decompress(cache.read_bytes())))
-        entry = next((e for e in p4k_entries(p4k) if e.name.lower() == GLOBAL_INI), None)
+        entry = p4k_find(p4k, GLOBAL_INI).get(GLOBAL_INI)
         if entry is None:
             log.warning("Places: no %s in %s", GLOBAL_INI, p4k)
             return None
