@@ -1,6 +1,8 @@
 <script lang="ts">
   // How many: a number with a button each side. `onchange` once it's a whole number of 1 or
   // more; anything else goes back to what it was.
+  import { t } from "../../../lib/lang/lang.svelte";
+
   let {
     value = $bindable(1),
     label,
@@ -19,9 +21,9 @@
 </script>
 
 <span class="amount" role="group" aria-label={label}>
-  <button type="button" class="set-btn small" aria-label="Fewer" disabled={disabled || value <= 1} onclick={() => set(value - 1)}>−</button>
+  <button type="button" class="set-btn small" aria-label={t("req.amount.fewer")} disabled={disabled || value <= 1} onclick={() => set(value - 1)}>−</button>
   <input bind:this={field} class="set-input num" type="number" inputmode="numeric" min="1" {max} step="1" aria-label={label} {disabled} {value} onchange={(e) => set(e.currentTarget.valueAsNumber)} />
-  <button type="button" class="set-btn small" aria-label="More" disabled={disabled || value >= max} onclick={() => set(value + 1)}>+</button>
+  <button type="button" class="set-btn small" aria-label={t("req.amount.more")} disabled={disabled || value >= max} onclick={() => set(value + 1)}>+</button>
 </span>
 
 <style>
