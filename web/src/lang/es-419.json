@@ -14,6 +14,9 @@
 
   "appwin.no_start.why": "Starglance no pudo iniciarse: {why}.\n\nLos detalles están en {log}.",
   "appwin.no_start.slow": "Starglance no pudo iniciarse, porque tardó demasiado.\n\nLos detalles están en {log}.",
+  "appwin.uninstall.ask": "¿Quitar Starglance de esta PC?\n\nTus ajustes, tus vínculos con flotas y los registros de tus utilidades se quedan en {data}, así que al instalarlo de nuevo sigues donde lo dejaste. Para quitarlos también, sal antes de tus flotas ({settings} -> {agent}) y luego elimina esa carpeta.",
+  "appwin.uninstall.kept": "No se quitó.",
+  "appwin.uninstall.removed": "Se quitó Starglance.",
 
   "notconnected.subtitle": "en esta PC",
   "notconnected.also": "También puedes ejecutar <code>starglance cockpit</code> en un terminal. Starglance solo responde a las páginas que abrió él, así que nadie más que use esta PC puede ver ni usar tu cabina.",
@@ -189,10 +192,24 @@
   "agent.report.keep_hint": "Conserva lo que envió el juego solo en esta PC, en 1 a 2,5 MB. Los momentos que marcas se conservan un día. Al desactivarlo se elimina todo.",
   "agent.about": "Agente {version}. Estos ajustes se guardan en esta PC.",
   "agent.about_build": "Agente {version}, compilación de prueba <b>{build}</b>. Estos ajustes se guardan en esta PC.",
+  "agent.share.ship.hint": "Tu nave, su modo, sus luces de advertencia, su combustible y sus datos de vuelo",
 
   "act.blocked.mouse": "Solo en el mouse",
   "act.state.coupled": "Acoplado",
   "act.state.decoupled": "Desacoplado",
+  "act.status.stick": "Solo está asignada a un joystick o un controlador. Añade también una tecla del teclado en el juego.",
+  "act.status.mouse": "Está asignada a un botón del mouse. Añade una tecla del teclado en el juego.",
+  "act.status.unpressable": "Starglance no puede presionar esa tecla ({keys}).",
+  "act.status.blocked": "Windows bloqueó la tecla. Si Star Citizen se ejecuta como administrador, ejecuta Starglance de la misma forma.",
+  "act.status.unsupported": "Presionar teclas solo funciona en Windows.",
+  "act.status.paused": "Las Acciones desde otros dispositivos están en pausa en la PC.",
+  "act.status.device_off": "Las Acciones están desactivadas para este dispositivo. Puedes activarlas en la PC.",
+  "act.status.guarded": "Las acciones protegidas están desactivadas para este dispositivo. Puedes activarlas en la PC.",
+  "act.status.offline": "Esa PC no está conectada al hub.",
+  "act.status.filtered": "El juego rechazó esa acción.",
+  "act.status.failed": "El juego no pudo hacerlo.",
+  "act.hub.offline": "Esa PC no está conectada al hub, o su juego no está en marcha.",
+  "act.hub.timeout": "Tu PC no respondió. ¿Está Starglance al día allí?",
 
   "actinfo.no_game.note": "Starglance no encuentra Star Citizen en la PC, así que estos botones no tienen nada que usar.",
   "actinfo.context.work": "Minería, recuperación, escaneo",
@@ -415,5 +432,20 @@
   "error.update.own_signature_unchecked": "No se pudo comprobar la firma de esta copia ({status}), y la descarga no está firmada: no se instaló.",
   "error.update.signature_unchecked": "No se pudo comprobar la firma: {reason}",
   "error.update.wont_start": "Windows no quiso iniciar {new} ({reason}). Sigues en {current}.",
-  "error.uplink.not_linked": "Esta PC ya no está vinculada."
+  "error.uplink.not_linked": "Esta PC ya no está vinculada.",
+
+  "place.route.name.nav_point": "Punto de navegación",
+
+  "pair.intro": "Para ver aquí la vista de cabina de esta PC, usa el código que muestra: en la PC, abre {where} y elige {pair}.",
+  "pair.note": "Nada en este dispositivo puede cambiar los ajustes de la PC. Solo puede usar Acciones en el juego si las activas para él en la PC.",
+  "pair.unreachable": "No se puede conectar con la PC. ¿Está Starglance en marcha allí?",
+  "pair.camera.unloaded": "La cámara no se cargó. Escribe el código en su lugar.",
+  "pair.camera.failed": "La cámara no se inició. Escribe el código en su lugar.",
+  "pair.camera.other": "Ese código es de otra PC.",
+  "pair.error.no_code": "No hay ningún código esperando. En la PC, ve a {where} y elige {pair}.",
+  "pair.error.too_many_tries": "Demasiados intentos. Crea un código nuevo en la PC.",
+  "pair.error.too_many_devices": "Demasiados dispositivos. Quita antes uno en la PC.",
+
+  "hubpage.signin_canceled.text": "Discord no inició tu sesión.",
+  "hubpage.from_device.text": "Esta página se abrió desde un teléfono o una tableta emparejados con tu PC, así que no puede hacer esto. Hazlo en Starglance en tu PC, o cierra sesión aquí e inicia sesión por tu cuenta."
 }

@@ -84,6 +84,12 @@ Terms the table above doesn't have:
 | the window in front | 맨 앞에 있는 창 |
 | run as administrator | 관리자 권한으로 실행 |
 | Try again. | 다시 시도하세요. |
+| NPC / defence turret | NPC / 방어 포탑 |
+| nav point / party member / point of interest | 항행 지점 / 파티 구성원 / 관심 지점 (a route's destination with no name of its own) |
+| refined material | 정제된 자원 |
+| stick / gamepad | 조이스틱 / 게임패드 |
+| a former member | 이전 멤버 |
+| camera | 카메라 |
 
 How they're written:
 
@@ -92,9 +98,10 @@ How they're written:
 - "No such op" and its kin are 그런 작전이 없습니다, and "X is at most N characters" is X은/는 최대 N자입니다.
 - A sentence that says who does something ("The commander, the deputy and the team's lead add objectives") is 목표는 지휘관, 부지휘관, 해당 팀의 리더가 추가합니다. With "Only" it is …만 할 수 있습니다.
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}: {did}`, and each string ends in 함 or its like, as 사용함 does in `act.device.used`: 레이아의 태블릿: 내 레이아웃을 변경함.
+- **An op report's lines** (`opreport.line.*`) put the name first and a colon after it (`{who}: {target} 격파`), as `act.device.did` does, because `{who}` can be one name, several, or 이전 멤버, and no particle fits them all.
 - **The agent's state** (`error.state.*`, `error.telemetry.*`) is a label (게임 대기 중, 텔레메트리 수신 중), because it stands in the top bar and before a second sentence (`{message}. {why}`).
 - **Capture Cargo** is left in English, because the Tools pages aren't in Korean yet. When they are, use the tool's Korean name in the seven `error.capture.none_taken*` strings.
-- The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Actions' own sentences for that aren't in the file yet, so the seven beginnings were written here. When Actions gets them as strings, they must read the same, word for word.
+- The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`), and they read the same, word for word: change one and change the other.
 
 Read these first, because the translator wasn't sure:
 
