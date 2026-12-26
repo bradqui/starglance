@@ -24,7 +24,7 @@ import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut
 import type { LeanAnswer } from "./lean.worker";
 import { FY, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
-import { OUTSIDE, closeUp, faceOn, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
+import { OUTSIDE, closeUp, faceOn, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -97,6 +97,10 @@ export interface HoloOptions {
     onMarks: (at: Record<string, ([number, number] | null)[]>) => void;
     /** The ship is here, or was turned by hand and let go: the marks come right after. */
     onSettled: () => void;
+    /** A place that can be picked was clicked or tapped, on its part or close to it (decision 388.1). */
+    onPick: (spot: string) => void;
+    /** The mouse is over one, and where in the view; null when it's over none. */
+    onHover: (spot: string | null, at: [number, number]) => void;
     /** What became of the livery it was to wear (decision 386.1): it's "on", or the ship is a
      * hologram since there's none for it ("none"), its file is too much for this device ("big")
      * or it didn't load ("failed"). */
@@ -165,6 +169,8 @@ const models = new Keep<THREE.Object3D>((coarse ? 128 : 384) * 1048576, (scene, 
 type Model = Kept<THREE.Object3D>;
 /** A painted hull's file at most where there's little memory: about what a medium ship's is. */
 const PAINTED_MAX = coarse ? 16 * 1048576 : Infinity;
+/** How far a press may go and still be a tap. */
+const TAP_PX = 6;
 const PAINT_IDLE_MS = 30_000;
 const UNUSED = new THREE.MeshBasicMaterial();
 const pause = () => new Promise<void>((r) => setTimeout(r));
@@ -828,6 +834,13 @@ export class HoloView {
   /** The parts on the ship now that it doesn't come with, and what they took the place of. */
   private dressed: { key: string; hidden: THREE.Object3D[]; tops: THREE.Object3D[]; spots: Map<string, THREE.Object3D> } | null = null;
   private dressing = 0;
+  private places: string[][] = [];
+  private ray = new THREE.Raycaster();
+  /** What's pressed hasn't gone anywhere yet. */
+  private tap = false;
+  private pointer: [number, number] | null = null;
+  private hovered: string | null = null;
+  private looking = 0;
   private sun: THREE.DirectionalLight | null = null;
   private coat: string | null = null;
   private painting = 0;
@@ -902,10 +915,18 @@ export class HoloView {
           return;
         }
         this.drag = { x: e.clientX, y: e.clientY };
+        this.tap = !again;
+        this.hover(null);
         this.canvas.setPointerCapture(e.pointerId);
       });
       this.canvas.addEventListener("pointermove", (e) => {
-        if (!this.drag) return;
+        if (!this.drag) {
+          if (this.opts.dock && e.pointerType === "mouse") this.hover([e.offsetX, e.offsetY]);
+          return;
+        }
+        // A finger shakes: until it has gone somewhere it's a tap, and nothing turns.
+        if (this.tap && this.opts.dock && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) < TAP_PX) return;
+        this.tap = false;
         this.going = null;
         this.yaw -= (e.clientX - this.drag.x) * 0.008;
         const pitch = this.pitch + (e.clientY - this.drag.y) * 0.006;
@@ -926,7 +947,14 @@ export class HoloView {
         // Held still, where it was left is the angle every still ship shows.
         if (!this.spinning) this.opts.onAngle?.(tidyAngle({ yaw: this.yaw, pitch: this.pitch }));
       };
-      this.canvas.addEventListener("pointerup", letGo);
+      this.canvas.addEventListener("pointerup", (e) => {
+        const tapped = this.opts.dock && this.drag && this.tap;
+        if (!tapped) return letGo();
+        this.drag = null;
+        const spot = this.placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 10 : 26);
+        if (spot) this.opts.dock!.onPick(spot);
+      });
+      this.canvas.addEventListener("pointerleave", () => this.hover(null));
       this.canvas.addEventListener("pointercancel", letGo);
     }
     this.ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resize()) : null;
@@ -1638,13 +1666,75 @@ export class HoloView {
     for (const m of this.mats) {
       const at = m.userData.spot;
       if (at === undefined) continue;
-      m.userData.lit = spots.some((s) => at === s || at.startsWith(`${s}/`));
+      m.userData.lit = [...spots, ...(this.hovered === null ? [] : [this.hovered])].some((s) => at === s || at.startsWith(`${s}/`));
       // Over the hull while it's picked: some racks are stowed in it.
       m.depthTest = !m.userData.lit && !["weapon", "warn", "off"].includes(m.userData.role);
       this.tint(m);
     }
     if (this.solid) this.lay(true);
     this.stale = true;
+  }
+
+  /** The places that can be picked, each with others to go by when nobody says where it is. */
+  setPlaces(places: string[][]) {
+    this.places = places;
+    this.hover(null);
+  }
+
+  /** What's drawn of the ship's parts now, each with its place. */
+  private partsShown(): { mesh: THREE.Mesh; spot: string }[] {
+    const out: { mesh: THREE.Mesh; spot: string }[] = [];
+    const walk = (o: THREE.Object3D) => {
+      if (!o.visible) return;
+      const spot = (o.userData.holo as ShaderMat | undefined)?.userData.spot;
+      if (spot !== undefined) out.push({ mesh: o as THREE.Mesh, spot });
+      o.children.forEach(walk);
+    };
+    if (this.active) walk(this.active);
+    return out;
+  }
+
+  /** The place at a point of the view, by `nearest`: a part there, or one within `reach` pixels. */
+  private placeAt(x: number, y: number, reach: number): string | null {
+    if (!this.active || !this.places.length) return null;
+    const can = new Set(this.places.map((p) => p[0]));
+    const parts = this.partsShown();
+    const on = (dx: number, dy: number): string | null => {
+      this.ray.setFromCamera(new THREE.Vector2(((x + dx) / this.cssW) * 2 - 1, 1 - ((y + dy) / this.cssH) * 2), this.persp);
+      let best: { spot: string; far: number } | null = null;
+      for (const { mesh, spot } of parts) {
+        const hit = this.ray.intersectObject(mesh, false)[0];
+        if (hit && (!best || hit.distance < best.far)) best = { spot, far: hit.distance };
+      }
+      return best && pickableOf(best.spot, can);
+    };
+    const marks = this.places.flatMap((paths) => {
+      const node = paths.map((p) => this.spot(p)).find((n) => n);
+      if (!node) return [];
+      const v = node.getWorldPosition(this.v3).project(this.persp);
+      return [{ spot: paths[0], away: Math.hypot(((v.x + 1) / 2) * this.cssW - x, ((1 - v.y) / 2) * this.cssH - y) }];
+    });
+    return nearest(on, marks, reach);
+  }
+
+  /** The mouse is at a point, or gone: what's under it lights up, and the page hears of it. Looked
+   * for once a frame at most. */
+  private hover(at: [number, number] | null) {
+    this.pointer = at;
+    if (!at) return this.over(null);
+    if (this.looking) return;
+    this.looking = requestAnimationFrame(() => {
+      this.looking = 0;
+      const p = this.pointer;
+      if (p && !this.drag) this.over(this.placeAt(p[0], p[1], 10));
+    });
+  }
+  private over(spot: string | null) {
+    if (spot === this.hovered) return;
+    this.hovered = spot;
+    this.canvas.style.cursor = spot ? "pointer" : "";
+    this.light(this.lit);
+    this.opts.dock?.onHover(spot, this.pointer ?? [0, 0]);
   }
 
   /** How much of the left and the right is covered. */
@@ -1885,6 +1975,7 @@ export class HoloView {
     this.token++;
     clearTimeout(this.loadTimer);
     clearTimeout(this.washing);
+    cancelAnimationFrame(this.looking);
     this.ro?.disconnect();
     this.io?.disconnect();
     for (const r of new Set([...Object.values(this.roots), ...this.world.children])) this.discard(r?.userData.bag as Bag | undefined);

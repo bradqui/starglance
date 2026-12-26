@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coatOf, costSaid, FACTORY, figures, findMount, howMany, inShort, LIVERY, liveryBox, loadoutsOf, mountGroups, mountName, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout } from "./spacedock";
+import { coatOf, costSaid, FACTORY, figures, findMount, howMany, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, listed: false, sold: null, ...o });
@@ -58,6 +58,18 @@ describe("where mounts are on the 3D ship", () => {
   });
   it("goes by what's on it, on its own side, when a place isn't known", () => {
     expect(placesOf(wings)).toEqual([["left_wing_gun", "left_wing_gun/g"], ["right_wing_gun", "right_wing_gun/g"]]);
+  });
+  it("can be picked there, but for what's part of the ship", () => {
+    const turret = mount("1", "TurretBase", { fixed: true, spots: ["top"], on: [mount("1.0", "WeaponGun", { spots: ["top/gun"] })] });
+    expect(pickable([wings, turret])).toEqual([["left_wing_gun", "left_wing_gun/g"], ["right_wing_gun", "right_wing_gun/g"], ["left_wing_gun/g"], ["right_wing_gun/g"], ["top/gun"]]);
+  });
+  it("means the gun by its gimbal, and the gimbal while it's empty", () => {
+    const has = { id: "g", cls: "g", name: "G", size: 3, stats: null };
+    const inner = gun;
+    const on = (gun: DockMount["has"]) => [{ ...wings, on: [{ ...inner, has: gun }] }];
+    expect(meant(on(has), "right_wing_gun")).toBe("right_wing_gun/g");
+    expect(meant(on(null), "right_wing_gun")).toBe("right_wing_gun");
+    expect(meant(on(has), "left_wing_gun/g")).toBe("left_wing_gun/g");
   });
   it("puts about as much on each side, by where they are, from the top down", () => {
     const one = (at: string) => mount(at, "Shield");
