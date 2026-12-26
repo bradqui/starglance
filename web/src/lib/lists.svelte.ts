@@ -25,6 +25,8 @@ export interface ListsState {
   ready: boolean;
   /** How many things are known to be crafted (decision 360.2). */
   recipes: number;
+  /** How many things are known to turn up as loot (decision 369.2). */
+  loot: number;
   /** How many ships it's known of what goes inside them (decision 368.1). */
   ships: number;
   sections: ListsSection[];

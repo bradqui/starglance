@@ -3,6 +3,7 @@
 // results it shows and one item's prices. Nothing here contacts UEX.
 
 import { ask, type ListsSection } from "./lists.svelte";
+import type { Loot } from "./loot";
 import type { Recipe } from "./recipes";
 
 // The pages that show prices take it from here.
@@ -10,8 +11,8 @@ export { shortLabel } from "./sections";
 
 /** At a shop. */
 export type Way = "buy" | "rent";
-/** Any way to get something (decision 360.2). */
-export type Get = Way | "craft";
+/** Any way to get something (decisions 360.2 and 369.2). */
+export type Get = Way | "craft" | "loot";
 export type Sort = "near" | "price" | "name";
 
 export interface Offer {
@@ -47,7 +48,9 @@ export interface FinderRow {
   maker: string;
   ways: Get[];
   shops: number;
-  /** Null for what's crafted and nobody sells. */
+  /** Whether it's loot, and where. */
+  loot: Loot | null;
+  /** Null for what nobody sells. */
   near: Offer | null;
   low: number | null;
 }
@@ -76,6 +79,7 @@ export interface FinderItem {
   located: boolean;
   offers: Offer[];
   craft: Recipe | null;
+  loot: Loot | null;
   /** The ships it goes on; null when it isn't known (decision 368.2). */
   fits: Fits | null;
 }

@@ -4,6 +4,7 @@
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
+  import { lootPlaces } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
   import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
@@ -81,14 +82,24 @@
   const cost = $derived(parsePrice(paid));
   const badCost = $derived(Number.isNaN(cost));
   async function got() {
-    if (badCost) return;
-    await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null ? { price: cost } : {}) });
+    if (badCost && !looting) return;
+    await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null && !looting ? { price: cost } : {}) });
   }
 
   const WAYS: { way: Way; title: string }[] = [
     { way: "buy", title: "Buy" },
     { way: "rent", title: "Rent" },
   ];
+  // Looting it (decision 369.3): where the game's files say, or a place of the player's own.
+  const looting = $derived(line.how?.t === "loot");
+  const places = $derived(lootPlaces(item?.loot));
+  const picks = $derived(looting ? (line.how?.place ?? "") : "");
+  let spot = $state("");
+  $effect(() => {
+    void lineId;
+    spot = places.includes(picks) ? "" : picks;
+  });
+  const lootAt = (at: string) => changeShopping({ action: "way", need: line.id, way: "loot", ...(at.trim() ? { place: at } : {}) });
   /** Its materials, each with how the list gets it. */
   const takes = $derived(
     (line.craft?.of ?? []).map((t) => ({ ...t, m: materials.find((m) => m.unit === t.unit && m.what.toLowerCase() === t.what.toLowerCase()) })),
@@ -129,7 +140,7 @@
   {/if}
 </div>
 
-{#if item?.offers.length && line.left && !line.craft}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
+{#if item?.offers.length && line.left && !line.craft && line.how?.t !== "loot"}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
 
 {#if line.craft && line.left}
   <section>
@@ -169,10 +180,10 @@
     <div class="form">
       <span class="set-field"><span>How many</span><Amount label="How many you got" bind:value={n} /></span>
       <label class="set-field"><span>Where they are</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
-      <label class="set-field"><span>Paid for each</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>
-      <button type="button" class="set-btn primary" disabled={shopping.busy || badCost} onclick={got}>Got it</button>
+      {#if !looting}<label class="set-field"><span>Paid for each</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+      <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={got}>Got it</button>
     </div>
-    {#if badCost}<p class="set-alert warn">What you paid is a whole number, or nothing.</p>{/if}
+    {#if badCost && !looting}<p class="set-alert warn">What you paid is a whole number, or nothing.</p>{/if}
   </section>
 {/if}
 
@@ -191,6 +202,26 @@
       <button type="button" class="pickway" aria-pressed={!line.how} disabled={!writes} onclick={() => line.how && changeShopping({ action: "way", need: line.id })}>
         <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
       </button>
+    {/if}
+    {#if item.loot || looting}
+      <h4><span class="chip waychip loot">Loot</span>{#if item.loot?.rarity}<span class="sub">{item.loot.rarity}</span>{/if}</h4>
+      {#each places as at (at)}
+        <button type="button" class="pickway" aria-pressed={looting && line.how?.place === at} disabled={!writes} onclick={() => lootAt(at)}>
+          <span class="at"><b>{at}</b><span class="sub">It can turn up here.</span></span>
+        </button>
+      {/each}
+      <button type="button" class="pickway" aria-pressed={looting && !line.how?.place} disabled={!writes} onclick={() => lootAt("")}>
+        <span class="at"><b>Loot it anywhere</b>{#if !places.length}<span class="sub">It can turn up in many places.</span>{/if}</span>
+      </button>
+      {#if picks && !places.includes(picks)}
+        <button type="button" class="pickway" aria-pressed="true" disabled={!writes}><span class="at"><b>{picks}</b><span class="sub">Your own place</span></span></button>
+      {/if}
+      {#if writes}
+        <form class="form spot" onsubmit={(e) => (e.preventDefault(), lootAt(spot))}>
+          <label class="set-field"><span>A place of your own</span><input class="set-input" maxlength="80" placeholder="Where you'll look" bind:value={spot} /></label>
+          <button type="submit" class="set-btn" disabled={shopping.busy || !spot.trim() || (looting && spot.trim() === line.how?.place)}>Loot it there</button>
+        </form>
+      {/if}
     {/if}
     {#each WAYS as { way, title } (way)}
       {#if item.offers.some((o) => o.way === way)}
@@ -281,6 +312,9 @@
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     align-items: end;
     gap: 8px 10px;
+  }
+  .spot {
+    margin-top: 10px;
   }
   .form .set-btn {
     justify-content: center;
