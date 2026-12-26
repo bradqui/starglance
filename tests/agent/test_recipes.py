@@ -421,6 +421,53 @@ def test_what_nobody_sells_comes_last_and_only_where_it_belongs(catalog):
     assert names(q="green") == [] and names(way="craft") == []
 
 
+def loot(name: str, rarity: str, *at: str) -> dict:
+    kind = ["Helmet", "Light"]
+    return {"name": name, "kind": kind, "maker": "", "rarity": rarity, "at": list(at)}
+
+
+def test_loot_is_found_with_a_certain_place_first(catalog):
+    catalog.loot(
+        {
+            guid(1): loot("Red Helmet", "Common"),
+            guid(5): loot("Green Helmet", "Rare", "onyx"),
+            guid(8): loot("Lost Helmet", "Epic", "contested"),
+            guid(9): loot("Lost Helmet", "Rare", "onyx"),
+            guid(10): loot("Aged Helmet", "Rare"),
+        }
+    )
+    rows = catalog.search(way="loot", sort="name")["rows"]
+    assert [r["name"] for r in rows] == ["Green Helmet", "Lost Helmet", "Aged Helmet", "Red Helmet"]
+    assert [r["ways"] for r in rows] == [
+        ["craft", "loot"],
+        ["loot"],
+        ["loot"],
+        ["buy", "craft", "loot"],
+    ]
+    assert rows[1]["loot"] == {"rarity": "", "at": ["contested", "onyx"]}, "one name, one thing"
+    assert (rows[1]["section"], rows[1]["near"]) == ("Armor", None)
+    assert catalog.item(guid(5))["loot"] == {"rarity": "Rare", "at": ["onyx"]}
+    assert catalog.item(guid(4))["loot"] is None
+    assert catalog.find("uex-i9", "Lost Helmet").id == guid(8)
+    assert not catalog.search(way="loot", here=True)["rows"]
+    catalog.craft({})
+    assert catalog.get(guid(5)) is not None, "still loot"
+    catalog.loot({})
+    assert catalog.get(guid(5)) is None and not catalog.search(way="loot")["rows"]
+
+
+def test_loot_of_one_name_is_found_by_every_id(catalog):
+    lost = loot("Lost Helmet", "Rare", "onyx")
+    catalog.loot({guid(28): lost})
+    assert catalog.find(guid(28), "Lost Helmet").id == guid(28)
+    catalog.loot({guid(27): lost, guid(28): lost})  # the next build has another, before it
+    assert catalog.find(guid(28), "Lost Helmet").id == guid(27), "a line kept by it"
+    assert catalog.get(guid(28)).id == catalog.item(guid(28))["id"] == guid(27)
+    assert catalog.search(way="loot")["total"] == 1
+    catalog.loot({guid(27): lost})
+    assert catalog.get(guid(28)) is None, "gone from the game"
+
+
 # ---------------------------------------------------------------- once per game build
 
 

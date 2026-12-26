@@ -142,6 +142,7 @@ def shopping_samples(tools):
     yield {"action": "use", "need": need, "holding": held}
     yield {"action": "undo", "rev": s.rev}
     yield {"action": "forget", "holding": held}
+    yield {"action": "way", "need": need, "way": "loot", "place": "Example Wreck"}
     yield {"action": "way", "need": need, "way": "craft"}
     metal = lambda: s.state()["lists"][0]["materials"][0]  # noqa: E731
     yield {"action": "offers", "need": metal()["id"]}
