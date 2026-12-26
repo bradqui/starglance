@@ -9,8 +9,10 @@
     addUp,
     bagNames,
     bagRows,
+    bagShort,
     inertShare,
     oreColour,
+    percent,
     qualityLabel,
     miningCall,
     scu,
@@ -20,7 +22,10 @@
     type MiningState,
     type MShip,
   } from "../../../lib/mining";
+  import type { Said } from "../../../lib/actions/said";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
+  import T from "../../T.svelte";
   import EditForm from "./EditForm.svelte";
   import OreBar from "./OreBar.svelte";
   import RemoveForm from "./RemoveForm.svelte";
@@ -59,7 +64,9 @@
     /** Go to Update contents, on this ship: from Unload, when it's due first. */
     onupdate: () => void;
     onaddbags: (shipId: string) => void;
-    onresult: (error: string) => void;
+    /** What went wrong, "" for nothing: the agent's words as they came, or the page's own as
+     * what to say (they follow the language). */
+    onresult: (error: string | Said) => void;
   } = $props();
 
   const bags = $derived(m.bags.filter((b) => b.in === ship.id));
@@ -76,9 +83,9 @@
   const allLines = $derived(addUp([ship.lines, ...bags.map((b) => b.lines)]));
 
   function where(): string {
-    if (ship.aboard) return ship.place ? `Here · ${ship.place}` : "Here";
-    if (ship.place) return `${ship.place} · last known ${ship.last_known ? when(ship.last_known, now) : ""}`;
-    return ship.last_known ? `Last known ${when(ship.last_known, now)}` : "Not seen yet";
+    if (ship.aboard) return ship.place ? t("quarry.ship.here_at", { place: ship.place }) : t("quarry.ship.here");
+    if (ship.place) return t("quarry.ship.last_at", { place: ship.place, when: ship.last_known ? when(ship.last_known, now) : "" });
+    return ship.last_known ? t("quarry.ship.last", { when: when(ship.last_known, now) }) : t("quarry.ship.unseen");
   }
 
   // Unload: the full bags go to a carrier; the empties picked go on the rack.
@@ -126,10 +133,10 @@
   /** Anywhere but its own buttons and forms. A group of bags opens, and picks the ship too
    * unless one of its bags is picked already. */
   function pickCard(e: MouseEvent) {
-    const t = e.target as Element;
-    if (t.closest(".acts, .unload, .rm, .bag:not(.grp), .name, .opens")) return;
-    if (t.closest(".band, .short")) return tap();
-    if (t.closest(".grp") ? !onCard : !picked("ship", ship.id)) onpick({ kind: "ship", id: ship.id });
+    const el = e.target as Element;
+    if (el.closest(".acts, .unload, .rm, .bag:not(.grp), .name, .opens")) return;
+    if (el.closest(".band, .short")) return tap();
+    if (el.closest(".grp") ? !onCard : !picked("ship", ship.id)) onpick({ kind: "ship", id: ship.id });
   }
   /** Its name, or its folded row: picks it, and on a phone opens or folds one already picked. */
   function tap() {
@@ -140,7 +147,7 @@
   /** Its ore to a new refinery job, in Refinery (decision 309.1). */
   const hasOre = $derived(allLines.some((l) => l.kind === "ore" && l.amount >= 0.005));
   function refine() {
-    if (dirty) return onresult("Save or clear Update contents first.");
+    if (dirty) return onresult(() => t("quarry.ship.save_first", { update: t("quarry.contents.update") }));
     handoff.ship = ship.id;
     pickTool("refinery");
   }
@@ -148,32 +155,37 @@
   // The line under the name (decision 289.1): slots and loadout for a mining ship, what's
   // stowed for a carrier, then where it is.
   const loadout = $derived.by(() => {
-    const types = new Map<string, number>();
-    for (const b of attached) types.set(b.type_name, (types.get(b.type_name) ?? 0) + 1);
-    return [...types].map(([t, n]) => `${n} × ${t}`).join(", ");
+    const types = new Map<string, { name: string; n: number }>();
+    for (const b of attached) types.set(b.type, { name: b.type_name, n: (types.get(b.type)?.n ?? 0) + 1 });
+    return [...types.values()].map((k) => t("quarry.ship.loadout.one", { n: k.n, type: k.name })).join(", ");
   });
   const meta = $derived.by(() => {
     const parts: string[] = [];
     if (ship.role === "mining") {
-      parts.push(ship.rack == null ? `${attached.length} bag${attached.length === 1 ? "" : "s"} on the rack · slots not set` : `${attached.length} of ${ship.rack} bag slots in use`);
-      if (loadout) parts.push(`loadout ${loadout}`);
-      if (stowed.length) parts.push(`${stowed.length} stowed`);
+      parts.push(ship.rack == null ? t("quarry.ship.rack.unset", { n: attached.length }) : t("quarry.ship.rack.used", { n: attached.length, slots: ship.rack }));
+      if (loadout) parts.push(t("quarry.ship.loadout.all", { bags: loadout }));
+      if (stowed.length) parts.push(t("quarry.ship.stowed", { n: stowed.length }));
     } else if (stowed.length || attached.length) {
-      parts.push(`${stowed.length + attached.length} bag${stowed.length + attached.length === 1 ? "" : "s"} stowed`);
+      parts.push(t("quarry.ship.carrier.stowed", { n: stowed.length + attached.length }));
     }
     parts.push(where());
     return parts.join(" · ");
   });
-  const unloadTo = $derived(carriers.length === 1 ? `Unload to ${carriers[0].name}` : "Unload…");
-  const short = (b: MBag) => b.type_name.replace(/\s*bag$/i, "");
+  const unloadTo = $derived(carriers.length === 1 ? t("quarry.unload.to_ship", { ship: carriers[0].name }) : t("quarry.unload.open"));
+  const short = (b: MBag) => bagShort(b.type_name);
+  /** How many slots the rack has left, for the line over the empties. */
+  const slotsSaid = $derived({ limited: Number.isFinite(room) ? "yes" : "no", slots: Number.isFinite(room) ? room : 0 });
 </script>
 
+<!-- What a message writes quietly beside a figure, and its warning. -->
+{#snippet quiet(words: string)}<span class="of">{words}</span>{/snippet}
+{#snippet warned(words: string)}<span class="warn">{words}</span>{/snippet}
 
 {#snippet bagButton(b: MBag)}
   <button type="button" class="bag" class:on={picked("bag", b.id)} onclick={() => onpick({ kind: "bag", id: b.id })} aria-pressed={picked("bag", b.id)}>
     <span class="bn">{b.name}</span>
     <OreBar lines={b.lines} capacity={b.capacity} assumed={!b.entered && b.lines.some((l) => l.basis === "assumed")} {slots} />
-    <span class="num bf">{scu(b.fill)} / {scu(b.capacity)} · {short(b)}{#if b.fill > 0.0005} · {inertShare(b.lines)}% inert{/if}</span>
+    <span class="num bf">{t("quarry.bag.figures", { have: scu(b.fill), capacity: scu(b.capacity), type: short(b), has_inert: b.fill > 0.0005 ? "yes" : "no", inert: percent(inertShare(b.lines)) })}</span>
   </button>
 {/snippet}
 
@@ -182,12 +194,12 @@
 <article class="ship" class:on={onCard} class:here={ship.aboard} class:folds aria-label={ship.name} onclick={pickCard}>
   <header class="band">
     {#if folds}
-      <button type="button" class="opens" aria-expanded={expanded} aria-label="What's in {ship.name}" onclick={() => (expanded = !expanded)}><span class="caret" class:open={expanded} aria-hidden="true">▸</span></button>
+      <button type="button" class="opens" aria-expanded={expanded} aria-label={t("quarry.ship.opens", { ship: ship.name })} onclick={() => (expanded = !expanded)}><span class="caret" class:open={expanded} aria-hidden="true">▸</span></button>
     {/if}
     <button type="button" class="name" onclick={tap} aria-pressed={picked("ship", ship.id)}>{ship.name}</button>
-    <span class="type">{ship.role === "mining" ? "Mining" : "Carrier"}</span>
+    <span class="type">{ship.role === "mining" ? t("quarry.role.mining") : t("quarry.role.carrier")}</span>
     <span class="fill num">
-      {scu(ship.fill)}{#if ship.role === "mining" && ship.capacity}<span class="of"> / {scu(ship.capacity)} SCU</span>{:else}<span class="of"> SCU aboard</span>{/if}
+      {#if ship.role === "mining" && ship.capacity}<T id="quarry.fill.of" values={{ have: scu(ship.fill), capacity: scu(ship.capacity) }} small={quiet} />{:else}<T id="quarry.fill.aboard" values={{ have: scu(ship.fill) }} small={quiet} />{/if}
     </span>
   </header>
   {#if shut}
@@ -196,9 +208,9 @@
     <div class="short" transition:fold>
     <div class="foldrow">
       <OreBar lines={allLines} capacity={ship.capacity || ship.fill} assumed={bags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-      <span class="num small muted">{bags.length ? `${bags.length} bag${bags.length === 1 ? "" : "s"}` : "no bags"}{ship.fill > 0.0005 ? ` · ${inertShare(allLines)}% inert` : ""}</span>
+      <span class="num small muted">{t("quarry.ship.folded", { bags: bags.length, has_inert: ship.fill > 0.0005 ? "yes" : "no", inert: percent(inertShare(allLines)) })}</span>
     </div>
-    {#if stale}<p class="nudge small foldnudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</p>{/if}
+    {#if stale}<p class="nudge small foldnudge">{t("quarry.nudge", { time: duration(ship.mined_since_ms) })}</p>{/if}
     </div>
   {:else}
   <div class="whole" transition:fold>
@@ -209,14 +221,14 @@
         {#if ship.role === "mining" && carriers.length}
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
-        {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>Refine ›</button>{/if}
-        {#if allLines.some((l) => l.amount >= 0.005)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>Sell…</button>{/if}
-        <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
-        <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = selling = false), (editing = !editing))}>Edit…</button>
-        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>Remove…</button>
+        {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>{t("quarry.ship.refine")}</button>{/if}
+        {#if allLines.some((l) => l.amount >= 0.005)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>{t("quarry.ship.sell")}</button>{/if}
+        <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>{t("quarry.have.add_bags")}</button>
+        <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = selling = false), (editing = !editing))}>{t("quarry.ship.edit")}</button>
+        <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>{t("quarry.remove.open")}</button>
       </span>
     {/if}
-    {#if stale}<span class="nudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</span>{/if}
+    {#if stale}<span class="nudge">{t("quarry.nudge", { time: duration(ship.mined_since_ms) })}</span>{/if}
   </div>
   {#if editing && writes}
     <div class="rm"><EditForm {m} {ship} {attached} {dirty} onclose={() => (editing = false)} {onresult} /></div>
@@ -230,35 +242,35 @@
   {#if unloading}
     <div class="unload" transition:fold>
       {#if stale}
-        <p class="warn small">You've mined for {duration(ship.mined_since_ms)} since your last update: update first, so the bags move with what's in them.</p>
+        <p class="warn small">{t("quarry.unload.stale", { time: duration(ship.mined_since_ms) })}</p>
       {/if}
       <label class="set-field">
-        Unload to
+        {t("quarry.unload.to")}
         <select class="set-select" bind:value={carrier} onchange={suggest}>
           {#each carriers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
         </select>
       </label>
       <p class="small">
-        {#if full.length}{bagNames(full)} ({scu(sumFill(full))} SCU) go to {m.ships.find((s) => s.id === carrier)?.name}, stowed.{:else}No full bags on the rack.{/if}
+        {#if full.length}{t("quarry.unload.full", { n: full.length, bags: bagNames(full), amount: scu(sumFill(full)), ship: m.ships.find((s) => s.id === carrier)?.name ?? "" })}{:else}{t("quarry.unload.none")}{/if}
       </p>
       <div class="small">
-        Empties to put on the rack{#if Number.isFinite(room)} ({room} slot{room === 1 ? "" : "s"}){/if}:
         {#if empties.length}
+          {t("quarry.unload.empties.some", slotsSaid)}
           <span class="picks">
             {#each empties as b (b.id)}
               <label class="pickb"><input type="checkbox" class="set-check" checked={chosen.includes(b.id)} onchange={() => toggle(b.id)} /> {b.name} <span class="muted">{b.type_name}</span></label>
             {/each}
           </span>
         {:else}
-          <span class="warn">none in that ship.</span>
+          <T id="quarry.unload.empties.none" values={slotsSaid} warn={warned} />
         {/if}
-        {#if chosen.length > room}<span class="warn"> More than the rack has room for.</span>{/if}
-        {#if empties.length && Number.isFinite(room) && chosen.length < room}<span class="muted"> Fewer than the rack's {ship.rack}.</span>{/if}
+        {#if chosen.length > room}<span class="warn">{t("quarry.unload.empties.over")}</span>{/if}
+        {#if empties.length && Number.isFinite(room) && chosen.length < room}<span class="muted">{t("quarry.unload.empties.under", { slots: ship.rack ?? 0 })}</span>{/if}
       </div>
       <div class="acts">
-        {#if stale}<button type="button" class="set-btn small" onclick={() => { unloading = false; onupdate(); }}>Update first</button>{/if}
-        <button type="button" class="set-btn small" onclick={() => (unloading = false)}>Cancel</button>
-        <button type="button" class="set-btn small primary" disabled={busy || !carrier || chosen.length > room || (!full.length && !chosen.length)} onclick={unload}>Unload</button>
+        {#if stale}<button type="button" class="set-btn small" onclick={() => { unloading = false; onupdate(); }}>{t("quarry.unload.update_first")}</button>{/if}
+        <button type="button" class="set-btn small" onclick={() => (unloading = false)}>{t("kit.cancel")}</button>
+        <button type="button" class="set-btn small primary" disabled={busy || !carrier || chosen.length > room || (!full.length && !chosen.length)} onclick={unload}>{t("quarry.unload.go")}</button>
       </div>
     </div>
   {/if}
@@ -271,11 +283,11 @@
         {@const lines = addUp(r.bags.map((b) => b.lines))}
         <button type="button" class="bag grp" class:emptyrow={r.kind === "empty"} aria-expanded={!!open[key]} onclick={() => (open = { ...open, [key]: !open[key] })}>
           {#if r.kind === "empty"}
-            <span class="bn muted"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{r.bags.length} empty {r.bags[0].type_name}s ({bagNames(r.bags)}){r.bags[0].how === "attached" ? ", on the rack" : ""}</span>
+            <span class="bn muted"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{t("quarry.bags.empty", { n: r.bags.length, type: r.bags[0].type_name, bags: bagNames(r.bags), rack: r.bags[0].how === "attached" ? "yes" : "no" })}</span>
           {:else}
             <span class="bn"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{bagNames(r.bags)} <b class="count">×{r.bags.length}</b></span>
             <OreBar {lines} capacity={sumCap(r.bags)} assumed {slots} />
-            <span class="num bf">{scu(sumFill(r.bags))} / {scu(sumCap(r.bags))} · {short(r.bags[0])} · {inertShare(lines)}% inert</span>
+            <span class="num bf">{t("quarry.bag.figures", { have: scu(sumFill(r.bags)), capacity: scu(sumCap(r.bags)), type: short(r.bags[0]), has_inert: "yes", inert: percent(inertShare(lines)) })}</span>
           {/if}
         </button>
         {#if open[key]}
@@ -287,7 +299,7 @@
     {/each}
     {#if ship.refined?.length}
       <div class="own">
-        <span class="label">Refined</span>
+        <span class="label">{t("quarry.ship.refined")}</span>
         {#each ship.refined as l, i (i)}
           <span class="small">{l.what} <span class="muted num">{qualityLabel(l.quality)}</span> · <span class="num">{scu(l.amount)}</span></span>
         {/each}
@@ -295,13 +307,13 @@
     {/if}
     {#if ship.lines.length}
       <div class="own">
-        <span class="label">Own hold</span>
+        <span class="label">{t("quarry.ship.hold")}</span>
         {#each ship.lines as l (l.what + l.quality)}
           <span class="small"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
         {/each}
       </div>
     {:else if !bags.length && !ship.refined?.length}
-      <p class="muted small">Nothing aboard.</p>
+      <p class="muted small">{t("quarry.ship.empty")}</p>
     {/if}
   </div>
   </div>
