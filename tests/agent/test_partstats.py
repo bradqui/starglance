@@ -369,7 +369,9 @@ def test_a_tractor_beam():
     assert made == {"force": 5e5, "range": 150, "best": 75, "angle": 60}
 
 
-@pytest.mark.parametrize("kind", ["WeaponGun", "Missile", "Shield", "WeaponMining", "MiningModifier", "Turret"])
+@pytest.mark.parametrize(
+    "kind", ["WeaponGun", "Missile", "Shield", "WeaponMining", "MiningModifier", "Turret"]
+)
 def test_a_part_with_nothing_to_read_has_no_figures(kind):
     assert Bench().make(kind) == {}
 
