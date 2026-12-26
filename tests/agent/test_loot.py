@@ -106,8 +106,11 @@ class Game(GameDbFile):
         self.helmet = self.tag("Helmet")
         self.armor = self.tag("Armor", self.helmet)
         self.gun = self.tag("Gun")
-        self.party = self.tag("Party")
-        self.event = self.tag("Event", self.party)
+        self.party, self.fair = self.tag("Part1"), self.tag("Fair")
+        self.event = self.tag("Event", self.tag("ASDDelving", self.party), self.fair)
+        self.tag("LootGeneration", self.event)
+        self.song = self.tag("SoO")
+        self.tag("Music", self.tag("Event", self.song))
 
     def tag(self, name: str, *children: str) -> str:
         values = {"tagName": name, "children": list(children)}
@@ -217,53 +220,58 @@ def test_every_part_of_an_old_rule_counts(g):
     assert set(g.read()) == {"Good"}
 
 
-def test_whats_named_or_put_there_has_its_place(g):
-    named, put = g.item("Named", can=False), g.item("Put there", can=False)
+def test_whats_named_has_its_place(g):
+    named = g.item("Named\\n", can=False)
+    put, nameless, holder = g.item("Put there"), g.item("", can=False), g.item("PH - x")
     g.item("Pistol", g.gun)
-    nameless = g.item("", can=False)
-    g.place("ContestedZone_9", g.new(g.gun, names=[named], shared=True))
-    g.place("Loot_Caves_9", puts=[put, nameless], apart=True)
+    g.place("ContestedZone_9", g.new(g.gun, names=[named, nameless, holder], shared=True))
+    g.place("V3SlotPreset_TSG", puts=[put], apart=True)
+    read = g.read()
+    assert {n: i["at"] for n, i in read.items()} == {"Named": ["contested"], "Pistol": []}
+    assert g.left == 2
+
+
+def test_an_events_items_have_its_place_wherever_its_loot_is(g):
+    g.item("Party Hat", g.helmet, g.party)
+    g.item("Fair Hat", g.helmet, g.fair)
+    g.item("Hat", g.helmet)
+    g.item("Song Hat", g.helmet, g.song)
+    g.item("Party Pistol", g.gun, g.party)
+    out = ("Cumulative", [], [g.event])
+    party = g.theme(out, ("Additive", [g.party], []), ("Additive", [g.fair], []))
+    g.place("ContestedZone_9", g.new(g.armor), themes=[party])
     read = g.read()
     assert {n: i["at"] for n, i in read.items()} == {
-        "Named": ["contested"],
-        "Put there": ["cave"],
-        "Pistol": [],
-    }
-    assert g.left == 1
+        "Party Hat": ["onyx"],
+        "Hat": [],
+        "Song Hat": [],
+    }, "an event that isn't known is left out, and so is what no loot asks for"
 
 
-def test_an_events_items_have_its_place(g):
+def test_filters_take_an_events_items_out(g):
     g.item("Party Hat", g.helmet, g.party)
     g.item("Hat", g.helmet)
-    g.item("Pistol", g.gun)
-    out = ("Cumulative", [], [g.event])
-    party = g.theme(out, ("Additive", [g.party], []))
-    g.place("V3SlotPreset_ASDDelving", g.new(g.armor), themes=[party])
-    g.place("V3SlotPreset_Caves", g.new(g.armor), themes=[g.theme(out)])
-    read = g.read()
-    assert {n: i["at"] for n, i in read.items()} == {"Party Hat": ["onyx"], "Hat": []}
+    g.place("Loot_9", g.new(g.armor), themes=[g.theme(("Cumulative", [], [g.event]))])
+    assert set(g.read()) == {"Hat"}
 
 
-def test_in_nearly_every_place_is_in_none(g):
+def test_named_in_nearly_every_place_is_in_none(g):
     pen = g.item("Pen")
-    names = ("ContestedZone_9", "DistributionCentre_9", "Loot_Caves_9", "Kareah_9")
+    names = ("ContestedZone_9", "DistributionCentre_9", "V3SlotPreset_TSG", "Orb_9")
     for name in names[: loot.MANY]:
-        g.place(name, puts=[pen])
-    assert g.read()["Pen"]["at"] == ["contested", "distribution", "cave"]
-    g.place(names[3], puts=[pen])
+        g.place(name, g.new(names=[pen]))
+    assert g.read()["Pen"]["at"] == ["contested", "distribution", "extraction"]
+    g.place(names[3], g.new(names=[pen]))
     assert g.read()["Pen"]["at"] == []
 
 
 def test_a_record_that_says_no_place_gives_none(g):
-    g.place("Something", puts=[g.item("Thing")])
+    g.place("Something", g.new(names=[g.item("Thing")]))
     assert g.read()["Thing"]["at"] == []
     places = {
-        "A.LootGeneration_MultiSlotPreset_DerelictOutposts": "derelict",
         "A.Loot_Caves_Unoccupied_Sand_Stanton_Orbageddon": "orbital",
-        "A.Storm_LabFacility": "storm",
         "A.V3SlotPreset_SOO": "orison",
-        "A.Cave_Hurston_Rich": "cave",
-        "A.Cave_Full_Test": "",
+        "A.DistributionCentre_MultiConfig_Lobby": "distribution",
         "A.LootGeneration_SlotPreset_Generic": "",
     }
     assert {n: loot.place_of(n) for n in places} == places

@@ -163,6 +163,8 @@ class PublicLists:
         self.recipes: dict[str, dict] = {}
         """How things are crafted (recipes.py), for the catalog to know. Not a public list:
         it's from the player's own game files."""
+        self.looted: dict[str, dict] = {}
+        """What can turn up as loot (loot.py), the same way."""
         self._notify = notify
         self._clock = clock
         self._lists: dict[str, list[dict]] = {}
@@ -197,7 +199,12 @@ class PublicLists:
 
         self.catalog = await asyncio.to_thread(read)
         if self.catalog is not None:
-            self.catalog.craft(self.recipes)
+            self._tell(self.catalog)
+
+    def _tell(self, catalog: Catalog) -> None:
+        """What the player's own game files say."""
+        catalog.craft(self.recipes)
+        catalog.loot(self.looted)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -206,6 +213,12 @@ class PublicLists:
         self.recipes = recipes
         if self.catalog is not None:
             self.catalog.craft(recipes)
+            self._notify(self.state())
+
+    def loot(self, items: dict[str, dict]) -> None:
+        self.looted = items
+        if self.catalog is not None:
+            self.catalog.loot(items)
             self._notify(self.state())
 
     def _ready(self) -> bool:
@@ -224,6 +237,7 @@ class PublicLists:
             },
             "ready": c is not None,
             "recipes": len(c.recipes) if c is not None else 0,
+            "loot": len(c.looted) if c is not None else 0,
             "sections": c.sections() if c is not None else [],
             "old_days": c.old_days.get("item", OLD_DAYS) if c is not None else OLD_DAYS,
             "patch": c.patch.version if c is not None and c.patch else None,
@@ -325,7 +339,7 @@ class PublicLists:
             if self._task is me:
                 if self._ready():
                     catalog = await asyncio.to_thread(self._join)
-                    catalog.craft(self.recipes)  # here, so none that just came are missed
+                    self._tell(catalog)  # here, so none that just came are missed
                     self.catalog = catalog
                 self._task = None
                 self._notify(self.state())

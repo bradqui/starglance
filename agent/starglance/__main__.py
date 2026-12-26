@@ -282,7 +282,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
     await lists.start()
-    if playhead is None:  # from the game's own files (decisions 360.1 and 363.1)
+    if playhead is None:  # from the game's own files (decisions 360.1, 363.1 and 369.1)
+        from .loot import Loot
         from .recipes import Recipes
         from .shipfacts import ShipReading
 
@@ -290,6 +291,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             return reader.install.path if reader.install else None
 
         server.recipes = Recipes(folder, lists.craft)
+        server.loot = Loot(folder, lambda read: lists.loot(read["items"]))
         server.ships = ShipReading(folder, tools.know)
         server.ships.recall()
 

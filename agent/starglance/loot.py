@@ -4,9 +4,10 @@ kind of place, only where the files single the item out for one.
 - **Most loot is chosen by broad rules** ("any common helmet"), and nearly everything lootable
   comes up at nearly every kind of place. Listing those would say nothing, so such an item is
   only known to turn up as loot.
-- **A place is given** (``at``) when its loot names the item, when the item is put there by
-  itself, or when the place asks for an event's items and the item is one. One that's so in
-  more than ``MANY`` kinds of place is singled out for none.
+- **A place is given** (``at``) when the item is one of an event's own and some loot asks for
+  those (``EVENTS``), or when a place's loot names the item (``PLACES``). One named in more
+  than ``MANY`` kinds of place is singled out for none. What's put somewhere by itself, not in
+  loot, is left out: keycards, batteries and fuses for the most part.
 - **No chances.** The files only weigh items against each other.
 - How the game matches tags isn't written down anywhere: ``_Loot`` says what's taken to be so.
 
@@ -20,43 +21,54 @@ from collections.abc import Iterable, Iterator
 from typing import Any
 
 from .gamedb import GameDb, Record, Ref
-from .gamefacts import Kind, texts
+from .gamefacts import GameReading, Kind, texts
 from .recipes import _Reading
 
 VERSION = 1
 """Of what's kept, so a change in how it's read reads it again."""
 MANY = 3
-"""An item singled out in more kinds of place than this is in all of them, more or less."""
+"""An item named in more kinds of place than this is in all of them, more or less."""
 
 RARITIES = ("Common", "Uncommon", "Rare", "Epic", "Legendary")
-CAN, CANNOT, RARITY, EVENT = "CanGenerateAsLoot", "CannotGenerateAsLoot", "LootRarity", "Event"
+CAN, CANNOT = "CanGenerateAsLoot", "CannotGenerateAsLoot"
+LOOT, RARITY, EVENT = "LootGeneration", "LootRarity", "Event"
 """Tags by their names, which only these are looked up by: names aren't unique."""
 
+EVENTS = {
+    "ContestedZone": "contested",
+    "DCDelving": "distribution",
+    "ASDDelving": "onyx",
+    "Orbageddon": "orbital",
+    "DataCentre": "farro",
+    "Lab": "lazarus",
+    "RockCracker": "breaker",
+    "TSG": "extraction",
+    "WelcomeToNyx": "logistics",
+    "SoO": "orison",
+}
+"""Where the items of each event's tag are, by the tag's name below ``EVENT``. An event that
+isn't here gives no place, and its items aren't said to turn up anywhere."""
 PLACES = (
-    ("", r"template|_test|test_|prison"),
-    ("dcdelving", r"dcdelving"),
     ("onyx", r"asddelving"),
     ("orbital", r"orbageddon|^orb_"),
-    ("storm", r"storm_?breaker|^storm_"),
-    ("rockcracker", r"rockcracker"),
+    ("breaker", r"rockcracker"),
+    ("extraction", r"_tsg(_|$)"),
+    ("logistics", r"welcometonyx"),
     ("orison", r"_soo(_|$)"),
-    ("nyx", r"welcometonyx|levski"),
     ("contested", r"contestedzone"),
-    ("distribution", r"distributioncentre"),
-    ("asteroid", r"asteroidbase"),
-    ("cave", r"(^|_)caves?_|_caves$"),
-    ("derelict", r"derelict"),
-    ("outpost", r"outpost"),
-    ("junk", r"junksite"),
-    ("kareah", r"kareah"),
-    ("station", r"station"),
-    ("underground", r"ugfs?(_|$)"),
+    ("distribution", r"distributioncentre|dcdelving"),
 )
-"""Kinds of place by the names of their loot's records, the first that fits. "": not a place."""
+"""The same places by the names of their loot's records, the first that fits."""
+PLAIN = ("FPS_Consumable", "Cargo")
+"""Kinds of item that are never singled out by name: pens and commodities are everywhere."""
+
+
+_HOLDER = re.compile(r"PH\b")
+"""The start of a name that only holds a place for one."""
 
 
 def place_of(name: str) -> str:
-    """The kind of place a loot record is for, "" when its name doesn't say."""
+    """The place a loot record is for, "" when its name doesn't say one that's known."""
     low = name.rpartition(".")[2].lower()
     return next((place for place, says in PLACES if re.search(says, low)), "")
 
@@ -101,8 +113,13 @@ class _Loot(_Reading):
             yield tag
             tag = self.above.get(tag, "")
 
-    def is_event(self, tag: str) -> bool:
-        return any(self.names.get(t) == EVENT for t in self.up(self.above.get(tag, "")))
+    def event(self, tag: str) -> str | None:
+        """Where an event's tag puts its items: "" for one that isn't known, None for a tag
+        that isn't an event's. The nearest that's known counts."""
+        path = [self.names.get(t, "") for t in self.up(tag)]
+        if EVENT not in path[1:] or path[path.index(EVENT, 1) + 1 :] != [LOOT]:
+            return None
+        return next((EVENTS[n] for n in path if n in EVENTS), "")
 
     # ------------------------------------------------------------ rules
 
@@ -116,19 +133,16 @@ class _Loot(_Reading):
             out -= self.having.get(tag, set())
         return out
 
-    def old_table(self, ref: Any) -> tuple[set[str], set[str], set[str]]:
-        """(items by their tags, items by name, the tags wanted) of a ``LootTable``."""
+    def old_table(self, ref: Any) -> tuple[set[str], set[str]]:
+        """(items by their tags, items by name) of a ``LootTable``: it names none."""
         items: set[str] = set()
-        wanted: set[str] = set()
         for row in map(self.go, self.go(ref).get("lootArchetypes") or ()):
             rule = self.go(row.get("archetype"))
             pool: set[str] = set()
             for entry in self._entries(rule.get("primaryOrGroup")):
                 more = entry.get("additionalTags")
                 if entry.get("tag") is not None:
-                    tag = entry["tag"].id
-                    pool |= self.having.get(tag, set()) & self.fits(more)
-                    wanted |= {tag, *_ids(self.go(more).get("positiveTags"))}
+                    pool |= self.having.get(entry["tag"].id, set()) & self.fits(more)
             for group in rule.get("secondaryOrGroups") or ():
                 tags = _ids(e.get("tag") for e in self._entries(group))
                 if tags:
@@ -136,13 +150,12 @@ class _Loot(_Reading):
             for tag in _ids(self.go(rule.get("excludedTags")).get("tags")):
                 pool -= self.having.get(tag, set())
             items |= pool
-        return items, set(), wanted
+        return items, set()
 
-    def new_table(self, ref: Any) -> tuple[set[str], set[str], set[str]]:
+    def new_table(self, ref: Any) -> tuple[set[str], set[str]]:
         """The same of a ``LootTableV3Record``."""
         items: set[str] = set()
         named: set[str] = set()
-        wanted: set[str] = set()
         table = self.go(self.go(ref).get("lootTable"))
         for row in map(self.go, table.get("lootArchetypes") or ()):
             rule = self.go(row.get("archetype"))
@@ -152,10 +165,9 @@ class _Loot(_Reading):
                 pick = self.go(entry.get("selector"))
                 named |= set(_ids(self.go(pick.get("entityClasses")).get("entityClasses")))
                 tags = self.go(pick.get("tags"))
-                if asked := set(_ids(tags.get("positiveTags"))):
+                if tags.get("positiveTags"):
                     items |= self.fits(tags)
-                    wanted |= asked
-        return items, named, wanted
+        return items, named
 
     def _entries(self, group: Any) -> list[dict]:
         return [self.go(e) for e in self.go(group).get("entries") or ()]
@@ -199,32 +211,28 @@ class _Loot(_Reading):
         return self.go(at.get("subConfigManual"))
 
     def found(self, config: dict, over: list) -> tuple[set[str], set[str]]:
-        """(what can turn up by the rules, what's singled out) in one config."""
+        """(what can turn up by the rules, what's named) in one config."""
         reached: set[str] = set()
-        singled: set[str] = set()
+        every: set[str] = set()
         themes = [*over, *(config.get("lootThemes") or ())]
         for slot in map(self.go, config.get("subHarvestables") or ()):
             loot = self.go(slot.get("lootConfig"))
-            tables = [loot.get("lootTable"), loot.get("lootTableV3")]
-            if tables == [None, None]:
-                singled |= set(_ids([slot.get("harvestableEntityClass")]))
-                continue
             own = self.go(loot.get("lootConstraints")).get("themes") or ()
             filters = self.filters([*themes, *own])
-            for table, read in zip(tables, (self.old_table, self.new_table), strict=True):
+            for table, read in (
+                (loot.get("lootTable"), self.old_table),
+                (loot.get("lootTableV3"), self.new_table),
+            ):
                 if table is None:
                     continue
-                whole, named, wanted = read(table)
+                whole, named = read(table)
                 pool = whole
                 for mode, rule in filters:
-                    wanted = wanted | set(_ids(self.go(rule).get("positiveTags")))
                     fits = whole & self.fits(rule)
                     pool = pool | fits if mode == "Additive" else pool & fits
                 reached |= pool
-                singled |= named
-                for tag in filter(self.is_event, wanted):
-                    singled |= pool & self.having.get(tag, set())
-        return reached, singled
+                every |= named
+        return reached, every
 
 
 def _ids(refs: Any) -> list[str]:
@@ -233,30 +241,41 @@ def _ids(refs: Any) -> list[str]:
 
 def extract(data: bytes, ini: str) -> dict:
     """``{"items": {id: {name, kind, maker, rarity, at}}, "left": how many had no name}``.
-    ``rarity`` is one of ``RARITIES`` or "", ``at`` the kinds of place (``PLACES``)."""
+    ``rarity`` is one of ``RARITIES`` or "", ``at`` the places (those of ``EVENTS``)."""
     loot = _Loot(GameDb(data), texts(ini))
-    at: dict[str, set[str]] = {}
+    reached: set[str] = set()
+    named: dict[str, set[str]] = {}
     for record, configs in loot.configs():
         place = place_of(record.name)
         for config, over in configs:
-            reached, singled = loot.found(config, over)
-            for item in reached | singled:
-                at.setdefault(item, set())
-            if place:
-                for item in singled:
-                    at[item].add(place)
-    order = [place for place, _ in PLACES]
+            some, by_name = loot.found(config, over)
+            reached |= some
+            for item in by_name:
+                named.setdefault(item, set()).update([place] if place else ())
+    events: dict[str, set[str]] = {}
+    for tag, having in loot.having.items():
+        if (place := loot.event(tag)) is not None:
+            for item in having:
+                events.setdefault(item, set()).add(place)
     items: dict[str, dict] = {}
     left = 0
-    for rid, places in sorted(at.items()):
+    for rid in sorted(reached | set(named)):
         item = loot.item(Ref(rid))
-        if item is None:
+        name = " ".join(item["name"].replace("\\n", " ").split()) if item else ""
+        if item is None or not name or item["kind"][0] == "UNDEFINED" or _HOLDER.match(name):
             left += 1
             continue
+        at = events.get(rid)
+        if at is None:
+            at = named.get(rid, set())
+            if len(at) > MANY or item["kind"][0] in PLAIN:
+                at = set()
+        elif at == {""}:
+            continue
         rarity = RARITIES[loot.rare[rid]] if rid in loot.rare else ""
-        few = sorted(places, key=order.index) if len(places) <= MANY else []
-        items[rid] = {**item, "rarity": rarity, "at": few}
+        items[rid] = {**item, "name": name, "rarity": rarity, "at": sorted(at - {""})}
     return {"items": items, "left": left}
 
 
-KIND = Kind("loot", VERSION, "items", extract)
+class Loot(GameReading):
+    kind = Kind("loot", VERSION, "items", extract)

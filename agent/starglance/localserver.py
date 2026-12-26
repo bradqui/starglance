@@ -388,6 +388,8 @@ class LocalServer:
         self.lists = None
         """Public price lists (publiclists.PublicLists, decisions 287.1 and 287.4). Paired
         devices search them; only this server switches them on or off (decision 287.2)."""
+        self.loot = None
+        """What can turn up as loot, from the same files (loot.Loot, decision 369.1)."""
         self.recipes = None
         """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
         none in a replay."""
@@ -978,8 +980,8 @@ class LocalServer:
         if self.lists is None:
             return web.json_response({"error": "Public lists aren't running."}, status=503)
         self.lists.touch(tool := request.query.get("for", ""))
-        if tool in ("finder", "shopping") and self.lists.on and self.recipes is not None:
-            self.recipes.touch()
+        if tool in ("finder", "shopping") and self.lists.on:
+            self._touch_game()
         return web.json_response(self.lists.state())
 
     async def _lists_set(self, request: web.Request) -> web.Response:
@@ -997,9 +999,15 @@ class LocalServer:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
-        if on and self.recipes is not None:
-            self.recipes.touch()
+        if on:
+            self._touch_game()
         return web.json_response(self.lists.state())
+
+    def _touch_game(self) -> None:
+        """What the lists are joined with from the game's own files."""
+        for reading in (self.recipes, self.loot):
+            if reading is not None:
+                reading.touch()
 
     def _where(self):
         latest = self.pipeline.latest
@@ -1035,7 +1043,8 @@ class LocalServer:
         item = self.lists.catalog.item(request.query.get("id", ""), self._where())
         if item is None:
             return web.json_response(
-                {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
+                {"error": "Nobody sells that now, and the game's files don't say how to get it."},
+                status=404,
             )
         return web.json_response(item)
 
