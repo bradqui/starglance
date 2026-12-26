@@ -31,6 +31,7 @@ from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
 from .toolregistry import TOOLS
+from .toolships import YourShips
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -114,6 +115,8 @@ class ToolSessions:
         self._ship_id: str | None = None
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
+        self.yours = YourShips(self)
+        """The ships you own, whichever tool added each (decision 377.1)."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
         """Open spans of the running session: kind -> (rowid, value, start)."""
         self.running: str | None = None

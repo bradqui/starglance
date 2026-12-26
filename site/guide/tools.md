@@ -6,12 +6,13 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are five tools, each named after a place:
+There are six tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 - **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
+- **[Spacedock](#spacedock)** shows what's on a ship, and what fits it.
 - The **[Ledger](#ledger)** shows everything you have and where it is, whichever tool you entered it in.
 
 ## Sessions
@@ -107,6 +108,19 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 
 Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
 
+## Spacedock
+
+Spacedock shows any ship the way it comes, and what else goes on it.
+
+- **Pick a ship.** Yours are listed first, with the one you're in at the top, then every ship in your game's files. **I have this ship** adds it to your Ledger.
+- **Its mounts** are in groups: weapons, missiles and bombs, systems, utility and flight. What sits on another mount is inside it, like a gun on its gimbal. A mount marked **Part of the ship** can't be changed.
+- **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
+- **Parts no shop sells** are in a list of their own under the ones you can buy or craft.
+- **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
+- **Guns, racks and the rest** need **Get ships' mounts**, the same switch as in the Market. Without it, you see what's inside the ship: shields, coolers, power plants, and quantum and jump drives.
+
+Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Spacedock shows ships as they come, not what you've fitted yourself. Liveries aren't in it yet.
+
 ## Ledger
 
 The Ledger shows everything you have in one place: your ships and what's in them, bags, ore and refined material, refinery jobs, and what you got for your lists.
@@ -114,8 +128,9 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
 - **Find something** by its name, or by the ship, bag or station it's in.
 - **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market. For a ship part, you also see its figures.
-- **Add** something you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
-- **Change an item or a ship** after you click it: **Move** it to a place or into one of your ships, or say it was **Used**, **Sold** or **Lost**. You can do that with all of them or just some. What you sold it for is optional, and is kept as income. **Still there** updates when you last saw it. **Remove** is for something you entered by mistake. If a list in Requisitions counts it and you didn't add it here, remove it from there instead.
+- **Add your ships** with **Add**, then **Ship**. Search every ship in your game's files and pick as many as you like, even two of the same. The other tools then know they're yours: the Market lists them first under **Fits my ship**, and Quarry offers them under **+ Ship**.
+- **Add** something else you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
+- **Change an item or a ship** after you click it: **Move** it to a place or into one of your ships, or say it was **Used**, **Sold** or **Lost**. You can do that with all of them or just some. What you sold it for is optional, and is kept as income. **Still there** updates when you last saw it. **Rename** gives a ship your own name, in every tool. **Remove** is for something you entered by mistake. If a list in Requisitions counts it and you didn't add it here, remove it from there instead.
 - **Moving, selling or losing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise.
 - **Some things are changed in their own tool:** Quarry for ore, bags and mining ships, Refinery for jobs and refined material. There's a button that takes you there. You can't sell or lose a ship here while there's ore, bags or refined material in it.
 - **Undo** takes back the last change you made here, until you make another one or the thing itself changes.

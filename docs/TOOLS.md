@@ -12,6 +12,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
+| Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -70,12 +71,22 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 - **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
 - **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, quantum and jump drives. Say nothing about any other kind from that: the files don't tell which mounts are fixed.
-- **`ships.goes(part, ship, mounts)`** is the same for every kind, with the ship's mounts from FleetYards (`mounts.py`, 370.1), which are only here for ships the player picked in the Market after saying yes. Never ask for the mounts of a ship just because the player has it.
+- **`ships.goes(part, ship, mounts)`** is the same for every kind, with the ship's mounts from FleetYards (`mounts.py`, 370.1), which are only here for ships the player picked in the Market or Spacedock after saying yes. Never ask for the mounts of a ship just because the player has it.
 - **`part.stats`** is what a part does, in figures (372.1): plain numbers by key, only the ones the files have. Show them with `PartStats.svelte`, so they're called the same everywhere.
 - **It fills in, it doesn't decide.** What the player entered stays, and what the files wouldn't allow is said, not refused.
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
 - **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build. Opening the Market reads them too.
 - **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
+
+## The ships you own
+
+`self.sessions.yours` is the one answer to "which ships are mine" (377.1). **Never work it out from the ledger yourself:** `ledger.entries("ship")` also has a friend's ship the player mined in, and one that hasn't come yet.
+
+- **`yours.ships()`** is their entries, oldest first. Two of a model are two entries.
+- **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
+- **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
+- **`yours.called(name)`** is a name no other ship has, for one your tool adds.
+- **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
 
 ## What happened: records and events
 
@@ -124,6 +135,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 
 - Its entry goes in `TOOLS` (`lib/tools.svelte.ts`) and `PAGES` (`components/tools/pages.ts`). It gets `state`, its own shape, and `host`, what every page gets.
 - Ask with `toolCall(id, body)`.
+- **`host` is new on every clock tick.** What an effect or a part of the page goes by is taken from it by value first: `const where = $derived(host.where)`. Read straight from it, the page asks for everything again each second.
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.
 - **Ask before what can't be undone** (`Ask.svelte`), and not before what can.

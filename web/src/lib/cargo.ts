@@ -41,6 +41,8 @@ export interface CargoState {
   /** What left your hands lately, the last first: `state` says how. */
   gone: Thing[];
   places: Spot[];
+  /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
+  models: number;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;
 }
@@ -54,6 +56,22 @@ export interface Known {
   maker: string;
 }
 export const lookAt = () => toolCall<{ known: Record<string, Known> }>("cargo", { action: "look" }).then((r) => r.known);
+
+/** A ship the player's game files know, and how many of it are yours. */
+export interface Model {
+  cls: string;
+  name: string;
+  have: number;
+}
+export const askShips = () => toolCall<{ ships: Model[] }>("cargo", { action: "ships" }).then((r) => r.ships);
+
+/** The ships a search finds: every word of it in the name, those that start with it first. */
+export function findShips(all: Model[], q: string): Model[] {
+  const words = low(q).split(/\s+/).filter(Boolean);
+  const found = all.filter((m) => words.every((w) => low(m.name).includes(w)));
+  const starts = (m: Model) => low(m.name).split(/\s+/).some((w) => w.startsWith(words[0] ?? ""));
+  return [...found.filter(starts), ...found.filter((m) => !starts(m))];
+}
 
 export const MATERIAL = ["ore", "refined", "inert"];
 /** The kinds as the filter names them. */

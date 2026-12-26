@@ -111,6 +111,10 @@ class Ship(NamedTuple):
     tags: frozenset[str]
     places: Counter[tuple]
     """How many it has of each sort of place inside (``Part.place``)."""
+    id: str = ""
+    """The game's own, which the price lists have for most."""
+    comes: tuple[str, ...] = ()
+    """The classes of what it comes with inside (``INSIDE``), one for each."""
 
     def takes(self, part: Part) -> int:
         """In how many of its places a part goes, for one of ``INSIDE``."""
@@ -167,7 +171,10 @@ class ShipFacts:
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             places = Counter(parts[p].place for p in s["parts"])
             tags = frozenset(s["tags"])
-            self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags), s["also"], tags, places)
+            slots, comes = len(stock), tuple(c.lower() for c in s["parts"])
+            self.ships[cls] = Ship(
+                cls, s["name"], slots, tuple(bags), s["also"], tags, places, s["id"], comes
+            )
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls
             if s["also"]:
@@ -191,6 +198,27 @@ class ShipFacts:
             cls = self._names[words] if words in self._names else self._unmarked.get(words)
         return self.ships.get(cls or "")
 
+    def part(self, cls: str) -> Part | None:
+        """By its class, in lower case."""
+        return self._parts.get(cls)
+
+    def inside(self, ship: Ship) -> tuple[Mount, ...]:
+        """The places inside a ship, from what it comes with: what's known without its mounts."""
+        return tuple(
+            Mount(frozenset({p.kind}), p.size, p.size, False, c)
+            for c in ship.comes
+            if (p := self._parts.get(c)) is not None
+        )
+
+    def stays(self, m: Mount) -> bool:
+        """Nothing else goes there: it's part of the ship."""
+        return m.fixed or m.has in FIXED
+
+    def choices(self, m: Mount, given: frozenset[str]) -> list[Part]:
+        """The parts that go on one mount, in place of what's there. ``given``: the tags of the
+        ship, and of each part it's on."""
+        return [p for p in self.parts if self._takes(m, p, given)]
+
     def goes(self, part: Part, ship: Ship, mounts: Iterable[Mount]) -> int:
         """On how many of a ship's mounts a part goes, those on what it comes with too."""
         if part.kind == "MiningModifier":
@@ -211,7 +239,7 @@ class ShipFacts:
         return max(int(self._takes(m, part, given)), sum(self._goes(part, x, on) for x in m.on))
 
     def _takes(self, m: Mount, part: Part, given: frozenset[str]) -> bool:
-        if m.fixed or m.has in FIXED or not m.least <= part.size <= m.most:
+        if self.stays(m) or not m.least <= part.size <= m.most:
             return False
         here = self._parts.get(m.has)
         if here is None:

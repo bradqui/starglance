@@ -1,0 +1,272 @@
+<script lang="ts" module>
+  import type { DockPick } from "../../../lib/spacedock";
+
+  // What's open stays while another tool is looked at.
+  const pick = $state<DockPick>({ cls: "", at: "", part: "" });
+</script>
+
+<script lang="ts">
+  // Spacedock's page (decision 378.1), in the Market's frame: your ships and all others, the picked
+  // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
+  // picking one is what may have FleetYards asked for its mounts (370.1).
+  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { FLEETYARDS_URL, lists, openLists, switchMounts } from "../../../lib/lists.svelte";
+  import { phone } from "../../../lib/phone.svelte";
+  import { view } from "../../../lib/remote.svelte";
+  import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { dockShip, dockShips, mountGroups, type DockShip, type DockShips } from "../../../lib/spacedock";
+  import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import Said from "../Said.svelte";
+  import "../shop.css";
+  import FitPanel from "./FitPanel.svelte";
+  import Mount from "./Mount.svelte";
+
+  // It keeps no records yet, so its state is empty.
+  let { host }: { state?: unknown; host: ToolHostInfo } = $props();
+  // By value: the host is made anew on every clock tick, and a tick asks for nothing again.
+  const socket = $derived(host.socket);
+  const where = $derived(host.where);
+  const s = $derived(lists.state);
+  const mounts = $derived(s?.mounts ?? null);
+  let failed = $state("");
+
+  $effect(() => {
+    if (socket !== "open") return;
+    openLists("spacedock").then(
+      () => (failed = ""),
+      (e: Error) => (failed = e.message),
+    );
+  });
+
+  // ---------------------------------------------------------------- the ships
+  let fleet = $state.raw<DockShips | null>(null);
+  /** The ships in the records: when they change, yours are asked for again. */
+  const kept = $derived(JSON.stringify(((host.part("cargo") as { things?: { kind: string; id: string; name: string | null; place: string | null }[] } | undefined)?.things ?? []).filter((t) => t.kind === "ship").map((t) => [t.id, t.name, t.place])));
+  const known = $derived(s?.ships ?? 0);
+  const ready = $derived(!!s);
+  $effect(() => {
+    void kept;
+    void known;
+    if (!ready || socket !== "open") return;
+    const stop = new AbortController();
+    dockShips(stop.signal).then(
+      (f) => (fleet = f),
+      () => {}, // not read yet: asked again when they are
+    );
+    return () => stop.abort();
+  });
+  let q = $state("");
+  const words = $derived(q.trim().toLowerCase().split(/\s+/).filter(Boolean));
+  const like = (...names: string[]) => words.every((w) => names.some((n) => n.toLowerCase().includes(w)));
+  const yours = $derived((fleet?.yours ?? []).filter((x) => like(x.name, x.model)));
+  const all = $derived((fleet?.ships ?? []).filter((x) => like(x.name)));
+
+  // ---------------------------------------------------------------- the picked one
+  let ship = $state.raw<DockShip | null>(null);
+  let shipFailed = $state("");
+  const listed = $derived(!!fleet);
+  const mounted = $derived(!!mounts?.known.includes(pick.cls));
+  $effect(() => {
+    const cls = pick.cls;
+    void mounted;
+    void known;
+    if (!cls || !listed || socket !== "open") return;
+    const stop = new AbortController();
+    dockShip(cls, stop.signal).then(
+      (x) => {
+        // Its mounts came: a path from before them means another place.
+        if (ship?.cls === x.cls && ship.whole !== x.whole) Object.assign(pick, { at: "", part: "" });
+        ship = x;
+        shipFailed = "";
+      },
+      (e: Error) => e.name !== "AbortError" && ((ship = null), (shipFailed = e.message)),
+    );
+    return () => stop.abort();
+  });
+  const shown = $derived(ship?.cls === pick.cls ? ship : null);
+  const groups = $derived(shown ? mountGroups(shown.mounts) : []);
+  const have = $derived((fleet?.yours ?? []).filter((x) => x.cls === pick.cls));
+  function open(cls: string) {
+    if (cls !== pick.cls) Object.assign(pick, { cls, at: "", part: "" });
+  }
+  function mount(at: string) {
+    Object.assign(pick, { at: pick.at === at ? "" : at, part: "" });
+  }
+
+  let busy = $state(false);
+  let mountsFailed = $state("");
+  async function getMounts() {
+    busy = true;
+    mountsFailed = "";
+    try {
+      await switchMounts(true, pick.cls);
+    } catch (e) {
+      mountsFailed = (e as Error).message;
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** The ledger is the Ledger's to change, and lists are Requisitions'. */
+  const owns = $derived(host.may("cargo") && !!host.part("cargo"));
+  const adds = $derived(host.may("shopping") && !!host.part("shopping"));
+  $effect(() => {
+    shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
+  });
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key !== "Escape" || !pick.at || e.defaultPrevented) return;
+    if (e.target instanceof HTMLInputElement && e.target.value) return;
+    if (pick.part) pick.part = "";
+    else pick.at = "";
+  }
+
+  let width = $state(0);
+  const single = $derived(phone.on || (width > 0 && width < 700));
+  const aside = $derived(!single && width >= 1000);
+  const panel = $derived(!!shown && !!pick.at);
+
+  // On a phone a mount's page opens at its top, and Back is at the row it was.
+  let root = $state<HTMLElement>();
+  let last = "";
+  $effect(() => {
+    const key = single && panel ? `${pick.at} ${pick.part}` : "";
+    if (key === last || !root) return;
+    const from = last.split(" ")[0];
+    last = key;
+    if (key) root.scrollIntoView({ block: "start" });
+    else root.querySelector(`[data-at="${CSS.escape(from)}"]`)?.scrollIntoView({ block: "center" });
+  });
+</script>
+
+<svelte:window {onkeydown} />
+
+<div class="shop dock" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
+  {#if !s}
+    <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
+  {:else if !fleet}
+    <p class="wait">Spacedock reads its ships from your game's files. They aren't read yet: it takes a few seconds, and Star Citizen has to be installed on {view.remote ? "the" : "this"} PC.</p>
+  {:else}
+    {#if !aside && !(single && panel)}
+      <select class="set-select" aria-label="Ship" value={pick.cls} onchange={(e) => open(e.currentTarget.value)}>
+        <option value="">Pick a ship</option>
+        {#if fleet.yours.length}
+          <optgroup label="Yours">{#each new Map(fleet.yours.map((x) => [x.cls, x])).values() as x (x.cls)}<option value={x.cls}>{x.model}{x.in ? " (you're in it)" : ""}</option>{/each}</optgroup>
+        {/if}
+        <optgroup label="All ships">{#each fleet.ships as x (x.cls)}{#if !fleet.yours.some((y) => y.cls === x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}</optgroup>
+      </select>
+    {/if}
+    <div class="cols" class:aside class:open={panel && !single}>
+      {#if aside}
+        <nav class="card panel-frame side" aria-label="Ships">
+          <input class="set-input" type="search" placeholder="Find a ship" aria-label="Find a ship" autocomplete="off" spellcheck="false" bind:value={q} />
+          {#if yours.length}
+            <div class="field">
+              <span class="label">Yours</span>
+              {#each yours as x (x.id)}
+                <button type="button" class="sec" class:on={pick.cls === x.cls} aria-current={pick.cls === x.cls} onclick={() => open(x.cls)}
+                  ><span>{x.name}{#if x.in || (x.name !== x.model && !x.model.endsWith(x.name))}<span class="sub">{x.in ? "You're in it" : x.model}</span>{/if}</span></button
+                >
+              {/each}
+            </div>
+          {/if}
+          <div class="field">
+            <span class="label">All ships</span>
+            {#each all as x (x.cls)}<button type="button" class="sec far" class:on={pick.cls === x.cls} aria-current={pick.cls === x.cls} onclick={() => open(x.cls)}><span>{x.name}</span></button>{:else}<p class="note">No ship is called that.</p>{/each}
+          </div>
+        </nav>
+      {/if}
+
+      {#if !(single && panel)}
+        <section class="card panel-frame results" aria-label={shown?.name ?? "The picked ship"}>
+          {#if !pick.cls}
+            <p class="none">Pick a ship to see what's on it, and what else fits.</p>
+          {:else if shipFailed}
+            <p class="set-alert warn">{shipFailed}</p>
+          {:else if shown}
+            <div class="head">
+              <div class="row">
+                <h2 class="title">{shown.name}</h2>
+                {#if have.length}<span class="chip on">{have.length > 1 ? `You have ${have.length}` : "Yours"}</span>
+                {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>I have this ship</button>{/if}
+              </div>
+              {#if shown.whole}
+                <p class="note">As it comes. Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files. Liveries aren't in it.</p>
+              {:else if mounts?.fetching === shown.cls}
+                <p class="note" aria-live="polite">What's inside it. Getting its mounts from FleetYards.net, for the guns and the rest…</p>
+              {:else}
+                <p class="note">
+                  Only what's inside it: shields, coolers, power plants, quantum and jump drives.
+                  {#if mounts?.on}{mounts.errors[shown.cls] ? `${mounts.errors[shown.cls]}, so guns, racks and the rest aren't shown.` : ""}{:else if mounts}Guns, racks and the rest need its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. It then sees your IP address and which ships you pick here.{/if}
+                </p>
+                {#if mounts && !mounts.on}
+                  {#if view.remote}<p class="note">You can switch this on at the PC.</p>
+                  {:else}<div><button type="button" class="set-btn small" disabled={busy} onclick={getMounts}>Get ships' mounts</button></div>{/if}
+                {/if}
+              {/if}
+              {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
+            </div>
+            <div class="mounts">
+              {#each groups as g (g.name)}
+                <section class="group" aria-label={g.name}>
+                  <h3 class="label">{g.name}</h3>
+                  {#each g.mounts as m (m.at)}<Mount mount={m} picked={pick.at} onpick={mount} />{/each}
+                </section>
+              {:else}
+                <p class="none">Your game files don't say what's inside this one.</p>
+              {/each}
+            </div>
+          {:else}
+            <p class="none">Looking it up…</p>
+          {/if}
+        </section>
+      {/if}
+
+      {#if panel && shown}
+        <section class="card panel-frame detail" aria-label="What fits there">
+          <FitPanel ship={shown} at={pick.at} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onclose={() => (pick.at = "")} />
+        </section>
+      {/if}
+    </div>
+    {#if cargo.said}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
+    {:else if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
+  {/if}
+</div>
+
+<style>
+  .dock {
+    scroll-margin-top: 72px; /* the top bar stays over the page */
+  }
+  .far {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 28px;
+  }
+  .sec .sub {
+    display: block;
+  }
+  .mounts {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    align-content: start;
+    gap: 14px;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--line);
+  }
+  .dock:not(.page) .mounts {
+    overflow: visible;
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  h3 {
+    margin: 0;
+  }
+</style>

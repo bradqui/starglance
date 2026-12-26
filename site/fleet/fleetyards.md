@@ -29,7 +29,7 @@ The pictures are of Star Citizen's own ships and items, so the artwork belongs t
 
 ## What fits your ship
 
-In the [Market](/guide/tools#market), **Fits my ship** can show the guns, missile racks, and other parts that go on a ship, by the ship's mounts from FleetYards.net. This is off until you click **Get ships' mounts**. The Starglance app then asks FleetYards.net for each ship you pick there, and keeps its mounts on your PC. Which parts go on a mount comes from your own game files.
+In the [Market](/guide/tools#market), **Fits my ship** can show the guns, missile racks, and other parts that go on a ship, by the ship's mounts from FleetYards.net. This is off until you click **Get ships' mounts**. The Starglance app then asks FleetYards.net for each ship you pick there or in [Spacedock](/guide/tools#spacedock), and keeps its mounts on your PC. Which parts go on a mount comes from your own game files.
 
 ## Your org's hangar
 
