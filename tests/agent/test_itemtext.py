@@ -198,6 +198,8 @@ def test_the_log_counts_what_the_market_has_and_names_nothing(tmp_path, caplog):
         "Descriptions: 3 of the Market's 4 items (2 by id, 1 by name, 0 by key)",
         "Descriptions: 2 of the Market's 2 ships (0 by id, 1 by name, 1 by key)",
     ], "once, with what's only crafted"
+    [files] = [r.getMessage() for r in caplog.records if r.name == "starglance.gamefacts"]
+    assert files == "Game files: descriptions: 3, 2 left out", "the items' names"
     everything = " ".join(r.getMessage() for r in caplog.records)
     assert not any(word in everything for word in ("Rampart", "Heron", "rain"))
 

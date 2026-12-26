@@ -124,7 +124,7 @@ class Descriptions(GameReading):
     """``catalog``: the price lists' things, or None: only for the log to say how many of them
     have a description."""
 
-    kind = Kind("descriptions", VERSION, "ids", extract)
+    kind = Kind("descriptions", VERSION, "item", extract)
 
     def __init__(
         self,
