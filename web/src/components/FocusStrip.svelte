@@ -4,12 +4,18 @@
   // with the numbers that matter in this phase. It never moves; only its content changes.
   import { alertLights } from "../lib/alerts";
   import type { PanelCtx } from "../lib/context";
-  import { altitude, LIGHT_NAMES, pct, placeText, speedIn } from "../lib/format";
-  import { PHASE_NAMES, type Phase } from "../lib/phase";
+  import { altitude, lightName, pct, placeText, speedIn } from "../lib/format";
+  import { fixed, t } from "../lib/lang/lang.svelte";
+  import type { Phase } from "../lib/phase";
 
   let { ctx, phase }: { ctx: PanelCtx; phase: Phase } = $props();
 
-  const items = $derived.by((): [string, string, string?][] => {
+  /** What a number in the strip is: its label is the key `strip.label.<id>`. */
+  type Item = "health" | "oxygen" | "where" | "agl" | "vsi" | "gear" | "speed" | "altitude" | "hydrogen" | "route" | "quantum_to" | "quantum_fuel" | "shields" | "warnings" | "guns" | "decoys";
+  /** A number with its unit: "212 m/s". */
+  const reading = (value: string, unit: string) => t("strip.reading", { value, unit });
+
+  const items = $derived.by((): [Item, string, string?][] => {
     const s = ctx.snap;
     const ship = s.ship;
     const f = ship?.flight;
@@ -20,55 +26,56 @@
     switch (phase) {
       case "foot":
         return [
-          ["Health", pct(v?.health ?? null), v?.health != null && v.health < 0.5 ? "bad" : ""],
-          ["Oxygen", pct(v?.oxygen ?? null), v?.oxygen != null && v.oxygen < 0.3 ? "bad" : ""],
-          ["Where", place ?? "—"],
+          ["health", pct(v?.health ?? null), v?.health != null && v.health < 0.5 ? "bad" : ""],
+          ["oxygen", pct(v?.oxygen ?? null), v?.oxygen != null && v.oxygen < 0.3 ? "bad" : ""],
+          ["where", place ?? "—"],
         ];
       case "landing": {
         const agl = f?.radar_alt;
         return [
-          ["Above ground", agl == null ? "—" : `${Math.round(agl)} m`, agl != null && agl < 20 ? "warn" : ""],
-          ["Vert speed", f?.vsi == null ? "—" : `${f.vsi > 0 ? "+" : ""}${f.vsi.toFixed(1)} m/s`, f?.vsi != null && f.vsi < -10 ? "warn" : ""],
-          ["Gear", ship?.gear ? ship.gear[0].toUpperCase() + ship.gear.slice(1) : "—", ship?.gear === "retracted" ? "warn" : ""],
-          ["Speed", `${spd.value} ${spd.unit}`],
+          ["agl", agl == null ? "—" : reading(String(Math.round(agl)), t("unit.m")), agl != null && agl < 20 ? "warn" : ""],
+          ["vsi", f?.vsi == null ? "—" : reading(`${f.vsi > 0 ? "+" : ""}${fixed(f.vsi, 1)}`, t("unit.ms")), f?.vsi != null && f.vsi < -10 ? "warn" : ""],
+          // (A state this page doesn't know shows as its own name, capitalized.)
+          ["gear", ship?.gear ? t("strip.gear", { state: ship.gear, name: ship.gear[0].toUpperCase() + ship.gear.slice(1) }) : "—", ship?.gear === "retracted" ? "warn" : ""],
+          ["speed", reading(spd.value, spd.unit)],
         ];
       }
       case "cruise": {
         const alt = altitude(f?.alt ?? null);
         return [
-          ["Speed", `${spd.value} ${spd.unit}`],
-          ["Altitude", `${alt.value} ${alt.unit}`.trim()],
-          ["Hydrogen", pct(f?.h2_fuel ?? null), f?.h2_fuel != null && f.h2_fuel < 0.25 ? "warn" : ""],
-          [route?.destination ? "Route" : "Where", route?.destination ?? place ?? "—"],
+          ["speed", reading(spd.value, spd.unit)],
+          ["altitude", alt.unit ? reading(alt.value, alt.unit) : alt.value],
+          ["hydrogen", pct(f?.h2_fuel ?? null), f?.h2_fuel != null && f.h2_fuel < 0.25 ? "warn" : ""],
+          [route?.destination ? "route" : "where", route?.destination ?? place ?? "—"],
         ];
       }
       case "quantum":
         return [
-          ["Quantum to", route?.destination ?? "—"],
-          ["Quantum fuel", f?.qt_fuel == null ? "—" : pct(f.qt_fuel)],
-          ["Hydrogen", pct(f?.h2_fuel ?? null)],
+          ["quantum_to", route?.destination ?? "—"],
+          ["quantum_fuel", f?.qt_fuel == null ? "—" : pct(f.qt_fuel)],
+          ["hydrogen", pct(f?.h2_fuel ?? null)],
         ];
       case "combat": {
-        const lights = Object.keys(alertLights(ship?.lights ?? {}, ship?.master_mode)).map((k) => LIGHT_NAMES[k] ?? k.toUpperCase());
+        const lights = Object.keys(alertLights(ship?.lights ?? {}, ship?.master_mode)).map((k) => lightName(k));
         const w = s.weapons;
         const decoys = w?.countermeasures.find((c) => c.type.toLowerCase().includes("decoy"));
         return [
-          ["Shields", ship?.shields.powered === false ? "Down" : ship?.shields.powered ? "Up" : "—", ship?.shields.powered === false ? "bad" : ""],
-          ["Warnings", lights.length ? lights.join(" · ") : "None", lights.length ? "warn" : ""],
-          ["Guns ready", w ? `${w.guns.filter((g) => g.ready).length} / ${w.guns.length}` : "—"],
-          ["Decoys", decoys ? String(decoys.count) : "—", decoys?.count === 0 ? "bad" : ""],
+          ["shields", ship?.shields.powered === false ? t("strip.shields.down") : ship?.shields.powered ? t("strip.shields.up") : "—", ship?.shields.powered === false ? "bad" : ""],
+          ["warnings", lights.length ? lights.join(" · ") : t("strip.warnings.none"), lights.length ? "warn" : ""],
+          ["guns", w ? `${w.guns.filter((g) => g.ready).length} / ${w.guns.length}` : "—"],
+          ["decoys", decoys ? String(decoys.count) : "—", decoys?.count === 0 ? "bad" : ""],
         ];
       }
     }
   });
 </script>
 
-<section class="strip focus-strip" in:ease aria-label="Focus: {PHASE_NAMES[phase]}">
-  <span class="phase">{PHASE_NAMES[phase]}</span>
+<section class="strip focus-strip" in:ease aria-label={t("strip.focus", { phase: t(`phase.${phase}`) })}>
+  <span class="phase">{t(`phase.${phase}`)}</span>
   <div class="items">
-    {#each items as [label, value, tone] (label)}
+    {#each items as [id, value, tone] (id)}
       <div class="item">
-        <span class="label">{label}</span>
+        <span class="label">{t(`strip.label.${id}`)}</span>
         <b class="num {tone ?? ''}">{value}</b>
       </div>
     {/each}

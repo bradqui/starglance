@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { drawer, slides } from "../lib/motion";
-  import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
+  import { COMPACT_PRESETS, presetKey, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
   import { LAYOUT_MODES } from "../lib/layouts";
@@ -289,7 +289,7 @@
           <div class="presets">
             {#each presets as p (p.id)}
               <button class="preset" onclick={() => applyPreset(p.layout)}>
-                <b>{p.title}</b><span>{p.blurb}</span>
+                <b>{maybe(`preset.${presetKey(p.id)}.title`)}</b><span>{maybe(`preset.${presetKey(p.id)}.blurb`)}</span>
               </button>
             {/each}
           </div>
@@ -297,29 +297,30 @@
 
         <Group title={t("layoutset.panels.title")} note={t("layoutset.panels.note")}>
           {#each layout as slot, i (slot.id)}
+            {@const panel = t(`panel.${slot.id}.title`)}
             <!-- A shown panel's width and place, under its switch; a hidden one is one line. -->
             {#snippet size()}
               <div class="size">
                 <Seg
-                  label={t("layoutset.panel.width", { panel: PANELS[slot.id].title })}
-                  options={SPANS.map((s) => ({ id: s.span as Span, label: s.label }))}
+                  label={t("layoutset.panel.width", { panel })}
+                  options={SPANS.map((s) => ({ id: s.span as Span, label: t(`span.${s.span}`) }))}
                   value={slot.span}
                   onchange={(v) => (slot.span = v)}
                 />
-                <button class="set-btn arrow" onclick={() => move(i, -1)} disabled={i === 0} aria-label={t("layoutset.panel.up", { panel: PANELS[slot.id].title })}
+                <button class="set-btn arrow" onclick={() => move(i, -1)} disabled={i === 0} aria-label={t("layoutset.panel.up", { panel })}
                   >↑</button
                 >
                 <button
                   class="set-btn arrow"
                   onclick={() => move(i, 1)}
                   disabled={i === layout.length - 1}
-                  aria-label={t("layoutset.panel.down", { panel: PANELS[slot.id].title })}>↓</button
+                  aria-label={t("layoutset.panel.down", { panel })}>↓</button
                 >
               </div>
             {/snippet}
             <Toggle
-              label={PANELS[slot.id].title}
-              hint={PANELS[slot.id].blurb}
+              label={panel}
+              hint={t(`panel.${slot.id}.blurb`)}
               checked={!slot.hidden}
               onchange={(on) => (slot.hidden = !on)}
               more={slot.hidden ? undefined : size}

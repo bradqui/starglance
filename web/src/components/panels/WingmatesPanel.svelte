@@ -8,7 +8,9 @@
   // their mode, speed and altitude. Your wing first, then your server. Fed by the agent (the
   // hub's fleet stream, relayed); only connected while this panel is on screen.
   import type { PanelCtx } from "../../lib/context";
-  import { altitude, ROLE_NAMES, speedIn } from "../../lib/format";
+  import { altitude, roleName, speedIn } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
+  import T from "../T.svelte";
   import type { MemberSummary } from "../../lib/types";
   import { footLine } from "../fleet/roster";
   import WingTag from "../fleet/WingTag.svelte";
@@ -44,14 +46,14 @@
   );
 
   function what(m: MemberSummary): string {
-    if (m.ship) return `${m.ship.model}${m.role ? ` · ${ROLE_NAMES[m.role]}` : ""}`;
+    if (m.ship) return `${m.ship.model}${m.role ? ` · ${roleName(m.role)}` : ""}`;
     return footLine(m, nameOf);
   }
   function mode(m: MemberSummary): { text: string; cls: string } | null {
     const s = m.ship;
     if (!s) return null;
-    if (s.quantum) return { text: "QT", cls: "qt" };
-    if (s.powered === false) return { text: "OFF", cls: "off" };
+    if (s.quantum) return { text: t("mode.qt"), cls: "qt" };
+    if (s.powered === false) return { text: t("wingmates.mode.off"), cls: "off" };
     return chipOf(s);
   }
   const openFleet = () => (location.hash = "#fleet");
@@ -81,23 +83,23 @@
 {#if !wing || wing.unlinked}
   <p class="muted">
     {#if !asPC()}
-      You're not in a fleet yet. You can join one on the PC, under Settings → Agent.
+      {t("wingmates.unlinked.device")}
     {:else}
-      You're not in a fleet yet. <button class="join" onclick={joinFleet}>Join a fleet</button> with the invite link from your org's admin.
+      <T id="wingmates.unlinked.pc">{#snippet join(words: string)}<button class="join" onclick={joinFleet}>{words}</button>{/snippet}</T>
     {/if}
   </p>
 {:else if wing.problem}
   <p class="muted">{wing.problem}</p>
 {:else if !wing.me}
-  <p class="muted">Connecting to the fleet…</p>
+  <p class="muted">{t("wingmates.connecting")}</p>
 {:else}
   {#if fleetPick.choices.length > 1}
-    <select class="pick" value={fleetPick.hub} onchange={(e) => fleetPick.pick(e.currentTarget.value)} aria-label="Which fleet">
+    <select class="pick" value={fleetPick.hub} onchange={(e) => fleetPick.pick(e.currentTarget.value)} aria-label={t("wingmates.pick")}>
       {#each fleetPick.choices as f (f.hub)}<option value={f.hub}>{f.label}</option>{/each}
     </select>
   {/if}
   {#if !rows.length}
-  <p class="muted">Nobody else is in game{idle ? ` (${idle} with the agent on)` : ""}.</p>
+  <p class="muted">{t("wingmates.nobody", { idle })}</p>
 {:else}
   <ul class="wing">
     {#each rows as m (m.id)}
@@ -107,7 +109,7 @@
       {@const alt = altitude(m.ship?.alt)}
       {@const w = m.wing != null ? wingById.get(m.wing) : undefined}
       <li use:row={m.id} in:ease>
-        <button onclick={openFleet} title="Open the fleet" class:holo={showHolo}>
+        <button onclick={openFleet} title={t("wingmates.open")} class:holo={showHolo}>
           {#if showHolo}
             <span class="mini" aria-hidden="true">
               {#if m.ship && (!canWatch || inView[m.id])}<ShipHolo mini cls={m.ship.id} name={m.ship.model} prefs={ctx.prefs} landed={m.ship.landed === true} gear={m.ship.gear} />{/if}
@@ -122,11 +124,11 @@
           {#if m.ship}
             <span class="mode {md?.cls ?? 'none'}">{md?.text ?? ""}</span>
             <span class="num v"
-              >{m.ship.quantum ? (jump?.eta ?? "—") : sp.value}<small>{jump?.eta ? "ETA" : sp.unit}</small></span
+              >{m.ship.quantum ? (jump?.eta ?? "—") : sp.value}<small>{jump?.eta ? t("quantum.dial.eta") : sp.unit}</small></span
             >
             <span class="num v">{alt.value}<small>{alt.unit}</small></span>
           {/if}
-          {#if m.ship?.alarm}<span class="alarm {m.ship.alarm}" title="Warning lights">!</span>{/if}
+          {#if m.ship?.alarm}<span class="alarm {m.ship.alarm}" title={t("wingmates.alarm")}>!</span>{/if}
         </button>
       </li>
     {/each}

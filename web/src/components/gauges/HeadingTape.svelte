@@ -1,23 +1,19 @@
 <script lang="ts">
-  // A scrolling compass tape centred on the heading.
+  import { t } from "../../lib/lang/lang.svelte";
+
+  // A scrolling compass tape centred on the heading. `note` says why there's none
+  // (default: "No heading").
   let {
     heading,
     compact = false,
-    note = "No heading",
+    note,
   }: { heading: number | null; compact?: boolean; note?: string } = $props();
 
   const PX = $derived(compact ? 3.5 : 5); // pixels per degree
   const SPAN = 130; // degrees drawn each side: wider than any panel
-  const CARDINAL: Record<number, string> = {
-    0: "N",
-    45: "NE",
-    90: "E",
-    135: "SE",
-    180: "S",
-    225: "SW",
-    270: "W",
-    315: "NW",
-  };
+  // The compass points, by their keys (`heading.card.n`: N).
+  const CARDINAL = { 0: "n", 45: "ne", 90: "e", 135: "se", 180: "s", 225: "sw", 270: "w", 315: "nw" } as const;
+  const cardinal = (deg: number) => (deg in CARDINAL ? CARDINAL[deg as keyof typeof CARDINAL] : null);
 
   const h = $derived(heading == null ? null : ((heading % 360) + 360) % 360);
   const ticks = $derived.by(() => {
@@ -31,12 +27,15 @@
     }
     return out;
   });
-  const label = (deg: number) => CARDINAL[deg] ?? String(deg).padStart(3, "0");
+  const label = (deg: number) => {
+    const c = cardinal(deg);
+    return c ? t(`heading.card.${c}`) : String(deg).padStart(3, "0");
+  };
 </script>
 
 <div class="tape heading-tape" class:none={h == null} class:compact>
   {#if h == null}
-    <span class="nodata" title="The game only reports heading near a planet">{note}</span>
+    <span class="nodata" title={t("heading.why")}>{note ?? t("heading.none")}</span>
   {:else}
     {#each ticks as t (t.d)}
       <span class="tick {t.kind}" class:card={t.deg in CARDINAL} style:transform="translateX({t.off}px)">

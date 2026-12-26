@@ -1,9 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { NO_CAUTION } from "./src/lib/alerts";
 import { DESIGNS } from "./src/lib/designs";
-import { LIGHT_NAMES, ROLE_NAMES } from "./src/lib/format";
+import { CATEGORIES, LIGHT_NAMES, ROLE_NAMES } from "./src/lib/format";
+import { COMPACT_PRESETS, PANEL_IDS, PANELS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
+import { FACE_LABEL } from "./src/lib/shields";
 import { THEMES } from "./src/lib/themes";
+import { LIGHT_KEYS } from "./src/lib/types";
 import en from "./src/lang/en.json";
 import notes from "./src/lang/notes.json";
 import { KEY } from "./src/lib/lang/lang.svelte";
@@ -51,7 +55,24 @@ describe("the English file", () => {
     for (const d of DESIGNS) expect([english[`design.${d.id}.name`], english[`design.${d.id}.blurb`]], d.id).toEqual([d.name, d.blurb]);
     for (const th of THEMES) expect(english[`theme.${th.id.toLowerCase()}.tagline`], th.id).toBe(th.tagline);
     for (const [k, name] of Object.entries(LIGHT_NAMES)) expect(english[`light.${k}`], k).toBe(name);
+    for (const c of CATEGORIES) expect(english[`activity.category.${c.id}`], c.id).toBe(c.label);
     for (const [k, name] of Object.entries(ROLE_NAMES)) expect(english[`role.${k}`], k).toBe(name);
+    for (const id of PANEL_IDS) expect([english[`panel.${id}.title`], english[`panel.${id}.blurb`]], id).toEqual([PANELS[id].title, PANELS[id].blurb]);
+    for (const [face, name] of Object.entries(FACE_LABEL)) expect(english[`shield.face.${face}`], face).toBe(name);
+    for (const [light, why] of Object.entries(NO_CAUTION)) expect(english[`warn.no_caution.${light}`], light).toBe(why);
+  });
+
+  it("has the words of every table that holds only ids", () => {
+    // (These tables' words are looked up by id where they're drawn: one without its key
+    // would show nothing, or the key itself.)
+    const missing: string[] = [];
+    const need = (key: string) => {
+      if (!english[key]) missing.push(key);
+    };
+    for (const p of [...PRESETS, ...COMPACT_PRESETS]) for (const part of ["title", "blurb"]) need(`preset.${presetKey(p.id)}.${part}`);
+    for (const s of SPANS) need(`span.${s.span}`);
+    for (const light of LIGHT_KEYS) for (const part of ["code", "name"]) need(`warn.${part}.${light}`);
+    expect(missing).toEqual([]);
   });
 });
 

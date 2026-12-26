@@ -17,9 +17,9 @@ export function speed(v: number | null | undefined): string {
 
 /** Altitude: metres under 10 km, else km. null means "in space". */
 export function altitude(v: number | null | undefined): { value: string; unit: string } {
-  if (v == null) return { value: "SPACE", unit: "" };
-  if (Math.abs(v) >= 10_000) return { value: fixed(v / 1000, 1), unit: "km" };
-  return { value: whole(Math.round(v)), unit: "m" };
+  if (v == null) return { value: t("place.altitude.space"), unit: "" };
+  if (Math.abs(v) >= 10_000) return { value: fixed(v / 1000, 1), unit: t("unit.km") };
+  return { value: whole(Math.round(v)), unit: t("unit.m") };
 }
 
 export function heading(v: number | null | undefined): string {
@@ -32,12 +32,13 @@ export function temp(v: number | null | undefined): string {
   return v == null ? DASH : `${fixed(v, v <= -100 || v >= 100 ? 0 : 1)}°C`;
 }
 
-export function ago(t: number, now: number): string {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return `${s}s ago`;
+export function ago(at: number, now: number): string {
+  // (The numbers go as text: they're written as they always were, with no thousands.)
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return t("time.ago.seconds", { s: String(s) });
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
-  return `${Math.floor(m / 60)}h ${m % 60}m ago`;
+  if (m < 60) return t("time.ago.minutes", { m: String(m) });
+  return t("time.ago.hours", { h: String(Math.floor(m / 60)), m: String(m % 60) });
 }
 
 /** aUEC short enough for a tile: 9,850 · 45.2k · 845k · 1.24M · 12.4M. */
@@ -56,69 +57,75 @@ export function titleCase(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** A value from an event's data, as text: what `${…}` made of it. */
+const say = (v: unknown) => String(v);
+
+// What each kind of event says. The words are looked up when an event is drawn, so they
+// follow the language on show. Names, places, titles and objectives come from the game or
+// the agent and go in as they are.
 const EVENT_TEXT: Record<string, (d: Record<string, unknown>) => string> = {
-  game_start: () => "Telemetry started",
-  game_exit: () => "Game closed",
-  seat_enter: (d) => `Took the ${d.role ?? "seat"} seat`,
-  seat_leave: (d) => `Left the ${d.role ?? ""} seat`.replace("  ", " "),
-  ship_change: (d) => `Now in ${d.model ?? "another ship"}`,
-  mode_change: (d) => `${d.mode} mode`,
-  quantum_start: () => "Quantum jump",
-  quantum_end: () => "Dropped out of quantum",
-  quantum_route: (d) => (d.destination ? `Route set: ${d.destination}` : "Route set"),
-  quantum_arrived: (d) => (d.destination ? `Arrived at ${d.destination}` : "Arrived"),
-  quantum_blocked: (d) => `Route obstructed${d.destination ? `: ${d.destination}` : ""}`,
-  place_enter: (d) => `At ${d.name ?? "a landing area"}`,
-  takeoff: () => "Took off",
-  landed: () => "Landed",
-  warning_on: (d) => `${String(d.light).toUpperCase()} warning`,
-  warning_off: (d) => `${String(d.light).toUpperCase()} clear`,
-  hull_threshold: (d) => `Hull below ${Math.round(Number(d.below) * 100)}%`,
-  fuel_threshold: (d) => `Fuel below ${Math.round(Number(d.below) * 100)}%`,
-  spawn: () => "Spawned",
-  downed: () => "Downed",
-  dead: () => "Died",
-  respawn: () => "Respawned",
+  game_start: () => t("event.game_start"),
+  game_exit: () => t("event.game_exit"),
+  seat_enter: (d) => t("event.seat_enter", { role: say(d.role ?? "none") }),
+  seat_leave: (d) => t("event.seat_leave", { role: say(d.role ?? "none") }),
+  ship_change: (d) => (d.model == null ? t("event.ship_change.unknown") : t("event.ship_change.model", { model: say(d.model) })),
+  mode_change: (d) => t("event.mode_change", { mode: say(d.mode) }),
+  quantum_start: () => t("event.quantum_start"),
+  quantum_end: () => t("event.quantum_end"),
+  quantum_route: (d) => (d.destination ? t("event.quantum_route.to", { destination: say(d.destination) }) : t("event.quantum_route.unnamed")),
+  quantum_arrived: (d) => (d.destination ? t("event.quantum_arrived.at", { destination: say(d.destination) }) : t("event.quantum_arrived.unnamed")),
+  quantum_blocked: (d) => (d.destination ? t("event.quantum_blocked.to", { destination: say(d.destination) }) : t("event.quantum_blocked.unnamed")),
+  place_enter: (d) => (d.name == null ? t("event.place_enter.unnamed") : t("event.place_enter.named", { name: say(d.name) })),
+  takeoff: () => t("event.takeoff"),
+  landed: () => t("event.landed"),
+  warning_on: (d) => t("event.warning_on", { light: say(d.light), code: say(d.light).toUpperCase() }),
+  warning_off: (d) => t("event.warning_off", { light: say(d.light), code: say(d.light).toUpperCase() }),
+  hull_threshold: (d) => t("event.hull_threshold", { percent: String(Math.round(Number(d.below) * 100)) }),
+  fuel_threshold: (d) => t("event.fuel_threshold", { percent: String(Math.round(Number(d.below) * 100)) }),
+  spawn: () => t("event.spawn"),
+  downed: () => t("event.downed"),
+  dead: () => t("event.dead"),
+  respawn: () => t("event.respawn"),
   // From Game.log
-  qt_calibration: (d) => `${d.by} ${d.done ? "finished" : "started"} quantum calibration`,
-  jump_start: (d) => `Entering jump point${d.system ? ` from ${d.system}` : ""}`,
-  jump_end: (d) => `Jumped to ${d.system ?? "another system"}`,
-  shard_join: () => "Joined a server",
-  armistice_enter: () => "Entered armistice zone",
-  armistice_leave: () => "Left armistice zone",
-  jurisdiction: (d) => `${d.name} jurisdiction`,
-  monitored_enter: () => "Entered monitored space",
-  monitored_leave: () => "Left monitored space",
-  comms_down: () => "Comm array down",
-  comms_restored: () => "Comm array restored",
-  restricted_enter: () => "Restricted area",
-  restricted_leave: () => "Left restricted area",
-  private_enter: () => "Entered private property",
-  private_leave: () => "Left private property",
-  contract_accepted: (d) => `Accepted: ${d.title}`,
-  contract_shared: (d) => `Shared: ${d.title}`,
-  contract_complete: (d) => `Completed: ${d.title}`,
-  contract_failed: (d) => `Failed: ${d.title}`,
-  contract_abandoned: (d) => `Abandoned: ${d.title}`,
-  objective_new: (d) => `New objective: ${d.text}`,
-  objective_complete: (d) => `Objective done: ${d.text}`,
-  objective_withdrawn: (d) => `Objective withdrawn: ${d.text}`,
-  objective_failed: (d) => `Objective failed: ${d.text}`,
-  reward: (d) => `+${Number(d.auec).toLocaleString()} aUEC`,
-  kill: (d) => `Destroyed ${d.npc === "hostile" ? "hostile " : ""}${d.target}`,
-  vehicle_destroyed: (d) => `Nearby: ${d.target} destroyed by ${d.by}`,
-  ship_lost: (d) => `Ship destroyed by ${d.by}`,
-  death: (d) => `Killed by ${d.by}`,
-  injury: (d) => `${titleCase(String(d.severity))} injury: ${d.part} (tier ${d.tier})`,
-  healed: () => "Healed at a medical bed",
-  incapacitated: () => "Incapacitated",
+  qt_calibration: (d) => (d.done ? t("event.qt_calibration.done", { by: say(d.by) }) : t("event.qt_calibration.started", { by: say(d.by) })),
+  jump_start: (d) => (d.system ? t("event.jump_start.from", { system: say(d.system) }) : t("event.jump_start.unnamed")),
+  jump_end: (d) => (d.system == null ? t("event.jump_end.unnamed") : t("event.jump_end.to", { system: say(d.system) })),
+  shard_join: () => t("event.shard_join"),
+  armistice_enter: () => t("event.armistice_enter"),
+  armistice_leave: () => t("event.armistice_leave"),
+  jurisdiction: (d) => t("event.jurisdiction", { name: say(d.name) }),
+  monitored_enter: () => t("event.monitored_enter"),
+  monitored_leave: () => t("event.monitored_leave"),
+  comms_down: () => t("event.comms_down"),
+  comms_restored: () => t("event.comms_restored"),
+  restricted_enter: () => t("event.restricted_enter"),
+  restricted_leave: () => t("event.restricted_leave"),
+  private_enter: () => t("event.private_enter"),
+  private_leave: () => t("event.private_leave"),
+  contract_accepted: (d) => t("event.contract_accepted", { title: say(d.title) }),
+  contract_shared: (d) => t("event.contract_shared", { title: say(d.title) }),
+  contract_complete: (d) => t("event.contract_complete", { title: say(d.title) }),
+  contract_failed: (d) => t("event.contract_failed", { title: say(d.title) }),
+  contract_abandoned: (d) => t("event.contract_abandoned", { title: say(d.title) }),
+  objective_new: (d) => t("event.objective_new", { text: say(d.text) }),
+  objective_complete: (d) => t("event.objective_complete", { text: say(d.text) }),
+  objective_withdrawn: (d) => t("event.objective_withdrawn", { text: say(d.text) }),
+  objective_failed: (d) => t("event.objective_failed", { text: say(d.text) }),
+  reward: (d) => t("event.reward", { amount: whole(Number(d.auec)) }),
+  kill: (d) => (d.npc === "hostile" ? t("event.kill.hostile", { target: say(d.target) }) : t("event.kill.target", { target: say(d.target) })),
+  vehicle_destroyed: (d) => t("event.vehicle_destroyed", { target: say(d.target), by: say(d.by) }),
+  ship_lost: (d) => t("event.ship_lost", { by: say(d.by) }),
+  death: (d) => t("event.death", { by: say(d.by) }),
+  injury: (d) => t("event.injury", { severity: say(d.severity), name: titleCase(say(d.severity)), part: say(d.part), tier: say(d.tier) }),
+  healed: () => t("event.healed"),
+  incapacitated: () => t("event.incapacitated"),
   // The game's own words: the same notification comes for arriving and for leaving.
-  hangar_ready: () => "Hangar request completed",
-  hangar_queue: () => "Waiting for a hangar",
-  boarded: (d) => `Boarded ${d.owner}'s ${d.ship}`,
-  disembarked: (d) => `Left ${d.owner}'s ${d.ship}`,
-  blueprint: (d) => `Blueprint: ${d.name}`,
-  mark: () => "Marked for a problem report",
+  hangar_ready: () => t("event.hangar_ready"),
+  hangar_queue: () => t("event.hangar_queue"),
+  boarded: (d) => t("event.boarded", { owner: say(d.owner), ship: say(d.ship) }),
+  disembarked: (d) => t("event.disembarked", { owner: say(d.owner), ship: say(d.ship) }),
+  blueprint: (d) => t("event.blueprint", { name: say(d.name) }),
+  mark: () => t("event.mark"),
 };
 
 /** Which ships destroyed show in Activity, each step adding to the one before:
@@ -145,6 +152,7 @@ export function explosionKey(kind: string, data: Record<string, unknown>): strin
   return typeof data.vehicle === "string" ? data.vehicle : null;
 }
 
+/** An event in words. A kind this page doesn't know shows as its own name. */
 export function eventText(kind: string, data: Record<string, unknown>): string {
   return (EVENT_TEXT[kind] ?? (() => titleCase(kind)))(data);
 }
@@ -172,6 +180,8 @@ export function eventTone(kind: string, data: Record<string, unknown>): "info" |
 
 export type EventCategory = "flight" | "combat" | "mission" | "location" | "you";
 
+/** The filters' order. Their names are `activity.category.<id>` (`categoryName`); `label` is
+ *  for the pages not moved to keys yet, and a test should hold the two alike until they are. */
 export const CATEGORIES: { id: EventCategory; label: string }[] = [
   { id: "flight", label: "Flight" },
   { id: "combat", label: "Combat" },
@@ -179,6 +189,11 @@ export const CATEGORIES: { id: EventCategory; label: string }[] = [
   { id: "location", label: "Location" },
   { id: "you", label: "You" },
 ];
+
+/** A filter's name in the language on show. */
+export function categoryName(id: EventCategory): string {
+  return t(`activity.category.${id}`);
+}
 
 /** Grouping for the Activity panel's filters and colour rail. */
 export function eventCategory(kind: string): EventCategory {
@@ -208,11 +223,11 @@ export function placeText(
   if ((!landing && !body) || how.quantum) return null;
   const seated = how.seated ?? how.locomotion === "seated";
   if (landing) {
-    if (!seated) return `At ${landing}`;
-    return how.landed === false ? `Flying at ${landing}` : how.landed ? `Landed at ${landing}` : `At ${landing}`;
+    if (!seated) return t("place.landing.at", { place: landing });
+    return how.landed === false ? t("place.landing.flying", { place: landing }) : how.landed ? t("place.landing.landed", { place: landing }) : t("place.landing.at", { place: landing });
   }
-  if (seated) return how.landed ? `Landed on ${body}` : `Flying at ${body}`;
-  return how.locomotion === "eva" ? `EVA near ${body}` : `On ${body}`;
+  if (seated) return how.landed ? t("place.body.landed", { place: say(body) }) : t("place.body.flying", { place: say(body) });
+  return how.locomotion === "eva" ? t("place.body.eva", { place: say(body) }) : t("place.body.on", { place: say(body) });
 }
 
 /** Just the place's name, for tight spots: the landing area, else the planet or moon. */
@@ -252,23 +267,23 @@ export function duration(s: number): string {
 
 /** What's left until a time: "12:34", "1:02:03"; "Time's up" once it's past. */
 export function timeLeft(at: number, now: number): string {
-  return at <= now ? "Time's up" : duration((at - now) / 1000);
+  return at <= now ? t("time.up") : duration((at - now) / 1000);
 }
 
 /** A distance in space: "40.8 Gm", "95 Mm", "6.7 km", "150 m". */
 export function distance(m: number): string {
-  const [div, unit] = m >= 1e9 ? [1e9, "Gm"] : m >= 1e6 ? [1e6, "Mm"] : m >= 1e3 ? [1e3, "km"] : [1, "m"];
+  const [div, unit] = m >= 1e9 ? ([1e9, "gm"] as const) : m >= 1e6 ? ([1e6, "mm"] as const) : m >= 1e3 ? ([1e3, "km"] as const) : ([1, "m"] as const);
   const v = m / div;
-  return `${v >= 100 || div === 1 ? Math.round(v) : fixed(v, 1)} ${unit}`;
+  return t(`quantum.distance.${unit}`, { n: v >= 100 || div === 1 ? String(Math.round(v)) : fixed(v, 1) });
 }
 
 /** Short relative time: "now", "12s", "4m", "1h". */
-export function since(t: number, now: number): string {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 3) return "now";
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  return `${Math.floor(s / 3600)}h`;
+export function since(at: number, now: number): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 3) return t("time.since.now");
+  if (s < 60) return t("time.since.seconds", { s: String(s) });
+  if (s < 3600) return t("time.since.minutes", { m: String(Math.floor(s / 60)) });
+  return t("time.since.hours", { h: String(Math.floor(s / 3600)) });
 }
 
 /** Which panel an event is about (it flashes when the event happens). */

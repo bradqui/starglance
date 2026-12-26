@@ -5,6 +5,8 @@
   import type { LiveConnection } from "../lib/live.svelte";
   import type { ReplayMarker } from "../lib/types";
   import EventIcon from "./EventIcon.svelte";
+  import { t } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
   let { live }: { live: LiveConnection } = $props();
 
@@ -122,8 +124,8 @@
   }
 
   function onKey(e: KeyboardEvent) {
-    const t = e.target as HTMLElement;
-    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA")) return;
+    const el = e.target as HTMLElement;
+    if (el && (el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA")) return;
     if (e.key === " ") {
       e.preventDefault();
       toggle();
@@ -150,32 +152,32 @@
 <svelte:window onkeydown={onKey} />
 
 {#if index && status}
-  <div class="replay" role="region" aria-label="Replay controls" bind:offsetHeight={barHeight}>
+  <div class="replay" role="region" aria-label={t("replay.controls")} bind:offsetHeight={barHeight}>
     <div class="controls">
-      <span class="badge">Replay</span>
-      <button class="btn" onclick={prevEvent} title="Previous event (←)" aria-label="Previous event">
+      <span class="badge">{t("replay.badge")}</span>
+      <button class="btn" onclick={prevEvent} title={t("replay.prev.title")} aria-label={t("replay.prev.label")}>
         <svg viewBox="0 0 16 16"><path d="M4 3v10M13 3 6 8l7 5z" /></svg>
       </button>
-      <button class="btn play" onclick={toggle} title="Play/pause (Space)" aria-label={status.paused ? "Play" : "Pause"}>
+      <button class="btn play" onclick={toggle} title={t("replay.toggle.title")} aria-label={t(status.paused ? "replay.toggle.play" : "replay.toggle.pause")}>
         {#if status.paused}
           <svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z" /></svg>
         {:else}
           <svg viewBox="0 0 16 16"><path d="M5 3v10M11 3v10" /></svg>
         {/if}
       </button>
-      <button class="btn" onclick={nextEvent} title="Next event (→)" aria-label="Next event">
+      <button class="btn" onclick={nextEvent} title={t("replay.next.title")} aria-label={t("replay.next.label")}>
         <svg viewBox="0 0 16 16"><path d="M12 3v10M3 3l7 5-7 5z" /></svg>
       </button>
       {#if status.paused}
-        <button class="btn small" onclick={() => live.control("step", { frames: -1 })} title="Back one frame (,)">−1f</button>
-        <button class="btn small" onclick={() => live.control("step", { frames: 1 })} title="Forward one frame (.)">+1f</button>
+        <button class="btn small" onclick={() => live.control("step", { frames: -1 })} title={t("replay.back.title")}>{t("replay.back.label")}</button>
+        <button class="btn small" onclick={() => live.control("step", { frames: 1 })} title={t("replay.forward.title")}>{t("replay.forward.label")}</button>
       {/if}
       <span class="time num">{duration(shown)} <span>/ {duration(dur)}</span></span>
       <span class="chapter">{chapter?.title ?? ""}</span>
       <span class="spacer"></span>
       <div class="list-wrap">
         <button class="btn text" onclick={() => (listOpen = !listOpen)} aria-expanded={listOpen}>
-          Events <b class="num">{markers.length}</b>
+          {t("replay.events")} <b class="num">{markers.length}</b>
         </button>
         {#if listOpen}
           <div class="list" transition:pop={{ from: "bottom", duration: QUICK }}>
@@ -200,7 +202,7 @@
         class="speed"
         value={status.speed}
         onchange={(e) => live.control("speed", { speed: Number(e.currentTarget.value) })}
-        aria-label="Speed"
+        aria-label={t("replay.speed")}
       >
         {#each SPEEDS as s (s)}<option value={s}>{s}×</option>{/each}
       </select>
@@ -215,7 +217,7 @@
       onpointerleave={() => (hover = null)}
       role="slider"
       tabindex="-1"
-      aria-label="Replay position"
+      aria-label={t("replay.position")}
       aria-valuemin={0}
       aria-valuemax={dur}
       aria-valuenow={Math.round(shown)}
@@ -238,14 +240,14 @@
       {#if hover}
         <div class="tip" style:left="{hover.x}px">
           {#if hover.marker}
-            <b>{eventText(hover.marker.kind, hover.marker.data)}</b> · {duration(hover.marker.pos)} · click to jump
+            <T id="replay.tip" values={{ event: eventText(hover.marker.kind, hover.marker.data), time: duration(hover.marker.pos) }} />
           {:else}
             {chapterOf(hover.pos)?.title} · {duration(hover.pos)}
           {/if}
         </div>
       {/if}
     </div>
-    <p class="keys">Space play/pause · ← → previous/next event · Shift+← → 10 s · , . one frame</p>
+    <p class="keys">{t("replay.keys")}</p>
   </div>
 {/if}
 

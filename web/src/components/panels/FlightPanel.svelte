@@ -3,6 +3,7 @@
   import type { ShipCtx } from "../../lib/context";
   import { climbDial, gDial, speedDial } from "../../lib/dials";
   import { distance, num } from "../../lib/format";
+  import { fixed, t, whole } from "../../lib/lang/lang.svelte";
   import AltTape from "../gauges/AltTape.svelte";
   import Dial from "../gauges/Dial.svelte";
   import HeadingTape from "../gauges/HeadingTape.svelte";
@@ -26,7 +27,7 @@
   const compass = $derived(!onScreen(ctx, "heading"));
   // Not in Compact: a narrow column has no room for three strips (add Trends there).
   const history = $derived(!ctx.compact && !onScreen(ctx, "trends"));
-  const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toLocaleString());
+  const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? t("gauge.thousands", { n: fixed(v / 1000, 1) }) : whole(Math.round(v)));
 
   // Quantum route from Game.log, if the agent has one.
   const route = $derived(ctx.snap.location?.route ?? null);
@@ -35,12 +36,12 @@
       ? ""
       : quantum
         ? f.qt_remaining != null
-          ? `${distance(f.qt_remaining)} left`
-          : "Jumping"
-        : { plotted: "Plotted", en_route: "En route", arrived: "Arrived", blocked: "Obstructed" }[route.state],
+          ? t("flight.route.left", { distance: distance(f.qt_remaining) })
+          : t("flight.route.jumping")
+        : t(`flight.route.${route.state}`),
   );
   // 5.0 names a route only by the leg being flown: an unnamed one says so.
-  const routeName = $derived(route?.destination ?? (route?.state === "en_route" ? "Unnamed waypoint" : "Not named yet"));
+  const routeName = $derived(route?.destination ?? (route?.state === "en_route" ? t("flight.route.unnamed") : t("flight.route.not_named")));
   // The quantum drive (lib/quantum.ts), which the fleet's cards show the same way.
   const drive = $derived(driveFrom(f));
 </script>
@@ -50,14 +51,14 @@
     <HeadingTape
       heading={f.heading}
       compact
-      note={f.heading == null && f.alt == null ? "No heading in deep space" : "No heading"}
+      note={f.heading == null && f.alt == null ? t("heading.deep_space") : t("heading.none")}
     />
   </div>
 {/if}
 <div class="flight" class:quantum class:history class:fill={ctx.fill}>
   <div class="dial">
     <Dial
-      label="Speed"
+      label={t("flight.speed.label")}
       value={sp.value}
       max={sp.max}
       labels={sp.labels}
@@ -72,9 +73,9 @@
   </div>
   <div class="tape"><AltTape alt={f.alt} agl={f.radar_alt} /></div>
   <div class="vsi gcell">
-    <span class="label">Vert speed</span>
+    <span class="label">{t("flight.vsi.short")}</span>
     <Dial
-      label="Vertical speed"
+      label={t("flight.vsi.label")}
       value={climb.value}
       min={climb.min}
       max={climb.max}
@@ -88,9 +89,9 @@
     />
   </div>
   <div class="g gcell">
-    <span class="label">G-force</span>
+    <span class="label">{t("flight.g.label")}</span>
     <Dial
-      label="G-force"
+      label={t("flight.g.label")}
       value={g.value}
       max={g.max}
       labels={g.labels}
@@ -109,17 +110,17 @@
       <Sparkline
         samples={ctx.trends.samples}
         pick={(s) => (s.speed == null ? null : s.speed * factor)}
-        label="Speed"
-        unit={kmh ? "km/h" : "m/s"}
+        label={t("flight.speed.label")}
+        unit={t(kmh ? "unit.kmh" : "unit.ms")}
         format={(v) => fmtSpeed(v)}
         height={44}
       />
     </div>
     <div class="tr al">
-      <Sparkline samples={ctx.trends.samples} pick={(s) => s.alt} label="Altitude" unit="m" zero={false} format={fmtAlt} height={44} />
+      <Sparkline samples={ctx.trends.samples} pick={(s) => s.alt} label={t("flight.alt.label")} unit={t("unit.m")} zero={false} format={fmtAlt} height={44} />
     </div>
     <div class="tr gt">
-      <Sparkline samples={ctx.trends.samples} pick={(s) => s.g} label="G" unit="g" format={(v) => v.toFixed(1)} height={44} />
+      <Sparkline samples={ctx.trends.samples} pick={(s) => s.g} label={t("flight.g.short")} unit={t("unit.g")} format={(v) => fixed(v, 1)} height={44} />
     </div>
     </div>
   {/if}
@@ -130,31 +131,31 @@
       <span class="chip nav drive num" class:pulse={quantum} style:--p={drive.progress ?? 1}>{drive.text}</span>
     {/if}
     <span class="chip" class:on={f.coupled} class:warn={f.coupled === false}>
-      {f.coupled === false ? "Decoupled" : "Coupled"}
+      {f.coupled === false ? t("flight.chip.decoupled") : t("flight.chip.coupled")}
     </span>
-    <span class="chip" class:on={f.g_safe} class:warn={f.g_safe === false}>G-safe</span>
-    <span class="chip" class:on={f.cruise}>Cruise</span>
-    <span class="chip" class:on={f.prox_assist}>Prox</span>
+    <span class="chip" class:on={f.g_safe} class:warn={f.g_safe === false}>{t("flight.chip.g_safe")}</span>
+    <span class="chip" class:on={f.cruise}>{t("flight.chip.cruise")}</span>
+    <span class="chip" class:on={f.prox_assist}>{t("flight.chip.prox")}</span>
     <span
       class="chip"
       class:warn={f.boost_engaged && !f.boost_critical}
       class:bad={f.boost_critical}
       class:pulse={f.boost_engaged || f.boost_critical}
-      title={f.boost_critical ? "Boost is nearly out. It cuts out and won't start again until it refills." : undefined}>Boost</span
+      title={f.boost_critical ? t("flight.chip.boost_low") : undefined}>{t("flight.chip.boost")}</span
     >
   {#if route}
       <div class="route {route.state}" class:jumping={quantum}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8h4 M4 5.5 6.5 8 4 10.5 M8 8h6.5 M11.5 5l3 3-3 3" /></svg>
-        <span class="label">Route</span>
+        <span class="label">{t("flight.route.label")}</span>
         <b class:unnamed={!route.destination}>{routeName}</b>
         <em>{routeState}</em>
       </div>
     {/if}
     <span class="atmo">
-      <span class="label">Atmosphere</span>
+      <span class="label">{t("flight.atmo.label")}</span>
       <b class="num" class:word={f.atmo_density != null && f.atmo_density < 0.005}
-        >{f.atmo_density == null ? "—" : f.atmo_density < 0.005 ? "Vacuum" : num(f.atmo_density, 2)}</b
-      >{#if f.atmo_density != null && f.atmo_density >= 0.005}<small>kg/m³</small>{/if}
+        >{f.atmo_density == null ? "—" : f.atmo_density < 0.005 ? t("flight.atmo.vacuum") : num(f.atmo_density, 2)}</b
+      >{#if f.atmo_density != null && f.atmo_density >= 0.005}<small>{t("unit.kgm3")}</small>{/if}
     </span>
   </div>
 </div>

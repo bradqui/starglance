@@ -4,10 +4,18 @@
 // clockwise from the nose, so the order is turned here and nowhere else.
 
 import type { Face } from "./holo/engine";
+import { t } from "./lang/lang.svelte";
 
 /** The faces in the order pages draw them: clockwise from the nose. */
 export const CLOCKWISE: Face[] = ["front", "right", "rear", "left"];
 
+/** A face's name in the language on show (`shield.face.front`). */
+export function faceName(face: Face | "all"): string {
+  return t(`shield.face.${face}`);
+}
+
+/** The faces' names in English, for the pages not moved to keys yet (lang-files.test.ts
+ *  holds them to the keys): new code uses `faceName`. */
 export const FACE_LABEL: Record<Face | "all", string> = {
   front: "Front",
   right: "Right",
