@@ -82,6 +82,8 @@ export interface FinderItem {
 
 export interface Fits {
   size: number;
+  /** Every ship can say; else only the ones picked before, whose mounts are here (decision 0.2). */
+  all: boolean;
   /** How many of your ships the game's files know. */
   have: number;
   yours: { name: string; places: number }[];
@@ -184,11 +186,16 @@ export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem>
 
 /** Which ships something goes on, in one line, yours first; the rest are opened. */
 export function fitLine(f: Fits): string {
+  if (!f.all && f.others.length + f.yours.length) {
+    // Few enough to name, and a count would read as all there are.
+    return [...f.yours.map((s) => (s.places > 1 ? `${s.name} (${s.places})` : s.name)), ...f.others].join(", ");
+  }
   const others = `${f.others.length}${f.yours.length ? " other" : ""} ship${f.others.length === 1 ? "" : "s"}`;
   if (f.yours.length) {
     const yours = f.yours.map((s) => (s.places > 1 ? `${s.name} (${s.places})` : s.name)).join(", ");
     return `Yours: ${yours}${f.others.length ? `, and ${others}` : ""}`;
   }
+  if (!f.others.length && !f.all) return "No ship you've picked so far";
   if (!f.others.length) return "No ship Starglance knows of comes with one like it.";
   return f.have ? `None of yours, but ${others}` : others;
 }

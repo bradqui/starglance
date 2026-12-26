@@ -75,13 +75,14 @@
   </ItemPicture>
   <Best offers={item.offers} {patch} {now} />
   {#if item.fits}
-    {#if item.fits.others.length}
+    {#if item.fits.all && item.fits.others.length}
       <details class="fits">
         <summary><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</summary>
         <p class="sub">{item.fits.others.join(", ")}</p>
       </details>
     {:else}
       <p class="sub fits"><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</p>
+      {#if !item.fits.all}<p class="sub fits">Only the ships you've picked under Fits my ship are looked at.</p>{/if}
     {/if}
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
@@ -164,6 +165,9 @@
     margin: 0 0 10px;
     font-size: 0.84rem;
     color: var(--text-2);
+  }
+  p.fits {
+    margin: 0 0 8px;
   }
   .fits summary {
     cursor: pointer;

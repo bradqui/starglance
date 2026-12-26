@@ -30,9 +30,10 @@ It never reads the game's memory or touches Easy Anti-Cheat. It only sends the g
 - Each hub also gets the list of game actions with your key bindings, so it can show buttons to you. It only gets your own pages of buttons if you switch on **Actions from its page** for that fleet. The hub keeps both in memory while you're connected, and it doesn't show your pages to anybody else.
 - GitHub gets asked for the latest version every few hours. That doesn't include anything about you, and you can switch it off. Updates are downloaded from GitHub too.
 - If you switch on **Public price lists from UEX** (in the Market), your PC downloads public price lists from UEX, a community site, and searches them itself. UEX sees your IP address, and that it's Starglance and which version. Starglance's maintainers see only totals there, such as how many requests all copies of the app made. It never gets what you search for or where you are.
+- If you click **Get ships' mounts** (in the Market), your PC asks FleetYards, a community site, for the mounts of each ship you pick under **Fits my ship**. FleetYards sees your IP address, that it's Starglance and which version, and which ships you pick. It never gets which ships you have or what you search for.
 - A problem report only goes to the fleet you pick, and only when you click Send.
 
-If you never join a fleet, pair a device, or switch on UEX's price lists, the only thing the agent contacts is GitHub, to ask for the latest version.
+If you never join a fleet, pair a device, or switch on UEX's price lists or ships' mounts, the only thing the agent contacts is GitHub, to ask for the latest version.
 
 **Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 

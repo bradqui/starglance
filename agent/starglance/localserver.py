@@ -354,6 +354,7 @@ class LocalServer:
                 web.get("/api/finder/search", self._finder_search),
                 web.get("/api/finder/item", self._finder_item),
                 web.get("/api/finder/ships", self._finder_ships),
+                web.post("/api/finder/mounts", self._finder_mounts),
                 web.get("/api/layouts", self._layouts),
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
@@ -1018,6 +1019,7 @@ class LocalServer:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
         ask = request.query
         fits = ask.get("fits", "")
+        self._want_mounts(fits)
 
         def number(name: str, default: int) -> int:
             v = ask.get(name, "")
@@ -1049,6 +1051,32 @@ class LocalServer:
                 {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
             )
         return web.json_response({**item, "fits": self.lists.goes_on(tid, self._your_ships())})
+
+    def _want_mounts(self, cls: str) -> None:
+        """A ship was picked, here or on a paired device: this is when FleetYards is asked for
+        its mounts, once the player said yes (decision 0.1)."""
+        facts, mounts = self.lists.ships, self.lists.mounts
+        if facts is not None and mounts is not None and cls in facts.ships:
+            mounts.want(facts.ships[cls])
+
+    async def _finder_mounts(self, request: web.Request) -> web.Response:
+        """Ships' mounts from FleetYards, on or off: whom this PC contacts, so never from a
+        device."""
+        if self.lists is None or self.lists.mounts is None:
+            return web.json_response({"error": "That isn't running."}, status=503)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        on = body.get("on") if isinstance(body, dict) else None
+        if not isinstance(on, bool):
+            return web.json_response({"error": "Bad request."}, status=400)
+        try:
+            await self.lists.mounts.set_on(on)
+        except OSError:
+            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+        self._want_mounts(str(body.get("ship") or ""))
+        return web.json_response(self.lists.state())
 
     def _your_ships(self) -> set[str]:
         """The classes of the ships you have, whichever tool added them. The Market works
