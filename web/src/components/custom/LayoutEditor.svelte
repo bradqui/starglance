@@ -103,7 +103,7 @@
   // (Made once per pick, not with each reading from the game: nothing in them changes.)
   const made = $derived(madeUp(doing === "live" ? "flight" : doing, started));
   const wing = $derived(ctx?.wing ?? null);
-  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...made, prefs, compact: false, now: started, wing });
+  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...made, prefs, now: started, wing });
 
   // The pictures of each way to draw a part read once a second: there can be a dozen and more,
   // and they're there to show how it looks.

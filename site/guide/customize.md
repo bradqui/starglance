@@ -54,8 +54,6 @@ The Kruger and Gatac themes follow their screens in the game, and Argo follows i
 - **Context deck** keeps Flight and Ship on top and switches the deck below them between **Flight**, **Combat**, **On foot**, and **Ops** to match what you're doing. Pick a deck in the **Style** list to keep it there until you close the window, and **Auto** to let it switch again.
 - **Custom** shows a layout you made yourself. You decide which gauges, panels, and Actions buttons are on it and where they go, and [Your own layouts](/guide/layouts) explains how to make one.
 
-Compact always uses its own version of Grid.
-
 ## Following the flight
 
 With **Settings → Layout → Follow the flight**, the dashboard can point out what matters while you're landing, cruising, in quantum, in combat, or on foot. The panels never move, so you always know where to look. It also never dims the layouts you made yourself.
@@ -105,7 +103,6 @@ You can add these to the address, which is handy for a shortcut or an overlay ap
 
 | Add to the address | What it does |
 |---|---|
-| `?compact=1` | Opens the compact layout |
 | `?theme=DRAK` | Uses that theme and its design without saving them (`SL` for Starlight, `SG` for Deep Space, `AEGS`, `ANVL`, `ORIG`, `RSI`, `CRUS`, `DRAK`, `MISC`, `CNOU`, `ARGO`, `MRAI`, `KRIG`, `ESPR`, `AOPOA`, `GAMA`, `BANU`, `GRIN`, `TMBL`) |
 | `?layout=deck` | Uses that layout without saving it (`center`, `grid`, `deck`, `custom`), and `&deck=combat` keeps the deck on one |
 | `?design=holo` | Uses that design without saving it (`precision`, `holo`, `glass`, `instrument`, `bold`) |

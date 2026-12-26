@@ -96,7 +96,7 @@
   const which = $derived<SampleId>(doing === "live" ? (ctx?.ship ? "flight" : "foot") : doing);
   const started = Date.now();
   const made = $derived(madeUp(which, started));
-  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...made, prefs, compact: false, now: started, wing: ctx?.wing ?? null });
+  const drawn = $derived<PanelCtx>(doing === "live" && ctx ? ctx : { ...made, prefs, now: started, wing: ctx?.wing ?? null });
 
   // -- the controls
 
