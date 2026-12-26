@@ -216,3 +216,23 @@ export async function gunHolo(name: string): Promise<string | null> {
   const c = await getJSON<{ media?: { holo?: { url?: string } } }>(`${FY}/components/${hit.slug}`);
   return c.media?.holo?.url ?? null;
 }
+
+type Component = { scKey?: string | null; slug?: string; media?: { holo?: { url?: string } } };
+const partHolos = new Map<string, string>();
+/** A part's hologram, as a ship's own list says it (decision 385.1): not asked for again. */
+export function keepHolo(cls: string, url: string): void {
+  partHolos.set(cls.toLowerCase(), url);
+}
+/** The hologram of any part by its class, if FleetYards has it. Its list goes by name, and several
+ * parts share one ("VariPuck S3 Gimbal Mount"), so the class picks among them. */
+export async function partHolo(cls: string, name: string): Promise<string | null> {
+  const key = cls.toLowerCase();
+  const kept = partHolos.get(key);
+  if (kept) return kept;
+  const found = await getJSON<{ items?: Component[] }>(`${FY}/components?perPage=${PER_PAGE}&q[nameIn][]=${encodeURIComponent(name)}`);
+  const slug = found.items?.find((x) => x.scKey?.toLowerCase() === key)?.slug;
+  if (!slug) return null;
+  const url = (await getJSON<Component>(`${FY}/components/${slug}`)).media?.holo?.url;
+  if (url) keepHolo(key, url);
+  return url ?? null;
+}

@@ -37,7 +37,7 @@ It never reads the game's memory or touches Easy Anti-Cheat. It only sends the g
 
 If you never join a fleet, pair a device, or switch on UEX's price lists or ships' mounts, the only thing the agent contacts is GitHub, to ask for the latest version.
 
-**Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site, and in Spacedock that of each ship you pick. It only asks for the model, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
+**Ship models.** If you say yes to these, the page loads each ship's 3D model from FleetYards, a community site, and in Spacedock that of each ship you pick. It only asks for the models of the ship and, in Spacedock, of the parts you put on it, but FleetYards sees your IP address, like any website would. Until you say yes, the page draws a generic ship and doesn't contact anyone. You can change this under **Settings → Display → Ship models**.
 
 **Pictures of items and ships.** If you switch on **Show pictures from FleetYards**, the page loads the picture of each item or ship you open, in the Market, on a list in Requisitions or in the Ledger, from FleetYards. FleetYards sees your IP address, which item or ship you opened, and the address the page is open at on your PC or home network. It never gets your searches, the rest of your lists or of what you have, or where you are. This is off by default, a yes to ship models doesn't switch it on, and each device has its own switch under **Settings → Display**.
 

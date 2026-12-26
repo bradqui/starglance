@@ -138,7 +138,9 @@ A loadout is a ship with the parts you'd put in it. You can make as many as you 
 - **Planned** lists ships you've made a loadout for and don't have yet.
 - **On a phone or tablet** with **Full control**, you can change loadouts too. Without it, you can look at them.
 
-You need **Get ships' mounts** for loadouts. The 3D ship still shows the parts it comes with.
+You need **Get ships' mounts** for loadouts.
+
+**The 3D ship** shows the guns, racks and pods you fit. FleetYards.net doesn't have a model of every part, so now and then one is missing. Missiles on a rack you add may be missing too, since nobody lists where they go.
 
 Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Liveries aren't in it yet.
 
