@@ -63,8 +63,11 @@ class Changing(Tool):
         """Goes up with every change, so Undo is only ever of the one a page saw."""
         self._undo: tuple[Touched, Did] | None = None
 
+    def _now(self) -> int:
+        return self.sessions.clock()
+
     def _change(self, kind: str, work: Callable[[sqlite3.Connection, Touched, int], Said]) -> dict:
-        t = self.sessions.clock()
+        t = self._now()
         touched = Touched(self)
         with self.store.write() as db:
             said = work(db, touched, t)

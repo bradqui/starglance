@@ -181,6 +181,7 @@
   "appwin.title.actions": "액션 · Starglance",
   "appwin.title.fleet_settings": "함대 설정 · Starglance",
   "appwin.title.fleet": "함대 · Starglance",
+  "appwin.title.tools": "도구 · Starglance",
   "appwin.file_type": "Starglance 파일",
   "appwin.no_start.why": "Starglance를 시작하지 못했습니다: {why}.\n\n자세한 내용은 {log} 파일에 있습니다.",
   "appwin.no_start.slow": "시간이 너무 오래 걸려 Starglance를 시작하지 못했습니다.\n\n자세한 내용은 {log} 파일에 있습니다.",

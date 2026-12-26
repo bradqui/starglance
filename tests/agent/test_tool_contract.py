@@ -11,6 +11,7 @@ import pytest
 from starglance import lanview, report, toolstore
 from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
+from starglance.shipfacts import ShipFacts
 from starglance.toolkit import Activity, Ask, Refused, Tool
 from starglance.toolledger import HAD
 from starglance.toolregistry import TOOLS
@@ -51,6 +52,12 @@ SHELF.craft(
 )
 
 
+KITE = {"id": "00000000-0000-0000-0000-000000000002", "name": "Test Kite", "maker": ""}
+KITE |= {"also": "", "tags": [], "bags": [], "parts": []}
+FILES = ShipFacts({"ships": {"TEST_Kite": KITE}, "bags": {}, "parts": {}})
+"""One made-up ship in the game's files."""
+
+
 def mining_samples(tools):
     """One of each thing Mining's page can ask for, in an order that works."""
     m = tools.tool("mining")
@@ -89,10 +96,11 @@ def mining_samples(tools):
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
+    yield {"action": "undo", "rev": m.rev}
     yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
     kept = m.state()["owned"][-1]["id"]
     yield {**add, "id": kept, "name": "Liberator", "role": "carrier", "rack": 0}
-    yield {"action": "ship_remove", "id": ship("Liberator")}
+    yield {"action": "ship_remove", "id": ship("Liberator"), "aboard": "lost", "still": False}
     yield {"action": "captures_auto", "on": True}
     yield {"action": "captures_delete"}
     yield {"action": "capture", "ship": ship("Prospector")}
@@ -142,6 +150,7 @@ def shopping_samples(tools):
     yield {"action": "use", "need": need, "holding": held}
     yield {"action": "undo", "rev": s.rev}
     yield {"action": "forget", "holding": held}
+    yield {"action": "way", "need": need, "way": "loot", "place": "Example Wreck"}
     yield {"action": "way", "need": need, "way": "craft"}
     metal = lambda: s.state()["lists"][0]["materials"][0]  # noqa: E731
     yield {"action": "offers", "need": metal()["id"]}
@@ -162,14 +171,20 @@ def shopping_samples(tools):
 def cargo_samples(tools):
     """One of each thing the Ledger's page can ask for, on what was added there."""
     c = tools.tool("cargo")
+    tools.know(FILES)
     mine = lambda what: next(  # noqa: E731
         t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
     )
     yield {"action": "look"}
+    yield {"action": "ships"}
+    yield {"action": "own", "ships": ["TEST_Kite", "TEST_Kite"]}
+    yield {"action": "rename", "id": mine("Test Kite"), "name": "Racer"}
     yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
     yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
     shield = mine("Example Shield")
     yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "destroyed", "id": mine("Example Hauler")}
+    yield {"action": "not_destroyed", "asked": "x"}
     yield {"action": "used", "id": shield, "amount": 1}
     yield {"action": "undo", "rev": c.rev}
     yield {"action": "sold", "id": shield, "amount": 2, "price": 900}
@@ -183,13 +198,14 @@ SAMPLES = {
     "refinery": refinery_samples,
     "finder": finder_samples,
     "shopping": shopping_samples,
+    "spacedock": finder_samples,
     "cargo": cargo_samples,
 }
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look"},
+    "cargo": {"look", "ships", "not_destroyed"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {
