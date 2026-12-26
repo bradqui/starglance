@@ -48,12 +48,26 @@ export interface ToolsState {
   offer: string | null;
   /** The game closed while a session ran: offer to end it. */
   end_offer: boolean;
+  /** Ships of yours the game's log says were destroyed, with something in one that could be it:
+   * asked about (decision 380.3). Absent from an agent before it. */
+  destroyed?: LostShip[];
   running: ToolSession | null;
   recent: ToolSession[];
   /** Ore names and quality bands, the same for every tool. */
   materials: Materials;
   /** Each tool's own part, by its id: it comes by itself, and only when it changed (318.1). */
   parts: Record<string, ToolPart>;
+}
+
+export interface LostShip {
+  id: string;
+  t: number;
+  /** Its model, as the records call it. */
+  what: string;
+  /** How many of that model are yours: with more than one, the game can't say which. */
+  of: number;
+  /** Those with something in them, and what, in a few words. */
+  ships: { id: string; name: string; aboard: string }[];
 }
 
 export interface Materials {
