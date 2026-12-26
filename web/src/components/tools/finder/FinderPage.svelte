@@ -21,6 +21,7 @@
     viewed,
     whereabouts,
     type FinderItem,
+    type FinderRow,
     type FinderResults,
     type FitShips,
     type Get,
@@ -28,6 +29,7 @@
     type Sort,
   } from "../../../lib/finder.svelte";
   import { FLEETYARDS_URL, lists, openLists, switchMounts, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -55,6 +57,8 @@
   let failed = $state("");
   /** How many things are crafted: more to find once the PC has read them. */
   const recipes = $derived(s?.recipes ?? 0);
+  /** And how many are loot, the same way. */
+  const loot = $derived(s?.loot ?? 0);
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
@@ -141,6 +145,7 @@
     }
     void s.uex.fetched;
     void recipes;
+    void loot;
     void known;
     void mounted;
     void where;
@@ -221,6 +226,7 @@
     void where;
     void s?.uex.fetched;
     void recipes;
+    void loot;
     void known;
     void mounts?.known.length;
     if (!id) {
@@ -279,8 +285,14 @@
     { id: "buy", label: "Buy" },
     { id: "rent", label: "Rent" },
     ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: "Craft" }] : []),
+    ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: "Loot" }] : []),
   ]);
-  const CHIPS: Record<Get, string> = { buy: "Buy", rent: "Rent", craft: "Craft" };
+  /** How + Add puts it on a list: the way that's looked for, else a shop, else what's left. */
+  function addBy(r: FinderRow): "craft" | "loot" | undefined {
+    if (query.way === "craft" || query.way === "loot") return query.way;
+    return r.near ? undefined : r.ways.includes("craft") ? "craft" : "loot";
+  }
+  const CHIPS: Record<Get, string> = { buy: "Buy", rent: "Rent", craft: "Craft", loot: "Loot" };
   /** The place's name once an answer said it, so the button says where "here" is. */
   const here = $derived(results?.here ?? null);
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
@@ -314,6 +326,8 @@
               ? "Nothing like that on your open lists."
             : query.way === "craft"
               ? "Nothing like that can be crafted, as far as your game files say."
+              : query.way === "loot"
+              ? "Nothing like that turns up as loot, as far as your game files say."
               : "Nobody sells anything like that, as far as UEX knows.",
   );
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
@@ -537,7 +551,7 @@
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
-                      <span class="sub">{r.near ? `${r.near.shop}, ${whereabouts(r.near)}` : "Not sold in any shop"}</span>
+                      <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? `${r.near.shop}, ${whereabouts(r.near)}` : r.loot ? lootLine(r.loot) : "Not sold in any shop"}</span>
                       <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{CHIPS[w]}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
                     </span>
                     {#if r.near}
@@ -548,7 +562,7 @@
                       </span>
                     {/if}
                   </button>
-                  {#if adds}{@const craft = !r.near || query.way === "craft"}<button type="button" class="set-btn small" aria-label="Add {r.name}" title={craft ? "Add one, to craft" : "Add one, from any shop"} onclick={() => addToList({ item: r.id, amount: 1, ...(craft ? { way: "craft" as const } : {}) })}>+ Add</button>{/if}
+                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label="Add {r.name}" title={by ? `Add one, to ${by}` : "Add one, from any shop"} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>+ Add</button>{/if}
                 </div>
               {:else}
                 {#if results}
@@ -570,7 +584,7 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label="The picked item">
-          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} crafting={query.way === "craft"} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} way={query.way} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>
