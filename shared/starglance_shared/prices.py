@@ -129,6 +129,7 @@ class Catalog:
         """What can turn up as loot, by the thing's id here (``loot``)."""
         self._made: dict[str, dict] = {}
         self._found: dict[str, dict] = {}
+        self._sites: dict[str, list[dict]] = {}
         self._unsold_named: dict[str, Thing] = {}
         self.old_days = old_days or {}
         self.patch = patch
@@ -164,10 +165,10 @@ class Catalog:
         self._made = recipes
         self._shelve()
 
-    def loot(self, items: dict[str, dict]) -> None:
+    def loot(self, items: dict[str, dict], sites: dict[str, list[dict]] | None = None) -> None:
         """What can turn up as loot, by the game's ids, with the same and ``rarity`` and ``at``,
-        the places it's singled out for."""
-        self._found = items
+        the places it's singled out for. ``sites``: each place's, by name and where they are."""
+        self._found, self._sites = items, sites or {}
         self._shelve()
 
     def _shelve(self) -> None:
@@ -512,6 +513,9 @@ class Catalog:
         t = self.get(tid)
         if t is None:
             return None
+        loot = self.looted.get(t.id)
+        if loot is not None:  # their names, only here: a page of results doesn't need them
+            loot = {**loot, "sites": {p: self._sites[p] for p in loot["at"] if p in self._sites}}
         return {
             "id": t.id,
             "name": t.name,
@@ -522,5 +526,5 @@ class Catalog:
             "located": self.rings(where) is not None,
             "offers": self.offers(t, where),
             "craft": self.recipes.get(t.id),
-            "loot": self.looted.get(t.id),
+            "loot": loot,
         }

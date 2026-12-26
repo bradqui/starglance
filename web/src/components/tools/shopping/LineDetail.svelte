@@ -4,7 +4,7 @@
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
-  import { lootPlaces } from "../../../lib/loot";
+  import { lootPicks, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
   import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
@@ -90,14 +90,16 @@
     { way: "buy", title: "Buy" },
     { way: "rent", title: "Rent" },
   ];
-  // Looting it (decision 369.3): where the game's files say, or a place of the player's own.
+  // Looting it (decision 369.3): where the game's files say, or a place of the player's own. A
+  // place's sites can be picked by name (379.2).
   const looting = $derived(line.how?.t === "loot");
-  const places = $derived(lootPlaces(item?.loot));
+  const places = $derived(lootSites(item?.loot).map((at) => ({ ...at, groups: lootPicks(at) })));
+  const known = $derived(places.flatMap((at) => [at.name, ...at.groups.flatMap((g) => g.picks.map((p) => p.place))]));
   const picks = $derived(looting ? (line.how?.place ?? "") : "");
   let spot = $state("");
   $effect(() => {
     void lineId;
-    spot = places.includes(picks) ? "" : picks;
+    spot = known.includes(picks) ? "" : picks;
   });
   const lootAt = (at: string) => changeShopping({ action: "way", need: line.id, way: "loot", ...(at.trim() ? { place: at } : {}) });
   /** Its materials, each with how the list gets it. */
@@ -205,15 +207,28 @@
     {/if}
     {#if item.loot || looting}
       <h4><span class="chip waychip loot">Loot</span>{#if item.loot?.rarity}<span class="sub">{item.loot.rarity}</span>{/if}</h4>
-      {#each places as at (at)}
-        <button type="button" class="pickway" aria-pressed={looting && line.how?.place === at} disabled={!writes} onclick={() => lootAt(at)}>
-          <span class="at"><b>{at}</b><span class="sub">It can turn up here.</span></span>
+      {#each places as at (at.id)}
+        <button type="button" class="pickway" aria-pressed={picks === at.name} disabled={!writes} onclick={() => lootAt(at.name)}>
+          <span class="at"><b>{at.name}</b><span class="sub">{at.count > 1 ? `Any of the ${at.count}.` : "It can turn up here."}</span></span>
         </button>
+        {#if at.groups.some((g) => g.picks.length)}
+          <details class="pickone" open={at.groups.some((g) => g.picks.some((p) => p.place === picks))}>
+            <summary>{at.many ? "Pick a planet or moon" : "Pick one"}</summary>
+            {#each at.groups as g (g.on)}
+              {#if g.on}<p class="sub">{g.on}</p>{/if}
+              {#each g.picks as p (p.place)}
+                <button type="button" class="pickway" aria-pressed={picks === p.place} disabled={!writes} onclick={() => lootAt(p.place)}>
+                  <span class="at"><b>{p.label}</b></span>
+                </button>
+              {/each}
+            {/each}
+          </details>
+        {/if}
       {/each}
       <button type="button" class="pickway" aria-pressed={looting && !line.how?.place} disabled={!writes} onclick={() => lootAt("")}>
         <span class="at"><b>Loot it anywhere</b>{#if !places.length}<span class="sub">It can turn up in many places.</span>{/if}</span>
       </button>
-      {#if picks && !places.includes(picks)}
+      {#if picks && !known.includes(picks)}
         <button type="button" class="pickway" aria-pressed="true" disabled={!writes}><span class="at"><b>{picks}</b><span class="sub">Your own place</span></span></button>
       {/if}
       {#if writes}
@@ -312,6 +327,27 @@
     grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
     align-items: end;
     gap: 8px 10px;
+  }
+  .pickone {
+    margin-left: 8px;
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
+  }
+  .pickone summary {
+    padding: 6px 0;
+    color: var(--text-2);
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  .pickone p {
+    margin: 6px 0 2px;
+  }
+  @media (pointer: coarse) {
+    .pickone summary {
+      min-height: 44px;
+      box-sizing: border-box;
+      padding: 12px 0;
+    }
   }
   .spot {
     margin-top: 10px;
