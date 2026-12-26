@@ -232,24 +232,9 @@ class Mining(Selling, Changing):
         return True
 
     def _ship_named(self, name: str, *, any_tools: bool = False) -> str | None:
-        """Your ship the game names, by its type (``"MISC Prospector"``); a ship added by
-        hand as just ``"Prospector"`` matches too. While the game says the one you're in is
-        somebody else's, only one of theirs does. ``any_tools``: one you own that isn't one
-        of Mining's yet does too."""
-        owner, yours = self.sessions.owner, self.sessions.yours
-        rows = [
-            r
-            for r in (self.ledger.entries("ship") if any_tools else self._yours("ship"))
-            if ((r["whose"] or "").lower() == owner.lower() if owner else yours.mine(r))
-        ]
-        low = name.lower()
-        for r in rows:
-            if r["what"].lower() == low:
-                return r["id"]
-        for r in rows:
-            if low.endswith(" " + r["what"].lower()):
-                return r["id"]
-        return None
+        """Your ship the game names (``YourShips.named``), of those Mining keeps. ``any_tools``:
+        one you own that isn't one of Mining's yet does too."""
+        return self.sessions.yours.named(name, None if any_tools else self._yours("ship"))
 
     # ------------------------------------------------------------ helpers
 
@@ -553,6 +538,13 @@ class Mining(Selling, Changing):
             (bag,),
         ).fetchone()
         return row["f"] if row else None
+
+    def _came_from(self, bag: sqlite3.Row) -> str | None:
+        """The ship a loose bag came out of, as it's called now: another tool may have renamed
+        it since."""
+        was = self.details(bag).get("came_from")
+        ship = self.ledger.entry(self._left(bag["id"]) or "", "ship") if was else None
+        return ship["name"] if ship is not None else was
 
     def _insert_ship(
         self, name: str, type_: str, details: dict, source: str = "entered", whose=None
@@ -1681,7 +1673,7 @@ class Mining(Selling, Changing):
                     "lines": mine,
                     "mates": d.get("mates", []),
                     "entered": d.get("entered"),
-                    "came_from": d.get("came_from"),
+                    "came_from": self._came_from(r),
                 }
             )
         ships = []
