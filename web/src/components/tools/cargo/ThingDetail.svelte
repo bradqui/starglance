@@ -101,7 +101,7 @@
 
 {#if tool || known}
   <div class="foot">
-    {#if tool && !gone}<button type="button" class="set-btn small" title="{toolName(tool)} keeps this one, so it's changed there" onclick={() => pickTool(tool)}>Open {toolName(tool)}</button>{/if}
+    {#if tool && !gone}<button type="button" class="set-btn small" title={t.free ? `${toolName(tool)} has it on its list too` : `${toolName(tool)} keeps this one, so it's changed there`} onclick={() => pickTool(tool)}>Open {toolName(tool)}</button>{/if}
     {#if known}
       <button
         type="button"

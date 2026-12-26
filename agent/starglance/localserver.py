@@ -1086,18 +1086,15 @@ class LocalServer:
         return web.json_response(self.lists.state())
 
     def _your_ships(self) -> set[str]:
-        """The classes of the ships you have, whichever tool added them. The Market works
-        without the records, so when they can't be read it's as if you had none."""
-        facts = self.lists.ships
-        if self.tools is None or facts is None:
+        """The classes of the ships you own (decision 377.1). The Market works without the
+        records, so when they can't be read it's as if you had none."""
+        if self.tools is None:
             return set()
         try:
-            rows = self.tools.ledger.entries("ship")
+            return set(self.tools.yours.models())
         except sqlite3.Error:
             log.exception("Tools: your ships can't be read")
             return set()
-        found = (facts.ship(r["what_id"], r["what"]) for r in rows)
-        return {s.cls for s in found if s is not None}
 
     async def _finder_ships(self, _request: web.Request) -> web.Response:
         """The ships the Market can say what goes on (decision 368.2): yours, and all."""

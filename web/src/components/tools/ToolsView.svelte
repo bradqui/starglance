@@ -35,6 +35,7 @@
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
+  import Destroyed from "./Destroyed.svelte";
   import PhonePick from "../PhonePick.svelte";
 
   let {
@@ -322,6 +323,8 @@
       {#if !tools.kept}
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
+
+      {#if may("cargo")}<Destroyed asked={tools.destroyed ?? []} {now} />{/if}
 
       {#if part?.error}
         <p class="set-alert warn" role="status">{part.error}</p>
