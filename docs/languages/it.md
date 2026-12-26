@@ -40,6 +40,10 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | shields | scudi |
 | decoy / noise | inganno / rumore |
 | incapacitated | stato di incapacità |
+| NPC / defence turret | PNG / torretta di difesa |
+| party (the game's) / party member | squadrone / membro dello squadrone |
+| nav point / point of interest | punto di navigazione / punto d’interesse |
+| camera (a phone's) | fotocamera |
 
 The game's Italian HUD has its own short forms, and this file uses them: MCS (SCM), VQ (QT), AEV (EVA), PLA (ESP). NAV stays NAV. The warning codes (PWR, WPN, SHLD) stay as they are, since the game's Italian has its own for only four of the ten. The designs are Precisione, Holo, Vetro, Strumento, Audace.
 
@@ -82,7 +86,7 @@ The `error.` keys are what the hub and the agent answer when something can't be 
 
 Read these first:
 
-1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("Star Citizen non è la finestra in primo piano.", "Troppo veloce. Puoi usare al massimo 10 azioni al secondo."). Actions' own sentences have no keys yet, so these seven were written here: when they get their keys, both must say the same.
+1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("Star Citizen non è la finestra in primo piano.", "Troppo veloce. Puoi usare al massimo 10 azioni al secondo."). Actions' own sentences are the `act.status.` keys, and both must say the same.
 2. **SCU.** The game's Italian writes UCS. The file already said SCU on the ops pages, so the errors do too.
 3. **Mining's words:** "sacca", "slot per sacche", "rastrelliera", "tariffa". The Tools pages aren't translated yet, so nothing on a page settles them. The game calls a ship's ore pod "capsula per minerali".
 4. **"Capture Cargo"** is left in English for the same reason: it's the tool's name on a page that is still English.
