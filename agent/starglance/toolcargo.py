@@ -38,6 +38,7 @@ MAX_SHIPS = 20
 MAX_OWN = 60
 """Ships marked as yours at once: a big hangar goes in with one change."""
 MAX_TEXT = 80
+WANTED = " A list in Requisitions wants it again."
 
 
 def _title(h: sqlite3.Row) -> str:
@@ -77,6 +78,7 @@ class Cargo(Changing):
             "also": also._asdict(),
             "free": self._free(h, also),
             "removable": self._free(h, also) and self._removable(h, also),
+            "mine": h["kind"] == "ship" and self.sessions.yours.mine(h),
         }
 
     def state(self) -> dict:
@@ -326,7 +328,34 @@ class Cargo(Changing):
         return self._leave(ask, h, "used")
 
     def do_lost(self, ask: Ask) -> dict:
-        return self._leave(ask, self._mine(ask), "lost")
+        if (h := self._mine(ask))["kind"] == "ship":
+            raise ValueError("A ship that's destroyed is still yours: say Destroyed.")
+        return self._leave(ask, h, "lost")
+
+    def do_destroyed(self, ask: Ask) -> dict:
+        """A ship of yours was destroyed: what was in it is lost, and it's still yours, as it's
+        claimed again (decision NNN.2). For any ship of yours, whichever tool runs it: that
+        tool is told. ``asked``: the question about it that this answers (NNN.3)."""
+        h = self.ledger.entry(ask.text("id"), "ship")
+        if h is None or not self.sessions.yours.mine(h):
+            raise ValueError("That isn't a ship of yours.")
+
+        def work(db, touched, t):
+            counted = self.ledger.counts()
+            gone = self.sessions.yours.destroyed(db, touched, h, t)
+            said = gone.emptied_said()
+            if any(r["id"] in counted for r in gone.lost):
+                said += WANTED
+            return Said(said, "holding", h["id"], {"what": h["what"], **gone.data()}, h["id"])
+
+        out = self._change("destroyed", work)
+        self.sessions.answered(ask.text("asked"))
+        return out
+
+    def do_not_destroyed(self, ask: Ask) -> dict:
+        """It wasn't one of these, or nothing in it is lost: nothing is recorded."""
+        self.sessions.answered(ask.text("asked"))
+        return {"said": "", "thing": None, "undo": None}
 
     def do_sold(self, ask: Ask) -> dict:
         """For what all of it got, or with nothing said of that: then there's no Income."""
@@ -370,7 +399,7 @@ class Cargo(Changing):
             said = f"{_many(n, h)}: {why}{f' for {price:,} aUEC' if price else ''}."
             went = [gone] if stay else [gone, *(x["id"] for x in inside)]
             if why == "lost" and not self.ledger.counts().keys().isdisjoint(went):
-                said += " A list in Requisitions wants it again."
+                said += WANTED
             data = {"what": h["what"], "amount": n, "price": price or None, "stay": stay}
             return Said(said, "holding", gone, data, eid)
 

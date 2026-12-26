@@ -205,8 +205,7 @@ def loaded(hold_) -> tuple[str, str, str]:
     return ship, inner, hold_.add("Medpen", amount=3, into=inner)
 
 
-@pytest.mark.parametrize("why", ["lost", "sold"])
-def test_what_is_in_a_ship_that_goes_is_asked_about(hold_, why):
+def test_what_is_in_a_ship_that_goes_is_asked_about(hold_, why="sold"):
     ship, inner, pens = loaded(hold_)
     before = hold_.dump()
     with pytest.raises(ValueError, match="There's Rover in Hull. Was that"):
@@ -254,9 +253,10 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
         for eid in (quarrys, gold, bag):
             with pytest.raises(ValueError, match="Another tool keeps that"):
                 hold_.do(action, id=eid, place="Lorville")
-    for why in ("lost", "sold"):
-        with pytest.raises(ValueError, match="Material in Hull is another tool's"):
-            hold_.do(why, id=ship, aboard="along")
+    with pytest.raises(ValueError, match="Material in Hull is another tool's"):
+        hold_.do("sold", id=ship, aboard="along")
+    with pytest.raises(ValueError, match="say Destroyed"):
+        hold_.do("lost", id=ship, aboard="along")
     assert hold_.dump() == before
     pens = hold_.add("Medpen", into=quarrys)
     assert hold_.all()[pens]["in"] == quarrys and hold_.all()[pens]["free"]
@@ -361,14 +361,14 @@ def test_quarrys_remove_asks_about_what_was_put_in_its_ship_here(hold_):
     mole = next(t["id"] for t in hold_.all().values() if t["name"] == "Mole")
     pens = hold_.add("Medpen", amount=3, into=mole)
     with pytest.raises(ValueError, match="aboard Mole"):
-        ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole})
+        ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole, "still": False})
     before = hold_.dump()
     lost = ask(hold_.tools, "mining", {"action": "ship_lost", "id": mole})
-    assert "3 items lost" in lost["lines"][0] and pens not in hold_.all()
+    assert "3 items lost" in lost["said"] and pens not in hold_.all()
     assert mole in hold_.all() and before["holdings"] != hold_.dump()["holdings"]
     pens = hold_.add("Medpen", amount=3, into=mole)
     left = {"action": "ship_remove", "id": mole, "aboard": "station", "place": "Area18"}
-    ask(hold_.tools, "mining", left)
+    ask(hold_.tools, "mining", {**left, "still": False})
     assert (hold_.all()[pens]["place"], hold_.all()[pens]["in"]) == ("Area18", None)
 
 
@@ -391,10 +391,8 @@ def test_a_list_wants_again_what_was_lost_in_a_ship(hold_):
     got, _ = hold_.bought(2, 50)
     ship = hold_.add("Hull", kind="ship", place="Area18")
     hold_.do("move", id=got, into=ship)
-    kept = hold_.do("lost", id=ship, aboard="stay")
-    assert "wants it again" not in kept["said"]
-    hold_.do("undo", rev=kept["undo"])
-    assert "wants it again" in hold_.do("lost", id=ship, aboard="along")["said"]
+    assert "wants it again" in hold_.do("destroyed", id=ship)["said"]
+    assert "wants it again" not in hold_.do("destroyed", id=ship)["said"], "empty now"
 
 
 @pytest.mark.parametrize(
@@ -406,7 +404,7 @@ def test_undo_never_puts_a_thing_in_a_ship_thats_gone(hold_, action, body):
     mole = next(t["id"] for t in hold_.all().values() if t["name"] == "Mole")
     pens = hold_.add("Medpen", amount=3, into=mole)
     done = hold_.do(action, id=pens, **body)
-    ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole})
+    ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole, "still": False})
     before = hold_.dump()
     with pytest.raises(ValueError, match="changed since"):
         hold_.do("undo", rev=done["undo"])

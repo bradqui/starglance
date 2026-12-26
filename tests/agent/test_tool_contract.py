@@ -96,10 +96,11 @@ def mining_samples(tools):
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
+    yield {"action": "undo", "rev": m.rev}
     yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
     kept = m.state()["owned"][-1]["id"]
     yield {**add, "id": kept, "name": "Liberator", "role": "carrier", "rack": 0}
-    yield {"action": "ship_remove", "id": ship("Liberator")}
+    yield {"action": "ship_remove", "id": ship("Liberator"), "aboard": "lost", "still": False}
     yield {"action": "captures_auto", "on": True}
     yield {"action": "captures_delete"}
     yield {"action": "capture", "ship": ship("Prospector")}
@@ -181,6 +182,8 @@ def cargo_samples(tools):
     yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
     shield = mine("Example Shield")
     yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "destroyed", "id": mine("Example Hauler")}
+    yield {"action": "not_destroyed", "asked": "x"}
     yield {"action": "used", "id": shield, "amount": 1}
     yield {"action": "undo", "rev": c.rev}
     yield {"action": "sold", "id": shield, "amount": 2, "price": 900}
@@ -200,7 +203,7 @@ QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look", "ships"},
+    "cargo": {"look", "ships", "not_destroyed"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {

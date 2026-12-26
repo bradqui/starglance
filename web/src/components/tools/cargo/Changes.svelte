@@ -14,7 +14,7 @@
 
   let { thing, all, ships, places, here, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; places: Spot[]; here: string; onchanged: (id: string | null) => void } = $props();
 
-  type What = "move" | "rename" | "used" | "sold" | "lost" | "forget";
+  type What = "move" | "rename" | "used" | "sold" | "lost" | "destroyed" | "forget";
   const ship = $derived(thing.kind === "ship");
   const inIt = $derived(aboard(thing, all));
   /** A list counts on it: removing it asks first, in the words every tool uses (decision 357.1). */
@@ -45,7 +45,7 @@
     called = title(thing);
     rest = "";
     to = { into: null, place: thing.place === here ? "" : here };
-    if ((what === "used" || what === "lost") && thing.n === 1 && !inIt.length) void say(what);
+    if (what === "destroyed" || ((what === "used" || what === "lost") && thing.n === 1 && !inIt.length)) void say(what);
     else if (what === "forget" && !also) void say(what);
     else open = what;
   }
@@ -77,7 +77,11 @@
     { what: "used", label: "Used", go: "Used" },
     { what: "sold", label: "Sold", go: "Sold" },
     { what: "lost", label: "Lost", go: "Lost" },
+    { what: "destroyed", label: "Destroyed", go: "Destroyed" },
   ];
+  /** A ship isn't used up or lost: one that's destroyed is claimed again (decision NNN.2). That can
+   * be said of one another tool runs, and nothing else. */
+  const choices = $derived(CHOICES.filter((c) => (!thing.free ? c.what === "destroyed" : ship ? c.what !== "used" && c.what !== "lost" && (c.what !== "destroyed" || thing.mine) : c.what !== "rename" && c.what !== "destroyed")));
   /** On a phone the result line stays over the foot of the page: a question opens clear of it. */
   const clear = (e: Event) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
   const go = $derived(CHOICES.find((c) => c.what === open)?.go);
@@ -85,10 +89,10 @@
 
 <section>
   <div class="acts">
-    {#each CHOICES.filter((c) => c.what !== (ship ? "used" : "rename")) as c (c.what)}
-      <button type="button" class="set-btn small" aria-expanded={open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
+    {#each choices as c (c.what)}
+      <button type="button" class="set-btn small" title={c.what === "destroyed" ? "You'll claim it again: what was in it is lost, and it's still yours" : undefined} aria-expanded={c.what === "destroyed" ? undefined : open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
     {/each}
-    <button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>
+    {#if thing.free}<button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>{/if}
     {#if thing.removable}<button type="button" class="set-btn small danger" title="Entered by mistake: it's no longer recorded as yours" disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>Remove</button>{/if}
   </div>
   {#if open === "forget"}

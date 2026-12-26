@@ -34,6 +34,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from starglance_shared import (
     Aboard,
@@ -64,6 +65,16 @@ class LogEvent:
     data: dict = field(default_factory=dict)
     n: int | None = None
     """A shown notice's number: its queued twin (notice_ids) has the same one."""
+
+
+class Destroyed(NamedTuple):
+    """One of your ships was destroyed, as the log has it: for the tools on this PC only
+    (decision NNN.3), so no event says whose a ship was."""
+
+    t: int
+    cls: str
+    yours: bool | None
+    """The log says you own it; None: it was the one you were in, and whose isn't said."""
 
 
 MAX_HELD = 8
@@ -566,6 +577,8 @@ class LogState:
         self.injuries: dict[str, Injury] = {}
         self._incaps: list[int] = []
         """When each counted Incapacitated notice came, until its echo has (on_log)."""
+        self.destroyed: Destroyed | None = None
+        """A ship of yours that was just destroyed, until the pipeline has told the tools."""
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
         # Many payouts (hauling, for one) come with no notice; the balance may not be in
@@ -808,6 +821,12 @@ class LogState:
             # line says who drove it and whose it was: you at the controls, or your own ship
             # of the model you're in (a parked one of yours isn't the one you're flying).
             me = self.player_id
+            owner = d.get("owner")
+            if me and owner and owner != "0":
+                if owner == me:
+                    self.destroyed = Destroyed(t, d["cls"], True)
+            elif my_ship and d["vehicle"] == my_ship:
+                self.destroyed = Destroyed(t, d["cls"], None)
             mine = bool(my_ship and d["vehicle"] == my_ship) or bool(
                 me and (d.get("driver") == me or (d.get("owner") == me and d["cls"] == my_class))
             )

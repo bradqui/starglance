@@ -83,7 +83,7 @@
   {/each}
 </section>
 
-{#if writes && t.free && !gone && same.parts.length === 1}
+{#if writes && (t.free || t.mine) && !gone && same.parts.length === 1}
   <Changes thing={t} {all} {ships} {places} {here} {onchanged} />
 {/if}
 
