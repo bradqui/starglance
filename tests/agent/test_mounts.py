@@ -375,6 +375,22 @@ def test_a_copy_from_before_liveries_is_used_until_theres_a_newer_one(facts, hom
     run(work)
 
 
+def test_an_answer_is_told_from_none_yet(home):
+    """A yes to 3D ships is one to this too, but never over a switch the player threw (387.1)."""
+
+    async def work(site, m, _now):
+        await m.start()
+        assert (m.state()["on"], m.state()["said"]) == (False, False)
+        await m.set_on(True)
+        assert (m.state()["on"], m.state()["said"]) == (True, True)
+        await m.set_on(False)
+        again = Mounts(api=site.url)
+        await again.start()
+        assert (again.state()["on"], again.state()["said"]) == (False, True), "it stays off"
+
+    run(work)
+
+
 def test_a_damaged_copy_is_asked_for_again(facts, home):
     (home / "mounts").mkdir()
     bad = {"v": mounts.FORMAT, "t": NOW, "what": {"cls": "TEST_Kite", "mounts": [{}]}}
