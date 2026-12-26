@@ -133,7 +133,7 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 
 ## Errors
 
-What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 127 of the 836: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
+What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 129 of the 897: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
 
 Terms the errors added:
 
