@@ -6,12 +6,13 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are five tools, each named after a place:
+There are six tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
 - **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
 - **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
 - **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
+- **[Spacedock](#spacedock)** shows what's on a ship, and what fits it.
 - The **[Ledger](#ledger)** shows everything you have and where it is, whichever tool you entered it in.
 
 ## Sessions
@@ -106,6 +107,19 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
 
 Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
+
+## Spacedock
+
+Spacedock shows any ship the way it comes, and what else goes on it.
+
+- **Pick a ship.** Yours are listed first, with the one you're in at the top, then every ship in your game's files. **I have this ship** adds it to your Ledger.
+- **Its mounts** are in groups: weapons, missiles and bombs, systems, utility and flight. What sits on another mount is inside it, like a gun on its gimbal. A mount marked **Part of the ship** can't be changed.
+- **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
+- **Parts no shop sells** are in a list of their own under the ones you can buy or craft.
+- **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
+- **Guns, racks and the rest** need **Get ships' mounts**, the same switch as in the Market. Without it, you see what's inside the ship: shields, coolers, power plants, and quantum and jump drives.
+
+Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Spacedock shows ships as they come, not what you've fitted yourself. Liveries aren't in it yet.
 
 ## Ledger
 

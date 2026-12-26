@@ -11,7 +11,7 @@ from starglance_shared.prices import Catalog, Price, Thing
 
 from .test_fits import game_id
 from .test_shipfacts import owned
-from .test_tools import keeper
+from .test_tools import T0, keeper
 
 SHOP = {"id": 1, "shop": "Test Yard", "place": "Lorville", "shown": "Lorville"}
 SHOP |= {"system": "Stanton", "planet": "Hurston", "moon": ""}
@@ -150,3 +150,51 @@ def test_quarry_offers_a_ship_marked_as_yours(tools):
     owned(tools, "Test Barge", source="seen", whose="Kestrel")
     tools.handles = {"testpilot"}
     assert [s["name"] for s in tools.tool("mining").state()["owned"]] == ["Test Kite"]
+
+
+def in_a_ship(tools, name: str, owner: str | None = None) -> None:
+    tools.owner = owner
+    for t in tools.tools.values():
+        t.seen(name, "Area18", T0)
+
+
+def test_the_ship_youre_in_is_the_same_one_in_every_tool(tools):
+    """Yours, when it's yours: not a friend's of the same model that was here first (377.1)."""
+    theirs = owned(tools, "Test Kite", tool="mining", source="seen", whose="Kestrel")
+    owned(tools, "Test Kite", phase="pending")
+    mine = owned(tools, "Kite", "class:TEST_Kite", tool="mining")
+    tools.handles = {"testpilot"}
+    for owner, ship in ((None, mine), ("Kestrel", theirs)):
+        in_a_ship(tools, "Test Kite", owner)
+        aboard = [s["id"] for s in tools.tool("refinery").state()["ships"] if s["aboard"]]
+        assert aboard == [ship] and tools.yours.named("Test Kite") == ship
+    assert tools.yours.named("Test Barge") is None and tools.yours.named(None) is None
+
+
+def test_a_session_finds_a_ship_by_its_model_and_adds_no_second(tools):
+    """The shops' name for one needn't be in the game's name for it."""
+    owned(tools, "Kite (Shop Edition)", "class:TEST_Kite")
+    tools.tool("mining").session_started("Test Kite")
+    (ship,) = tools.ledger.entries("ship")
+    assert tools.ledger.details(ship, "mining")["role"] == "mining"
+
+
+def test_a_bag_says_the_name_its_ship_has_now(tools):
+    m = tools.tool("mining")
+    kind = m.bag_type_save("Test bag", 8, None)
+    m.ship_add("Digger", "Test Kite", "mining", 2, kind, with_bags=True)
+    (ship,) = tools.ledger.entries("ship")
+    bag = m.state()["bags"][0]["id"]
+    m.bags_move([bag], to=None, how="station", place="Area18")
+    tools.ledger.start_details(tools.store.db, ship["id"], "cargo", {"added": T0})
+    m.ship_remove(ship["id"], "lost", still=True)
+    do(tools, "rename", id=ship["id"], name="Old Faithful")
+    assert m.state()["bags"][0]["came_from"] == "Old Faithful"
+
+
+def test_two_ships_got_for_a_list_are_told_apart(tools):
+    shop, desk = tools.tool("shopping"), SimpleNamespace(lists=SimpleNamespace(catalog=YARD))
+    shop.do_add(Ask({"action": "add", "list": None, "item": game_id(1), "amount": 2}, desk))
+    need = shop.state()["lists"][0]["lines"][0]["id"]
+    shop.do_got(Ask({"action": "got", "need": need, "amount": 2, "place": "Lorville"}, desk))
+    assert [r["name"] for r in tools.yours.ships()] == ["Kite", "Kite 2"]
