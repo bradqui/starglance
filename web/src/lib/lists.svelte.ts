@@ -25,6 +25,8 @@ export interface ListsState {
   ready: boolean;
   /** How many things are known to be crafted (decision 360.2). */
   recipes: number;
+  /** How many ships it's known of what goes inside them (decision 368.1). */
+  ships: number;
   sections: ListsSection[];
   /** Days until an item's price is marked old. */
   old_days: number;

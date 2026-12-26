@@ -35,7 +35,7 @@
     const stop = new AbortController();
     const wait = setTimeout(
       () =>
-        searchFinder({ q, section: "", category: "", way: "", shop: "", sort: "name" }, 0, stop.signal).then(
+        searchFinder({ q, section: "", category: "", way: "", shop: "", fits: "", sort: "name" }, 0, stop.signal).then(
           (r) => (offered = r.rows.slice(0, 6)),
           () => {}, // the name can be typed all the same
         ),

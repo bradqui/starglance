@@ -42,6 +42,7 @@ class Game(GameDbFile):
             {
                 "Type": "enum",
                 "SubType": "enum",
+                "Size": "int32",
                 "RequiredTags": "text",
                 "Localization": ("class", "SCItemLocalization"),
             },
@@ -86,6 +87,13 @@ class Game(GameDbFile):
         return self.record(
             f"EntityClassDefinition.{cls}", "EntityClassDefinition", {"Components": parts}
         )
+
+    def part(self, cls: str, name: str, kind: str, size: int, needs="", rid=None) -> str:
+        what = {"Type": kind, "Size": size, "RequiredTags": needs}
+        what["Localization"] = {"Name": self.key(name) if name else "@not_there"}
+        parts = [("SAttachableComponentParams", {"AttachDef": what})]
+        name = f"EntityClassDefinition.{cls}"
+        return self.record(name, "EntityClassDefinition", {"Components": parts}, rid)
 
     def ship(self, cls: str, name: str, *entries: dict, maker=None, called="") -> str:
         """``called``: the class its name goes by, when it isn't its own."""

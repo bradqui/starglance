@@ -291,7 +291,12 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             return reader.install.path if reader.install else None
 
         server.recipes = Recipes(folder, lists.craft)
-        server.ships = ShipReading(folder, tools.know)
+
+        def ships_read(read: dict) -> None:
+            tools.know(read)
+            lists.fit(tools.ships)
+
+        server.ships = ShipReading(folder, ships_read)
         server.ships.recall()
         server.descriptions = Descriptions(folder, lambda: lists.catalog)
 

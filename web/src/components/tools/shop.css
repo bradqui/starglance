@@ -105,6 +105,10 @@
   flex-direction: column;
   gap: 3px;
 }
+.shop .field > select {
+  width: 100%; /* and never as wide as its longest choice */
+  min-width: 0;
+}
 .shop .field > .label {
   margin-bottom: 3px;
 }
@@ -185,6 +189,7 @@
 }
 .shop .tight .field {
   flex: 1 1 180px;
+  min-width: 0;
 }
 .shop .tight .here {
   flex: 1 1 150px;

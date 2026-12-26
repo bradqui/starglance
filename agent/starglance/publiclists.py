@@ -40,6 +40,7 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import aiohttp
 from starglance_shared import uex
@@ -47,6 +48,9 @@ from starglance_shared.prices import OLD_DAYS, Catalog
 from starglance_shared.uex import BadList
 
 from . import __version__, paths
+
+if TYPE_CHECKING:
+    from .shipfacts import Part, ShipFacts
 
 log = logging.getLogger(__name__)
 
@@ -163,6 +167,9 @@ class PublicLists:
         self.recipes: dict[str, dict] = {}
         """How things are crafted (recipes.py), for the catalog to know. Not a public list:
         it's from the player's own game files."""
+        self.ships: ShipFacts | None = None
+        """What ships are (shipfacts.py), for the Market to say what goes on one. From the
+        player's own game files too."""
         self._notify = notify
         self._clock = clock
         self._lists: dict[str, list[dict]] = {}
@@ -208,6 +215,41 @@ class PublicLists:
             self.catalog.craft(recipes)
             self._notify(self.state())
 
+    def fit(self, ships: ShipFacts) -> None:
+        self.ships = ships
+        if self.catalog is not None:
+            self._notify(self.state())
+
+    def _parts(self) -> dict[str, Part]:
+        """The parts the shops sell or that are crafted, by their id in the catalog."""
+        if self.ships is None or self.catalog is None:
+            return {}
+        out: dict[str, Part] = {}
+        for part in self.ships.parts:
+            thing = self.catalog.find(part.id, part.name)
+            if thing is not None and (thing.id == part.id or thing.id not in out):
+                out[thing.id] = part
+        return out
+
+    def fitting(self, cls: str) -> set[str]:
+        """What goes on a ship, by its id in the catalog."""
+        ship = self.ships.ships.get(cls) if self.ships else None
+        return {i for i, p in self._parts().items() if ship.takes(p)} if ship else set()
+
+    def goes_on(self, tid: str, yours: set[str]) -> dict | None:
+        """The ships something goes on, ``yours`` (classes) first; None when it isn't a part
+        this can be told of."""
+        if self.ships is None or (part := self._parts().get(tid)) is None:
+            return None
+        on = [s for s in self.ships.ships.values() if s.takes(part)]
+        on.sort(key=lambda s: s.name.casefold())
+        return {
+            "size": part.size,
+            "have": len(yours),
+            "yours": [{"name": s.name, "places": s.takes(part)} for s in on if s.cls in yours],
+            "others": [s.name for s in on if s.cls not in yours],
+        }
+
     def _ready(self) -> bool:
         return all(name in self._lists for name in uex.SHOPS)
 
@@ -224,6 +266,7 @@ class PublicLists:
             },
             "ready": c is not None,
             "recipes": len(c.recipes) if c is not None else 0,
+            "ships": sum(1 for s in self.ships.ships.values() if s.places) if self.ships else 0,
             "sections": c.sections() if c is not None else [],
             "old_days": c.old_days.get("item", OLD_DAYS) if c is not None else OLD_DAYS,
             "patch": c.patch.version if c is not None and c.patch else None,

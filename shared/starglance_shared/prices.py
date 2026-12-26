@@ -13,7 +13,7 @@ import math
 import re
 import time
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
@@ -386,13 +386,16 @@ class Catalog:
         way: str = "",
         here: bool = False,
         ids: list[str] | None = None,
+        only: Container[str] | None = None,
         sort: str = "near",
         offset: int = 0,
         limit: int = 40,
     ) -> dict:
         """A page of results: each with its nearest price, its lowest, and how many shops.
         With nothing looked for, also which sections they're in, to pick one from. ``ids``:
-        only among these, in their order (what the player viewed). ``way``: "buy", "rent" or
+        only among these, in their order (what the player viewed); ``only``: and of what's found,
+        only these (what goes on a ship), whose sections are then in ``within``, whatever else
+        is looked for. ``way``: "buy", "rent" or
         "craft"; what nobody sells has no price (``near`` and ``low`` are None)."""
         rings = self.rings(where)
         # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
@@ -405,6 +408,8 @@ class Catalog:
         if ids is not None:
             among = [everything[i] for i in dict.fromkeys(ids) if i in everything]
         for t in among:
+            if only is not None and t.id not in only:
+                continue
             if (section and t.section != section) or (category and t.category != category):
                 continue
             if words and not all(a in t.words or b in t.words for a, b in words):
@@ -437,6 +442,9 @@ class Catalog:
             "sections": None
             if words or section or ids is not None
             else self.sections(f[1] for f in found),
+            "within": None
+            if only is None
+            else self.sections(t for t in everything.values() if t.id in only),
             "rows": [
                 {
                     "id": t.id,

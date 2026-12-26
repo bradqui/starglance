@@ -57,6 +57,8 @@ export interface FinderResults {
   /** Which sections they're in, when nothing is looked for: the page shows these to pick
    * from, not the items (decision 287.6). */
   sections: ListsSection[] | null;
+  /** With a ship picked: the sections of all that goes on it. */
+  within: ListsSection[] | null;
   /** The agent knows where you are, in names the lists know. */
   located: boolean;
   /** Where that is, when something is sold there. */
@@ -74,6 +76,23 @@ export interface FinderItem {
   located: boolean;
   offers: Offer[];
   craft: Recipe | null;
+  /** The ships it goes on; null when it isn't known (decision 368.2). */
+  fits: Fits | null;
+}
+
+export interface Fits {
+  size: number;
+  /** How many of your ships the game's files know. */
+  have: number;
+  yours: { name: string; places: number }[];
+  others: string[];
+}
+
+/** The ships the Market can say what goes on. */
+export interface FitShips {
+  ships: { cls: string; name: string }[];
+  /** The classes of the ones you have. */
+  yours: string[];
 }
 
 export interface FinderQuery {
@@ -82,6 +101,8 @@ export interface FinderQuery {
   category: string;
   way: "" | Get;
   shop: Shop;
+  /** Only what goes on this ship, by its class. */
+  fits: string;
   sort: Sort;
 }
 
@@ -91,7 +112,7 @@ export type Shop = "" | "here" | "recent" | "lists";
 
 export const PAGE = 40;
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
-export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", shop: "", sort: "near" });
+export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", shop: "", fits: "", sort: "near" });
 
 /** The item whose prices are open. */
 export const picked = $state<{ id: string | null }>({ id: null });
@@ -139,6 +160,7 @@ export function toParams(q: FinderQuery, offset = 0, listed: string[] = []): URL
   if (q.section) p.set("section", q.section);
   if (q.category) p.set("category", q.category);
   if (q.way) p.set("way", q.way);
+  if (q.fits) p.set("fits", q.fits);
   if (q.shop === "here") p.set("here", "1");
   if (q.shop === "recent") p.set("ids", recent.ids.join(","));
   if (q.shop === "lists") p.set("ids", listed.join(","));
@@ -150,11 +172,26 @@ export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal
   return ask(`/api/finder/search?${toParams(q, offset, listed)}`, { signal, cache: "no-store" });
 }
 
+export function finderShips(signal: AbortSignal): Promise<FitShips> {
+  return ask("/api/finder/ships", { signal, cache: "no-store" });
+}
+
 export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem> {
   return ask(`/api/finder/item?id=${encodeURIComponent(id)}`, { signal, cache: "no-store" });
 }
 
 // ---------------------------------------------------------------- words
+
+/** Which ships something goes on, in one line, yours first; the rest are opened. */
+export function fitLine(f: Fits): string {
+  const others = `${f.others.length}${f.yours.length ? " other" : ""} ship${f.others.length === 1 ? "" : "s"}`;
+  if (f.yours.length) {
+    const yours = f.yours.map((s) => (s.places > 1 ? `${s.name} (${s.places})` : s.name)).join(", ");
+    return `Yours: ${yours}${f.others.length ? `, and ${others}` : ""}`;
+  }
+  if (!f.others.length) return "No ship Starglance knows of comes with one like it.";
+  return f.have ? `None of yours, but ${others}` : others;
+}
 
 /** How many shops an item shows before it's asked for the rest (decision 287.6). */
 export const NEAREST = 10;
