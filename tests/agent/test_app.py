@@ -217,7 +217,7 @@ def test_a_window_in_the_tray_tells_its_page_nobody_can_see_it(monkeypatch):
     monkeypatch.setattr(app, "save_prefs", lambda prefs: None)
     a = app.App.__new__(app.App)
     a.window, a.prefs, a.maximized, a.hidden, a.quitting = Window(), {}, False, False, False
-    a.port, a.fleet_window = 8740, None
+    a.port, a.panes = 8740, app.view_panes()
 
     app.Api(a).hide()  # the page's own close button
     assert did == [("seen", False), "hide"] and a.hidden
@@ -316,8 +316,8 @@ def _app(monkeypatch, did, **prefs):
     monkeypatch.setattr(app, "taskbar_button", lambda w, on: did.append(("button", on)))
     a = app.App.__new__(app.App)
     a.window, a.prefs, a.maximized, a.hidden, a.quitting = _Window(did), prefs, False, False, False
-    a.settings = a.actions_window = a.fleet_window = a.icon = a.loop = a.stop = None
-    a.fleet_maximized, a.was_front = False, None
+    a.settings = a.actions_window = a.icon = a.loop = a.stop = None
+    a.panes, a.was_front = app.view_panes(), None
     a.port = 8740
     return a
 
@@ -397,8 +397,9 @@ def test_quitting_closes_every_window(monkeypatch):
     did = []
     a = _app(monkeypatch, did)
     a.settings, a.actions_window = _Window(did), _Window(did)
+    a.panes["fleet"].window, a.panes["tools"].window = _Window(did), _Window(did)
     a.quit()
-    assert did.count("destroy") == 3
+    assert did.count("destroy") == 5
 
 
 class _Events:

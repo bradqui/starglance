@@ -6,6 +6,8 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
+On a second monitor, Tools can have its own window: click the arrow at the end of the **Tools** row in the View list. That window remembers which tool it's on, so it can show the Market while the main one shows Quarry.
+
 There are five tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.

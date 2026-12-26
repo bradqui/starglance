@@ -1,5 +1,5 @@
-"""Keeping the game in front (spec decision 364.1) and the fleet in a window of its own
-(364.2): what the app does, with Windows and the windows pretended."""
+"""Keeping the game in front (spec decision 364.1), and the fleet and Tools in windows of their
+own (364.2, 382.2): what the app does, with Windows and the windows pretended."""
 
 from types import SimpleNamespace
 
@@ -62,9 +62,10 @@ def made(monkeypatch):
     did = []
     a = app.App.__new__(app.App)
     a.prefs, a.port, a.hidden, a.quitting = {}, 8740, False, False
-    a.settings = a.actions_window = a.fleet_window = a.was_front = None
+    a.settings = a.actions_window = a.was_front = None
+    a.panes = app.view_panes()
     a.icon = a.loop = a.stop = None
-    a.maximized = a.fleet_maximized = False
+    a.maximized = False
     a.window = Window(did, 1)
 
     def create_window(title, url, **kw):
@@ -80,12 +81,18 @@ def made(monkeypatch):
     return SimpleNamespace(app=a, did=did, windows=windows, saved=saved)
 
 
-def test_off_unless_switched_on_and_then_for_both_windows(made, monkeypatch):
+@pytest.fixture(params=["fleet", "tools"])
+def view(request):
+    """Every view that can have a window of its own behaves the same."""
+    return request.param
+
+
+def test_off_unless_switched_on_and_then_for_both_windows(made, monkeypatch, view):
     desk, a = Desktop(monkeypatch), made.app
     assert app.Api(a).state()["keep_front"] is False
     a.show()
     assert desk.shy == {1: False}
-    a.open_fleet()
+    a.open_pane(view)
     assert app.Api(a).set_keep_front(True)["keep_front"] is True
     assert desk.shy == {1: True, 2: True} and a.prefs["keep_front"] is True
     a.show()
@@ -121,48 +128,48 @@ def test_it_doesnt_pull_the_player_back_from_somewhere_else(made, monkeypatch):
     assert desk.front == 1
 
 
-def test_the_fleets_page_moves_its_own_window(made, monkeypatch):
+def test_a_views_page_moves_its_own_window(made, monkeypatch, view):
     Desktop(monkeypatch)
     a = made.app
-    assert app.Api(a).open_fleet() is True
-    fleet = made.windows[1]
-    assert "?window=fleet#fleet" in fleet.made["url"]
-    page = fleet.made["js_api"]
-    assert page.state()["pane"] == "fleet" and app.Api(a).state()["pane"] == "main"
+    assert app.Api(a).open_pane(view) is True
+    own = made.windows[1]
+    assert f"?window={view}#{view}" in own.made["url"]
+    page = own.made["js_api"]
+    assert page.state()["pane"] == view and app.Api(a).state()["pane"] == "main"
     page.minimize()
     page.toggle_maximize()
-    a._set_fleet_maximized(True)
+    a._set_pane_maximized(a.panes[view], True)
     assert page.state()["maximized"] is True and app.Api(a).state()["maximized"] is False
     page.toggle_maximize()
     assert made.did == [(2, "minimize"), (2, "maximize"), (2, "restore")]
-    assert app.Api(a).open_fleet() is True and len(made.windows) == 2, "one at a time"
+    assert app.Api(a).open_pane(view) is True and len(made.windows) == 2, "one at a time"
     assert (2, "show") in made.did
 
 
-def test_closing_the_fleet_only_closes_it(made, monkeypatch):
+def test_closing_a_view_only_closes_it(made, monkeypatch, view):
     Desktop(monkeypatch)
     a = made.app
-    a.open_fleet()
-    fleet = made.windows[1]
-    assert a.prefs["fleet_window"]["open"] is True
+    a.open_pane(view)
+    own = made.windows[1]
+    assert a.prefs[f"{view}_window"]["open"] is True
     monkeypatch.setattr(app.threading, "Thread", lambda target, **k: SimpleNamespace(start=target))
-    fleet.made["js_api"].hide()
+    own.made["js_api"].hide()
     assert made.did == [(2, "destroy")] and not a.quitting
-    a._remember_fleet(fleet)  # what its closing and closed events do
-    a._fleet_closed(fleet)
-    assert a.fleet_window is None and a.prefs["fleet_window"]["open"] is False
+    a._remember_pane(a.panes[view], own)  # what its closing and closed events do
+    a._pane_closed(a.panes[view], own)
+    assert a.panes[view].window is None and a.prefs[f"{view}_window"]["open"] is False
     a.show()
     assert len(made.windows) == 2, "closed by the player: it stays closed"
 
 
-def test_one_left_open_opens_again_where_it_was(made, monkeypatch):
+def test_one_left_open_opens_again_where_it_was(made, monkeypatch, view):
     Desktop(monkeypatch)
     a = made.app
-    a.open_fleet()
+    a.open_pane(view)
     a.quit()
     assert (2, "destroy") in made.did
-    a._remember_fleet(made.windows[1])
-    kept = a.prefs["fleet_window"]
+    a._remember_pane(a.panes[view], made.windows[1])
+    kept = a.prefs[f"{view}_window"]
     assert kept == {
         "open": True,
         "maximized": False,
@@ -172,31 +179,34 @@ def test_one_left_open_opens_again_where_it_was(made, monkeypatch):
         "height": 700,
     }
 
-    a.quitting, a.fleet_window = False, None  # the next start, hidden in the tray
+    pane = a.panes[view]
+    a.quitting, pane.window = False, None  # the next start, hidden in the tray
     assert len(made.windows) == 2
     a.show()
     again = made.windows[2].made
     assert (again["x"], again["y"], again["width"]) == (2000, 40, 1000)
 
-    a.fleet_maximized = True  # filling its screen: the screen is remembered, not the size
-    a._remember_fleet(a.fleet_window)
+    pane.maximized = True  # filling its screen: the screen is remembered, not the size
+    a._remember_pane(pane, pane.window)
     assert kept["maximized"] is True and kept["width"] == 1000 and kept["x"] == 2040
 
 
-def test_the_title_bar_switch_makes_both_windows_again(made, monkeypatch):
+def test_the_title_bar_switch_makes_both_windows_again(made, monkeypatch, view):
     Desktop(monkeypatch)
     a = made.app
-    a.open_fleet()
+    a.open_pane(view)
     a._create_window = lambda *, hidden: a.webview.create_window("main", "/", js_api=None)
     a.set_frameless(False)
-    assert [w.number for w in (a.window, a.fleet_window)] == [3, 4]
-    assert a.fleet_window.made["frameless"] is False
+    assert [w.number for w in (a.window, a.panes[view].window)] == [3, 4]
+    assert a.panes[view].window.made["frameless"] is False
     assert (1, "destroy") in made.did and (2, "destroy") in made.did
-    a._remember_fleet(made.windows[1])  # the old one closing says nothing about the new
-    assert a.prefs["fleet_window"]["open"] is True
+    a._remember_pane(
+        a.panes[view], made.windows[1]
+    )  # the old one closing says nothing about the new
+    assert a.prefs[f"{view}_window"]["open"] is True
 
 
-def test_windows_come_up_over_the_others_without_the_keyboard(made, monkeypatch):
+def test_windows_come_up_over_the_others_without_the_keyboard(made, monkeypatch, view):
     """Windows opens the windows of a program that isn't in front behind the others, and
     with the game kept in front Starglance never is."""
     desk, a = Desktop(monkeypatch), made.app
@@ -204,9 +214,33 @@ def test_windows_come_up_over_the_others_without_the_keyboard(made, monkeypatch)
     assert desk.raised == [], "with the switch off Windows does it"
     a.prefs["keep_front"] = True
     a.show()
-    a.open_fleet()
-    a.open_fleet()  # the open one, brought back
+    a.open_pane(view)
+    a.open_pane(view)  # the open one, brought back
     assert desk.raised == [1, 2] and desk.front == GAME
     a.prefs["on_top"] = True
     a.show()
     assert desk.raised == [1, 2], "one that's always on top stays that way"
+
+
+def test_the_fleet_and_tools_each_have_a_window(made, monkeypatch):
+    desk, a = Desktop(monkeypatch), made.app
+    page = app.Api(a)
+    assert page.open_pane("fleet") and page.open_pane("tools")
+    assert [w.made["title"] for w in made.windows[1:]] == [
+        "Fleet · Starglance",
+        "Tools · Starglance",
+    ]
+    page.set_keep_front(True)
+    assert desk.shy == {1: True, 2: True, 3: True}
+    tools = a.panes["tools"]
+    a._remember_pane(tools, tools.window)  # closed: the fleet's stays, and stays remembered
+    a._pane_closed(tools, made.windows[2])
+    assert a.panes["fleet"].window is made.windows[1]
+    assert (a.prefs["fleet_window"]["open"], a.prefs["tools_window"]["open"]) == (True, False)
+
+
+def test_only_the_views_that_have_one(made, monkeypatch):
+    Desktop(monkeypatch)
+    for name in ("main", "cockpit", "", None):
+        assert app.Api(made.app).open_pane(name) is False
+    assert len(made.windows) == 1
