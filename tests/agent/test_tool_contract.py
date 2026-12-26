@@ -251,7 +251,9 @@ def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
     page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
     listed = page[page.index("export const TOOLS") :]
     assert re.findall(r'^    id: "(\w+)"', listed, re.M) == ids
-    assert re.findall(r'^    name: "([^"]+)"', listed, re.M) == [t.label for t in TOOLS]
+    # Its name on the page is a key, in every language (decision 375.1): English's is the label.
+    words = json.loads((WEB / "lang" / "en.json").read_text(encoding="utf-8"))
+    assert [words.get(f"tool.{i}.name") for i in ids] == [t.label for t in TOOLS]
     assert set(SAMPLES) == set(ids), "a tool needs samples, to be held to the rest of this"
 
 
@@ -452,7 +454,8 @@ def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
     assert page.count("<PhonePick") == 1
     before = re.findall(r"\{[#:]\w+[^}]*\}", page[:pick])
     assert before == ["{#if phone.on && TOOLS.length > 1}"], "it waits for nothing else"
-    assert "toolLine(t, tools?.running ?? null, now)" in page, "nor does it need what they'd say"
+    said = "toolLine({ id: x.id, sub: toolSub(x.id) }, tools?.running ?? null, now)"
+    assert said in page, "nor does it need what they'd say"
     assert pick < page.index("{#if page.recordless}") < page.index("{:else if !tools && problem}")
 
 
