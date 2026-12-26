@@ -6,8 +6,10 @@
 
   const show = $derived(appWindow.inApp && !!appWindow.state?.frameless);
   const where = $derived(appWindow.state?.show_in ?? "both");
-  const close = $derived(where === "taskbar" ? "Quit Starglance" : "Close to the tray");
-  const minimize = $derived(where === "tray" ? "Minimize to the tray" : "Minimize");
+  /** A view's own window: its buttons are only about it. */
+  const own = $derived((appWindow.state?.pane ?? "main") !== "main");
+  const close = $derived(own ? "Close" : where === "taskbar" ? "Quit Starglance" : "Close to the tray");
+  const minimize = $derived(where === "tray" && !own ? "Minimize to the tray" : "Minimize");
 </script>
 
 {#if show}

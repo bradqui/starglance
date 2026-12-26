@@ -25,11 +25,14 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
+from .gamelog import Destroyed
 from .runtime import GameState, now_ms
+from .shipfacts import ShipFacts
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
 from .toolregistry import TOOLS
+from .toolships import YourShips
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -104,9 +107,19 @@ class ToolSessions:
         """Whose ship you're in, when it isn't yours."""
         self.ship_class: tuple[str | None, str | None] = (None, None)
         """The class and model of the ship you're seated in."""
+        self.ships: ShipFacts | None = None
+        """What ships are, from the game's files; None until they're read (``know``)."""
+        self._named: tuple | None = None
+        """The ship named last, and the records as they were then: see ``_name_ships``."""
+        self._known: int | None = None
+        """The records as they were when ``_name_known`` last went through them."""
         self._ship_id: str | None = None
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
+        self.yours = YourShips(self)
+        """The ships you own, whichever tool added each (decision 377.1)."""
+        self.asked: list[dict] = []
+        """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
         """Open spans of the running session: kind -> (rowid, value, start)."""
         self.running: str | None = None
@@ -142,24 +155,26 @@ class ToolSessions:
         row = self.store.db.execute("SELECT activity FROM sessions WHERE id = ?", (sid,)).fetchone()
         return row["activity"] if row is not None else None
 
-    def _failed(self, tool: Tool, what: str) -> None:
+    def _failed(self, tool: str, what: str) -> None:
         """One tool's mistake is its own: logged once, and everything else carries on."""
-        if (tool.id, what) not in self._broken:
-            self._broken.add((tool.id, what))
-            log.exception("Tools: %s failed (%s)", tool.id, what)
+        if (tool, what) not in self._broken:
+            self._broken.add((tool, what))
+            log.exception("Tools: %s failed (%s)", tool, what)
 
     def _seen_by_all(self, ship: str | None, place: str | None, t: int) -> None:
         for tool in self.tools.values():
             try:
                 tool.seen(ship, place, t)
             except Exception:
-                self._failed(tool, "seen")
+                self._failed(tool.id, "seen")
 
     # ------------------------------------------------------------ what the game says
 
     def on_pipeline(self, kind: str, payload: object) -> None:
         if kind == "snapshot":
             self.feed(payload)  # type: ignore[arg-type]
+        elif kind == "destroyed":
+            self._destroyed(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -172,6 +187,33 @@ class ToolSessions:
                 self._close_all(self._last_t)
             self._last_t = None
             self._set_offer(None)
+
+    def _destroyed(self, one: Destroyed) -> None:
+        """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
+        in it is lost is asked, never recorded by itself. The log can't tell two of a model
+        apart, and which of yours it was may not be in the records."""
+        if self.store.newer or (one.yours is None and self.owner):
+            return  # the ship you were in is somebody else's, by its comms channel
+        self.asked = [*self.asked, {"id": uuid.uuid4().hex, "t": one.t, "cls": one.cls}][-5:]
+        self.changed()
+
+    def _asking(self) -> list[dict]:
+        """What's asked about destroyed ships: only while one of yours of that model has
+        anything in it, since else there's nothing to say."""
+        out = []
+        for one in self.asked:
+            has = [(r, self.yours.aboard(r["id"])) for r in self.yours.of(one["cls"])]
+            ships = [{"id": r["id"], "name": r["name"], "aboard": x} for r, x in has if x]
+            if ships:
+                said = {"what": has[0][0]["what"], "of": len(has), "ships": ships}
+                out.append({"id": one["id"], "t": one["t"], **said})
+        self.asked = [one for one in self.asked if any(o["id"] == one["id"] for o in out)]
+        return out
+
+    def answered(self, one: str) -> None:
+        """A question about a destroyed ship was answered, whichever way."""
+        self.asked = [x for x in self.asked if x["id"] != one]
+        self.changed()
 
     def feed(self, snap: Snapshot) -> None:
         st = snap.status
@@ -198,6 +240,7 @@ class ToolSessions:
         named = bool(words) and words <= ship_words(self._seen[0])
         self._ship_id = snap.ship.id if snap.ship and named else None
         self._seen_by_all(*self._seen, snap.t)
+        self._name()
         if self.running is None or self.store.newer:
             return
         changed = False
@@ -219,6 +262,72 @@ class ToolSessions:
             changed |= self._close("mode", snap.t)
         if changed:
             self.changed()
+
+    def _name(self) -> None:
+        try:
+            self._name_known()
+            self._name_ships()
+        except Exception:
+            self._failed("sessions", "naming ships")
+
+    def know(self, ships: ShipFacts | None) -> None:
+        """What ships are came from the game's files: every tool's page may show more."""
+        self.ships = ships
+        self._known = None
+        self._name()
+        self.changed()
+
+    def _name_known(self) -> None:
+        """The game's class for every ship its files settle (decision 363.2), flown or not: by
+        the price lists' id, which is the game's own, or by a name only one ship has."""
+        if self.ships is None or self.store.newer or self._known == self.store.db.total_changes:
+            return
+        found = [
+            (r["id"], ship.cls)
+            for r in self.ledger.entries("ship")
+            if not (r["what_id"] or "").startswith("class:")
+            and (ship := self.ships.ship(r["what_id"], r["what"])) is not None
+        ]
+        if found:
+            try:
+                with self.store.write(watching=True) as db:
+                    for eid, cls in found:
+                        self.ledger.identify(db, eid, f"class:{cls}")
+            except NotNow:
+                return  # asked again
+        self._known = self.store.db.total_changes
+
+    def _name_ships(self) -> None:
+        """The game's class for every ship of the model you're seated in (decision 362.1),
+        whichever tool added it and wherever its name is from. It's sent when you're seated,
+        which can be after you boarded, and can be of a ship inside the one you're aboard: only
+        when the model is in the name of the ship you're in. A ship is of that model when its
+        name has the model's words and none that the game's name for it hasn't, but for the
+        maker as the class shortens it (RSI): "Prospector" and "MISC Prospector" are, a
+        Freelancer MAX isn't a Freelancer."""
+        cls, model = self.ship_class
+        words, name = ship_words(model), ship_words(self._seen[0])
+        if cls is None or not words or not words <= name or self.store.newer:
+            return
+        if self._named == (cls, self._seen[0], self.store.db.total_changes):
+            return  # nothing was written since: no ship was added
+        may = name | {cls.split("_")[0].lower()}
+        if self.ships is not None and (ship := self.ships.ship(f"class:{cls}", None)) is not None:
+            cls = ship.cls  # one id, however the feed spells it
+        unnamed = [
+            r["id"]
+            for r in self.ledger.entries("ship")
+            if not (r["what_id"] or "").startswith("class:")
+            and words <= ship_words(r["what"]) <= may
+        ]
+        if unnamed:
+            try:
+                with self.store.write(watching=True) as db:
+                    for eid in unnamed:
+                        self.ledger.identify(db, eid, f"class:{cls}")
+            except NotNow:
+                return  # the next frame asks again
+        self._named = (cls, self._seen[0], self.store.db.total_changes)
 
     def _operator(self) -> str | None:
         activity = self.activities.get(self.activity() or "")
@@ -251,6 +360,7 @@ class ToolSessions:
         """Every half minute or so: close the active span where frames stopped, end a
         forgotten session, and make today's copy of the file."""
         now = self.clock() if now is None else now
+        self._name()  # one added while the game isn't running
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open
@@ -309,7 +419,7 @@ class ToolSessions:
                 except NotNow:  # the session runs all the same
                     pass
                 except Exception:
-                    self._failed(tool, "session_started")
+                    self._failed(tool.id, "session_started")
         self.changed()
         return self.session(sid)
 
@@ -345,7 +455,7 @@ class ToolSessions:
             try:
                 tool.session_ended(sid)
             except Exception:
-                self._failed(tool, "session_ended")
+                self._failed(tool.id, "session_ended")
         if not self.replay:
             self.store.backup_if_due(again=True)  # the day's copy has the session too
         self.changed()
@@ -416,7 +526,7 @@ class ToolSessions:
         try:
             part = {"id": tool.id, "state": tool.state()}
         except Exception:
-            self._failed(tool, "state")
+            self._failed(tool.id, "state")
             error = f"{tool.label} can't show its records right now. They're safe."
             return {"id": tool.id, "error": error}
         self._broken.discard((tool.id, "state"))
@@ -442,6 +552,7 @@ class ToolSessions:
             "activities": [{"id": a.id, "label": a.label} for a in self.activities.values()],
             "offer": self.offer,
             "end_offer": self.end_offer,
+            "destroyed": self._asking(),
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
             "materials": shared(),
@@ -490,7 +601,7 @@ class ToolSessions:
         try:
             return tool.totals(sid) if tool is not None else None
         except Exception:
-            self._failed(tool, "totals")
+            self._failed(tool.id, "totals")
             return None
 
     # ------------------------------------------------------------ spans

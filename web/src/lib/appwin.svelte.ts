@@ -11,7 +11,15 @@ export interface AppState {
   /** Where the app shows (spec decision 96): the taskbar and the tray (closing hides to the
    * tray), the tray only (no taskbar button), or the taskbar only (closing quits). */
   show_in: ShowIn;
+  /** Clicking or touching Starglance leaves the game in front (decision 364.1). An app from
+   * before it has none. */
+  keep_front?: boolean;
+  /** Which window this page is in: the main one, or a view's own (decisions 364.2, 382.2). */
+  pane?: "main" | OwnView;
 }
+
+/** The views that can have a window of their own, for a second monitor. */
+export type OwnView = "fleet" | "tools";
 
 export type ShowIn = "both" | "tray" | "taskbar";
 
@@ -30,6 +38,11 @@ interface AppApi {
   open_settings(url: string, title: string): Promise<boolean>;
   /** Actions in a small window of their own, on top of the game (spec decision 60). */
   open_actions(): Promise<boolean>;
+  /** The fleet or Tools in a window of its own (decisions 364.2 and 382.2). */
+  open_pane?(view: OwnView): Promise<boolean>;
+  set_keep_front?(on: boolean): Promise<AppState>;
+  /** A text box was tapped, or left, with the game kept in front. */
+  typing?(on: boolean): Promise<void>;
   /** Windows' folder picker: the game's folder, when Starglance didn't find it (issue #166). */
   pick_folder(): Promise<string | null>;
   /** Windows' save dialog, for a layout, a theme or a backup (lib/share), as base64. No name:
@@ -106,6 +119,10 @@ class AppWindow {
   async setAutostart(on: boolean): Promise<void> {
     if (this.api) this.state = await this.api.set_autostart(on);
   }
+  async setKeepFront(on: boolean): Promise<void> {
+    if (this.api?.set_keep_front) this.state = await this.api.set_keep_front(on);
+  }
+  typing = (on: boolean) => void this.api?.typing?.(on);
   async setShowIn(where: ShowIn): Promise<void> {
     if (this.api?.set_show_in) this.state = await this.api.set_show_in(where);
   }
@@ -119,4 +136,18 @@ export async function popOutActions(): Promise<void> {
   const api = window.pywebview?.api;
   if (api?.open_actions && (await api.open_actions())) return;
   window.open(`${location.origin}/?popout#actions`, "starglance-actions", "popup,width=520,height=560");
+}
+
+/** The view this page is, when it's in a window of its own (decisions 364.2 and 382.2). */
+export const ownWindow: OwnView | null = (() => {
+  if (typeof location === "undefined") return null;
+  const v = new URLSearchParams(location.search).get("window");
+  return v === "fleet" || v === "tools" ? v : null;
+})();
+
+/** A view in a window of its own, for a second monitor: the app's, or a browser's. */
+export async function popOutView(view: OwnView): Promise<void> {
+  const api = window.pywebview?.api;
+  if (api?.open_pane && (await api.open_pane(view))) return;
+  window.open(`${location.origin}/?window=${view}#${view}`, `starglance-${view}`, "popup,width=1280,height=800");
 }

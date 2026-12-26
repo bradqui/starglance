@@ -14,9 +14,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
-    from .toolledger import Ledger
+    from .toolledger import Key, Ledger
     from .toolsessions import ToolSessions
     from .toolstore import ToolStore
+
+
+ASKED = "asked"
+"""On a request to a tool: it only asked something, and changed nothing (``Tool.asks``)."""
 
 
 @dataclass(frozen=True)
@@ -81,6 +85,8 @@ class Tool:
     label: ClassVar[str]
     activity: ClassVar[Activity | None] = None
     """Its sessions, if it has any; its id is the tool's."""
+    asks: ClassVar[frozenset[str]] = frozenset()
+    """Its actions that change nothing at all: a device's isn't a change to tell the PC of."""
 
     def __init__(self, sessions: ToolSessions) -> None:
         self.sessions = sessions
@@ -103,6 +109,13 @@ class Tool:
 
     def session_ended(self, sid: str) -> None:
         """One of its sessions ended."""
+
+    def ship_destroyed(
+        self, db: sqlite3.Connection, ships: list[sqlite3.Row], lost: dict[Key, float], t: int
+    ) -> None:
+        """A ship was destroyed (``YourShips.destroyed``), with the ``ships`` in it after it:
+        all this material was ``lost``. In the change that says so, and undone with it when
+        what's written is on those ships' entries, or a record about the first."""
 
     # ------------------------------------------------------------ what it's asked
 

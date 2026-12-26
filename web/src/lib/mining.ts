@@ -4,7 +4,8 @@
 // the PC or a device with Full control (decision 280.2). Quality is the game's own number,
 // kept as it was entered; bands only group it for showing.
 
-import { toolCall, type Materials } from "./tools.svelte";
+import type { Sale } from "./sales";
+import { toolCall, type Also, type Materials } from "./tools.svelte";
 
 export interface MLine {
   what: string;
@@ -15,6 +16,22 @@ export interface MLine {
   basis?: "entered" | "assumed" | string;
 }
 
+/** What the game's files say a ship has room for (decision 363.1): its bag slots, 0 for none,
+ * and the game's ids of the bags that go on it, the one it comes with first. */
+export interface Room {
+  slots: number;
+  bags: string[];
+}
+
+/** A type of bag: one of yours, or one of the game's to add. */
+export interface BagKind {
+  id: string;
+  name: string;
+  capacity: number;
+  /** Which of the game's bags it is; null for one typed in. */
+  cls?: string | null;
+}
+
 export interface MShip {
   id: string;
   name: string;
@@ -23,9 +40,12 @@ export interface MShip {
   /** Whose it is, when it isn't yours (315.1). */
   whose?: string | null;
   role: "mining" | "carrier";
-  /** Bag slots; null: not set yet (a ship a session added). */
+  /** Bag slots; null: not set yet (a ship a session added). A carrier's are only kept for
+   * when it mines again. */
   rack: number | null;
   bag_type: string | null;
+  /** null: the game's files don't say, or aren't read. Absent from an agent before it. */
+  room?: Room | null;
   place: string | null;
   last_known: number | null;
   /** You're in it now. */
@@ -33,11 +53,92 @@ export interface MShip {
   /** What its attached bags hold, in SCU. */
   capacity: number;
   fill: number;
-  /** Its own hold. */
+  /** Its own hold: ore and inert. */
   lines: MLine[];
+  /** Refined material in its hold: another tool's to change (decision 309.1). Absent from an agent
+   * before it. */
+  refined?: MLine[];
+  /** What else is in it, whichever tool put it there: never its bags. Absent from an agent
+   * before it, as `also` is. */
+  things?: { name: string; amount: number; kind?: string }[];
+  also?: Also;
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
   mined_since_ms: number;
+}
+
+/** A ship you own that isn't on Quarry's list. */
+export interface OwnedShip {
+  id: string;
+  name: string;
+  /** What it is: "MISC Prospector". */
+  type: string;
+  place: string | null;
+  room?: Room | null;
+  /** What's in it, in a few words, "" for nothing, and how many bags: they come with it. Absent
+   * from an agent before it. */
+  aboard?: string;
+  bags?: number;
+}
+
+/** The ship you own that was typed as another one, by its type or your name for it. */
+export function ownedTwin(owned: OwnedShip[], typed: string): OwnedShip | undefined {
+  const t = typed.trim().toLowerCase();
+  return t ? owned.find((o) => o.type.toLowerCase() === t || o.name.toLowerCase() === t) : undefined;
+}
+
+/** What a typed ship has room for: by the game's name for it, with or without its maker. */
+export function roomOf(m: Pick<MiningState, "mining_ships">, typed: string): Room | null {
+  const t = typed.trim().toLowerCase();
+  if (!t) return null;
+  const same = (m.mining_ships ?? []).filter((s) => s.name.toLowerCase() === t || s.name.toLowerCase().endsWith(` ${t}`));
+  return same.length === 1 ? same[0].room : null;
+}
+
+/** The bags to pick from for a ship: the ones that go on it, its own first, then those you
+ * typed in yourself; with nothing known, every one. `keep`: the one picked already. */
+export function bagsFor(m: Pick<MiningState, "bag_types" | "bag_presets">, room: Room | null | undefined, keep = ""): BagKind[] {
+  const all: BagKind[] = [...m.bag_types, ...m.bag_presets.filter((p): p is BagKind => !!p.id)];
+  if (!room?.slots) return all;
+  const at = (k: BagKind) => (k.cls ? room.bags.indexOf(k.cls) : room.bags.length);
+  return all.filter((k) => at(k) >= 0 || k.id === keep).sort((a, b) => (at(a) < 0 ? 1e3 : at(a)) - (at(b) < 0 ? 1e3 : at(b)));
+}
+
+/** Why a bag doesn't go on a ship, "" when it does or nobody knows. */
+export function misfit(kind: BagKind | undefined, room: Room | null | undefined, ship: string): string {
+  if (!kind?.cls || !room || room.bags.includes(kind.cls)) return "";
+  return room.slots ? `The game doesn't let a ${kind.name} go on ${ship}.` : `${ship} has no room for bags on a rack.`;
+}
+
+/** "Example Shield", or "3 items"; "" for none. */
+export function thingsSaid(things: { name: string; amount: number }[] | undefined): string {
+  const n = Math.round((things ?? []).reduce((x, t) => x + t.amount, 0));
+  return !n ? "" : n === 1 ? things![0].name : `${n} items`;
+}
+
+/** "a, b and c". */
+export const andList = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
+
+/** A ship's own fields while they're being changed (decision 347.1). */
+export interface ShipDraft {
+  name: string;
+  role: MShip["role"];
+  rack: number | null;
+  /** "": not set. */
+  bag_type: string;
+}
+
+/** What was changed, to send: a carrier's slots and bags aren't shown, so they never are, and
+ * slots that weren't set and were left empty stay so. */
+export function shipChanges(was: Pick<MShip, "name" | "role" | "rack" | "bag_type">, d: ShipDraft): Partial<ShipDraft> {
+  const out: Partial<ShipDraft> = {};
+  if (d.name.trim() !== was.name) out.name = d.name.trim();
+  if (d.role !== was.role) out.role = d.role;
+  if (d.role === "mining") {
+    if (d.rack != null && d.rack !== was.rack) out.rack = d.rack;
+    if (d.bag_type !== (was.bag_type ?? "")) out.bag_type = d.bag_type;
+  }
+  return out;
 }
 
 export interface MBag {
@@ -68,16 +169,30 @@ export interface MTotals {
   value: number;
   /** Ore with no rate: not in the value. */
   unrated: number;
+  /** What became of it (decision 327.2): aUEC it sold for and cost, and the estimate of what
+   * isn't sold or lost. Absent from an agent before it. */
+  money?: { sold: number; costs: number; left: number; left_unrated: number };
   lines: { what: string; quality: number | null; amount: number; value: number | null }[];
 }
 
 export interface MiningState {
-  bag_presets: { name: string; capacity: number }[];
-  bag_types: { id: string; name: string; capacity: number }[];
+  /** To add: the game's, or before its files are read (no `id`), the two everybody has. */
+  bag_presets: (Omit<BagKind, "id"> & { id?: string })[];
+  bag_types: BagKind[];
+  /** The ships with bag slots, for one that's typed. Absent from an agent before it. */
+  mining_ships?: { name: string; room: Room }[];
   rates: Record<string, number>;
   ships: MShip[];
+  /** Ships you own that aren't here, the one you're in first. Absent from an agent before it. */
+  owned?: OwnedShip[];
   bags: MBag[];
+  /** The last change, while it can be undone (decision 380.1): off the list, destroyed or gone. */
+  undo?: { rev: number; said: string } | null;
   session: MTotals | null;
+  /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
+  sales?: Sale[];
+  /** How many there are in all: `sales` is the last ones. */
+  sales_count?: number;
   result: { t: number; lines: string[] } | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */

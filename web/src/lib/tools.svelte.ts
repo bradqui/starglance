@@ -4,7 +4,9 @@
 // device may start and end a session (decision 271.4: the same route on its own server).
 
 import type { Snippet } from "svelte";
+import { ownWindow } from "./appwin.svelte";
 import type { MTotals } from "./mining";
+import type { Prefs } from "./prefs.svelte";
 
 export interface ToolSpan {
   value: string;
@@ -46,12 +48,26 @@ export interface ToolsState {
   offer: string | null;
   /** The game closed while a session ran: offer to end it. */
   end_offer: boolean;
+  /** Ships of yours the game's log says were destroyed, with something in one that could be it:
+   * asked about (decision 380.3). Absent from an agent before it. */
+  destroyed?: LostShip[];
   running: ToolSession | null;
   recent: ToolSession[];
   /** Ore names and quality bands, the same for every tool. */
   materials: Materials;
   /** Each tool's own part, by its id: it comes by itself, and only when it changed (318.1). */
   parts: Record<string, ToolPart>;
+}
+
+export interface LostShip {
+  id: string;
+  t: number;
+  /** Its model, as the records call it. */
+  what: string;
+  /** How many of that model are yours: with more than one, the game can't say which. */
+  of: number;
+  /** Those with something in them, and what, in a few words. */
+  ships: { id: string; name: string; aboard: string }[];
 }
 
 export interface Materials {
@@ -73,11 +89,22 @@ export interface ToolPart {
  * others do. */
 export interface ToolHostInfo {
   now: number;
+  /** Where you are, as one text that changes only when you get somewhere else. */
+  where: string;
+  /** Whether the agent is there: a page that asks it for things waits for this. */
+  socket: "connecting" | "open" | "closed";
   materials: Materials;
+  /** What this browser or window is set to. */
+  prefs: Prefs;
   /** The page fills the screen: only its columns scroll (decision 293.4). */
   framed: boolean;
   /** This page may change the tool: the PC, or a device with Full control. */
   writes: boolean;
+  /** The same of any tool: whether a way into it leads somewhere (Mining's Refine ›). */
+  may: (tool: ToolId) => boolean;
+  /** Another tool's own part, for a way into it (the Market's + Add): none while it can't be
+   * shown. */
+  part: (tool: ToolId) => unknown;
   /** The tool's sessions, for one that has them. */
   session: {
     running: boolean;
@@ -95,22 +122,81 @@ export interface ToolHostInfo {
   };
 }
 
-/** The tools in the Tool pick list: the activities, then the standing tools (none yet). */
-export type ToolId = "mining";
+/** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
+ * place and only what's shown; its id is what everything is kept under, and never changes. */
+export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "spacedock" | "cargo";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
-    name: "Mining",
-    sub: "Your mining runs",
-    // A pickaxe: the handle and the head.
-    icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
+    name: "Quarry",
+    sub: "Your mining runs, ships and bags",
+    // A pickaxe: the handle and a two-pointed head.
+    icon: "M2.5 14 11 5.5 M5.5 2.5Q12.5 4 14 11Q11.8 7.2 10.55 5.95Q9.3 4.7 5.5 2.5z",
+  },
+  {
+    id: "refinery",
+    name: "Refinery",
+    sub: "Your refinery jobs, and what's ready",
+    // A works: its floor, its roof and its door.
+    icon: "M2.5 13.5h11 M4 13.5V7.5l4-3.5 4 3.5v6 M6.5 13.5v-3h3v3",
+  },
+  {
+    id: "finder",
+    name: "Market",
+    sub: "Where things are sold, and for how much",
+    // A market stall: its awning, its posts and its counter.
+    icon: "M3.5 2.5h9l1.5 4H2z M2 6.5a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0 M3.5 8.5v5 M12.5 8.5v5 M3.5 11h9",
+  },
+  {
+    id: "shopping",
+    name: "Requisitions",
+    sub: "What you need, and where to get it",
+    // A clipboard: its board, its clip and its lines.
+    icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
+  },
+  {
+    id: "spacedock",
+    name: "Spacedock",
+    sub: "What's on a ship, and what fits it",
+    // A ship seen from above, between a dock's two arms.
+    icon: "M8 2.5 10.2 8.5 8 11.5 5.8 8.5z M2.5 3v10.5H5 M13.5 3v10.5H11 M5.8 8.5H2.5 M10.2 8.5h3.3",
+  },
+  {
+    id: "cargo",
+    name: "Ledger",
+    sub: "Everything you have, and where it is",
+    // An open book: its two pages and the fold between them.
+    icon: "M8 4.6Q5.4 2.9 1.8 3.2v9Q5.4 11.9 8 13.6Q10.6 11.9 14.2 12.2v-9Q10.6 2.9 8 4.6z M8 4.6v9",
   },
 ];
 
-const PICK_KEY = "sg.tool";
+/** What a tool is called. */
+/** What else uses an entry than the tool that shows it: other tools' details on it, and what
+ * counts on it (`Ledger.others` in the agent). */
+export interface Also {
+  tools: string[];
+  claims: string[];
+}
+/** Whose each kind of claim is. */
+const CLAIMS: Record<string, string> = { need: "shopping" };
+
+/** "Requisitions uses it too.", "" when nothing else does: beside "Do you still have it?". */
+export function alsoSaid(also: Also | undefined): string {
+  if (!also || !(also.tools.length || also.claims.length)) return "";
+  const ids = [...also.tools, ...also.claims.map((c) => CLAIMS[c] ?? "")];
+  const names = [...new Set(ids.map((id) => TOOLS.find((t) => t.id === id)?.name ?? "Something else here"))];
+  return `${names.join(" and ")} ${names.length > 1 ? "use" : "uses"} it too.`;
+}
+
+export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
+
+const MAIN_KEY = "sg.tool";
+/** The Tools window's own pick (decision 382.2), so the two windows can be on different tools. */
+const WINDOW_KEY = "sg.tool.window";
+const PICK_KEY = ownWindow === "tools" ? WINDOW_KEY : MAIN_KEY;
 function savedTool(): ToolId {
   try {
-    const v = localStorage.getItem(PICK_KEY);
+    const v = localStorage.getItem(PICK_KEY) ?? localStorage.getItem(MAIN_KEY);
     if (TOOLS.some((t) => t.id === v)) return v as ToolId;
   } catch {
     /* storage unavailable */
@@ -121,7 +207,23 @@ function savedTool(): ToolId {
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
 /** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page
  * says so, and picking another tool asks first (318.1). */
-export const unsaved = $state<{ what: string | null; next: ToolId | null }>({ what: null, next: null });
+export const unsaved = $state<{ what: string | null; next: ToolId | null; leave: (() => void) | null }>({
+  what: null,
+  next: null,
+  leave: null,
+});
+/** Leave the tools for another view; with something unsaved, ask first (382.2). */
+export function leaveTools(go: () => void): void {
+  if (unsaved.what) unsaved.leave = go;
+  else go();
+}
+/** The answer was to go. */
+export function leaveAnyway(): void {
+  const { next, leave } = unsaved;
+  unsaved.what = unsaved.next = unsaved.leave = null;
+  if (leave) leave();
+  else if (next) pickTool(next, true);
+}
 /** Pick a tool; with something unsaved, ask first. `sure`: asked, and the answer was to go. */
 export function pickTool(id: ToolId, sure = false): void {
   if (unsaved.what && !sure && id !== toolPick.id) {
@@ -135,6 +237,31 @@ export function pickTool(id: ToolId, sure = false): void {
   } catch {
     /* storage unavailable: fine */
   }
+}
+
+/** The Tools window opens on the tool shown here, or goes to it if it's open. */
+export function showInWindow(): void {
+  try {
+    localStorage.setItem(WINDOW_KEY, toolPick.id);
+  } catch {
+    /* storage unavailable: it opens on its own pick */
+  }
+}
+/** In the Tools window: go where the main window sends it, asking first as any pick does. */
+export function followPick(): () => void {
+  if (ownWindow !== "tools") return () => {};
+  const on = (e: StorageEvent) => {
+    const to = TOOLS.find((t) => e.key === WINDOW_KEY && t.id === e.newValue);
+    if (to) pickTool(to.id);
+  };
+  addEventListener("storage", on);
+  return () => removeEventListener("storage", on);
+}
+
+/** A line about a tool where one is picked: the session it has running, else what it's for. */
+export function toolLine(t: { id: string; sub: string }, running: ToolSession | null, now: number): { text: string; live: boolean } {
+  if (running?.activity !== t.id) return { text: t.sub, live: false };
+  return { text: `Session running · ${duration(activeMs(running, now))} in the game`, live: true };
 }
 
 /** Why your tool records can't be opened, in the agent's words. */
@@ -163,6 +290,13 @@ async function post(path: string, body: Record<string, unknown>): Promise<Record
 /** Ask a tool to do something (its `do_<action>`): its answer, or an Error in plain words. */
 export async function toolCall<T = unknown>(tool: ToolId, body: Record<string, unknown>): Promise<T> {
   return (await post(tool, body)).result as T;
+}
+
+/** What a tool's last change did, with the number to undo it by, or why it couldn't be made. */
+export interface ChangeSaid {
+  text: string;
+  undo: number | null;
+  error: boolean;
 }
 
 export async function sessionCall(body: Record<string, unknown>): Promise<ToolSession | null> {

@@ -221,9 +221,8 @@ def load_defaults(game_dir: Path) -> dict | None:
             data = json.loads(gzip.decompress(cache.read_bytes()))
             if data.get("version") == CACHE_VERSION:
                 return data
-        entries = places.p4k_entries(p4k)
-        prof = next((e for e in entries if e.name.lower() == PROFILE), None)
-        ini = next((e for e in entries if e.name.lower() == places.GLOBAL_INI), None)
+        entries = places.p4k_find(p4k, PROFILE, places.GLOBAL_INI)
+        prof, ini = entries.get(PROFILE), entries.get(places.GLOBAL_INI)
         if prof is None:
             log.warning("Bindings: no %s in %s", PROFILE, p4k)
             return None

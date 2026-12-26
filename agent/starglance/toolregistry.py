@@ -4,7 +4,12 @@ can't change anything with it until a spec decision puts it in ``lanview.FULL_RO
 
 from __future__ import annotations
 
+from .toolcargo import Cargo
+from .toolfinder import Finder
 from .toolkit import Tool
 from .toolmining import Mining
+from .toolrefinery import Refinery
+from .toolshopping import Shopping
+from .toolspacedock import Spacedock
 
-TOOLS: tuple[type[Tool], ...] = (Mining,)
+TOOLS: tuple[type[Tool], ...] = (Mining, Refinery, Finder, Shopping, Spacedock, Cargo)

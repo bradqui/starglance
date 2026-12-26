@@ -6,7 +6,6 @@
   // The PC changes them; a paired device reads them.
   // Built from the settings kit, so it moves as the kit does (docs/MOTION.md): rows fold open,
   // and another tool's page, keyed by the tool, rises into the last one's place.
-  import { slides } from "../../lib/motion";
   import { phone } from "../../lib/phone.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import {
@@ -15,37 +14,50 @@
     sessionCall,
     startNewRecords,
     spanNames,
+    leaveAnyway,
     pickTool,
     toolPick,
+    toolLine,
+    toolName,
     TOOLS,
     unsaved,
     when,
     type ToolHostInfo,
+    type ToolId,
     type ToolSession,
     type ToolsProblem,
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
+  import type { Prefs } from "../../lib/prefs.svelte";
+  import { madeInAll, madeLabel } from "../../lib/sales";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
+  import Destroyed from "./Destroyed.svelte";
+  import PhonePick from "../PhonePick.svelte";
 
   let {
     tools,
     problem = null,
     now,
+    where = "",
     framed = false,
     socket,
+    prefs,
   }: {
     tools: ToolsState | null;
     /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
     problem?: ToolsProblem | null;
     now: number;
+    /** Where the player is, for tools that go by it. */
+    where?: string;
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
     socket: "connecting" | "open" | "closed";
+    prefs: Prefs;
   } = $props();
 
   const tool = $derived(TOOLS.find((t) => t.id === toolPick.id) ?? TOOLS[0]);
@@ -60,8 +72,8 @@
   const writes = $derived(!view.remote && !!tools && !tools.newer);
   const startEnd = $derived(!!tools && !tools.newer);
   // A tool's own changes (Mining's ships, bags and contents): the PC's, and a device's with
-  // Full control, as for the rest of the cockpit (decision 280.2).
-  const toolWrites = $derived(asPC() && !!tools && !tools.newer);
+  // Full control where a decision says so (Mining: 280.2), as the agent does.
+  const may = (id: ToolId) => asPC() && (!view.remote || !!PAGES[id].devices) && !!tools && !tools.newer;
 
   let busy = $state(false);
   let error = $state("");
@@ -121,10 +133,10 @@
     const t = s.totals;
     if (t && (t.ore > 0 || t.inert > 0)) {
       let mined = `${scu(t.ore)} SCU mined`;
-      if (t.value > 0) mined += ` ≈ ${auec(t.value)} aUEC${active >= 600000 ? ` (${auec((t.value * 3600000) / active)}/h)` : ""}`;
-      if (t.unrated > 0) mined += `, ${scu(t.unrated)} unrated`;
       if (t.lost) mined += `, ${scu(t.lost)} lost`;
       parts.push(mined);
+      const worth = madeLabel(t, active);
+      if (worth) parts.push(worth);
     }
     const ships = spanNames(s.ships);
     const places = spanNames(s.places);
@@ -148,7 +160,7 @@
       const away = running.active_since == null ? "not in the game now" : "";
       return [activity.label, place, `${duration(activeMs(running, now))} in the game`, ships, away].filter(Boolean).join(" · ");
     }
-    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${other.label} first.`;
+    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${toolName(other.activity)} first.`;
     return offered
       ? `No session running · you're ${activity.label.toLowerCase()} now.`
       : "No session running. Start one when you begin; nothing starts by itself.";
@@ -156,9 +168,14 @@
 
   const host = $derived<ToolHostInfo>({
     now,
+    where,
+    socket,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
+    prefs,
     framed,
-    writes: toolWrites,
+    writes: may(tool.id),
+    may,
+    part: (id) => tools?.parts[id]?.state,
     session: {
       running: running != null,
       line: nowLine,
@@ -174,9 +191,7 @@
   // This week in History: how many sessions, what they mined and its worth.
   const week = $derived.by(() => {
     const recent = history.filter((s) => s.ended && now - s.ended < 7 * 86400000);
-    const ore = recent.reduce((x, s) => x + (s.totals?.ore ?? 0), 0);
-    const value = recent.reduce((x, s) => x + (s.totals?.value ?? 0), 0);
-    return recent.length ? { n: recent.length, ore, value } : null;
+    return recent.length ? { n: recent.length, ...madeInAll(recent.flatMap((s) => (s.totals ? [s.totals] : []))) } : null;
   });
 </script>
 
@@ -209,7 +224,7 @@
     <Group title="History" note={history.length ? undefined : "Sessions you end show here."} bare={!history.length}>
       {#if week}
         <p class="week">
-          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0} · <span class="num">{scu(week.ore)}</span> SCU mined{#if week.value > 0} ≈ <span class="num">{auec(week.value)}</span> aUEC{/if}{/if}
+          This week · <span class="num">{week.n}</span> session{week.n === 1 ? "" : "s"}{#if week.ore > 0}{" · "}<span class="num">{scu(week.ore)}</span> SCU mined{/if}{#if week.made != null}{week.left ? " ≈ " : " · "}<span class="num">{auec(week.made)}</span> aUEC{/if}
         </p>
       {/if}
       {#each history as s (s.id)}
@@ -238,19 +253,35 @@
   {/if}
 {/snippet}
 
-{#if unsaved.next}
-  {@const to = unsaved.next}
-  <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
-    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {TOOLS.find((t) => t.id === to)?.name} now.</p>
+{#if unsaved.next || unsaved.leave}
+  <!-- For another tool, or (decision 382.2) another view. -->
+  {@const stay = () => (unsaved.next = unsaved.leave = null)}
+  <Dialog title="Leave {tool.name}?" onClose={stay}>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you {unsaved.next ? `go to ${toolName(unsaved.next)}` : "leave"} now.</p>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
-      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
+      <button type="button" class="set-btn" onclick={stay}>Stay here</button>
+      <button type="button" class="set-btn danger" onclick={leaveAnyway}>Leave without saving</button>
     {/snippet}
   </Dialog>
 {/if}
 
-<section class="tools" class:framed class:own={ownNow} class:wide={page.wide} aria-label="{tool.name}: your records">
-  {#if !tools && problem}
+<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? tool.name : `${tool.name}: your records`}>
+  {#if phone.on && TOOLS.length > 1}
+    <!-- Over everything, so a tool that keeps no records can be reached when the records can't
+         be opened (decision 287.5). -->
+    <PhonePick
+      title="Tools"
+      what="Tool"
+      places={TOOLS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, line: toolLine(t, tools?.running ?? null, now) }))}
+      at={tool.id}
+      onPick={(id) => pickTool(id as ToolId)}
+    />
+  {/if}
+  {#if page.recordless}
+    {#key tool.id}
+    <div class="set-page"><page.page state={part?.state} {host} /></div>
+    {/key}
+  {:else if !tools && problem}
     <div class="set-page">
       <p class="set-alert warn" role="status">{problem.problem}</p>
       {#if problem.can_start_new}
@@ -274,16 +305,6 @@
   {:else if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
-    {#if phone.on && TOOLS.length > 1}
-      <!-- A phone has no pick lists (decision 261.1): the tools as a row, the one picked
-           last remembered as on the PC (decision 292.1). Over the keyed page, so its mark can
-           slide. -->
-      <div class="view-tabs tool-tabs" use:slides={tool.id} role="tablist" aria-label="Tool">
-        {#each TOOLS as t (t.id)}
-          <button type="button" role="tab" aria-selected={t.id === tool.id} class:on={t.id === tool.id} onclick={() => pickTool(t.id)}>{t.name}</button>
-        {/each}
-      </div>
-    {/if}
     {#key tool.id}
     <div class="set-page">
       {#if tools.newer}
@@ -304,6 +325,8 @@
       {#if !tools.kept}
         <p class="foot">A replay: sessions here are kept only until the agent stops.</p>
       {/if}
+
+      {#if may("cargo")}<Destroyed asked={tools.destroyed ?? []} {now} />{/if}
 
       {#if part?.error}
         <p class="set-alert warn" role="status">{part.error}</p>
@@ -326,7 +349,7 @@
             {/snippet}
           </Row>
         {:else if other}
-          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {other.label} first." off />
+          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {toolName(other.activity)} first." off />
         {:else}
           <Row
             label="No session running"
@@ -392,9 +415,6 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  .tool-tabs {
-    margin-bottom: 14px;
   }
   .wait {
     color: var(--text-3);

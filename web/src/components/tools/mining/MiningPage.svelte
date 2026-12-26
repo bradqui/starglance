@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The Mining page (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
+  // Quarry's page, id mining (decisions 272.3 and 289.1; spaceport product/tools/mining.md, "The
   // Mining tool"): Now and a summary in one card; By ship and bag, with bags in transit or at a
-  // station, over By ore and quality, each ore in its colour; and Update contents, always
+  // station, over By ore and quality, each ore in its colour, over what your lists still need (366.1); and Update contents, always
   // beside them (under them on an upright tablet, a sheet on a phone: decision 293.2). Framed
   // (293.4), the Now card stays and each column scrolls by itself. Rates, screenshots and
   // history are in Settings (MiningSettings).
@@ -12,18 +12,22 @@
     auec,
     bagNames,
     bagRows,
+    bagsFor,
     bandOf,
     inertShare,
     loadSlots,
     miningCall,
+    misfit,
     oreColour,
+    ownedTwin,
+    roomOf,
     saveSlots,
     scu,
     shipLines,
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { tick, untrack } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
   import { duration, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
@@ -31,10 +35,12 @@
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Toggle from "../../settings/Toggle.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
   import ShipCard from "./ShipCard.svelte";
+  import Wanted from "./Wanted.svelte";
 
   let { state: m, host }: { state: MiningState; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -44,6 +50,10 @@
   const running = $derived(host.session.running);
 
   let settings = $state(false);
+
+  // Open: the PC reads what ships are from the game's files, if it hasn't for this version
+  // (decision 363.1). What came of it is in the state.
+  onMount(() => void fetch("/api/shipfacts", { cache: "no-store" }).catch(() => {}));
 
   // ---------------------------------------------------------------- summary
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
@@ -225,6 +235,11 @@
   const nowShip = $derived(pickedShip ?? m.ships.find((s) => s.id === pickedBag?.in) ?? firstShip);
   const nowLines = $derived(nowShip ? shipLines(m, nowShip) : []);
   const nowBags = $derived(nowShip ? m.bags.filter((b) => b.in === nowShip.id) : []);
+  // A sheet that's saved closes before the new contents arrive, so its editor is gone before it
+  // can say there's nothing left to save: closed, there's nothing.
+  $effect(() => {
+    if (!open && dirty) dirty = false;
+  });
   $effect(() => {
     if (!dirty) blocked = "";
     unsaved.what = dirty ? "Update contents" : null;
@@ -248,17 +263,49 @@
     }
   }
 
-  // + Ship
+  // + Ship: one you own that isn't here yet (`shipPick`), or another, typed.
+  const owned = $derived(m.owned ?? []);
+  let shipPick = $state("");
+  const shipOwn = $derived(owned.find((o) => o.id === shipPick));
+  function pickShip(id: string) {
+    const o = owned.find((x) => x.id === id);
+    shipPick = o ? id : "";
+    shipType = "";
+    shipName = o?.name ?? "";
+  }
   let addingShip = $state(false);
   let shipName = $state("");
   let shipType = $state("");
   let shipRole = $state<"mining" | "carrier">("mining");
   let shipRack = $state(4);
   let shipBagType = $state("");
+  let shipBags = $state(true);
+  // What the game's files say of the ship picked or typed fills in the rest, once: what's
+  // changed after that stays.
+  const shipRoom = $derived(shipOwn ? (shipOwn.room ?? null) : roomOf(m, shipType));
+  const shipKinds = $derived(bagsFor(m, shipRoom, shipBagType));
+  const roomKey = $derived(addingShip ? `${shipPick}|${shipRoom ? `${shipRoom.slots}|${shipRoom.bags[0] ?? ""}` : ""}` : "");
+  $effect.pre(() => {
+    if (!roomKey) return;
+    untrack(() => {
+      if (!shipRoom) return;
+      shipRole = shipRoom.slots ? "mining" : "carrier";
+      if (!shipRoom.slots) return;
+      shipRack = shipRoom.slots;
+      shipBagType = bagsFor(m, shipRoom)[0]?.id ?? "";
+      shipBags = true;
+    });
+  });
+  /** With its bags: only a ship whose slots are known came with them. */
+  const withBags = $derived(shipRole === "mining" && !!shipRoom?.slots && !!shipBagType && !shipOwn?.bags);
+  const twin = $derived(shipOwn ? undefined : ownedTwin(owned, shipType));
   function openShip() {
     const seen = m.seen_ship && !m.ships.some((s) => s.type === m.seen_ship) ? m.seen_ship : "";
-    shipType = seen;
-    shipName = seen.split(" ").slice(1).join(" ") || seen;
+    pickShip(owned[0]?.id ?? "");
+    if (!owned.length) {
+      shipType = seen;
+      shipName = seen.split(" ").slice(1).join(" ") || seen;
+    }
     shipRole = "mining";
     shipRack = 4;
     shipBagType = m.bag_types[0]?.id ?? "";
@@ -267,11 +314,13 @@
   async function saveShip() {
     const ok = await call({
       action: "ship_add",
+      ...(shipOwn ? { id: shipOwn.id } : {}),
       name: shipName,
       type: shipType,
       role: shipRole,
       rack: shipRole === "mining" ? shipRack : 0,
       bag_type: shipRole === "mining" && shipBagType ? shipBagType : null,
+      with_bags: withBags && shipBags,
     });
     if (ok) addingShip = false;
   }
@@ -285,20 +334,24 @@
   let bagPlace = $state("");
   let newTypeName = $state("");
   let newTypeCap = $state(12);
-  const typeChoices = $derived([
-    ...m.bag_types.map((t) => ({ id: t.id, label: `${t.name} · ${t.capacity} SCU` })),
-    ...m.bag_presets
-      .filter((p) => !m.bag_types.some((t) => t.name === p.name))
-      .map((p) => ({ id: `preset:${p.name}`, label: `${p.name} · ${p.capacity} SCU` })),
-    { id: "new", label: "Another type…" },
+  const bagKinds = $derived([
+    ...m.bag_types,
+    ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((t) => t.name === p.name)).map((p) => ({ ...p, id: p.id ?? `preset:${p.name}` })),
   ]);
+  const typeChoices = $derived([...bagKinds.map((t) => ({ id: t.id, label: `${t.name} · ${t.capacity} SCU` })), { id: "new", label: "Another type…" }]);
+  /** Said, never refused: the player may know better than the files. */
+  const bagMisfit = $derived.by(() => {
+    const ship = m.ships.find((s) => s.id === bagWhere);
+    return ship?.role === "mining" && bagHow === "attached" ? misfit(bagKinds.find((k) => k.id === bagType), ship.room, ship.name) : "";
+  });
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
-    const free = !ship ? 0 : ship.rack == null ? (ship.role === "mining" ? 4 : 0) : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
+    const free = ship?.role !== "mining" ? 0 : ship.rack == null ? 4 : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
     bagHow = ship && free > 0 ? "attached" : "stowed";
     bagCount = ship && free > 0 ? free : 4;
-    bagType = (ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : typeChoices[0]?.id) ?? "new";
+    const its = ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : ship?.room?.slots ? bagsFor(m, ship.room)[0]?.id : undefined;
+    bagType = its ?? typeChoices[0]?.id ?? "new";
     bagPlace = "";
     addingBags = true;
   }
@@ -364,6 +417,8 @@
     else if (!b.in) closeEditor(true);
   }
   let removingLoose = $state("");
+  /** Takes the last change back, where it can be (decision 380.1): said in the result line. */
+  const undo = $derived(m.undo && writes ? () => void call({ action: "undo", rev: m.undo!.rev }) : undefined);
 
   // Bags not in a ship: in transit, or at a station.
   const loose = $derived(m.bags.filter((b) => b.in == null));
@@ -390,6 +445,7 @@
         <p class="warn">{error}</p>
       {:else if m.result}
         {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
+        {#if undo}<button type="button" class="set-btn small" disabled={busy} onclick={undo}>Undo</button>{/if}
       {/if}
     {/key}
   </div>
@@ -423,7 +479,7 @@
           </div>
           {#if !docked}<button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} failed={error} />
+        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} onundo={docked && !busy ? undo : undefined} failed={error} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
@@ -436,7 +492,7 @@
       {:else if host.session.start}
         <button type="button" class="set-btn small primary" disabled={host.session.busy} onclick={host.session.start}>Start a session</button>
       {/if}
-      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Mining settings" title="Your rates, screenshots and history" onclick={() => (settings = true)}>Settings</button>
+      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Quarry settings" title="Your rates, sales, screenshots and history" onclick={() => (settings = true)}>Settings</button>
     </div>
     {#if host.session.endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
     {#if host.session.error}<p class="set-alert warn">{host.session.error}</p>{/if}
@@ -489,7 +545,20 @@
         </div>
         {#if addingShip}
           <div class="form" transition:fold>
-            <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
+            {#if owned.length}
+              <div class="set-field full">
+                Which ship
+                <div class="owned" role="radiogroup" aria-label="Which ship">
+                  {#each owned as o (o.id)}
+                    <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{[o.place, o.aboard].filter(Boolean).join(" · ")}</small></label>
+                  {/each}
+                  <label class:on={!shipOwn}><input type="radio" name="own-ship" checked={!shipOwn} onchange={() => pickShip("")} /><span>Another ship</span></label>
+                </div>
+              </div>
+            {/if}
+            {#if !shipOwn}
+              <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
+            {/if}
             <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
             <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
             {#if shipRole === "mining"}
@@ -498,14 +567,20 @@
                 Bags it takes
                 <select class="set-select" bind:value={shipBagType}>
                   <option value="">Not set</option>
-                  {#each m.bag_types as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+                  {#each shipKinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
                 </select>
               </label>
+              {#if withBags}
+                <div class="full"><Toggle label="Its bags are on it" hint="Adds {shipRack} empty one{shipRack === 1 ? '' : 's'}. Off if yours are somewhere else." bind:checked={shipBags} /></div>
+              {/if}
             {/if}
-            {#if m.seen_ship}<p class="muted small full">You're in: {m.seen_ship}</p>{/if}
+            {#if twin}
+              <p class="small full twin" aria-live="polite">You already own one{twin.place ? `, at ${twin.place}` : ""}. <button type="button" class="set-btn small" onclick={() => pickShip(twin.id)}>Use that one</button></p>
+            {/if}
+            {#if m.seen_ship && !shipOwn}<p class="muted small full">You're in: {m.seen_ship}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingShip = false)}>Cancel</button>
-              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || !shipType.trim()} onclick={saveShip}>Add ship</button>
+              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || (!shipOwn && !shipType.trim())} onclick={saveShip}>Add ship</button>
             </span>
           </div>
         {/if}
@@ -534,6 +609,7 @@
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">On the ship<Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={bagHow} label="How" /></div>
             {/if}
+            {#if bagMisfit}<p class="muted small full" aria-live="polite">{bagMisfit}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
               <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
@@ -558,7 +634,7 @@
         {/if}
         <div class="ships">
           {#each m.ships as s (s.id)}
-            <ShipCard {m} ship={s} {now} {pick} {writes} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+            <ShipCard {m} ship={s} {now} {pick} {writes} refines={host.may("refinery")} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
           {/each}
         </div>
         {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
@@ -628,6 +704,7 @@
         {/if}
       </section>
 
+      <Wanted {host} />
     </div>
 
     {#if open && pick}
@@ -650,7 +727,7 @@
 </div>
 
 <!-- Outside the page's own box: it's a size container, which would hold a fixed dialog. -->
-{#if settings}<MiningSettings {m} {mats} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
+{#if settings}<MiningSettings {m} {mats} {now} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
 
 <style>
   .mining {
@@ -835,6 +912,49 @@
   }
   .form .full {
     grid-column: 1 / -1;
+  }
+  .owned {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    max-height: 15rem;
+    overflow-y: auto;
+  }
+  .owned label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    font-size: 0.86rem;
+    color: var(--text);
+  }
+  .owned label + label {
+    border-top: 1px solid var(--line);
+  }
+  .owned label.on {
+    background: var(--accent-dim);
+  }
+  .owned input {
+    margin: 0;
+    flex: none;
+    accent-color: var(--accent);
+  }
+  .owned small {
+    text-align: right;
+    max-width: 50%;
+    overflow-wrap: anywhere;
+  }
+  .owned label > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (pointer: coarse) {
+    .owned label {
+      min-height: 44px;
+    }
+  }
+  .twin {
+    margin: 0;
   }
   .ships {
     display: flex;

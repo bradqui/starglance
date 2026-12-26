@@ -1,0 +1,429 @@
+// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 365.1 to 365.3 and 366.1 for crafting): your lists, kept on the PC. They come in the live
+// feed, like every tool's; where to go is worked out by the agent from the price lists, for
+// the list that's shown. The list you're working on is this page's choice: the Market adds to
+// it, and Requisitions shows it.
+
+import type { Get, Offer, Way } from "./finder.svelte";
+import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
+
+/** Some of what you have: how many, where, and what you paid for each. */
+export interface Held {
+  id: string;
+  n: number;
+  place: string | null;
+  /** What it's in there: a ship, a bag. */
+  inside?: string | null;
+  /** How you got it, when you said. */
+  by?: CameBy | null;
+  /** Material's, when it's known. */
+  quality?: number | null;
+  price?: number | null;
+  t: number;
+  /** Entered with Got it, and no other tool keeps it: it can be taken back here. */
+  entered: boolean;
+  /** Why it's no longer yours ("used", "sold"); it still counts for the line. */
+  gone: string | null;
+}
+
+/** How you got some of a material. */
+export type CameBy = "bought" | "looted" | "mined";
+
+/** Some of a material that counts for one list and is in no ledger. */
+export interface Loose {
+  id: string;
+  n: number;
+  t: number;
+  quality?: number;
+  by?: CameBy;
+  place?: string;
+}
+
+/** Ore of yours that becomes a material once it's refined. */
+export interface Coming {
+  id: string;
+  n: number;
+  quality: number | null;
+  place: string | null;
+  inside: string | null;
+  refining: boolean;
+  /** When the refinery is done with it. */
+  ready: number | null;
+}
+
+/** One of a recipe's materials, as the line keeps it. */
+export interface Takes {
+  what: string;
+  unit: string;
+  /** How much for one. */
+  n: number;
+  min: number;
+}
+export interface Crafting {
+  /** Seconds for one. */
+  s: number;
+  of: Takes[];
+  /** The recipe leaves a choice, and the list counts the first ones. */
+  choice: boolean;
+}
+
+export interface Line {
+  id: string;
+  what: string;
+  /** "item", "ship", or a material's kind. */
+  kind: string;
+  /** "count", or "SCU" for material. */
+  unit: string;
+  /** The least quality that will do, for material. */
+  quality?: number | null;
+  section: string;
+  category: string;
+  /** The price lists' id for it, or "" when it had none. */
+  ref: string;
+  amount: number;
+  met: number;
+  left: number;
+  /** The way picked; null: the plan picks. */
+  how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
+  /** What crafting one takes, while that's its way. */
+  craft?: Crafting;
+  got: Held[];
+  /** Yours, and not counted for any list. */
+  have: Held[];
+  /** The Market's id for it, when its lists have it, and where to get what's left: from the
+   * plan (`withPlan`). */
+  item?: string | null;
+  offer?: Offer | null;
+}
+
+/** What a list's crafting takes, worked out by the agent from its lines. */
+export interface Material extends Line {
+  /** The least quality that will do, or null for any. */
+  quality: number | null;
+  /** The least a recipe asks for; the rest is the player's own aim. */
+  asked: number;
+  for: { id: string; what: string; n: number }[];
+  loose: Loose[];
+  coming: Coming[];
+}
+
+export interface List {
+  id: string;
+  name: string;
+  done: boolean;
+  closed: number | null;
+  lines: Line[];
+  materials: Material[];
+  met: number;
+  spent: number;
+}
+
+/** Requisitions' part of the live feed. */
+export interface ShoppingPart {
+  lists: List[];
+  undo: { rev: number; said: string } | null;
+}
+
+/** Where to go for what's left of one list. */
+export interface Where {
+  list: string;
+  /** The Market's price lists are there. */
+  priced: boolean;
+  located: boolean;
+  here: string | null;
+  items: Record<string, string>;
+  offers: Record<string, Offer>;
+  /** Lines whose recipe is another in the version that's installed now. */
+  renew: string[];
+  cost: number;
+  stops: number;
+}
+
+export type Plan = "cheap" | "fewest";
+
+const LIST_KEY = "sg.shopping.list";
+const PLAN_KEY = "sg.shopping.plan";
+function saved(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function keep(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* storage unavailable: fine */
+  }
+}
+
+export const shopping = $state<{
+  /** The lists, as the page that's open has them. */
+  part: ShoppingPart | null;
+  /** The list you're working on. */
+  list: string | null;
+  plan: Plan;
+  /** A line or a material to open there, from another tool's page. */
+  at: string | null;
+  said: ChangeSaid | null;
+  busy: boolean;
+}>({
+  part: null,
+  list: saved(LIST_KEY),
+  plan: saved(PLAN_KEY) === "fewest" ? "fewest" : "cheap",
+  at: null,
+  said: null,
+  busy: false,
+});
+
+export function workOn(id: string | null): void {
+  shopping.list = id;
+  if (id) keep(LIST_KEY, id);
+}
+export function planFor(plan: Plan): void {
+  shopping.plan = plan;
+  keep(PLAN_KEY, plan);
+}
+
+export function whereToGo(list: string, plan: Plan): Promise<Where> {
+  return toolCall<Where>("shopping", { action: "plan", list, fewest: plan === "fewest" });
+}
+
+/** A list's lines with where to get each, once that's known. */
+export function withPlan(list: List | null, where: Where | null): Line[] {
+  const w = where && where.list === list?.id ? where : null;
+  return (list?.lines ?? []).map((l) => ({ ...l, item: w?.items[l.id] ?? null, offer: w?.offers[l.id] ?? null }));
+}
+
+/** Its materials, the same way. */
+export function materialsOf(list: List | null, where: Where | null): Material[] {
+  const w = where && where.list === list?.id ? where : null;
+  return (list?.materials ?? []).map((m) => ({ ...m, offer: w?.offers[m.id] ?? null }));
+}
+
+/** The shops that sell one of the list's materials. */
+export function shopsOf(need: string): Promise<{ located: boolean; offers: Offer[] }> {
+  return toolCall("shopping", { action: "offers", need });
+}
+
+/** An amount in its own unit: "3", "0.42 SCU". */
+export function much(n: number, unit: string): string {
+  const said = n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  return unit === "SCU" ? `${said} SCU` : said;
+}
+
+/** How far along it is: "0.3 of 0.42 SCU". */
+export function progress(m: { met: number; amount: number; unit: string }): string {
+  return `${much(m.met, "count")} of ${much(m.amount, m.unit)}`;
+}
+
+/** Where something is, in words. */
+export function heldAt(h: { place: string | null; inside?: string | null }): string {
+  return [h.inside ? `in ${h.inside}` : "", h.place ? `at ${h.place}` : ""].filter(Boolean).join(", ") || "place not said";
+}
+
+/** How much ore is on its way to a material, all of it. */
+export function oreComing(m: Material): number {
+  return Math.round(m.coming.reduce((sum, c) => sum + c.n, 0) * 1000) / 1000;
+}
+
+const keyOf = (unit: string, what: string) => `${unit} ${what.toLowerCase()}`;
+
+/** Lines or materials by the place picked for them, by name; those with none last. */
+export function byPicked<T extends Line>(lines: T[]): [string, T[]][] {
+  const out = new Map<string, T[]>();
+  for (const l of lines) out.set(l.how?.place ?? "", [...(out.get(l.how?.place ?? "") ?? []), l]);
+  return [...out].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+}
+
+/** What a craft still waits for: its materials the list hasn't enough of counted. */
+export function waitsFor(line: Line, materials: Material[]): string[] {
+  const short = new Set(materials.filter((m) => m.left).map((m) => keyOf(m.unit, m.what)));
+  return (line.craft?.of ?? []).filter((t) => short.has(keyOf(t.unit, t.what))).map((t) => t.what);
+}
+
+/** How many of a line could be crafted now from what's counted, for this line alone. */
+export function canCraft(line: Line, materials: Material[]): number {
+  if (!line.craft) return 0;
+  const met = new Map(materials.map((m) => [keyOf(m.unit, m.what), m.met]));
+  // A hair over, so that 0.3 of 0.1 is three.
+  const each = line.craft.of.map((t) => Math.floor((met.get(keyOf(t.unit, t.what)) ?? 0) / t.n + 0.002));
+  return Math.min(line.left, ...each);
+}
+
+// ---------------------------------------------------------------- what to mine, for all the lists
+
+/** A material that's to mine or find, for every open list that needs it. */
+export interface Dig {
+  /** Which material it is. */
+  key: string;
+  what: string;
+  unit: string;
+  left: number;
+  parts: { list: string; name: string; m: Material }[];
+  coming: Coming[];
+}
+
+/** The open lists' materials picked to be mined, or that no shop answers for (`unsold`, from the
+ * agent; null: not known, so only what was picked). */
+export function toMine(s: ShoppingPart | null, unsold: string[] | null): Dig[] {
+  const none = new Set(unsold);
+  const out = new Map<string, Dig>();
+  for (const l of s?.lists ?? []) {
+    if (l.done) continue;
+    for (const m of l.materials) {
+      if (!m.left || !(m.how ? m.how.t === "mine" : none.has(m.id))) continue;
+      const key = keyOf(m.unit, m.what);
+      let dig = out.get(key);
+      if (!dig) out.set(key, (dig = { key, what: m.what, unit: m.unit, left: 0, parts: [], coming: [] }));
+      dig.parts.push({ list: l.id, name: l.name, m });
+      dig.left = Math.round((dig.left + m.left) * 1e5) / 1e5;
+      for (const c of m.coming) if (!dig.coming.some((x) => x.id === c.id)) dig.coming.push(c);
+    }
+  }
+  return [...out.values()].sort((a, b) => a.what.localeCompare(b.what));
+}
+
+/** Those, by the place to mine them, as the player typed it; the ones with none last. A material
+ * its lists want from two places is at both, with what's wanted from each. */
+export function byPlace(digs: Dig[]): { place: string; digs: { dig: Dig; left: number; parts: Dig["parts"] }[] }[] {
+  const out = new Map<string, { place: string; digs: { dig: Dig; left: number; parts: Dig["parts"] }[] }>();
+  for (const dig of digs) {
+    for (const p of dig.parts) {
+      const place = p.m.how?.place ?? "";
+      const at = out.get(place.toLowerCase()) ?? { place, digs: [] };
+      out.set(place.toLowerCase(), at);
+      let row = at.digs.find((d) => d.dig === dig);
+      if (!row) at.digs.push((row = { dig, left: 0, parts: [] }));
+      row.left = Math.round((row.left + p.m.left) * 1e5) / 1e5;
+      row.parts.push(p);
+    }
+  }
+  return [...out.values()].sort((a, b) => Number(!a.place) - Number(!b.place) || a.place.localeCompare(b.place));
+}
+
+/** What you have towards one that isn't counted yet: ore, what's being refined, and refined
+ * material, and how much of the ore is good enough for the list that wants the best. */
+export function towards(dig: Dig): { ore: number; refining: number; refined: number; best: number; good: number } {
+  const sum = (xs: { n: number }[]) => Math.round(xs.reduce((a, x) => a + x.n, 0) * 1000) / 1000;
+  const best = Math.max(0, ...dig.parts.map((p) => p.m.quality ?? 0));
+  const refined = [...new Map(dig.parts.flatMap((p) => p.m.have).map((h) => [h.id, h])).values()];
+  return {
+    ore: sum(dig.coming.filter((c) => !c.refining)),
+    refining: sum(dig.coming.filter((c) => c.refining)),
+    refined: sum(refined),
+    best,
+    good: sum(dig.coming.filter((c) => (c.quality ?? 0) >= best)),
+  };
+}
+
+/** One change. What it did, or why it couldn't, shows in the result line; what it did isn't
+ * news in another tool picked meanwhile, why it couldn't is. */
+export async function changeShopping(body: Record<string, unknown>): Promise<{ list: string | null } | null> {
+  if (shopping.busy) return null;
+  shopping.busy = true;
+  const from = toolPick.id;
+  try {
+    const out = await toolCall<{ said: string; undo: number | null; list: string | null }>("shopping", body);
+    if (toolPick.id === from) shopping.said = { text: out.said, undo: out.undo, error: false };
+    return out;
+  } catch (e) {
+    shopping.said = { text: (e as Error).message, undo: null, error: true };
+    return null;
+  } finally {
+    shopping.busy = false;
+  }
+}
+
+/** The list that's shown: the one you're working on, else the first open one. */
+export function shown(s: ShoppingPart | null, list: string | null): List | null {
+  return s?.lists.find((l) => l.id === list) ?? s?.lists.find((l) => !l.done) ?? null;
+}
+
+/** One item is one item by the game's id, else by its name too: a source's number may go to
+ * another item (decision 290.4). */
+const GAME_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function isIt(l: Line, thing: { id: string; name: string }): boolean {
+  return l.ref === thing.id && (GAME_ID.test(l.ref) || l.what.toLowerCase() === thing.name.toLowerCase());
+}
+
+/** The open lists that want something, with how many. */
+export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number }[] {
+  return (s?.lists ?? [])
+    .filter((l) => !l.done)
+    .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met })));
+}
+
+/** What's on the open lists, as the ids to look up, each once: as many as one answer has. */
+export function listedIds(s: ShoppingPart | null): string[] {
+  const ids = (s?.lists ?? []).filter((l) => !l.done).flatMap((l) => l.lines.map((x) => x.ref));
+  return [...new Set(ids.filter(Boolean))].slice(0, 100);
+}
+
+/** The open list that's added to: the one you're working on, else the first open one. */
+export function target(s: ShoppingPart | null, list: string | null): List | null {
+  const open = (s?.lists ?? []).filter((l) => !l.done);
+  return open.find((l) => l.id === list) ?? open[0] ?? null;
+}
+
+/** What a price was typed as, in whole aUEC: "24,000", "24.000" and "24 000" are one number,
+ * and "1.5" is none. Null: nothing typed; NaN: not a price. */
+export function parsePrice(s: string): number | null {
+  const v = s.trim();
+  if (!v) return null;
+  return /^(\d+|\d{1,3}([,. ]\d{3})+)$/.test(v) ? Number(v.replace(/[,. ]/g, "")) : NaN;
+}
+
+/** A quality as it's typed: a whole number from 0 to 1000. Null: nothing typed; NaN: not one. */
+export function parseQuality(s: string): number | null {
+  const v = s.trim();
+  if (!v) return null;
+  return /^\d{1,4}$/.test(v) && Number(v) <= 1000 ? Number(v) : NaN;
+}
+
+/** An amount of SCU as it's typed, with a point or a comma. NaN: not one. */
+export function parseScu(s: string): number {
+  const v = s.trim().replace(",", ".");
+  return /^\d{1,4}(\.\d{1,3})?$/.test(v) && Number(v) > 0 ? Number(v) : NaN;
+}
+
+/** + Add. With no list yet, the agent makes the first one. */
+export async function addToList(what: { item: string; amount: number; way?: Get; shop?: number }): Promise<void> {
+  const out = await changeShopping({ action: "add", list: target(shopping.part, shopping.list)?.id ?? null, ...what });
+  if (out?.list) workOn(out.list);
+}
+
+// ---------------------------------------------------------------- How: where to go
+
+export interface Stop {
+  place: string;
+  system: string;
+  planet: string;
+  ring: number | null;
+  shops: { name: string; lines: Line[] }[];
+}
+
+/** What's left, by the place to get it, nearest first, then what costs most there. */
+export function stops(lines: Line[]): Stop[] {
+  const out = new Map<string, Stop>();
+  for (const l of lines) {
+    if (!l.left || !l.offer) continue;
+    const { place, system, planet, ring, shop } = l.offer;
+    const key = `${system}|${place}`;
+    let stop = out.get(key);
+    if (!stop) out.set(key, (stop = { place, system, planet, ring, shops: [] }));
+    const at = stop.shops.find((s) => s.name === shop);
+    if (at) at.lines.push(l);
+    else stop.shops.push({ name: shop, lines: [l] });
+  }
+  return [...out.values()].sort((a, b) => (a.ring ?? 0) - (b.ring ?? 0) || a.system.localeCompare(b.system) || a.place.localeCompare(b.place));
+}
+
+/** What a line costs at the shop the plan has: whole boxes, for material. */
+export function lineCost(l: Line): number {
+  return l.offer ? l.offer.price * (l.offer.buys ?? l.left) : 0;
+}
+
+export function stopCost(s: Stop): number {
+  return s.shops.flatMap((x) => x.lines).reduce((sum, l) => sum + (l.offer!.way === "buy" ? lineCost(l) : 0), 0);
+}

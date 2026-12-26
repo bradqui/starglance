@@ -1,5 +1,5 @@
-"""Mining: your ships and bags, what's in them, and what a session mined (spec decisions
-272.1 to 272.4; spaceport ``product/tools/mining.md``).
+"""Quarry (its id is ``mining``): your ships and bags, what's in them, and what a session
+mined (spec decisions 272.1 to 272.4; spaceport ``product/tools/mining.md``).
 
 The game says nothing about ore (no scan, extraction or cargo in the feed), so what's aboard
 is **entered**: the player copies the game's cargo panel into **Update contents**, and the
@@ -34,18 +34,19 @@ app works out the rest.
 
 from __future__ import annotations
 
-import contextlib
 import json
 import sqlite3
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from starglance_shared.shipid import ship_words
-
-from .toolkit import Activity, Ask, Tool
+from .shipfacts import Bag
+from .toolchanges import Changing, Said, Touched
+from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id
+from .toolsales import Sale, Selling, portions, price_of
+from .toolships import things_said
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -55,7 +56,14 @@ BAG_PRESETS: list[dict] = [
     {"name": "Prospector bag", "capacity": 8.0},
     {"name": "MOLE bag", "capacity": 12.0},
 ]
-"""Offered when adding bags; the player's own types (and capacities) are remembered."""
+"""Offered when adding bags, until the game's files are read; the player's own types (and
+capacities) are remembered."""
+
+PRESET_BAGS = {
+    "Prospector bag": "cargo_shipmining_pod_prospector",
+    "MOLE bag": "cargo_shipmining_pod_mole",
+}
+"""The game's class for those, so a type added from one is the same bag as the game's."""
 
 HOWS = ("attached", "stowed", "station", "transit")
 
@@ -89,29 +97,46 @@ def _order(line: sqlite3.Row) -> tuple:
     return line["kind"] == "inert", line["what"], -1 if q is None else q
 
 
-class Mining(Tool):
-    """The Mining tool: your ships, bags and what's in them, and what your sessions mined."""
+class Mining(Selling, Changing):
+    """The Quarry tool: your ships, bags and what's in them, and what your sessions mined."""
 
     id = "mining"
-    label = "Mining"
+    label = "Quarry"
     activity = Activity("mining", "Mining", operator="mining")
+    sells = CARGO
+    about = "ship"
 
     def __init__(self, sessions: ToolSessions) -> None:
         super().__init__(sessions)
         self._aboard: tuple[str, str | None, int] | None = None
         """(container id, place, time) of the ship you're in, flushed when you leave it."""
-        self._identified: set[str] = set()
 
     # ------------------------------------------------------------ what its page asks
 
     def do_ship_add(self, ask: Ask) -> dict:
         rack = int(ask.number("rack"))
         bag_type = ask.text("bag_type") or None
-        return self.ship_add(ask.text("name"), ask.text("type"), ask.text("role"), rack, bag_type)
+        name, role = ask.text("name"), ask.text("role")
+        bags = ask.body.get("with_bags") is True
+        if owned := ask.text("id"):
+            return self.ship_take(owned, name, role, rack, bag_type, with_bags=bags)
+        return self.ship_add(name, ask.text("type"), role, rack, bag_type, with_bags=bags)
+
+    def do_ship_edit(self, ask: Ask) -> dict:
+        """Only what's sent changes: another device may have changed the rest."""
+        sent: dict = {k: ask.text(k) for k in ("name", "role") if k in ask.body}
+        if "rack" in ask.body:
+            sent["rack"] = int(ask.number("rack"))
+        if "bag_type" in ask.body:
+            sent["bag_type"] = ask.text("bag_type") or None
+        return self.ship_edit(ask.text("id"), **sent)
 
     def do_ship_remove(self, ask: Ask) -> dict:
         to, place = ask.text("to") or None, ask.text("place") or None
-        return self.ship_remove(ask.text("id"), ask.text("aboard"), to=to, place=place)
+        still = ask.body.get("still")
+        if still is not None and not isinstance(still, bool):
+            raise ValueError("Do you still have it? Yes or no.")
+        return self.ship_remove(ask.text("id"), ask.text("aboard"), to=to, place=place, still=still)
 
     def do_ship_lost(self, ask: Ask) -> dict:
         return self.ship_lost(ask.text("id"))
@@ -142,6 +167,11 @@ class Mining(Tool):
 
     def do_update(self, ask: Ask) -> dict:
         return self.update(ask.text("target"), ask.items("lines"))
+
+    def do_sell(self, ask: Ask) -> dict:
+        return self.sell(
+            ask.text("ship"), ask.items("lines"), ask.text("why") or "sold", ask.text("place")
+        )
 
     def do_rate(self, ask: Ask) -> dict:
         return self.rate_set(ask.text("what"), ask.maybe_number("rate"))
@@ -184,20 +214,6 @@ class Mining(Tool):
         fresh = before is None or before[0] != cid or (place and before[1] != place)
         if not fresh or self._flush(now):
             self._aboard = now
-        self._identify(cid, ship or "")
-
-    def _identify(self, cid: str, name: str) -> None:
-        """Keep the game's class for a ship of yours, once: it's sent when you're seated, which
-        can be after you boarded, and can be of a ship inside the one you're aboard."""
-        cls, model = self.sessions.ship_class
-        words = ship_words(model)
-        if cls is None or cid in self._identified or not words or not words <= ship_words(name):
-            return
-        if self.store.newer:
-            return
-        with contextlib.suppress(NotNow), self.store.write(watching=True) as db:
-            self.ledger.identify(db, cid, f"class:{cls}")
-            self._identified.add(cid)
 
     def flush(self) -> None:
         if self._aboard is not None:
@@ -206,8 +222,9 @@ class Mining(Tool):
     def _flush(self, aboard: tuple[str, str | None, int]) -> bool:
         """False: not written now (the file is busy), so ask again."""
         cid, place, t = aboard
-        if self.store.newer:
-            return True
+        row = self.ledger.entry(cid)
+        if self.store.newer or row is None or not self.details(row):
+            return True  # off the list, in whichever tool that was said: not Quarry's to say
         try:
             with self.store.write(watching=True) as db:
                 self.ledger.known(db, cid, t, place, self.sessions.where)
@@ -216,30 +233,9 @@ class Mining(Tool):
         return True
 
     def _ship_named(self, name: str, *, any_tools: bool = False) -> str | None:
-        """Your ship the game names, by its type (``"MISC Prospector"``); a ship added by
-        hand as just ``"Prospector"`` matches too. While the game says the one you're in is
-        somebody else's, only one of theirs does. ``any_tools``: one you own that isn't one
-        of Mining's yet does too."""
-        owner = self.sessions.owner
-        rows = [
-            r
-            for r in (self.ledger.entries("ship") if any_tools else self._yours("ship"))
-            if ((r["whose"] or "").lower() == owner.lower() if owner else self._mine(r))
-        ]
-        low = name.lower()
-        for r in rows:
-            if r["what"].lower() == low:
-                return r["id"]
-        for r in rows:
-            if low.endswith(" " + r["what"].lower()):
-                return r["id"]
-        return None
-
-    def _mine(self, row: sqlite3.Row) -> bool:
-        """It's yours, as far as anybody said: under any name you've played by on this PC, as
-        a handle can be changed."""
-        whose = (row["whose"] or "").lower()
-        return not whose or not self.sessions.handle or whose in self.sessions.handles
+        """Your ship the game names (``YourShips.named``), of those Mining keeps. ``any_tools``:
+        one you own that isn't one of Mining's yet does too."""
+        return self.sessions.yours.named(name, None if any_tools else self._yours("ship"))
 
     # ------------------------------------------------------------ helpers
 
@@ -256,6 +252,15 @@ class Mining(Tool):
         if row is None or row["kind"] not in ("ship", "bag") or not self.details(row):
             raise ValueError("No such ship." if kind == "ship" else "No such bag.")
         return row
+
+    def _mining_ships(self) -> list[dict]:
+        """The ships that have bag slots, for one that's typed in."""
+        ships = self.sessions.ships
+        return [
+            {"name": s.name, "room": {"slots": s.slots, "bags": list(s.bags)}}
+            for s in (ships.ships.values() if ships is not None else ())
+            if s.slots
+        ]
 
     def _bags_in(self, ship_id: str, how: str | None = None) -> list[sqlite3.Row]:
         bags = self._yours("bag", within=ship_id)
@@ -296,9 +301,11 @@ class Mining(Tool):
         details: dict,
         lost: bool = False,
         corrects: sqlite3.Row | None = None,
+        about: str | None = None,
     ) -> None:
         """Mined: a Yield for ore, valued at the rate; Inert for inert. ``lost``: a Loss of ore
-        instead, going out. ``corrects``: the record this takes some back from, at its rate."""
+        instead, going out, ``about`` the ship it was in when that was destroyed.
+        ``corrects``: the record this takes some back from, at its rate."""
         inert = key[1] == "inert"
         rate = None if inert else corrects["rate"] if corrects else self.rate(key[0])
         self.ledger.record(
@@ -312,6 +319,7 @@ class Mining(Tool):
             unit="SCU",
             t=t,
             session_id=sid,
+            subject_id=about,
             whose=self.sessions.handle,
             key=key,
             what_id=ore_id(key[0], key[1]),
@@ -341,6 +349,18 @@ class Mining(Tool):
                 left -= part
         return back if back > EPS else 0.0
 
+    def _own(self, sid: str | None, key: Key, amount: float, cids: list[str]) -> float:
+        """How much of ``amount``, about to be typed out of these, can be a correction of what
+        this session mined (decision 348.1): only its ore that's there. What left (lost, sold,
+        in another ship) was mined all the same."""
+        if sid is None:
+            return 0.0
+        lines = [self.ledger.lines(cid).get(key) for cid in cids]
+        own = sum(self.ledger.came(x["id"]).get(session(sid), 0.0) for x in lines if x)
+        # 10 SCU in 3 bags is 9.999: what a split rounded off is corrected with the rest.
+        off = 0.005 + EPS * len(cids)
+        return amount if own > EPS and own + off >= amount else min(own, amount)
+
     def _recorded(self, sid: str, key: Key) -> float:
         what, kind, quality = key
         row = self.db.execute(
@@ -352,20 +372,176 @@ class Mining(Tool):
 
     # ------------------------------------------------------------ ships and bags
 
-    def ship_add(self, name: str, type_: str, role: str, rack: int, bag_type: str | None) -> dict:
+    def _room(self, row: sqlite3.Row) -> dict | None:
+        ship = self.sessions.yours.model(row)
+        return {"slots": ship.slots, "bags": list(ship.bags)} if ship is not None else None
+
+    def _rack(self, row: sqlite3.Row) -> int | None:
+        """A ship's bag slots: as the player set them, else as the game's files have them;
+        None when neither says (a ship a session added, with the files not read)."""
+        rack = self.details(row).get("rack", 0)
+        if rack is None and (ship := self.sessions.yours.model(row)) is not None and ship.slots:
+            return ship.slots
+        return rack
+
+    def ship_add(
+        self,
+        name: str,
+        type_: str,
+        role: str,
+        rack: int,
+        bag_type: str | None,
+        *,
+        with_bags: bool = False,
+    ) -> dict:
+        """``with_bags``: one of ``bag_type`` for each slot too, on its rack, as it came."""
         name, type_ = name.strip(), type_.strip()
         if not name or not type_:
             raise ValueError("A ship needs a name and its type, as the game names it.")
+        self._ship_fits(role, rack, bag_type)
+        bag_type = self._own_type(bag_type)
+        cid = self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
+        return self._added(cid, name, rack, bag_type if with_bags and role == "mining" else None)
+
+    def _added(self, cid: str, name: str, rack: int, bag_type: str | None) -> dict:
+        """A ship is on the list now; ``bag_type``: with its bags on it."""
+        said = [f"Added {name}."]
+        if bag_type is not None:
+            said += self.bags_add(bag_type, rack, ship=cid, how="attached")["lines"]
+        return self.done(said)
+
+    def ship_take(
+        self,
+        cid: str,
+        name: str,
+        role: str,
+        rack: int,
+        bag_type: str | None,
+        *,
+        with_bags: bool = False,
+    ) -> dict:
+        """A ship you own already joins Quarry: the same entry, with what's in it, where it is
+        and what it cost. ``name`` is your name for it in every tool."""
+        row = next((r for r in self._owned() if r["id"] == cid), None)
+        if row is None:
+            raise ValueError("That ship isn't one you can add. It may be here already.")
+        name = name.strip()
+        if not name:
+            raise ValueError("A ship needs a name.")
+        self._ship_fits(role, rack, bag_type)
+        there = self.ledger.entries("bag", within=cid)
+        on = [b for b in there if b["how"] == "attached"]
+        if role == "mining" and len(on) > rack:
+            raise ValueError(f"{name} has {len(on)} bags on its rack, so it has that many slots.")
+        with_bags = with_bags and not there  # it came with its own
+        bag_type = self._own_type(bag_type)
+        details = {"role": role, "rack": rack, "bag_type": bag_type}
+        details = {k: v for k, v in details.items() if v is not None}
+        t = self._now()
+        with self.store.write() as db:
+            if name != row["name"]:
+                self.ledger.rename(db, cid, name)
+            self.ledger.start_details(db, cid, self.id, details)
+            self.event(db, "added", "container", cid, {"kind": "ship", "name": name}, t)
+            for b in on if role == "carrier" else ():  # a carrier has no rack
+                self.ledger.move(db, b["id"], into=cid, how="stowed", t=t)
+        return self._added(cid, name, rack, bag_type if with_bags and role == "mining" else None)
+
+    def _owned(self) -> list[sqlite3.Row]:
+        """The ships you own that aren't on Quarry's list, the one you're in first."""
+        seen = self.sessions._seen[0] if self.sessions.in_game() else None
+        here = self._ship_named(seen, any_tools=True) if seen else None
+        rows = [r for r in self.sessions.yours.ships() if not self.details(r) and r["name"]]
+        return sorted(rows, key=lambda r: r["id"] != here)
+
+    def _ship_fits(self, role: str, rack: int | None, bag_type: str | None) -> None:
+        """``rack`` None: not set yet (a ship a session added)."""
         if role not in ("mining", "carrier"):
             raise ValueError("A ship is for mining or a carrier.")
-        if not 0 <= rack <= 12:
+        if rack is not None and not 0 <= rack <= 12:
             raise ValueError("Bag slots: 0 to 12.")
-        if role == "mining" and rack < 1:
+        if role == "mining" and rack is not None and rack < 1:
             raise ValueError("A mining ship has bag slots.")
         if bag_type is not None:
             self._bag_type(bag_type)
-        self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
-        return self.done([f"Added {name}."])
+
+    def ship_edit(self, cid: str, **sent) -> dict:
+        """Change a ship's name, what it's for, its bag slots or the bags it takes (decision
+        347.1): only what's in ``sent``. No bag leaves the rack for fewer slots: that's
+        refused. A carrier has no rack, so the bags on it are stowed, with what's in them; its
+        slots are kept for when it mines again. What was mined never changes for it."""
+        row = self._container(cid, "ship")
+        d = self.details(row)
+        was = {
+            "name": row["name"],
+            "role": d.get("role", "carrier"),
+            "rack": d.get("rack", 0),
+            "bag_type": d.get("bag_type"),
+        }
+        if "name" in sent:
+            sent["name"] = sent["name"].strip()
+        new = {**was, **sent}
+        changed = {k: [was[k], new[k]] for k in was if new[k] != was[k]}
+        if not changed:
+            raise ValueError("Nothing is changed.")
+        name = new["name"]
+        if not name:
+            raise ValueError("A ship needs a name.")
+        if "name" in changed and any(
+            r["id"] != cid and (r["name"] or "").lower() == name.lower()
+            for r in self.ledger.entries("ship")
+        ):
+            raise ValueError(f"You have another ship named {name}.")
+        self._ship_fits(new["role"], new["rack"], new["bag_type"])
+        on = self._bags_in(cid, "attached")
+        mines = new["role"] == "mining"
+        if mines and new["rack"] is not None and len(on) > new["rack"]:
+            has = f"{len(on)} bag{'' if len(on) == 1 else 's'}"
+            raise ValueError(f"{row['name']} has {has} on its rack: stow or move some first.")
+        if "bag_type" in changed:
+            new["bag_type"] = self._own_type(new["bag_type"])
+            changed["bag_type"][1] = new["bag_type"]
+        t = self._now()
+        with self.store.write() as db:
+            if "name" in changed:
+                self.ledger.rename(db, cid, name)
+            own = {k: new[k] for k in ("role", "rack", "bag_type") if k in changed}
+            if own:
+                self.set_details(db, cid, **own)
+            self.event(db, "edited", "container", cid, changed, t)
+            if not mines:
+                for b in on:
+                    self.ledger.move(db, b["id"], into=cid, how="stowed", t=t)
+                    data = {"from": cid, "from_how": b["how"], "to": cid, "how": "stowed"}
+                    self.event(db, "moved", "container", b["id"], data, t)
+        said = []
+        if "name" in changed:
+            said.append(f"{was['name']} is now {name}.")
+        if "role" in changed:
+            said.append(f"{name} is {'for mining' if mines else 'a carrier'} now.")
+            if on and not mines:
+                said.append(f"{self._names(on)} stowed in it, with what's in them.")
+        if mines and "rack" in changed:
+            said.append(f"{name} has {new['rack']} bag slot{'' if new['rack'] == 1 else 's'}.")
+        if not said:
+            said.append(f"Changed {name}.")
+        return self.done(said)
+
+    def _left(self, bag: str) -> str | None:
+        """The ship a loose bag was last in, by its id: two can have had one name."""
+        row = self.db.execute(
+            "SELECT json_extract(data, '$.from') AS f FROM events WHERE subject = 'container' "
+            "AND subject_id = ? AND kind = 'mining.moved' AND f IS NOT NULL "
+            "ORDER BY seq DESC LIMIT 1",
+            (bag,),
+        ).fetchone()
+        return row["f"] if row else None
+
+    def _came_from(self, bag: sqlite3.Row) -> str | None:
+        """The ship a loose bag came out of, as it's called now, whichever tool renamed it, or
+        was called last if you no longer have it."""
+        was = self.details(bag).get("came_from")
+        return (self.ledger.called(self._left(bag["id"]) or "") or was) if was else None
 
     def _insert_ship(
         self, name: str, type_: str, details: dict, source: str = "entered", whose=None
@@ -418,15 +594,19 @@ class Mining(Tool):
             ]
         )
 
-    def _lose(self, db: sqlite3.Connection, cids: list[str], t: int, **details) -> float:
+    def _lose(
+        self, db: sqlite3.Connection, cids: list[str], t: int, *kinds: str, **details
+    ) -> float:
         """What these hold is lost (decision 308.1): kept as *gone*, no longer aboard. In a
         mining session it's a Loss there (ore; inert has no value to lose), beside what was
-        mined and never off it. Returns the SCU lost, inert and all."""
+        mined and never off it. ``kinds``: only this material. Returns the SCU lost, inert and
+        all."""
         sid = self.session()
         lost = self._amounts(cids)
-        total = sum(self.ledger.fill(cid) for cid in cids)  # another tool's material too
+        total = 0.0
         for cid in cids:
-            for row in self.ledger.lines(cid).values():
+            for row in self.ledger.lines(cid, *kinds).values():  # another tool's material too
+                total += row["amount"]
                 self.ledger.gone(db, row["id"], "lost", t)
         if sid:
             for key, amount in lost.items():
@@ -436,82 +616,161 @@ class Mining(Tool):
 
     def _remove(self, db: sqlite3.Connection, cids: list[str], t: int, data: dict) -> None:
         for cid in cids:
-            self.ledger.gone(db, cid, data.get("why") or data.get("aboard") or "removed", t)
+            self.ledger.gone(db, cid, data.get("why") or "removed", t)
             self.event(db, "removed", "container", cid, data, t)
 
     @staticmethod
     def _lost_said(amount: float) -> str:
         return f" {amount:.2f} SCU in it is lost; what you mined still counts." if amount else ""
 
+    def _things(self, cid: str) -> list[sqlite3.Row]:
+        """What's in a ship that isn't Quarry's own bags, nor material: an item, a crate, a
+        ship, whichever tool put it there."""
+        own = {b["id"] for b in self._bags_in(cid)}
+        return [r for r in self.ledger.things(cid) if r["id"] not in own]
+
     def ship_lost(self, cid: str) -> dict:
-        """The ship was destroyed and you'll claim it again (decision 308.1): its bags and
-        everything in them are lost, and the ship stays, empty."""
+        """The ship was destroyed and you'll claim it again (decisions 308.1 and 380.2): its
+        bags and everything in it are lost, and the ship stays, empty."""
         row = self._container(cid, "ship")
-        bags = [b["id"] for b in self._bags_in(cid)]
-        if not bags and self.ledger.fill(cid) <= EPS:
-            raise ValueError(f"Nothing is aboard {row['name']}.")
-        t = self._now()
-        with self.store.write() as db:
-            lost = self._lose(db, [cid, *bags], t, ship=cid)
-            self._remove(db, bags, t, {"why": "lost", "with": cid})
-            self.set_details(db, cid, updated=t)
-            self.event(db, "emptied", "container", cid, {"why": "lost", "bags": bags}, t)
-        n = f"{len(bags)} bag{'' if len(bags) == 1 else 's'}" if bags else ""
-        what = " and ".join(x for x in (n, f"{lost:.2f} SCU" if lost else "") if x)
-        return self.done(
-            [
-                f"{row['name']}: {what} lost. The ship is still yours, empty."
-                + (" What you mined still counts." if lost else "")
-            ]
-        )
+        mine = self.sessions.yours.mine(row)
+
+        def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
+            gone = self.sessions.yours.destroyed(db, touched, row, t)
+            return Said(gone.emptied_said(mine), "container", cid, gone.data(), cid)
+
+        return self._change("emptied", work)
+
+    def ship_destroyed(self, db, ships, lost, t) -> None:
+        """What was in these is lost: in a mining session its ore is a Loss there, beside what
+        was mined and never off it. Inert has no value to lose."""
+        for s in ships:
+            if self.details(s):
+                self.set_details(db, s["id"], updated=t)
+        if sid := self.session():
+            about = ships[0]["id"]
+            for key, amount in lost.items():
+                if key[1] == "ore":
+                    self._record(
+                        db, sid, key, amount, t=t, details={"ship": about}, lost=True, about=about
+                    )
 
     def ship_remove(
-        self, cid: str, aboard: str = "", *, to: str | None = None, place: str | None = None
+        self,
+        cid: str,
+        aboard: str = "",
+        *,
+        to: str | None = None,
+        place: str | None = None,
+        still: bool | None = None,
     ) -> dict:
-        """Take a ship off your list. With anything aboard, ``aboard`` says what became of it
-        (decision 308.1): ``lost`` with the ship; ``ship``, moved to your ship ``to`` (its
+        """Take a ship off Quarry's list. ``still``: you still have it, so it's only off the
+        list, and all that's in it stays in it, its bags and ore too (decision 380.1). Needed
+        for any ship of yours, and when anything else uses it (``Ledger.others``, 357.1). One
+        you no longer have is gone in every tool: with anything aboard, ``aboard`` says what
+        became of it (decision 308.1): ``lost``; ``ship``, moved to your ship ``to`` (its
         attached bags on a mining ship's rack while there's room, the rest stowed); or
-        ``station``, its bags left at ``place`` (its own hold's ore can't be: that's lost)."""
+        ``station``, all but its own hold's ore left at ``place`` (that can't be: it's lost)."""
         row = self._container(cid, "ship")
-        bags = self._bags_in(cid)
-        full = bool(bags) or self.ledger.fill(cid) > EPS
-        target = None
+        name, mine = row["name"], self.sessions.yours.mine(row)
+        also = self.ledger.others(row, self.id)
+        if still is None and (mine or also):
+            use = " Something else here uses it too." if also else ""
+            raise ValueError(f"Do you still have {name}?{use}")
+        if still:
+            return self._let_go(row, mine)
+        full = bool(self.ledger.inside(cid))
         if full and aboard not in ("lost", "ship", "station"):
-            raise ValueError(f"What became of what's aboard {row['name']}?")
-        if full and aboard == "ship":
+            raise ValueError(f"What became of what's aboard {name}?")
+        if not full or aboard == "lost":
+            return self._gone(row)
+        bags, things = self._bags_in(cid), self._things(cid)
+        lines = self.ledger.lines(cid)
+        stores = [h for h in lines.values() if h["kind"] not in CARGO]
+        target = None
+        if aboard == "ship":
             target = self._container(to or "", "ship")
             if to == cid:
                 raise ValueError("Pick another ship.")
-        if full and aboard == "station":
+            if to in self.ledger.inside(cid):
+                raise ValueError(f"{target['name']} is aboard {name}. Pick another ship.")
+        else:
             place = (place or "").strip()
             if not place:
                 raise ValueError("Name the station.")
-            if not bags:
-                raise ValueError("Only bags can be left at a station.")
+            if not bags and not stores and not things:
+                raise ValueError("Loose ore can't be left at a station.")
         t = self._now()
-        said = f"Removed {row['name']}."
+        said = f"Removed {name}."
         with self.store.write() as db:
-            if full and target is not None:
-                said += self._move_all(db, cid, bags, target, t)
-            elif full and aboard == "station":
+            if target is not None:
+                said += self._move_all(db, cid, bags, list(lines.values()), things, target, t)
+            else:
                 self._to_station(db, row, bags, place or "", t)
-                said += f" {self._names(bags)} left at {place}."
-                said += self._lost_said(self._lose(db, [cid], t, ship=cid)).replace(
+                left = [self._names(bags)] if bags else []
+                for h in stores:  # a station's inventory takes it, as it doesn't raw ore
+                    now = self.ledger.pour(db, h["id"], None, t, place=place)
+                    data = {"from": cid, "to": place, "amount": h["amount"], "now": now}
+                    self.event(db, "moved", "holding", h["id"], data, t)
+                if stores:
+                    left.append(f"{sum(h['amount'] for h in stores):.2f} SCU of refined material")
+                for r in things:
+                    self.ledger.move(
+                        db, r["id"], place=place, state="stored", phase="available", t=t
+                    )
+                    self.event(db, "moved", "holding", r["id"], {"from": cid, "to": place}, t)
+                if things:
+                    left.append(things_said(things))
+                said += f" {', plus '.join(left)} left at {place}."
+                said += self._lost_said(self._lose(db, [cid], t, *CARGO, ship=cid)).replace(
                     " in it ", " in its own hold "
                 )
-            elif full:
-                ids = [b["id"] for b in bags]
-                lost = self._lose(db, [cid, *ids], t, ship=cid)
-                self._remove(db, ids, t, {"why": "lost", "with": cid})
-                if bags:
-                    said = f"Removed {row['name']} and its {len(bags)} bag"
-                    said += "." if len(bags) == 1 else "s."
-                said += self._lost_said(lost).replace(" in it ", " aboard ")
-            self._remove(db, [cid], t, {"aboard": aboard} if full else {})
+            self._remove(db, [cid], t, {"aboard": aboard})
         return self.done([said])
 
-    def _move_all(self, db, cid: str, bags: list[sqlite3.Row], to: sqlite3.Row, t: int) -> str:
-        """Everything aboard a ship to another of yours. Moving is never mined."""
+    def _let_go(self, row: sqlite3.Row, mine: bool) -> dict:
+        """Off Quarry's list, and nothing else: + Ship offers it again, with what's in it."""
+        cid = row["id"]
+        aboard = self.sessions.yours.aboard(cid)
+
+        def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
+            self.ledger.end_details(db, touched("entry", cid), self.id)
+            said = f"{row['name']} is off {self.label}'s list."
+            said += " It's still yours" if mine else ""
+            said += f", with {aboard} in it." if mine and aboard else "." if mine else ""
+            return Said(said, "container", cid, {}, None)
+
+        return self._change("let_go", work)
+
+    def _gone(self, row: sqlite3.Row) -> dict:
+        """You no longer have it, and what was in it is lost with it, but for a ship of yours."""
+        cid, name = row["id"], row["name"]
+
+        def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
+            gone = self.sessions.yours.destroyed(db, touched, row, t)
+            self.ledger.gone(db, cid, "removed", t)
+            said = " ".join(x for x in (f"Removed {name}.", gone.said(), gone.kept_said()) if x)
+            return Said(said, "container", cid, gone.data(), None)
+
+        return self._change("removed", work)
+
+    def done(self, lines: list[str]) -> dict:
+        """Undo is of the last change only, so one that has none ends it."""
+        if self._undo is not None and lines != [self._undo[1]]:
+            self._undo = None
+        return super().done(lines)
+
+    def _move_all(
+        self,
+        db,
+        cid: str,
+        bags: list[sqlite3.Row],
+        lines: list[sqlite3.Row],
+        things: list[sqlite3.Row],
+        to: sqlite3.Row,
+        t: int,
+    ) -> str:
+        """These, aboard a ship, to another of yours. Moving is never mined."""
         d = self.details(to)
         rack = d.get("rack", 0) if d.get("role") == "mining" else 0
         room = (
@@ -527,18 +786,22 @@ class Mining(Tool):
             self.ledger.move(db, b["id"], into=to["id"], how=how, t=t)
             data = {"from": cid, "from_how": b["how"], "to": to["id"], "how": how}
             self.event(db, "moved", "container", b["id"], data, t)
-        own = self.ledger.lines(cid)
-        for h in own.values():
+        for h in lines:
             self.ledger.pour(db, h["id"], to["id"], t)
+        for r in things:
+            self.ledger.move(db, r["id"], into=to["id"], t=t)
+            self.event(db, "moved", "holding", r["id"], {"from": cid, "to": to["id"]}, t)
         stowed = [b for b in bags if b not in on]
         out = []
         if on:
             out.append(f"{self._names(on)} on {to['name']}'s rack")
         if stowed:
             out.append(f"{self._names(stowed)} stowed in {to['name']}")
-        if own:
-            out.append(f"{sum(h['amount'] for h in own.values()):.2f} SCU in {to['name']}'s hold")
-        return f" {'; '.join(out)}. Moving is never mined."
+        if things:
+            out.append(f"{things_said(things)} in {to['name']}")
+        if lines:
+            out.append(f"{sum(h['amount'] for h in lines):.2f} SCU in {to['name']}'s hold")
+        return f" {'; '.join(out)}." + (" Moving is never mined." if bags or lines else "")
 
     def _to_station(self, db, ship: sqlite3.Row, bags: list[sqlite3.Row], place: str, t: int):
         for b in bags:
@@ -547,22 +810,58 @@ class Mining(Tool):
             data = {"from": ship["id"], "from_how": b["how"], "to": None, "how": "station"}
             self.event(db, "moved", "container", b["id"], data, t)
 
-    def bag_type_save(self, name: str, capacity: float, tid: str | None = None) -> str:
+    def _own_type(self, tid: str | None) -> str | None:
+        """A bag type of the player's own: a bag of the game's (``game:`` and its class) is
+        added to them the first time it's used."""
+        kind, _, cls = (tid or "").partition(":")
+        if kind != "game":
+            return tid
+        if (had := next((t["id"] for t in self.bag_types() if t["cls"] == cls), None)) is not None:
+            return had
+        bag = self._game_bag(cls)
+        return self.bag_type_save(bag.name, bag.scu, cls=bag.cls)
+
+    def _game_bag(self, cls: str) -> Bag:
+        ships = self.sessions.ships
+        if ships is None or cls not in ships.bags:
+            raise ValueError("No such bag type.")
+        return ships.bags[cls]
+
+    def _presets(self) -> list[dict]:
+        """The bags to offer that aren't among the player's own types: the game's, those
+        that go on a ship, and before its files are read the two everybody has."""
+        have = {t["cls"] for t in self.bag_types()}
+        ships = self.sessions.ships
+        if ships is None or not ships.bags:
+            return [p for p in BAG_PRESETS if PRESET_BAGS[p["name"]] not in have]
+        fit = dict.fromkeys(b for s in ships.ships.values() for b in s.bags)
+        bags = sorted((ships.bags[b] for b in fit if b not in have), key=lambda b: b.name)
+        return [
+            {"id": f"game:{b.cls}", "name": b.name, "capacity": b.scu, "cls": b.cls} for b in bags
+        ]
+
+    def bag_type_save(
+        self, name: str, capacity: float, tid: str | None = None, *, cls: str | None = None
+    ) -> str:
         name = name.strip()
         if not name or not 0 < capacity <= 1000:
             raise ValueError("A bag type has a name and a capacity in SCU.")
+        if tid and cls is None:  # changed, it's still the same bag
+            cls = next((t["cls"] for t in self.bag_types() if t["id"] == tid), None)
         tid = tid or uuid.uuid4().hex[:12]
+        data = {"name": name, "capacity": capacity, **({"cls": cls} if cls else {})}
         with self.store.write() as db:
             db.execute(
                 "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
                 "VALUES ('mine', 'mining', 'bag_type', ?, ?, ?)",
-                (tid, json.dumps({"name": name, "capacity": capacity}), self.sessions.clock()),
+                (tid, json.dumps(data), self.sessions.clock()),
             )
-            data = {"name": name, "capacity": capacity}
             self.event(db, "bag_type_set", "ref", f"mining.bag_type.{tid}", data, self._now())
         return tid
 
     def _bag_type(self, tid: str) -> dict:
+        if tid.startswith("game:"):
+            return {"id": tid, **self._game_bag(tid[5:])._asdict()}
         row = self.db.execute(
             "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
             "AND name = 'bag_type' AND key = ?",
@@ -573,13 +872,15 @@ class Mining(Tool):
         return {"id": tid, **json.loads(row["value"])}
 
     def bag_types(self) -> list[dict]:
-        return [
+        """The player's own; ``cls``: which bag of the game's it is, None for one typed in."""
+        kept = [
             {"id": r["key"], **json.loads(r["value"])}
             for r in self.db.execute(
                 "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
                 "AND name = 'bag_type' ORDER BY updated"
             )
         ]
+        return [{**t, "cls": t.get("cls") or PRESET_BAGS.get(t["name"])} for t in kept]
 
     def bags_add(
         self,
@@ -606,6 +907,7 @@ class Mining(Tool):
             if not place:
                 raise ValueError("Where are they? Pick a ship or name the station.")
             where = f"at {place}"
+        bag_type = self._own_type(bag_type) or bag_type
         t = self._now()
         first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
         with self.store.write() as db:
@@ -634,7 +936,8 @@ class Mining(Tool):
         return self.done([f"{label}: {count} × {kind['name']}, {where}."])
 
     def _room_on_rack(self, ship: sqlite3.Row, adding: int, leaving: int = 0) -> None:
-        rack = self.details(ship).get("rack", 0)
+        # A carrier's slots are only kept for when it mines again.
+        rack = self._rack(ship) if self.details(ship).get("role") == "mining" else 0
         if rack is None:  # not set yet (a ship a session added): the player knows best
             return
         rack = int(rack)
@@ -783,6 +1086,48 @@ class Mining(Tool):
         names = [b["name"] for b in bags]
         return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
+    # ------------------------------------------------------------ selling raw ore
+
+    def sell(self, ship_id: str, lines: list, why: str = "sold", place: str = "") -> dict:
+        """Ore or inert out of a ship and its bags, sold or handed in for a contract (decision
+        327.1): each line with its ``amount`` and the ``price`` it got. It comes out of each
+        by how much it holds. Never a correction: what was mined stays mined."""
+        ship = self._container(ship_id, "ship")
+        cids = [ship_id] + [b["id"] for b in self._bags_in(ship_id)]
+        held = [self.ledger.lines(cid, *CARGO) for cid in cids]
+        prices = {}
+        for ln in lines:
+            for key in self._parse([ln]):
+                name = key[0] if key[2] is None else f"{key[0]} {key[2]}"
+                if key in prices:
+                    raise ValueError(f"{name} is there twice.")
+                prices[key] = price_of(ln.get("price"), name)
+        sales = []
+        for key, amount in self._parse(lines).items():
+            name = key[0] if key[2] is None else f"{key[0]} {key[2]}"
+            rows = [x[key] for x in held if key in x]
+            total = sum(r["amount"] for r in rows)
+            if amount < 0.005:
+                raise ValueError(f"{name}: how many SCU?")
+            if amount > total + 0.006:  # the panel's two places, against thousandths
+                raise ValueError(f"{ship['name']} has {total:.2f} SCU of {name}.")
+            taken = portions(
+                [r["amount"] for r in rows], amount if amount < total - 0.006 else total
+            )
+            parts = [(r["id"], x) for r, x in zip(rows, taken, strict=True) if x]
+            sales.append(Sale(*key, parts, prices[key], ship_id))
+        if not sales:
+            raise ValueError("What did you sell?")
+        t = self._now()
+        with self.store.write() as db:
+            for sale in sales:
+                self._sell(db, sale, why=why, place=place, t=t)
+        total = sum(x for s in sales for _, x in s.parts)
+        got = sum(s.price for s in sales)
+        what = sales[0].what if len(sales) == 1 else f"{len(sales)} lines"
+        verb = "Sold" if why == "sold" else "Handed in"
+        return self.done([f"{verb} {total:.2f} SCU of {what} for {got:,} aUEC."])
+
     # ------------------------------------------------------------ Update contents
 
     def _parse(self, lines: list) -> dict[Key, float]:
@@ -872,9 +1217,10 @@ class Mining(Tool):
                         else:
                             existing[key] = d
                 else:
+                    own = self._own(sid, key, -d, cids)
                     self._take(db, key, -d, attached, ship, stowed, t, session(sid))
                     if sid:
-                        back = self._correct(db, sid, key, -d, t=t, details={"ship": ship["id"]})
+                        back = self._correct(db, sid, key, own, t=t, details={"ship": ship["id"]})
                         if back:
                             corrected[key] = back
             if attached:
@@ -900,7 +1246,25 @@ class Mining(Tool):
     def _take(self, db, key, amount: float, attached, ship, stowed, t: int, first) -> None:
         """Take ``amount`` of a line out of a ship: its attached bags first (in proportion to
         what they hold), then its own hold, then its stowed bags. The running session's ore
-        goes ``first``: it's a correction, and comes off what it mined."""
+        goes ``first``, wherever in the ship it is: it's a correction, and comes off what it
+        mined."""
+        for group in (attached, [ship], stowed) if first.kind == "session" else ():
+            own = {}
+            for c in group:
+                row = self.ledger.lines(c["id"]).get(key)
+                own[c["id"]] = self.ledger.came(row["id"]).get(first, 0.0) if row else 0.0
+            total = sum(own.values())
+            part = min(amount, total)
+            if part <= EPS:
+                continue
+            for cid, x in own.items():
+                if x > 0:
+                    self.ledger.take(
+                        db, cid, key, part * x / total, source="assumed", t=t, first=first
+                    )
+            amount -= part
+        if amount <= EPS:
+            return
         for group in (attached, [ship], stowed):
             took = self.ledger.take_from(
                 db, [c["id"] for c in group], key, amount, source="assumed", t=t, first=first
@@ -958,6 +1322,7 @@ class Mining(Tool):
                     cap = sum(m["capacity"] or 0 for m in mates)
                     gives = bool(mates) and cap > 0
                     first = None if gives else session(sid)
+                    own = self._own(sid, key, -d, [bag["id"]])
                     came = self.ledger.take(
                         db, bag["id"], key, -d, source="entered", t=t, first=first
                     )
@@ -968,7 +1333,7 @@ class Mining(Tool):
                             part = {s: x * share for s, x in came.items()}
                             self._put(db, m["id"], key, -d * share, part, source="assumed", t=t)
                     elif sid:
-                        back = self._correct(db, sid, key, -d, t=t, details={"bag": bag["id"]})
+                        back = self._correct(db, sid, key, own, t=t, details={"bag": bag["id"]})
                         if back:
                             corrected[key] = back
             # Everything it holds is now entered, line by line.
@@ -1188,13 +1553,18 @@ class Mining(Tool):
     # ------------------------------------------------------------ what the page gets
 
     def totals(self, sid: str) -> dict:
-        """What a session mined, from its records only (never from holdings)."""
+        """What a session mined, from its records only (never from holdings), and in ``money``
+        what became of it (decision 327.2): what it sold for and cost, and the estimate of the
+        rest, without what was sold or lost."""
         lines = []
+        parted = self.ledger.parted(sid, "sold", "handed in", "lost")
+        left = left_unrated = 0.0
         ore = inert = value = unrated = 0.0
         for r in self.db.execute(
             "SELECT what, kind, quality, SUM(amount) AS amount, SUM(value) AS value, "
             "COUNT(value) AS valued, COUNT(*) AS n FROM records WHERE session_id = ? "
-            "AND tool = 'mining' AND direction = 'in' GROUP BY what, kind, quality",
+            "AND tool = 'mining' AND direction = 'in' AND measure != 'aUEC' "
+            "GROUP BY what, kind, quality",
             (sid,),
         ):
             amount = float(r["amount"] or 0)
@@ -1205,8 +1575,14 @@ class Mining(Tool):
                 continue
             ore += amount
             v = r["value"]
+            away, pieces = parted.get((r["what"], r["quality"]), (0.0, 0))
+            # 10 SCU in 3 bags is 9.999: what the split rounded off isn't ore you still have.
+            stays = max(0.0, amount - away)
+            stays = 0.0 if pieces and stays < 0.005 + EPS * pieces else stays / amount
             if r["valued"] < r["n"]:
                 unrated += amount
+                left_unrated += amount * stays
+            left += float(v or 0) * stays
             value += float(v or 0)
             lines.append(
                 {"what": r["what"], "quality": r["quality"], "amount": rounded(amount), "value": v}
@@ -1216,6 +1592,7 @@ class Mining(Tool):
             "AND tool = 'mining' AND type = 'ore_lost'",
             (sid,),
         ).fetchone()["s"]
+        sold, costs = self.ledger.money_of(sid)
         return {
             "ore": rounded(ore),
             "lost": rounded(lost),
@@ -1223,6 +1600,12 @@ class Mining(Tool):
             "value": round(value),
             "unrated": rounded(unrated),
             "lines": lines,
+            "money": {
+                "sold": sold,
+                "costs": costs,
+                "left": round(left),
+                "left_unrated": rounded(left_unrated),
+            },
         }
 
     def _mode_ms_since(self, t: int) -> int:
@@ -1245,6 +1628,9 @@ class Mining(Tool):
         rates = self.rates()
         aboard = self._aboard[0] if self._aboard and self.sessions.in_game() else None
         rows = self._yours("ship", "bag")
+        # A bag in a ship that's off the list is in that ship, and comes back here with it.
+        listed = {r["id"] for r in rows if r["kind"] == "ship"}
+        rows = [r for r in rows if r["kind"] == "ship" or r["container_id"] in {None, *listed}]
         lines: dict[str, list[dict]] = {
             r["id"]: [
                 {
@@ -1281,7 +1667,7 @@ class Mining(Tool):
                     "lines": mine,
                     "mates": d.get("mates", []),
                     "entered": d.get("entered"),
-                    "came_from": d.get("came_from"),
+                    "came_from": self._came_from(r),
                 }
             )
         ships = []
@@ -1291,16 +1677,18 @@ class Mining(Tool):
             d = self.details(r)
             mine = [b for b in bags if b["in"] == r["id"]]
             own = lines.get(r["id"], [])
-            fill = sum(x["amount"] for x in own) + sum(b["fill"] for b in mine)
+            refined = sorted(self.ledger.lines(r["id"], "refined").values(), key=_order)
+            fill = sum(x["amount"] for x in [*own, *refined]) + sum(b["fill"] for b in mine)
             updated = d.get("updated")
             ships.append(
                 {
                     "id": r["id"],
                     "name": r["name"],
                     "type": r["what"],
-                    "whose": None if self._mine(r) else r["whose"],
+                    "whose": None if self.sessions.yours.mine(r) else r["whose"],
                     "role": d.get("role", "carrier"),
-                    "rack": d.get("rack", 0),  # None: not set yet (added by a session)
+                    "rack": self._rack(r),  # None: not set yet (added by a session)
+                    "room": self._room(r),
                     "bag_type": d.get("bag_type"),
                     "place": r["place"],
                     "last_known": r["last_known"],
@@ -1310,19 +1698,43 @@ class Mining(Tool):
                     ),
                     "fill": rounded(fill),
                     "lines": own,
+                    # Not Update contents' to change: it enters ore and inert (309.1).
+                    "refined": [
+                        {k: h[k] for k in ("what", "kind", "quality", "amount")} for h in refined
+                    ],
+                    "things": [
+                        {"name": h["name"] or h["what"], "amount": h["amount"], "kind": h["kind"]}
+                        for h in self._things(r["id"])
+                    ],
+                    "also": self.ledger.others(r, self.id)._asdict(),
                     "updated": updated,
                     "mined_since_ms": self._mode_ms_since(updated or 0) if r["id"] == aboard else 0,
                 }
             )
         sid = self.session()
         return {
-            "bag_presets": BAG_PRESETS,
+            "bag_presets": self._presets(),
+            "mining_ships": self._mining_ships(),
             "bag_types": list(types.values()),
             "rates": rates,
             "ships": ships,
+            "owned": [
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "type": r["what"],
+                    "place": r["place"],
+                    "room": self._room(r),
+                    "aboard": self.sessions.yours.aboard(r["id"]),
+                    "bags": len(self.ledger.entries("bag", within=r["id"])),
+                }
+                for r in self._owned()
+            ],
             "bags": bags,
             "session": self.totals(sid) if sid else None,
             "result": self.result,
+            "undo": self.undo_state(),
+            **self.sales_state(),
             "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

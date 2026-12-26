@@ -12,8 +12,9 @@ from starglance.runtime import Pipeline
 from starglance.toolledger import HAD, Ledger, Source, session
 from starglance.toolsessions import ToolSessions
 from starglance.toolstore import MIGRATIONS, ToolStore
-from starglance_shared import Aboard, Status
+from starglance_shared import Aboard, Location, Status
 
+from .test_tool_contract import ask
 from .test_tools import MIN, T0, Clock, keeper, snap
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -142,6 +143,46 @@ def test_two_jobs_make_one_line_and_each_origin_names_its_own(led):
         assert came(led, line["id"]) == half
 
 
+def test_a_pending_thing_says_when_its_ready(led):
+    with led.store.write() as db:
+        job = thing(led, db, "job", "A job", name="Job", phase="pending", ready_at=T0 + MIN)
+        assert led.entry(job)["ready_at"] == T0 + MIN
+        assert led.entry(thing(led, db, "crate", "Crate"))["ready_at"] is None
+        led.put(db, job, GOLD, 5, {HAD: 5}, source="entered", t=T0)
+        led.gone(db, job, "collected", T0 + MIN)
+    assert led.entry(job) is None and not led.lines(job)
+    assert [r["id"] for r in led.past("job", "collected")] == [job]
+    assert led.past("job", "cancelled") == []
+
+
+def test_material_in_a_stations_inventory_is_one_line_too(led):
+    with led.store.write() as db:
+        ship = thing(led, db, "ship", "Anvil Liberator", name="Liberator")
+        for n, place in enumerate(("HUR-L1", "hur-l1 ", "ARC-L1")):
+            led.put_at(db, place, GOLD_BAR, 2, {session(f"s{n}"): 2}, source="entered", t=T0)
+        here, there = led.entries("refined")
+        assert (here["amount"], here["place"], here["phase"]) == (4, "HUR-L1", "available")
+        assert came(led, here["id"]) == {("session", "s0", ""): 2, ("session", "s1", ""): 2}
+        led.claim(db, "need", "bars", there["id"], 1, T0)
+
+        assert led.pour(db, there["id"], None, T0, place="ARC-L1") == there["id"], "there already"
+        assert led.entry(there["id"])["amount"] == 2
+        assert led.pour(db, there["id"], None, T0, place="HUR-L1") == here["id"]
+        assert led.claimed("need", "bars") == 1 and led.entry(here["id"])["amount"] == 6
+        assert led.pour(db, here["id"], ship, T0) == here["id"]
+        assert led.fill(ship) == 6 and led.entry(here["id"])["phase"] == "moving"
+        led.pour(db, here["id"], ship, T0)
+        assert led.fill(ship) == 6, "into where it is: still once"
+        led.pour(db, here["id"], None, T0, place="Area18")
+        assert led.entry(here["id"])["place"] == "Area18" and led.fill(ship) == 0
+        for call in (
+            lambda: led.pour(db, here["id"], None, T0, place=" "),
+            lambda: led.put_at(db, "", GOLD_BAR, 1, {HAD: 1}, source="entered", t=T0),
+        ):
+            with pytest.raises(ValueError):
+                call()
+
+
 def test_something_made_of_two_materials_names_both(led):
     with led.store.write() as db:
         rifle = thing(led, db, "item", "Karna rifle")
@@ -149,6 +190,38 @@ def test_something_made_of_two_materials_names_both(led):
         quant = Source("session", "b", "craft", "Quantanium", 720)
         led.set_came(db, rifle, {gold: 0.12, quant: 0.05})
         assert led.came(rifle) == {gold: 0.12, quant: 0.05}, "not 71% and 29% of a rifle"
+
+
+def test_a_name_is_the_players_and_what_it_is_stays():
+    tools, _, _ = keeper()
+    led = tools.ledger
+    with tools.store.write() as db:
+        ids = [led.add(db, "ship", "MISC Prospector", t=T0, source="entered", name=n) for n in "AB"]
+        led.rename(db, ids[0], "Digger")
+    assert [led.entry(i)["name"] for i in ids] == ["Digger", "B"]
+    assert led.entry(ids[0])["what"] == "MISC Prospector"
+
+
+def test_what_else_uses_an_entry():
+    tools, _, _ = keeper()
+    led = tools.ledger
+    with tools.store.write() as db:
+        ship = led.add(
+            db, "ship", "A ship", t=T0, source="entered", name="A", tool="a", details={"x": 1}
+        )
+        assert not led.others(led.entry(ship), "a")
+        led.start_details(db, ship, "b", {"y": 2})
+        for line in ("one", "two"):
+            led.claim(db, "need", line, ship, 1, T0)
+    assert led.others(led.entry(ship), "a") == (["b"], ["need"])
+    assert led.others(led.entry(ship), "c") == (["a", "b"], ["need"])
+    with tools.store.write() as db:
+        led.end_details(db, ship, "b")
+        led.end_details(db, ship, "never")  # it kept nothing
+        led.unclaim(db, "need", "one")
+        led.unclaim(db, "need", "two")
+    row = led.entry(ship)
+    assert not led.others(row, "a") and led.details(row, "a") == {"x": 1}
 
 
 # ---------------------------------------------------------------- Mining on it
@@ -240,6 +313,110 @@ def test_somebody_elses_ship_is_kept_as_theirs():
     ]
 
 
+PROSPECTOR = "00000000-0000-0000-0000-00000000000a"
+
+
+def ship(tools, name: str, what_id: str | None = None, **kw) -> str:
+    with tools.store.write() as db:
+        kw = {"t": T0, "source": "entered", "name": name, "what_id": what_id, **kw}
+        return tools.ledger.add(db, "ship", name, **kw)
+
+
+def fly(tools, t: int, cls: str, model: str, name: str | None = None):
+    """A frame, seated in a ship; ``name``: the ship you're aboard, when that's another."""
+    s = snap(t)
+    s.ship.cls, s.ship.model, s.ship.id = cls, model, f"{cls}_1"
+    aboard = Aboard(ship=name, owner="TestPilot", since=T0) if name else None
+    s.location = Location(landing="Area18", aboard=aboard)
+    tools.feed(s)
+
+
+def ids(tools) -> list[str | None]:
+    return [r["what_id"] for r in tools.ledger.entries("ship")]
+
+
+def test_a_ship_got_for_a_list_is_the_one_the_game_names():
+    """One ship had two ids: the price lists' when it was bought, the game's class when it
+    was seen, and the class was only ever kept for Quarry's ships with none."""
+    tools, _, clock = keeper()
+    ship(tools, "MISC Prospector", f"uuid:{PROSPECTOR}")
+    ship(tools, "Prospector")  # typed
+    ship(tools, "Drake Cutlass Black", "uuid:other")
+    fly(tools, clock.t, "MISC_Prospector", "Prospector")
+    assert ids(tools) == ["class:MISC_Prospector", "class:MISC_Prospector", "uuid:other"]
+    ship(tools, "MISC Prospector", f"uuid:{PROSPECTOR}")  # another, while you're in the first
+    fly(tools, clock.t + 1, "MISC_Prospector", "Prospector")
+    assert ids(tools).count("class:MISC_Prospector") == 3
+
+
+def test_a_makers_short_name_is_the_same_ship():
+    """With no channel to name it, a ship goes by its maker's whole name."""
+    tools, _, clock = keeper()
+    ship(tools, "RSI Constellation Mk V Centaurus", "uuid:one")
+    ship(tools, "RSI Constellation Mk IV Taurus", "uuid:two")
+    name = "Roberts Space Industries Constellation Mk5 Centaurus"
+    cls = "RSI_Constellation_Mk5_Centaurus"
+    fly(tools, clock.t, cls, "Constellation Mk5 Centaurus", name)
+    assert ids(tools) == [f"class:{cls}", "uuid:two"]
+
+
+@pytest.mark.parametrize(
+    ("cls", "model", "yours"),
+    [
+        ("MISC_Freelancer", "Freelancer", "MISC Freelancer MAX"),
+        ("MISC_Freelancer_MAX", "Freelancer MAX", "MISC Freelancer"),
+        ("ANVL_Hornet_F7A_Mk2", "Hornet F7A Mk2", "Hornet Mk II"),
+    ],
+)
+def test_another_model_isnt_named_for_it(cls, model, yours):
+    tools, _, clock = keeper()
+    ship(tools, yours)
+    names = {"Hornet F7A Mk2": "Anvil F7A Hornet Mk II"}
+    fly(tools, clock.t, cls, model, names.get(model, f"MISC {model}"))
+    assert ids(tools) == [None]
+
+
+def test_the_ship_inside_the_one_youre_aboard_names_nothing():
+    tools, _, clock = keeper()
+    ship(tools, "Anvil Liberator", "uuid:carrier")
+    ship(tools, "MISC Prospector", f"uuid:{PROSPECTOR}")
+    fly(tools, clock.t, "MISC_Prospector", "Prospector", "Anvil Liberator")
+    assert ids(tools) == ["uuid:carrier", f"uuid:{PROSPECTOR}"]
+
+
+def test_a_ship_is_named_with_no_writing_after_that():
+    tools, _, clock = keeper()
+    ship(tools, "MISC Prospector", f"uuid:{PROSPECTOR}")
+    fly(tools, clock.t, "MISC_Prospector", "Prospector")
+    before = tools.store.db.total_changes
+    for i in range(1, 50):
+        fly(tools, clock.t + i, "MISC_Prospector", "Prospector")
+    assert tools.store.db.total_changes == before
+
+
+def test_a_mistake_naming_ships_doesnt_stop_the_session(monkeypatch, caplog):
+    tools, _, clock = keeper()
+    tools.start("mining")
+    monkeypatch.setattr(tools.ledger, "entries", lambda *_, **__: 1 / 0)
+    for i in range(3):
+        fly(tools, clock.t + i, "MISC_Prospector", "Prospector")
+    kinds = {r["kind"] for r in tools.store.db.execute("SELECT kind FROM session_spans")}
+    assert "ship" in kinds
+    assert caplog.text.count("naming ships") == 1, "said once, not every frame"
+
+
+def test_naming_a_ship_doesnt_stand_in_the_way_of_undo():
+    """You add a ship in the Ledger while sitting in it: the next frame names it."""
+    tools, _, clock = keeper()
+    cargo = tools.tool("cargo")
+    fly(tools, clock.t, "MISC_Prospector", "Prospector")
+    ask(tools, "cargo", {"action": "add", "kind": "ship", "name": "MISC Prospector"})
+    fly(tools, clock.t + 1, "MISC_Prospector", "Prospector")
+    assert ids(tools) == ["class:MISC_Prospector"]
+    ask(tools, "cargo", {"action": "undo", "rev": cargo.rev})
+    assert ids(tools) == []
+
+
 RECORDED = ROOT / "fixtures" / "5.0" / "carrier-prospector-hornet.jsonl.gz"
 
 
@@ -323,11 +500,15 @@ def test_a_file_from_before_carries_over(tmp_path):
     page = json.loads((FIXTURES / "change-2-page.json").read_text(encoding="utf-8"))
     now = tools.state()
     mining = now["parts"]["mining"]["state"]
-    ships = [{k: v for k, v in s.items() if k != "whose"} for s in mining["ships"]]
+    since = ("whose", "refined", "things", "also", "room")
+    ships = [{k: v for k, v in s.items() if k not in since} for s in mining["ships"]]
     assert ships == page["ships"] and mining["bags"] == page["bags"]
     assert mining["rates"] == page["rates"]
-    assert mining["bag_types"] == page["bag_types"]
+    types = [{k: v for k, v in t.items() if k != "cls"} for t in mining["bag_types"]]
+    assert types == page["bag_types"]
     kept = now["recent"] + ([now["running"]] if now["running"] else [])
+    for s in kept:
+        s["totals"].pop("money")  # new since (decision 327.2)
     assert [{k: s[k] for k in page["sessions"][0]} for s in kept] == page["sessions"]
 
     q = store.db.execute
@@ -382,3 +563,64 @@ def test_only_the_ledger_touches_its_tables():
 
 def test_change_3_is_the_last_that_rebuilds():
     assert MIGRATIONS[2].name == "one-ledger" and MIGRATIONS[2].shrinks == ("refs",)
+
+
+# ---------------------------------------------------------------- free, and taken back
+
+
+def test_whats_free_and_whats_counted(led):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        thing(led, db, "item", "Not here yet", phase="pending")
+        led.claim(db, "need", "a", pens, 2, T0)
+        led.claim(db, "op", "b", pens, 1, T0)
+        assert [(r["id"], x) for r, x in led.spare("item")] == [(pens, 3)]
+        assert [(r["id"], x) for r, x in led.counted("need", "a")] == [(pens, 2)]
+        led.claim(db, "op", "b", pens, 3, T0)
+        assert led.spare("item") == []
+
+
+@pytest.mark.parametrize(
+    ("why", "counts"),
+    [("used", 6), ("sold", 6), ("removed", 6), ("lost", 0), ("entered wrong", 0)],
+)
+def test_what_did_its_job_still_counts(led, why, counts):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        led.claim(db, "need", "a", pens, 6, T0)
+        led.gone(db, pens, why, T0)
+    assert led.claimed("need", "a") == sum(x for _, x in led.counted("need", "a")) == counts
+    assert led.spare("item") == [] and led.claims_for("need", "a") == [(pens, 6)]
+
+
+def test_using_part_of_something_takes_its_claims_along(led):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        led.claim(db, "need", "a", pens, 6, T0)
+        led.part(db, pens, 2, "used", T0)
+        assert led.claimed("need", "a") == 6 and led.entry(pens)["amount"] == 4
+        led.part(db, pens, 1, "lost", T0)
+        assert led.claimed("need", "a") == 5
+
+
+def test_put_back_takes_one_change_back_and_leaves_the_rest(led):
+    with led.store.write() as db:
+        pens = thing(led, db, "item", "MedPen", amount=6)
+        before = led.picture(pens)
+        led.claim(db, "need", "a", pens, 4, T0)
+        after = led.picture(pens)
+        led.known(db, pens, T0 + MIN, "Lorville")
+        led.put_back(db, pens, before, after)
+        assert led.claimed("need", "a") == 0 and led.entry(pens)["place"] == "Lorville"
+        with pytest.raises(ValueError, match="changed since"):
+            led.put_back(db, pens, before, after)
+
+        # What it counted for before, but no more than there still is.
+        led.claim(db, "need", "a", pens, 5, T0)
+        before = led.picture(pens)
+        led.unclaim(db, "need", "a")
+        after = led.picture(pens)
+        led.split(db, pens, 4)
+        led.put_back(db, pens, before, after)
+        assert led.claimed("need", "a") == 2
+        assert led.picture("nothing") is None

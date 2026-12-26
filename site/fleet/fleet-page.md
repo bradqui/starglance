@@ -123,6 +123,10 @@ On a phone, the page has a bar along the bottom, or down the left side when you 
 
 **Fleet**, in the top bar, shows your fleet in the same window through your PC's link, so you don't have to sign in. **Cockpit** or Esc takes you back.
 
+If you have a second monitor, click the arrow at the end of the **Fleet** row in the same list. Your fleet opens in its own window, and your cockpit stays where it is.
+
+Your [Actions](/guide/actions) are here too, in a bar along the right edge. Click it to open them, then drag it by its name to any edge you like. It keeps its own place and size, apart from the one in the cockpit. These go straight to the game on this PC, so they don't need **Actions from its page**.
+
 **Your name → Wings** lets you join and leave wings and pick which one you fly with. If you ask to join a standing wing, you'll still have to wait for its lead.
 
 ![Wings in Starglance's fleet view](/shots/app/cockpit-wings.jpg)
