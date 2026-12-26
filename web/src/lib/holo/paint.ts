@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { askFleetYards, FY, getJSON } from "./models";
+import { askFleetYards, fileAt, FY, getJSON } from "./models";
 
 /** A livery's pictures for the painted hull. */
 export interface Coat {
@@ -176,7 +176,7 @@ async function shrink(t: THREE.Texture): Promise<void> {
 /** A livery's picture, read as the hull reads its own. */
 async function texture(url: string | null | undefined, like: THREE.Texture | null): Promise<THREE.Texture | null> {
   if (!url) return null;
-  const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+  const r = await fetch(fileAt(url), { credentials: "omit", referrerPolicy: "no-referrer" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const t = new THREE.Texture(await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }));
   t.flipY = false;

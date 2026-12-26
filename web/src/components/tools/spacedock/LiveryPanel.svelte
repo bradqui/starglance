@@ -6,7 +6,7 @@
   import type { CoatState } from "../../../lib/holo/engine";
   import { liveriesOf } from "../../../lib/holo/models";
   import { lists } from "../../../lib/lists.svelte";
-  import { didntLoad, PICTURES_AT } from "../../../lib/pictures";
+  import { didntLoad, fileOf } from "../../../lib/pictures";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import { dockLiveries, FACTORY, type DockShip, type Livery } from "../../../lib/spacedock";
@@ -79,7 +79,7 @@
   let lost = $state<string[]>([]);
   const pictured = (id: string) => {
     const url = pictures && !lost.includes(id) ? shown?.get(id)?.picture : null;
-    return url?.startsWith(PICTURES_AT) ? url : null;
+    return fileOf(url);
   };
 
   const on = $derived(ship.livery?.id ?? FACTORY);
