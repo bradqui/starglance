@@ -54,6 +54,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
 from ..app import client_ip
+from ..errors import Coded, said
 from . import VERSION
 from .config import Config
 from .dnsupdate import DnsError, Zone
@@ -143,8 +144,9 @@ def default_renew_at(issued: int, not_after: int) -> int:
     return issued + (not_after - issued) * 2 // 3
 
 
-class CsrError(ValueError):
-    pass
+class CsrError(Coded, ValueError):
+    """Not a certificate request the service takes: the sentence with its code (decision
+    331.1, ../errors.py)."""
 
 
 def check_csr(pem: str, name: str) -> tuple[bytes, str]:
@@ -164,10 +166,17 @@ def check_csr(pem: str, name: str) -> tuple[bytes, str]:
     try:
         csr = x509.load_pem_x509_csr(pem.encode())
     except ValueError as exc:
-        raise CsrError("That isn't a certificate request (PEM).") from exc
+        raise CsrError(
+            "That isn't a certificate request (PEM).", "nameservice.csr_not_pem"
+        ) from exc
     if not csr.is_signature_valid:
-        raise CsrError("The certificate request's signature doesn't check out.")
-    alone = CsrError(f"The certificate request must be for {name} alone.")
+        raise CsrError(
+            "The certificate request's signature doesn't check out.",
+            "nameservice.csr_bad_signature",
+        )
+    alone = CsrError(
+        "The certificate request must be for {name} alone.", "nameservice.csr_other_name", name=name
+    )
     try:
         subject = list(csr.subject)
         sans = list(csr.extensions.get_extension_for_class(x509.SubjectAlternativeName).value)
@@ -175,7 +184,9 @@ def check_csr(pem: str, name: str) -> tuple[bytes, str]:
     except x509.ExtensionNotFound:
         raise alone from None
     except (ValueError, TypeError, x509.DuplicateExtension, x509.UnsupportedGeneralNameType) as exc:
-        raise CsrError("That certificate request can't be read.") from exc
+        raise CsrError(
+            "That certificate request can't be read.", "nameservice.csr_unreadable"
+        ) from exc
     if len(sans) != 1 or not isinstance(sans[0], x509.DNSName) or sans[0].value.lower() != name:
         raise alone
     if subject and not (
@@ -185,10 +196,12 @@ def check_csr(pem: str, name: str) -> tuple[bytes, str]:
     ):
         raise alone
     if extensions != 1:
-        raise CsrError("The certificate request may carry the name and nothing else.")
+        raise CsrError(
+            "The certificate request may carry the name and nothing else.", "nameservice.csr_extras"
+        )
     key = csr.public_key()
     if not (isinstance(key, ec.EllipticCurvePublicKey) and key.curve.name == "secp256r1"):
-        raise CsrError("Use a P-256 key.")
+        raise CsrError("Use a P-256 key.", "nameservice.csr_key_type")
     spki = key.public_bytes(
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
     )
@@ -290,14 +303,16 @@ class NameService:
             )
             row = self.store.get(pc_id) if pc_id and secret else None
             if row is None or not hmac.compare_digest(row["secret_hash"], _hash(secret)):
-                return web.json_response({"error": "Unknown PC: register again."}, status=401)
+                return web.json_response(
+                    said("Unknown PC: register again.", "nameservice.unknown_pc"), status=401
+                )
             if self.clock() - row["seen"] > 3600:
                 self.store.update(pc_id, seen=self.clock())
             request[PC] = row
         try:
             return await handler(request)
         except web.HTTPRequestEntityTooLarge:
-            return web.json_response({"error": "Too big."}, status=413)
+            return web.json_response(said("Too big.", "nameservice.too_big"), status=413)
 
     @staticmethod
     async def _body(request: web.Request) -> dict:
@@ -327,25 +342,37 @@ class NameService:
                 del self._registered[k]
         return False
 
-    def _budget(self, who: str, now: int) -> str | None:
-        """Why there's no new certificate for this address now, or None."""
+    def _budget(self, who: str, now: int) -> dict | None:
+        """Why there's no new certificate for this address now (``said``), or None."""
         mine = self._certs.setdefault(who, deque())
         while mine and now - mine[0] >= DAY_S:
             mine.popleft()
         if len(mine) >= self.cfg.certs_per_address_per_day:
-            return "Your address has had its new certificates for today. Try again tomorrow."
+            return said(
+                "Your address has had its new certificates for today. Try again tomorrow.",
+                "nameservice.address_budget",
+            )
         if self.store.issued_since(now - 3600) >= self.cfg.certs_per_hour:
-            return "The name service is busy with new certificates. Try again in an hour."
+            return said(
+                "The name service is busy with new certificates. Try again in an hour.",
+                "nameservice.busy",
+            )
         return None
 
-    def _wait(self, pc_id: str, who: str, now: int, renewal: bool) -> tuple[int, str] | None:
-        """A status and why, while the CAs are to be left alone: for this PC after its own
-        refusal; and for a new certificate, after a refusal to anyone at its address, and
+    def _wait(self, pc_id: str, who: str, now: int, renewal: bool) -> tuple[int, dict] | None:
+        """A status and why (``said``), while the CAs are to be left alone: for this PC after
+        its own refusal; and for a new certificate, after a refusal to anyone at its address, and
         for everyone's after refusals to many addresses. A renewal that's due waits only on
         the first: whatever other visitors send, a PC that has a certificate gets its next
         (decision 269.5)."""
-        minutes = FAILED_WAIT_S // 60
-        just = 429, f"The certificate authority just refused. Try again in {minutes} minutes."
+        just = (
+            429,
+            said(
+                "The certificate authority just refused. Try again in {minutes} min.",
+                "nameservice.ca_just_refused",
+                minutes=FAILED_WAIT_S // 60,
+            ),
+        )
         if pc_id in self._refused and now - self._refused[pc_id] < FAILED_WAIT_S:
             return just
         if renewal:
@@ -353,7 +380,10 @@ class NameService:
         for address in [a for a, at in self._refusals.items() if now - at >= 3600]:
             del self._refusals[address]
         if len(self._refusals) >= FAILURES_PER_HOUR:
-            return 503, "The certificate authorities aren't issuing now. Try again in an hour."
+            return 503, said(
+                "The certificate authorities aren't issuing now. Try again in an hour.",
+                "nameservice.cas_not_issuing",
+            )
         if who in self._refusals and now - self._refusals[who] < FAILED_WAIT_S:
             return just
         return None
@@ -376,7 +406,10 @@ class NameService:
     async def _register(self, request: web.Request) -> web.Response:
         if self._too_many(bucket(client_ip(request, self.cfg.client_ip))):
             return web.json_response(
-                {"error": "Too many new PCs from your address. Try again in an hour."},
+                said(
+                    "Too many new PCs from your address. Try again in an hour.",
+                    "nameservice.too_many_pcs",
+                ),
                 status=429,
             )
         while True:
@@ -392,19 +425,28 @@ class NameService:
         ip = home_ip((await self._body(request)).get("ip"))
         if ip is None:
             return web.json_response(
-                {"error": "Only a home-network address (10.x, 172.16-31.x, 192.168.x)."},
+                said(
+                    "Only a home-network address (10.x, 172.16-31.x, 192.168.x).",
+                    "nameservice.not_home_address",
+                ),
                 status=400,
             )
         if ip != row["ip"]:
             if self._moved(row["id"], self.clock()):
                 return web.json_response(
-                    {"error": "Too many address changes. Try again in an hour."}, status=429
+                    said(
+                        "Too many address changes. Try again in an hour.",
+                        "nameservice.too_many_moves",
+                    ),
+                    status=429,
                 )
             try:
                 await asyncio.to_thread(self.zone.set_address, self.name(row["id"]), ip)
             except DnsError as exc:
                 log.warning("Names: %s", exc)
-                return web.json_response({"error": "Couldn't update the name."}, status=502)
+                return web.json_response(
+                    said("Couldn't update the name.", "nameservice.dns_failed"), status=502
+                )
             self.store.update(row["id"], ip=ip)
         return web.json_response({"name": self.name(row["id"]), "ip": ip})
 
@@ -415,7 +457,7 @@ class NameService:
             pem = str((await self._body(request)).get("csr", ""))
             csr, key_id = check_csr(pem, name)
         except CsrError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return web.json_response(exc.said, status=400)
         lock = self._issuing.setdefault(row["id"], asyncio.Lock())
         async with lock:
             row = self.store.get(row["id"])
@@ -426,7 +468,10 @@ class NameService:
                 return web.json_response(self._cert_json(row))
             if row["issued"] and now - row["issued"] < REISSUE_COOLDOWN_S and not due:
                 return web.json_response(
-                    {"error": "A new certificate at most once a day. Try again tomorrow."},
+                    said(
+                        "A new certificate at most once a day. Try again tomorrow.",
+                        "nameservice.cert_daily",
+                    ),
                     status=429,
                 )
             # A PC that has a certificate always gets its next: only new ones (a first, or
@@ -435,11 +480,11 @@ class NameService:
             renewal = bool(row["fullchain"]) and due
             who = bucket(client_ip(request, self.cfg.client_ip))
             if wait := self._wait(row["id"], who, now, renewal):
-                return web.json_response({"error": wait[1]}, status=wait[0])
+                return web.json_response(wait[1], status=wait[0])
             spent = None
             if not renewal:
                 if why := self._budget(who, now):
-                    return web.json_response({"error": why}, status=429)
+                    return web.json_response(why, status=429)
                 # Taken before the CA is asked, so PCs asking at once can't pass it together.
                 spent = self.store.note_issued(now)
                 self._certs[who].append(now)
@@ -453,7 +498,10 @@ class NameService:
                 self._refused[row["id"]] = now
                 self._refusals[who] = now
                 return web.json_response(
-                    {"error": "The certificate authority didn't issue one. Try again later."},
+                    said(
+                        "The certificate authority didn't issue one. Try again later.",
+                        "nameservice.ca_failed",
+                    ),
                     status=502,
                 )
             self._refused.pop(row["id"], None)
@@ -483,7 +531,9 @@ class NameService:
     async def _renewal(self, request: web.Request) -> web.Response:
         row = request[PC]
         if not row["fullchain"]:
-            return web.json_response({"error": "No certificate yet."}, status=404)
+            return web.json_response(
+                said("No certificate yet.", "nameservice.no_certificate"), status=404
+            )
         return web.json_response(
             {
                 "not_after": row["not_after"],

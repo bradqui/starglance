@@ -12,6 +12,8 @@ import io
 import json
 import zipfile
 
+from .errors import Coded
+
 MAX_BYTES = 4 * 1024 * 1024
 """The zip as uploaded (a 10-minute report is well under 1 MB)."""
 MAX_UNPACKED = 64 * 1024 * 1024
@@ -23,32 +25,32 @@ PREVIEW_CHARS = 400_000
 STATUSES = ("new", "forwarded", "not_a_bug")
 
 
-class BadReport(ValueError):
-    pass
+class BadReport(Coded, ValueError):
+    """Not a report the hub keeps: the sentence with its code (decision 331.1)."""
 
 
 def check(data: bytes) -> dict:
     """The summary of a valid report (from its report.json), or BadReport."""
     if len(data) > MAX_BYTES:
-        raise BadReport("The report is too big.")
+        raise BadReport("The report is too big.", "report.too_big")
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         infos = z.infolist()
     except (zipfile.BadZipFile, ValueError, OSError):
-        raise BadReport("That isn't a Starglance report.") from None
+        raise BadReport("That isn't a Starglance report.", "report.not_one") from None
     names = {i.filename for i in infos}
     if "report.json" not in names or not names <= FILES or len(infos) != len(names):
-        raise BadReport("That isn't a Starglance report.")
+        raise BadReport("That isn't a Starglance report.", "report.not_one")
     if sum(i.file_size for i in infos) > MAX_UNPACKED:
-        raise BadReport("The report is too big.")
+        raise BadReport("The report is too big.", "report.too_big")
     try:
         report = json.loads(z.read("report.json").decode("utf-8"))
         for name in names:
             z.read(name)  # every file opens and its checksum matches
     except (ValueError, UnicodeDecodeError, zipfile.BadZipFile, OSError):
-        raise BadReport("The report is damaged.") from None
+        raise BadReport("The report is damaged.", "report.damaged") from None
     if not isinstance(report, dict) or not isinstance(report.get("format"), int):
-        raise BadReport("That isn't a Starglance report.")
+        raise BadReport("That isn't a Starglance report.", "report.not_one")
     return summary(report)
 
 
