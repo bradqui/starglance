@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ICONS, defaultTreatment, iconFor, noList, shortName } from "../../lib/actions/info";
+  import { ICONS, defaultTreatment, iconFor, noList, shortName, shownLabel } from "../../lib/actions/info";
   import type { DeckItem, Treatment } from "../../lib/actions/model";
   import { stateOf } from "../../lib/actions/state";
   import { actionsStore as store } from "../../lib/actions/store.svelte";
@@ -85,7 +85,7 @@
     return null;
   });
   const title = $derived(
-    [info?.label ?? item.action, info?.keys ? `Key: ${info.keys}` : null, blocked].filter(Boolean).join(" · "),
+    [info ? shownLabel(info) : item.action, info?.keys ? `Key: ${info.keys}` : null, blocked].filter(Boolean).join(" · "),
   );
 
   type Half = "" | "up" | "down";
@@ -305,7 +305,7 @@
       class="act-face act-half up"
       class:pressed={pressed === "up"}
       class:sent={flash === "sent" && flashHalf === "up"}
-      aria-label="{label}: {info?.label ?? item.action}"
+      aria-label="{label}: {info ? shownLabel(info) : item.action}"
       onpointerdown={(e) => down(e, item.action, "up")}
       oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}
@@ -324,7 +324,7 @@
       class="act-face act-half down"
       class:pressed={pressed === "down"}
       class:sent={flash === "sent" && flashHalf === "down"}
-      aria-label="{label}: {info2?.label ?? item.action2 ?? 'nothing'}"
+      aria-label="{label}: {info2 ? shownLabel(info2) : (item.action2 ?? 'nothing')}"
       onpointerdown={(e) => down(e, item.action2, "down")}
       oncontextmenu={(e) => e.preventDefault()}
       onpointerup={finish}

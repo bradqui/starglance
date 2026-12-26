@@ -189,6 +189,18 @@ class Overlay:
         elif what == "landing" and value:
             self._events.append(Event(t=t, kind="place_enter", data={"name": value}))
 
+    def _shown(self, name: str | None, pid: str = "") -> None:
+        """One of the stream's names is shown: for the player's pages, its name in the
+        game's language (``places.Names.shown``, decision 376.1). By the key of its id where
+        the game's files call that id the same, else where the name alone says which.
+        Nobody has seen which language 5.0 sends these in: only an English one that the
+        game's files have is found, and whatever comes is what the snapshot keeps."""
+        names = self.names
+        if names is None or not name or not names.local:
+            return
+        if not (pid and names.place(pid) == name):
+            names.seen(name)
+
     def location(self, base: Location | None, d: Direct, t: int) -> Location | None:
         update: dict[str, Any] = {}
         if d.armistice is not None:
@@ -199,6 +211,7 @@ class Overlay:
             update["jurisdiction"] = d.jurisdiction
             self._say("jurisdiction", d.jurisdiction, t)
             update["crime_stat"] = d.crime_stat
+            self._shown(d.jurisdiction)
         places = self._places(d, base)
         update.update(places)
         if "landing" in places:
@@ -233,12 +246,14 @@ class Overlay:
         found: dict[str, str | None] = {"system": system}
         if self.names is None:
             return found
+        self._shown(system)
         rest = [(pid, name) for pid, name in d.places[1:] if name != system]
         at = [i for i, (pid, name) in enumerate(rest) if pid and self.names.body(pid) == name]
         found["body"] = rest[at[-1]][1] if at else None
         after = rest[at[-1] + 1 :] if at else rest
         if after:
             found["landing"] = after[-1][1]
+            self._shown(after[-1][1], after[-1][0])
         elif not (base and base.landing and found["body"] and base.body == found["body"]):
             found["landing"] = None
         return found
@@ -254,6 +269,7 @@ class Overlay:
         from the drive's state while a named leg is flown."""
         # The game names a leg only while the drive aligns to it and flies it.
         flying = d.destination if d.quantum in ("aligning", "traveling") else None
+        self._shown(flying)
         if base is not None:
             if base.state == "plotted":
                 self._leg = None  # a new route

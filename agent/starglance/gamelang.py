@@ -13,6 +13,11 @@ Read-only, like everything Starglance does with the game's files: ``user.cfg`` f
 there, and the game's own inside ``Data.p4k``. Only the few strings below are kept, cached
 per game build and language file in ``names/`` (never ship game data in this repo). A game
 in English with no file of the player's costs nothing: nothing is opened.
+
+The same files give the game's own names in that language (decision 376.1): places and
+ships (``places.py``) and the actions' labels (``bindings.py``) read them through ``of``,
+``read`` and ``clean`` below, for the player's own pages to show. Nothing of that is in a
+snapshot or leaves the PC.
 """
 
 from __future__ import annotations
@@ -21,6 +26,7 @@ import json
 import logging
 import re
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import paths
@@ -279,6 +285,100 @@ def _mark(p: Path | None) -> str:
         return "0"
     st = p.stat()
     return f"{st.st_size}-{st.st_mtime_ns}"
+
+
+# -- the game's own names in its language (decision 376.1)
+
+
+@dataclass(frozen=True)
+class Language:
+    """The language a game is in, when that takes reading: another than English, or English
+    with a file of the player's."""
+
+    name: str
+    """As the game spells it: ``french_(france)``."""
+    loose: Path | None
+    """The player's own file for it in the game's folder, if there is one."""
+    mark: str
+    """What tells this language and file from the next, for a cache's name."""
+
+
+def of(install: Path) -> Language | None:
+    """The language of the game in ``install`` (its channel folder); None when it's English
+    with no file of the player's, which needs nothing read."""
+    lang = language(install)
+    loose = loose_file(install, lang)
+    if lang == ENGLISH and loose is None:
+        return None
+    try:
+        return Language(lang, loose, f"{lang}-{_mark(loose)}")
+    except OSError:  # the file went as we looked
+        return None if lang == ENGLISH else Language(lang, None, f"{lang}-0")
+
+
+def mark(install: Path) -> str:
+    """``Language.mark`` for the game in ``install``, "" when it's plain English: whether
+    what was read by it still holds. ``user.cfg`` and a file's size and time, nothing more."""
+    lang = of(install)
+    return lang.mark if lang is not None else ""
+
+
+def said(install: Path) -> str:
+    """The game's language and whether a language file of the player's is used, for the
+    command line (``starglance status``, tools/gamecheck.py): what Game.log's notices and
+    the game's own names are read by."""
+    lang = language(install)
+    loose = loose_file(install, lang)
+    return f"{lang}, " + (
+        f"with your own language file ({loose})" if loose else "no language file of your own"
+    )
+
+
+def own_file(lang: Language) -> str | None:
+    """The game's own file for a language inside ``Data.p4k``, in lower case; None for
+    English, whose names Starglance has already."""
+    return None if lang.name == ENGLISH else f"data\\localization\\{lang.name}\\global.ini"
+
+
+def strings(lang: Language, keys: frozenset[str], own: bytes | None) -> dict[str, str]:
+    """The game's strings for ``keys`` in a language, as the game picks them: the player's
+    file first, then the game's own (``own``, its bytes). A key neither has stays English
+    in the game too."""
+    out = read_keys(own, keys) if own else {}
+    if lang.loose is not None:
+        out.update(read_keys(lang.loose.read_bytes(), keys))
+    return out
+
+
+def read(install: Path, lang: Language, keys: frozenset[str]) -> dict[str, str]:
+    """``strings`` with the game's own file read from the archive in ``install``."""
+    from . import places
+
+    name, own = own_file(lang), None
+    if name is not None:
+        p4k = install / "Data.p4k"
+        entry = places.p4k_find(p4k, name).get(name)
+        own = places.p4k_read(p4k, entry) if entry is not None else None
+    return strings(lang, keys, own)
+
+
+MAX_NAME = 80
+"""A name longer than this in the player's language isn't taken: the English one stays."""
+MAX_TEXT = 600
+"""The same for a sentence (an action's description)."""
+_MARKUP = re.compile(r"</?[A-Za-z][A-Za-z0-9]{0,15}>")
+
+
+def clean(text: str, most: int = MAX_NAME) -> str:
+    """One of the game's strings in the player's language as plain text for a page; ""
+    when it's none or too long. The file can be anybody's (a community translation), so:
+    the game's markup is taken out (``<EM4>…</EM4>``), a line break and every kind of space
+    become one space, and what can't be seen (control and direction characters) is dropped.
+    The page draws it as text and nothing else."""
+    text = _MARKUP.sub("", text.replace("\\n", " "))
+    text = "".join(ch for ch in " ".join(text.split()) if ch.isprintable())
+    text = " ".join(text.split())
+    return text if len(text) <= most and not _BLANK.search(text) else ""
 
 
 def load(install: Path) -> Notices | None:

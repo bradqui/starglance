@@ -12,12 +12,15 @@
     events,
     now,
     label,
+    named,
     filter = $bindable("all"),
     onClose,
   }: {
     events: TelemetryEvent[];
     now: number;
     label: (id: EventCategory) => string;
+    /** How one of the game's own names in an event is shown (lib/gamenames.svelte.ts). */
+    named?: (name: string) => string;
     filter?: EventCategory | "all";
     onClose: () => void;
   } = $props();
@@ -53,7 +56,7 @@
         {#each keyedEvents(shown) as { e, key } (key)}
           <li class="c-{eventCategory(e.kind)} {eventTone(e.kind, e.data)}" class:nearby={e.kind === "vehicle_destroyed"}>
             <span class="icon"><EventIcon kind={e.kind} size={13} /></span>
-            <span class="text">{eventText(e.kind, e.data)}</span>
+            <span class="text">{eventText(e.kind, e.data, named)}</span>
             <span class="cat">{label(eventCategory(e.kind))}</span>
             <time class="num" title={clock(e.t)}>{clock(e.t)} · {since(e.t, now)}</time>
           </li>

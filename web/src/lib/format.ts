@@ -143,7 +143,27 @@ export function explosionKey(kind: string, data: Record<string, unknown>): strin
   return typeof data.vehicle === "string" ? data.vehicle : null;
 }
 
-export function eventText(kind: string, data: Record<string, unknown>): string {
+/** The game's own names in an event's sentence: which of its fields are one. */
+const NAMED: Record<string, string> = {
+  quantum_route: "destination",
+  quantum_arrived: "destination",
+  quantum_blocked: "destination",
+  place_enter: "name",
+  jurisdiction: "name",
+  jump_start: "system",
+  jump_end: "system",
+  ship_change: "model",
+};
+
+/** `named`: how one of the game's own names is shown (lib/gamenames.svelte.ts: your own
+ * game's, in its language). The event itself keeps the name it came with. */
+export function eventText(kind: string, data: Record<string, unknown>, named?: (name: string) => string): string {
+  const field = named && NAMED[kind];
+  const name = field ? data[field] : null;
+  if (named && field && typeof name === "string") {
+    const shown = named(name);
+    if (shown !== name) data = { ...data, [field]: shown };
+  }
   return (EVENT_TEXT[kind] ?? (() => titleCase(kind)))(data);
 }
 
@@ -196,13 +216,15 @@ export function eventCategory(kind: string): EventCategory {
 /** Short server label: pub_use1b_13165946_150 -> "use1b · 150". */
 /** Where someone is in game terms, as a phrase: "Landed at Lorville", "Flying at Daymar",
  * "On Daymar", "At Everus Harbor". From Game.log (location.landing and body) and what
- * they're doing; null when it isn't known, or mid-jump. */
+ * they're doing; null when it isn't known, or mid-jump. `named`: how the place's name is
+ * shown (lib/gamenames.svelte.ts: your own game's, in its language). */
 export function placeText(
   loc: { landing?: string | null; body?: string | null } | null | undefined,
   how: { locomotion?: string | null; seated?: boolean; landed?: boolean | null; quantum?: boolean | null },
+  named?: (name: string) => string,
 ): string | null {
-  const landing = loc?.landing ?? null;
-  const body = loc?.body ?? null;
+  const landing = loc?.landing ? (named ? named(loc.landing) : loc.landing) : null;
+  const body = loc?.body ? (named ? named(loc.body) : loc.body) : null;
   if ((!landing && !body) || how.quantum) return null;
   const seated = how.seated ?? how.locomotion === "seated";
   if (landing) {

@@ -180,9 +180,32 @@ class Pipeline:
 
     def set_names(self, names) -> None:
         """Place names from the game's own files (places.load), once read."""
+        before = self.names
+        if before is not None:
+            before.on_shown = None
         self.names = names
         self._log.names = names
         self._overlay.names = names
+        names.on_shown = self._names_shown
+        # A game in English with no file of the player's has no table, and says nothing.
+        if names.local or (before is not None and before.local):
+            self._names_shown()
+
+    def game_names(self) -> dict | None:
+        """The game's own names in the game's language, for this PC's pages and paired
+        devices to show (decision 376.1): each English name given so far, with the name its
+        key has in that language. None when the game's names are the English ones.
+
+        **Only ever a message to those pages.** Snapshots, events, the recent buffer,
+        reports and everything a hub gets keep the English names: hubs and pages compare
+        names as text, and a fleet needs one spelling."""
+        names = self.names
+        if names is None or not names.local:
+            return None
+        return {"language": names.language, "names": dict(names.shown)}
+
+    def _names_shown(self) -> None:
+        self._notify("game_names", self.game_names() or {"language": None, "names": {}})
 
     def on_schema(self, file_set: bytes, source: str) -> None:
         """The game's message definitions were loaded (kept for problem reports)."""
@@ -216,6 +239,8 @@ class Pipeline:
         self.latest = snap
         if snap.status is not None and snap.status.handle:
             self.handles.add(snap.status.handle)
+        if self.names is not None and snap.ship is not None:
+            self.names.ship(snap.ship.cls, snap.ship.model)  # (for the pages: game_names)
         self._sample(snap)
         self._notify("snapshot", snap)
 

@@ -228,16 +228,22 @@ class AgentControl:
         from the catalog, so it always went; they are off, decision 254.1.)"""
         from starglance_shared import CREW_ACTIONS
 
-        from .actions import load_deck
+        from .actions import english_only, load_deck
 
         actions = self._actions()
         if actions is None:
             return None
+
+        def english() -> dict:
+            # A hub gets the English labels only, as ever: the game's-language ones are for
+            # this PC's own pages (decision 376.1).
+            return english_only(actions.catalog())
+
         if hub_url is None:
-            return {"catalog": await asyncio.to_thread(actions.catalog), "deck": load_deck()}
+            return {"catalog": await asyncio.to_thread(english), "deck": load_deck()}
         allowed, guarded = self.fleet_allows(hub_url)
         if allowed or CREW_ACTIONS:
-            catalog = await asyncio.to_thread(actions.catalog)
+            catalog = await asyncio.to_thread(english)
         else:
             catalog = {"actions": []}
         return {

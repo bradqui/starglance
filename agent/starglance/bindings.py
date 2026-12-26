@@ -6,7 +6,10 @@ Two files, both read-only:
   (CryXmlB, cryxml.py): every action by action map, its default keyboard binding, its
   activation mode (how long a key must be held, or tapped twice) and its label, a key into
   ``global.ini`` like the place names (places.py). Read once per game build and cached in
-  ``bindings/``; nothing from the game ships with Starglance;
+  ``bindings/``; nothing from the game ships with Starglance. The English labels are what
+  everything goes by; where the game is in another language, or the player has a language
+  file of their own, the same keys' labels in that language come beside them
+  (``label_local``, decision 376.1), for the player's own pages to show;
 - the player's own changes, ``USER\\Client\\0\\Profiles\\default\\actionmaps.xml``: a
   ``<rebind input="kb1_lalt+f5"/>`` per changed device under each action, ``kb1_ `` when the
   keyboard binding was cleared. Read again whenever the file changes (the player rebinds in
@@ -25,7 +28,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import cryxml, paths, places
+from . import cryxml, gamelang, paths, places
 
 log = logging.getLogger(__name__)
 
@@ -109,6 +112,12 @@ class Action:
     """Names the game gives the action's states ("deployed", "retracted"), when it has some."""
     other_device: bool = False
     """Bound by default on a stick or gamepad."""
+    label_local: str = ""
+    """The label in the game's language, where the game isn't in English or the player has
+    a language file of their own, and it differs (decision 376.1). For the player's own
+    pages to show beside the English one, which is still what everything goes by."""
+    description_local: str = ""
+    category_local: str = ""
 
 
 def _clean_key(v: str | None) -> str | None:
@@ -123,13 +132,24 @@ def _label(names: dict[str, str], ref: str | None) -> str:
     return names.get(key, "").replace("\\n", " ").strip()
 
 
-def parse_profile(root, labels: dict[str, str]) -> dict:
-    """The defaults as plain data (for the cache): ``{"modes": {...}, "actions": [...]}``."""
+def _local(local: dict[str, str], ref: str | None, english: str, most: int) -> str:
+    """A label in the game's language: "" when it has none, or the same as the English."""
+    if not ref or not english:
+        return ""
+    text = gamelang.clean(local.get(ref.lstrip("@").lower(), ""), most)
+    return text if text != " ".join(english.split()) else ""  # (the same but for its spaces)
+
+
+def parse_profile(root, labels: dict[str, str], local: dict[str, str] | None = None) -> dict:
+    """The defaults as plain data (for the cache): ``{"modes": {...}, "actions": [...]}``.
+    ``local``: the same labels in the game's language, when it isn't plain English."""
+    local = local or {}
     modes = parse_modes(root)
     actions: dict[str, Action] = {}
     for am in root.iter("actionmap"):
         map_name = am.get("name") or ""
         category = _label(labels, am.get("UILabel")) or map_name
+        category_local = _local(local, am.get("UILabel"), category, gamelang.MAX_NAME)
         for a in am.findall("action"):
             name = a.get("name")
             if not name:
@@ -162,11 +182,13 @@ def parse_profile(root, labels: dict[str, str]) -> dict:
                 act.other_device = act.other_device or other
                 continue
             states_el = a.find("states")
+            label = _label(labels, a.get("UILabel"))
+            description = _label(labels, a.get("UIDescription"))
             actions[name] = Action(
                 name=name,
                 maps=[map_name],
-                label=_label(labels, a.get("UILabel")),
-                description=_label(labels, a.get("UIDescription")),
+                label=label,
+                description=description,
                 category=category,
                 keyboard=kb,
                 mode=mode,
@@ -174,11 +196,21 @@ def parse_profile(root, labels: dict[str, str]) -> dict:
                 if states_el is not None
                 else [],
                 other_device=other,
+                label_local=_local(local, a.get("UILabel"), label, gamelang.MAX_NAME),
+                description_local=_local(
+                    local, a.get("UIDescription"), description, gamelang.MAX_TEXT
+                ),
+                category_local=category_local,
             )
     return {
         "version": CACHE_VERSION,
         "modes": {k: v.__dict__ for k, v in modes.items()},
-        "actions": [a.__dict__ for a in actions.values()],
+        # (Without the game's-language fields where there are none: the file for a game in
+        # English is then what every version before wrote and reads.)
+        "actions": [
+            {k: v for k, v in a.__dict__.items() if v or not k.endswith("_local")}
+            for a in actions.values()
+        ],
     }
 
 
@@ -204,37 +236,58 @@ def read_labels(text: str, wanted: set[str]) -> dict[str, str]:
     return out
 
 
-def cache_file(p4k: Path) -> Path:
+def cache_file(p4k: Path, mark: str = "") -> Path:
+    """Where a game build's defaults are kept. ``mark``: the game's language and the
+    player's own language file (``gamelang.Language.mark``), when the labels were read in
+    that language too; a game in plain English has the name it always had."""
     st = p4k.stat()
-    return paths.data_dir() / "bindings" / f"profile-{st.st_size}-{st.st_mtime_ns}.json.gz"
+    tail = f"-{mark}" if mark else ""
+    return paths.data_dir() / "bindings" / f"profile-{st.st_size}-{st.st_mtime_ns}{tail}.json.gz"
 
 
 def load_defaults(game_dir: Path) -> dict | None:
     """The game's default bindings for the install in ``game_dir``, from the cache or the
-    game's archive. None when they can't be read."""
+    game's archive, with the labels in the game's language beside the English ones when it
+    isn't plain English (decision 376.1). None when they can't be read."""
     p4k = game_dir / "Data.p4k"
     if not p4k.is_file():
         return None
+    lang = gamelang.of(game_dir)
+    if lang is not None:
+        data = _load_defaults(p4k, lang)
+        if data is not None:
+            return data
+        log.warning("Bindings: not in the game's language (%s); in English", lang.name)
+    return _load_defaults(p4k, None)
+
+
+def _load_defaults(p4k: Path, lang: gamelang.Language | None) -> dict | None:
     try:
-        cache = cache_file(p4k)
+        cache = cache_file(p4k, lang.mark if lang else "")
         if cache.is_file():
             data = json.loads(gzip.decompress(cache.read_bytes()))
             if data.get("version") == CACHE_VERSION:
                 return data
-        entries = places.p4k_find(p4k, PROFILE, places.GLOBAL_INI)
+        own = gamelang.own_file(lang) if lang else None
+        entries = places.p4k_find(p4k, PROFILE, places.GLOBAL_INI, *([own] if own else []))
         prof, ini = entries.get(PROFILE), entries.get(places.GLOBAL_INI)
         if prof is None:
             log.warning("Bindings: no %s in %s", PROFILE, p4k)
             return None
         root = cryxml.parse(places.p4k_read(p4k, prof))
+        wanted = _labels_wanted(root)
         labels = (
-            read_labels(
-                places.p4k_read(p4k, ini).decode("utf-8-sig", "replace"), _labels_wanted(root)
-            )
+            read_labels(places.p4k_read(p4k, ini).decode("utf-8-sig", "replace"), wanted)
             if ini is not None
             else {}
         )
-        data = parse_profile(root, labels)
+        local = None
+        if lang is not None:
+            theirs = entries.get(own) if own else None
+            local = gamelang.strings(
+                lang, frozenset(wanted), places.p4k_read(p4k, theirs) if theirs else None
+            )
+        data = parse_profile(root, labels, local)
         cache.parent.mkdir(parents=True, exist_ok=True)
         for old in cache.parent.glob("profile-*.json.gz"):
             old.unlink(missing_ok=True)

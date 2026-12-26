@@ -9,7 +9,7 @@ install's files and, with --watch, connects to the game on 127.0.0.1 as the agen
 Without the game it says: the build, whether its message definitions are the ones the repo
 has (fixtures/telemetry.protoset for 4.10, telemetry-5.0.protoset for 5.0) and what
 differs, which telemetry settings the exe names, how the switch and the passphrase stand,
-and what the last Game.log says about serving.
+what the last Game.log says about serving, and which language the game is set to.
 
 With --watch it waits for the game to start and the player to load in, and says whether
 the game serves telemetry. When it does: the sections of the first frame, and the game's
@@ -31,7 +31,16 @@ sys.path[:0] = [str(ROOT / "agent"), str(ROOT / "shared")]
 
 import grpc  # noqa: E402
 from google.protobuf import descriptor_pb2  # noqa: E402
-from starglance import client, gamebuild, gamepass, installs, paths, protoset, switch  # noqa: E402
+from starglance import (  # noqa: E402
+    client,
+    gamebuild,
+    gamelang,
+    gamepass,
+    installs,
+    paths,
+    protoset,
+    switch,
+)
 from starglance.gameapi import GameActions, Session  # noqa: E402
 from starglance.replay import ACTIONS_50, DEFAULT_PROTOSET, PROTOSET_50  # noqa: E402
 from starglance.schema import TelemetrySchema  # noqa: E402
@@ -154,6 +163,8 @@ def static(install: installs.Install) -> None:
     if build.passphrase:
         print(f"Passphrase: {gamepass.source(install) or 'none found'} (never printed)")
     print("Last Game.log: " + log_line(client.log_facts(install.game_log)))
+    # What the log's notices and the game's own names are read by (decisions 329.1, 376.1).
+    print(f"Game language: {gamelang.said(install.path)}")
 
 
 def log_line(facts: client.LogFacts) -> str:

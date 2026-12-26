@@ -272,6 +272,7 @@ Text in the app and on the site should read like a person explaining something t
 - **Actions:** say "use an action", never "press" (decision 60).
 - Explain only the choice that's made; say what to change when something's wrong.
 - The app never plays sounds; the game does.
+- **The game's own names are shown the way the player's game shows them** (decision 376.1). A place, a planet or moon, a destination, a system, a jurisdiction and your ship's name arrive in English and are compared in English, so they stay English in the store. Where the cockpit draws one of *your own*, pass it through `gameName` (`lib/gamenames.svelte.ts`; `namesFor(ctx)` in a panel or a reading, which leaves another member's as it came; `eventText(kind, data, named)` and `placeText(loc, how, named)` take it as their last argument). It's a map read at the last step of drawing: never write the result back, compare with it, or use it in the fleet's views. An action's label goes through `shownLabel`, its short name on a button doesn't. Draw a name as text and nothing else.
 - Examples, demos and screenshots use names from space films and Star Trek (Leia, Han, Leeloo, Picard; `fleet.example.org`). Tests keep their own made-up names (Rook, Ace, Kestrel; `TestPilot` and `Wingmate` in recordings). Never a real player, org or server.
 
 ## Accessibility

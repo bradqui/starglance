@@ -153,6 +153,8 @@ class _Client:
             self.messages.append(json.dumps({"type": "tools", **payload}))  # type: ignore[dict-item]
         elif kind == "tool":  # one tool's part (decision 318.1)
             self.messages.append(json.dumps({"type": "tool", **payload}))  # type: ignore[dict-item]
+        elif kind == "game_names":  # for showing only; paired devices too (decision 376.1)
+            self.messages.append(json.dumps({"type": "game_names", **payload}))  # type: ignore[dict-item]
         self.wake.set()
 
     async def pump(self) -> None:
@@ -1357,6 +1359,11 @@ class LocalServer:
             await ws.send_str(json.dumps({"type": "tools", **tools}))
             for part in self.tools_parts():
                 await ws.send_str(json.dumps({"type": "tool", **part}))
+        # The game's own names in its language, before the first reading that has one
+        # (decision 376.1). Nothing when the game is in English.
+        names = self.pipeline.game_names()
+        if names is not None:
+            await ws.send_str(json.dumps({"type": "game_names", **names}))
         if self.pipeline.latest:
             await ws.send_str(_dump(self.pipeline.latest))
         unsubscribe = self.pipeline.subscribe(c.push)
