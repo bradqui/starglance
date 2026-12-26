@@ -1,6 +1,7 @@
 import { flushSync } from "svelte";
 import { actionsStore } from "./actions/store.svelte";
 import { layoutStore } from "./custom/store.svelte";
+import { languageStore } from "./lang/mine.svelte";
 import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
 import { checkPaired, view } from "./remote.svelte";
@@ -253,6 +254,9 @@ export class LiveConnection {
         break;
       case "themes":
         themeStore.fromAgent(msg.themes);
+        break;
+      case "languages": // the player's own changed on the PC: a page that uses them asks
+        languageStore.heard();
         break;
       case "crew":
         this.crew = msg as unknown as CrewState;

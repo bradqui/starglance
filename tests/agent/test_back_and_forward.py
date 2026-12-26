@@ -3,7 +3,7 @@ this one doesn't know stays in the files as it was."""
 
 import json
 
-from starglance import fleetlink, lanview, paths, words
+from starglance import fleetlink, kept, lanview, paths, words
 
 HUB, OTHER = "https://a.example.org", "https://b.example.org"
 
@@ -76,3 +76,19 @@ def test_the_apps_language_stays_and_keeps_what_it_doesnt_know(tmp_path, monkeyp
     words.choose("")
     saved = json.loads(file.read_text(encoding="utf-8"))
     assert "language" not in saved and saved["later"] == {"a": 1} and len(saved["fleets"]) == 1
+
+
+def test_the_players_own_languages_keep_what_this_version_doesnt_know(tmp_path, monkeypatch):
+    """The player's own languages (spec decision 345.2) are a file like their layouts': what
+    a newer version wrote beside the list, and in a language, is there after this one saves."""
+    monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path))
+    file = kept.languages.file()
+    assert file == tmp_path / "languages.json"
+    ours = {"id": "g-1", "name": "Ours", "base": "fr", "words": {"kit.done": "Rangé"}}
+    newer = {**ours, "id": "g-2", "voice": {"pitch": 2}, "words": {"kit.done": "Fini"}}
+    file.write_text(json.dumps({"languages": [ours, newer], "later": {"a": 1}}), encoding="utf-8")
+
+    assert kept.languages.load() == [ours, newer]
+    kept.languages.save([newer])  # (the page sends back what it didn't know: own.ts)
+    saved = json.loads(file.read_text(encoding="utf-8"))
+    assert saved == {"languages": [newer], "later": {"a": 1}}

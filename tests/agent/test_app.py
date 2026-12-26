@@ -132,6 +132,8 @@ def test_a_shared_file_is_saved_only_where_the_player_says(tmp_path, monkeypatch
 
     for bad in ("not base64!", base64.b64encode(b"MZ\x90\x00").decode(), None, 42):
         assert "error" in api.save_file("x.starglance", bad)
+    for almost in (b'{"other": 1, "starglance": "x"}', b'["starglance"]', b' {"starglance":1}'):
+        assert "error" in api.save_file("x.starglance", base64.b64encode(almost).decode())
     big = base64.b64encode(b"\x1f\x8b" + bytes(app.SHARED_MAX)).decode()
     assert "too big" in api.save_file("x.starglance", big)["error"]
     assert asked == [], "nothing to save: no dialog"
@@ -142,6 +144,13 @@ def test_a_shared_file_is_saved_only_where_the_player_says(tmp_path, monkeypatch
     assert api.save_file("Flight", data) == {"name": "startup.bat.starglance"}
     assert [f.name for f in tmp_path.iterdir()] == ["startup.bat.starglance"]
     assert (tmp_path / "startup.bat.starglance").read_bytes() == packed
+    # A language of your own is text, a string to a line (decision 345.1): saved as it is.
+    words = b'{\n  "starglance": "language",\n  "format": 1\n}'
+    answer[0] = str(tmp_path / "Ours language.starglance")
+    assert api.save_file("Ours language", base64.b64encode(words).decode()) == {
+        "name": "Ours language.starglance"
+    }
+    assert (tmp_path / "Ours language.starglance").read_bytes() == words
     answer[0] = str(tmp_path / "gone" / "x.starglance")
     assert "another folder" in api.save_file("x", data)["error"]
     assert "error" in app.Api().save_file("x", data), "no window, no dialog"

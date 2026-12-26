@@ -20,6 +20,9 @@
   the fleet ones name a fleet by its ``hub``
 - ``/api/agent/language`` GET, and POST ``{"language": "fr"}``: the language of the Windows
   app's own menus (``words``, decision 344.4); never on *Show on other devices*
+- ``/api/layouts``, ``/api/themes``, ``/api/languages`` GET and POST: what the player made
+  and this PC keeps (``kept``); a paired device reads all three, changes the first two with
+  Full control, and never changes the languages (decision 345.3)
 - ``/api/agent/lan``, ``/lan/code``, ``/lan/same``, ``/lan/forget`` POST: Show on other devices
   (``lanview``: a second, view-only server on your network, opt-in, paired devices only)
 - ``/api/app/show`` POST: the Windows app brings its window forward (a second launch)
@@ -142,6 +145,8 @@ class _Client:
             self.messages.append(json.dumps({"type": "actions"}))
         elif kind in ("layouts", "themes"):  # your own: every page that shows the cockpit
             self.messages.append(json.dumps({"type": kind, kind: payload}))
+        elif kind == "languages":  # your own changed: a page that uses them asks (345.2)
+            self.messages.append(json.dumps({"type": "languages"}))
         elif kind in ("crew", "crew_notice"):
             if self.remote and not self.full:  # crew is decided on this PC (decision 65)
                 return
@@ -365,6 +370,8 @@ class LocalServer:
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
                 web.post("/api/themes", self._themes_save),
+                web.get("/api/languages", self._languages),
+                web.post("/api/languages", self._languages_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -1310,6 +1317,16 @@ class LocalServer:
     async def _themes_save(self, request: web.Request) -> web.Response:
         return await self._kept_save(kept.themes, request)
 
+    async def _languages(self, _request: web.Request) -> web.Response:
+        """The player's own languages (decision 345.2), for every page that shows the cockpit."""
+        return await self._kept_read(kept.languages)
+
+    async def _languages_save(self, request: web.Request) -> web.Response:
+        """This server only: what the PC's pages say is closer to what a person trusts than
+        how they look, so no device changes it, whatever its switches (decision 345.3; never
+        in ``lanview.FULL_ROUTES``). No hub is told and none can ask."""
+        return await self._kept_save(kept.languages, request)
+
     async def _kept_read(self, what: kept.Kept) -> web.Response:
         try:
             return web.json_response({what.key: await asyncio.to_thread(what.load)})
@@ -1323,7 +1340,8 @@ class LocalServer:
             saved = what.save(body.get(what.key) if isinstance(body, dict) else None)
         except (ValueError, kept.KeptError) as exc:
             return web.json_response({"error": str(exc)}, status=400)
-        self.pipeline._notify(what.key, saved)
+        # (Languages are big, and few pages use one: they're told to ask, not sent them.)
+        self.pipeline._notify(what.key, None if what is kept.languages else saved)
         return web.json_response({"ok": True})
 
     async def _api_mode(self, request: web.Request) -> web.Response:

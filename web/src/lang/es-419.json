@@ -28,6 +28,8 @@
 
   "look.language.hint.machine": "Esto lo tradujo una máquina, y nadie que hable el idioma lo revisó todavía. <a>Ayuda a mejorarlo</a>.",
   "look.language.failed": "No se pudo cargar ese idioma. Inténtalo de nuevo en un momento.",
+  "look.language.own.remove_ask": "¿Quitar {name} de esta PC? Todas las páginas que lo usan vuelven a {base}.",
+  "look.language.own.unread": "Esta página no puede conectar con el agente, así que tus idiomas propios no se cargaron.",
 
   "design.precision.blurb": "Líneas nítidas, arcos finos con marcas delicadas y luces de advertencia que brillan",
   "design.instrument.blurb": "Un panel de cabina de verdad, con anillos de LED y luces de advertencia retroiluminadas",
@@ -213,7 +215,7 @@
   "crew.page.shields": "Escudos",
 
   "share.pc.deck_refused": "El agente las rechazó ({status}).",
-  "share.backup.note": "Guarda todo lo que has hecho en un solo archivo: tus disposiciones, temas, páginas de Acciones y el aspecto de esta ventana. Reinstalar Windows lo borra todo, así que guarda el archivo en otro sitio que no sea esta PC.",
+  "share.backup.about": "Guarda todo lo que has hecho en un solo archivo: tus disposiciones, temas, páginas de Acciones, tus idiomas propios y el aspecto de esta ventana. Reinstalar Windows lo borra todo, así que guarda el archivo en otro sitio que no sea esta PC.",
   "share.backup.undone": "Todo volvió a estar como estaba.",
   "share.open.failed": "No se pudo abrir este archivo.",
   "share.restore.failed": "No se cambió nada. {why}",

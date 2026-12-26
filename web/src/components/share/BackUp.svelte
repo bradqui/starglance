@@ -42,7 +42,7 @@
       const all = await made();
       const now = Date.now();
       const where = await saved({ kind: "backup", version: await version(), made: now, ...all, look: parsePrefs($state.snapshot(store.value)) }, fileName("", "backup", new Date(now)));
-      const n = { layouts: all.layouts.length, themes: all.themes.length, pages: all.pages.length };
+      const n = { layouts: all.layouts.length, themes: all.themes.length, pages: all.pages.length, languages: all.languages.length };
       return where && (() => t("share.backup.saved", { saved: where(), what: counted(n, t("share.count.look")) }));
     });
   const back = () =>
@@ -54,7 +54,7 @@
   const at = $derived(was?.made ? when(was.made, { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 </script>
 
-<Group title={t("share.backup.title")} note={t("share.backup.note")}>
+<Group title={t("share.backup.title")} note={t("share.backup.about")}>
   <Row label={t("share.backup.save.label")} hint={t("share.backup.save.hint")}>
     <button type="button" class="set-btn" disabled={busy} onclick={save}>{t("share.backup.save.button")}</button>
   </Row>
