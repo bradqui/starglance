@@ -16,6 +16,22 @@ export interface MLine {
   basis?: "entered" | "assumed" | string;
 }
 
+/** What the game's files say a ship has room for (decision 363.1): its bag slots, 0 for none,
+ * and the game's ids of the bags that go on it, the one it comes with first. */
+export interface Room {
+  slots: number;
+  bags: string[];
+}
+
+/** A type of bag: one of yours, or one of the game's to add. */
+export interface BagKind {
+  id: string;
+  name: string;
+  capacity: number;
+  /** Which of the game's bags it is; null for one typed in. */
+  cls?: string | null;
+}
+
 export interface MShip {
   id: string;
   name: string;
@@ -28,6 +44,8 @@ export interface MShip {
    * when it mines again. */
   rack: number | null;
   bag_type: string | null;
+  /** null: the game's files don't say, or aren't read. Absent from an agent before it. */
+  room?: Room | null;
   place: string | null;
   last_known: number | null;
   /** You're in it now. */
@@ -56,12 +74,36 @@ export interface OwnedShip {
   /** What it is: "MISC Prospector". */
   type: string;
   place: string | null;
+  room?: Room | null;
 }
 
 /** The ship you own that was typed as another one, by its type or your name for it. */
 export function ownedTwin(owned: OwnedShip[], typed: string): OwnedShip | undefined {
   const t = typed.trim().toLowerCase();
   return t ? owned.find((o) => o.type.toLowerCase() === t || o.name.toLowerCase() === t) : undefined;
+}
+
+/** What a typed ship has room for: by the game's name for it, with or without its maker. */
+export function roomOf(m: Pick<MiningState, "mining_ships">, typed: string): Room | null {
+  const t = typed.trim().toLowerCase();
+  if (!t) return null;
+  const same = (m.mining_ships ?? []).filter((s) => s.name.toLowerCase() === t || s.name.toLowerCase().endsWith(` ${t}`));
+  return same.length === 1 ? same[0].room : null;
+}
+
+/** The bags to pick from for a ship: the ones that go on it, its own first, then those you
+ * typed in yourself; with nothing known, every one. `keep`: the one picked already. */
+export function bagsFor(m: Pick<MiningState, "bag_types" | "bag_presets">, room: Room | null | undefined, keep = ""): BagKind[] {
+  const all: BagKind[] = [...m.bag_types, ...m.bag_presets.filter((p): p is BagKind => !!p.id)];
+  if (!room?.slots) return all;
+  const at = (k: BagKind) => (k.cls ? room.bags.indexOf(k.cls) : room.bags.length);
+  return all.filter((k) => at(k) >= 0 || k.id === keep).sort((a, b) => (at(a) < 0 ? 1e3 : at(a)) - (at(b) < 0 ? 1e3 : at(b)));
+}
+
+/** Why a bag doesn't go on a ship, "" when it does or nobody knows. */
+export function misfit(kind: BagKind | undefined, room: Room | null | undefined, ship: string): string {
+  if (!kind?.cls || !room || room.bags.includes(kind.cls)) return "";
+  return room.slots ? `The game doesn't let a ${kind.name} go on ${ship}.` : `${ship} has no room for bags on a rack.`;
 }
 
 /** "Example Shield", or "3 items"; "" for none. */
@@ -130,8 +172,11 @@ export interface MTotals {
 }
 
 export interface MiningState {
-  bag_presets: { name: string; capacity: number }[];
-  bag_types: { id: string; name: string; capacity: number }[];
+  /** To add: the game's, or before its files are read (no `id`), the two everybody has. */
+  bag_presets: (Omit<BagKind, "id"> & { id?: string })[];
+  bag_types: BagKind[];
+  /** The ships with bag slots, for one that's typed. Absent from an agent before it. */
+  mining_ships?: { name: string; room: Room }[];
   rates: Record<string, number>;
   ships: MShip[];
   /** Ships you own that aren't here, the one you're in first. Absent from an agent before it. */

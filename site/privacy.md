@@ -19,6 +19,7 @@ This page is the short version. The full policy, with every file and setting, is
 - The game's own place names from its `Data.p4k`, once per game version, so you see "Lorville" and not an internal ID.
 - The game's own descriptions of items and ships, also from `Data.p4k`, once per game version, when you open one in the Market, Requisitions or the Ledger. They're never sent to your fleet.
 - How things are crafted, also from `Data.p4k`, once per game version, when you open the Market.
+- What ships are called and which mining bags they come with, from the same file, when you open Quarry.
 
 It never reads the game's memory or touches Easy Anti-Cheat. It only sends the game two things. One is the game's own passphrase, on Star Citizen 5.0. The other is an Actions button you use, as a key you bound yourself or, where Star Citizen 5.0 lets apps use that action directly, the action's name, and only while Star Citizen is the window in front. That button can be in the cockpit, on a phone or tablet you've allowed, or on your fleet's page when you're signed in.
 

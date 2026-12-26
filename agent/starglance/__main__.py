@@ -282,14 +282,17 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
     await lists.start()
-    if playhead is None:  # from the game's own files (decisions 359.1 and 360.1)
+    if playhead is None:  # from the game's own files (decisions 359.1, 360.1 and 363.1)
         from .itemtext import Descriptions
         from .recipes import Recipes
+        from .shipfacts import ShipReading
 
         def folder():
             return reader.install.path if reader.install else None
 
         server.recipes = Recipes(folder, lists.craft)
+        server.ships = ShipReading(folder, tools.know)
+        server.ships.recall()
         server.descriptions = Descriptions(folder, lambda: lists.catalog)
 
     async def log_only() -> None:
@@ -336,6 +339,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             pipeline.on_new_log()
             tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
             tail.start()
+            if server.ships is not None:
+                server.ships.recall()
             moving = loop.create_task(tools.follow(new.channel))
             tools_moving.add(moving)
             moving.add_done_callback(tools_moving.discard)

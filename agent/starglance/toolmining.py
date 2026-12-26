@@ -40,6 +40,7 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .shipfacts import Bag, Ship
 from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id
@@ -53,7 +54,14 @@ BAG_PRESETS: list[dict] = [
     {"name": "Prospector bag", "capacity": 8.0},
     {"name": "MOLE bag", "capacity": 12.0},
 ]
-"""Offered when adding bags; the player's own types (and capacities) are remembered."""
+"""Offered when adding bags, until the game's files are read; the player's own types (and
+capacities) are remembered."""
+
+PRESET_BAGS = {
+    "Prospector bag": "cargo_shipmining_pod_prospector",
+    "MOLE bag": "cargo_shipmining_pod_mole",
+}
+"""The game's class for those, so a type added from one is the same bag as the game's."""
 
 HOWS = ("attached", "stowed", "station", "transit")
 
@@ -106,9 +114,10 @@ class Mining(Selling):
         rack = int(ask.number("rack"))
         bag_type = ask.text("bag_type") or None
         name, role = ask.text("name"), ask.text("role")
+        bags = ask.body.get("with_bags") is True
         if owned := ask.text("id"):
-            return self.ship_take(owned, name, role, rack, bag_type)
-        return self.ship_add(name, ask.text("type"), role, rack, bag_type)
+            return self.ship_take(owned, name, role, rack, bag_type, with_bags=bags)
+        return self.ship_add(name, ask.text("type"), role, rack, bag_type, with_bags=bags)
 
     def do_ship_edit(self, ask: Ask) -> dict:
         """Only what's sent changes: another device may have changed the rest."""
@@ -261,6 +270,15 @@ class Mining(Selling):
             raise ValueError("No such ship." if kind == "ship" else "No such bag.")
         return row
 
+    def _mining_ships(self) -> list[dict]:
+        """The ships that have bag slots, for one that's typed in."""
+        ships = self.sessions.ships
+        return [
+            {"name": s.name, "room": {"slots": s.slots, "bags": list(s.bags)}}
+            for s in (ships.ships.values() if ships is not None else ())
+            if s.slots
+        ]
+
     def _bags_in(self, ship_id: str, how: str | None = None) -> list[sqlite3.Row]:
         bags = self._yours("bag", within=ship_id)
         return sorted((b for b in bags if how is None or b["how"] == how), key=_number)
@@ -368,15 +386,59 @@ class Mining(Selling):
 
     # ------------------------------------------------------------ ships and bags
 
-    def ship_add(self, name: str, type_: str, role: str, rack: int, bag_type: str | None) -> dict:
+    def _model(self, row: sqlite3.Row) -> Ship | None:
+        """What the game's files say a ship of yours is, once they're read (363.1)."""
+        ships = self.sessions.ships
+        return ships.ship(row["what_id"], row["what"]) if ships is not None else None
+
+    def _room(self, row: sqlite3.Row) -> dict | None:
+        ship = self._model(row)
+        return {"slots": ship.slots, "bags": list(ship.bags)} if ship is not None else None
+
+    def _rack(self, row: sqlite3.Row) -> int | None:
+        """A ship's bag slots: as the player set them, else as the game's files have them;
+        None when neither says (a ship a session added, with the files not read)."""
+        rack = self.details(row).get("rack", 0)
+        if rack is None and (ship := self._model(row)) is not None and ship.slots:
+            return ship.slots
+        return rack
+
+    def ship_add(
+        self,
+        name: str,
+        type_: str,
+        role: str,
+        rack: int,
+        bag_type: str | None,
+        *,
+        with_bags: bool = False,
+    ) -> dict:
+        """``with_bags``: one of ``bag_type`` for each slot too, on its rack, as it came."""
         name, type_ = name.strip(), type_.strip()
         if not name or not type_:
             raise ValueError("A ship needs a name and its type, as the game names it.")
         self._ship_fits(role, rack, bag_type)
-        self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
-        return self.done([f"Added {name}."])
+        bag_type = self._own_type(bag_type)
+        cid = self._insert_ship(name, type_, {"role": role, "rack": rack, "bag_type": bag_type})
+        return self._added(cid, name, rack, bag_type if with_bags and role == "mining" else None)
 
-    def ship_take(self, cid: str, name: str, role: str, rack: int, bag_type: str | None) -> dict:
+    def _added(self, cid: str, name: str, rack: int, bag_type: str | None) -> dict:
+        """A ship is on the list now; ``bag_type``: with its bags on it."""
+        said = [f"Added {name}."]
+        if bag_type is not None:
+            said += self.bags_add(bag_type, rack, ship=cid, how="attached")["lines"]
+        return self.done(said)
+
+    def ship_take(
+        self,
+        cid: str,
+        name: str,
+        role: str,
+        rack: int,
+        bag_type: str | None,
+        *,
+        with_bags: bool = False,
+    ) -> dict:
         """A ship you own already joins Quarry: the same entry, with what's in it, where it is
         and what it cost. ``name`` is your name for it in every tool."""
         row = next((r for r in self._owned() if r["id"] == cid), None)
@@ -386,6 +448,7 @@ class Mining(Selling):
         if not name:
             raise ValueError("A ship needs a name.")
         self._ship_fits(role, rack, bag_type)
+        bag_type = self._own_type(bag_type)
         details = {"role": role, "rack": rack, "bag_type": bag_type}
         details = {k: v for k, v in details.items() if v is not None}
         t = self._now()
@@ -394,7 +457,7 @@ class Mining(Selling):
                 self.ledger.rename(db, cid, name)
             self.ledger.start_details(db, cid, self.id, details)
             self.event(db, "added", "container", cid, {"kind": "ship", "name": name}, t)
-        return self.done([f"Added {name}."])
+        return self._added(cid, name, rack, bag_type if with_bags and role == "mining" else None)
 
     def _owned(self) -> list[sqlite3.Row]:
         """The ships you own that aren't on Quarry's list, the one you're in first."""
@@ -451,6 +514,9 @@ class Mining(Selling):
         if mines and new["rack"] is not None and len(on) > new["rack"]:
             has = f"{len(on)} bag{'' if len(on) == 1 else 's'}"
             raise ValueError(f"{row['name']} has {has} on its rack: stow or move some first.")
+        if "bag_type" in changed:
+            new["bag_type"] = self._own_type(new["bag_type"])
+            changed["bag_type"][1] = new["bag_type"]
         t = self._now()
         with self.store.write() as db:
             if "name" in changed:
@@ -760,22 +826,58 @@ class Mining(Selling):
             data = {"from": ship["id"], "from_how": b["how"], "to": None, "how": "station"}
             self.event(db, "moved", "container", b["id"], data, t)
 
-    def bag_type_save(self, name: str, capacity: float, tid: str | None = None) -> str:
+    def _own_type(self, tid: str | None) -> str | None:
+        """A bag type of the player's own: a bag of the game's (``game:`` and its class) is
+        added to them the first time it's used."""
+        kind, _, cls = (tid or "").partition(":")
+        if kind != "game":
+            return tid
+        if (had := next((t["id"] for t in self.bag_types() if t["cls"] == cls), None)) is not None:
+            return had
+        bag = self._game_bag(cls)
+        return self.bag_type_save(bag.name, bag.scu, cls=bag.cls)
+
+    def _game_bag(self, cls: str) -> Bag:
+        ships = self.sessions.ships
+        if ships is None or cls not in ships.bags:
+            raise ValueError("No such bag type.")
+        return ships.bags[cls]
+
+    def _presets(self) -> list[dict]:
+        """The bags to offer that aren't among the player's own types: the game's, those
+        that go on a ship, and before its files are read the two everybody has."""
+        have = {t["cls"] for t in self.bag_types()}
+        ships = self.sessions.ships
+        if ships is None or not ships.bags:
+            return [p for p in BAG_PRESETS if PRESET_BAGS[p["name"]] not in have]
+        fit = dict.fromkeys(b for s in ships.ships.values() for b in s.bags)
+        bags = sorted((ships.bags[b] for b in fit if b not in have), key=lambda b: b.name)
+        return [
+            {"id": f"game:{b.cls}", "name": b.name, "capacity": b.scu, "cls": b.cls} for b in bags
+        ]
+
+    def bag_type_save(
+        self, name: str, capacity: float, tid: str | None = None, *, cls: str | None = None
+    ) -> str:
         name = name.strip()
         if not name or not 0 < capacity <= 1000:
             raise ValueError("A bag type has a name and a capacity in SCU.")
+        if tid and cls is None:  # changed, it's still the same bag
+            cls = next((t["cls"] for t in self.bag_types() if t["id"] == tid), None)
         tid = tid or uuid.uuid4().hex[:12]
+        data = {"name": name, "capacity": capacity, **({"cls": cls} if cls else {})}
         with self.store.write() as db:
             db.execute(
                 "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
                 "VALUES ('mine', 'mining', 'bag_type', ?, ?, ?)",
-                (tid, json.dumps({"name": name, "capacity": capacity}), self.sessions.clock()),
+                (tid, json.dumps(data), self.sessions.clock()),
             )
-            data = {"name": name, "capacity": capacity}
             self.event(db, "bag_type_set", "ref", f"mining.bag_type.{tid}", data, self._now())
         return tid
 
     def _bag_type(self, tid: str) -> dict:
+        if tid.startswith("game:"):
+            return {"id": tid, **self._game_bag(tid[5:])._asdict()}
         row = self.db.execute(
             "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
             "AND name = 'bag_type' AND key = ?",
@@ -786,13 +888,15 @@ class Mining(Selling):
         return {"id": tid, **json.loads(row["value"])}
 
     def bag_types(self) -> list[dict]:
-        return [
+        """The player's own; ``cls``: which bag of the game's it is, None for one typed in."""
+        kept = [
             {"id": r["key"], **json.loads(r["value"])}
             for r in self.db.execute(
                 "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
                 "AND name = 'bag_type' ORDER BY updated"
             )
         ]
+        return [{**t, "cls": t.get("cls") or PRESET_BAGS.get(t["name"])} for t in kept]
 
     def bags_add(
         self,
@@ -819,6 +923,7 @@ class Mining(Selling):
             if not place:
                 raise ValueError("Where are they? Pick a ship or name the station.")
             where = f"at {place}"
+        bag_type = self._own_type(bag_type) or bag_type
         t = self._now()
         first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
         with self.store.write() as db:
@@ -847,8 +952,8 @@ class Mining(Selling):
         return self.done([f"{label}: {count} × {kind['name']}, {where}."])
 
     def _room_on_rack(self, ship: sqlite3.Row, adding: int, leaving: int = 0) -> None:
-        d = self.details(ship)  # a carrier's slots are only kept for when it mines again
-        rack = d.get("rack", 0) if d.get("role") == "mining" else 0
+        # A carrier's slots are only kept for when it mines again.
+        rack = self._rack(ship) if self.details(ship).get("role") == "mining" else 0
         if rack is None:  # not set yet (a ship a session added): the player knows best
             return
         rack = int(rack)
@@ -1595,7 +1700,8 @@ class Mining(Selling):
                     "type": r["what"],
                     "whose": None if self._mine(r) else r["whose"],
                     "role": d.get("role", "carrier"),
-                    "rack": d.get("rack", 0),  # None: not set yet (added by a session)
+                    "rack": self._rack(r),  # None: not set yet (added by a session)
+                    "room": self._room(r),
                     "bag_type": d.get("bag_type"),
                     "place": r["place"],
                     "last_known": r["last_known"],
@@ -1620,12 +1726,19 @@ class Mining(Selling):
             )
         sid = self.session()
         return {
-            "bag_presets": BAG_PRESETS,
+            "bag_presets": self._presets(),
+            "mining_ships": self._mining_ships(),
             "bag_types": list(types.values()),
             "rates": rates,
             "ships": ships,
             "owned": [
-                {"id": r["id"], "name": r["name"], "type": r["what"], "place": r["place"]}
+                {
+                    "id": r["id"],
+                    "name": r["name"],
+                    "type": r["what"],
+                    "place": r["place"],
+                    "room": self._room(r),
+                }
                 for r in self._owned()
             ],
             "bags": bags,

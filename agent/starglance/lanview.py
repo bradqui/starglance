@@ -408,6 +408,7 @@ class LanView:
                 # Seeing is free: the fleet's ships (the Hangar) and ship names.
                 web.get("/api/fleetyards", local._fleetyards),
                 web.get("/api/ships", local._ships),
+                web.get("/api/shipfacts", local._shipfacts),
                 # So is searching the PC's price lists (decision 287.2); the switch is the PC's.
                 web.get("/api/lists", local._lists),
                 web.get("/api/finder/search", local._finder_search),
