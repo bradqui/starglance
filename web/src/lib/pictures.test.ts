@@ -198,15 +198,16 @@ describe("on the page", () => {
   const page = (itemPictures: ItemPictures) => render(ItemPicture, { props: { item: item(), prefs: { ...defaultPrefs(), itemPictures }, children: words } }).body;
   const frame = (url: string | null, here: boolean) => render(PictureFrame, { props: { section: "Systems", name: "It", url, here } }).body;
 
-  it("is off until this browser says yes, and a yes to ship models isn't one", () => {
+  it("is off until this browser says yes, and a yes to 3D ships is one", () => {
     expect(defaultPrefs().itemPictures).toBe("ask");
-    expect(parsePrefs({ shipModels: "real" }).itemPictures).toBe("ask");
+    expect(parsePrefs({ shipModels: "real" }).itemPictures).toBe("on");
+    expect(parsePrefs({ shipModels: "real", itemPictures: "off" }).itemPictures).toBe("off");
     expect(parsePrefs({ itemPictures: "yes" }).itemPictures).toBe("ask");
     for (const v of ["on", "off"]) expect(parsePrefs({ itemPictures: v }).itemPictures).toBe(v);
   });
   it("asks once, and keeps the tile beside the name when it's off", () => {
-    expect(page("ask")).toContain("Show pictures");
-    for (const v of ["on", "off"] as const) expect(page(v)).not.toContain("Show pictures");
+    expect(page("ask")).toContain("Show a picture?");
+    for (const v of ["on", "off"] as const) expect(page(v)).not.toContain("Show a picture?");
     for (const v of ["ask", "off"] as const) {
       expect(page(v)).toContain("SYS");
       expect(page(v)).not.toContain("<figure");

@@ -1,3 +1,4 @@
+import { settled } from "./fleetyardsyes";
 import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
@@ -78,8 +79,8 @@ export interface Prefs {
   /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
    * ship; or the drawn outline. */
   shipModels: ShipModels;
-  /** Pictures of opened items and ships from FleetYards (decision 354.1): ask first. A yes to
-   * ship models isn't one to these: they tell FleetYards what's looked up. */
+  /** Pictures of opened items and ships from FleetYards (decision 354.1): asked about together
+   * with its 3D ships (387.1, fleetyardsyes.ts), and switched by themselves. */
   itemPictures: ItemPictures;
   /** Which holograms stay still instead of turning. */
   still: Still;
@@ -181,8 +182,10 @@ export function parsePrefs(saved: unknown): Prefs {
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
     custom: typeof raw.custom === "string" && raw.custom.length <= 40 ? raw.custom : d.custom,
     quickRow: ["below", "off"].includes(raw.quickRow) ? raw.quickRow : d.quickRow,
-    shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
-    itemPictures: ["on", "off"].includes(raw.itemPictures) ? raw.itemPictures : "ask",
+    ...settled({
+      shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
+      itemPictures: ["on", "off"].includes(raw.itemPictures) ? raw.itemPictures : "ask",
+    }),
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),

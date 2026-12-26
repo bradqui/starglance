@@ -21,6 +21,7 @@
   import { coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import FleetYardsAsk from "../../FleetYardsAsk.svelte";
   import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
   import "../shop.css";
@@ -272,11 +273,7 @@
               {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} />{/if}
               {#if asksBoth(mounts, choice, !view.remote, drawable) && !shown.whole}<!-- one question, above -->
               {:else if drawable && choice === "ask"}
-                <p class="note">Show the ship in 3D, with where each mount is? The model comes from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, which then sees your IP address and which ships you open.</p>
-                <div class="yes">
-                  <button type="button" class="set-btn small primary" onclick={() => (host.prefs.shipModels = "real")}>Show it</button>
-                  <button type="button" class="set-btn small" onclick={() => (host.prefs.shipModels = "generic")}>Not now</button>
-                </div>
+                <FleetYardsAsk what="Show the ship in 3D, with where each mount is?" prefs={host.prefs} />
               {:else if drawable && choice === "generic"}
                 <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => (host.prefs.shipModels = "real")}>Show it in 3D</button></div>
               {:else if missing.includes(shown.cls)}
@@ -325,10 +322,6 @@
     background: var(--bg);
     border-radius: var(--radius);
     box-shadow: 0 0 0 1px var(--line); /* its edge, where a design's panels have none */
-  }
-  .yes {
-    display: flex;
-    gap: 6px;
   }
   .dock:not(.page) :global(.stage.flank) {
     min-height: 520px;

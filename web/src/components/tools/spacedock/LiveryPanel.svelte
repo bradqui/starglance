@@ -10,6 +10,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import { dockLiveries, FACTORY, type DockShip, type Livery } from "../../../lib/spacedock";
+  import FleetYardsAsk from "../../FleetYardsAsk.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
 
@@ -127,13 +128,7 @@
   <p class="sub">On it now: {ship.livery?.name ?? "the paint it comes in"}{gone ? ". FleetYards doesn't list it any more." : ""}</p>
   <p class="note said" aria-live="polite">{drawn ? NOTE[coat] || "Pick one to see it on the ship." : "With the ship in 3D, you can see them on it."}</p>
   {#if prefs.itemPictures === "ask" && made?.liveries.length}
-    <div class="ask">
-      <span><b>Show pictures of them?</b> They come from FleetYards.net, which then sees which ship's liveries and which items you open.</span>
-      <span class="btns">
-        <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show pictures</button>
-        <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>Not now</button>
-      </span>
-    </div>
+    <div class="ask"><FleetYardsAsk what="Show pictures of them?" {prefs} /></div>
   {/if}
   {#if failed}<p class="set-alert warn">{failed}</p>{/if}
   {#if !made && !failed}
@@ -180,18 +175,8 @@
     min-height: 1.3em;
   }
   .ask {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
     margin-bottom: 10px;
-    font-size: 0.76rem;
-    color: var(--text-2);
   }
-  .ask > :first-child {
-    flex: 1 1 220px;
-  }
-  .btns,
   .acts {
     display: flex;
     flex-wrap: wrap;
