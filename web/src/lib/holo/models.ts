@@ -203,6 +203,15 @@ export async function slugFor(cls: string | null | undefined, name?: string | nu
   return (k ? idx.cls[k] : null) ?? matchName(name, idx.names);
 }
 
+/** Whether FleetYards could show each of a ship's liveries on it, and a small picture of each, by
+ * its id for them (decision 386.1). The list is asked for with the first look at them. */
+export async function liveriesOf(cls: string, name: string): Promise<Map<string, { painted: boolean; picture: string | null }>> {
+  const slug = await slugFor(cls, name);
+  if (!slug) return new Map();
+  const { coatsOf } = await import("./paint");
+  return new Map([...(await coatsOf(slug))].map(([id, x]) => [id, { painted: !!x.coat, picture: x.picture }]));
+}
+
 let guns: Promise<{ slug?: string }[]> | null = null;
 
 /** The hologram of a fitted gun, by its telemetry name, if FleetYards has it. */

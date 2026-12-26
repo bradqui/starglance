@@ -11,6 +11,7 @@ import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
 from starglance.localserver import LocalServer
+from starglance.mounts import Livery
 from starglance.runtime import Pipeline
 from starglance.shipfacts import Mount, ShipFacts
 from starglance.toolkit import Activity, Ask, Refused, Tool
@@ -61,7 +62,9 @@ GUNS = {c: {**GUN, "id": c, "name": n} for c, n in (("gun_a", "Gun A"), ("gun_b"
 FILES = ShipFacts({"ships": {"TEST_Kite": KITE}, "bags": {}, "parts": GUNS})
 """One made-up ship in the game's files, and two guns for it."""
 NOSE = Mount(frozenset({"WeaponGun"}), 3, 3, False, "gun_a", name="nose")
-MOUNTS = SimpleNamespace(ships={"TEST_Kite": (NOSE,)})
+MOUNTS = SimpleNamespace(
+    ships={"TEST_Kite": (NOSE,)}, liveries={"TEST_Kite": (Livery("p1", "Dawn"),)}
+)
 
 
 def mining_samples(tools):
@@ -208,6 +211,7 @@ def spacedock_samples(tools):
         ship = tools.ledger.add(db, "ship", "Test Kite", **kw)
     yield {"action": "fit", "cls": "TEST_Kite", "ship": ship, "at": ["nose"], "part": "gun_b"}
     first = dock.state()["loadouts"][0]["id"]
+    yield {"action": "livery", "id": first, "livery": "p1"}
     yield {"action": "new", "from": first, "ship": ship}
     yield {"action": "rename", "id": first, "name": "Hunter"}
     yield {"action": "fitted", "id": first, "ship": ship}

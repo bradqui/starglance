@@ -135,6 +135,12 @@ class Site:
         self.slugs = ["test-kite", "test-barge"]
         self.by_name: list[dict] = []
         self.names: list[str] = []
+        self.paints: list[dict] | None = [
+            {"id": "p2", "name": "Solar  Winds", "media": {"storeImage": None}},
+            {"id": "p1", "name": "Dawn"},
+            {"id": "../x", "name": "No id"},
+            {"id": "p3", "name": None},
+        ]
 
     async def __aenter__(self) -> "Site":
         app = web.Application()
@@ -166,6 +172,10 @@ class Site:
             items = [{"slug": slug, "scIdentifier": cls}, {"slug": "idea", "scIdentifier": None}]
             data = {"items": items, "meta": {"pagination": {"totalPages": 2}}}
             return web.json_response(data, headers=self.headers)
+        if r.match_info["path"].endswith("/paints"):
+            if self.paints is None:
+                return web.Response(status=500)
+            return web.json_response(self.paints, headers=self.headers)
         if "test-kite" in r.match_info["path"]:
             return web.json_response(KITE, headers=self.headers)
         return web.Response(status=404)
@@ -192,6 +202,7 @@ def run(work) -> None:
 
 
 MODELS, SLUGS, HARD = "models", "models/slugs", "models/test-kite/hardpoints/"
+PAINTS = "models/test-kite/paints"
 
 
 def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, home):
@@ -206,7 +217,7 @@ def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, hom
         m.want(kite)
         assert m.state()["fetching"] == "TEST_Kite"
         await settled(m)
-        assert site.asked == [SLUGS, HARD], "the class says which"
+        assert site.asked == [SLUGS, HARD, PAINTS], "the class says which"
         assert set(m.ships) == {"TEST_Kite"} and m.state()["errors"] == {}
         assert {h["User-Agent"].split("/")[0] for h in site.seen} == {"Starglance"}
         assert not any("Referer" in h or "Cookie" in h for h in site.seen)
@@ -214,11 +225,11 @@ def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, hom
         assert m._task is None, "it's kept"
         again = Mounts(api=site.url, clock=lambda: now[0])
         await again.start()
-        assert again.ships == m.ships
+        assert again.ships == m.ships and again.liveries == m.liveries
         now[0] += mounts.WEEK + 1
         again.want(kite)
         await settled(again)
-        assert site.asked[2:] == [SLUGS, HARD]
+        assert site.asked[3:] == [SLUGS, HARD, PAINTS]
         await again.set_on(False)
         assert again.ships == {} and not (home / "mounts").exists()
         assert publiclists.load_on(mounts.SOURCE) is False
@@ -236,7 +247,7 @@ def test_a_ship_it_calls_something_else(facts):
         await m.set_on(True)
         m.want(kite)
         await settled(m)
-        assert site.asked == [SLUGS, MODELS, HARD] and "TEST_Kite" in m.ships
+        assert site.asked == [SLUGS, MODELS, HARD, PAINTS] and "TEST_Kite" in m.ships
         assert site.names == ["Test", "Test Kite", "Kite"], "it leaves the maker out"
 
     async def by_the_whole_list(site, m, _now):
@@ -244,7 +255,8 @@ def test_a_ship_it_calls_something_else(facts):
         await m.set_on(True)
         m.want(kite)
         await settled(m)
-        assert site.asked == [SLUGS, MODELS, MODELS, MODELS, HARD] and "TEST_Kite" in m.ships
+        assert site.asked == [SLUGS, MODELS, MODELS, MODELS, HARD, PAINTS]
+        assert "TEST_Kite" in m.ships
 
     run(by_name)
     run(by_the_whole_list)
@@ -318,7 +330,47 @@ def test_the_last_one_picked_comes_after_the_one_on_its_way(facts):
         m.want(facts.ships["TEST_Barge"])
         m.want(facts.ships["TEST_Kite"])
         await settled(m)
-        assert site.asked[-1] == HARD and "TEST_Kite" in m.ships
+        assert site.asked[-1] == PAINTS and "TEST_Kite" in m.ships
+
+    run(work)
+
+
+def test_the_liveries_made_for_a_ship_come_with_its_mounts(facts, home):
+    kite = facts.ships["TEST_Kite"]
+
+    async def work(site, m, now):
+        await m.set_on(True)
+        m.want(kite)
+        await settled(m)
+        assert m.liveries == {"TEST_Kite": (("p1", "Dawn"), ("p2", "Solar Winds"))}
+        now[0] += mounts.WEEK + 1
+        site.paints = None
+        m.want(kite)
+        await settled(m)
+        assert len(m.liveries["TEST_Kite"]) == 2 and m.state()["errors"] == {}, "as they were"
+        m.want(kite)
+        assert m._task is None, "not at once"
+        now[0] += mounts.HOUR + 1
+        site.paints = []
+        m.want(kite)
+        await settled(m)
+        assert m.liveries == {"TEST_Kite": ()}
+
+    run(work)
+
+
+def test_a_copy_from_before_liveries_is_used_until_theres_a_newer_one(facts, home):
+    (home / "mounts").mkdir()
+    old = {"v": 2, "t": NOW, "what": {"cls": "TEST_Kite", "mounts": trim(KITE)}}
+    (home / "mounts" / "test_kite.json.gz").write_bytes(gzip.compress(json.dumps(old).encode()))
+
+    async def work(site, m, _now):
+        publiclists.save_on(True, mounts.SOURCE)
+        await m.start()
+        assert len(m.ships["TEST_Kite"]) == len(trim(KITE)) and m.liveries["TEST_Kite"] == ()
+        m.want(facts.ships["TEST_Kite"])
+        await settled(m)
+        assert len(m.liveries["TEST_Kite"]) == 2
 
     run(work)
 

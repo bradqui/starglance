@@ -64,7 +64,7 @@ from starglance_shared.webfiles import page_file
 from . import __version__, kept, localcall, looks, paths, winenv
 from .report import Reports
 from .runtime import Pipeline
-from .spacedock import Dock
+from .spacedock import LIVERY, Dock
 from .toolregistry import TOOLS
 
 if TYPE_CHECKING:
@@ -1127,26 +1127,29 @@ class LocalServer:
             named = [{"cls": s.cls, "name": s.name} for s in ships]
             return web.json_response({"ships": named, "yours": self._own_ships()})
         dock, cls = Dock(self.lists), ask.get("cls", "")[:100]
-        parts = self._loadout(ask.get("loadout", "")[:40], cls)
+        parts, livery = self._loadout(ask.get("loadout", "")[:40], cls)
         if what == "ship":
             self._want_mounts(cls)
-            answer = dock.ship(cls, parts)
+            answer = dock.ship(cls, parts, livery)
+        elif ask.get("at") == LIVERY:
+            answer = dock.liveries(cls, self._where(), livery)
         else:
             answer = dock.fits(cls, ask.get("at", "")[:60], self._where(), parts)
         if answer is None:
             return web.json_response({"error": "Your game files don't have that."}, status=404)
         return web.json_response(answer)
 
-    def _loadout(self, lid: str, cls: str) -> dict[str, str]:
-        """What differs on a ship with one of its loadouts (decision 383.2); nothing for one that
-        isn't there, or when the records can't be read: then it's as it comes."""
+    def _loadout(self, lid: str, cls: str) -> tuple[dict[str, str], dict | None]:
+        """What differs on a ship with one of its loadouts (decision 383.2), and its livery;
+        nothing for one that isn't there, or when the records can't be read: then it's as it
+        comes."""
         if not lid or self.tools is None:
-            return {}
+            return {}, None
         try:
-            of, parts = self.tools.tool("spacedock").parts(lid)
+            of, parts, livery = self.tools.tool("spacedock").parts(lid)
         except (ValueError, sqlite3.Error):
-            return {}
-        return parts if of == cls else {}
+            return {}, None
+        return (parts, livery) if of == cls else ({}, None)
 
     def _own_ships(self) -> list[dict]:
         """Each ship you own whose model the files know, the one you're in first."""

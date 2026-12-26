@@ -12,7 +12,7 @@
 
 <div class="ask" role="group" aria-label="Show what comes from FleetYards">
   <span class="q"
-    ><b>{what}</b> It comes from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. A yes is for everything Starglance shows from there{view.remote ? " on this device: 3D ships and pictures" : ": 3D ships, what fits them, and pictures"}. FleetYards.net then sees your IP address and which ships and items you
+    ><b>{what}</b> It comes from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. A yes is for everything Starglance shows from there{view.remote ? " on this device: 3D ships, liveries, and pictures" : ": 3D ships, what fits them, liveries, and pictures"}. FleetYards.net then sees your IP address and which ships and items you
     open.</span
   >
   <span class="btns">

@@ -58,6 +58,10 @@ export interface DockShip {
   /** What its parts come to, and what they do as it comes: `"<kind>.<figure>"`. */
   totals: Totals;
   stock: Totals;
+  /** What it wears with this loadout; null: the paint it comes in (decision 386.1). */
+  livery: { id: string; name: string } | null;
+  /** How many are made for it. */
+  liveries: number;
   /** What a loadout takes that the ship doesn't come with; null with no price lists. */
   cost: { parts: number; low: number; unsold: number } | null;
 }
@@ -93,11 +97,39 @@ export interface Fitting {
   parts: FitPart[];
 }
 
+/** A livery made for a ship, by FleetYards' id for it. */
+export interface Livery {
+  id: string;
+  name: string;
+  now: boolean;
+  /** The price lists' id for it, when they know one of that name for this ship. */
+  thing: string | null;
+  sold: FitPart["sold"];
+}
+/** Where the ship's livery is, among its mounts' paths. */
+export const LIVERY = "livery";
+/** The paint it comes in, among its liveries. */
+export const FACTORY = "factory";
+/** Its livery as one of its mounts, for the list; null where none are known for it. */
+export function liveryBox(ship: DockShip): DockMount | null {
+  if (!ship.liveries && !ship.livery) return null;
+  const has = { id: "", cls: "", name: ship.livery?.name ?? "The paint it comes in", size: 0, stats: null };
+  return { at: LIVERY, n: 1, kind: "Livery", least: 0, most: 0, fixed: false, has, unknown: false, spots: [], changed: !!ship.livery, on: [] };
+}
+/** What the 3D ship wears: with its liveries open the one that's looked at, else its own when it's
+ * shown painted, and null for the hologram. */
+export function coatOf(ship: DockShip, pick: Pick<DockPick, "at" | "part" | "painted">): string | null {
+  const own = ship.livery?.id ?? "";
+  if (pick.at !== LIVERY) return pick.painted ? own : null;
+  return pick.part === FACTORY ? "" : pick.part || own;
+}
+
 const get = <T>(path: string, signal: AbortSignal) => ask<T>(`/api/spacedock/${path}`, { signal, cache: "no-store" });
 export const dockShips = (signal: AbortSignal) => get<DockShips>("ships", signal);
 /** Picks a ship: the PC may then ask FleetYards for its mounts, if that's switched on. */
 export const dockShip = (cls: string, loadout: string, signal: AbortSignal) => get<DockShip>(`ship?${new URLSearchParams({ cls, loadout })}`, signal);
 export const dockFits = (cls: string, at: string, loadout: string, signal: AbortSignal) => get<Fitting>(`fits?${new URLSearchParams({ cls, at, loadout })}`, signal);
+export const dockLiveries = (cls: string, loadout: string, signal: AbortSignal) => get<{ prices: boolean; liveries: Livery[] }>(`fits?${new URLSearchParams({ cls, at: LIVERY, loadout })}`, signal);
 
 /** What's open: kept while the page is, whichever tool is picked. */
 export interface DockPick {
@@ -109,7 +141,10 @@ export interface DockPick {
   at: string;
   /** The place that's open, by its name: rows part and join as parts change. */
   spot: string;
+  /** A part's page; for its livery, the one that's looked at. */
   part: string;
+  /** The ship is shown painted, livery page or not. */
+  painted: boolean;
 }
 
 // ---------------------------------------------------------------- what a mount is called
@@ -140,6 +175,7 @@ const KINDS: Record<string, [one: string, many: string]> = {
   EMP: ["EMP", "EMPs"],
   QuantumInterdictionGenerator: ["Interdiction device", "Interdiction devices"],
   FlightController: ["Flight blade", "Flight blades"],
+  Livery: ["Livery", "Liveries"],
 };
 /** The groups on the page, in order: the first kinds of each come first in it. */
 const GROUPS: { name: string; kinds: string[] }[] = [

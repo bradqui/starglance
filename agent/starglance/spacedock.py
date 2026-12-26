@@ -9,6 +9,8 @@ are the price lists' (``publiclists.py``), and whose a ship is, the ledger's (``
   side are one, with how many. A mining laser's own places are ``"3.m"``: no source lists them.
 - **Where it is** on the 3D ship is its ``spots``: the names FleetYards has for each of them, from
   the hull in (``"left_wing/gun"``), which the page finds in the model's own list (381.1).
+- **A livery** (386.1) has no mount of its own: its path is ``"livery"``. FleetYards says which are
+  made for the ship, and a price is found by its name.
 - **With a loadout** (383.2) they're the same mounts with other parts in them (``loadout.py``).
 - **Without the mounts** only what's inside the ship is there, from what it comes with, and the
   page says so.
@@ -16,14 +18,17 @@ are the price lists' (``publiclists.py``), and whose a ship is, the ledger's (``
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
-from starglance_shared.prices import MAX_ROWS
+from starglance_shared.prices import MAX_ROWS, Thing
 
 from . import loadout
 from .shipfacts import Mount, Part, Ship, ShipFacts
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from starglance_shared import Location
 
     from .publiclists import PublicLists
@@ -33,8 +38,16 @@ FIRST = ("WeaponGun", "MissileLauncher", "BombLauncher", "Turret")
 MODULES = "m"
 """The last step of a path to a mining laser's places for modules."""
 
+LIVERY = "livery"
+"""The path of the ship's livery, and UEX's name for their section is ``LIVERIES``."""
+LIVERIES = "Liveries"
+
 Placed = tuple[tuple[Mount, ...], str]
 """The mounts of one part, and the path of names that leads to them ("" for the ship's own)."""
+
+
+def _words(name: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", name.casefold().replace("'", ""))
 
 
 class Dock:
@@ -54,7 +67,9 @@ class Dock:
 
     # ------------------------------------------------------------ a ship and what's on it
 
-    def ship(self, cls: str, parts: loadout.Parts | None = None) -> dict | None:
+    def ship(
+        self, cls: str, parts: loadout.Parts | None = None, livery: dict | None = None
+    ) -> dict | None:
         """One ship and its mounts, as it comes or with a loadout, or None when the files don't
         know it."""
         ship = self.facts.ships.get(cls) if self.facts else None
@@ -73,10 +88,66 @@ class Dock:
             "mounts": self._places([(shown, "")], ""),
             "totals": loadout.totals(loadout.aboard(self.facts, mounts, parts)),
             "stock": loadout.totals(loadout.aboard(self.facts, mounts, {})),
-            "cost": self._cost(mounts, parts),
+            "cost": self._cost(ship, mounts, parts, livery),
+            "livery": livery,
+            "liveries": len(self._made_for(ship)),
         }
 
-    def _cost(self, mounts: tuple[Mount, ...], parts: loadout.Parts) -> dict | None:
+    def _made_for(self, ship: Ship) -> tuple:
+        return self.lists.mounts.liveries.get(ship.cls, ()) if self.lists.mounts else ()
+
+    def _sold_as(self, ship: Ship) -> Callable[[str], Thing | None]:
+        """What the price lists have for this ship's liveries, by FleetYards' name for each. The
+        lists' is the game's, "Kite Solar Winds Livery": the ship's own words, or some of them,
+        and then FleetYards' name. Another ship's of that name isn't it."""
+        catalog, own = self.lists.catalog, set(_words(ship.name))
+        found: dict[str, list[Thing]] = {}
+        for t in catalog.things.values() if catalog is not None else ():
+            if t.section != LIVERIES:
+                continue
+            words = _words(t.name)
+            if words and words[-1] == "livery":
+                words.pop()
+            n = next((i for i, w in enumerate(words) if w not in own), len(words))
+            for i in range(1, n + 1):
+                found.setdefault(" ".join(words[i:]), []).append(t)
+
+        def find(name: str) -> Thing | None:
+            same = found.get(" ".join(_words(name)), ())
+            return same[0] if len(same) == 1 else None
+
+        return find
+
+    def liveries(
+        self, cls: str, where: Location | None = None, now: dict | None = None
+    ) -> dict | None:
+        """The liveries made for a ship, with the prices of those the lists know."""
+        ship = self.facts.ships.get(cls) if self.facts else None
+        if ship is None:
+            return None
+        find = self._sold_as(ship)
+        things = {p.id: find(p.name) for p in self._made_for(ship)}
+        sold = self._sold([t.id for t in things.values() if t is not None], where)
+        rows = [
+            {"id": p.id, "name": p.name, "now": p.id == (now or {}).get("id")}
+            | {"thing": t.id if (t := things[p.id]) else None}
+            | {"sold": sold.get(t.id) if t else None}
+            for p in self._made_for(ship)
+        ]
+        return {"at": LIVERY, "prices": self.lists.catalog is not None, "liveries": rows}
+
+    def _sold(self, ids: list[str], where: Location | None) -> dict[str, dict]:
+        """Where things of the price lists are sold, by their ids."""
+        out = {}
+        for i in range(0, len(ids), MAX_ROWS):
+            some = self.lists.catalog.search(where, ids=ids[i : i + MAX_ROWS], limit=MAX_ROWS)
+            for r in some["rows"]:
+                out[r["id"]] = {k: r[k] for k in ("near", "low", "shops", "ways")}
+        return out
+
+    def _cost(
+        self, ship: Ship, mounts: tuple[Mount, ...], parts: loadout.Parts, livery: dict | None
+    ) -> dict | None:
         """What a loadout takes that the ship doesn't come with: how many parts, the least that
         the ones for sale cost, and how many nobody sells. None with no price lists."""
         catalog = self.lists.catalog
@@ -89,7 +160,11 @@ class Dock:
             prices = [o.price for o in thing.offers if o.way == "buy"] if thing else []
             sum_ += min(prices, default=0)
             unsold += not prices
-        return {"parts": len(new), "low": sum_, "unsold": unsold}
+        # Most liveries are RSI's to sell, so one counts only where a shop has it.
+        thing = self._sold_as(ship)(livery["name"]) if livery else None
+        paint = [o.price for o in thing.offers if o.way == "buy"] if thing else []
+        sum_ += min(paint, default=0)
+        return {"parts": len(new) + bool(paint), "low": sum_, "unsold": unsold}
 
     def _changed(self, spot: str, has: str) -> bool:
         """It isn't what the ship comes with there. A place on another part than the ship's own
@@ -204,11 +279,8 @@ class Dock:
         for row in rows.values():
             if row["listed"]:
                 ids[row["id"]] = row
-        listed = list(ids)
-        for i in range(0, len(listed), MAX_ROWS):
-            some = catalog.search(where, ids=listed[i : i + MAX_ROWS], limit=MAX_ROWS)
-            for r in some["rows"]:
-                ids[r["id"]]["sold"] = {k: r[k] for k in ("near", "low", "shops", "ways")}
+        for tid, sold in self._sold(list(ids), where).items():
+            ids[tid]["sold"] = sold
         out = sorted(rows.values(), key=lambda r: (r["name"].casefold(), r["size"]))
         return {"at": at, "prices": catalog is not None, "parts": out}
 

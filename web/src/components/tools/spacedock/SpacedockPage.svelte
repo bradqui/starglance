@@ -2,7 +2,7 @@
   import type { DockPick } from "../../../lib/spacedock";
 
   // What's open stays while another tool is looked at.
-  const pick = $state<DockPick>({ cls: "", ship: "", loadout: "", at: "", spot: "", part: "" });
+  const pick = $state<DockPick>({ cls: "", ship: "", loadout: "", at: "", spot: "", part: "", painted: false });
 </script>
 
 <script lang="ts">
@@ -12,12 +12,13 @@
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { FLEETYARDS_URL, lists, openLists } from "../../../lib/lists.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
+  import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
   import { asksBoth } from "../../../lib/mountsyes";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { dockShip, dockShips, findMount, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
+  import { coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
@@ -26,6 +27,7 @@
   import "../shop.css";
   import DockStage from "./DockStage.svelte";
   import FitPanel from "./FitPanel.svelte";
+  import LiveryPanel from "./LiveryPanel.svelte";
   import LoadoutBar from "./LoadoutBar.svelte";
   import Mount from "./Mount.svelte";
   import Totals from "./Totals.svelte";
@@ -139,7 +141,8 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const panel = $derived(!!shown && !!pick.at);
+  /** Its liveries are open: beside the ship where there's room, else under it, never instead. */
+  const coats = $derived(!!shown && pick.at === LIVERY);
 
   // ---------------------------------------------------------------- the ship in 3D
   // Under the one answer about FleetYards' models (decision 53), asked here where it wasn't yet.
@@ -150,6 +153,12 @@
   const three = $derived(!!shown && drawable && choice === "real" && !missing.includes(shown.cls));
   /** Boxes on both sides of the ship, and a mount's page over its right side. */
   const flank = $derived(three && aside && width >= 1100);
+  const panel = $derived(!!shown && !!pick.at && (!coats || flank));
+  const livery = $derived(shown ? liveryBox(shown) : null);
+  const coat = $derived(shown ? coatOf(shown, pick) : null);
+  let coatState = $state<CoatState>("");
+  /** On the button that asks for the painted ship, so it's never pressed for nothing. */
+  const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "not on FleetYards", big: "too big for this device", failed: "didn't load" };
   let stageWidth = $state(0);
   const over = $derived(Math.round(Math.min(540, stageWidth * 0.46)));
 
@@ -157,11 +166,11 @@
   let root = $state<HTMLElement>();
   let last = "";
   $effect(() => {
-    const key = single && panel ? `${pick.at} ${pick.part}` : "";
+    const key = single && coats ? LIVERY : single && panel ? `${pick.at} ${pick.part}` : "";
     if (key === last || !root) return;
     const from = last.split(" ")[0];
     last = key;
-    if (key) root.scrollIntoView({ block: "start" });
+    if (key) (key === LIVERY ? (root.querySelector(".stage") ?? root) : root).scrollIntoView({ block: "start" });
     else root.querySelector(`[data-at="${CSS.escape(from)}"]`)?.scrollIntoView({ block: "center" });
   });
 </script>
@@ -172,7 +181,17 @@
   <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
 {/snippet}
 
+{#snippet liveries(ship: DockShip)}
+  <LiveryPanel {ship} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} bind:look={pick.part} drawn={three} state={coatState} now={host.now} {where} prefs={host.prefs} back={!flank} {adds} onfit={(loadout) => Object.assign(pick, { loadout })} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+{/snippet}
+
 {#snippet list()}
+  {#if coats && shown}
+    <div class="under">{@render liveries(shown)}</div>
+  {:else}{@render allMounts()}{/if}
+{/snippet}
+
+{#snippet allMounts()}
   <div class="mounts">
     {#each groups as g (g.name)}
       <section class="group" aria-label={g.name}>
@@ -182,6 +201,12 @@
     {:else}
       <p class="none">Your game files don't say what's inside this one.</p>
     {/each}
+    {#if livery}
+      <section class="group" aria-label="Livery">
+        <h3 class="label">Livery</h3>
+        <Mount mount={livery} picked={pick.at} onpick={mount} />
+      </section>
+    {/if}
   </div>
 {/snippet}
 
@@ -244,7 +269,7 @@
               {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
               <Totals ship={shown} />
               {#if shown.whole}
-                <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files. Liveries aren't in it.</p>
+                <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.</p>
               {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} />{/if}
               {#if asksBoth(mounts, choice, !view.remote, drawable) && !shown.whole}<!-- one question, above -->
               {:else if drawable && choice === "ask"}
@@ -256,7 +281,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>
@@ -266,7 +291,7 @@
       {#if panel && shown}
         {#if flank}
           <div class="over" style:width="{over}px" transition:drawer={{ from: "right" }}>
-            <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
+            <section class="card panel-frame detail" aria-label={coats ? "Its livery" : "What fits there"}>{#if coats}{@render liveries(shown)}{:else}{@render fits(shown)}{/if}</section>
           </div>
         {:else}
           <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
@@ -285,7 +310,7 @@
   }
   .cols {
     position: relative;
-    overflow: hidden; /* what slides in over the ship comes from the edge */
+    overflow: clip; /* what slides in over the ship comes from the edge; clipped, not scrolled, so the ship can stay in view */
   }
   .over {
     position: absolute;
@@ -322,6 +347,16 @@
     border-top: 1px solid var(--line);
   }
   .dock:not(.page) .mounts {
+    overflow: visible;
+  }
+  .under {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--line);
+  }
+  .dock:not(.page) .under {
     overflow: visible;
   }
   .group {
