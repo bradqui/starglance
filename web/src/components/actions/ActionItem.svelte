@@ -128,7 +128,7 @@
     busy = false;
     if (phase === "up") return;
     if (r.ok) show("sent", null, half);
-    else show("fail", r.message ? asCame(r.message) : (r.say ?? (() => t("act.fail.not_sent"))));
+    else show("fail", r.say ?? (r.message ? asCame(r.message) : () => t("act.fail.not_sent")));
   }
 
   // -- hold to arm: the button fills from the bottom; let go early and it drains

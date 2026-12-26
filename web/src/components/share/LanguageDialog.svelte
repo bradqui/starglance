@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Said } from "../../lib/actions/said";
   import { cleanText, NAME_LEN } from "../../lib/custom/model";
   import { MINE } from "../../lib/lang/choice";
   import { chooseLanguage } from "../../lib/lang/choose";
@@ -28,7 +29,8 @@
   let typed = $state<string | null>(null);
   let now = $state(true);
   let busy = $state(false);
-  let error = $state<string | null>(null);
+  /** Why the PC didn't keep it: what the store said, worded where it's drawn. */
+  let error = $state.raw<Said | null>(null);
 
   async function add() {
     busy = true;
@@ -85,7 +87,7 @@
     {:else if !room}
       <p class="set-alert" role="alert">{t("language.open.full", { max: MAX_LANGUAGES })}</p>
     {/if}
-    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
   </form>
   {#snippet footer()}
     <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>

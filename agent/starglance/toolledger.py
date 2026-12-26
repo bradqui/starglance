@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from starglance_shared import Location
 
+from .errors import Invalid
 from .toolstore import ToolStore
 
 EPS = 0.0005
@@ -236,7 +237,7 @@ class Ledger:
         A ``name`` makes it one that can hold things, so it's a single one. ``known``: where it
         is was known at ``t``. ``ready_at``: when a pending one is ready."""
         if name is not None and amount != 1:
-            raise ValueError("One that holds things is a single one.")
+            raise Invalid("One that holds things is a single one.", "tools.holder_is_single")
         eid = uuid.uuid4().hex
         db.execute(
             "INSERT INTO holdings (id, what, what_id, kind, quality, amount, unit, whose, how, "
@@ -378,7 +379,7 @@ class Ledger:
     ) -> None:
         """Put an entry, with everything in it, into another or at a place."""
         if into is not None and (into == eid or into in self.inside(eid)):
-            raise ValueError("It can't go inside itself.")
+            raise Invalid("It can't go inside itself.", "tools.inside_itself")
         db.execute(
             "UPDATE holdings SET container_id = ?, how = ?, place_id = ?, state = ?, phase = ?, "
             "last_known = ? WHERE id = ?",
@@ -398,7 +399,7 @@ class Ledger:
         where they came from and of what counts on them."""
         row = self.entry(eid)
         if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
-            raise ValueError("That can't be split.")
+            raise Invalid("That can't be split.", "tools.cant_split")
         new = uuid.uuid4().hex
         cols = [k for k in row.keys() if k not in ("name", "capacity", "place", "id", "amount")]  # noqa: SIM118
         db.execute(
@@ -420,7 +421,7 @@ class Ledger:
         """An entry becomes one that can hold things. One of several is split off first."""
         row = self.entry(eid)
         if row is None:
-            raise ValueError("No such thing.")
+            raise Invalid("No such thing.", "tools.no_such_thing")
         one = eid if row["amount"] == 1 else self.split(db, eid, 1)
         db.execute("INSERT INTO containers VALUES (?,?,?)", (one, name, capacity))
         return one
@@ -490,7 +491,7 @@ class Ledger:
         """Add material to a place's own inventory (a station's), joining the line there."""
         pid = self.place(db, place)
         if pid is None:
-            raise ValueError("Name the place.")
+            raise Invalid("Name the place.", "ledger.name_place")
         self._join(db, self._line_at(pid, key), key, amount, came, source, t, what_id, whose, pid)
 
     def put(
@@ -631,7 +632,7 @@ class Ledger:
         else:
             pid = self.place(db, place)
             if pid is None:
-                raise ValueError("Name the place.")
+                raise Invalid("Name the place.", "ledger.name_place")
             there = self._line_at(pid, key)
         if there is not None and there["id"] == eid:
             return eid  # it's there already
@@ -657,7 +658,7 @@ class Ledger:
         gone, which keeps where it was and what it came from."""
         row = self.entry(eid)
         if row is None or amount <= 0:
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         amount = rounded(amount)
         one = eid if amount >= row["amount"] - EPS else self.split(db, eid, amount)
         self.gone(db, one, why, t)
@@ -668,12 +669,12 @@ class Ledger:
         in ``spare`` when what it was in is gone itself. How much went in the spare one."""
         row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase = 'gone'", (eid,)).fetchone()
         if row is None:
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         into = row["container_id"]
         moved = into is not None and self.entry(into) is None
         if moved:
             if spare is None or self.entry(spare) is None:
-                raise ValueError("What it was in isn't on your list any more.")
+                raise Invalid("What it was in isn't on your list any more.", "ledger.holder_gone")
             into = spare
         self.pour(db, eid, into, t, place=row["place"])
         return row["amount"] if moved else 0.0
@@ -890,10 +891,15 @@ class Ledger:
         now = self.picture(eid)
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):
-            raise ValueError("That changed since, so it can't be undone.")
+            # As ``toolchanges`` says it: an Undo that came too late, whoever found out.
+            raise Invalid(
+                "Something else changed since, so that can't be undone.", "tools.changed_since"
+            )
         if before is None:
             if self.inside(eid):
-                raise ValueError("There's something in it now, so that can't be undone.")
+                raise Invalid(
+                    "There's something in it now, so that can't be undone.", "ledger.not_empty_now"
+                )
             db.execute("DELETE FROM records WHERE subject_id = ?", (eid,))
             db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
             return

@@ -5,6 +5,7 @@
   // (spec decision 68) gets this too, without Other devices (the agent leaves them out),
   // installing updates or the window.
   import { onMount } from "svelte";
+  import { sayOf, Told, type Said } from "../lib/actions/said";
   import { appWindow, type ShowIn } from "../lib/appwin.svelte";
   import { openReport, reportCall } from "../lib/reports";
   import { view } from "../lib/remote.svelte";
@@ -21,6 +22,7 @@
   import { DISCORD_URL } from "../lib/help";
   import { levelChoices, levelHint, type LooksLevel } from "../lib/look/levels";
   import { t, when } from "../lib/lang/lang.svelte";
+  import { beside, told } from "../lib/told";
   import T from "./T.svelte";
 
   // Where the app shows (spec decision 96, issue #200). Each one's words are keys
@@ -102,7 +104,8 @@
   }
 
   let info = $state<State | null>(null);
-  let error = $state("");
+  // (What went wrong is kept as what to say, and worded where it's drawn: lib/told.ts.)
+  let error = $state.raw<Said | null>(null);
   let busy = $state<string | null>(null);
   let target = $state("");
   let name = $state("");
@@ -115,14 +118,17 @@
   let open = $state<string | null>(null);
 
   async function call(path: string, body?: unknown): Promise<void> {
-    error = "";
+    error = null;
     const r = await fetch(`/api/agent/${path}`, {
       method: body === undefined ? "GET" : "POST",
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
+    if (!r.ok) {
+      const status = String(r.status);
+      throw new Told(told(data, () => t("kit.said.agent", { status })));
+    }
     info = data as State;
   }
   /** "18:42", or "Nov 24, 18:42" when it wasn't today. */
@@ -136,7 +142,7 @@
     try {
       await call(path, body);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = null;
     }
@@ -145,12 +151,12 @@
   /** Problem report settings: their own calls, then the settings again. */
   async function reportSet(what: string, path: string, body: unknown) {
     busy = what;
-    error = "";
+    error = null;
     try {
       await reportCall(path, body);
       await call("settings");
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = null;
     }
@@ -173,7 +179,7 @@
       pcName = info?.pc_name ?? "";
       if (info && info.fleets.length === 1) open = info.fleets[0].hub;
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   });
 
@@ -206,16 +212,16 @@
   const canChoose = $derived(!view.remote);
   let folderOpen = $state(false);
   let folder = $state("");
-  let folderError = $state("");
+  let folderError = $state.raw<Said | null>(null);
   async function useFolder(path: string) {
     busy = "folder";
-    folderError = "";
+    folderError = null;
     try {
       await call("game-folder", { path });
       folderOpen = false;
       folder = "";
     } catch (e) {
-      folderError = (e as Error).message;
+      folderError = sayOf(e);
       folder = path;
       folderOpen = true;
     } finally {
@@ -240,18 +246,18 @@
   // field only when the game refused what it found, or to forget one pasted before. This
   // PC's page only: a device never sends it.
   let pass = $state("");
-  let passError = $state("");
+  let passError = $state.raw<Said | null>(null);
   function asksHere(i: Install): boolean {
     return !!i.pasted || (!!i.asks_passphrase && i.current && gameReason === "passphrase");
   }
   async function savePass(i: Install, text: string) {
     busy = `pass-${i.channel}`;
-    passError = "";
+    passError = null;
     try {
       await call("game-passphrase", { channel: i.channel, passphrase: text });
       pass = "";
     } catch (e) {
-      passError = (e as Error).message;
+      passError = sayOf(e);
     } finally {
       busy = null;
     }
@@ -263,14 +269,16 @@
     const u = uplinks[f.hub];
     if (!u || u.state === "unlinked") return { text: t(f.sending ? "agent.fleet.status.connecting" : "agent.fleet.status.not_sending"), ok: false };
     if (u.state === "connected") return { text: t("agent.fleet.status.connected"), ok: true };
-    if (u.state === "rejected") return { text: u.message ?? t("agent.fleet.status.refused"), ok: false };
-    return { text: u.message ?? t("agent.fleet.status.connecting"), ok: false };
+    // (The agent's or the hub's own sentence for it, by its code where it gave one.)
+    const says = u.message == null ? null : (beside(u, "message")?.() ?? u.message);
+    if (u.state === "rejected") return { text: says ?? t("agent.fleet.status.refused"), ok: false };
+    return { text: says ?? t("agent.fleet.status.connecting"), ok: false };
   }
   const offCount = (f: Fleet) => f.share.filter((s) => !s.on).length;
 </script>
 
 <div class="set-page">
-{#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+{#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
 
 {#if !info}
   <p class="set-note">{t("kit.loading")}</p>
@@ -471,7 +479,7 @@
                 maxlength="128"
                 bind:value={pass}
               />
-              {#if passError}<p class="set-alert" role="alert">{passError}</p>{/if}
+              {#if passError}<p class="set-alert" role="alert">{passError()}</p>{/if}
               <div class="buttons">
                 <button class="set-btn primary" type="submit" disabled={busy === `pass-${i.channel}` || !pass.trim()}>{t("kit.save")}</button>
                 {#if i.pasted}
@@ -503,10 +511,10 @@
             bind:value={folder}
             required
           />
-          {#if folderError}<p class="set-alert" role="alert">{folderError}</p>{/if}
+          {#if folderError}<p class="set-alert" role="alert">{folderError()}</p>{/if}
           <div class="buttons">
             <button class="set-btn primary" type="submit" disabled={busy === "folder" || !folder.trim()}>{t("agent.game.folder.use")}</button>
-            <button class="set-btn" type="button" onclick={() => ((folderOpen = false), (folderError = ""))}>{t("kit.cancel")}</button>
+            <button class="set-btn" type="button" onclick={() => ((folderOpen = false), (folderError = null))}>{t("kit.cancel")}</button>
           </div>
         </form>
       </Row>
@@ -539,7 +547,7 @@
           {#if info?.agent_build}<b class="new">{t("agent.update.test_build", { build: info.agent_build })}</b>{/if}
           {#if u.available}<b class="new">{t("agent.update.out", { version: versionName(u.available) })}</b>
             {#if u.auto && u.can && u.waits_until && u.waits_until > Date.now()}{t("agent.update.waits", { time: checkedAt(u.waits_until) })}{/if}
-          {:else if u.check_error}<span class="warn">{u.check_error}</span>
+          {:else if u.check_error}<span class="warn">{beside(u, "check_error")?.()}</span>
           {:else if u.check || info?.fleets.length}{u.checked ? t("agent.update.current_as_of", { time: checkedAt(u.checked) }) : t("agent.update.current")}
           {:else}<T id="agent.update.unheard" values={{ check: t("agent.update.check_now") }}
               >{#snippet a(words: string)}<a href={u.releases} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T
@@ -570,7 +578,7 @@
         {#snippet more()}
           {#if u.state === "error" && u.error}
             <p class="set-alert" role="alert">
-              {u.error} <a href={u.releases} target="_blank" rel="noopener noreferrer">{t("agent.update.releases")}</a>
+              {beside(u, "error")?.()} <a href={u.releases} target="_blank" rel="noopener noreferrer">{t("agent.update.releases")}</a>
             </p>
           {/if}
         {/snippet}
@@ -659,7 +667,7 @@
           {#each r.hotkeys as h (h.id)}<option value={h.id}>{h.label}</option>{/each}
         </select>
         {#snippet more()}
-          {#if r.hotkey_error}<p class="set-alert" role="alert">{r.hotkey_error}</p>{/if}
+          {#if r.hotkey_error}<p class="set-alert" role="alert">{beside(r, "hotkey_error")?.()}</p>{/if}
         {/snippet}
       </Row>
     </Group>

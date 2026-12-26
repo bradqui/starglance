@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { api } from "../../lib/api";
   import { t } from "../../lib/lang/lang.svelte";
   import type { HubMode, Me } from "../../lib/types";
@@ -15,18 +16,18 @@
   let typed = $state("");
   let info = $state<{ code: string; machine: string; started_at?: number; confirmed: boolean } | null>(null);
   let phase = $state<"typing" | "ready" | "done" | "error">("typing");
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let busy = $state(false);
 
   async function check(e: Event) {
     e.preventDefault();
-    error = "";
+    error = null;
     busy = true;
     try {
       info = await api("GET", `/api/link/${encodeURIComponent(typed.trim())}`);
       phase = info!.confirmed ? "done" : "ready";
     } catch (err) {
-      error = (err as Error).message;
+      error = sayOf(err);
     } finally {
       busy = false;
     }
@@ -38,7 +39,7 @@
       await api("POST", `/api/link/${encodeURIComponent(info.code)}/confirm`);
       phase = "done";
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       phase = "error";
     }
   }
@@ -53,7 +54,7 @@
 <Card title={mode.org} subtitle={t("linkpc.subtitle")} host={mode.host}>
   {#if phase === "error"}
     <h1>{t("linkpc.error.title")}</h1>
-    <p class="set-alert" role="alert">{error}</p>
+    <p class="set-alert" role="alert">{error?.()}</p>
     <div class="actions"><a class="set-btn" href="/">{t("linkpc.go")}</a></div>
   {:else if phase === "done"}
     <div class="intro">
@@ -91,7 +92,7 @@
             required
             aria-label={t("linkpc.type.label")}
           />
-          {#snippet more()}{#if error}<p class="set-alert" role="alert">{error}</p>{/if}{/snippet}
+          {#snippet more()}{#if error}<p class="set-alert" role="alert">{error()}</p>{/if}{/snippet}
         </Row>
       </Group>
       <div class="actions">

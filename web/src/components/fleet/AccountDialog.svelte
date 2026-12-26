@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { onDestroy, onMount, untrack } from "svelte";
   import { api } from "../../lib/api";
   import { ago } from "../../lib/format";
@@ -45,11 +46,11 @@
   /** How a device was signed in, by the hub's name for it ("invite", "code", "link", "device",
    * "discord", "dev"); one this page doesn't know shows as that name. */
   const how = (id: string) => maybe(`account.devices.how.${id}`) ?? id;
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let name = $state("");
   let saved = $state(false);
   let deviceCode = $state<{ code: string; until: number } | null>(null);
-  let deviceError = $state("");
+  let deviceError = $state.raw<Said | null>(null);
   let now = $state(Date.now());
   const hub = location.origin;
 
@@ -62,32 +63,32 @@
         api<SentReport[]>("GET", "/api/me/reports").catch(() => []),
       ]);
     } catch (e) {
-      error = String((e as Error).message);
+      error = sayOf(e);
     }
   });
   const timer = setInterval(() => (now = Date.now()), 1000);
   onDestroy(() => clearInterval(timer));
 
   async function rename() {
-    error = "";
+    error = null;
     try {
       await api("PATCH", "/api/me", { name });
       saved = true;
       setTimeout(() => (saved = false), 1500);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   let fyName = $state(untrack(() => me.fleetyards ?? ""));
   let fySaved = $state(false);
   async function saveFleetYards() {
-    error = "";
+    error = null;
     try {
       await api("PUT", "/api/me/fleetyards", { username: fyName.trim() });
       fySaved = true;
       setTimeout(() => (fySaved = false), 1500);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function deleteReport(r: SentReport) {
@@ -95,7 +96,7 @@
       await api("DELETE", `/api/me/reports/${r.id}`);
       sent = (sent ?? []).filter((x) => x.id !== r.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function unlink(pc: Pc) {
@@ -103,7 +104,7 @@
       await api("POST", `/api/me/agents/${pc.id}/revoke`);
       pcs = (pcs ?? []).filter((p) => p.id !== pc.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function signOutDevice(d: Device) {
@@ -112,7 +113,7 @@
       if (d.current) location.href = "/";
       else devices = (devices ?? []).filter((x) => x.id !== d.id);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function signOutOthers() {
@@ -120,16 +121,16 @@
       await api("POST", "/api/me/sessions/others/end");
       devices = (devices ?? []).filter((x) => x.current);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   async function addDevice() {
-    deviceError = "";
+    deviceError = null;
     try {
       const r = await api<{ code: string; expires_in: number }>("POST", "/api/me/device-code");
       deviceCode = { code: r.code, until: Date.now() + r.expires_in * 1000 };
     } catch (e) {
-      deviceError = (e as Error).message; // a page a paired device opened can't make one
+      deviceError = sayOf(e); // a page a paired device opened can't make one
     }
   }
   async function disconnectDiscord() {
@@ -141,7 +142,7 @@
       await api("DELETE", "/api/me");
       location.href = "/";
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
   const left = $derived(deviceCode ? Math.max(0, Math.round((deviceCode.until - now) / 1000)) : 0);
@@ -149,7 +150,7 @@
 
 <Dialog title={t("account.title")} {inline} {onClose}>
   <div class="set-page">
-    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
 
     <Group title={t("account.you.title")}>
       <Row label={t("account.name.label")} hint={t("account.name.hint")}>
@@ -259,7 +260,7 @@
       {:else}
         <Row label={t("account.code.label")} hint={t("account.code.hint")}>
           <button class="set-btn" onclick={addDevice}>{t("account.code.show")}</button>
-          {#snippet more()}{#if deviceError}<p class="set-alert" role="alert">{deviceError}</p>{/if}{/snippet}
+          {#snippet more()}{#if deviceError}<p class="set-alert" role="alert">{deviceError()}</p>{/if}{/snippet}
         </Row>
       {/if}
     </Group>

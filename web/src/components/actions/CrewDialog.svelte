@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import type { CrewRole } from "../../lib/actions/crew";
   import { sayOf, Told, type Said } from "../../lib/actions/said";
+  import { told } from "../../lib/told";
   import { t } from "../../lib/lang/lang.svelte";
   import type { CrewGrant, CrewState } from "../../lib/live.svelte";
   import T from "../T.svelte";
@@ -43,11 +44,10 @@
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const data = (await r.json().catch(() => ({}))) as { error?: string };
+    const data: unknown = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (data.error != null) throw new Error(data.error);
       const status = String(r.status);
-      throw new Told(() => t("actions.error.refused", { status }));
+      throw new Told(told(data, () => t("actions.error.refused", { status })));
     }
     return data;
   }

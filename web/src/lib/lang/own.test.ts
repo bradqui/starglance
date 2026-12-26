@@ -5,7 +5,7 @@ import notes from "../../lang/notes.json";
 import { parsePrefs } from "../prefs.svelte";
 import { baseIn, choiceIn, MINE, mineId, OWN_KEY, ownRecord, PREFS_KEY, readChoice, starting } from "./choice";
 import { chooseLanguage, followOwn, home, showChoice } from "./choose";
-import { fixed, lang, showDefault, showOwn, startLanguage, t, whole } from "./lang.svelte";
+import { fixed, lang, showDefault, showOwn, showWords, startLanguage, t, whole, type Table } from "./lang.svelte";
 import { LOCKED } from "./locked";
 import { parseMine, readMine, takesOwn } from "./mine";
 import { languageStore, showMine } from "./mine.svelte";
@@ -367,5 +367,38 @@ describe("choosing a language of your own", () => {
     expect(languageStore.all.map((l) => l.id)).toEqual([OURS.id]);
     expect(languageStore.freeName("Ours")).toBe("Ours 2");
     expect(languageStore.freeName("Français")).toBe("Français 2"); // never a supplied language's name
+  });
+});
+
+// -- what the PC says when it can't read or keep them
+
+describe("the PC's answer about your own languages", () => {
+  it("is said by its code, in the language on show, and nothing changes", async () => {
+    // (Decision 341.1: the store keeps what was told and words it where it's drawn.)
+    const refused = { error: "There can be 8 languages at most.", code: "languages.too_many", values: { most: 8 } };
+    vi.stubGlobal("fetch", async (_url: string, init?: { method?: string }) => (init?.method === "POST" ? { ok: false, status: 400, json: async () => refused } : { ok: true, json: async () => ({ languages: [OURS] }) }));
+    await languageStore.load();
+    const wrong = (await languageStore.replace([OURS, { ...OURS, id: "g-ours2", name: "Ours 2" }]))!;
+    expect(wrong()).toBe("Your changes weren't saved. There can be 8 languages at most.");
+    showWords("fr", [fr as Table]);
+    expect(wrong()).toBe("Vos modifications n’ont pas été enregistrées. Il peut y avoir 8 langues au plus.");
+    showDefault();
+    expect(languageStore.all.map((l) => l.id)).toEqual([OURS.id]);
+    expect(languageStore.error).toBeNull(); // (whoever asked says it)
+  });
+
+  it("is the page's own words when the PC can't be asked", async () => {
+    agent("down");
+    await languageStore.load();
+    expect(languageStore.error!()).toBe(t("look.language.own.unread"));
+    expect(languageStore.loaded).toBe(false);
+  });
+
+  it("has French for every refusal of a language", () => {
+    const keys = Object.keys(en).filter((k) => k.startsWith("error.languages."));
+    expect(keys.length).toBe(9);
+    for (const k of keys) expect((fr as Table)[k], k).toBeTruthy();
+    // (They're about size and shape, as layouts' and themes' are: none is locked.)
+    expect(keys.filter((k) => (notes as Record<string, { locked?: boolean }>)[k]?.locked)).toEqual([]);
   });
 });

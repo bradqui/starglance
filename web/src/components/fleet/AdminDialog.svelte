@@ -3,10 +3,12 @@
   import { snug } from "../../lib/snug.svelte";
   import FleetYardsMark from "../FleetYardsMark.svelte";
   import { onMount, untrack } from "svelte";
+  import { sayOf, Told, type Said } from "../../lib/actions/said";
   import { api, copy } from "../../lib/api";
   import { ago } from "../../lib/format";
   import { maybe, t, when } from "../../lib/lang/lang.svelte";
   import { issueUrl, type IssueFields } from "../../lib/issue";
+  import { beside, told } from "../../lib/told";
   import type { Account, HubHost, Rank, Role } from "../../lib/types";
   import Group from "../settings/Group.svelte";
   import Ask from "../settings/Ask.svelte";
@@ -28,7 +30,8 @@
   let tab = $state<Tab>(untrack(() => initialTab));
   /** What went wrong, by where it's shown: a tab's name (loading it), or the group or row
    * the action was in ("member:<id>", "invite", "settings"...). */
-  let errors = $state<Record<string, string>>({});
+  // (What went wrong is kept as what to say, and worded where it's drawn: lib/told.ts.)
+  let errors = $state<Record<string, Said>>({});
   const now = Date.now();
 
   interface MemberRow extends Account {
@@ -82,7 +85,15 @@
     /** Who may start pick-up wings (spec decision 33). */
     pickup_starters: "admins" | "officers" | "members";
     /** FleetYards (spec decision 38): the fleet it reads, and how that went. */
-    fleetyards: { fleet: string | null; updated_at: number | null; ships: number; error: string | null };
+    fleetyards: {
+      fleet: string | null;
+      updated_at: number | null;
+      ships: number;
+      error: string | null;
+      /** `error`'s code and values (decision 331.1). */
+      error_code?: string | null;
+      error_values?: Record<string, string | number> | null;
+    };
     /** Ship holograms from FleetYards on the fleet page (spec decision 53). */
     ship_models: boolean;
     /** Members who say so are shown in their own layouts and themes (decision 307.1). */
@@ -110,7 +121,7 @@
     try {
       await fn();
     } catch (e) {
-      errors[where] = (e as Error).message;
+      errors[where] = sayOf(e);
     }
   }
   const load = {
@@ -297,8 +308,9 @@
     try {
       const res = await fetch(`/api/admin/reports/${r.id}/download`);
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? t("kit.said.hub", { status: String(res.status) }));
+        const body: unknown = await res.json().catch(() => ({}));
+        const status = String(res.status);
+        throw new Told(told(body, () => t("kit.said.hub", { status })));
       }
       const name =
         /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? `Starglance-report-${r.id}.zip`;
@@ -314,7 +326,8 @@
       }, 2500);
     } catch (e) {
       delete saving[r.id];
-      errors[`report:${r.id}`] = t("admin.reports.download_failed", { error: (e as Error).message });
+      const why = sayOf(e);
+      errors[`report:${r.id}`] = () => t("admin.reports.download_failed", { error: why() });
     }
   }
   function forward(r: Report) {
@@ -439,8 +452,9 @@
     try {
       const res = await fetch("/api/admin/export");
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error((body as { error?: string }).error ?? t("kit.said.hub", { status: String(res.status) }));
+        const body: unknown = await res.json().catch(() => ({}));
+        const status = String(res.status);
+        throw new Told(told(body, () => t("kit.said.hub", { status })));
       }
       const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "starglance-data.zip";
       const url = URL.createObjectURL(await res.blob());
@@ -455,7 +469,8 @@
       }, 2500);
     } catch (e) {
       exporting = null;
-      errors.export = t("admin.settings.data.failed", { error: (e as Error).message });
+      const why = sayOf(e);
+      errors.export = () => t("admin.settings.data.failed", { error: why() });
     }
   }
   let closeName = $state("");
@@ -497,7 +512,7 @@
           return;
         }
       }
-      throw new Error(t("admin.settings.hub.restart.late"));
+      throw new Told(() => t("admin.settings.hub.restart.late"));
     });
     if (restarting === "busy") restarting = null;
   }
@@ -549,12 +564,12 @@
 
 <!-- What went wrong there, beside it. -->
 {#snippet alert(where: string)}
-  {#if errors[where]}<p class="set-alert" role="alert">{errors[where]}</p>{/if}
+  {#if errors[where]}<p class="set-alert" role="alert">{errors[where]()}</p>{/if}
 {/snippet}
 
 {#snippet ranksFoot()}
   {#if errors.ranks}
-    <p class="set-alert foot-error" role="alert">{errors.ranks}</p>
+    <p class="set-alert foot-error" role="alert">{errors.ranks()}</p>
   {:else}
     <span class="foot-note" class:changed={ladderChanged}
       >{ladderChanged ? t("admin.unsaved") : ranksSaved ? t("admin.saved_note") : t("admin.ranks.foot")}</span
@@ -566,7 +581,7 @@
 
 {#snippet settingsFoot()}
   {#if errors.settings}
-    <p class="set-alert foot-error" role="alert">{errors.settings}</p>
+    <p class="set-alert foot-error" role="alert">{errors.settings()}</p>
   {:else}
     <span class="foot-note" class:changed={settingsChanged}
       >{settingsChanged ? t("admin.unsaved") : saved ? t("admin.saved_note") : t("admin.settings.foot")}</span
@@ -898,7 +913,7 @@
             <button class="set-btn" disabled={fyBusy} onclick={fyRefresh}>{fyBusy ? t("admin.fleetyards.reading") : t("admin.fleetyards.refresh")}</button>
           {/if}
           {#snippet more()}
-            {#if settings?.fleetyards?.error}<p class="set-alert warn">{settings.fleetyards.error}</p>{/if}
+            {#if settings?.fleetyards?.error}<p class="set-alert warn">{beside(settings.fleetyards, "error")?.()}</p>{/if}
             {@render alert("fleetyards")}
           {/snippet}
         </Row>

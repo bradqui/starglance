@@ -269,6 +269,7 @@ def test_a_ship_it_doesnt_have_is_asked_for_once_a_day(facts):
         m.want(barge)
         await settled(m)
         assert "doesn't have" in m.state()["errors"]["TEST_Barge"]
+        assert m.state()["errors_code"] == {"TEST_Barge": "mounts.not_there"}
         n = len(site.asked)
         m.want(barge)
         assert m._task is None
@@ -292,6 +293,7 @@ def test_it_waits_as_long_as_its_told_and_keeps_the_old_copy(facts):
         m.want(kite)
         await settled(m)
         assert m.state()["errors"]["TEST_Kite"] == "FleetYards can't be reached"
+        assert m.state()["errors_code"]["TEST_Kite"] == "mounts.unreachable"
         assert "TEST_Kite" in m.ships, "the last good copy stays"
         site.status, site.headers = 200, {"X-RateLimit-Remaining": "3"}
         n = len(site.asked)
@@ -301,7 +303,7 @@ def test_it_waits_as_long_as_its_told_and_keeps_the_old_copy(facts):
         now[0] += 2
         m.want(kite)
         await settled(m)
-        assert len(site.asked) > n and m.state()["errors"] == {}
+        assert len(site.asked) > n and m.state()["errors"] == m.state()["errors_code"] == {}
         m.want(barge)
         assert m._task is None, "its hour is nearly used up"
         now[0] += mounts.HOUR + 1

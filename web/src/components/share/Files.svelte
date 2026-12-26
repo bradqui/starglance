@@ -54,7 +54,7 @@
         else {
           await languageStore.want();
           const unread = languageStore.loaded ? null : languageStore.error;
-          if (unread) wrong = () => unread;
+          if (unread) wrong = unread;
           else opened = file;
         }
       } else if (!mayChange) wrong = () => t("share.open.not_here");

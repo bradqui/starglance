@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24 and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 239 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24 and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 344 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -45,8 +45,8 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse.
-- "la PC" for "el PC", with every agreement. That is about 100 of the 239.
-- Regional wording ("en vivo", "video"), and the simple past for finished events ("No se guardó").
+- "la PC" for "el PC", with every agreement. That is about 100 of the 344.
+- Regional wording ("en vivo", "video", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 
 ## What to read first
 
@@ -57,3 +57,50 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 5. The trust questions: linking a fleet, Other devices, sharing looks, Discord sign-in.
 6. Tight labels on the real pages: "SLTO", "ESPAC.", "LÍD.", "Posq.", "Sop. vital".
 7. For Latin America: whether "la PC" and "Advertencia / Turbo / Ruido" read right.
+
+## Errors
+
+What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 96 of the 531: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar" and "cuenta regresiva".
+
+Terms the errors added:
+
+| English | Spanish |
+|---|---|
+| tool records | los registros de tus utilidades ("Utilidades" is the page's word for Tools) |
+| mining: bag / bag slot / rack | saco / ranura para sacos / soporte |
+| bags attached or stowed | montados o guardados |
+| ore | mena, as the game's commodities say it ("Oro (mena)") |
+| rate | tarifa (aUEC por UCE) |
+| mining ship / carrier | nave de minería / de transporte |
+| screenshot / cargo panel / cargo list | captura de pantalla / panel de carga / lista de carga |
+| Print Screen / Snipping Tool | Impr Pant / Herramienta Recortes |
+| Capture Cargo | left in English until the Tools pages are translated |
+| the window in front | la ventana en primer plano |
+| key bindings | asignaciones de teclas |
+| certificate authority / certificate request | autoridad de certificación / solicitud de certificado |
+| checksum / code-signed / publisher | suma de comprobación / con firma de código / editor |
+| Smart App Control | Control inteligente de aplicaciones |
+| update check | búsqueda de versiones nuevas, after the setting "Buscar versiones nuevas" |
+| API key / scope | clave de API / ámbito |
+| request (to join) / sign-up | petición / inscripción |
+| crew slot | puesto de tripulación |
+| tag (of a wing or team) / short form (of a rank) | siglas / forma corta |
+| starting rank | rango inicial |
+| membership | pertenencia |
+| expired | ha caducado (caducó) |
+| no such … | no existe ese … |
+
+An answer to a program that asked wrongly keeps the field's name and translates around it ("grants es una lista", "role es member, officer o admin"). The lines a device's name goes in front of are in the simple past in both files, as "usó" is on the page ("cambió tus disposiciones").
+
+Read these first:
+
+1. The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*`. Each begins with the sentence Actions shows for that status, and those sentences have no Spanish yet, so the beginnings here are new: "No se ha podido enviar la tecla al juego.", "Windows ha bloqueado la tecla. Si Star Citizen se ejecuta como administrador, ejecuta Starglance de la misma forma.", "No se pueden leer las asignaciones de teclas del juego.", "Star Citizen no es la ventana en primer plano.", "Demasiado rápido. Puedes usar 10 acciones por segundo como máximo.", "Esta versión del juego no tiene esa acción.", "Pulsar teclas solo funciona en Windows." When Actions' own sentences are translated, they and these must be the same words.
+2. "Impr Pant" for the Print Screen key and "el botón Captura" for the Screenshot button (`error.capture.none_recent`), and "Capture Cargo" left in English.
+3. The mining words, before the Mining page is translated: "saco", "ranura para sacos", "soporte" for the rack, "montados o guardados", "mena".
+4. "Los otros dispositivos no están disponibles aquí." and "Los otros dispositivos están en pausa en el PC." (`error.device.not_here`, `error.device.paused`), where English uses the feature's name, Other devices.
+5. `error.tools.holder_is_single`, "Lo que contiene otras cosas es una sola unidad.": the English ("One that holds things is a single one.") is terse, and this is a guess at it.
+6. "deck" kept as a word in `error.actions.deck_not_pages`, and "El canal es stable o beta." (`error.update.bad_channel`) with the values as a program sends them.
+7. The op's states said of "it": "No está en curso." (live), "No está en marcha." (running), "No está en formación.", "No está abierta."
+8. `error.prep.ack_not_cant`, "Solo se marca como visto un «no puedo».", and `error.prep.too_many`, "y otros tantos por equipo".
+9. `error.state.stream_ended`, "El flujo del juego ha terminado": "flujo" for the game's stream appears nowhere else.
+10. `error.crew.who` is "¿A quién?" (to whom the crew Actions go), where the English is "Who?".

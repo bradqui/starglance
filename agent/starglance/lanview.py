@@ -72,6 +72,7 @@ from aiohttp import web
 from starglance_shared import device_label
 
 from . import __version__, paths
+from .errors import Invalid, Notice, answer, beside, refusal, said, wrong
 from .securename import CHECK_EVERY_S, DEFAULT_SERVICE, SecureName, server_context
 from .toolkit import ASKED
 
@@ -107,6 +108,11 @@ PUBLIC_FILES = frozenset(
     }
 )
 _LAN_SUFFIXES = {"local", "lan", "home", "home.arpa", "localdomain"}
+
+CROSS_ORIGIN = "Cross-origin access refused."
+PAUSED = "Other devices are paused on the PC."
+SLOW_DOWN = "That's too many requests. Slow down."
+ACTIONS_OFF = "Actions are off for this device."
 
 FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     # (method, path, the LocalServer handler, what the PC's notice says it did; None: reads)
@@ -156,6 +162,40 @@ and a fleet's Actions switches (/api/agent/fleet-actions). Nor the language of t
 menus (/api/agent/language, decision 344.4): a device chooses its own page's. Nor the
 player's own languages (POST /api/languages, decision 345.3): a device reads them, and what
 the PC's pages say is changed on the PC only."""
+DID: dict[str, str] = {
+    told["error"]: told["code"]
+    for told in (
+        said("changed what you share", "notice.changed_share"),
+        said("left a fleet", "notice.left_fleet"),
+        said("switched a fleet on or off", "notice.switched_fleet"),
+        said("switched the game's telemetry", "notice.switched_telemetry"),
+        said("opened your fleet's page", "notice.opened_fleet_page"),
+        said("changed your wing", "notice.changed_wing"),
+        said("planned or changed an op, or your sign-up", "notice.changed_op"),
+        said("used an action on a crewmate's ship", "notice.used_fleet_action"),
+        said("gave someone crew Actions", "notice.gave_crew"),
+        said("took crew Actions away", "notice.took_crew"),
+        said("changed the update check", "notice.changed_update_check"),
+        said("changed problem-report settings", "notice.changed_report_settings"),
+        said("changed the mark key", "notice.changed_mark_key"),
+        said("forgot marked moments", "notice.forgot_marks"),
+        said("saved a problem report", "notice.saved_report"),
+        said("sent a problem report", "notice.sent_report"),
+        said("changed your pages of Actions", "notice.changed_actions_pages"),
+        said("changed your Quarry records", "notice.changed_mining"),
+        said("changed your Refinery records", "notice.changed_refinery"),
+        said("changed your shopping lists", "notice.changed_shopping"),
+        said("changed your Ledger", "notice.changed_cargo"),
+        said("changed your layouts", "notice.changed_layouts"),
+        said("changed your themes", "notice.changed_themes"),
+        said("started a session", "notice.started_session"),
+        said("ended a session", "notice.ended_session"),
+    )
+}
+"""What the PC's notice says a device did (``FULL_ROUTES``, and a tool session started or
+ended), and the code a page in another language says it by (spec decision 336.1): the
+notice carries it beside the English, as ``text_code``. They're in the agent's list of codes
+with the errors' (``error_codes.json``), and the same rules hold: never rename one."""
 FULL_RATE = 30
 """Requests a device with Full control may make in FULL_WINDOW_S seconds."""
 FULL_WINDOW_S = 10.0
@@ -376,6 +416,8 @@ class LanView:
                 log.info("Other devices: Full control now includes Actions; off for %s", d.name)
         self.code: _Code | None = None
         self.error: str | None = None
+        self.error_told: dict | None = None
+        """What ``error`` says, with its code (``errors.said``), for the page."""
         self.port: int | None = None
         """The port while running."""
         self._runner: web.AppRunner | None = None
@@ -460,7 +502,7 @@ class LanView:
         device = self._device(request)
         if device is None:
             if request.path.startswith(("/api/", "/ws")):
-                return web.json_response({"error": "This device isn't paired."}, status=401)
+                return refusal(401, "This device isn't paired.", "device.not_paired")
             raise web.HTTPSeeOther("/pair")
         request[DEVICE] = device
         self._seen(device, _model(request))
@@ -593,7 +635,7 @@ class LanView:
         old one's place, with the switches you gave it; no, and both stay."""
         new = next((d for d in self.settings.devices if d.id == device_id), None)
         if new is None:
-            raise ValueError("No such device.")
+            raise Invalid("No such device.", "device.unknown")
         old = next((d for d in self.settings.devices if d.id == new.again), None)
         new.again = None
         if not same or old is None:
@@ -616,14 +658,14 @@ class LanView:
         """Mark this moment for a problem report: the one thing a device may do. A page on
         this server must say so (Origin), so another site can't post it."""
         if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
-            return web.json_response({"error": "Cross-origin access refused."}, status=403)
+            return refusal(403, CROSS_ORIGIN, "request.cross_origin")
         reports = getattr(self.local.control, "reports", None)
         if reports is None:
-            return web.json_response({"error": "Problem reports aren't available."}, status=404)
+            return refusal(404, "Problem reports aren't available.", "report.unavailable")
         try:
             marked = reports.mark("device")
         except ValueError as exc:
-            return web.json_response({"error": str(exc)}, status=400)
+            return answer(400, wrong(exc))
         return web.json_response({"id": marked["id"], "t": marked["t"]})
 
     async def _tools_session(self, request: web.Request) -> web.Response:
@@ -632,12 +674,12 @@ class LanView:
         A page on this server must say so (Origin); Pause stops it, the rate limit holds, and
         the PC's notice names the device."""
         if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
-            return web.json_response({"error": "Cross-origin access refused."}, status=403)
+            return refusal(403, CROSS_ORIGIN, "request.cross_origin")
         if self.settings.paused:
-            return web.json_response({"error": "Other devices are paused on the PC."}, status=403)
+            return refusal(403, PAUSED, "device.paused")
         device = request[DEVICE]
         if not self._rate_ok(device.id):
-            return web.json_response({"error": "That's too many requests. Slow down."}, status=429)
+            return refusal(429, SLOW_DOWN, "request.slow_down")
         try:
             body = await request.json()
         except ValueError:
@@ -652,7 +694,7 @@ class LanView:
         return resp
 
     async def _not_here(self, _request: web.Request) -> web.Response:
-        return web.json_response({"error": "Only on the PC itself."}, status=404)
+        return refusal(404, "Only on the PC itself.", "device.pc_only")
 
     def _track(self, device: Device):
         def track(ws: web.WebSocketResponse):
@@ -699,12 +741,19 @@ class LanView:
 
     # -- Full control (spec decision 68)
 
-    def _can_control(self, device: Device, request: web.Request) -> str | None:
-        """Why this device can't act as the PC over this connection, or None if it can."""
+    def _can_control(self, device: Device, request: web.Request) -> dict | None:
+        """Why this device can't act as the PC over this connection (``errors.said``), or
+        None if it can."""
         if not (device.secure and request.secure):
-            return "This needs the secure address. Pair this device again with the QR code."
+            return said(
+                "This needs the secure address. Pair this device again with the QR code.",
+                "device.needs_secure",
+            )
         if not device.full:
-            return "Full control is off for this device. You can switch it on at the PC."
+            return said(
+                "Full control is off for this device. You can switch it on at the PC.",
+                "device.full_off",
+            )
         return None
 
     def _full(self, handler, what: str | None):
@@ -712,17 +761,14 @@ class LanView:
             device = request[DEVICE]
             why = self._can_control(device, request)
             if why is not None:
-                return web.json_response({"error": why}, status=403)
+                return answer(403, why)
             writes = request.method not in ("GET", "HEAD")
             if writes and request.headers.get("Origin") != f"{request.scheme}://{request.host}":
-                return web.json_response({"error": "Cross-origin access refused."}, status=403)
+                return refusal(403, CROSS_ORIGIN, "request.cross_origin")
             if writes and self.settings.paused:
-                paused = {"error": "Other devices are paused on the PC."}
-                return web.json_response(paused, status=403)
+                return refusal(403, PAUSED, "device.paused")
             if not self._rate_ok(device.id):
-                return web.json_response(
-                    {"error": "That's too many requests. Slow down."}, status=429
-                )
+                return refusal(429, SLOW_DOWN, "request.slow_down")
             resp = await handler(request)
             if isinstance(resp, web.Response) and resp.content_type == "application/json":
                 # Every answer, not just the settings: most of the agent's routes answer
@@ -763,7 +809,11 @@ class LanView:
     def _changed(self, device: Device, what: str, path: str) -> None:
         """The PC's notice, and a line in the recent buffer, for a change a device made."""
         log.info("Other devices: %s %s (%s)", device.name, what, path)
-        self.local.pipeline._notify("device_action", {"device": device.shown, "text": what})
+        # With the code a page in another language says it by (decision 336.1).
+        code = {"text_code": DID[what]} if what in DID else {}
+        self.local.pipeline._notify(
+            "device_action", Notice({"device": device.shown, "text": what}, code)
+        )
         with contextlib.suppress(Exception):
             self.local.pipeline.record({"device": {"name": device.name, "did": what, "path": path}})
 
@@ -772,12 +822,12 @@ class LanView:
 
     async def _actions_catalog(self, request: web.Request) -> web.Response:
         if self._can_act(request[DEVICE], request) is not None:
-            return web.json_response({"error": "Actions are off for this device."}, status=403)
+            return refusal(403, ACTIONS_OFF, "device.actions_off")
         return await self.local._actions(request)
 
     async def _actions_deck(self, request: web.Request) -> web.Response:
         if self._can_act(request[DEVICE], request) is not None:
-            return web.json_response({"error": "Actions are off for this device."}, status=403)
+            return refusal(403, ACTIONS_OFF, "device.actions_off")
         return await self.local._actions_deck(request)
 
     async def _actions_use(self, request: web.Request) -> web.Response:
@@ -785,7 +835,7 @@ class LanView:
         from .actions import Result, guarded
 
         if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
-            return web.json_response({"error": "Cross-origin access refused."}, status=403)
+            return refusal(403, CROSS_ORIGIN, "request.cross_origin")
         device = request[DEVICE]
         source = f"device:{device.id}"
         actions = self._actions_or_none()
@@ -837,14 +887,21 @@ class LanView:
     async def start(self) -> None:
         if self._runner is not None:
             return
-        self.error = None
+        self.error = self.error_told = None
         runner = web.AppRunner(self.app, access_log=None, shutdown_timeout=2)
         await runner.setup()
         try:
             await web.TCPSite(runner, "0.0.0.0", self.settings.port).start()
         except OSError as exc:
             await runner.cleanup()
-            self.error = f"Port {self.settings.port} is in use or blocked ({exc.strerror or exc})."
+            self._failed(
+                said(
+                    "Port {port} is in use or blocked ({reason}).",
+                    "device.port_blocked",
+                    port=self.settings.port,
+                    reason=str(exc.strerror or exc),
+                )
+            )
             log.warning("Other devices: %s", self.error)
             return
         self._runner = runner
@@ -855,6 +912,11 @@ class LanView:
         self._upkeep = asyncio.ensure_future(self._keep_secure())
         if self.secure is not None and self.secure.state.id:
             self.refresh_secure()  # the address may have changed while it was off
+
+    def _failed(self, told: dict) -> None:
+        """Why Show on other devices isn't running as asked: ``error`` in its state, with
+        the code and values beside it (spec decision 336.1)."""
+        self.error, self.error_told = told["error"], told
 
     async def stop(self) -> None:
         self.code = None
@@ -905,7 +967,13 @@ class LanView:
             await site.start()
         except OSError as exc:
             log.warning("Other devices: HTTPS port %s: %s", self.settings.https_port, exc)
-            self.error = f"Port {self.settings.https_port} (HTTPS) is in use or blocked."
+            self._failed(
+                said(
+                    "Port {port} (HTTPS) is in use or blocked.",
+                    "device.https_port_blocked",
+                    port=self.settings.https_port,
+                )
+            )
             return
         self._https, self._ssl = site, ctx
         self.https_port = site._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
@@ -943,7 +1011,9 @@ class LanView:
         """Secure names: "starglance", "off", or your own service's https address."""
         names = names.strip()
         if names not in ("starglance", "off") and not names.startswith("https://"):
-            raise ValueError("A name service's address starts with https://")
+            raise Invalid(
+                "A name service's address starts with https://", "device.bad_name_service"
+            )
         if names == self.settings.names:
             return
         if self.secure is not None:
@@ -1005,7 +1075,7 @@ class LanView:
         it's on neither can be switched off by itself."""
         d = next((d for d in self.settings.devices if d.id == device_id), None)
         if d is None:
-            raise ValueError("No such device.")
+            raise Invalid("No such device.", "device.unknown")
         if name is not None or noted:
             if name is not None:
                 d.label = _clean(name)
@@ -1015,14 +1085,16 @@ class LanView:
             if actions is None and guarded is None and full is None:
                 return
         if (actions or guarded or full) and not d.secure:
-            raise ValueError(
+            raise Invalid(
                 "This device was paired over plain HTTP: it can only watch. Pair it again "
-                "from the QR code (the secure address) to use Actions or Full control."
+                "from the QR code (the secure address) to use Actions or Full control.",
+                "device.plain_http",
             )
         stays_full = d.full if full is None else full
         if stays_full and (actions is False or guarded is False):
-            raise ValueError(
-                "Full control includes Actions and guarded actions. Switch Full control off first."
+            raise Invalid(
+                "Full control includes Actions and guarded actions. Switch Full control off first.",
+                "device.full_includes_actions",
             )
         if full is not None:
             d.full_ended = False
@@ -1082,6 +1154,7 @@ class LanView:
             "enabled": self.settings.enabled,
             "running": self.running,
             "error": self.error,
+            **(beside(self.error_told) if self.error and self.error_told else {}),
             "paused": self.settings.paused,
             "port": port,
             "addresses": [f"http://{ip}:{port}" for ip in ips]
@@ -1093,6 +1166,11 @@ class LanView:
                 "names": self.settings.names,
                 "status": self.secure.status if self.secure else "off",
                 "error": self.secure.error if self.secure else None,
+                **(
+                    beside(self.secure.error_told)
+                    if self.secure and self.secure.error and self.secure.error_told
+                    else {}
+                ),
                 "name": self.secure.name if self.secure else None,
                 "url": self.secure_url(),
                 "resolves": self.resolves,

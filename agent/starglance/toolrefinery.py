@@ -28,9 +28,10 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING
 
+from .errors import Invalid, did, scu, sentences
 from .toolkit import Ask
 from .toolledger import EPS, Came, by_run, merge, rounded
-from .toolmaterials import ore_id
+from .toolmaterials import ore_id, unknown_ore
 from .toolsales import Sale, Selling, price_of
 
 if TYPE_CHECKING:
@@ -54,10 +55,20 @@ GONE = ("used", "lost")
 """Why refined material leaves the list, besides a sale."""
 
 
-def _num(v: object, what: str, top: float) -> float:
+def _num(v: object, top: float) -> float | None:
+    """A number from nothing up to ``top``, or None: whoever asked says what it should be."""
     if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v <= top:
-        raise ValueError(f"{what}: a number.")
+        return None
     return float(v)
+
+
+def _amount(v: object, name: str) -> float:
+    """A line's SCU, named by its ore where the line has one."""
+    if (amount := _num(v, 100_000)) is None:
+        if name:
+            raise Invalid("{name}: a number.", "tools.not_a_number", name=name)
+        raise Invalid("A line: a number.", "tools.not_a_number_unnamed")
+    return amount
 
 
 def _name(what: str, quality: int | None) -> str:
@@ -94,7 +105,7 @@ class Refinery(Selling):
     def do_collect(self, ask: Ask) -> dict:
         got = ask.body.get("got")
         if not isinstance(got, dict):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         return self.collect(ask.text("id"), got, ask.text("to") or None)
 
     def do_move(self, ask: Ask) -> dict:
@@ -126,7 +137,7 @@ class Refinery(Selling):
         """Any ship you have: whichever tool added it, its ore can be refined."""
         row = self.ledger.entry(eid, "ship")
         if row is None or row["name"] is None:
-            raise ValueError("No such ship.")
+            raise Invalid("No such ship.", "mining.no_ship")
         return row
 
     def _holds(self, ship: str) -> list[str]:
@@ -141,7 +152,7 @@ class Refinery(Selling):
         row = self.ledger.entry(jid, "job")
         d = self.details(row) if row is not None else {}
         if row is None or not d:
-            raise ValueError("No such job.")
+            raise Invalid("No such job.", "refinery.no_job")
         return row, d
 
     def _jobs(self) -> tuple[list[sqlite3.Row], list[sqlite3.Row]]:
@@ -154,7 +165,7 @@ class Refinery(Selling):
         row = self.ledger.entry(hid, "refined")
         ids = {r["id"] for r in self._jobs()[1]}
         if row is None or not any(s.via in ids for s in self.ledger.came(hid)):
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         return row
 
     # ------------------------------------------------------------ jobs
@@ -175,40 +186,57 @@ class Refinery(Selling):
         row = self._ship(ship)
         place = place.strip()
         if not place or len(place) > 80:
-            raise ValueError("Which refinery?")
+            raise Invalid("Which refinery?", "refinery.which_refinery")
         if process not in PROCESSES:
-            raise ValueError("Which process?")
-        mins = _num(minutes, "Time", MAX_MINUTES)
+            raise Invalid("Which process?", "refinery.which_process")
+        if (mins := _num(minutes, MAX_MINUTES)) is None:
+            raise Invalid("Time: a number.", "refinery.bad_time")
         if mins <= 0:
-            raise ValueError("How long does the terminal say it takes?")
-        paid = None if cost is None else round(_num(cost, "Cost", 1e9))
+            raise Invalid("How long does the terminal say it takes?", "refinery.how_long")
+        paid = None
+        if cost is not None:
+            if (fee := _num(cost, 1e9)) is None:
+                raise Invalid("Cost: a number.", "refinery.bad_cost")
+            paid = round(fee)
         cids = self._holds(ship)
         held = led.amounts(cids, "ore")
         takes: list[tuple[tuple[str, str, int | None], float, float | None]] = []
         for ln in lines:
             if not isinstance(ln, dict):
-                raise ValueError("Bad line.")
+                raise Invalid("Bad line.", "mining.bad_line")
             what, quality = str(ln.get("what") or ""), ln.get("quality")
             if isinstance(quality, bool) or not isinstance(quality, int | None):
-                raise ValueError("Bad line.")
+                raise Invalid("Bad line.", "mining.bad_line")
             key, name = (what, "ore", quality), _name(what, quality)
-            amount = _num(ln.get("amount"), name or "A line", 100_000)
+            amount = _amount(ln.get("amount"), name)
             if amount < 0.005:
                 continue
             if any(k == key for k, _, _ in takes):
-                raise ValueError(f"{name} is there twice.")
+                raise Invalid("{what} is there twice.", "tools.line_twice", what=name)
             have = held.get(key, 0.0)
             if amount > have + 0.006:  # the terminal's cSCU, against thousandths
-                raise ValueError(f"{row['name']} has {have:.2f} SCU of {name}.")
+                raise Invalid(
+                    "{ship} has {scu} SCU of {what}.",
+                    "tools.ship_has",
+                    ship=row["name"],
+                    scu=scu(have),
+                    what=name,
+                )
             expected = ln.get("expected")
             if expected is not None:
-                expected = _num(expected, f"{name}'s yield", 100_000)
+                expected = _num(expected, 100_000)
+                if expected is None:
+                    raise Invalid("{what}'s yield: a number.", "refinery.bad_yield", what=name)
                 if expected > amount:
-                    raise ValueError(f"{name}: the yield is more than what goes in.")
+                    raise Invalid(
+                        "{what}: the yield is more than what goes in.",
+                        "refinery.yield_too_much",
+                        what=name,
+                    )
             # All of it to the terminal's precision is all of it: no sliver left behind.
             takes.append((key, have if amount > have - 0.006 else amount, expected))
         if not takes:
-            raise ValueError("Pick what goes in the job.")
+            raise Invalid("Pick what goes in the job.", "refinery.nothing_picked")
         t = self.sessions.clock()
         details = {
             "ship": ship,
@@ -279,8 +307,31 @@ class Refinery(Selling):
             self.event(db, "job_started", "holding", jid, data, t)
         n = len(takes)
         total = sum(a for _, a, _ in takes)
-        said = f"Started at {place}: {total:.2f} SCU from {row['name']}, {n} line"
-        return self.done([said + ("." if n == 1 else "s.")])
+        if n == 1:
+            return self.done(
+                [
+                    did(
+                        "Started at {place}: {scu} SCU from {ship}, {count} line.",
+                        "refinery.did_started_line",
+                        place=place,
+                        scu=scu(total),
+                        ship=row["name"],
+                        count=n,
+                    )
+                ]
+            )
+        return self.done(
+            [
+                did(
+                    "Started at {place}: {scu} SCU from {ship}, {count} lines.",
+                    "refinery.did_started",
+                    place=place,
+                    scu=scu(total),
+                    ship=row["name"],
+                    count=n,
+                )
+            ]
+        )
 
     def cancel(self, jid: str) -> dict:
         """A job entered wrong: its ore goes back where it was taken from, or into the ship's
@@ -289,7 +340,9 @@ class Refinery(Selling):
         led = self.ledger
         ship = led.entry(d["ship"], "ship")
         if ship is None:
-            raise ValueError(f"{d['ship_name']} isn't on your list any more.")
+            raise Invalid(
+                "{ship} isn't on your list any more.", "refinery.ship_gone", ship=d["ship_name"]
+            )
         there = set(self._holds(ship["id"]))
         t = self.sessions.clock()
         with self.store.write() as db:
@@ -313,8 +366,14 @@ class Refinery(Selling):
             led.unpay(db, self.id, jid)
             led.gone(db, jid, "entered wrong", t)
             self.event(db, "job_cancelled", "holding", jid, {}, t)
-        cost = " Its cost is taken back too." if d["cost"] else ""
-        return self.done([f"Taken off: its ore is back in {ship['name']}.{cost}"])
+        said = [
+            did(
+                "Taken off: its ore is back in {ship}.", "refinery.did_cancelled", ship=ship["name"]
+            )
+        ]
+        if d["cost"]:
+            said.append(did("Its cost is taken back too.", "refinery.did_cost_back"))
+        return self.done([sentences(*said)])
 
     def collect(self, jid: str, got: dict, to: str | None = None) -> dict:
         """What the terminal gave back, in SCU by line, into the station's inventory or the
@@ -326,10 +385,12 @@ class Refinery(Selling):
         for ln in d["lines"]:
             name = _name(ln["what"], ln["quality"])
             if ln["id"] not in got:
-                raise ValueError(f"{name}: how much came back?")
-            back = amounts[ln["id"]] = _num(got[ln["id"]], name, 100_000)
+                raise Invalid("{what}: how much came back?", "refinery.how_much_back", what=name)
+            back = amounts[ln["id"]] = _amount(got[ln["id"]], name)
             if back > ln["amount"] + 0.006:
-                raise ValueError(f"{name}: more came back than went in.")
+                raise Invalid(
+                    "{what}: more came back than went in.", "refinery.more_came_back", what=name
+                )
         t = self.sessions.clock()
         early = t < job["ready_at"]
         with self.store.write() as db:
@@ -366,11 +427,37 @@ class Refinery(Selling):
             led.gone(db, jid, "collected", t)
             data = {"got": amounts, "early": early, "to": to}
             self.event(db, "job_collected", "holding", jid, data, t)
-        where = f"{ship['name']}'s hold" if ship else job["place"]
         total = sum(amounts.values())
-        return self.done(
-            [f"Collected {total:.2f} SCU into {where}{', before it was ready' if early else ''}."]
-        )
+        match bool(ship), early:
+            case True, True:
+                said = did(
+                    "Collected {scu} SCU into {ship}'s hold, before it was ready.",
+                    "refinery.did_collected_aboard_early",
+                    scu=scu(total),
+                    ship=ship["name"],
+                )
+            case True, False:
+                said = did(
+                    "Collected {scu} SCU into {ship}'s hold.",
+                    "refinery.did_collected_aboard",
+                    scu=scu(total),
+                    ship=ship["name"],
+                )
+            case False, True:
+                said = did(
+                    "Collected {scu} SCU into {place}, before it was ready.",
+                    "refinery.did_collected_early",
+                    scu=scu(total),
+                    place=job["place"],
+                )
+            case _:
+                said = did(
+                    "Collected {scu} SCU into {place}.",
+                    "refinery.did_collected",
+                    scu=scu(total),
+                    place=job["place"],
+                )
+        return self.done([said])
 
     # ------------------------------------------------------------ refined material
 
@@ -380,7 +467,7 @@ class Refinery(Selling):
         ship = self._ship(to) if to else None
         at = (place or "").strip()
         if not ship and not at:
-            raise ValueError("Pick a ship or name the station.")
+            raise Invalid("Pick a ship or name the station.", "refinery.where_to")
         t = self.sessions.clock()
         with self.store.write() as db:
             if ship:
@@ -394,7 +481,16 @@ class Refinery(Selling):
                 "now": now,
             }
             self.event(db, "moved", "holding", hid, data, t)
-        return self.done([f"{h['what']} moved to {ship['name'] if ship else at}."])
+        return self.done(
+            [
+                did(
+                    "{what} moved to {where}.",
+                    "refinery.did_moved",
+                    what=h["what"],
+                    where=ship["name"] if ship else at,
+                )
+            ]
+        )
 
     def sell(self, hid: str, amount: float, price: object, place: str = "") -> dict:
         """Refined material sold, all of a line or part of it, for ``price`` aUEC in all."""
@@ -402,26 +498,51 @@ class Refinery(Selling):
         name = _name(h["what"], h["quality"])
         got = price_of(price, name)
         if amount <= 0 or amount < 0.005 <= h["amount"]:  # a sliver goes all at once
-            raise ValueError(f"{name}: how much did you sell?")
+            raise Invalid("{what}: how much did you sell?", "refinery.how_much_sold", what=name)
         if amount > h["amount"] + 0.006:
-            raise ValueError(f"You have {h['amount']:.2f} SCU of {name} there.")
+            raise Invalid(
+                "You have {scu} SCU of {what} there.",
+                "refinery.have_only",
+                scu=scu(h["amount"]),
+                what=name,
+            )
         amount = h["amount"] if amount > h["amount"] - 0.006 else amount
         t = self.sessions.clock()
         with self.store.write() as db:
             sale = Sale(h["what"], h["kind"], h["quality"], [(hid, amount)], got)
             self._sell(db, sale, why="sold", place=place, t=t)
-        return self.done([f"Sold {amount:.2f} SCU of {name} for {got:,} aUEC."])
+        return self.done([self._sold_said("sold", amount, [name], got)])
 
     def remove(self, hid: str, why: str) -> dict:
         """Refined material you no longer have: used, or lost."""
         h = self._stock(hid)
         if why not in GONE:
-            raise ValueError("What became of it?")
+            raise Invalid("What became of it?", "refinery.what_became")
         t = self.sessions.clock()
         with self.store.write() as db:
             self.ledger.gone(db, hid, why, t)
             self.event(db, "gone", "holding", hid, {"why": why}, t)
-        return self.done([f"{h['amount']:.2f} SCU of {h['what']} taken off your list: {why}."])
+        if why == "used":
+            return self.done(
+                [
+                    did(
+                        "{scu} SCU of {what} taken off your list: used.",
+                        "refinery.did_removed_used",
+                        scu=scu(h["amount"]),
+                        what=h["what"],
+                    )
+                ]
+            )
+        return self.done(
+            [
+                did(
+                    "{scu} SCU of {what} taken off your list: lost.",
+                    "refinery.did_removed_lost",
+                    scu=scu(h["amount"]),
+                    what=h["what"],
+                )
+            ]
+        )
 
     # ------------------------------------------------------------ what the page gets
 
@@ -442,7 +563,12 @@ class Refinery(Selling):
             "early": d.get("early", False),
             "to": d.get("to"),
             "lines": [
-                {k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")}
+                {
+                    **{
+                        k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")
+                    },
+                    **unknown_ore(ln["what"]),
+                }
                 for ln in d["lines"]
             ],
             "runs": self.runs(came),
@@ -461,7 +587,7 @@ class Refinery(Selling):
                     "name": r["name"],
                     "aboard": r["id"] == aboard,
                     "lines": [
-                        {"what": w, "kind": k, "quality": q, "amount": rounded(x)}
+                        {"what": w, "kind": k, "quality": q, "amount": rounded(x), **unknown_ore(w)}
                         for (w, k, q), x in sorted(
                             held.items(),
                             key=lambda i: (
@@ -495,6 +621,7 @@ class Refinery(Selling):
                     "place": h["place"],
                     "since": max(times),
                     "runs": self.runs(came),
+                    **unknown_ore(h["what"]),
                 }
             )
         key = lambda s: (s["what"], -1 if s["quality"] is None else s["quality"])  # noqa: E731

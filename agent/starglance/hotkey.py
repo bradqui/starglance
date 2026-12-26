@@ -13,6 +13,8 @@ import sys
 import threading
 from collections.abc import Callable
 
+from .errors import said
+
 log = logging.getLogger(__name__)
 
 MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x4000
@@ -34,21 +36,21 @@ class Hotkey:
         self.on_press = on_press
         self.key: str | None = None
         self.error: str | None = None
+        self.error_told: dict | None = None
+        """What ``error`` says, with its code (``errors.said``), for the page."""
         self._thread: threading.Thread | None = None
         self._tid: int | None = None
 
     def set(self, key: str | None) -> str | None:
         """Use this preset (None: none). Returns why it couldn't be registered, if so."""
         self.stop()
-        self.key, self.error = None, None
+        self.key, self.error, self.error_told = None, None, None
         if key is None:
             return None
         if key not in PRESETS:
-            self.error = "Unknown key."
-            return self.error
+            return self._failed(said("Unknown key.", "hotkey.unknown"))
         if sys.platform != "win32":
-            self.error = "Only on Windows."
-            return self.error
+            return self._failed(said("Only on Windows.", "hotkey.windows_only"))
         ready = threading.Event()
         result: dict = {}
         self._thread = threading.Thread(
@@ -57,12 +59,19 @@ class Hotkey:
         self._thread.start()
         ready.wait(5)
         if not result.get("ok"):
-            self.error = result.get("error") or "Couldn't register the key."
+            self._failed(
+                result.get("told") or said("Couldn't register the key.", "hotkey.not_registered")
+            )
             self._thread.join(timeout=1)
             self._thread = None
             return self.error
         self.key = key
         return None
+
+    def _failed(self, told: dict) -> str:
+        """Why the key isn't registered: the sentence, kept with its code (decision 336.1)."""
+        self.error, self.error_told = told["error"], told
+        return told["error"]
 
     def stop(self) -> None:
         if self._thread is None:
@@ -86,7 +95,11 @@ class Hotkey:
         user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)  # make this thread's queue
         self._tid = ctypes.windll.kernel32.GetCurrentThreadId()
         if not user32.RegisterHotKey(None, 1, mods | MOD_NOREPEAT, vk):
-            result["error"] = f"{name} is already used by another program. Pick another."
+            result["told"] = said(
+                "{key} is already used by another program. Pick another.",
+                "hotkey.in_use",
+                key=name,
+            )
             ready.set()
             return
         result["ok"] = True

@@ -3,6 +3,9 @@
     enabled: boolean;
     running: boolean;
     error: string | null;
+    /** `error`'s code and values (decision 336.1; lib/told.ts). */
+    error_code?: string | null;
+    error_values?: Record<string, string | number> | null;
     port: number;
     addresses: string[];
     code: { code: string; expires_in: number; tries: number } | null;
@@ -34,6 +37,8 @@
       names: string;
       status: "off" | "idle" | "working" | "ready" | "error";
       error: string | null;
+      error_code?: string | null;
+      error_values?: Record<string, string | number> | null;
       name: string | null;
       url: string | null;
       resolves: boolean | null;
@@ -54,6 +59,7 @@
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
   import { t } from "../lib/lang/lang.svelte";
+  import { beside } from "../lib/told";
 
   let {
     lan,
@@ -129,7 +135,7 @@
     if (!secure || secure.status === "off") return t("devices.secure.off_hint");
     if (secure.status === "idle") return t("devices.secure.idle");
     if (secure.status === "working") return t("devices.secure.working");
-    if (secure.status === "error") return t("devices.secure.error", { error: secure.error ?? "" });
+    if (secure.status === "error") return t("devices.secure.error", { error: beside(secure, "error")?.() ?? secure.error ?? "" });
     if (secure.resolves === false)
       return t("devices.secure.unresolved", { name: String(secure.name), domain: String(secure.name?.split(".").slice(1).join(".")) });
     return t("devices.secure.on", { url: String(secure.url) });
@@ -179,7 +185,7 @@
     onchange={(on) => act("lan", "lan", { on })}
   >
     {#snippet more()}
-      {#if lan.error}<p class="set-alert" role="alert">{lan.error}</p>{/if}
+      {#if lan.error}<p class="set-alert" role="alert">{beside(lan, "error")?.()}</p>{/if}
     {/snippet}
   </Toggle>
 

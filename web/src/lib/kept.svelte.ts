@@ -3,8 +3,10 @@
 // ones. Layouts and themes are changed on the PC, or on a device with Full control;
 // languages on the PC only (decision 345.3). Without an agent (the demo) it lasts until the
 // page closes.
+import type { Said } from "./actions/said";
 import { cleanText } from "./custom/model";
 import { t } from "./lang/lang.svelte";
+import { told } from "./told";
 
 const SAVE_DELAY_MS = 400;
 
@@ -12,7 +14,8 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
   all = $state.raw<T[]>([]);
   /** Asked for, and answered. */
   loaded = $state(false);
-  error = $state<string | null>(null);
+  /** Why they couldn't be read or kept, said where it's drawn (`store.error()`). */
+  error = $state.raw<Said | null>(null);
   /** A change made here hasn't reached the PC yet (an editor says Saving, then Saved). */
   waiting = $state(false);
   #local = false;
@@ -46,8 +49,9 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
   }
 
   /** What to say when the PC's copy couldn't be had. */
-  protected cantLoad(): string {
-    return t("kit.kept.load", { kind: this.#key });
+  protected cantLoad(): Said {
+    const kind = this.#key;
+    return () => t("kit.kept.load", { kind });
   }
 
   /** The agent's copy: on load, or when another window or device saved. What's being changed
@@ -136,7 +140,7 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
 
   /** These in place of all there are, at once (a backup restored). Null when they're kept,
    * else why not, and then nothing has changed. */
-  async replace(next: T[]): Promise<string | null> {
+  async replace(next: T[]): Promise<Said | null> {
     await this.flush();
     const before = this.all;
     this.all = next.slice(0, this.#most);
@@ -167,10 +171,12 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ [this.#key]: this.all }),
       });
-      const body = (await r.json().catch(() => ({}))) as { error?: string };
-      this.error = r.ok ? null : t("kit.kept.unsaved", { why: body.error ?? t("kit.kept.refused", { status: String(r.status) }) });
+      const body: unknown = await r.json().catch(() => ({}));
+      const status = String(r.status);
+      const why = told(body, () => t("kit.kept.refused", { status }));
+      this.error = r.ok ? null : () => t("kit.kept.unsaved", { why: why() });
     } catch {
-      this.error = t("kit.kept.unreachable");
+      this.error = () => t("kit.kept.unreachable");
     }
     if (!this.#saving) this.waiting = false; // (unless more was changed meanwhile)
   }

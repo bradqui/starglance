@@ -6,6 +6,7 @@
   // else is on the op's tab, which the panel opens (on Your team). The controls go through
   // this PC (POST /api/fleet/op, as the op's tab in the app does), and only from the PC or a
   // device with Full control.
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { api } from "../../lib/api";
   import { brief, type BriefFix } from "../../lib/brief";
   import type { PanelCtx } from "../../lib/context";
@@ -43,16 +44,16 @@
   const b = $derived(op && meId && wing ? brief(op, meId, wing.roster, { now, acts }) : null);
 
   let busy = $state(false);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   async function call(action: string, extra: Record<string, unknown> = {}) {
     if (!op) return;
-    error = "";
+    error = null;
     busy = true;
     try {
       const hub = wing?.hub;
       await api("POST", `/api/fleet/op${hub ? `?hub=${encodeURIComponent(hub)}` : ""}`, { action, op: op.id, ...extra });
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -160,7 +161,7 @@
       </ul>
     {/if}
 
-    {#if error}<p class="err" role="alert">{error}</p>{/if}
+    {#if error}<p class="err" role="alert">{error()}</p>{/if}
   </div>
 {/if}
 

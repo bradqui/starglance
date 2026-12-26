@@ -1,12 +1,15 @@
 // Small helpers for the hub's JSON API (same origin; the browser sends our Origin).
+import { Told, type Said } from "./actions/said";
 import { t } from "./lang/lang.svelte";
+import { told } from "./told";
 
-export class ApiError extends Error {
+/** What the hub refused with: what to say (`sayOf`), and the answer's status. */
+export class ApiError extends Told {
   constructor(
-    message: string,
+    say: Said,
     readonly status: number,
   ) {
-    super(message);
+    super(say);
   }
 }
 
@@ -17,7 +20,10 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError((data as { error?: string }).error ?? t("kit.said.hub", { status: String(r.status) }), r.status);
+  if (!r.ok) {
+    const status = String(r.status);
+    throw new ApiError(told(data, () => t("kit.said.hub", { status })), r.status);
+  }
   return data as T;
 }
 

@@ -12,8 +12,10 @@ from __future__ import annotations
 import sqlite3
 from typing import NamedTuple
 
+from .errors import Did, Invalid, auec, did, scu
 from .toolkit import Ask, Tool
 from .toolledger import Came, by_run, merge, rounded
+from .toolmaterials import unknown_ore
 
 WHYS = ("sold", "handed in")
 MAX_PRICE = 1e12
@@ -48,7 +50,7 @@ def portions(held: list[float], amount: float) -> list[float]:
 
 def price_of(v: object, name: str) -> int:
     if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v <= MAX_PRICE:
-        raise ValueError(f"{name}: how many aUEC did you get?")
+        raise Invalid("{what}: how many aUEC did you get?", "sales.bad_price", what=name)
     return round(v)
 
 
@@ -66,14 +68,14 @@ class Selling(Tool):
         """The last ``most`` sales: those before the ones in the state."""
         most = ask.number("most")
         if not 1 <= most <= 1e6:
-            raise ValueError("How many?")
+            raise Invalid("How many?", "sales.how_many")
         return self.sales_state(int(most))
 
     def _sell(
         self, db: sqlite3.Connection, sale: Sale, *, why: str, place: str | None, t: int
     ) -> None:
         if why not in WHYS:
-            raise ValueError("Was it sold, or handed in?")
+            raise Invalid("Was it sold, or handed in?", "sales.bad_why")
         led = self.ledger
         gone = [led.part(db, eid, amount, why, t) for eid, amount in sale.parts]
         came: Came = {}
@@ -102,6 +104,44 @@ class Selling(Tool):
         data = {**d, "what": sale.what, "kind": sale.kind, "quality": sale.quality, "why": why}
         self.event(db, "sold", "holding", gone[0], data, t)
 
+    @staticmethod
+    def _sold_said(why: str, total: float, whats: list[str], got: int) -> Did:
+        """That something was sold or handed in, as every tool that sells says it: one line by
+        its name, or how many lines there were."""
+        match why == "sold", len(whats) == 1:
+            case True, True:
+                return did(
+                    "Sold {scu} SCU of {what} for {auec} aUEC.",
+                    "sales.did_sold",
+                    scu=scu(total),
+                    what=whats[0],
+                    auec=auec(got),
+                )
+            case True, False:
+                return did(
+                    "Sold {scu} SCU of {count} lines for {auec} aUEC.",
+                    "sales.did_sold_lines",
+                    scu=scu(total),
+                    count=len(whats),
+                    auec=auec(got),
+                )
+            case False, True:
+                return did(
+                    "Handed in {scu} SCU of {what} for {auec} aUEC.",
+                    "sales.did_handed_in",
+                    scu=scu(total),
+                    what=whats[0],
+                    auec=auec(got),
+                )
+            case _:
+                return did(
+                    "Handed in {scu} SCU of {count} lines for {auec} aUEC.",
+                    "sales.did_handed_in_lines",
+                    scu=scu(total),
+                    count=len(whats),
+                    auec=auec(got),
+                )
+
     def _sales(self) -> list[tuple[sqlite3.Row, dict]]:
         """This tool's sales, the last first."""
         rows = [r for kind in self.sells for why in WHYS for r in self.ledger.past(kind, why)]
@@ -113,7 +153,7 @@ class Selling(Tool):
         where a bag is gone since, and the money goes."""
         found = next(((r, d) for r, d in self._sales() if r["id"] == eid), None)
         if found is None:
-            raise ValueError("No such sale.")
+            raise Invalid("No such sale.", "sales.no_sale")
         row, d = found
         t = self.sessions.clock()
         with self.store.write() as db:
@@ -121,11 +161,23 @@ class Selling(Tool):
             self.set_details(db, eid, sale=None)
             astray = sum(self.ledger.back(db, part, t, d.get("ship")) for part in d["parts"])
             self.event(db, "unsold", "holding", eid, {"in_hold": rounded(astray)}, t)
-        said = [f"Taken back: {d['amount']:.2f} SCU of {row['what']} is yours again."]
+        said = [
+            did(
+                "Taken back: {scu} SCU of {what} is yours again.",
+                "sales.did_taken_back",
+                scu=scu(d["amount"]),
+                what=row["what"],
+            )
+        ]
         if astray:
             ship = self.ledger.entry(d["ship"])
             said.append(
-                f"{astray:.2f} SCU of it is in {ship['name']}'s own hold: a bag it was in is gone."
+                did(
+                    "{scu} SCU of it is in {ship}'s own hold: a bag it was in is gone.",
+                    "sales.did_back_in_hold",
+                    scu=scu(astray),
+                    ship=ship["name"],
+                )
             )
         return self.done(said)
 
@@ -154,6 +206,7 @@ class Selling(Tool):
                     "why": r["state"],
                     **{k: d[k] for k in ("t", "price", "amount", "place")},
                     "runs": self.runs(came),
+                    **unknown_ore(r["what"]),
                 }
             )
         return {"sales": out, "sales_count": len(sales)}

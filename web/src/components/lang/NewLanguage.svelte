@@ -3,6 +3,7 @@
   // who made it, and the supplied language it starts from, which is the one that's picked.
   // It starts with no strings of its own, so every string shows in that language until it's
   // done. It's kept on the PC on Make it, and opens in the editor.
+  import type { Said } from "../../lib/actions/said";
   import { cleanText } from "../../lib/custom/model";
   import { t } from "../../lib/lang/lang.svelte";
   import { language } from "../../lib/lang/languages";
@@ -45,7 +46,7 @@
   const ready = $derived(room && (!tag.trim() || !!read));
 
   let busy = $state(false);
-  let error = $state<string | null>(null);
+  let error = $state.raw<Said | null>(null);
   async function make() {
     if (!ready || busy) return;
     busy = true;
@@ -74,7 +75,7 @@
       <Row label={t("langedit.base.label")} hint={t("langedit.base.hint", { base: from })}><span class="is">{from}</span></Row>
     </Group>
     {#if !room}<p class="set-alert" role="alert">{t("langedit.new.full", { max: MAX_LANGUAGES })}</p>{/if}
-    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
   </form>
   {#snippet footer()}
     <button type="button" class="set-btn" onclick={onClose}>{t("kit.cancel")}</button>

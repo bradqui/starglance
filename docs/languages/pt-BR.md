@@ -55,3 +55,42 @@ NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM thre
 6. **Short labels cut to fit,** on a phone and on fleet cards: "NÃO DÁ", "PONTO", "Alim.", "SALT", "Ferram.", "Lig." and "Des."
 7. **Windows' and Discord's own words,** which were written from memory of their Portuguese interfaces.
 8. **Gender after a member's name:** verbs are used where they could be (Pousou, Morreu), and two follow the game's own "(a)" form ("Morto(a) por").
+
+## Errors
+
+The `error.` keys are what the hub and the agent answer when something can't be done. Where an answer is for a program (a bot, a script), the names it sends (`action`, `grants`, `kind`) stay as they are and only the sentence around them is Portuguese.
+
+| English | Portuguese |
+|---|---|
+| No such … | Esse … não existe, … inexistente |
+| can't reach | não foi possível falar com |
+| screenshot / Print Screen | captura de tela / Print Screen |
+| Capture Cargo, the tool | Capture Cargo |
+| cargo panel / cargo list | painel de carga / lista de carga |
+| key bindings | mapeamento de teclas |
+| crewmate / crew Actions | tripulante / Ações de tripulação |
+| a role in Starglance / a role in Discord | função / cargo |
+| membership | participação |
+| mining ship / carrier | nave de mineração / nave de transporte |
+| bag / bag slot | bolsa / encaixe de bolsa |
+| attached / stowed / rack | encaixada / guardada / suporte |
+| ore / rate | minério / taxa |
+| tool records | registros das suas ferramentas |
+| secure address | endereço seguro |
+| certificate / authority / request | certificado / autoridade certificadora / solicitação de certificado |
+| checksum / code-signed / publisher | checksum / com assinatura de código / fornecedor |
+| release / build | lançamento / versão |
+| scope of an API key | escopo |
+
+Read these first:
+
+1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("O Star Citizen não é a janela que está na frente.", "Rápido demais. Você pode usar no máximo 10 ações por segundo."). Actions' own sentences have no keys yet, so these seven were written here: when they get their keys, both must say the same.
+2. **SCU.** The game's Portuguese writes UCP. The file already said SCU on the ops pages, so the errors do too.
+3. **Mining's words:** "bolsa", "encaixe de bolsa", "suporte", and above all "taxa" for a rate in aUEC per SCU, where players may say "preço" or "cotação". The Tools pages aren't translated yet, so nothing on a page settles them. The game calls a ship's ore pod "cápsula de minérios".
+4. **"Capture Cargo"** is left in English for the same reason: it's the tool's name on a page that is still English.
+5. **"Ferramenta de Captura"** for Windows' Snipping Tool (`error.capture.none_appeared`), and **"fornecedor"** for a program's publisher (`error.update.other_publisher`), both from memory of Windows in Portuguese.
+6. **"Ao vivo" and "em andamento"** for an op that is live and one that is running, as the pages say them ("Ela não está ao vivo.", "Ela não está em andamento.").
+7. **Who may do what.** These are short on purpose and may not be softened: "Só quem planeja operações as cancela.", "Só o comandante e o subcomandante tiram pessoas da operação."
+8. **Sentences turned to avoid a gender:** "Removeram você da frota.", "Você não recebeu convite.", "Você não pode se suspender.", "faça login por conta própria". "A pessoa" stands for "they" ("A pessoa já está nela.").
+9. **"Você é o único administrador"** (`error.admin.you_are_last`) keeps the masculine the file uses for the role.
+10. **Two that are hard in any language:** `error.tools.holder_is_single` ("Algo que guarda outras coisas é uma unidade só.") and `error.looks.too_deep` ("nada vai tão fundo").

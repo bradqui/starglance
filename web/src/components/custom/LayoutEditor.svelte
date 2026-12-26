@@ -743,7 +743,7 @@
       {/if}
     </aside>
 
-    <p class="said" role="status">{layoutStore.error ?? said?.() ?? ""}</p>
+    <p class="said" role="status">{layoutStore.error?.() ?? said?.() ?? ""}</p>
     {#if carried}
       <div class="carried" style:left="{carried.x / carried.z}px" style:top="{carried.y / carried.z}px"><span transition:pop={{ from: "bottom" }}>{carried.name}</span></div>
     {/if}

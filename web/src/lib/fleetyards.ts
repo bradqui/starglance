@@ -23,6 +23,9 @@ export interface Hangar {
   fleet?: string;
   updated_at?: number | null;
   error?: string | null;
+  /** `error`'s code and values (decision 331.1; lib/told.ts). */
+  error_code?: string | null;
+  error_values?: Record<string, string | number> | null;
   models?: FyModel[];
   /** Each ship in the fleet: its model, its owner's FleetYards username and the member that is. */
   ships?: { model: string; username: string; member: string | null; loaner: boolean }[];

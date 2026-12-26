@@ -317,13 +317,20 @@ def test_a_language_starglance_doesnt_come_in_is_refused(source):
         out = []
         for bad in ("tlh", "../../x", 5, []):
             async with http.post(url, json={"language": bad}) as r:
-                out.append((r.status, "error" in await r.json()))
+                out.append((r.status, await r.json()))
         async with http.post(url, data="language=fr") as r:
-            out.append((r.status, "error" in await r.json()))
+            out.append((r.status, await r.json()))
         return out, heard
 
     out, heard = _served(work)
-    assert out == [(400, True)] * 4 + [(415, True)]
+    # With its code, so a page in another language can say it (decisions 336.1 and 341.1).
+    refused = {
+        "error": "Starglance doesn't come in that language.",
+        "code": "app.language_not_supplied",
+    }
+    assert out == [(400, refused)] * 4 + [
+        (415, {"error": "expected JSON", "code": "request.not_json"})
+    ]
     assert heard == [True] and words.chosen() == "de"
 
 

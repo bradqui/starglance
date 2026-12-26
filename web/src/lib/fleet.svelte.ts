@@ -1,9 +1,11 @@
 import { flushSync } from "svelte";
+import type { Said } from "./actions/said";
 import { onNextBeat } from "./beat";
 import { t } from "./lang/lang.svelte";
 import { parseCardLook, parsePageLook, type CardLook, type PageLook } from "./look/card";
 import { applyPatch } from "./patch";
 import { whileSeen } from "./seen";
+import { beside } from "./told";
 import type { FleetEvent, Me, MemberSummary, Op, Rank, Role, Snapshot, TelemetryEvent, Wing } from "./types";
 
 const MAX_EVENTS = 200;
@@ -21,12 +23,13 @@ export class FleetConnection {
   officerCan = $state<string[]>([]);
   /** Local only: this PC isn't linked to a fleet. */
   unlinked = $state(false);
-  /** Local only: why the agent couldn't reach the hub, as the agent said it (data, shown as
-   * it came); `true` when it gave no reason, which the page says in its own words. */
-  #problem = $state<string | true | null>(null);
-  /** (Read while drawing, so the page's own words follow the language on show.) */
+  /** Local only: why the agent couldn't reach the hub, as the agent said it (by its code
+   * where it gave one, lib/told.ts); `true` when it gave no reason, which the page says in
+   * its own words. */
+  #problem = $state.raw<Said | true | null>(null);
+  /** (Read while drawing, so the words follow the language on show.) */
   get problem(): string | null {
-    return this.#problem === true ? t("fleet.conn.unreachable") : this.#problem;
+    return this.#problem === true ? t("fleet.conn.unreachable") : (this.#problem?.() ?? null);
   }
   readonly local: boolean;
   /** Local: which of this PC's fleets (its hub); none: the agent's first. */
@@ -201,7 +204,7 @@ export class FleetConnection {
         this.unlinked = true;
         break;
       case "error":
-        this.#problem = msg.message == null ? true : String(msg.message);
+        this.#problem = msg.message == null ? true : beside(msg, "message");
         break;
       case "roster":
         this.roster = msg.members as Record<string, MemberSummary>;

@@ -3,7 +3,7 @@
   // button for each. In the cockpit it goes into your own, after the look a shared file gets;
   // on the hub's page it's saved as a file, to open in Starglance.
   import { screenKey, screenName, type CustomLayout } from "../../lib/custom/model";
-  import type { Said } from "../../lib/actions/said";
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import type { CardLook } from "../../lib/look/card";
@@ -38,13 +38,13 @@
   } = $props();
 
   let theirs = $state.raw<Theirs | null>(null);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   $effect(() => {
     void look.at; // changed since: ask again
     const id = member.id;
     askTheirs(id, hub)
-      .then((got) => ((theirs = got), (error = "")))
-      .catch((e: Error) => (error = e.message));
+      .then((got) => ((theirs = got), (error = null)))
+      .catch((e: unknown) => (error = sayOf(e)));
   });
   /** What they wear, when they made it: it goes with their layouts. */
   const worn = $derived(theirs?.themes.find((theme) => theme.id === look.theme?.id) ?? null);
@@ -68,8 +68,8 @@
     try {
       said = await keepFile(file(shown));
     } catch (e) {
-      const error = (e as Error).message;
-      said = () => t("looksof.not_saved", { error });
+      const why = sayOf(e);
+      said = () => t("looksof.not_saved", { error: why() });
     }
   }
 </script>
@@ -89,7 +89,7 @@
     {#each theirs.themes as theme (theme.id)}{@render one(theme.name, t("looksof.theme", { design: t(`design.${theme.design}.name`) }), { theme })}{/each}
   </ul>
 {:else if error}
-  <p class="set-alert" role="alert">{error}</p>
+  <p class="set-alert" role="alert">{error()}</p>
 {:else}
   <p class="set-note">{t("looksof.loading")}</p>
 {/if}

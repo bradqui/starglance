@@ -111,7 +111,7 @@
     {#if said}<p class="set-note" role="status">{said()}</p>{/if}
     {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
   {/if}
-  {#if reads && languageStore.error}<p class="set-alert" role="alert">{languageStore.error}</p>{/if}
+  {#if reads && languageStore.error}<p class="set-alert" role="alert">{languageStore.error()}</p>{/if}
 {/snippet}
 
 {#if offered.length > 1 || own.length}

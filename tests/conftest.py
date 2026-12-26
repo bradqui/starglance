@@ -19,6 +19,28 @@ def _game50_as_shipped(monkeypatch):
     monkeypatch.delenv(game50.ENV, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _a_tool_says_the_same_by_its_codes(monkeypatch):
+    """What a tool says it did is the English a page always got, with each sentence's code and
+    values beside it (spec decision 336.1, ``errors.did``). Every line any test has a tool
+    say is said again here from the codes, the way a page would (``tests/said.py``), and has
+    to come out word for word the same."""
+    from starglance import errors
+
+    from .said import as_a_page_would
+
+    made, differs = errors.Did.__new__, []
+
+    def checked(cls, text, told=()):
+        if told and (again := as_a_page_would(told)) != text:
+            differs.append((text, again))
+        return made(cls, text, told)
+
+    monkeypatch.setattr(errors.Did, "__new__", checked)
+    yield
+    assert not differs, f"said one way in English and another by its codes: {differs}"
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "local_session: the cockpit's own check of who is asking is the real one"

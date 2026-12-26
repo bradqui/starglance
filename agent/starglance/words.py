@@ -31,6 +31,7 @@ import sys
 from pathlib import Path
 
 from . import paths
+from .errors import Invalid
 
 log = logging.getLogger(__name__)
 
@@ -235,15 +236,16 @@ def chosen() -> str:
 
 def choose(tag: object) -> str:
     """Keep the language for the app's menus, from now on. "" for none (English). Raises
-    ValueError for one this build doesn't come in. Everything else in the settings file
-    stays as it was, what a newer version wrote there included (decision 230.1)."""
+    ValueError (``Invalid``, with its code: decision 341.1) for one this build doesn't come
+    in. Everything else in the settings file stays as it was, what a newer version wrote
+    there included (decision 230.1)."""
     global _chosen
     if tag is None or tag == "":
         new = ""
     else:
         new = known(tag) or ""
         if not new:
-            raise ValueError("Starglance doesn't come in that language.")
+            raise Invalid("Starglance doesn't come in that language.", "app.language_not_supplied")
     data = _read_settings()
     if new:
         data["language"] = new

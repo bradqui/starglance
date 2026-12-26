@@ -1,6 +1,7 @@
 <script lang="ts">
   import { webUrl, wingVar } from "../../lib/safe";
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { api } from "../../lib/api";
   import { appWindow } from "../../lib/appwin.svelte";
   import { t } from "../../lib/lang/lang.svelte";
@@ -80,7 +81,7 @@
   /** Where it went wrong, shown there: the wing's own buttons ("wing"), the form ("form"),
    * the asks to join ("asked"), or its members ("members"). */
   type Where = "wing" | "form" | "asked" | "members";
-  let errors = $state<Partial<Record<Where, string>>>({});
+  let errors = $state<Partial<Record<Where, Said>>>({});
   let busy = $state(false);
   async function run(where: Where, fn: () => Promise<unknown>) {
     errors = {};
@@ -88,7 +89,7 @@
     try {
       await fn();
     } catch (e) {
-      errors[where] = (e as Error).message;
+      errors[where] = sayOf(e);
     } finally {
       busy = false;
     }
@@ -382,7 +383,7 @@
 
 <!-- What went wrong there, beside it. -->
 {#snippet alert(where: Where)}
-  {#if errors[where]}<p class="set-alert" role="alert">{errors[where]}</p>{/if}
+  {#if errors[where]}<p class="set-alert" role="alert">{errors[where]?.()}</p>{/if}
 {/snippet}
 
 {#snippet seen(id: string)}

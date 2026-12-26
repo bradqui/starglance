@@ -169,6 +169,62 @@ def test_a_languages_words_are_text_of_a_size(home):
     assert languages.load() == [LANGUAGE], "what was there stays"
 
 
+def test_a_language_that_cant_be_kept_says_why_with_its_code(home):
+    """Decisions 336.1 and 341.1: each refusal is a sentence of the languages' own, with a
+    code a page in another language says it by, and its limit as a value."""
+
+    def said(items) -> dict:
+        with pytest.raises(KeptError) as refused:
+            languages.save(items)
+        return refused.value.said
+
+    assert said(None) == {"error": "Languages are a list.", "code": "languages.not_list"}
+    assert said(["x"]) == {"error": "Languages are objects.", "code": "languages.not_objects"}
+    assert said([LANGUAGE] * (languages.most + 1)) == {
+        "error": "There can be 8 languages at most.",
+        "code": "languages.too_many",
+        "values": {"most": 8},
+    }
+    assert said([{"id": "g-2", "name": "No words"}]) == {
+        "error": "A language is an object with a name and its words.",
+        "code": "languages.bad_language",
+    }
+    assert said([{**LANGUAGE, "words": {f"a.k{n}": "x" for n in range(MAX_STRINGS + 1)}}]) == {
+        "error": "A language can have 20000 strings at most.",
+        "code": "languages.too_many_strings",
+        "values": {"most": MAX_STRINGS},
+    }
+    for words in ({"kit.done": 5}, {"kit.done": "x" * (MAX_STRING + 1)}, {"k" * 121: "x"}):
+        assert said([{**LANGUAGE, "words": words}]) == {
+            "error": "A language's words are text, 4000 characters at most each.",
+            "code": "languages.bad_words",
+            "values": {"most": MAX_STRING},
+        }
+    assert said([{**LANGUAGE, "words": {"kit.done": "half a letter \ud83d"}}]) == {
+        "error": "Your languages have text in them that can't be saved.",
+        "code": "languages.bad_text",
+    }
+    big = {**LANGUAGE, "words": {f"a.k{n}": "語" * 4000 for n in range(60)}}
+    assert said([big, {**big, "id": "g-3"}])["code"] == "kept.too_big"
+    assert languages.unreadable() == {
+        "error": "Your languages can't be read right now.",
+        "code": "languages.unreadable",
+    }
+    assert languages.load() == []
+
+
+@EACH
+def test_each_kind_says_every_refusal_in_its_own_sentence(what, one):
+    """A sentence with the kind's English name dropped in can't be said in another language,
+    so each kind has its own, under its own code."""
+    for made in (what.not_a_list, what.too_many, what.not_objects, what.file_unreadable):
+        assert made().said["code"].startswith(f"{what.key}.")
+    # (Only a kind kept as it's written can hold half a letter; the others escape it.)
+    if what is languages:
+        assert what.bad_text().said["code"] == "languages.bad_text"
+    assert what.unreadable()["code"] == f"{what.key}.unreadable"
+
+
 def test_a_languages_letters_are_kept_as_they_are_and_counted_as_they_weigh(home):
     """Another script isn't escaped (it would be six times its size in the file), and the
     limit is on what the file weighs, so all of them fit one request to the server."""
@@ -215,6 +271,7 @@ def test_every_page_is_told_to_ask_and_no_device_changes_a_language():
                 f"{page}/api/languages", json={"languages": "x"}, headers={"Origin": page}
             ) as r:
                 out["bad"] = r.status
+                out["refused"] = await r.json()
             async with device.get(f"{url}/api/languages") as r:
                 out["read"] = (r.status, await r.json())
             async with device.post(
@@ -231,5 +288,6 @@ def test_every_page_is_told_to_ask_and_no_device_changes_a_language():
     assert out["saved"] == [403, 403, 200] and out["bad"] == 400
     assert out["heard"] == {"type": "languages"}, "told to ask: the words aren't sent to all"
     assert out["read"] == (200, {"languages": [LANGUAGE]})
-    assert out["write"] == (404, {"error": "Only on the PC itself."})
+    assert out["write"] == (404, {"error": "Only on the PC itself.", "code": "device.pc_only"})
+    assert out["refused"] == {"error": "Languages are a list.", "code": "languages.not_list"}
     assert kept == [LANGUAGE]

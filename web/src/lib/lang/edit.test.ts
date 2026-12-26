@@ -50,6 +50,9 @@ describe("the strings the editor lists", () => {
     expect(areaOf("topbar.title")).toBe("cockpit");
     expect(areaOf("settings.saved")).toBe("settings");
     expect(areaOf("share.count")).toBe("files");
+    // What a server said went wrong is one area, whatever it's about (decision 341.1).
+    expect(areaOf("error.op.not_found")).toBe("errors");
+    expect(areaOf("error.layouts.too_many")).toBe("errors");
     expect(areaOf("newthing.label")).toBe("other");
     expect(areaOf("nodots")).toBe("other");
     expect(AREA_IDS.at(-1)).toBe("other");

@@ -21,7 +21,36 @@ Deleting the key on the same page cuts it off immediately.
 
 Base address: the hub's public address (e.g. `https://fleet.example.org`). A bot on the same machine as the hub can use `http://127.0.0.1:8100` and skip the proxy.
 
-Errors are JSON with an HTTP status: `{"error": "unknown API key"}` (401), `{"error": "this key lacks the 'invites' scope"}` (403), and so on.
+## Errors
+
+Errors are JSON with an HTTP status:
+
+```json
+{"error": "unknown API key", "code": "key.unknown"}
+{"error": "this key lacks the 'invites' scope", "code": "key.scope", "values": {"scope": "invites"}}
+```
+
+- `error` is an English sentence, for people and logs. Show it or log it, but don't go by its words.
+- `code` says what went wrong, and is what to branch on: lowercase words joined by dots. A code is never renamed or given another meaning; new ones may be added.
+- `values` is there when the sentence has something filled in (a name, a number, what's allowed), each under its name, as strings and numbers. Translating? Write your own sentence for the code and put the values in.
+
+A hub from before codes sends `error` alone, so treat `code` as optional if you talk to hubs you don't run.
+
+The codes a key can meet:
+
+| Status | Code | `error` | Values |
+|---|---|---|---|
+| 401 | `key.unknown` | unknown API key | |
+| 403 | `key.scope` | this key lacks the '{scope}' scope | `scope`: the scope the request needs |
+| 404 | `member.not_found` | no such member | |
+| 400 | `request.not_number` | expected a number | |
+| 400 | `request.not_json` | expected JSON | |
+| 400 | `request.not_object` | expected a JSON object | |
+| 400 | `role.member_only` | role must be member | |
+| 400 | `invite.bad_days` | days is one of {options} or null | `options`: what's allowed, as text |
+| 400 | `invite.bad_uses` | uses is one of {options} or null | `options`: what's allowed, as text |
+
+Every code the hub has, with its English, is in [`hub/starglance_hub/error_codes.json`](../hub/starglance_hub/error_codes.json): the fleet page and the agents meet the rest.
 
 ## Endpoints
 

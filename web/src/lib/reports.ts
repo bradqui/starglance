@@ -1,9 +1,11 @@
 // Problem reports (docs/REPORTS.md): marking a moment and the agent's report calls. This
 // PC only, except marking: a paired device (Show on other devices) can mark a moment, and
 // the report is then made on the PC.
+import { Told } from "./actions/said";
 import { appWindow } from "./appwin.svelte";
 import { t } from "./lang/lang.svelte";
 import { view } from "./remote.svelte";
+import { told } from "./told";
 
 export async function reportCall<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<T> {
   const r = await fetch(`/api/agent/report/${path}`, {
@@ -12,7 +14,10 @@ export async function reportCall<T = Record<string, unknown>>(path: string, body
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
+  if (!r.ok) {
+    const status = String(r.status);
+    throw new Told(told(data, () => t("kit.said.agent", { status })));
+  }
   return data as T;
 }
 
@@ -21,7 +26,10 @@ export async function markNow(): Promise<unknown> {
   if (!view.remote || view.full) return reportCall("mark");
   const r = await fetch("/api/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? t("kit.said.pc", { status: String(r.status) }));
+  if (!r.ok) {
+    const status = String(r.status);
+    throw new Told(told(data, () => t("kit.said.pc", { status })));
+  }
   return data;
 }
 

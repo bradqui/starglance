@@ -55,9 +55,11 @@ from .db import (
     WING_COLOURS,
     Database,
     Member,
+    NoAdminLeft,
     clean_name,
     now_ms,
 )
+from .errors import beside, said
 from .fleet import Fleet, ProtocolError, Viewer
 from .fleetyards import USERNAME, FleetYards, FleetYardsError
 from .ops import OpError, Ops
@@ -121,6 +123,12 @@ INVITE_DAYS = {1, 7, 30}
 INVITE_USES = {1, 5, 25}
 ACTION_RATE = 10
 """Actions a member may send through the hub, a second (the PC has its own limit too)."""
+MAX_RANKS = 20
+"""Ranks an org can have (decision 41)."""
+MAX_WING_DESCRIPTION = 200
+"""Characters in a wing's description."""
+MAX_GRANTS = 12
+"""Members an agent can say may use Actions on its ship (decision 65)."""
 
 
 class RateLimit:
@@ -211,12 +219,20 @@ def default_web_dir() -> Path:
     return Path(__file__).resolve().parents[2] / "web" / "dist"
 
 
-def _json_error(status: int, message: str) -> web.HTTPException:
+def _json_error(status: int, message: str, code: str, /, **values: str | int) -> web.HTTPException:
+    """An answer that refuses: the English as it always was (``message`` with its values
+    filled in), and beside it the code and the values a page says it by in the reader's
+    language (decision 331.1, errors.py). The code is a literal here, every time."""
+    return _answer(status, said(message, code, **values))
+
+
+def _answer(status: int, body: dict) -> web.HTTPException:
+    """The same for an error made elsewhere, which kept what it said (``Coded.said``)."""
     if status == 413:
         return web.HTTPRequestEntityTooLarge(
             max_size=reports_mod.MAX_BYTES,
             actual_size=0,
-            text=json.dumps({"error": message}),
+            text=json.dumps(body),
             content_type="application/json",
         )
     cls = {
@@ -228,16 +244,16 @@ def _json_error(status: int, message: str) -> web.HTTPException:
         410: web.HTTPGone,
         429: web.HTTPTooManyRequests,
     }[status]
-    return cls(text=json.dumps({"error": message}), content_type="application/json")
+    return cls(text=json.dumps(body), content_type="application/json")
 
 
 async def _body(request: web.Request) -> dict:
     try:
         body = await request.json()
     except (ValueError, UnicodeDecodeError):
-        raise _json_error(400, "expected JSON") from None
+        raise _json_error(400, "expected JSON", "request.not_json") from None
     if not isinstance(body, dict):
-        raise _json_error(400, "expected a JSON object")
+        raise _json_error(400, "expected a JSON object", "request.not_object")
     return body
 
 
@@ -393,7 +409,7 @@ class Hub:
         PCs are dropped and every fleet view they have open closes (decision 236.6)."""
 
         async def cut() -> None:
-            reason = "Your membership is suspended."
+            reason = said("Your membership is suspended.", "member.suspended")
             await self.fleet.drop_member(member_id, reason)
             await self.fleet.close_member_views(member_id, reason)
             self.fleet.refresh_wings()
@@ -418,8 +434,9 @@ class Hub:
                     continue
                 member = await self.auth.recheck(member)
                 if not member.active:
-                    await self.fleet.drop_member(mid, "Your membership is suspended.")
-                    await self.fleet.close_member_views(mid, "Your membership is suspended.")
+                    reason = said("Your membership is suspended.", "member.suspended")
+                    await self.fleet.drop_member(mid, reason)
+                    await self.fleet.close_member_views(mid, reason)
                     self.fleet.refresh_wings()
             await self.close_ended_views()
             if rounds % 4 == 0:
@@ -452,7 +469,7 @@ class Hub:
         while hits and now - hits[0] > 60:
             hits.popleft()
         if len(hits) >= per_minute:
-            raise _json_error(429, "That's too many attempts. Wait a minute.")
+            raise _json_error(429, "That's too many attempts. Wait a minute.", "request.too_many")
         hits.append(now)
 
     # -- the app
@@ -628,7 +645,9 @@ class Hub:
             request.path.startswith(("/api/agent/", "/api/v1/"))
         )
         if browser_write and request.headers.get("Origin") != self.cfg.origin:
-            return web.json_response({"error": "cross-site request refused"}, status=403)
+            return web.json_response(
+                said("cross-site request refused", "request.cross_site"), status=403
+            )
         return await handler(request)
 
     # -- who's asking
@@ -636,20 +655,20 @@ class Hub:
     async def _member(self, request: web.Request) -> Member:
         member = await self.auth.current(request)
         if member is None:
-            raise _json_error(401, "sign in first")
+            raise _json_error(401, "sign in first", "signin.needed")
         return member
 
     async def _admin(self, request: web.Request) -> Member:
         member = await self._member(request)
         if not member.is_admin:
-            raise _json_error(403, "admins only")
+            raise _json_error(403, "admins only", "admin.required")
         return member
 
     def _not_from_device(self, request: web.Request) -> None:
         """Refuse what would outlast a session opened for a paired device (decision 269.9):
         it is signed in for a day, by a link whoever held the device could have asked for."""
         if self.auth.from_device(request):
-            raise _json_error(403, FROM_DEVICE)
+            raise _json_error(403, FROM_DEVICE, "signin.from_device")
 
     def officer_can(self) -> list[str]:
         """What officers may do, as the admin set it (Admin -> Settings)."""
@@ -703,17 +722,17 @@ class Hub:
         agent = self.db.agent_by_token(_bearer(request))
         member = self.db.member(agent.member_id) if agent else None
         if agent is None or member is None:
-            raise _json_error(401, "unknown or revoked agent token")
+            raise _json_error(401, "unknown or revoked agent token", "pc.token_unknown")
         if not member.active:
-            raise _json_error(403, "membership suspended")
+            raise _json_error(403, "membership suspended", "pc.member_suspended")
         return agent, member
 
     def _api_key(self, request: web.Request, scope: str) -> dict:
         key = self.db.api_key_by_secret(_bearer(request)) if _bearer(request) else None
         if key is None:
-            raise _json_error(401, "unknown API key")
+            raise _json_error(401, "unknown API key", "key.unknown")
         if scope not in key["scopes"]:
-            raise _json_error(403, f"this key lacks the {scope!r} scope")
+            raise _json_error(403, "this key lacks the '{scope}' scope", "key.scope", scope=scope)
         return key
 
     # -- basics
@@ -756,7 +775,7 @@ class Hub:
     def _invite_or_error(self, code: str):
         invite = self.db.invite_by_code(code)
         if invite is None or not invite.usable:
-            raise _json_error(410, "This invite has expired or was already used.")
+            raise _json_error(410, "This invite has expired or was already used.", "invite.used")
         return invite
 
     async def invite_info(self, request: web.Request) -> web.Response:
@@ -768,10 +787,10 @@ class Hub:
 
     def _create_from_invite(self, code: str, name: str) -> Member:
         if not clean_name(name):
-            raise _json_error(400, "choose a display name")
+            raise _json_error(400, "Choose a display name.", "name.missing")
         invite = self.db.use_invite(code)
         if invite is None:
-            raise _json_error(410, "This invite has expired or was already used.")
+            raise _json_error(410, "This invite has expired or was already used.", "invite.used")
         member = self.db.new_member(name, role=invite.role)
         log.info("New member %s (%s) from invite %d", member.id, member.role, invite.id)
         if invite.created_by == "setup":
@@ -799,7 +818,11 @@ class Hub:
             while misses and now - misses[0] > 600:
                 misses.popleft()
         if len(mine) >= CODE_MISSES_PER_ADDRESS or len(everyone) >= CODE_MISSES_PER_10_MIN:
-            raise _json_error(429, "There have been too many wrong codes. Wait a few minutes.")
+            raise _json_error(
+                429,
+                "There have been too many wrong codes. Wait a few minutes.",
+                "request.too_many_wrong_codes",
+            )
 
     def _code_missed(self, request: web.Request) -> None:
         now = time.monotonic()
@@ -813,7 +836,7 @@ class Hub:
         member = self.db.use_signin_code(str((await _body(request)).get("code", "")))
         if member is None or not member.active:
             self._code_missed(request)
-            raise _json_error(404, "That code has expired or was mistyped.")
+            raise _json_error(404, "That code has expired or was mistyped.", "signin.code_wrong")
         resp = web.json_response({"ok": True, "me": member.account()})
         self.auth.sign_in(resp, member, request, "code")
         return resp
@@ -873,7 +896,9 @@ class Hub:
         for old in self.db.spare_agents(member_id, MAX_PCS):
             self.db.revoke_agent(old.id)
             await self.fleet.drop_agent(
-                member_id, old.id, "This PC was unlinked: the account has newer ones."
+                member_id,
+                old.id,
+                said("This PC was unlinked: the account has newer ones.", "pc.unlinked_for_newer"),
             )
             log.info("Unlinked PC %d of %s: more than %d linked", old.id, member_id, MAX_PCS)
 
@@ -922,7 +947,7 @@ class Hub:
         member = await self._member(request)
         self._not_from_device(request)
         if not member.active:
-            raise _json_error(403, "Your membership is suspended.")
+            raise _json_error(403, "Your membership is suspended.", "member.suspended")
         secret = self.db.new_pc_link(member.id)
         url = f"starglance://link?{urlencode({'hub': self.cfg.hub_url, 'code': secret})}"
         return web.json_response({"url": url, "expires_in": PAIR_CODE_TTL_S})
@@ -931,7 +956,9 @@ class Hub:
         member = self.db.pc_link(str(body.get("code") or ""))
         if member is None or not member.active:
             raise _json_error(
-                410, "This link has expired. Open the fleet page and click Link this PC again."
+                410,
+                "This link has expired. Open the fleet page and click Link this PC again.",
+                "link.expired",
             )
         return member
 
@@ -950,7 +977,7 @@ class Hub:
         member = self._pc_link_member(body)
         used = self.db.use_pc_link(str(body.get("code") or ""), str(body.get("machine") or "PC"))
         if used is None:
-            raise _json_error(410, "This link was already used.")
+            raise _json_error(410, "This link was already used.", "link.used")
         agent, token = used
         log.info("Linked PC %d to %s from the page", agent.id, member.id)
         await self._room_for_pcs(member.id)
@@ -988,7 +1015,7 @@ class Hub:
         row = self.db.link_code(request.match_info["code"])
         if row is None:
             self._code_missed(request)
-            raise _json_error(404, "This code has expired or was mistyped.")
+            raise _json_error(404, "This code has expired or was mistyped.", "link.code_wrong")
         return web.json_response(
             {
                 "code": row["code"],
@@ -1006,7 +1033,7 @@ class Hub:
         self._codes_guarded(request)
         if not self.db.confirm_link_code(request.match_info["code"], member.id):
             self._code_missed(request)
-            raise _json_error(404, "This code has expired or was already used.")
+            raise _json_error(404, "This code has expired or was already used.", "link.code_used")
         return web.json_response({"ok": True})
 
     # -- your account
@@ -1018,9 +1045,9 @@ class Hub:
         member = await self._member(request)
         name = clean_name(str((await _body(request)).get("name", "")))
         if not name:
-            raise _json_error(400, "choose a display name")
+            raise _json_error(400, "Choose a display name.", "name.missing")
         if self.db.name_taken(name, but=member.id):
-            raise _json_error(409, "Someone in the fleet has that name already.")
+            raise _json_error(409, "Someone in the fleet has that name already.", "name.taken")
         self.db.rename(member.id, name)
         updated = self.db.member(member.id)
         assert updated is not None
@@ -1031,13 +1058,16 @@ class Hub:
         """Delete my account and everything the hub holds about me."""
         member = await self._member(request)
         if member.is_admin and self.db.admin_count() <= 1:
-            raise _json_error(409, "You're the only admin, so make someone else one first.")
-        await self._remove(member.id, "Your account was deleted.")
+            raise _json_error(
+                409, "You're the only admin, so make someone else one first.", "admin.you_are_last"
+            )
+        await self._remove(member.id, said("Your account was deleted.", "member.deleted"))
         resp = web.json_response({"ok": True})
         self.auth.forget(resp)
         return resp
 
-    async def _remove(self, member_id: str, reason: str) -> None:
+    async def _remove(self, member_id: str, reason: dict) -> None:
+        """``reason``: what their PCs are told (``said``), and their fleet views closed with."""
         await self.fleet.drop_member(member_id, reason, forget=True)
         await self.fleet.close_member_views(member_id, reason)
         self.ops.forget_member(member_id)
@@ -1056,7 +1086,9 @@ class Hub:
         if self.auth.member_role() and not member.is_admin:
             # Membership here follows the Discord role: disconnecting would skip the check.
             raise _json_error(
-                409, "This fleet's membership follows a Discord role, so Discord stays connected."
+                409,
+                "This fleet's membership follows a Discord role, so Discord stays connected.",
+                "discord.must_stay",
             )
         self.db.set_discord(member.id, None)
         return web.json_response({"ok": True})
@@ -1090,7 +1122,7 @@ class Hub:
         member = await self._member(request)
         public_id = request.match_info["id"]
         if not self.db.end_member_session(member.id, public_id):
-            raise _json_error(404, "no such device")
+            raise _json_error(404, "No such device.", "device.unknown")
         await self.fleet.close_viewers(member.id, public_id)
         resp = web.json_response({"ok": True})
         if public_id == self.db.session_public_id(self.auth.sid(request)):
@@ -1110,7 +1142,7 @@ class Hub:
         agent, member = self._agent_member(request)
         self.db.revoke_agent(agent.id, member.id)
         self.fleet.look_changed(member.id)  # its copy went with it
-        await self.fleet.drop_agent(member.id, agent.id, "This PC left the fleet.")
+        await self.fleet.drop_agent(member.id, agent.id, said("This PC left the fleet.", "pc.left"))
         await self.fleet.close_agent_views(agent.id)
         return web.json_response({"ok": True})
 
@@ -1120,27 +1152,31 @@ class Hub:
         """A member's PC sends a problem report (a zip the agent built and cleaned)."""
         agent, member = self._agent_member(request)
         if (request.content_length or 0) > reports_mod.MAX_BYTES:
-            raise _json_error(413, "The report is too big.")
+            raise _json_error(413, "The report is too big.", "report.too_big")
         chunks, total = [], 0
         async for chunk in request.content.iter_chunked(64 * 1024):
             total += len(chunk)
             if total > reports_mod.MAX_BYTES:
-                raise _json_error(413, "The report is too big.")
+                raise _json_error(413, "The report is too big.", "report.too_big")
             chunks.append(chunk)
         data = b"".join(chunks)
         if self.db.reports_since(member.id, now_ms() - 86_400_000) >= reports_mod.PER_DAY:
-            raise _json_error(429, "That's a lot of reports today. Try again tomorrow.")
+            raise _json_error(
+                429, "That's a lot of reports today. Try again tomorrow.", "report.too_many"
+            )
         tries = self._limits[("report-bad", member.id)]
         while tries and time.monotonic() - tries[0] > 86_400:
             tries.popleft()
         if len(tries) >= reports_mod.PER_DAY:
-            raise _json_error(429, "That's a lot of reports today. Try again tomorrow.")
+            raise _json_error(
+                429, "That's a lot of reports today. Try again tomorrow.", "report.too_many"
+            )
         try:
             # Checking a zip (up to its unpacked limit) is work: not on the event loop.
             summary = await asyncio.to_thread(reports_mod.check, data)
         except reports_mod.BadReport as exc:
             tries.append(time.monotonic())  # broken uploads count against the day too
-            raise _json_error(400, str(exc)) from None
+            raise _answer(400, exc.said) from None
         report_id = self.db.add_report(member.id, agent.machine, summary, data)
         log.info("Problem report %d from %s (%d bytes)", report_id, member.name, len(data))
         return web.json_response({"ok": True, "id": report_id, "org": self.auth.org_name()})
@@ -1152,13 +1188,13 @@ class Hub:
     async def my_report_delete(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         if not self.db.delete_report(_int(request.match_info["id"]), member.id):
-            raise _json_error(404, "no such report")
+            raise _json_error(404, "no such report", "report.not_found")
         return web.json_response({"ok": True})
 
     def _a_report(self, request: web.Request) -> tuple[dict, bytes]:
         found = self.db.report(_int(request.match_info["id"]))
         if found is None:
-            raise _json_error(404, "no such report")
+            raise _json_error(404, "no such report", "report.not_found")
         return found
 
     async def admin_reports(self, request: web.Request) -> web.Response:
@@ -1191,24 +1227,26 @@ class Hub:
         await self._admin(request)
         status = (await _body(request)).get("status")
         if status not in reports_mod.STATUSES:
-            raise _json_error(400, "status is new, forwarded or not_a_bug")
+            raise _json_error(400, "status is new, forwarded or not_a_bug", "report.bad_status")
         if not self.db.set_report_status(_int(request.match_info["id"]), status):
-            raise _json_error(404, "no such report")
+            raise _json_error(404, "no such report", "report.not_found")
         return web.json_response({"ok": True})
 
     async def admin_report_delete(self, request: web.Request) -> web.Response:
         await self._admin(request)
         if not self.db.delete_report(_int(request.match_info["id"])):
-            raise _json_error(404, "no such report")
+            raise _json_error(404, "no such report", "report.not_found")
         return web.json_response({"ok": True})
 
     async def revoke_agent(self, request: web.Request) -> web.Response:
         member = await self._member(request)
         agent_id = _int(request.match_info["id"])
         if not self.db.revoke_agent(agent_id, member.id):
-            raise _json_error(404, "no such PC")
+            raise _json_error(404, "no such PC", "pc.not_found")
         self.fleet.look_changed(member.id)  # its copy went with it
-        await self.fleet.drop_agent(member.id, agent_id, "This PC was unlinked.")
+        await self.fleet.drop_agent(
+            member.id, agent_id, said("This PC was unlinked.", "pc.unlinked")
+        )
         await self.fleet.close_agent_views(agent_id)
         return web.json_response({"ok": True})
 
@@ -1240,33 +1278,34 @@ class Hub:
         admin = await self._admin(request)
         target = self.db.member(request.match_info["id"])
         if target is None:
-            raise _json_error(404, "no such member")
+            raise _json_error(404, "no such member", "member.not_found")
         body = await _body(request)
         if "role" in body:
             role = body["role"]
             if role not in ROLES:
-                raise _json_error(400, "role is member, officer or admin")
+                raise _json_error(400, "role is member, officer or admin", "role.unknown")
             if target.is_admin and role != "admin" and self.db.admin_count() <= 1:
-                raise _json_error(409, "There must be at least one admin.")
+                raise _json_error(409, "There must be at least one admin.", "admin.last")
             self.db.set_role(target.id, role)
         if "rank" in body:
             rank = body["rank"]
             ranks = {r["id"]: r for r in self.db.ranks()}
             if rank is not None and rank not in ranks:
-                raise _json_error(400, "no such rank")
+                raise _json_error(400, "no such rank", "rank.not_found")
             level = ranks[rank]["level"] if rank is not None else target.role
             if target.is_admin and level != "admin" and self.db.admin_count() <= 1:
-                raise _json_error(409, "There must be at least one admin.")
+                raise _json_error(409, "There must be at least one admin.", "admin.last")
             self.db.set_rank(target.id, rank)
         if "active" in body:
             active = bool(body["active"])
             if target.id == admin.id and not active:
-                raise _json_error(409, "You can't suspend yourself.")
+                raise _json_error(409, "You can't suspend yourself.", "member.suspend_self")
             self.db.set_suspended(target.id, not active)
             if not active:
                 self.db.end_member_sessions(target.id)
-                await self.fleet.drop_member(target.id, "Your membership is suspended.")
-                await self.fleet.close_member_views(target.id, "Your membership is suspended.")
+                reason = said("Your membership is suspended.", "member.suspended")
+                await self.fleet.drop_member(target.id, reason)
+                await self.fleet.close_member_views(target.id, reason)
         if "hide_look" in body:
             self.db.hide_look(target.id, body["hide_look"] is True)
             self.fleet.hidden_looks = self.db.hidden_looks()
@@ -1274,7 +1313,7 @@ class Hub:
                 self.fleet.look_changed(target.id)
         if "name" in body and clean_name(str(body["name"])):
             if self.db.name_taken(str(body["name"]), but=target.id):
-                raise _json_error(409, "Someone in the fleet has that name already.")
+                raise _json_error(409, "Someone in the fleet has that name already.", "name.taken")
             self.db.rename(target.id, str(body["name"]))
         updated = self.db.member(target.id)
         assert updated is not None
@@ -1293,27 +1332,37 @@ class Hub:
         await self._admin(request)
         body = await _body(request)
         ranks = body.get("ranks")
-        if not isinstance(ranks, list) or len(ranks) > 20:
-            raise _json_error(400, "ranks is a list (up to 20).")
+        if not isinstance(ranks, list) or len(ranks) > MAX_RANKS:
+            raise _json_error(
+                400, "ranks is a list (up to {most}).", "rank.bad_list", most=MAX_RANKS
+            )
         clean, names, shorts = [], set(), set()
         for r in ranks:
             name = clean_name(str(r.get("name") or ""))
             short = "".join(str(r.get("short") or "").split()).upper()
             if not name or not WING_TAG.match(short) or r.get("level") not in ROLES:
                 raise _json_error(
-                    400, "Each rank needs a name, a 2 to 4 letter short form and a level."
+                    400,
+                    "Each rank needs a name, a 2 to 4 letter short form and a level.",
+                    "rank.incomplete",
                 )
             if name.casefold() in names or short in shorts:
-                raise _json_error(409, "Two ranks have the same name or short form.")
+                raise _json_error(
+                    409, "Two ranks have the same name or short form.", "rank.duplicate"
+                )
             names.add(name.casefold())
             shorts.add(short)
             clean.append({**r, "name": name, "short": short})
         if sum(bool(r.get("starting")) for r in clean) > 1:
-            raise _json_error(400, "Only one rank can be the starting rank.")
+            raise _json_error(400, "Only one rank can be the starting rank.", "rank.two_starting")
         try:
             self.db.save_ranks(clean)
+        except NoAdminLeft as exc:
+            raise _answer(409, exc.said) from None
         except ValueError as exc:
-            raise _json_error(409, str(exc)) from None
+            # Not the hub's sentence: a rank's key Python can't read as a number, in
+            # Python's words, passed on as a value (decision 331.1).
+            raise _json_error(409, "{detail}", "rank.unreadable", detail=str(exc)) from None
         self.fleet.refresh_ranks()
         return web.json_response(self.db.ranks())
 
@@ -1321,12 +1370,14 @@ class Hub:
         admin = await self._admin(request)
         target = self.db.member(request.match_info["id"])
         if target is None:
-            raise _json_error(404, "no such member")
+            raise _json_error(404, "no such member", "member.not_found")
         if target.id == admin.id:
-            raise _json_error(409, "Delete your own account from Your account instead.")
+            raise _json_error(
+                409, "Delete your own account from Your account instead.", "member.delete_self"
+            )
         if target.is_admin and self.db.admin_count() <= 1:
-            raise _json_error(409, "There must be at least one admin.")
-        await self._remove(target.id, "You were removed from the fleet.")
+            raise _json_error(409, "There must be at least one admin.", "admin.last")
+        await self._remove(target.id, said("You were removed from the fleet.", "member.removed"))
         return web.json_response({"ok": True})
 
     # -- wings (spec decision 32)
@@ -1334,7 +1385,7 @@ class Hub:
     def _wing(self, request: web.Request) -> dict:
         wing = self.db.wing(_int(request.match_info["id"]))
         if wing is None:
-            raise _json_error(404, "no such wing")
+            raise _json_error(404, "no such wing", "wing.not_found")
         return wing
 
     def _wing_fields(self, body: dict, *, wing_id: int | None = None) -> dict:
@@ -1343,38 +1394,54 @@ class Hub:
         if "name" in body or wing_id is None:
             name = clean_name(str(body.get("name") or ""))
             if not name:
-                raise _json_error(400, "Give the wing a name.")
+                raise _json_error(400, "Give the wing a name.", "wing.name_missing")
             out["name"] = name
         if "tag" in body or wing_id is None:
             tag = "".join(str(body.get("tag") or "").split()).upper()
             if not WING_TAG.match(tag):
-                raise _json_error(400, "A tag is 2 to 4 letters or digits.")
+                raise _json_error(400, "A tag is 2 to 4 letters or digits.", "wing.bad_tag")
             out["tag"] = tag
         if "colour" in body or wing_id is None:
             colour = body.get("colour")
             if colour not in WING_COLOURS:
-                raise _json_error(400, f"colour is one of {', '.join(WING_COLOURS)}")
+                raise _json_error(
+                    400,
+                    "colour is one of {options}",
+                    "wing.bad_colour",
+                    options=", ".join(WING_COLOURS),
+                )
             out["colour"] = colour
         if "description" in body:
             text = " ".join(str(body["description"] or "").split())
-            if len(text) > 200:
-                raise _json_error(400, "Keep the description under 200 characters.")
+            if len(text) > MAX_WING_DESCRIPTION:
+                raise _json_error(
+                    400,
+                    "Keep the description under {limit} characters.",
+                    "wing.description_too_long",
+                    limit=MAX_WING_DESCRIPTION,
+                )
             out["description"] = text or None
         if "voice" in body:
             link = str(body["voice"] or "").strip()
             if link and (len(link) > 300 or not _https_link(link)):
-                raise _json_error(400, "The voice channel is a link starting with https://.")
+                raise _json_error(
+                    400, "The voice channel is a link starting with https://.", "wing.bad_voice"
+                )
             out["voice"] = link or None
         if "lead" in body:
             lead = body["lead"] or None
             if lead is not None:
                 member = self.db.member(str(lead))
                 if member is None or not member.active:
-                    raise _json_error(400, "The lead must be a member of the fleet.")
+                    raise _json_error(
+                        400, "The lead must be a member of the fleet.", "wing.lead_not_member"
+                    )
             out["lead"] = lead
         taken = self.db.wing_taken(out.get("name", ""), out.get("tag", ""), but=wing_id)
+        if taken == "name":
+            raise _json_error(409, "Another wing already has that name.", "wing.name_taken")
         if taken:
-            raise _json_error(409, f"Another wing already has that {taken}.")
+            raise _json_error(409, "Another wing already has that tag.", "wing.tag_taken")
         return out
 
     async def wings(self, request: web.Request) -> web.Response:
@@ -1388,9 +1455,17 @@ class Hub:
         if kind == "pickup":
             # For tonight (decision 33): whoever starts it leads it and flies with it.
             if not self.can_start_pickup(member):
-                raise _json_error(403, "This fleet's admins haven't let you start pick-up wings.")
+                raise _json_error(
+                    403,
+                    "This fleet's admins haven't let you start pick-up wings.",
+                    "wing.pickup_not_allowed",
+                )
             if any(w["kind"] == "pickup" and w["lead"] == member.id for w in self.db.wings()):
-                raise _json_error(409, "You already lead a pick-up wing, so close it first.")
+                raise _json_error(
+                    409,
+                    "You already lead a pick-up wing, so close it first.",
+                    "wing.pickup_already",
+                )
             fields = {**self._wing_fields({**body, "lead": None}), "kind": "pickup"}
             fields["lead"] = member.id
             wing_id = self.db.new_wing(fields, member.id)
@@ -1398,13 +1473,15 @@ class Hub:
         elif kind == "standing":
             if not self.can(member, "wings"):
                 raise _json_error(
-                    403, "Only admins, and officers if the admins allow it, start standing wings."
+                    403,
+                    "Only admins, and officers if the admins allow it, start standing wings.",
+                    "wing.start_not_allowed",
                 )
             fields = self._wing_fields(body)
             fields.setdefault("lead", member.id)
             wing_id = self.db.new_wing(fields, member.id)
         else:
-            raise _json_error(400, "kind is standing or pickup")
+            raise _json_error(400, "kind is standing or pickup", "wing.bad_kind")
         log.info("%s started the %s wing %s", member.name, kind, fields["name"])
         self.fleet.refresh_wings()
         return web.json_response(self.db.wing(wing_id), status=201)
@@ -1438,13 +1515,21 @@ class Hub:
         manager = self.can(member, "wings")
         lead = wing["lead"] == member.id
         if not manager and not lead:
-            raise _json_error(403, "Only the wing's lead and those who manage wings change it.")
+            raise _json_error(
+                403,
+                "Only the wing's lead and those who manage wings change it.",
+                "wing.change_not_allowed",
+            )
         if "lead" in body:
             # A pick-up wing's lead can hand it over, to someone in it.
             if not manager and wing["kind"] != "pickup":
-                raise _json_error(403, "Only those who manage wings change the lead.")
+                raise _json_error(
+                    403, "Only those who manage wings change the lead.", "wing.lead_not_allowed"
+                )
             if wing["kind"] == "pickup" and body["lead"] not in {m["id"] for m in wing["members"]}:
-                raise _json_error(400, "A pick-up wing's lead is someone in it.")
+                raise _json_error(
+                    400, "A pick-up wing's lead is someone in it.", "wing.lead_not_in_it"
+                )
         self.db.update_wing(wing["id"], self._wing_fields(body, wing_id=wing["id"]))
         self.fleet.refresh_wings()
         return web.json_response(self.db.wing(wing["id"]))
@@ -1454,7 +1539,11 @@ class Hub:
         wing = self._wing(request)
         own_pickup = wing["kind"] == "pickup" and wing["lead"] == member.id
         if not own_pickup and not self.can(member, "wings"):
-            raise _json_error(403, "Only admins, and officers if the admins allow it, close wings.")
+            raise _json_error(
+                403,
+                "Only admins, and officers if the admins allow it, close wings.",
+                "wing.close_not_allowed",
+            )
         self.db.delete_wing(wing["id"])
         log.info("%s closed the wing %s", member.name, wing["name"])
         self.fleet.refresh_wings()
@@ -1470,7 +1559,7 @@ class Hub:
         wing = self._wing(request)
         target = self.db.member(request.match_info["member"])
         if target is None or not target.active:
-            raise _json_error(404, "no such member")
+            raise _json_error(404, "no such member", "member.not_found")
         return web.json_response({"state": self._put_wing_member(member, wing, target)})
 
     def _put_wing_member(self, member: Member, wing: dict, target: Member) -> str | None:
@@ -1480,7 +1569,11 @@ class Hub:
             # Anyone joins a pick-up wing; a standing wing's lead lets people in.
             state = "member" if wing["kind"] == "pickup" else "asked"
         else:
-            raise _json_error(403, "Only the wing's lead and those who manage wings add people.")
+            raise _json_error(
+                403,
+                "Only the wing's lead and those who manage wings add people.",
+                "wing.add_not_allowed",
+            )
         self.db.set_wing_member(wing["id"], target.id, state)
         if wing["kind"] == "pickup":
             self._fly_pickup(target.id, wing["id"])
@@ -1493,13 +1586,17 @@ class Hub:
         wing = self._wing(request)
         target_id = request.match_info["member"]
         if target_id != member.id and not self._manages_members(member, wing):
-            raise _json_error(403, "Only the wing's lead and those who manage wings remove people.")
+            raise _json_error(
+                403,
+                "Only the wing's lead and those who manage wings remove people.",
+                "wing.remove_not_allowed",
+            )
         self._drop_wing_member(wing, target_id)
         return web.json_response({"ok": True})
 
     def _drop_wing_member(self, wing: dict, member_id: str) -> None:
         if not self._leave(wing, member_id):
-            raise _json_error(404, "not in that wing")
+            raise _json_error(404, "not in that wing", "wing.not_in_it")
         self.fleet.refresh_wings()
 
     async def my_wing(self, request: web.Request) -> web.Response:
@@ -1512,7 +1609,9 @@ class Hub:
         if wing_id is not None:
             wing_id = _int(str(wing_id))
             if self.db.wing_state(wing_id, member.id) != "member":
-                raise _json_error(400, "You can only fly with a wing you're in.")
+                raise _json_error(
+                    400, "You can only fly with a wing you're in.", "wing.fly_not_in_it"
+                )
         self.db.set_flying_with(member.id, wing_id)
         self.fleet.refresh_wings()
         return self.fleet.wing_of.get(member.id)
@@ -1526,10 +1625,10 @@ class Hub:
         if action == "fly":
             return web.json_response({"wing": self._fly_with(member, body.get("wing"))})
         if action not in ("join", "leave"):
-            raise _json_error(400, "action is join, leave or fly")
+            raise _json_error(400, "action is join, leave or fly", "wing.bad_action")
         wing = self.db.wing(_int(str(body.get("wing"))))
         if wing is None:
-            raise _json_error(404, "no such wing")
+            raise _json_error(404, "no such wing", "wing.not_found")
         if action == "leave":
             self._drop_wing_member(wing, member.id)
             return web.json_response({"state": None})
@@ -1543,12 +1642,14 @@ class Hub:
         try:
             result = fn(member, *args)
         except OpError as exc:
-            raise _json_error(exc.status, str(exc)) from None
+            raise _answer(exc.status, exc.said) from None
         except (TypeError, AttributeError, KeyError) as exc:
             # A body of the wrong shape (a list where a name goes, a missing part): the
             # sender's mistake, not the hub's.
             log.info("An ops request that couldn't be read: %r", exc)
-            raise _json_error(400, "That isn't something the hub can read.") from None
+            raise _json_error(
+                400, "That isn't something the hub can read.", "request.unreadable"
+            ) from None
         if isinstance(result, dict) and "signups" in result and "wings" in result:
             result = self.ops.for_viewer(member, result)
         return web.json_response(result)
@@ -1717,7 +1818,7 @@ class Hub:
             or not 0 < len(names) <= 3000
             or not all(isinstance(n, str) and 0 < len(n) <= 80 for n in names)
         ):
-            raise _json_error(400, "names is a list of ship names")
+            raise _json_error(400, "names is a list of ship names", "ships.bad_names")
         channel = str(body.get("channel") or "")[:16] or None
         held = self.ship_catalog()
         if held.get("channel") == "LIVE" and channel != "LIVE":
@@ -1751,12 +1852,14 @@ class Hub:
         catalog, deck = body.get("catalog"), body.get("deck")
         actions = catalog.get("actions") if isinstance(catalog, dict) else None
         if not isinstance(actions, list) or len(actions) > 5000:
-            raise _json_error(400, "catalog is {actions: [...]}")
+            raise _json_error(
+                400, "catalog is {shape}", "actions.bad_catalog", shape="{actions: [...]}"
+            )
         if deck is not None and not isinstance(deck, dict):
-            raise _json_error(400, "deck is an object or null")
+            raise _json_error(400, "deck is an object or null", "actions.bad_deck")
         m = self.fleet.live(member)
         if agent.id not in m.sockets:
-            raise _json_error(409, "this PC isn't connected")
+            raise _json_error(409, "this PC isn't connected", "pc.not_connected")
         m.actions_info[agent.id] = {
             "catalog": catalog,
             "deck": deck,
@@ -1775,9 +1878,9 @@ class Hub:
         try:
             level, look = looks.checked(await _body(request))
         except looks.LookError as exc:
-            raise _json_error(400, str(exc)) from None
+            raise _answer(400, exc.said) from None
         except RecursionError:
-            raise _json_error(400, "nothing goes that deep") from None
+            raise _json_error(400, "nothing goes that deep", "looks.too_deep") from None
         self.db.set_look(agent.id, member.id, level, None if level == "off" else looks.packed(look))
         if member.id in self.fleet.members:
             self.fleet.look_changed(member.id)
@@ -1787,7 +1890,9 @@ class Hub:
         """All of what a member lets the fleet take copies of."""
         found = self.fleet.seen_look(member_id) if member_id in self.fleet.members else None
         if found is None or found[0] != "save":
-            raise _json_error(404, "They don't share copies of their layouts and themes.")
+            raise _json_error(
+                404, "They don't share copies of their layouts and themes.", "looks.not_shared"
+            )
         look = found[1]
         return web.json_response({"layouts": look["layouts"], "themes": look["themes"]})
 
@@ -1810,11 +1915,13 @@ class Hub:
             return m, agent_id, None
         if not CREW_ACTIONS:
             # Off since decision 254.1, whatever an agent says it granted (older ones grant).
-            raise _json_error(403, "Actions on other members' ships are switched off.")
+            raise _json_error(
+                403, "Actions on other members' ships are switched off.", "actions.crew_off"
+            )
         crew = m.crew.get(agent_id, {}) if m is not None and agent_id is not None else {}
         grant = crew.get(me.id)
         if grant is None:
-            raise _json_error(403, "You don't have Actions on this ship.")
+            raise _json_error(403, "You don't have Actions on this ship.", "actions.not_granted")
         return m, agent_id, grant
 
     async def agent_crew(self, request: web.Request) -> web.Response:
@@ -1822,8 +1929,10 @@ class Hub:
         agent, member = self._agent_member(request)
         body = await _body(request)
         grants = body.get("grants")
-        if not isinstance(grants, list) or len(grants) > 12:
-            raise _json_error(400, "grants is a list (at most 12)")
+        if not isinstance(grants, list) or len(grants) > MAX_GRANTS:
+            raise _json_error(
+                400, "grants is a list (at most {most})", "crew.bad_grants", most=MAX_GRANTS
+            )
         crew: dict[str, dict] = {}
         for g in grants:
             ok = (
@@ -1835,7 +1944,12 @@ class Hub:
                 and all(isinstance(a, str) and len(a) <= 128 for a in g["actions"])
             )
             if not ok:
-                raise _json_error(400, "each grant is {member, name, role, actions}")
+                raise _json_error(
+                    400,
+                    "each grant is {shape}",
+                    "crew.bad_grant",
+                    shape="{member, name, role, actions}",
+                )
             crew[g["member"]] = {
                 "name": str(g.get("name") or "")[:80],
                 "role": g["role"],
@@ -1845,7 +1959,7 @@ class Hub:
             crew = {}  # decision 254.1: an older agent's grants are taken and kept by no one
         m = self.fleet.live(member)
         if agent.id not in m.sockets:
-            raise _json_error(409, "this PC isn't connected")
+            raise _json_error(409, "this PC isn't connected", "pc.not_connected")
         before = set(m.crew.get(agent.id, {}))
         m.crew[agent.id] = crew
         self.fleet.push_crew(before | set(crew))
@@ -1925,10 +2039,12 @@ class Hub:
 
     async def _member_action(self, me: Member, member_id: str, body: dict) -> web.Response:
         if not me.active:
-            raise _json_error(403, "membership suspended")
+            raise _json_error(403, "membership suspended", "pc.member_suspended")
         action, phase = body.get("action"), body.get("phase", "tap")
         if not isinstance(action, str) or not action or phase not in ("tap", "down", "up"):
-            raise _json_error(400, "action is a name; phase is tap, down or up")
+            raise _json_error(
+                400, "action is a name; phase is tap, down or up", "actions.bad_action"
+            )
         m, agent_id, _grant = self._actions_target(me, member_id)
         if m is None or agent_id is None:
             return web.json_response(
@@ -1969,6 +2085,9 @@ class Hub:
             "updated_at": cache.get("fleet_at"),
             "ships": len(cache.get("vehicles") or []),
             "error": cache.get("error"),
+            # The sentence's code and values (decision 331.1), kept with it.
+            "error_code": cache.get("error_code"),
+            "error_values": cache.get("error_values"),
         }
 
     async def _set_fleetyards(self, admin: Member, slug: str) -> None:
@@ -1983,7 +2102,7 @@ class Hub:
         try:
             await self.fleetyards.check(self.http, slug)
         except FleetYardsError as exc:
-            raise _json_error(400, str(exc)) from None
+            raise _answer(400, exc.said) from None
         self.db.set_setting("fleetyards_fleet", slug)
         log.info("%s switched FleetYards on for the fleet %s", admin.name, slug)
         task = asyncio.create_task(self.fleetyards.refresh(self.http, force=True))
@@ -2010,7 +2129,7 @@ class Hub:
         member = await self._member(request)
         name = str((await _body(request)).get("username") or "").strip()
         if name and not USERNAME.match(name):
-            raise _json_error(400, "That's not a FleetYards username.")
+            raise _json_error(400, "That's not a FleetYards username.", "fleetyards.bad_username")
         self.db.set_fleetyards(member.id, name or None)
         updated = self.db.member(member.id)
         assert updated is not None
@@ -2019,7 +2138,7 @@ class Hub:
     async def admin_fleetyards_refresh(self, request: web.Request) -> web.Response:
         await self._admin(request)
         if not self.fleetyards.fleet() or self.http is None:
-            raise _json_error(409, "FleetYards is off.")
+            raise _json_error(409, "FleetYards is off.", "fleetyards.off")
         await self.fleetyards.refresh(self.http, force=True)
         return web.json_response(self._fleetyards_status())
 
@@ -2044,7 +2163,7 @@ class Hub:
             try:
                 self.ops.delete(member, op_id)
             except OpError as exc:
-                raise _json_error(exc.status, str(exc)) from None
+                raise _answer(exc.status, exc.said) from None
             return web.json_response({"deleted": op_id})
         if action == "command":
             change = {k: body[k] for k in ("commander", "deputy") if k in body}
@@ -2100,6 +2219,7 @@ class Hub:
             "ready_check, start, go, regroup, end, move, remove, team, objective, prep, "
             "prep_ack, on, ask, "
             "cancel_ask, answer, invite or decline",
+            "op.bad_agent_action",
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:
@@ -2118,15 +2238,25 @@ class Hub:
         role = body.get("role", "member")
         # Integration keys only invite members: a bot can't hand out officer or admin.
         if role not in ROLES or (role != "member" and not any_role):
-            raise _json_error(
-                400, "role is member, officer or admin" if any_role else "role must be member"
-            )
+            if any_role:
+                raise _json_error(400, "role is member, officer or admin", "role.unknown")
+            raise _json_error(400, "role must be member", "role.member_only")
         days = body.get("days", 7)
         uses = body.get("uses", 1)
         if days is not None and days not in INVITE_DAYS:
-            raise _json_error(400, f"days is one of {sorted(INVITE_DAYS)} or null")
+            raise _json_error(
+                400,
+                "days is one of {options} or null",
+                "invite.bad_days",
+                options=str(sorted(INVITE_DAYS)),
+            )
         if uses is not None and uses not in INVITE_USES:
-            raise _json_error(400, f"uses is one of {sorted(INVITE_USES)} or null")
+            raise _json_error(
+                400,
+                "uses is one of {options} or null",
+                "invite.bad_uses",
+                options=str(sorted(INVITE_USES)),
+            )
         invite, code = self.db.new_invite(
             role=role,
             note=body.get("note"),
@@ -2149,7 +2279,7 @@ class Hub:
     async def admin_invite_revoke(self, request: web.Request) -> web.Response:
         await self._admin(request)
         if not self.db.revoke_invite(_int(request.match_info["id"])):
-            raise _json_error(404, "no such invite")
+            raise _json_error(404, "no such invite", "invite.not_found")
         return web.json_response({"ok": True})
 
     async def admin_settings(self, request: web.Request) -> web.Response:
@@ -2196,7 +2326,12 @@ class Hub:
         if "officer_can" in body:
             chosen = body["officer_can"]
             if not isinstance(chosen, list) or not set(chosen) <= OFFICER_CAN.keys():
-                raise _json_error(400, f"officer_can is a list of {', '.join(OFFICER_CAN)}")
+                raise _json_error(
+                    400,
+                    "officer_can is a list of {options}",
+                    "settings.bad_officer_can",
+                    options=", ".join(OFFICER_CAN),
+                )
             self.db.set_setting("officer_can", json.dumps([k for k in OFFICER_CAN if k in chosen]))
         if "fleetyards_fleet" in body:
             await self._set_fleetyards(admin, str(body["fleetyards_fleet"] or "").strip().lower())
@@ -2204,17 +2339,22 @@ class Hub:
             self._set_update_channel(admin, body["update_channel"])
         if "ship_models" in body:
             if not isinstance(body["ship_models"], bool):
-                raise _json_error(400, "ship_models is true or false")
+                raise _json_error(400, "ship_models is true or false", "settings.bad_ship_models")
             self.db.set_setting("ship_models_off", None if body["ship_models"] else "1")
         if "member_looks" in body:
             if not isinstance(body["member_looks"], bool):
-                raise _json_error(400, "member_looks is true or false")
+                raise _json_error(400, "member_looks is true or false", "settings.bad_member_looks")
             if body["member_looks"] != self.fleet.looks_on():
                 self.db.set_setting("member_looks_off", None if body["member_looks"] else "1")
                 self.fleet.refresh_looks()
         if "pickup_starters" in body:
             if body["pickup_starters"] not in PICKUP_STARTERS:
-                raise _json_error(400, f"pickup_starters is one of {', '.join(PICKUP_STARTERS)}")
+                raise _json_error(
+                    400,
+                    "pickup_starters is one of {options}",
+                    "settings.bad_pickup_starters",
+                    options=", ".join(PICKUP_STARTERS),
+                )
             self.db.set_setting("pickup_starters", body["pickup_starters"])
         for key, value in discord.items():
             self.db.set_setting(key, value)
@@ -2229,21 +2369,16 @@ class Hub:
     async def _discord_changes(self, body: dict) -> dict[str, str | None]:
         """The Discord settings in this save, checked (spec decision 29). An empty value
         clears the setting; the secret is left alone unless a new one is given."""
-        labels = {
-            "discord_client_id": "The Client ID",
-            "discord_guild_id": "The server ID",
-            "discord_member_role_id": "The member role ID",
-        }
         out: dict[str, str | None] = {}
-        for key, label in labels.items():
+        for key in ("discord_client_id", "discord_guild_id", "discord_member_role_id"):
             if key in body:
                 value = "".join(str(body[key] or "").split())
                 if value and not SNOWFLAKE.match(value):
-                    raise _json_error(400, f"{label} is a number; copy it from Discord.")
+                    raise _not_a_discord_id(key)
                 out[key] = value or None
         secret = "".join(str(body.get("discord_client_secret") or "").split())
         if len(secret) > 128:
-            raise _json_error(400, "That's not a Discord client secret.")
+            raise _json_error(400, "That's not a Discord client secret.", "discord.bad_secret")
         if secret or body.get("discord_clear_secret"):
             out["discord_client_secret"] = secret or None
         if self.auth.client and {"discord_client_id", "discord_client_secret"} & out.keys():
@@ -2263,6 +2398,7 @@ class Hub:
                     400,
                     "Discord didn't accept that Client ID and Client Secret. Copy "
                     "both from the application's OAuth2 page (reset the secret if needed).",
+                    "discord.not_accepted",
                 )
         return out
 
@@ -2333,7 +2469,9 @@ class Hub:
         for whoever runs it. ``{"channel", "at", "by", "by_id"}``."""
         host = self._hosted()
         if channel not in CHANNELS:
-            raise _json_error(400, "update_channel is stable or beta")
+            raise _json_error(
+                400, "update_channel is stable or beta", "settings.bad_update_channel"
+            )
         if channel == (self._asked(UPDATE_CHANNEL) or {"channel": STABLE}).get("channel"):
             return
         asked = {"channel": channel, "at": now_ms(), "by": admin.name, "by_id": admin.id}
@@ -2342,14 +2480,18 @@ class Hub:
 
     def _hosted(self) -> dict:
         if self.cfg.host is None:
-            raise _json_error(404, "this hub isn't hosted for the org; whoever runs it decides")
+            raise _json_error(
+                404, "this hub isn't hosted for the org; whoever runs it decides", "hub.not_hosted"
+            )
         return self.cfg.host
 
     async def admin_restart(self, request: web.Request) -> web.Response:
         """End, for whatever runs this hub to start it again (``Config.restarts``)."""
         admin = await self._admin(request)
         if not self.cfg.restarts:
-            raise _json_error(404, "this hub can't restart itself; whoever runs it can")
+            raise _json_error(
+                404, "this hub can't restart itself; whoever runs it can", "hub.no_restart"
+            )
         log.warning("%s restarted this hub (Admin → Settings).", admin.name)
         # The answer first: the page waits for the hub to come back once it has it.
         asyncio.get_running_loop().call_later(0.5, self.ending.set)
@@ -2360,7 +2502,7 @@ class Hub:
         host = self._hosted()
         typed = " ".join(str((await _body(request)).get("confirm", "")).split())
         if typed.casefold() != self.auth.org_name().casefold():
-            raise _json_error(400, "type the org's name to confirm")
+            raise _json_error(400, "type the org's name to confirm", "hub.close_unconfirmed")
         if self._close_request() is None:
             self.db.set_setting(
                 CLOSE_REQUEST, json.dumps({"at": now_ms(), "by": admin.name, "by_id": admin.id})
@@ -2396,7 +2538,7 @@ class Hub:
         await self._admin(request)
         key_id = _int(request.match_info["id"])
         if not self.db.delete_api_key(key_id):
-            raise _json_error(404, "no such key")
+            raise _json_error(404, "no such key", "key.not_found")
         for ws in list(self._key_streams.pop(key_id, set())):
             await ws.close(code=4001, message=b"This API key was deleted.")
         return web.json_response({"ok": True})
@@ -2419,7 +2561,7 @@ class Hub:
         self._api_key(request, "read")
         mid = request.match_info["id"]
         if mid not in self.fleet.members:
-            raise _json_error(404, "no such member")
+            raise _json_error(404, "no such member", "member.not_found")
         return web.json_response(
             {"summary": self.fleet.roster.get(mid), "snapshot": self.fleet.member_state(mid)}
         )
@@ -2467,7 +2609,7 @@ class Hub:
         agent, member = self._agent_member(request)
         member = await self.auth.recheck(member)
         if not member.active:
-            raise _json_error(403, "membership suspended")
+            raise _json_error(403, "membership suspended", "pc.member_suspended")
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=AGENT_MAX_MESSAGE)
         await ws.prepare(request)
         live = self.fleet.agent_connected(member, agent.id, ws)
@@ -2506,8 +2648,18 @@ class Hub:
                 except (ProtocolError, ValueError) as exc:
                     fatal = isinstance(exc, ProtocolError) and exc.fatal
                     bad += 1
-                    code = exc.code if isinstance(exc, ProtocolError) else "bad_json"
-                    await ws.send_json({"type": "error", "code": code, "message": str(exc)})
+                    if isinstance(exc, ProtocolError):
+                        code, told = exc.code, exc.said
+                    else:
+                        # Not the hub's sentence: the JSON reader's own words, or the
+                        # model's, passed on as a value (decision 331.1).
+                        code = "bad_json"
+                        told = said("{detail}", "message.unreadable", detail=str(exc))
+                    # `code` is what the agent does about it; the sentence's own code goes
+                    # beside it.
+                    await ws.send_json(
+                        {"type": "error", "code": code, "message": told["error"], **beside(told)}
+                    )
                     if fatal or bad > 20:
                         await ws.close(code=4002, message=code.encode())
                         break
@@ -2524,7 +2676,7 @@ class Hub:
 
     async def ws_view(self, request: web.Request) -> web.StreamResponse:
         if request.headers.get("Origin") not in (None, self.cfg.origin):
-            raise _json_error(403, "cross-site request refused")
+            raise _json_error(403, "cross-site request refused", "request.cross_site")
         # A browser signs in with its session; a linked PC's agent with its token, for the
         # fleet view in its local dashboard (it relays this stream to 127.0.0.1).
         session = None
@@ -2535,12 +2687,14 @@ class Hub:
             # A PC's key doesn't go by a session, so nothing has looked at the role yet.
             member = await self.auth.recheck(member)
             if not member.active:
-                raise _json_error(403, "membership suspended")
+                raise _json_error(403, "membership suspended", "pc.member_suspended")
         else:
             member = await self._member(request)
             session = self.db.session_public_id(self.auth.sid(request))
         if sum(v.member_id == member.id for v in self.fleet.viewers) >= MAX_VIEWS_PER_MEMBER:
-            raise _json_error(429, "You have too many fleet pages open. Close some and reload.")
+            raise _json_error(
+                429, "You have too many fleet pages open. Close some and reload.", "view.too_many"
+            )
         ws = web.WebSocketResponse(heartbeat=25, max_msg_size=4096)
         await ws.prepare(request)
         viewer = Viewer(ws, member, session, agent_id)
@@ -2617,11 +2771,27 @@ def _https_link(link: str) -> bool:
     return parts.scheme == "https" and bool(parts.netloc) and " " not in link
 
 
+def _not_a_discord_id(setting: str) -> web.HTTPException:
+    """A Discord setting that should be one of Discord's ids and isn't: each its own
+    sentence, so each can be said whole in another language (decision 331.1)."""
+    if setting == "discord_client_id":
+        return _json_error(
+            400, "The Client ID is a number; copy it from Discord.", "discord.bad_client_id"
+        )
+    if setting == "discord_guild_id":
+        return _json_error(
+            400, "The server ID is a number; copy it from Discord.", "discord.bad_server_id"
+        )
+    return _json_error(
+        400, "The member role ID is a number; copy it from Discord.", "discord.bad_role_id"
+    )
+
+
 def _int(value: str) -> int:
     try:
         return int(value)
     except (TypeError, ValueError):
-        raise _json_error(400, "expected a number") from None
+        raise _json_error(400, "expected a number", "request.not_number") from None
 
 
 async def serve(cfg: Config) -> None:

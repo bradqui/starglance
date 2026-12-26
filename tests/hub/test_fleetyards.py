@@ -270,7 +270,7 @@ def test_keeping_to_fleetyards_limits(monkeypatch):
                 # A 429: the hub waits the Retry-After, even when an admin asks again.
                 fake.retry_after = "120"
                 assert await tries() == 1
-                assert "pause" in f.cache()["error"] and "2 minutes" in f.cache()["error"]
+                assert "pause" in f.cache()["error"] and "2 min." in f.cache()["error"]
                 assert await tries(force=True) == 0
                 later(1)
                 assert await tries(force=True) == 0
@@ -283,7 +283,7 @@ def test_keeping_to_fleetyards_limits(monkeypatch):
                 reset = datetime.fromtimestamp((clock[0] + 10 * 60_000) / 1000, UTC)
                 fake.left, fake.reset = fy.LOW - 1, reset.isoformat()
                 assert await tries(force=True) == 1, "one page, then it waits"
-                assert "10 minutes" in f.cache()["error"]
+                assert "10 min." in f.cache()["error"]
                 fake.left = fake.reset = None
                 later(5)
                 assert await tries(force=True) == 0

@@ -10,6 +10,7 @@ import { lists, type ListsState } from "./lists.svelte";
 import type { ToolPart, ToolsProblem, ToolsState } from "./tools.svelte";
 import type {
   AgentState,
+  DeviceAction,
   LinkOffer,
   ReplayIndex,
   ReplayStatus,
@@ -56,7 +57,7 @@ export class LiveConnection {
   /** A "Link this PC" link from a hub's page, for the person to confirm (this PC only). */
   offer = $state.raw<LinkOffer | null>(null);
   /** The latest action a paired device used (the PC's own notice, spec decision 63). */
-  deviceAction = $state.raw<{ device: string; action?: string; text?: string; at: number } | null>(null);
+  deviceAction = $state.raw<DeviceAction | null>(null);
   /** Crew on this ship, per fleet (spec decision 65); null until the agent says. */
   crew = $state.raw<CrewState | null>(null);
   /** Your tool records (decisions 271.1, 271.2); null until the agent says. */
@@ -264,14 +265,20 @@ export class LiveConnection {
       case "crew_notice":
         this.crewNotice = { names: (msg.names as string[]) ?? [], at: Date.now() };
         break;
-      case "device_action":
+      case "device_action": {
+        // (With the codes for its words, which the notice says them by: lib/told.ts.)
+        const coded = msg as unknown as DeviceAction;
         this.deviceAction = {
           device: String(msg.device),
+          device_code: coded.device_code,
+          device_values: coded.device_values,
           action: typeof msg.action === "string" ? msg.action : undefined,
           text: typeof msg.text === "string" ? msg.text : undefined,
+          text_code: coded.text_code,
           at: Date.now(),
         };
         break;
+      }
       case "replay_index":
         this.replayIndex = msg as unknown as ReplayIndex;
         break;

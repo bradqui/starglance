@@ -2,6 +2,7 @@
 // every window and paired device showing the cockpit can be in one. They're changed on the
 // PC only: opened from a file, or removed. They can be whole translations, so a page asks
 // for them only when it needs them: it's in one, or Settings is listing them.
+import type { Said } from "../actions/said";
 import { KeptStore } from "../kept.svelte";
 import { showOwn, t } from "./lang.svelte";
 import { LANGUAGES } from "./languages";
@@ -21,8 +22,8 @@ export class LanguageStore extends KeptStore<OwnLanguage> {
     return { ...l, words: { ...l.words }, id: newLanguageId(), name: this.freeName(l.name) };
   }
 
-  protected cantLoad(): string {
-    return t("look.language.own.unread");
+  protected cantLoad(): Said {
+    return () => t("look.language.own.unread");
   }
 
   /** A name none of them has, nor any language Starglance comes in: "Français 2". */

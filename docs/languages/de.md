@@ -54,3 +54,40 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 6. **The game's own words that sound odd outside it:** Herausschleudern, Verbrecherstufe, CommLink-Reichweite, Grüßen, Brieftasche.
 7. **The trust questions:** Other devices, Actions from a fleet's page, linking a fleet, Discord sign-in, opening somebody else's file.
 8. **A ship takes "die"** ("an Bord der {ship}"), which is wrong for a ground vehicle.
+
+## Errors
+
+What the hub and the agent answer when something can't be done (the keys that start with `error.`). The terms the table above doesn't have:
+
+| English | German |
+|---|---|
+| bag / bag type / bag slot (Mining) | Sack / Sacktyp / Sackplatz |
+| attached / stowed / rack | angebracht / verstaut / Halterung |
+| mining ship / carrier | Bergbauschiff / Transporter |
+| rate (aUEC per SCU) | Preis |
+| tool records / mining records | Werkzeug-Aufzeichnungen / Bergbau-Aufzeichnungen |
+| session | Sitzung |
+| cargo panel / cargo list | Frachtpanel / Frachtliste |
+| Print Screen (the key) | die Druck-Taste |
+| key bindings | Tastenbelegung, as the game's menu says |
+| name service / certificate / certificate authority | Namensdienst / Zertifikat / Zertifizierungsstelle |
+| certificate request | Zertifikatsanforderung |
+| checksum / signature / publisher | Prüfsumme / Signatur / Herausgeber |
+| suspended (a membership) | gesperrt |
+| crewmate / crew grant | Crewmitglied / Freigabe |
+| starting rank | Startrang |
+| prep item | Vorbereitungspunkt |
+| time (a field's value) | Zeitpunkt |
+| disk | Datenträger |
+
+Capture Cargo keeps its English name until the Tools pages are translated. An answer to a program (a bot, a script) keeps the field names it sends (`action`, `grants`, `kind`) and its lower-case start. A setting or a button named in a sentence stands in quotation marks („Diesen PC verknüpfen“), because German has no other way to show where the name ends.
+
+Read these first:
+
+1. **The seven sentences Actions says for a key that couldn't be used,** which begin the fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*`. They had no German yet, so they were written here: "Die Taste konnte nicht ans Spiel gesendet werden.", "Star Citizen ist nicht das Fenster im Vordergrund.", "Tasten drücken funktioniert nur unter Windows." When Actions' own statuses get keys, these must begin with exactly those.
+2. **"Sack" for a mining bag** and "Sackplatz" for its slot. The game's item is an "Erzkapsel" (Ore Pod), and players may say "Saddlebag".
+3. **`error.notice.you_on_fleet_page`** ("Du, auf der Seite von {org}") goes where a device's name goes, in front of "hat … genutzt", so the sentence reads "Du, auf der Seite von {org} hat … genutzt".
+4. **`error.op.not_live`, `error.op.not_running` and `error.op.not_forming`:** "Er ist nicht live.", "Er läuft nicht.", "Er ist nicht beim Sammeln."
+5. **`error.tools.holder_is_single`** ("Etwas, das Dinge enthält, gibt es nur einzeln.") and **`error.prep.bad_reading`** ("Vorbereitung, die das Spiel sieht, ist eines von: {options}."): the English is terse, and the German is a guess at the same thing.
+6. **`error.update.bad_channel`** says "stable oder beta", the values a program sends, where Settings says "Stabil" and "Beta". `error.key.scope` keeps "Scope", the integration API's word.
+7. **"gesperrt" for a suspended membership** against "blockiert" for what Windows or a port does.

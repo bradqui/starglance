@@ -131,6 +131,14 @@ describe("the page's words (docs/UI.md)", () => {
     .filter((s) => s.includes("${") && /^[a-z]/.test(s) && s.includes("."))
     .map((s) => new RegExp(`^${s.split(/\$\{[^`{}]*(?:\{[^`{}]*\}[^`{}]*)*\}/).map((part) => part.replaceAll(".", "\\.")).join("[a-z0-9_]+")}$`));
 
+  // An error's key is built from the code the hub or the agent sent (`error.${code}`,
+  // lib/told.ts), and a code has dots of its own, which a built key's pattern doesn't take
+  // for one part. Such a key is used when one of the two lists of codes has its code, and
+  // only then (decision 341.1; tests/test_error_words.py and lang-errors.test.ts hold the
+  // rest), so an `error.` key nothing sends is still found here.
+  const sent = new Set(["hub/starglance_hub", "agent/starglance"].flatMap((dir) => Object.keys(JSON.parse(readFileSync(resolve(__dirname, "..", dir, "error_codes.json"), "utf8")) as Record<string, string>)));
+  const coded = (k: string) => k.startsWith("error.") && sent.has(k.slice("error.".length)) && all.includes("`error.${code}`");
+
   // The Windows app's tray menu, window titles and boxes say keys too (decision 344.5):
   // agent/starglance/words.py lists every one it uses, and tests/agent/test_words.py holds
   // that each is said somewhere in the app and is a plain message in every language.
@@ -138,7 +146,7 @@ describe("the page's words (docs/UI.md)", () => {
 
   it("uses every key", () => {
     expect(app.size).toBeGreaterThan(20);
-    const unused = Object.keys(en).filter((k) => !written.has(k) && !app.has(k) && !built.some((re) => re.test(k)));
+    const unused = Object.keys(en).filter((k) => !written.has(k) && !app.has(k) && !built.some((re) => re.test(k)) && !coded(k));
     expect(unused, "no code shows these: take them out of en.json, and out of every other language").toEqual([]);
   });
 

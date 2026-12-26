@@ -65,6 +65,7 @@ from starglance_shared.versions import (
 )
 
 from . import __version__, paths, winenv
+from .errors import Sentence, beside, said
 
 log = logging.getLogger(__name__)
 
@@ -91,8 +92,12 @@ def now_ms() -> int:
     return int(time.time() * 1000)
 
 
-class UpdateError(Exception):
-    pass
+class UpdateError(Sentence):
+    """Why an update didn't happen, in words for the player, with its code (spec decision
+    336.1, errors.py)."""
+
+
+NO_GITHUB = "Couldn't reach GitHub. Try again in a moment."
 
 
 def settings_file() -> Path:
@@ -204,7 +209,7 @@ def download_url(version: str, name: str) -> str:
     try:
         tag = release_tag(version)
     except ValueError as exc:
-        raise UpdateError(str(exc)) from exc
+        raise UpdateError("{detail}", "update.bad_version", detail=str(exc)) from exc
     return DOWNLOAD.format(tag=tag, name=name)
 
 
@@ -218,7 +223,9 @@ def expected_sum(sums: str, name: str = EXE_NAME) -> str:
             and re.fullmatch(r"[0-9a-fA-F]{64}", parts[0])
         ):
             return parts[0].lower()
-    raise UpdateError(f"The release's checksums don't list {name}.")
+    raise UpdateError(
+        "The release's checksums don't list {name}.", "update.not_in_checksums", name=name
+    )
 
 
 def authenticode(path: Path) -> tuple[str, str | None]:
@@ -238,7 +245,9 @@ def authenticode(path: Path) -> tuple[str, str | None]:
             creationflags=_NO_WINDOW if sys.platform == "win32" else 0,
         ).stdout
     except (OSError, subprocess.SubprocessError) as exc:
-        raise UpdateError(f"Couldn't check the signature: {exc}") from exc
+        raise UpdateError(
+            "Couldn't check the signature: {reason}", "update.signature_unchecked", reason=str(exc)
+        ) from exc
     status, _, subject = out.partition("|")
     return status.strip() or "Unknown", subject.strip() or None
 
@@ -291,16 +300,24 @@ def check_signature(
         trusted = {publisher(my_signer), *(publisher(s) for s in also)} - {None}
         if theirs != "Valid" or publisher(their_signer) not in trusted:
             raise UpdateError(
-                f"The download isn't signed by Starglance's publisher ({theirs}): not installed."
+                "The download isn't signed by Starglance's publisher ({status}): not installed.",
+                "update.other_publisher",
+                status=theirs,
             )
     elif theirs not in ("Valid", "NotSigned"):
-        raise UpdateError(f"The download's signature is broken ({theirs}): not installed.")
+        raise UpdateError(
+            "The download's signature is broken ({status}): not installed.",
+            "update.bad_signature",
+            status=theirs,
+        )
     elif mine != "NotSigned" and theirs != "Valid":
         # This copy has a signature Windows can't vouch for right now (damaged, or the
         # check itself failed): it was signed, so it doesn't take an unsigned update.
         raise UpdateError(
-            f"This copy's own signature couldn't be checked ({mine}), and the download "
-            "isn't signed: not installed."
+            "This copy's own signature couldn't be checked ({status}), and the download "
+            "isn't signed: not installed.",
+            "update.own_signature_unchecked",
+            status=mine,
         )
     return theirs == "Valid"
 
@@ -327,7 +344,10 @@ async def download(
                     if total:
                         progress(round(done / total, 2))
     if digest.hexdigest() != want:
-        raise UpdateError("The download doesn't match the release's checksum: not installed.")
+        raise UpdateError(
+            "The download doesn't match the release's checksum: not installed.",
+            "update.checksum_mismatch",
+        )
 
 
 def old_path(exe: Path) -> Path:
@@ -376,24 +396,40 @@ def smart_app_control() -> str | None:
     return {0: "off", 1: "on", 2: "evaluation"}.get(value)
 
 
-def blocked_message(exc: OSError, version: str, sac: str | None, *, signed: bool = False) -> str:
-    """Why the new version didn't start, in words a player can act on."""
+def blocked(exc: OSError, version: str, sac: str | None, *, signed: bool = False) -> dict:
+    """Why the new version didn't start, in words a player can act on (``errors.said``: a
+    whole sentence for each reason, so each can be said in another language)."""
+    new, current = version_name(version), version_name(__version__)
     if getattr(exc, "winerror", None) in _BLOCKED or sac == "on":
-        why = (
-            "Smart App Control or another security policy on this PC, even though the "
-            "download is code-signed"
-            if signed
-            else "Smart App Control blocks programs it doesn't recognise yet, and this "
-            "download isn't code-signed"
+        if signed:
+            return said(
+                "Windows blocked {new} from starting (Smart App Control or another security "
+                "policy on this PC, even though the download is code-signed). "
+                "You're still on {current}, and nothing was changed.",
+                "update.blocked_signed",
+                new=new,
+                current=current,
+            )
+        return said(
+            "Windows blocked {new} from starting (Smart App Control blocks programs it "
+            "doesn't recognise yet, and this download isn't code-signed). "
+            "You're still on {current}, and nothing was changed.",
+            "update.blocked_unsigned",
+            new=new,
+            current=current,
         )
-        return (
-            f"Windows blocked {version_name(version)} from starting ({why}). "
-            f"You're still on {version_name(__version__)}, and nothing was changed."
-        )
-    return (
-        f"Windows wouldn't start {version_name(version)} ({exc}). "
-        f"You're still on {version_name(__version__)}."
+    return said(
+        "Windows wouldn't start {new} ({reason}). You're still on {current}.",
+        "update.wont_start",
+        new=new,
+        reason=str(exc),
+        current=current,
     )
+
+
+def blocked_message(exc: OSError, version: str, sac: str | None, *, signed: bool = False) -> str:
+    """The same, as the sentence alone."""
+    return blocked(exc, version, sac, signed=signed)["error"]
 
 
 def remove_old(exe: Path, *, tries: int = 100, wait_s: float = 2.0) -> bool:
@@ -455,6 +491,8 @@ class Updater:
         """idle | downloading | checking | installing | error"""
         self.progress: float | None = None
         self.error: str | None = None
+        self.error_told: dict | None = None
+        """What ``error`` says, with its code (``errors.said``), for the page."""
         self.auto = load_auto()
         self.check = load_check()
         self.channel = load_channel()
@@ -471,6 +509,7 @@ class Updater:
         """When GitHub last answered (ms since epoch)."""
         self.checking = False
         self.check_error: str | None = None
+        self.check_told: dict | None = None
         self._check_lock = asyncio.Lock()
         # What's new (decision 274.1): a PC with no updates.json yet is a new install, so its
         # first version counts as shown. Every PC that has run before has the file: GitHub's
@@ -561,6 +600,7 @@ class Updater:
             "state": self.state,
             "progress": self.progress,
             "error": self.error,
+            **self._beside(self.error, self.error_told, "error"),
             "auto": self.auto,
             "check": self.check,
             "channel": self.channel,
@@ -569,6 +609,7 @@ class Updater:
             "checked": self.checked,
             "checking": self.checking,
             "check_error": self.check_error,
+            **self._beside(self.check_error, self.check_told, "check_error"),
             "releases": RELEASES_URL,
             "whats_new": self.whats_new_due(),
         }
@@ -576,8 +617,19 @@ class Updater:
     def _notify(self) -> None:
         self.pipeline._notify("updater", self.status())
 
-    def _set(self, state: str, *, progress: float | None = None, error: str | None = None) -> None:
-        self.state, self.progress, self.error = state, progress, error
+    @staticmethod
+    def _beside(sentence: str | None, told: dict | None, name: str) -> dict:
+        """A status's sentence has its code and values beside it (spec decision 336.1):
+        ``error_code`` and ``error_values``, ``check_error_code`` and
+        ``check_error_values``. Only for the sentence the code was made with."""
+        if sentence is None or told is None or told.get("error") != sentence:
+            return {}
+        return beside(told, name)
+
+    def _set(self, state: str, *, progress: float | None = None, told: dict | None = None) -> None:
+        """``told``: what went wrong, as ``errors.said`` makes it (state ``error``)."""
+        self.state, self.progress = state, progress
+        self.error, self.error_told = (told["error"] if told else None), told
         self._notify()
 
     # -- what's new (decision 274.1)
@@ -617,7 +669,7 @@ class Updater:
         """Stable or Beta, from now on. What's running stays: a beta on Stable waits for the
         next Stable release unless the player goes back (``go_back``)."""
         if channel not in CHANNELS:
-            raise UpdateError("The channel is stable or beta.")
+            raise UpdateError("The channel is stable or beta.", "update.bad_channel")
         if channel != self.channel:
             self.channel = channel
             save_channel(channel)
@@ -636,7 +688,7 @@ class Updater:
         except (TimeoutError, aiohttp.ClientError, OSError) as exc:
             log.info("Couldn't ask GitHub for the latest release: %s", exc)
         if self.stable is None:
-            self._set("error", error="Couldn't reach GitHub. Try again in a moment.")
+            self._set("error", told=said(NO_GITHUB, "update.github_unreachable"))
             return False
         self._begin(self.stable)
         return True
@@ -676,10 +728,11 @@ class Updater:
                     # names nothing to install.
                     self._hubs = {h: v for h, v in self._hubs.items() if not newer(v, self._github)}
                 self._settle()
-                self.checked, self.check_error = now_ms(), None
+                self.checked, self.check_error, self.check_told = now_ms(), None, None
             except (TimeoutError, aiohttp.ClientError, OSError) as exc:
                 log.info("Couldn't ask GitHub for the latest release: %s", exc)
-                self.check_error = "Couldn't reach GitHub. Try again in a moment."
+                self.check_told = said(NO_GITHUB, "update.github_unreachable")
+                self.check_error = self.check_told["error"]
             finally:
                 self.checking = False
                 self._notify()
@@ -708,7 +761,7 @@ class Updater:
         if self.available != self._github:
             await self.check_once()
             if self.check_error is not None:
-                raise UpdateError(self.check_error)
+                raise UpdateError.of(self.check_told or {"error": self.check_error})
             if not self.available:
                 return False  # what the hub named isn't on GitHub
         return self.start()
@@ -730,9 +783,12 @@ class Updater:
                 install(new, self.exe)
             except PermissionError as exc:
                 raise UpdateError(
-                    f"Can't replace {self.exe.name} in {self.exe.parent}: Windows won't let "
+                    "Can't replace {name} in {folder}: Windows won't let "
                     "Starglance write there. Move it to a folder of your own (Documents, say) "
-                    "and update again, or download it from the releases page."
+                    "and update again, or download it from the releases page.",
+                    "update.cant_replace",
+                    name=self.exe.name,
+                    folder=str(self.exe.parent),
                 ) from exc
             self.tried = version  # tried once: automatic updates don't try it again
             _save(installed=version)
@@ -746,15 +802,24 @@ class Updater:
                     # Windows refuses.
                     restore(self.exe)
                     sac = await asyncio.to_thread(smart_app_control)
-                    raise UpdateError(blocked_message(exc, version, sac, signed=signed)) from exc
+                    raise UpdateError.of(blocked(exc, version, sac, signed=signed)) from exc
         except (TimeoutError, UpdateError, aiohttp.ClientError, OSError) as exc:
             with contextlib.suppress(OSError):
                 new.unlink()
             message = str(exc) or exc.__class__.__name__
             if isinstance(exc, (aiohttp.ClientError, asyncio.TimeoutError)):
-                message = f"Couldn't download {version_name(version)} from GitHub ({message})."
-            log.warning("Update to %s failed: %s", version, message)
-            self._set("error", error=message)
+                told = said(
+                    "Couldn't download {version} from GitHub ({reason}).",
+                    "update.download_failed",
+                    version=version_name(version),
+                    reason=message,
+                )
+            elif isinstance(exc, UpdateError):
+                told = exc.said
+            else:  # Windows' own words for what it wouldn't do
+                told = said("{detail}", "update.failed", detail=message)
+            log.warning("Update to %s failed: %s", version, told["error"])
+            self._set("error", told=told)
 
     def _progress(self, part: float) -> None:
         if part != self.progress:
@@ -768,8 +833,12 @@ class Updater:
         if version_key(version) is not None:
             self._set(
                 "error",
-                error=f"Starglance {version_name(version)} didn't start, so you're back on "
-                f"{version_name(__version__)}.",
+                told=said(
+                    "Starglance {new} didn't start, so you're back on {current}.",
+                    "update.didnt_start",
+                    new=version_name(version),
+                    current=version_name(__version__),
+                ),
             )
 
     async def auto_loop(self) -> None:

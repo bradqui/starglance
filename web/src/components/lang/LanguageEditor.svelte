@@ -365,7 +365,7 @@
           <span class="kept"><span class="set-dot" class:ok={!unsent && !languageStore.waiting}></span>{unsent || languageStore.waiting ? t("langedit.saving") : t("langedit.saved")}</span>
         {/if}
       </p>
-      {#if languageStore.error}<p class="set-alert" role="alert">{languageStore.error}</p>{/if}
+      {#if languageStore.error}<p class="set-alert" role="alert">{languageStore.error()}</p>{/if}
       {#if full}<p class="set-alert" role="alert">{t("langedit.full")}</p>{/if}
       {#if unread}<p class="set-alert warn">{t("langedit.base.unread", { base: baseName })}</p>{/if}
 

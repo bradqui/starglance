@@ -13,7 +13,7 @@
 import en from "../../lang/en.json";
 import { baseIn, choiceIn, mineId, OWN_KEY, PREFS_KEY, starting } from "./choice";
 import { chain, ENGLISH, language, MADE_UP, nearest } from "./languages";
-import { fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
+import { asks, fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
 import { pseudo } from "./pseudo";
 
 /** A key of the English file: every string there is. */
@@ -51,6 +51,7 @@ class Shown implements Rules {
   #ordinal: Intl.PluralRules;
   #dates = new Map<string, Intl.DateTimeFormat>();
   #lists?: Intl.ListFormat;
+  #choices?: Intl.ListFormat;
 
   /** The language `Intl` is asked for. */
   readonly intl: string;
@@ -101,6 +102,9 @@ class Shown implements Rules {
   }
   list(): Intl.ListFormat {
     return (this.#lists ??= new Intl.ListFormat(this.intl, { type: "conjunction" }));
+  }
+  choice(): Intl.ListFormat {
+    return (this.#choices ??= new Intl.ListFormat(this.intl, { type: "disjunction" }));
   }
 
   /** A key's message, read once. */
@@ -159,6 +163,14 @@ export function maybe(key: string, values?: Values): string | null {
   return Object.hasOwn(ENGLISH_WORDS, key) ? t(key as Key, values) : null;
 }
 
+/** The values such a key's message asks for, or null when this page has no such key. What
+ *  came as data may not bring them all (another version's answer), and a message without
+ *  one would show its `{name}`. No language asks for more than English does (`fits`). */
+export function wants(key: string): ReadonlySet<string> | null {
+  const m = english(key);
+  return m === null ? null : asks(m).values;
+}
+
 /** The language on show. */
 export const lang = {
   /** Its tag: "en", "fr", "pt-BR". For one of the player's own, the supplied language it
@@ -207,6 +219,11 @@ export function when(ms: number | Date, options: Intl.DateTimeFormatOptions): st
 /** "Flight, Combat, and Ops", as the language joins a list. */
 export function listed(items: string[]): string {
   return shown.list().format(items);
+}
+
+/** "382, 392, or 402", as the language says one of several. */
+export function listedOr(items: string[]): string {
+  return shown.choice().format(items);
 }
 
 // -- choosing it

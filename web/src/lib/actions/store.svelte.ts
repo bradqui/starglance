@@ -8,15 +8,17 @@ import { roleDeck, type CrewRole } from "./crew";
 import { readyDeck } from "./defaults";
 import type { Catalog, CatalogAction } from "./info";
 import { parseDeck, type ActionDeck } from "./model";
-import { asCame, type Said } from "./said";
+import { told } from "../told";
+import type { Said } from "./said";
 
 export interface PressResult {
   ok: boolean;
   status: string;
   action: string;
-  /** The agent's or the hub's words for it. */
+  /** The agent's or the hub's words for it, in English. */
   message: string;
-  /** This page's own words for it, when nothing answered or the answer had none. */
+  /** What to say in its place: a refusal by its code (lib/told.ts), or this page's own
+   * words when nothing answered or the answer had none. */
   say?: Said;
 }
 
@@ -117,7 +119,7 @@ export class ActionsStore {
       error?: string;
     };
     if (!r.ok) {
-      this.error = body.error == null ? UNAVAILABLE : body.error ? asCame(body.error) : null;
+      this.error = body.error == null ? UNAVAILABLE : told(body);
       return;
     }
     if (body.online && body.allowed === false) {
@@ -261,7 +263,7 @@ export class ActionsStore {
       });
       const body = (await r.json().catch(() => ({}))) as Partial<PressResult> & { error?: string };
       if (typeof body.status === "string") return body as PressResult;
-      if (body.error != null) return { ok: false, status: "refused", action, message: body.error };
+      if (body.error != null) return { ok: false, status: "refused", action, message: String(body.error), say: told(body) ?? undefined };
       const status = String(r.status);
       return { ok: false, status: "refused", action, message: "", say: () => t("actions.error.refused", { status }) };
     } catch {

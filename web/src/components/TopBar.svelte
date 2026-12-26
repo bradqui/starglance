@@ -19,6 +19,8 @@
   import StylePick from "./header/StylePick.svelte";
   import ToolPick from "./header/ToolPick.svelte";
   import type { Deck, LayoutMode } from "../lib/layouts";
+  import { sayOf, type Said } from "../lib/actions/said";
+  import { beside } from "../lib/told";
   import type { AgentState, ReportsStatus, Snapshot, UpdaterStatus, UplinkStatus } from "../lib/types";
   import { versionName } from "../lib/version";
 
@@ -94,15 +96,15 @@
   // (The activity's own name is the agent's word for it, for one this page has no sentence for.)
   const activity = $derived({ activity: offered?.id ?? "", name: offered?.label.toLowerCase() ?? "" });
   let starting = $state(false);
-  let startError = $state("");
+  let startError = $state.raw<Said | null>(null);
   async function startSession() {
     if (!offered) return;
     starting = true;
-    startError = "";
+    startError = null;
     try {
       await sessionCall({ action: "start", activity: offered.id });
     } catch (e) {
-      startError = (e as Error).message;
+      startError = sayOf(e);
     } finally {
       starting = false;
     }
@@ -112,6 +114,8 @@
   const connState = $derived(
     socket !== "open" ? "off" : agent?.streaming ? (replay ? "replay" : "live") : agent?.log_only ? "log" : "waiting",
   );
+  /** What the agent says it's doing, by its code where it gave one (lib/told.ts). */
+  const agentSays = $derived(beside(agent, "message")?.() ?? agent?.message);
   const connLabel = $derived(t(connState === "waiting" && !agent ? "conn.connecting" : `conn.${connState}`));
   const ship = $derived(snapshot?.ship ?? null);
   const status = $derived(snapshot?.status ?? null);
@@ -143,7 +147,7 @@
       .map((u) => {
         const fleet = u.org || u.hub;
         if (u.state === "connected") return u.member ? t("topbar.fleet.sending_as", { fleet, member: u.member }) : t("topbar.fleet.sending", { fleet });
-        if (u.message) return t("topbar.fleet.says", { fleet, message: u.message });
+        if (u.message) return t("topbar.fleet.says", { fleet, message: beside(u, "message")?.() ?? u.message });
         return t(u.state === "rejected" ? "topbar.fleet.refused" : "topbar.fleet.connecting", { fleet });
       })
       .join("\n") + `\n${t("topbar.fleet.click")}`,
@@ -186,14 +190,14 @@
     }
     lastMark = newest ?? "";
   });
-  let markError = $state("");
+  let markError = $state.raw<Said | null>(null);
   /** The key that marks from inside the game, when that's switched on. */
   const markKey = $derived(
     reports?.hotkey_on && reports.hotkey ? (reports.hotkeys.find((h) => h.id === reports?.hotkey)?.label ?? reports.hotkey) : "",
   );
   async function mark() {
-    markError = "";
-    await markNow().catch((e: Error) => (markError = e.message));
+    markError = null;
+    await markNow().catch((e: unknown) => (markError = sayOf(e)));
   }
 
   // The ship you're aboard on foot (its comms channel): yours, or someone else's.
@@ -288,7 +292,7 @@
         class:busy={starting}
         disabled={starting}
         onclick={startSession}
-        title={startError || t("topbar.session.title", activity)}
+        title={startError?.() || t("topbar.session.title", activity)}
         >{startError ? t("topbar.session.failed") : t("topbar.session.start", activity)}</button
       >
     {/if}
@@ -302,7 +306,7 @@
         disabled={!!updating}
         onclick={updateNow}
         title={updater.state === "error"
-          ? t("update.title.again", { error: updater.error ?? t("update.failed_why") })
+          ? t("update.title.again", { error: beside(updater, "error")?.() ?? updater.error ?? t("update.failed_why") })
           : t("update.title.app", { version: versionName(update.version) })}
         >{updateLabel}</button
       >
@@ -344,7 +348,7 @@
       <button
         class="hd-btn hd-icon"
         onclick={mark}
-        title={markError || (markKey ? t("topbar.mark.title_key", { key: markKey }) : t("topbar.mark.title"))}
+        title={markError?.() || (markKey ? t("topbar.mark.title_key", { key: markKey }) : t("topbar.mark.title"))}
         aria-label={t("topbar.mark.label")}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 14.5V2 M3.5 2.5h9l-2 3 2 3h-9" /></svg>
@@ -357,7 +361,7 @@
     </button>
     <!-- The server is here, not in the location (decision 278.1). A phone's dot opens
          nothing: its location line is the place for the server. -->
-    <Conn state={connState} label={connLabel} title={agent?.message ?? ""} details={phone ? undefined : connDetails} />
+    <Conn state={connState} label={connLabel} title={agentSays ?? ""} details={phone ? undefined : connDetails} />
     <WindowButtons />
   </div>
 </header>
@@ -366,7 +370,7 @@
   {@const server = shardLabel(loc?.shard)}
   <div class="cd-row">
     <span class="cd-k">{t("conn.game")}</span><span class="cd-v">{connLabel}</span>
-    {#if agent?.message}<span class="cd-h">{agent.message}</span>{/if}
+    {#if agentSays}<span class="cd-h">{agentSays}</span>{/if}
   </div>
   <div class="cd-row">
     <span class="cd-k">{t("conn.server")}</span>

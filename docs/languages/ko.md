@@ -55,3 +55,56 @@ Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the w
 6. **Windows' and Discord's own words,** which were written from memory of their Korean interfaces.
 7. **Colors:** 황색, 적색 and 녹색 for status, while the wing colors use 호박색 and 초록.
 8. **Tight labels:** the roster's tags (휴전, 금지, 서버, 부상) and 방어막 on a narrow card.
+
+## Errors
+
+The `error.*` strings are what the hub and the agent answer when something can't be done. Each is the English sentence said again, and many are marked `locked`, so they say who may do what exactly as the English does.
+
+Terms the table above doesn't have:
+
+| English | Korean |
+|---|---|
+| name service / secure address | 이름 서비스 / 보안 주소 |
+| certificate / certificate authority / certificate request | 인증서 / 인증 기관 / 인증서 요청 |
+| scope (of an API key) | 범위 |
+| membership | 멤버 자격 |
+| signature / code-signed / publisher / checksum | 서명 / 코드 서명 / 게시자 / 체크섬 |
+| releases page / test build | 릴리스 페이지 / 테스트 빌드 |
+| screenshot / the Screenshot button | 스크린샷 / “스크린샷” 버튼 (its name in Actions) |
+| Print Screen / Snipping Tool | Print Screen 키 / 캡처 도구 |
+| cargo panel / cargo list / mining HUD | 화물 패널 / 화물 목록 / 채광 HUD (the game's own) |
+| mining ship / carrier | 채광 함선 / 운반용 |
+| bag / bag type / bag slot / rack | 가방 / 가방 종류 / 가방 슬롯 / 거치대 |
+| attached / stowed | 장착 / 수납 |
+| ore / quality / rate / station | 광석 / 품질 / 단가 / 정거장 |
+| a ship's type, as the game names it | 기종 |
+| tool records / session | 도구 기록 / 세션 |
+| prep item / crew slot | 채비 항목 / 승무원 슬롯 |
+| key bindings | 키 설정 |
+| the window in front | 맨 앞에 있는 창 |
+| run as administrator | 관리자 권한으로 실행 |
+| Try again. | 다시 시도하세요. |
+
+How they're written:
+
+- An answer to a program (a bot, a script) keeps the names the program sends (`action`, `grants`, `kind`) and its values (`tap`, `stable`) as they are. A name is followed by 값 (`action 값은 …`), so no particle has to guess how the name is read. These are 합니다체 too, and where the English has no full stop there is none.
+- After a value a noun follows where it can (`{port}번 포트`, `{key} 키`, `{bag} 가방`, `{tool} 도구`, `{path} 파일`, `{which} 함대`), or a particle that doesn't change (`{ship}의`, `{ship}에`). No error has a pair form such as 을(를).
+- "No such op" and its kin are 그런 작전이 없습니다, and "X is at most N characters" is X은/는 최대 N자입니다.
+- A sentence that says who does something ("The commander, the deputy and the team's lead add objectives") is 목표는 지휘관, 부지휘관, 해당 팀의 리더가 추가합니다. With "Only" it is …만 할 수 있습니다.
+- **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}: {did}`, and each string ends in 함 or its like, as 사용함 does in `act.device.used`: 레이아의 태블릿: 내 레이아웃을 변경함.
+- **The agent's state** (`error.state.*`, `error.telemetry.*`) is a label (게임 대기 중, 텔레메트리 수신 중), because it stands in the top bar and before a second sentence (`{message}. {why}`).
+- **Capture Cargo** is left in English, because the Tools pages aren't in Korean yet. When they are, use the tool's Korean name in the seven `error.capture.none_taken*` strings.
+- The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Actions' own sentences for that aren't in the file yet, so the seven beginnings were written here. When Actions gets them as strings, they must read the same, word for word.
+
+Read these first, because the translator wasn't sure:
+
+1. `error.capture.none_taken*` and `error.capture.switch_to_game*`: the seven beginnings (키를 게임으로 보내지 못했습니다. Star Citizen이 맨 앞에 있는 창이 아닙니다. 너무 빠릅니다. 액션은 1초에 최대 10번까지 사용할 수 있습니다. and the rest).
+2. The mining words in `error.mining.*`: 가방 for bag (the game's own item is 광물 포드), 가방 슬롯, 거치대 for rack, 단가 for rate, 정거장 for station (the game writes 스테이션 in place names) and 기종 for a ship's type.
+3. **Linked and connected are both 연결** in this file. The errors tell them apart by wording: 지금 연결되어 있지 않습니다 is "not connected", and 연결된 PC가 아닙니다 is "not linked" (`error.fleetlink.not_connected`, `error.fleetlink.pc_not_linked`, `error.pc.not_connected`, `error.uplink.not_linked`).
+4. **진행 중 is both live and running.** `error.op.not_live` is 진행 중인 작전이 아닙니다, `error.op.not_running` is 진행 단계가 아닙니다 and `error.op.not_forming` is 편성 단계가 아닙니다.
+5. `error.tools.holder_is_single` (무언가를 담는 것은 수량이 하나입니다.) and `error.mining.bad_amount_unnamed` (한 줄: 몇 SCU입니까?): the English is very short and the Korean guesses at what it stands for.
+6. `error.op.not_open` (참가를 받고 있지 않습니다.): "It isn't open" is said of an op that is neither posted nor live.
+7. `error.report.pick_window` (목록에서 시점을 선택하세요.): the "window" is the moment a report is about.
+8. The locked strings about your own Actions: `error.actions.not_granted`, `error.crew.is_you`, `error.device.full_includes_actions`, `error.device.plain_http`.
+9. `error.notice.opened_fleet_page` (내 함대 페이지를 엶): 엶 is right but rare. And `error.notice.crew_member` (`{name} 님 ({role})`) stands where a device's name does, before 에서 in `act.device.used`, which doesn't suit a person. Crew Actions are switched off, so nobody sees it for now.
+10. `error.crew.who` (누구입니까?) and `error.actions.whose_ship` (누구의 함선입니까?): one-word questions in the English.

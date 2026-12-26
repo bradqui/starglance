@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { ease, slides } from "../../lib/motion";
   import { snug } from "../../lib/snug.svelte";
   import { wingVar } from "../../lib/safe";
@@ -341,7 +342,7 @@
     return out.sort((a, b) => b.t - a.t).slice(0, 40);
   });
 
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   let busy = $state(false);
   /** A team's new objective, from its field (Enter or Add). */
   async function addObjective(wingId: number) {
@@ -356,7 +357,7 @@
   }
   async function call(action: string, extra: Record<string, unknown> = {}) {
     const id = op.id;
-    error = "";
+    error = null;
     busy = true;
     try {
       if (act) await act({ action, op: id, ...extra });
@@ -377,7 +378,7 @@
       else if (action === "prep_ack") await api("POST", `/api/ops/${id}/prep/${extra.id}/ack`, { member: extra.member });
       else await api("POST", `/api/ops/${id}/${action}`);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -567,7 +568,7 @@
         {#each alarms as a (a.id)}<button class="tap" onclick={() => onOpenMember(a.id)}>{a.text}</button>{/each}
       </div>
     {/if}
-    {#if error}<p class="error">{error}</p>{/if}
+    {#if error}<p class="error">{error()}</p>{/if}
 
     {#if yours && mine}
       <section class="you panel-frame" aria-label={t("command.you.title")}>

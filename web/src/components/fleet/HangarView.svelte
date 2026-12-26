@@ -5,6 +5,7 @@
   import { t } from "../../lib/lang/lang.svelte";
   import FleetYardsMark from "../FleetYardsMark.svelte";
   import T from "../T.svelte";
+  import { beside } from "../../lib/told";
   import type { MemberSummary } from "../../lib/types";
   import { touch } from "../../lib/touch.svelte";
 
@@ -198,7 +199,7 @@
     {/if}
     {#if filtered}<button class="clear" onclick={clear}>{t("hangar.filter.clear")}</button>{/if}
   </div>
-  {#if hangar.error}<p class="warn">{t("hangar.error", { error: hangar.error })}</p>{/if}
+  {#if hangar.error}<p class="warn">{t("hangar.error", { error: beside(hangar, "error")?.() ?? hangar.error })}</p>{/if}
 
   {#each groups as g (g.key)}
     <section class="panel-frame">
