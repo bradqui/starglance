@@ -10,6 +10,7 @@
   import { asPC, view } from "../lib/remote.svelte";
   import TipLink from "./TipLink.svelte";
   import WindowButtons from "./WindowButtons.svelte";
+  import { ownWindow } from "../lib/appwin.svelte";
   import LocationChips from "./LocationChips.svelte";
   import Conn from "./header/Conn.svelte";
   import ViewSwitch, { type ViewPick } from "./header/ViewSwitch.svelte";
@@ -211,17 +212,20 @@
     <Logo />
   </div>
 
-  {#if !phone && (switcher || onView)}
-    <!-- View (decision 261.1), where there's more than one (the demo has only this). -->
-    <ViewSwitch
-      view={toolsView ? "tools" : "cockpit"}
-      withFleet={switcher}
-      withTools={!!onView}
-      onPick={(v) =>
-        onView ? onView(v) : v === "fleet" && (onFleet ? onFleet() : openOnHub())}
-      fleet={fleetState}
-      {fleetTitle}
-    />
+  {#if !phone}
+    <!-- View (decision 261.1), where there's more than one: not in the Tools window
+         (decision 382.2), which is only that, nor in the demo, which has only this. -->
+    {#if !ownWindow && (switcher || onView)}
+      <ViewSwitch
+        view={toolsView ? "tools" : "cockpit"}
+        withFleet={switcher}
+        withTools={!!onView}
+        onPick={(v) =>
+          onView ? onView(v) : v === "fleet" && (onFleet ? onFleet() : openOnHub())}
+        fleet={fleetState}
+        {fleetTitle}
+      />
+    {/if}
     <div class="own">{#if toolsView}<ToolPick />{:else}{@render quick?.()}{/if}</div>
   {/if}
 

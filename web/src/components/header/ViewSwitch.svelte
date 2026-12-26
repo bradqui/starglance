@@ -7,15 +7,17 @@
 </script>
 
 <script lang="ts">
-  import { popOutFleet } from "../../lib/appwin.svelte";
+  import { popOutView, type OwnView } from "../../lib/appwin.svelte";
   import { view as page } from "../../lib/remote.svelte";
+  import { showInWindow, unsaved } from "../../lib/tools.svelte";
   import { ICONS } from "../PhoneNav.svelte";
   import PickList from "./PickList.svelte";
   // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
   // the Compact button, whose view is gone: 384.1): Cockpit and, in a fleet, Fleet, in the same place in both
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
   // The fleet link's dot stays on the button. Tools (decision 271.3): your own work over
-  // hours and days, in this page only (not the hub's).
+  // hours and days, in this page only (not the hub's). Fleet and Tools have a button at the
+  // end of their row for a window of their own (decision 382.1), on the PC only.
   let {
     view,
     onPick,
@@ -35,7 +37,7 @@
     withTools?: boolean;
   } = $props();
 
-  const WINDOW = "fleet-window";
+  const side = (what: string) => (withTools && !page.remote ? { name: `Open ${what} in its own window`, icon: WINDOW_ICON } : undefined);
   const NAMES: Record<ViewPick, string> = { cockpit: "Cockpit", fleet: "Fleet", tools: "Tools" };
   const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, fleet: ICONS.fleet, tools: TOOLS_ICON };
   const groups = $derived([
@@ -43,23 +45,23 @@
       options: [
         { id: "cockpit", name: "Cockpit", sub: "Your ship's instruments", icon: ICONS.ship, on: view === "cockpit" },
         ...(withFleet
-          ? [{ id: "fleet", name: "Fleet", sub: "Everyone in your fleet, and the op's tab", icon: ICONS.fleet, on: view === "fleet", dot: fleet }]
+          ? [{ id: "fleet", name: "Fleet", sub: "Everyone in your fleet, and the op's tab", icon: ICONS.fleet, on: view === "fleet", dot: fleet, side: side("Fleet") }]
           : []),
         ...(withTools
-          ? [{ id: "tools", name: "Tools", sub: "Your runs and records, over days", icon: TOOLS_ICON, on: view === "tools" }]
+          ? [{ id: "tools", name: "Tools", sub: "Your runs and records, over days", icon: TOOLS_ICON, on: view === "tools", side: side("Tools") }]
           : []),
       ],
     },
-    // The fleet beside the cockpit, on a second monitor (decision 364.2): on the PC only.
-    ...(withFleet && withTools && !page.remote
-      ? [{ options: [{ id: WINDOW, name: "Fleet in its own window", sub: "For a second monitor", icon: WINDOW_ICON, on: false }] }]
-      : []),
   ]);
   function pick(id: string) {
-    if (id === WINDOW) {
-      void popOutFleet();
-      if (view === "fleet") onPick("cockpit"); // it's over there now
-    } else if (id !== view) onPick(id as ViewPick);
+    if (id !== view) onPick(id as ViewPick);
+  }
+  /** Beside the cockpit, on a second monitor. Looking at it here: the cockpit comes back, as
+   * it's over there now, unless that would lose something typed and not saved. */
+  function popOut(id: string) {
+    if (view === "tools" && id === "tools") showInWindow();
+    void popOutView(id as OwnView);
+    if (view === id && !(id === "tools" && unsaved.what)) onPick("cockpit");
   }
 </script>
 
@@ -70,6 +72,7 @@
   {groups}
   footer={view === "fleet" ? "Esc comes back to the cockpit" : undefined}
   onPick={pick}
+  onSide={popOut}
 >
   {#snippet face()}{NAMES[view]}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{/snippet}
 </PickList>

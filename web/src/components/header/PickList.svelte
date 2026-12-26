@@ -12,6 +12,10 @@
     tag?: string;
     /** The fleet link's state, as a dot after the name. */
     dot?: "connected" | "connecting" | "rejected";
+    /** It does something rather than being a choice ("New layout"). */
+    does?: boolean;
+    /** A button of its own at the end of the row (decision 382.1): what it does, and its icon. */
+    side?: { name: string; icon: string };
   }
   export interface PickGroup {
     title?: string;
@@ -28,7 +32,9 @@
   // A pick list in a top bar (decision 261.1): a button that says what's picked, and under it
   // a list to pick another. The View list (Cockpit, Fleet, Tools) and the Style list
   // (layout and deck) are made of it. Arrow keys move through the list, Enter or Space
-  // picks, Esc or a click outside closes it; Esc does nothing else while it's open.
+  // picks, Esc or a click outside closes it; Esc does nothing else while it's open. A row may
+  // have a button at its end (its own window): → goes to it, ← comes back. It's a menu, not a
+  // listbox, because a listbox's options can't have buttons beside them.
   let {
     label,
     icon,
@@ -38,6 +44,7 @@
     title,
     align = "left",
     onPick,
+    onSide,
   }: {
     /** What the list is ("View", "Style"): read out, and the list's name. */
     label: string;
@@ -50,6 +57,8 @@
     /** Which edge of the button the list lines up with. */
     align?: "left" | "right";
     onPick: (id: string) => void;
+    /** A row's button at its end was pressed. */
+    onSide?: (id: string) => void;
   } = $props();
 
   let open = $state(false);
@@ -57,12 +66,14 @@
   let btn: HTMLButtonElement;
   let list = $state<HTMLElement>();
 
-  const options = () => [...(list?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])];
+  const options = () => [...(list?.querySelectorAll<HTMLButtonElement>(".mi") ?? [])];
+  /** Some row has a button at its end: they all keep its room, so their ticks line up. */
+  const sides = $derived(groups.some((g) => g.options.some((o) => o.side)));
 
   function show() {
     open = true;
     // The picked one has the focus, else the first.
-    queueMicrotask(() => (options().find((o) => o.getAttribute("aria-selected") === "true") ?? options()[0])?.focus());
+    queueMicrotask(() => (options().find((o) => o.getAttribute("aria-checked") === "true") ?? options()[0])?.focus());
   }
   function hide(focusButton = false) {
     open = false;
@@ -72,15 +83,22 @@
     hide(true);
     onPick(id);
   }
+  function pickSide(id: string) {
+    hide(true);
+    onSide?.(id);
+  }
   function outside(e: PointerEvent) {
     if (open && !box.contains(e.target as Node)) hide();
   }
   function onListKey(e: KeyboardEvent) {
     const all = options();
-    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const row = document.activeElement?.closest(".row");
+    const at = all.findIndex((o) => o.closest(".row") === row);
     const go = (i: number) => all[(i + all.length) % all.length]?.focus();
     if (e.key === "ArrowDown") go(at + 1);
     else if (e.key === "ArrowUp") go(at < 0 ? all.length - 1 : at - 1);
+    else if (e.key === "ArrowRight") row?.querySelector<HTMLButtonElement>(".side")?.focus();
+    else if (e.key === "ArrowLeft") row?.querySelector<HTMLButtonElement>(".mi")?.focus();
     else if (e.key === "Home") go(0);
     else if (e.key === "End") go(all.length - 1);
     else if (e.key === "Escape") hide(true);
@@ -105,7 +123,7 @@
     class="pick tap"
     class:open
     bind:this={btn}
-    aria-haspopup="listbox"
+    aria-haspopup="menu"
     aria-expanded={open}
     {title}
     onclick={() => (open ? hide() : show())}
@@ -116,18 +134,33 @@
     <svg class="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
   </button>
   {#if open}
-    <!-- svelte-ignore a11y_interactive_supports_focus (the options take the focus) -->
-    <div class="menu {align}" transition:pop={{ from: "top", origin: `${align} top`, duration: QUICK }} role="listbox" aria-label={label} bind:this={list} onkeydown={onListKey}>
+    <!-- svelte-ignore a11y_interactive_supports_focus (the items take the focus) -->
+    <div class="menu {align}" class:sides transition:pop={{ from: "top", origin: `${align} top`, duration: QUICK }} role="menu" aria-label={label} bind:this={list} onkeydown={onListKey}>
       {#each groups as g, gi (gi)}
         {#if gi > 0}<div class="sep" role="separator"></div>{/if}
         {#if g.title}<div class="mh label">{g.title}</div>{/if}
         {#each g.options as o (o.id)}
-          <button type="button" class="mi" class:on={o.on} role="option" aria-selected={o.on} tabindex="-1" onclick={() => pick(o.id)}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d={o.icon} /></svg>
-            <b>{o.name}{#if o.tag}<em>{o.tag}</em>{/if}{#if o.dot}<i class="dot {o.dot}"></i>{/if}</b>
-            {#if o.on}<i class="tick" aria-hidden="true">✓</i>{/if}
-            <span>{o.sub}</span>
-          </button>
+          <div class="row" role="none">
+            <button
+              type="button"
+              class="mi"
+              class:on={o.on}
+              role={o.does ? "menuitem" : "menuitemradio"}
+              aria-checked={o.does ? undefined : o.on}
+              tabindex="-1"
+              onclick={() => pick(o.id)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d={o.icon} /></svg>
+              <b>{o.name}{#if o.tag}<em>{o.tag}</em>{/if}{#if o.dot}<i class="dot {o.dot}"></i>{/if}</b>
+              {#if o.on}<i class="tick" aria-hidden="true">✓</i>{/if}
+              <span>{o.sub}</span>
+            </button>
+            {#if o.side}
+              <button type="button" class="side" role="menuitem" tabindex="-1" title={o.side.name} aria-label={o.side.name} onclick={() => pickSide(o.id)}>
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d={o.side.icon} /></svg>
+              </button>
+            {/if}
+          </div>
         {/each}
         {#if g.note}<div class="mf">{g.note}</div>{/if}
       {/each}
@@ -252,9 +285,49 @@
     font: inherit;
     cursor: pointer;
   }
+  .row {
+    position: relative;
+  }
+  /* The button at a row's end, over the room the rows keep for it. */
+  .sides {
+    --side: 32px;
+  }
+  .sides .mi {
+    padding-right: calc(var(--side) + 8px);
+  }
+  .side {
+    position: absolute;
+    inset: 4px 2px 4px auto;
+    width: var(--side);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-2);
+    cursor: pointer;
+  }
+  .side:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  @media (hover: hover) {
+    .side:hover {
+      background: color-mix(in srgb, var(--accent) 22%, transparent);
+      color: var(--accent);
+    }
+  }
   @media (pointer: coarse) {
     .mi {
       min-height: 44px;
+    }
+    .sides {
+      --side: 44px;
+      width: 324px; /* the lines under the names still fit on one */
+    }
+    .side {
+      inset-block: 0;
     }
   }
   .mi b {

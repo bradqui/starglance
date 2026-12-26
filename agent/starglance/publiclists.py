@@ -171,6 +171,8 @@ class PublicLists:
         it's from the player's own game files."""
         self.looted: dict[str, dict] = {}
         """What can turn up as loot (loot.py), the same way."""
+        self.sites: dict[str, list[dict]] = {}
+        """The sites of each kind of place it's at, by name."""
         self.ships: ShipFacts | None = None
         """What ships are (shipfacts.py), for the Market to say what goes on one. From the
         player's own game files too."""
@@ -215,7 +217,7 @@ class PublicLists:
     def _tell(self, catalog: Catalog) -> None:
         """What the player's own game files say."""
         catalog.craft(self.recipes)
-        catalog.loot(self.looted)
+        catalog.loot(self.looted, self.sites)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -226,10 +228,10 @@ class PublicLists:
             self.catalog.craft(recipes)
             self._notify(self.state())
 
-    def loot(self, items: dict[str, dict]) -> None:
-        self.looted = items
+    def loot(self, items: dict[str, dict], sites: dict[str, list[dict]]) -> None:
+        self.looted, self.sites = items, sites
         if self.catalog is not None:
-            self.catalog.loot(items)
+            self.catalog.loot(items, sites)
             self._notify(self.state())
 
     def fit(self, ships: ShipFacts) -> None:
@@ -262,6 +264,13 @@ class PublicLists:
         """What goes on a ship, by its id in the catalog."""
         ship = self.ships.ships.get(cls) if self.ships else None
         return {i for i, p in self._parts().items() if self._goes(p, ship)} if ship else set()
+
+    def stats(self, tid: str) -> dict | None:
+        """What a part does, in figures; None for what isn't one, or has none known."""
+        part = self._parts().get(tid)
+        if part is None or not part.stats:
+            return None
+        return {"kind": part.kind, "size": part.size, **part.stats}
 
     def goes_on(self, tid: str, yours: set[str]) -> dict | None:
         """The ships something goes on, ``yours`` (classes) first; None when it isn't a part

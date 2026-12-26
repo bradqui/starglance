@@ -10,7 +10,7 @@ You don't have to keep the cockpit view in Starglance's own window. You can put 
 
 Drag Starglance's window over to your second monitor. **Always on top** keeps it above the game, and **Hide the title bar** gives it the whole window. Both are in the tray menu and under **Settings → Agent → Window**. You can also open `http://127.0.0.1:8740` in a browser on that screen, once you've opened it there with **Open in browser** in the tray menu.
 
-If you're in a fleet, you can have your cockpit on one monitor and your fleet on the other. Pick **Fleet in its own window** in the top bar's View list and drag it where you want it. Starglance remembers the place, and if you leave that window open when you quit, it opens again next time.
+You can have your cockpit on one monitor and your fleet or your [Tools](/guide/tools) on the other. Open the **View** list in the top bar, click the arrow at the end of the **Fleet** or **Tools** row, and drag the new window where you want it. Starglance remembers the place, and if you leave that window open when you quit, it opens again next time.
 
 For a thin window beside the game or a small side screen, just make Starglance's window narrow. The panels go into a single column by themselves, and you scroll to see the rest. If you only want a few things there, pick **Grid** or [make a layout of your own](/guide/layouts) with just those.
 

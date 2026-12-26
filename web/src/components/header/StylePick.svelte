@@ -74,9 +74,9 @@
             on: here && !onAuto && mine.showing?.id === l.id,
             tag: here && onAuto && mine.showing?.id === l.id ? "auto" : undefined,
           })),
-          ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: `Edit ${mine.showing.name}`, sub: "Move, resize, add, and remove its parts", icon: EDIT, on: false }] : []),
-          ...(mine.onNew ? [{ id: "do:new", name: "New layout", sub: "Start from a ready-made one or an empty screen", icon: NEW, on: false }] : []),
-          ...(mine.onManage ? [{ id: "do:manage", name: "Manage layouts", sub: "Rename, reorder, copy, or delete them", icon: MANAGE, on: false }] : []),
+          ...(mine.onEdit && here && mine.showing ? [{ id: "do:edit", name: `Edit ${mine.showing.name}`, sub: "Move, resize, add, and remove its parts", icon: EDIT, on: false, does: true }] : []),
+          ...(mine.onNew ? [{ id: "do:new", name: "New layout", sub: "Start from a ready-made one or an empty screen", icon: NEW, on: false, does: true }] : []),
+          ...(mine.onManage ? [{ id: "do:manage", name: "Manage layouts", sub: "Rename, reorder, copy, or delete them", icon: MANAGE, on: false, does: true }] : []),
         ],
       });
     }

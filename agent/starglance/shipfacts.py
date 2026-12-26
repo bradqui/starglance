@@ -26,8 +26,9 @@ from starglance_shared.shipid import ship_words
 
 from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
+from .partstats import stats
 
-VERSION = 3
+VERSION = 4
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
@@ -89,6 +90,8 @@ class Part(NamedTuple):
     sub: str = ""
     tags: frozenset[str] = frozenset()
     """What it gives to a place that asks, and to what's on it."""
+    stats: dict[str, float | str] = {}
+    """What it does, in figures (``partstats.py``)."""
 
     @property
     def place(self) -> tuple:
@@ -108,6 +111,8 @@ class Ship(NamedTuple):
     tags: frozenset[str]
     places: Counter[tuple]
     """How many it has of each sort of place inside (``Part.place``)."""
+    id: str = ""
+    """The game's own, which the price lists have for most."""
 
     def takes(self, part: Part) -> int:
         """In how many of its places a part goes, for one of ``INSIDE``."""
@@ -143,6 +148,7 @@ class ShipFacts:
                 frozenset(p["needs"]),
                 p["sub"],
                 frozenset(p["tags"]),
+                p["stats"],
             )
             for c, p in read["parts"].items()
         }
@@ -163,7 +169,9 @@ class ShipFacts:
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             places = Counter(parts[p].place for p in s["parts"])
             tags = frozenset(s["tags"])
-            self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags), s["also"], tags, places)
+            self.ships[cls] = Ship(
+                cls, s["name"], len(stock), tuple(bags), s["also"], tags, places, s["id"]
+            )
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls
             if s["also"]:
@@ -280,6 +288,7 @@ class _Reading(Look):
             "size": what.get("Size") or 0,
             "needs": _needs(what),
             "tags": _tags(what.get("Tags")),
+            "stats": stats(self, what["Type"], parts),
         }
 
     def aboard(self, loadout: Any, deep: int = 0) -> Iterator[str]:
@@ -300,7 +309,7 @@ class _Reading(Look):
 
 def extract(data: bytes, ini: str) -> dict:
     """``{"ships": {class: {id, name, maker, also, tags, bags, parts}}, "bags": {class: {id,
-    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags}}, "left":
+    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags, stats}}, "left":
     ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one for each it comes
     with, of ``INSIDE`` only; ``also``: the class its name goes by, where that's another."""
     reading = _Reading(GameDb(data), texts(ini))

@@ -98,6 +98,8 @@ class Game(GameDbFile):
         t("Multi", {**multi, "taggedConfigs": many("Tagged")})
         t("SubHarvestableMultiConfigRecord", {"multiConfig": ("class", "Multi")})
 
+        t("StarMapObject", {"name": "key", "parent": ("ref", "StarMapObject")})
+
         can = self.tag("CanGenerateAsLoot")
         self.can = can
         self.cannot = self.tag("CannotGenerateAsLoot")
@@ -187,10 +189,16 @@ class Game(GameDbFile):
         kind = "SubHarvestableMultiConfigRecord"
         return self.record(f"{kind}.{name}", kind, {"multiConfig": multi})
 
+    def spot(self, record: str, name: str, parent: str | None = None) -> str:
+        key = f"S_{len(self.said)}"
+        self.said[key] = name
+        values = {"name": f"@{key}", **({"parent": parent} if parent else {})}
+        return self.record(f"StarMapObject.{record}", "StarMapObject", values)
+
     def read(self) -> dict[str, dict]:
         ini = "\n".join(f"{k}={v}" for k, v in self.said.items())
         out = loot.extract(self.bytes(), ini)
-        self.left = out["left"]
+        self.left, self.sites = out["left"], out["sites"]
         return {i["name"]: i for i in out["items"].values()}
 
 
@@ -280,3 +288,30 @@ def test_a_record_that_says_no_place_gives_none(g):
         "A.LootGeneration_SlotPreset_Generic": "",
     }
     assert {n: loot.place_of(n) for n in places} == places
+
+
+def test_sites_have_their_names_and_where_they_are(g):
+    moon = g.spot("Stanton1a", "Example Moon ")
+    planet = g.spot("Stanton1", "Example Planet")
+    station = g.spot("RR_P2_L4", "Example Station")
+    nameless = g.spot("RR_P6_LEO", "<= PLACEHOLDER =>")
+    for n in (2, 1):
+        g.spot(f"Stanton1_DistributionCentre_X-{n}", f"Depot {n}", planet)
+    g.spot("Stanton1_DistributionCentre", "<= UNINITIALIZED =>", planet)
+    g.spot("DistributionCentre_TEMPLATE", "Depot of none")
+    g.spot("Stanton1a_ASD_Delve_Facility_001", "Facility 1", moon)
+    g.spot("ContestedZone_RR_P2_L4", "Zone", station)
+    g.spot("ContestedZone_RR_P2_L4_RewardRoom", "Zone", station)
+    g.spot("ContestedZone_RR_P6_LEO", "Example Arena", nameless)
+    g.spot("Stanton1_Orbageddon_1", "Not known to be there", planet)
+    g.read()
+    assert g.sites == {
+        "contested": [{"on": "", "names": ["Example Arena", "Example Station"]}],
+        "distribution": [{"on": "Example Planet", "names": ["Depot 1", "Depot 2"]}],
+        "onyx": [{"on": "Example Moon", "names": ["Facility 1"]}],
+    }
+
+
+def test_no_star_map_is_no_sites(g):
+    g.read()
+    assert g.sites == {}
