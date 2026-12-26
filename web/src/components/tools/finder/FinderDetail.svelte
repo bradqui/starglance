@@ -2,14 +2,16 @@
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
-  import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
+  import PartStats from "../PartStats.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
+  import LootPlaces from "./LootPlaces.svelte";
   import Recipe from "./Recipe.svelte";
 
   let {
@@ -20,7 +22,7 @@
     patch,
     back,
     adds,
-    crafting,
+    way: asked,
     onclose,
   }: {
     item: FinderItem | null;
@@ -33,8 +35,8 @@
     back: boolean;
     /** It can be added to a list from here. */
     adds: boolean;
-    /** The results are what can be crafted, so the recipe goes before the shops (360.3). */
-    crafting: boolean;
+    /** What the results are found by: crafted or looted goes before the shops (360.3). */
+    way: "" | Get;
     onclose: () => void;
   } = $props();
 
@@ -78,33 +80,34 @@
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
   <Best offers={item.offers} {patch} {now} />
   {#if item.fits}
-    {#if item.fits.others.length}
+    {#if item.fits.all && item.fits.others.length}
       <details class="fits">
         <summary><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</summary>
         <p class="sub">{item.fits.others.join(", ")}</p>
       </details>
     {:else}
       <p class="sub fits"><span class="label">Size {item.fits.size}, goes on</span> {fitLine(item.fits)}</p>
+      {#if !item.fits.all}<p class="sub fits">Only the ships you've picked under Fits my ship are looked at.</p>{/if}
     {/if}
+  {/if}
+  {#if item.stats}
+    {#if !item.fits}<p class="fits"><span class="label">Size {item.stats.size}</span></p>{/if}
+    <PartStats stats={item.stats} />
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">Nobody sells it, as far as UEX knows.</p>{/if}
-  {#if adds && item.offers.length}
+  {#if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
     <div class="addbar">
       <Amount label="How many" bind:value={amount} />
-      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>
-      {#if item.craft}<button type="button" class="set-btn" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>{/if}
+      {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>{/if}
+      {#if item.craft}<button type="button" class="set-btn" class:primary={!item.offers.length} onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>{/if}
+      {#if item.loot}<button type="button" class="set-btn" class:primary={!item.offers.length && !item.craft} onclick={() => addToList({ item: item.id, amount, way: "loot" })}>Add, to loot</button>{/if}
     </div>
   {/if}
-  {#if adds && item.craft && !item.offers.length}
-    <div class="addbar">
-      <Amount label="How many" bind:value={amount} />
-      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>
-    </div>
-  {/if}
-  {#if item.craft && crafting}<Recipe recipe={item.craft} />{/if}
+  {#if item.craft && asked === "craft"}<Recipe recipe={item.craft} />{/if}
+  {#if item.loot && asked === "loot"}<LootPlaces loot={item.loot} />{/if}
   {#each WAYS as { way, title } (way)}
     {@const key = `${item.id} ${way}`}
     {@const all = opened.includes(key)}
@@ -141,7 +144,8 @@
       </section>
     {/if}
   {/each}
-  {#if item.craft && !crafting}<Recipe recipe={item.craft} />{/if}
+  {#if item.loot && asked !== "loot"}<LootPlaces loot={item.loot} />{/if}
+  {#if item.craft && asked !== "craft"}<Recipe recipe={item.craft} />{/if}
   {#if item.offers.length}<p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>{/if}
 {:else}
   <p class="foot">Looking it up…</p>
@@ -167,6 +171,9 @@
     margin: 0 0 10px;
     font-size: 0.84rem;
     color: var(--text-2);
+  }
+  p.fits {
+    margin: 0 0 8px;
   }
   .fits summary {
     cursor: pointer;
