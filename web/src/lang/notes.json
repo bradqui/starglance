@@ -1615,5 +1615,6 @@
   "wings.form.tag.label": { "note": "A wing's short code, shown beside its members' names." },
   "wings.form.tag.placeholder": { "max": 4, "note": "An example of a wing's tag: 2 to 4 capital letters A to Z or digits." },
   "wings.form.voice.placeholder": { "note": "An example of an address: leave it as it is." },
-  "wings.form.nobody": { "note": "The choice of no lead for a wing." }
+  "wings.form.nobody": { "note": "The choice of no lead for a wing." },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }

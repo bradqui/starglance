@@ -382,7 +382,7 @@ html.phone {
   }
 }
 
-/* Switching what a section shows or how it's grouped (Roster | Cards, the fleet's views, an
+/* Switching what a section shows or how it's grouped (the fleet's views, your op | All ops, an
    op's Overview | Readiness, the roster's and hangar's grouping, the Ship panel's 3D | Top;
    docs/UI.md, "Tabs and switches"): one joined row like the settings kit's Seg, in the
    theme's label style, the chosen one filled with the accent. `small` inside a panel or a
