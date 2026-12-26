@@ -19,6 +19,16 @@ def _game50_as_shipped(monkeypatch):
     monkeypatch.delenv(game50.ENV, raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _windows_says_no_language(monkeypatch):
+    """A box shown before any language is chosen follows Windows' display language (spec
+    decision 374.3). Whoever runs the tests may have any: here Windows can't tell, which is
+    English, and a test of that rule says what Windows says (tests/agent/test_words.py)."""
+    from starglance import words
+
+    monkeypatch.setattr(words, "windows_language", lambda: "")
+
+
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "local_session: the cockpit's own check of who is asking is the real one"

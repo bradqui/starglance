@@ -26,12 +26,15 @@ import re
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
+from html import escape
+from pathlib import Path
 from urllib.parse import urlencode
 
 import aiohttp
 from aiohttp import web
 from starglance_shared import device_label
 
+from . import words
 from .config import Config
 from .db import DEVICE_SESSION_DAYS, SESSION_DAYS, Database, Member, now_ms
 
@@ -319,6 +322,10 @@ class Auth:
 
     # -- Discord sign-in (optional)
 
+    def _page(self, request: web.Request, status: int, what: str) -> web.Response:
+        """One of the message pages, read from this hub's own build of the page."""
+        return page(request, status, what, self.cfg.web_dir)
+
     async def discord_start(self, request: web.Request) -> web.StreamResponse:
         """``/auth/discord?next=/&mode=signin|connect&invite=<code>``"""
         if self.discord is None:
@@ -347,44 +354,36 @@ class Auth:
             "|"
         )[:4]
         if not state or not secrets.compare_digest(state, request.query.get("state", "")):
-            return page(400, "Sign-in expired", "Please go back and try again.")
+            return self._page(request, 400, "signin_expired")
         if "error" in request.query:
             if request.query["error"] in ("consent_required", "interaction_required"):
                 # prompt=none fails until the app is approved once: ask properly.
                 raise web.HTTPFound(self.discord.authorize_url(state, prompt=True))
-            return page(403, "Sign-in canceled", "Discord didn't sign you in.")
+            return self._page(request, 403, "signin_canceled")
         token = await self.discord.exchange(request.query.get("code", ""))
         try:
             ident = await self.discord.guild_member(token["access_token"])
         except PermissionError:
             ident = None
         if ident is None:
-            return page(
-                403,
-                "Not in the server",
-                "Use the Discord account that's in the org's Discord server.",
-            )
+            return self._page(request, 403, "not_in_server")
         tokens = {
             "access": token["access_token"],
             "refresh": token.get("refresh_token"),
             "expires": expires_at(token),
         }
         if self.member_role() and not self.role_ok(ident):
-            return page(
-                403, "Members only", "Your Discord account doesn't have the org's member role."
-            )
+            return self._page(request, 403, "members_only")
         existing = self.db.member_by_discord(ident.id)
 
         if mode == "connect":
             me = await self.current(request)
             if me is None:
-                return page(401, "Not signed in", "Sign in first, then connect Discord.")
+                return self._page(request, 401, "not_signed_in")
             if self.from_device(request):
-                return page(403, "Not from here", FROM_DEVICE)
+                return self._page(request, 403, "from_device")
             if existing is not None and existing.id != me.id:
-                return page(
-                    409, "Already connected", "That Discord account belongs to another member."
-                )
+                return self._page(request, 409, "already_connected")
             self.db.set_discord(me.id, ident.id, avatar=ident.avatar, **tokens)
             member = self.db.member(me.id)
         elif existing is not None:
@@ -396,7 +395,7 @@ class Auth:
         elif mode == "join" and invite_code:
             invite = self.db.use_invite(invite_code)
             if invite is None:
-                return page(410, "Invite expired", "Ask for a new invite link.")
+                return self._page(request, 410, "invite_expired")
             member = self.db.new_member(ident.name, role=invite.role, avatar=ident.avatar)
             self.db.set_discord(member.id, ident.id, avatar=ident.avatar, **tokens)
         elif self.discord_autojoin():
@@ -404,14 +403,10 @@ class Auth:
             self.db.set_discord(member.id, ident.id, avatar=ident.avatar, **tokens)
             log.info("New member from Discord: %s", member.id)
         else:
-            return page(
-                403,
-                "No account yet",
-                "Ask an admin for an invite link, then choose “Use Discord” on it.",
-            )
+            return self._page(request, 403, "no_account")
         assert member is not None
         if not member.active:  # an admin suspended them: Discord doesn't bring them back
-            return page(403, "Suspended", "Your membership is suspended. Ask an admin.")
+            return self._page(request, 403, "suspended")
         resp = web.HTTPFound(valid_next(next_url or "/"))
         self.sign_in(resp, member, request, "discord")
         resp.del_cookie(STATE_COOKIE, path="/auth/")
@@ -427,15 +422,31 @@ def valid_next(value: str) -> str:
     return value
 
 
-def page(status: int, title: str, text: str) -> web.Response:
+def page(request: web.Request, status: int, what: str, web_dir: Path | None = None) -> web.Response:
     """A plain message page (sign-in errors), in Starlight's colours (web/src/lib/themes.ts).
-    Titles and texts are ours, never user input."""
-    html = f"""<!doctype html><meta charset="utf-8">
+
+    ``what`` names one of ours (``words.PAGES``): its title and text are the keys
+    ``hubpage.<what>.title`` and ``.text`` of the page's language files, said in the
+    language the browser asks for when this hub's build (``web_dir``) comes in it, else in
+    English (decision 374.2: the page's own setting is in the browser's storage, which
+    isn't sent). Never user input, and escaped as text all the same: a language file is
+    never markup."""
+    lang = words.asked(request.headers.get("Accept-Language"), web_dir)
+    title = words.say_in(lang, f"hubpage.{what}.title", web_dir)
+    tab = escape(words.say_in(lang, "hubpage.title", web_dir, title=title))
+    text = escape(words.say_in(lang, f"hubpage.{what}.text", web_dir))
+    back = escape(words.say_in(lang, "hubpage.back", web_dir))
+    html = f"""<!doctype html><html lang="{escape(lang)}"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{title} · Starglance</title>
+<title>{tab}</title>
 <style>body{{font:15px system-ui,sans-serif;background:#0b0b10;color:#f1eee7;display:grid;
 place-items:center;min-height:90vh;margin:0}}main{{max-width:40ch;padding:24px;
 border:1px solid #2a2a37;border-radius:10px;background:#16161f}}
 h1{{font-size:1.2rem;margin:0 0 8px}}a{{color:#f0b45c}}</style>
-<main><h1>{title}</h1><p>{text}</p><p><a href="/">Back to the fleet</a></p></main>"""
-    return web.Response(status=status, text=html, content_type="text/html")
+<main><h1>{escape(title)}</h1><p>{text}</p><p><a href="/">{back}</a></p></main>"""
+    return web.Response(
+        status=status,
+        text=html,
+        content_type="text/html",
+        headers={"Vary": "Accept-Language"},
+    )

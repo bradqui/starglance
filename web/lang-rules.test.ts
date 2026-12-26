@@ -139,13 +139,17 @@ describe("the page's words (docs/UI.md)", () => {
   const sent = new Set(["hub/starglance_hub", "agent/starglance"].flatMap((dir) => Object.keys(JSON.parse(readFileSync(resolve(__dirname, "..", dir, "error_codes.json"), "utf8")) as Record<string, string>)));
   const coded = (k: string) => k.startsWith("error.") && sent.has(k.slice("error.".length)) && all.includes("`error.${code}`");
 
-  // The Windows app's tray menu, window titles and boxes say keys too (decision 344.5):
-  // agent/starglance/words.py lists every one it uses, and tests/agent/test_words.py holds
-  // that each is said somewhere in the app and is a plain message in every language.
-  const app = new Set(readFileSync(resolve(__dirname, "../agent/starglance/words.py"), "utf8").match(/(?<=^ {4}")(?:tray|appwin)\.[a-z0-9_.]+(?=": )/gm));
+  // The Windows app's tray menu, window titles and boxes say keys too (decision 344.5), and
+  // so do the pages written in Python: the pairing page (the same list) and the hub's
+  // message pages (decision 374.2). agent/starglance/words.py and hub/starglance_hub/words.py
+  // list every one they use, and tests/agent/test_words.py and tests/hub/test_words.py hold
+  // that each is said somewhere and is a plain message in every language.
+  const said = (file: string) => readFileSync(resolve(__dirname, file), "utf8").match(/(?<=^ {4}")[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+(?=": )/gm) ?? [];
+  const app = new Set([...said("../agent/starglance/words.py"), ...said("../hub/starglance_hub/words.py")]);
 
   it("uses every key", () => {
-    expect(app.size).toBeGreaterThan(20);
+    expect(app.size).toBeGreaterThan(70);
+    for (const start of ["tray.", "appwin.", "pair.", "hubpage."]) expect([...app].some((k) => k.startsWith(start)), start).toBe(true);
     const unused = Object.keys(en).filter((k) => !written.has(k) && !app.has(k) && !built.some((re) => re.test(k)) && !coded(k));
     expect(unused, "no code shows these: take them out of en.json, and out of every other language").toEqual([]);
   });

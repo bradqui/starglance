@@ -4,6 +4,5 @@
   "lib/mining.ts",
   "lib/refinery.ts",
   "lib/sales.ts",
-  "lib/tools.svelte.ts",
-  "pair/scan.ts"
+  "lib/tools.svelte.ts"
 ]

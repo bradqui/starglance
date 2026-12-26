@@ -1,12 +1,15 @@
 """The Windows app's own words, in the player's language (spec decisions 344.4 and 344.5):
 the page's language files read by ``words.py``, the choice kept in the agent's settings
-file, and the route this PC's page tells it through."""
+file, and the route this PC's page tells it through. And what goes by something else
+(decisions 374.2 and 374.3): the boxes that come up before a page could ask, which follow
+Windows' display language while nothing is chosen, and an error said by its code's words."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 import re
+import sys
 from pathlib import Path
 
 import aiohttp
@@ -19,6 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "web" / "src" / "lang"
 AGENT = ROOT / "agent" / "starglance"
 TAGS = sorted(p.stem for p in SOURCE.glob("*.json") if p.name != words.NOTES)
+ASK_WINDOWS = words.windows_language
+"""The real one: every test gets a Windows that can't tell (tests/conftest.py)."""
 
 
 def _file(tag: str) -> dict:
@@ -120,7 +125,7 @@ def test_the_app_says_only_keys_from_the_list_and_every_one_of_them():
     code = {p.name: p.read_text(encoding="utf-8") for p in AGENT.glob("*.py")}
     others = "\n".join(text for name, text in code.items() if name != "words.py")
     key = r"""["']([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)["']"""
-    said = set(re.findall(rf"\bsay(?:_in)?\(\s*(?:\w+,\s*)?{key}", others))
+    said = set(re.findall(rf"\bsay(?:_in|_first)?\(\s*(?:\w+,\s*)?{key}", others))
     said |= set(re.findall(rf"\bitem\(\s*{key}", others))  # the tray's
     said |= {f"tray.show.{where}" for where in app.SHOW_IN}  # built from where it shows
     assert said - set(words.FALLBACK) == set()
@@ -224,6 +229,180 @@ def test_the_save_dialogs_file_type_is_only_what_windows_takes(source, monkeypat
     monkeypatch.setattr(words, "say", lambda key: "Starglance-Datei (neu)")
     monkeypatch.setattr(app, "say", words.say)
     assert app.file_type() == "Starglance file"
+
+
+# ---------------------------------------------------------------- before a page could ask
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    """Windows' display language, made up: windows("fr-FR")."""
+
+    def says(tag: str) -> None:
+        monkeypatch.setattr(words, "windows_language", lambda: tag)
+
+    says("")
+    return says
+
+
+@pytest.mark.parametrize(
+    ("display", "tag"),
+    [
+        ("fr-FR", "fr"),
+        ("fr-CA", "fr"),
+        ("de-AT", "de"),
+        ("pt-BR", "pt-BR"),
+        ("pt-PT", "pt-BR"),
+        ("es-ES", "es"),
+        ("es-ES_tradnl", "es"),
+        ("es-MX", "es-419"),
+        ("zh-CN", "zh-Hans"),
+        ("zh-TW", "zh-Hant"),
+        ("zh-Hant-HK", "zh-Hant"),
+        ("ja-JP", "ja"),
+        ("en-GB", "en"),
+        ("nl-NL", ""),  # a language Starglance doesn't come in
+        ("", ""),  # Windows wouldn't say
+        ("not a language", ""),
+    ],
+)
+def test_a_box_before_any_choice_follows_windows_display_language(source, windows, display, tag):
+    windows(display)
+    assert words.chosen() == "" and words.first() == tag
+    # The tray and the windows never do: nothing switches language by itself (344.2).
+    assert words.say("tray.quit") == "Quit Starglance"
+    assert words.say_first("tray.quit") == words.say_in(tag, "tray.quit")
+
+
+def test_a_choice_wins_over_windows_and_english_chosen_is_english(source, windows):
+    windows("fr-FR")
+    assert words.say_first("tray.quit") == "Quitter Starglance"
+    words.choose("de")
+    assert words.first() == "de" and words.say_first("tray.quit") == words.say("tray.quit")
+    words.choose("en")
+    assert words.first() == "en" and words.say_first("tray.quit") == "Quit Starglance"
+    words.choose("")
+    assert words.first() == "fr"
+
+
+def test_windows_language_is_never_kept_and_never_stops_a_box(source, windows, monkeypatch):
+    windows("fr-FR")
+    before = paths.settings_file().read_text() if paths.settings_file().exists() else None
+    assert words.say_first("appwin.uninstall.removed") == "Starglance a été supprimé."
+    after = paths.settings_file().read_text() if paths.settings_file().exists() else None
+    assert before == after and words.chosen() == "", "only asked, not chosen for the player"
+
+    def broken() -> str:
+        raise OSError("Windows wouldn't say")
+
+    monkeypatch.setattr(words, "windows_language", broken)
+    assert words.first() == "" and words.say_first("tray.quit") == "Quit Starglance"
+
+
+def test_windows_itself_says_a_language_or_nothing(monkeypatch):
+    """The real call, wherever the tests run: a tag or "", and "" when it can't be made."""
+    monkeypatch.setattr(words, "windows_language", ASK_WINDOWS)
+    said = words.windows_language()
+    assert isinstance(said, str)
+    if sys.platform != "win32":
+        assert said == ""
+        return
+    assert said == "" or words.TAG.fullmatch(said.split("_")[0]), said
+    import ctypes
+
+    class Kernel:
+        def GetUserDefaultUILanguage(self) -> int:  # noqa: N802 (Windows' name)
+            return 0x040C
+
+        def LCIDToLocaleName(self, lcid, name, size, flags) -> int:  # noqa: N802
+            assert (lcid, size, flags) == (0x040C, 85, 0)
+            name.value = "fr-FR"
+            return 6
+
+    class Refused(Kernel):
+        def LCIDToLocaleName(self, lcid, name, size, flags) -> int:  # noqa: N802
+            return 0
+
+    class Gone:
+        @property
+        def kernel32(self):
+            raise OSError("no such library")
+
+    monkeypatch.setattr(ctypes, "windll", type("W", (), {"kernel32": Kernel()})())
+    assert words.windows_language() == "fr-FR"
+    monkeypatch.setattr(ctypes, "windll", type("W", (), {"kernel32": Refused()})())
+    assert words.windows_language() == ""
+    monkeypatch.setattr(ctypes, "windll", Gone())
+    assert words.windows_language() == ""
+
+
+def test_the_boxes_before_a_page_could_ask_and_only_those_go_by_windows():
+    """The first start's, a start that failed and uninstall's (decision 374.3). What the
+    tray, a window's title or a box opened from the tray says goes by the choice alone."""
+    code = {p.name: p.read_text(encoding="utf-8") for p in AGENT.glob("*.py")}
+    others = "\n".join(text for name, text in code.items() if name != "words.py")
+    by_windows = set(re.findall(r"""\bsay_first\(\s*["']([a-z0-9_.]+)["']""", others))
+    assert by_windows == {
+        "appwin.installed.ask",
+        "appwin.replace_beta.ask",
+        "appwin.no_start.why",
+        "appwin.no_start.slow",
+        "appwin.uninstall.running",
+        "appwin.uninstall.ask",
+        "appwin.uninstall.kept",
+        "appwin.uninstall.removed",
+        "settings.title",  # named in uninstall's question
+        "settings.tab.agent",
+    }
+    assert "first(" not in code["lanview.py"], "a device's page never goes by the PC's Windows"
+    for name in ("localserver.py", "control.py", "runtime.py"):
+        assert "say_first" not in code[name] and "words.first" not in code[name], name
+    tray = code["app.py"].partition("def tray_items")[2].partition("\n    def _tray")[0]
+    assert tray and "first" not in tray
+
+
+# ---------------------------------------------------------------- an error, by its code
+
+
+def test_an_error_is_said_by_its_codes_words_in_the_chosen_language(made):
+    made("en", {"error.update.didnt_start": "Starglance {new} didn't start, so {current} is back."})
+    made(
+        "fr", {"error.update.didnt_start": "Starglance {new} n’a pas démarré : retour à {current}."}
+    )
+    told = {
+        "error": "Starglance 1.8.0 didn't start, so you're back on 1.7.0.",
+        "code": "update.didnt_start",
+        "values": {"new": "1.8.0", "current": "1.7.0"},
+    }
+    assert words.told(told) == told["error"], "nothing chosen: the sentence as it was said"
+    words.choose("fr")
+    assert words.told(told) == "Starglance 1.8.0 n’a pas démarré : retour à 1.7.0."
+    words.choose("en")
+    assert words.told(told) == told["error"], "English is what was said, never the file's"
+    words.choose("fr")
+    # No words for it, values the message doesn't get, or no code: the English sentence.
+    assert words.told({**told, "code": "update.unheard_of"}) == told["error"]
+    assert words.told({**told, "values": {"new": "1.8.0"}}) == told["error"]
+    assert words.told({"error": "It broke."}) == "It broke."
+    assert words.told({**told, "code": 5}) == told["error"]
+    assert words.told(None) == "" and words.told("It broke.") == ""
+
+
+def test_every_error_the_updater_can_leave_has_plain_words(source):
+    """Going back to Stable from the tray shows the updater's error in a box
+    (``App.back_to_stable``): each of its codes is a plain message, so the box can say it."""
+    listed = json.loads((AGENT / "error_codes.json").read_text(encoding="utf-8"))
+    english = _file("en")
+    codes = [c for c in listed if c.startswith("update.")]
+    assert len(codes) > 15
+    for code in codes:
+        assert words.plain(english[f"error.{code}"]) is not None, code
+    words.choose("fr")
+    told = {
+        "error": "Couldn't reach GitHub. Try again in a moment.",
+        "code": "update.github_unreachable",
+    }
+    assert words.told(told) == _file("fr")["error.update.github_unreachable"] != told["error"]
 
 
 # ---------------------------------------------------------------- the choice
