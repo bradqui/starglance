@@ -4996,6 +4996,13 @@
   "tools.said.close": "關閉這則訊息",
   "tools.also.said": "{n, plural, other {{names}也在使用它。}}",
   "tools.also.other": "這裡的其他功能",
+  "tools.inert": "惰性材料",
+  "tools.ore.unknown": "未知礦石",
+  "tools.ore.unknown_read": "未知礦石（讀到 {read}）",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
 
   "item.section.ships": "艦船",
   "item.section.personal_weapons": "槍械",
@@ -5126,6 +5133,7 @@
   "ledger.to.ship_at": "在 {ship} 裡，{place}",
   "ledger.to.label": "地點",
   "ledger.to.example": "太空站或城市",
+  "ledger.name.job": "精煉工單",
 
   "market.wait.agent": "正在等待代理程式…",
   "market.wait.no_pc": "連不上電腦。",
@@ -5281,6 +5289,7 @@
   "market.recipe.event_also": "它也是某些活動的獎勵。",
   "market.recipe.nowhere": "遊戲檔案裡沒有說明怎樣得到它。",
   "market.recipe.foot": "來自你自己的遊戲檔案，所以對應的是你安裝的版本。",
+  "market.item.cargo": "貨艙 {n} SCU",
 
   "req.wait.agent": "正在等待代理程式…",
   "req.wait.no_pc": "連不上電腦。",
@@ -5477,6 +5486,10 @@
   "req.amount.scu": "{n} SCU",
   "req.adding.to": "加入到",
   "req.adding.new": "一份新清單",
+  "req.gone.handed_in": "之後已上交",
+  "req.gone.entered_wrong": "之後已按輸入錯誤撤回",
+  "req.gone.collected": "之後已領取",
+  "req.gone.removed": "之後已移除",
 
   "quarry.now.title": "現在",
   "quarry.now.end": "結束作業",

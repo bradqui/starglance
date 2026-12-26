@@ -4996,6 +4996,13 @@
   "tools.said.close": "Diese Meldung schließen",
   "tools.also.said": "{n, plural, one {{names} nutzt es auch.} other {{names} nutzen es auch.}}",
   "tools.also.other": "Etwas anderes hier",
+  "tools.inert": "Inertes Material",
+  "tools.ore.unknown": "Unbekanntes Erz",
+  "tools.ore.unknown_read": "Unbekanntes Erz (gelesen: {read})",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
 
   "item.section.ships": "SHIP",
   "item.section.personal_weapons": "FPS",
@@ -5126,6 +5133,7 @@
   "ledger.to.ship_at": "In {ship}, {place}",
   "ledger.to.label": "Ort",
   "ledger.to.example": "Station oder Stadt",
+  "ledger.name.job": "Raffinerie-Job",
 
   "market.wait.agent": "Warte auf den Agenten …",
   "market.wait.no_pc": "Der PC ist nicht erreichbar.",
@@ -5281,6 +5289,7 @@
   "market.recipe.event_also": "Bei manchen Events gibt es ihn auch als Belohnung.",
   "market.recipe.nowhere": "Die Spieldateien sagen nicht, wie du ihn bekommst.",
   "market.recipe.foot": "Aus deinen eigenen Spieldateien, also für die Version, die du installiert hast.",
+  "market.item.cargo": "{n} SCU Fracht",
 
   "req.wait.agent": "Warte auf den Agenten …",
   "req.wait.no_pc": "Der PC ist nicht erreichbar.",
@@ -5477,6 +5486,10 @@
   "req.amount.scu": "{n} SCU",
   "req.adding.to": "Hinzufügen zu",
   "req.adding.new": "einer neuen Liste",
+  "req.gone.handed_in": "seither abgegeben",
+  "req.gone.entered_wrong": "seither als Fehleingabe zurückgenommen",
+  "req.gone.collected": "seither abgeholt",
+  "req.gone.removed": "seither entfernt",
 
   "quarry.now.title": "Jetzt",
   "quarry.now.end": "Sitzung beenden",

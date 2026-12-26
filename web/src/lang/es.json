@@ -4996,6 +4996,13 @@
   "tools.said.close": "Cerrar este mensaje",
   "tools.also.said": "{n, plural, one {También se usa en {names}.} other {También se usa en {names}.}}",
   "tools.also.other": "algo más de aquí",
+  "tools.inert": "Material inerte",
+  "tools.ore.unknown": "Mena desconocida",
+  "tools.ore.unknown_read": "Mena desconocida (leído: {read})",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
 
   "item.section.ships": "SHIP",
   "item.section.personal_weapons": "FPS",
@@ -5126,6 +5133,7 @@
   "ledger.to.ship_at": "En {ship}, {place}",
   "ledger.to.label": "Lugar",
   "ledger.to.example": "Estación o ciudad",
+  "ledger.name.job": "Trabajo de refinado",
 
   "market.wait.agent": "Esperando al agente…",
   "market.wait.no_pc": "No se puede conectar con el PC.",
@@ -5281,6 +5289,7 @@
   "market.recipe.event_also": "También es una recompensa en algunos eventos.",
   "market.recipe.nowhere": "Los archivos del juego no dicen cómo se consigue.",
   "market.recipe.foot": "De tus propios archivos del juego, así que vale para la versión que tienes instalada.",
+  "market.item.cargo": "{n} UCE de carga",
 
   "req.wait.agent": "Esperando al agente…",
   "req.wait.no_pc": "No se puede conectar con el PC.",
@@ -5477,6 +5486,10 @@
   "req.amount.scu": "{n} UCE",
   "req.adding.to": "Se añade a",
   "req.adding.new": "una lista nueva",
+  "req.gone.handed_in": "entregado después",
+  "req.gone.entered_wrong": "retirado después por error de registro",
+  "req.gone.collected": "recogido después",
+  "req.gone.removed": "quitado después",
 
   "quarry.now.title": "Ahora",
   "quarry.now.end": "Terminar sesión",

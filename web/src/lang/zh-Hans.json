@@ -4996,6 +4996,13 @@
   "tools.said.close": "关闭这条消息",
   "tools.also.said": "{n, plural, other {{names}也在使用它。}}",
   "tools.also.other": "这里的其他功能",
+  "tools.inert": "惰性材料",
+  "tools.ore.unknown": "未知矿石",
+  "tools.ore.unknown_read": "未知矿石（读到 {read}）",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
 
   "item.section.ships": "飞船",
   "item.section.personal_weapons": "枪械",
@@ -5126,6 +5133,7 @@
   "ledger.to.ship_at": "在 {ship} 里，{place}",
   "ledger.to.label": "地点",
   "ledger.to.example": "空间站或城市",
+  "ledger.name.job": "精炼工单",
 
   "market.wait.agent": "正在等待代理程序…",
   "market.wait.no_pc": "连不上电脑。",
@@ -5281,6 +5289,7 @@
   "market.recipe.event_also": "它也是某些活动的奖励。",
   "market.recipe.nowhere": "游戏文件里没有说明怎样得到它。",
   "market.recipe.foot": "来自你自己的游戏文件，所以对应的是你安装的版本。",
+  "market.item.cargo": "货舱 {n} SCU",
 
   "req.wait.agent": "正在等待代理程序…",
   "req.wait.no_pc": "连不上电脑。",
@@ -5477,6 +5486,10 @@
   "req.amount.scu": "{n} SCU",
   "req.adding.to": "添加到",
   "req.adding.new": "一份新清单",
+  "req.gone.handed_in": "之后已上交",
+  "req.gone.entered_wrong": "之后已按录入错误撤回",
+  "req.gone.collected": "之后已领取",
+  "req.gone.removed": "之后已移除",
 
   "quarry.now.title": "现在",
   "quarry.now.end": "结束作业",

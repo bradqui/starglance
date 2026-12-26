@@ -4996,6 +4996,13 @@
   "tools.said.close": "Chiudi questo messaggio",
   "tools.also.said": "{n, plural, one {Lo usa anche {names}.} other {Lo usano anche {names}.}}",
   "tools.also.other": "Qualcos’altro qui",
+  "tools.inert": "Materiale inerte",
+  "tools.ore.unknown": "Minerale sconosciuto",
+  "tools.ore.unknown_read": "Minerale sconosciuto (letto {read})",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
 
   "item.section.ships": "SHIP",
   "item.section.personal_weapons": "FPS",
@@ -5126,6 +5133,7 @@
   "ledger.to.ship_at": "In {ship}, {place}",
   "ledger.to.label": "Luogo",
   "ledger.to.example": "Stazione o città",
+  "ledger.name.job": "Lavorazione in raffineria",
 
   "market.wait.agent": "In attesa dell’agente…",
   "market.wait.no_pc": "Impossibile raggiungere il PC.",
@@ -5281,6 +5289,7 @@
   "market.recipe.event_also": "È anche una ricompensa in alcuni eventi.",
   "market.recipe.nowhere": "I file del gioco non dicono come si ottiene.",
   "market.recipe.foot": "Dai file del tuo gioco, quindi vale per la versione che hai installato.",
+  "market.item.cargo": "{n} SCU di carico",
 
   "req.wait.agent": "In attesa dell’agente…",
   "req.wait.no_pc": "Impossibile raggiungere il PC.",
@@ -5477,6 +5486,10 @@
   "req.amount.scu": "{n} SCU",
   "req.adding.to": "Aggiungi a",
   "req.adding.new": "una nuova lista",
+  "req.gone.handed_in": "consegnato in seguito",
+  "req.gone.entered_wrong": "annullato in seguito come errore",
+  "req.gone.collected": "ritirato in seguito",
+  "req.gone.removed": "rimosso in seguito",
 
   "quarry.now.title": "Ora",
   "quarry.now.end": "Termina la sessione",

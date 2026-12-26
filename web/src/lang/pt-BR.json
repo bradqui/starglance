@@ -4996,6 +4996,13 @@
   "tools.said.close": "Fechar esta mensagem",
   "tools.also.said": "{n, plural, one {{names} também usa.} other {{names} também usam.}}",
   "tools.also.other": "Outra coisa aqui",
+  "tools.inert": "Material inerte",
+  "tools.ore.unknown": "Minério desconhecido",
+  "tools.ore.unknown_read": "Minério desconhecido (lido {read})",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
 
   "item.section.ships": "SHIP",
   "item.section.personal_weapons": "FPS",
@@ -5126,6 +5133,7 @@
   "ledger.to.ship_at": "Em {ship}, {place}",
   "ledger.to.label": "Local",
   "ledger.to.example": "Estação ou cidade",
+  "ledger.name.job": "Ordem de refino",
 
   "market.wait.agent": "Aguardando o agente…",
   "market.wait.no_pc": "Não foi possível falar com o PC.",
@@ -5281,6 +5289,7 @@
   "market.recipe.event_also": "Também é uma recompensa em alguns eventos.",
   "market.recipe.nowhere": "Os arquivos do jogo não dizem como conseguir.",
   "market.recipe.foot": "Dos arquivos do seu próprio jogo, então vale para a versão que você tem instalada.",
+  "market.item.cargo": "{n} SCU de carga",
 
   "req.wait.agent": "Aguardando o agente…",
   "req.wait.no_pc": "Não foi possível falar com o PC.",
@@ -5477,6 +5486,10 @@
   "req.amount.scu": "{n} SCU",
   "req.adding.to": "Adicionar a",
   "req.adding.new": "uma nova lista",
+  "req.gone.handed_in": "entregue depois",
+  "req.gone.entered_wrong": "desfeito depois como lançamento errado",
+  "req.gone.collected": "retirado depois",
+  "req.gone.removed": "removido depois",
 
   "quarry.now.title": "Agora",
   "quarry.now.end": "Encerrar sessão",
