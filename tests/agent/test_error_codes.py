@@ -169,6 +169,9 @@ ASKED = (
     "lanview.py",
     "localserver.py",
     "looks.py",
+    "loot.py",
+    "mounts.py",
+    "partstats.py",
     "publiclists.py",
     "readscreen.py",
     "recipes.py",
@@ -176,6 +179,7 @@ ASKED = (
     "securename.py",
     "selfupdate.py",
     "shipfacts.py",
+    "spacedock.py",
     "toolcapture.py",
     "toolcargo.py",
     "toolchanges.py",
@@ -189,7 +193,9 @@ ASKED = (
     "toolregistry.py",
     "toolsales.py",
     "toolsessions.py",
+    "toolships.py",
     "toolshopping.py",
+    "toolspacedock.py",
     "toolstore.py",
     "uplink.py",
 )
@@ -204,6 +210,11 @@ BARE: dict[tuple[str, str], str] = {
     ("gamedb.py", "DbError"): "the game's own database, read and found wrong: caught where "
     "it's read (gamefacts.GameReading) and logged; a page only ever sees that nothing was read",
     ("gamefacts.py", "P4kError"): "the same, for a file the game's archive lacks",
+    ("mounts.py", "ClientError"): "a status FleetYards answered with, caught where a ship's "
+    "mounts are fetched: the page is told why there are none, with its code "
+    "(mounts.unreachable)",
+    ("mounts.py", "ValueError"): "an answer of FleetYards' in another shape, caught in the "
+    "same place and told the same way; only its kind goes to the log",
 }
 """A plain exception with words in one of those modules (the file, the kind), and why no
 page sees it: its words go to the log, which stays English."""
@@ -953,16 +964,26 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
         "code": "cargo.aboard_goes_along_one",
         "values": {"thing": "Example Shield", "holder": "Example Hauler"},
     }
-    ask(tools, "cargo", {"action": "add", "name": "Example Cooler", "into": hauler})
+    # A ship is never lost or sold here: one that's destroyed stays yours (decision 380.2).
     assert refused(tools, "cargo", {"action": "lost", "id": hauler}) == {
-        "error": "There's 2 things in Example Hauler. Was that lost too, or do you still have it?",
-        "code": "cargo.aboard_lost_too",
-        "values": {"count": 2, "holder": "Example Hauler"},
+        "error": "A ship that's destroyed is still yours: say Destroyed.",
+        "code": "cargo.ship_say_destroyed",
     }
-    assert refused(tools, "cargo", {"action": "sold", "id": hauler, "price": -1}) == {
-        "error": "Example Hauler: how many aUEC did you get?",
+    assert refused(tools, "cargo", {"action": "sold", "id": hauler, "price": 5})["code"] == (
+        "cargo.ship_not_sold"
+    )
+    # One you no longer have: all that's in it is asked about, as how many of what.
+    ask(tools, "cargo", {"action": "add", "name": "Example Cooler", "into": hauler})
+    assert refused(tools, "cargo", {"action": "forget", "id": hauler}) == {
+        "error": "There's 3 items in Example Hauler. Is that gone too, or do you have it?",
+        "code": "cargo.aboard_gone_too_items",
+        "values": {"items": 3, "holder": "Example Hauler"},
+    }
+    shield = things["Example Shield"]["id"]
+    assert refused(tools, "cargo", {"action": "sold", "id": shield, "price": -1}) == {
+        "error": "Example Shield: how many aUEC did you get?",
         "code": "sales.bad_price",
-        "values": {"what": "Example Hauler"},
+        "values": {"what": "Example Shield"},
     }
 
     # An Undo that came too late is one sentence, whichever part of it found out.

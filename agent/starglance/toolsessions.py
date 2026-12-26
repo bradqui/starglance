@@ -204,7 +204,11 @@ class ToolSessions:
         out = []
         for one in self.asked:
             has = [(r, self.yours.aboard(r["id"])) for r in self.yours.of(one["cls"])]
-            ships = [{"id": r["id"], "name": r["name"], "aboard": x} for r, x in has if x]
+            ships = [
+                {"id": r["id"], "name": r["name"], "aboard": x.words(), "aboard_told": x.told()}
+                for r, x in has
+                if x
+            ]
             if ships:
                 said = {"what": has[0][0]["what"], "of": len(has), "ships": ships}
                 out.append({"id": one["id"], "t": one["t"], **said})

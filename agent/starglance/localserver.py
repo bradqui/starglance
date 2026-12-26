@@ -1092,18 +1092,18 @@ class LocalServer:
         """Ships' mounts from FleetYards, on or off: whom this PC contacts, so never from a
         device."""
         if self.lists is None or self.lists.mounts is None:
-            return web.json_response({"error": "That isn't running."}, status=503)
+            return refusal(503, "That isn't running.", "request.not_running")
         try:
             body = await request.json()
         except ValueError:
             body = None
         on = body.get("on") if isinstance(body, dict) else None
         if not isinstance(on, bool):
-            return web.json_response({"error": "Bad request."}, status=400)
+            return refusal(400, "Bad request.", "request.bad")
         try:
             await self.lists.mounts.set_on(on)
         except OSError:
-            return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+            return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
         self._want_mounts(str(body.get("ship") or ""))
         return web.json_response(self.lists.state())
 
@@ -1137,7 +1137,7 @@ class LocalServer:
         on one mount."""
         facts = self.lists.ships if self.lists is not None else None
         if facts is None:
-            return web.json_response({"error": "The game's files aren't read yet."}, status=409)
+            return refusal(409, "The game's files aren't read yet.", "game.files_not_read")
         what, ask = request.match_info["what"], request.query
         if what == "ships":
             ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold())
@@ -1150,7 +1150,7 @@ class LocalServer:
         else:
             answer = dock.fits(cls, ask.get("at", "")[:60], self._where())
         if answer is None:
-            return web.json_response({"error": "Your game files don't have that."}, status=404)
+            return refusal(404, "Your game files don't have that.", "game.not_in_files")
         return web.json_response(answer)
 
     def _own_ships(self) -> list[dict]:

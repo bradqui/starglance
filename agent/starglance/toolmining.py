@@ -47,6 +47,7 @@ from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id, unknown_ore
 from .toolsales import Sale, Selling, portions, price_of
+from .toolships import Aboard
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -130,132 +131,127 @@ def _things_of(things: list[sqlite3.Row]) -> tuple[str | None, int]:
     return ((things[0]["name"] or things[0]["what"]) if n == 1 else None), n
 
 
-def _ship_lost_said(ship: str, bags: int, things: list[sqlite3.Row], lost: float) -> Did:
-    """What was lost with a ship that stays: a whole sentence for each of what can be aboard
-    (no bag, one or several; nothing else, one thing by its name or several; ore or none)."""
-    thing, items = _things_of(things) if things else (None, 0)
-    b = "bag" if bags == 1 else "bags" if bags else ""
-    t = "thing" if thing is not None else "items" if things else ""
-    match b, t, bool(lost):
-        case "bag", "", False:
-            return did(
-                "{ship}: {count} bag lost.", "mining.did_ship_lost_bag", ship=ship, count=bags
-            )
-        case "bags", "", False:
-            return did(
-                "{ship}: {count} bags lost.", "mining.did_ship_lost_bags", ship=ship, count=bags
-            )
+def _still_yours_with(a: Aboard) -> Did:
+    """That a ship taken off the list stays yours with all that's in it: a whole sentence for
+    each of what can be aboard (``Aboard.shape``)."""
+    match a.shape:
         case "", "thing", False:
             return did(
-                "{ship}: {thing} lost.", "mining.did_ship_lost_thing", ship=ship, thing=thing
+                "It's still yours, with {thing} in it.",
+                "mining.did_still_yours_with_thing",
+                thing=a.thing,
             )
         case "", "items", False:
             return did(
-                "{ship}: {items} items lost.", "mining.did_ship_lost_items", ship=ship, items=items
+                "It's still yours, with {items} items in it.",
+                "mining.did_still_yours_with_items",
+                items=a.items,
+            )
+        case "bag", "", False:
+            return did(
+                "It's still yours, with {count} bag in it.",
+                "mining.did_still_yours_with_bag",
+                count=a.bags,
             )
         case "bag", "thing", False:
             return did(
-                "{ship}: {count} bag and {thing} lost.",
-                "mining.did_ship_lost_bag_thing",
-                ship=ship,
-                count=bags,
-                thing=thing,
+                "It's still yours, with {count} bag and {thing} in it.",
+                "mining.did_still_yours_with_bag_thing",
+                count=a.bags,
+                thing=a.thing,
             )
         case "bag", "items", False:
             return did(
-                "{ship}: {count} bag and {items} items lost.",
-                "mining.did_ship_lost_bag_items",
-                ship=ship,
-                count=bags,
-                items=items,
+                "It's still yours, with {count} bag and {items} items in it.",
+                "mining.did_still_yours_with_bag_items",
+                count=a.bags,
+                items=a.items,
+            )
+        case "bags", "", False:
+            return did(
+                "It's still yours, with {count} bags in it.",
+                "mining.did_still_yours_with_bags",
+                count=a.bags,
             )
         case "bags", "thing", False:
             return did(
-                "{ship}: {count} bags and {thing} lost.",
-                "mining.did_ship_lost_bags_thing",
-                ship=ship,
-                count=bags,
-                thing=thing,
+                "It's still yours, with {count} bags and {thing} in it.",
+                "mining.did_still_yours_with_bags_thing",
+                count=a.bags,
+                thing=a.thing,
             )
         case "bags", "items", False:
             return did(
-                "{ship}: {count} bags and {items} items lost.",
-                "mining.did_ship_lost_bags_items",
-                ship=ship,
-                count=bags,
-                items=items,
+                "It's still yours, with {count} bags and {items} items in it.",
+                "mining.did_still_yours_with_bags_items",
+                count=a.bags,
+                items=a.items,
             )
-        case "bag", "", True:
+        case "", "", True:
             return did(
-                "{ship}: {count} bag and {scu} SCU lost.",
-                "mining.did_ship_lost_bag_scu",
-                ship=ship,
-                count=bags,
-                scu=scu(lost),
-            )
-        case "bags", "", True:
-            return did(
-                "{ship}: {count} bags and {scu} SCU lost.",
-                "mining.did_ship_lost_bags_scu",
-                ship=ship,
-                count=bags,
-                scu=scu(lost),
+                "It's still yours, with {scu} SCU in it.",
+                "mining.did_still_yours_with_scu",
+                scu=scu(a.load),
             )
         case "", "thing", True:
             return did(
-                "{ship}: {thing} and {scu} SCU lost.",
-                "mining.did_ship_lost_thing_scu",
-                ship=ship,
-                thing=thing,
-                scu=scu(lost),
+                "It's still yours, with {thing} and {scu} SCU in it.",
+                "mining.did_still_yours_with_thing_scu",
+                thing=a.thing,
+                scu=scu(a.load),
             )
         case "", "items", True:
             return did(
-                "{ship}: {items} items and {scu} SCU lost.",
-                "mining.did_ship_lost_items_scu",
-                ship=ship,
-                items=items,
-                scu=scu(lost),
+                "It's still yours, with {items} items and {scu} SCU in it.",
+                "mining.did_still_yours_with_items_scu",
+                items=a.items,
+                scu=scu(a.load),
+            )
+        case "bag", "", True:
+            return did(
+                "It's still yours, with {count} bag and {scu} SCU in it.",
+                "mining.did_still_yours_with_bag_scu",
+                count=a.bags,
+                scu=scu(a.load),
             )
         case "bag", "thing", True:
             return did(
-                "{ship}: {count} bag, {thing} and {scu} SCU lost.",
-                "mining.did_ship_lost_bag_thing_scu",
-                ship=ship,
-                count=bags,
-                thing=thing,
-                scu=scu(lost),
+                "It's still yours, with {count} bag, {thing} and {scu} SCU in it.",
+                "mining.did_still_yours_with_bag_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
             )
         case "bag", "items", True:
             return did(
-                "{ship}: {count} bag, {items} items and {scu} SCU lost.",
-                "mining.did_ship_lost_bag_items_scu",
-                ship=ship,
-                count=bags,
-                items=items,
-                scu=scu(lost),
+                "It's still yours, with {count} bag, {items} items and {scu} SCU in it.",
+                "mining.did_still_yours_with_bag_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+            )
+        case "bags", "", True:
+            return did(
+                "It's still yours, with {count} bags and {scu} SCU in it.",
+                "mining.did_still_yours_with_bags_scu",
+                count=a.bags,
+                scu=scu(a.load),
             )
         case "bags", "thing", True:
             return did(
-                "{ship}: {count} bags, {thing} and {scu} SCU lost.",
-                "mining.did_ship_lost_bags_thing_scu",
-                ship=ship,
-                count=bags,
-                thing=thing,
-                scu=scu(lost),
-            )
-        case "bags", "items", True:
-            return did(
-                "{ship}: {count} bags, {items} items and {scu} SCU lost.",
-                "mining.did_ship_lost_bags_items_scu",
-                ship=ship,
-                count=bags,
-                items=items,
-                scu=scu(lost),
+                "It's still yours, with {count} bags, {thing} and {scu} SCU in it.",
+                "mining.did_still_yours_with_bags_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
             )
         case _:
             return did(
-                "{ship}: {scu} SCU lost.", "mining.did_ship_lost_scu", ship=ship, scu=scu(lost)
+                "It's still yours, with {count} bags, {items} items and {scu} SCU in it.",
+                "mining.did_still_yours_with_bags_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
             )
 
 
@@ -1001,7 +997,12 @@ class Mining(Selling, Changing):
         there = self.ledger.entries("bag", within=cid)
         on = [b for b in there if b["how"] == "attached"]
         if role == "mining" and len(on) > rack:
-            raise ValueError(f"{name} has {len(on)} bags on its rack, so it has that many slots.")
+            raise Invalid(
+                "{ship} has {count} bags on its rack, so it has that many slots.",
+                "mining.rack_sets_slots",
+                ship=name,
+                count=len(on),
+            )
         with_bags = with_bags and not there  # it came with its own
         bag_type = self._own_type(bag_type)
         details = {"role": role, "rack": rack, "bag_type": bag_type}
@@ -1225,7 +1226,7 @@ class Mining(Selling, Changing):
     @staticmethod
     def _lost_said(amount: float, where: str = "it") -> list[Did]:
         """That what was in something is lost with it, when anything was; ``where``: in one
-        bag (``it``), several (``them``), a ship's own hold (``hold``) or a ship (``aboard``)."""
+        bag (``it``), several (``them``) or a ship's own hold (``hold``)."""
         if not amount:
             return []
         match where:
@@ -1242,14 +1243,6 @@ class Mining(Selling, Changing):
                     did(
                         "{scu} SCU in its own hold is lost; what you mined still counts.",
                         "mining.did_lost_in_hold",
-                        scu=scu(amount),
-                    )
-                ]
-            case "aboard":
-                return [
-                    did(
-                        "{scu} SCU aboard is lost; what you mined still counts.",
-                        "mining.did_lost_aboard",
                         scu=scu(amount),
                     )
                 ]
@@ -1373,16 +1366,32 @@ class Mining(Selling, Changing):
             self._remove(db, [cid], t, {"aboard": aboard})
         return self.done([sentences(*said)])
 
+    def _aboard_said(self, cid: str) -> dict:
+        """What's in a ship, for its page: in a few English words (``aboard``), as it always
+        was, and as figures beside them (``aboard_told``, ``Aboard.told``) for a page that says
+        it in another language."""
+        aboard = self.sessions.yours.aboard(cid)
+        return {"aboard": aboard.words(), "aboard_told": aboard.told()}
+
     def _let_go(self, row: sqlite3.Row, mine: bool) -> dict:
         """Off Quarry's list, and nothing else: + Ship offers it again, with what's in it."""
-        cid = row["id"]
+        cid, name = row["id"], row["name"]
         aboard = self.sessions.yours.aboard(cid)
 
         def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
             self.ledger.end_details(db, touched("entry", cid), self.id)
-            said = f"{row['name']} is off {self.label}'s list."
-            said += " It's still yours" if mine else ""
-            said += f", with {aboard} in it." if mine and aboard else "." if mine else ""
+            # (The tool's own name is part of its sentence: each tool says its own.)
+            off = did("{ship} is off Quarry's list.", "mining.did_ship_off_list_only", ship=name)
+            if mine and aboard:
+                said = sentences(off, _still_yours_with(aboard))
+            elif mine:
+                said = did(
+                    "{ship} is off Quarry's list. It's still yours.",
+                    "mining.did_ship_off_list",
+                    ship=name,
+                )
+            else:
+                said = off
             return Said(said, "container", cid, {}, None)
 
         return self._change("let_go", work)
@@ -1394,7 +1403,8 @@ class Mining(Selling, Changing):
         def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
             gone = self.sessions.yours.destroyed(db, touched, row, t)
             self.ledger.gone(db, cid, "removed", t)
-            said = " ".join(x for x in (f"Removed {name}.", gone.said(), gone.kept_said()) if x)
+            removed = did("Removed {ship}.", "mining.did_ship_removed", ship=name)
+            said = sentences(removed, *gone.lost_said(), *gone.kept_said())
             return Said(said, "container", cid, gone.data(), None)
 
         return self._change("removed", work)
@@ -2596,7 +2606,7 @@ class Mining(Selling, Changing):
                     "type": r["what"],
                     "place": r["place"],
                     "room": self._room(r),
-                    "aboard": self.sessions.yours.aboard(r["id"]),
+                    **self._aboard_said(r["id"]),
                     "bags": len(self.ledger.entries("bag", within=r["id"])),
                 }
                 for r in self._owned()

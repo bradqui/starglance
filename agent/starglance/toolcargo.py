@@ -17,12 +17,13 @@ import sqlite3
 
 from starglance_shared.prices import SHIPS, games_own
 
-from .errors import Did, Invalid, auec, did, sentences
+from .errors import Did, Invalid, auec, did, scu, sentences
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import Users, rounded
 from .toolmaterials import unknown_ore
 from .toolsales import price_of
+from .toolships import Aboard
 
 LEFT = ("used", "sold", "handed in", "lost")
 """How things leave that a player asks about. The rest is bookkeeping: ore that became
@@ -42,7 +43,6 @@ MAX_SHIPS = 20
 MAX_OWN = 60
 """Ships marked as yours at once: a big hangar goes in with one change."""
 MAX_TEXT = 80
-WANTED = " A list in Requisitions wants it again."
 
 
 def _title(h: sqlite3.Row) -> str:
@@ -120,6 +120,265 @@ def _aboard_asked(own: list[sqlite3.Row], holder: str) -> Invalid:
         count=len(own),
         holder=holder,
     )
+
+
+def _wanted_again() -> Did:
+    """Something a list counted on is lost."""
+    return did("A list in Requisitions wants it again.", "cargo.did_list_wants_again")
+
+
+def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
+    """What's to become of all that's in a ship you no longer have: a whole sentence for each
+    of what can be aboard (``Aboard.shape``)."""
+    match a.shape:
+        case "", "thing", False:
+            return Invalid(
+                "There's {thing} in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_thing",
+                thing=a.thing,
+                holder=holder,
+            )
+        case "", "items", False:
+            return Invalid(
+                "There's {items} items in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_items",
+                items=a.items,
+                holder=holder,
+            )
+        case "bag", "", False:
+            return Invalid(
+                "There's {count} bag in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_bag",
+                count=a.bags,
+                holder=holder,
+            )
+        case "bag", "thing", False:
+            return Invalid(
+                "There's {count} bag and {thing} in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_bag_thing",
+                count=a.bags,
+                thing=a.thing,
+                holder=holder,
+            )
+        case "bag", "items", False:
+            return Invalid(
+                "There's {count} bag and {items} items in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bag_items",
+                count=a.bags,
+                items=a.items,
+                holder=holder,
+            )
+        case "bags", "", False:
+            return Invalid(
+                "There's {count} bags in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_bags",
+                count=a.bags,
+                holder=holder,
+            )
+        case "bags", "thing", False:
+            return Invalid(
+                "There's {count} bags and {thing} in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bags_thing",
+                count=a.bags,
+                thing=a.thing,
+                holder=holder,
+            )
+        case "bags", "items", False:
+            return Invalid(
+                "There's {count} bags and {items} items in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bags_items",
+                count=a.bags,
+                items=a.items,
+                holder=holder,
+            )
+        case "", "", True:
+            return Invalid(
+                "There's {scu} SCU in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_scu",
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "", "thing", True:
+            return Invalid(
+                "There's {thing} and {scu} SCU in {holder}. Is that gone too, or do you have it?",
+                "cargo.aboard_gone_too_thing_scu",
+                thing=a.thing,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "", "items", True:
+            return Invalid(
+                "There's {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_items_scu",
+                items=a.items,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "bag", "", True:
+            return Invalid(
+                "There's {count} bag and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bag_scu",
+                count=a.bags,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "bag", "thing", True:
+            return Invalid(
+                "There's {count} bag, {thing} and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bag_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "bag", "items", True:
+            return Invalid(
+                "There's {count} bag, {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bag_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "bags", "", True:
+            return Invalid(
+                "There's {count} bags and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bags_scu",
+                count=a.bags,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case "bags", "thing", True:
+            return Invalid(
+                "There's {count} bags, {thing} and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bags_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
+                holder=holder,
+            )
+        case _:
+            return Invalid(
+                "There's {count} bags, {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "or do you have it?",
+                "cargo.aboard_gone_too_bags_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+                holder=holder,
+            )
+
+
+def _still_have_said(a: Aboard) -> Did:
+    """What was in a ship you no longer have, and stays yours: the same, each a sentence."""
+    match a.shape:
+        case "", "thing", False:
+            return did("You still have {thing}.", "cargo.did_still_have_thing", thing=a.thing)
+        case "", "items", False:
+            return did("You still have {items} items.", "cargo.did_still_have_items", items=a.items)
+        case "bag", "", False:
+            return did("You still have {count} bag.", "cargo.did_still_have_bag", count=a.bags)
+        case "bag", "thing", False:
+            return did(
+                "You still have {count} bag and {thing}.",
+                "cargo.did_still_have_bag_thing",
+                count=a.bags,
+                thing=a.thing,
+            )
+        case "bag", "items", False:
+            return did(
+                "You still have {count} bag and {items} items.",
+                "cargo.did_still_have_bag_items",
+                count=a.bags,
+                items=a.items,
+            )
+        case "bags", "", False:
+            return did("You still have {count} bags.", "cargo.did_still_have_bags", count=a.bags)
+        case "bags", "thing", False:
+            return did(
+                "You still have {count} bags and {thing}.",
+                "cargo.did_still_have_bags_thing",
+                count=a.bags,
+                thing=a.thing,
+            )
+        case "bags", "items", False:
+            return did(
+                "You still have {count} bags and {items} items.",
+                "cargo.did_still_have_bags_items",
+                count=a.bags,
+                items=a.items,
+            )
+        case "", "", True:
+            return did("You still have {scu} SCU.", "cargo.did_still_have_scu", scu=scu(a.load))
+        case "", "thing", True:
+            return did(
+                "You still have {thing} and {scu} SCU.",
+                "cargo.did_still_have_thing_scu",
+                thing=a.thing,
+                scu=scu(a.load),
+            )
+        case "", "items", True:
+            return did(
+                "You still have {items} items and {scu} SCU.",
+                "cargo.did_still_have_items_scu",
+                items=a.items,
+                scu=scu(a.load),
+            )
+        case "bag", "", True:
+            return did(
+                "You still have {count} bag and {scu} SCU.",
+                "cargo.did_still_have_bag_scu",
+                count=a.bags,
+                scu=scu(a.load),
+            )
+        case "bag", "thing", True:
+            return did(
+                "You still have {count} bag, {thing} and {scu} SCU.",
+                "cargo.did_still_have_bag_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
+            )
+        case "bag", "items", True:
+            return did(
+                "You still have {count} bag, {items} items and {scu} SCU.",
+                "cargo.did_still_have_bag_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+            )
+        case "bags", "", True:
+            return did(
+                "You still have {count} bags and {scu} SCU.",
+                "cargo.did_still_have_bags_scu",
+                count=a.bags,
+                scu=scu(a.load),
+            )
+        case "bags", "thing", True:
+            return did(
+                "You still have {count} bags, {thing} and {scu} SCU.",
+                "cargo.did_still_have_bags_thing_scu",
+                count=a.bags,
+                thing=a.thing,
+                scu=scu(a.load),
+            )
+        case _:
+            return did(
+                "You still have {count} bags, {items} items and {scu} SCU.",
+                "cargo.did_still_have_bags_items_scu",
+                count=a.bags,
+                items=a.items,
+                scu=scu(a.load),
+            )
 
 
 class Cargo(Changing):
@@ -332,11 +591,14 @@ class Cargo(Changing):
         said later."""
         facts, classes = self.sessions.ships, ask.ids("ships")
         if not classes:
-            raise ValueError("Which ships?")
+            raise Invalid("Which ships?", "cargo.which_ships")
         if len(classes) > MAX_OWN:
-            raise ValueError(f"Up to {MAX_OWN} ships at once.")
+            raise Invalid("Up to {most} ships at once.", "cargo.too_many_ships", most=MAX_OWN)
         if facts is None or any(c not in facts.ships for c in classes):
-            raise ValueError("The game's files don't have that ship now. Open this again.")
+            raise Invalid(
+                "The game's files don't have that ship now. Open this again.",
+                "cargo.ship_not_in_files",
+            )
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
 
         def work(db, touched, t):
@@ -348,7 +610,10 @@ class Cargo(Changing):
                 names.append(sold.name if sold is not None else ship.name)
                 eid = self._enter(db, touched, t, "ship", names[-1], f"class:{cls}")
             one = len(classes) == 1
-            said = f"{names[0]} is yours." if one else f"{len(classes)} ships are yours."
+            if one:
+                said = did("{name} is yours.", "cargo.did_ship_yours", name=names[0])
+            else:
+                said = did("{count} ships are yours.", "cargo.did_ships_yours", count=len(classes))
             data = {"ships": classes}
             return Said(said, "holding", eid, data, eid if one else None)
 
@@ -358,19 +623,22 @@ class Cargo(Changing):
         """What you call a ship, in every tool. What it is stays."""
         h, name = self._mine(ask), " ".join(ask.text("name").split())[:MAX_TEXT]
         if h["kind"] != "ship":
-            raise ValueError("Only a ship has a name of its own.")
+            raise Invalid("Only a ship has a name of its own.", "cargo.only_ship_named")
         if not name:
-            raise ValueError("A ship needs a name.")
+            raise Invalid("A ship needs a name.", "mining.ship_needs_name")
         if name == h["name"]:
-            raise ValueError("Nothing is changed.")
+            raise Invalid("Nothing is changed.", "mining.nothing_changed")
         if name.casefold() != h["name"].casefold() and self.sessions.yours.called(name) != name:
-            raise ValueError(f"You have another ship named {name}.")
+            raise Invalid(
+                "You have another ship named {name}.", "mining.ship_name_taken", name=name
+            )
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
             self.ledger.rename(db, eid, name)
             data = {"from": h["name"], "to": name}
-            return Said(f"{h['name']} is now {name}.", "holding", eid, data, eid)
+            said = did("{was} is now {ship}.", "mining.did_ship_renamed", was=h["name"], ship=name)
+            return Said(said, "holding", eid, data, eid)
 
         return self._change("renamed", work)
 
@@ -411,7 +679,10 @@ class Cargo(Changing):
 
     def do_lost(self, ask: Ask) -> dict:
         if (h := self._mine(ask))["kind"] == "ship":
-            raise ValueError("A ship that's destroyed is still yours: say Destroyed.")
+            raise Invalid(
+                "A ship that's destroyed is still yours: say Destroyed.",
+                "cargo.ship_say_destroyed",
+            )
         return self._leave(ask, h, "lost")
 
     def do_destroyed(self, ask: Ask) -> dict:
@@ -420,14 +691,14 @@ class Cargo(Changing):
         tool is told. ``asked``: the question about it that this answers (380.3)."""
         h = self.ledger.entry(ask.text("id"), "ship")
         if h is None or not self.sessions.yours.mine(h):
-            raise ValueError("That isn't a ship of yours.")
+            raise Invalid("That isn't a ship of yours.", "cargo.not_your_ship")
 
         def work(db, touched, t):
             counted = self.ledger.counts()
             gone = self.sessions.yours.destroyed(db, touched, h, t)
             said = gone.emptied_said()
             if any(r["id"] in counted for r in gone.lost):
-                said += WANTED
+                said = sentences(said, _wanted_again())
             return Said(said, "holding", h["id"], {"what": h["what"], **gone.data()}, h["id"])
 
         out = self._change("destroyed", work)
@@ -437,13 +708,13 @@ class Cargo(Changing):
     def do_not_destroyed(self, ask: Ask) -> dict:
         """It wasn't one of these, or nothing in it is lost: nothing is recorded."""
         self.sessions.answered(ask.text("asked"))
-        return {"said": "", "thing": None, "undo": None}
+        return {**self._saying(Did("")), "thing": None, "undo": None}
 
     def do_sold(self, ask: Ask) -> dict:
         """For what all of it got, or with nothing said of that: then there's no Income."""
         price = ask.body.get("price")
         if (h := self._mine(ask))["kind"] == "ship":
-            raise ValueError("The game has nobody to sell a ship to.")
+            raise Invalid("The game has nobody to sell a ship to.", "cargo.ship_not_sold")
         return self._leave(ask, h, "sold", 0 if price is None else price_of(price, h["what"]))
 
     def _leave(self, ask: Ask, h: sqlite3.Row, why: str, price: int = 0) -> dict:
@@ -468,8 +739,7 @@ class Cargo(Changing):
                 )
             said = _left_said(n, _title(h), why, price)
             if why == "lost" and gone in self.ledger.counts():
-                again = did("A list in Requisitions wants it again.", "cargo.did_list_wants_again")
-                said = sentences(said, again)
+                said = sentences(said, _wanted_again())
             data = {"what": h["what"], "amount": n, "price": price or None}
             return Said(said, "holding", gone, data, eid)
 
@@ -530,36 +800,43 @@ class Cargo(Changing):
         led, eid = self.ledger, h["id"]
         also, name = led.others(h, self.id), _title(h)
         if (also.claims or not self._free(h, also)) and ask.body.get("still") is not False:
-            raise ValueError(f"Do you still have {name}? Something else here uses it too.")
+            raise Invalid(
+                "Do you still have {name}? Something else here uses it too.",
+                "tools.still_have",
+                name=name,
+            )
         aboard = self.sessions.yours.aboard(eid)
         if aboard and ask.body.get("aboard") not in ("along", "stay"):
-            raise ValueError(f"There's {aboard} in {name}. Is that gone too, or do you have it?")
+            raise _gone_too_asked(aboard, name)
         stay = bool(aboard) and ask.body["aboard"] == "stay"
         if stay and led.lines(eid):
-            raise ValueError(
-                f"The material loose in {name}'s hold can't stay behind. In Quarry, Remove… can "
-                "move it to another ship."
+            raise Invalid(
+                "The material loose in {holder}'s hold can't stay behind. In Quarry, Remove… can "
+                "move it to another ship.",
+                "cargo.loose_cant_stay",
+                holder=name,
             )
 
         def work(db, touched, t):
             touched("entry", eid)
-            said, data, counted = [f"{name} is no longer recorded as yours."], {}, led.counts()
+            data, counted = {}, led.counts()
+            said = [did("{name} is no longer recorded as yours.", "tools.did_forgotten", name=name)]
             if stay:
                 self._stay(db, touched, h, led.things(eid), t)
-                said.append(f"You still have {aboard}.")
+                said.append(_still_have_said(aboard))
             elif aboard:
                 gone = self.sessions.yours.destroyed(db, touched, h, t)
                 data = gone.data()
-                said += [x for x in (gone.said(), gone.kept_said()) if x]
+                said += [*gone.lost_said(), *gone.kept_said()]
                 if any(r["id"] in counted for r in gone.lost):
-                    said.append(WANTED.strip())
+                    said.append(_wanted_again())
             if self._free(h, also) and self._removable(h, also):
                 self._never(db, touched, eid, t)
             else:
                 led.gone(db, eid, "removed", t)
                 if also.claims:
-                    said.append("Your list still counts it.")
+                    said.append(did("Your list still counts it.", "cargo.did_list_still_counts"))
             data = {"what": h["what"], "place": h["place"], "stay": stay, **data}
-            return Said(" ".join(said), "holding", eid, data, None)
+            return Said(sentences(*said), "holding", eid, data, None)
 
         return self._change("forgotten", work)

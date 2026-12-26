@@ -89,6 +89,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **It stays yours** (380.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
 - **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (380.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
+- **`yours.aboard(id)`** is what's in one, at any depth (`toolships.Aboard`): bags, things and SCU. A sentence about it is a whole one for each of the seventeen ways that can be (`Aboard.shape`), each with its code (336.1), as `Destroyed.lost_said` has them. Where a page gets only the few English words (`aboard`: "4 bags, Example Shield and 6.00 SCU"), send the figures beside them (`aboard_told`, `Aboard.told`), so a page in another language says them itself.
 
 ## What happened: records and events
 

@@ -22,12 +22,12 @@ import itertools
 import json
 
 import pytest
-from starglance import readscreen, toolcapture, toolcargo, toolmaterials
+from starglance import readscreen, toolcapture, toolcargo, toolmaterials, toolships
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
 from starglance.errors import did, sentences, telling
 from starglance.ocr import Box
-from starglance.toolledger import HAD
+from starglance.toolledger import EPS, HAD
 from starglance.toolmaterials import INERT, ORES
 from starglance.toolregistry import TOOLS
 from starglance.toolsales import Selling
@@ -40,10 +40,12 @@ from .test_error_codes import scan
 from .test_tool_contract import SAMPLES, THING, ask, new, refinery_samples
 from .test_tools import T0, keeper, snap
 
+RECORDLESS = ("finder", "spacedock")
+"""Tools that keep no records, so have nothing to say they did."""
 GOLD, QUARTZ, IRON = ("Gold", "ore", 640), ("Quartz", "ore", None), ("Iron", "ore", 900)
 DIRT = (INERT, "inert", None)
-SHIELD = {"name": None, "what": "Example Shield", "amount": 1}
-COOLERS = {"name": None, "what": "Example Cooler", "amount": 3}
+SHIELD = {"name": None, "what": "Example Shield", "amount": 1, "kind": "item", "unit": "count"}
+COOLERS = {"name": None, "what": "Example Cooler", "amount": 3, "kind": "item", "unit": "count"}
 
 
 def bags(*numbers: int) -> list[dict]:
@@ -78,6 +80,68 @@ def old_names(rows: list[dict]) -> str:
 
 def old_and(parts: list[str]) -> str:
     return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x)
+
+
+def old_aboard(rows: list[dict]) -> str:
+    """What's in a ship, in a few words, as ``toolships.aboard_said`` wrote it."""
+    bags = sum(r["kind"] == "bag" for r in rows)
+    things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
+    scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
+    out = [f"{bags} bag{'' if bags == 1 else 's'}"] if bags else []
+    out += [old_things(things)] if things else []
+    out += [f"{scu:.2f} SCU"] if scu > EPS else []
+    return old_and(out) if out else ""
+
+
+def old_lost(lost: list[dict]) -> str:
+    """``Destroyed.said``, as it was written."""
+    what = old_aboard(lost)
+    ore = any(r["kind"] in ("ore", "inert") for r in lost)
+    return (f"{what} lost." + (" What you mined still counts." if ore else "")) if what else ""
+
+
+def old_kept(ships: list[dict]) -> str:
+    """``Destroyed.kept_said``, as it was written."""
+    names = old_and([r["name"] or r["what"] for r in ships]) if ships else ""
+    are = "are" if len(ships) > 1 else "is"
+    return f"{names} {are} still yours, empty." if names else ""
+
+
+def old_emptied(row: dict, lost: list[dict], ships: list[dict], mine: bool) -> str:
+    """``Destroyed.emptied_said``, as it was written."""
+    if mine:
+        names = old_and([r["name"] or r["what"] for r in (row, *ships)])
+        keep = f"{names} are still yours, empty." if ships else "It's still yours, empty."
+    else:
+        keep = f"It stays on the list, empty. {old_kept(ships)}".strip()
+    return " ".join(x for x in (f"{row['name']} was destroyed.", old_lost(lost), keep) if x)
+
+
+def aboard_rows(bags: int, things: list[dict], ore: float, refined: float = 0) -> list[dict]:
+    """Entries as the ledger has them, for what can be in a ship."""
+    rows = [
+        {"name": f"Bag {n + 1}", "what": "MOLE bag", "amount": 1, "kind": "bag", "unit": "count"}
+        for n in range(bags)
+    ]
+    rows += things
+    for kind, amount in (("ore", ore), ("refined", refined)):
+        if amount:
+            rows.append(
+                {"name": None, "what": "Gold", "amount": amount, "kind": kind, "unit": "SCU"}
+            )
+    return rows
+
+
+EVERY_WAY = [
+    aboard_rows(bags, things, ore, refined)
+    for bags, things, (ore, refined) in itertools.product(
+        (0, 1, 4),
+        ([], [SHIELD], [COOLERS], [SHIELD, COOLERS]),
+        ((0, 0), (3.2, 0), (0, 2.5), (3.2, 2.5)),
+    )
+]
+"""Everything that can be in a ship: no bag, one or several; nothing else, one thing or
+several; no material, ore (which was mined) or what wasn't."""
 
 
 LINES = [
@@ -126,17 +190,56 @@ def test_update_contents_says_what_it_always_said():
     assert INERT in catalog()["mining.did_had_with_inert_carrier"]
 
 
-def test_a_ship_lost_or_left_says_what_it_always_said():
-    things = ([], [SHIELD], [COOLERS], [SHIELD, COOLERS])
-    for n, aboard, lost in itertools.product((0, 1, 3), things, (0, 3.2)):
-        if not (n or aboard or lost):
+def test_whats_aboard_a_ship_says_what_it_always_said():
+    """The seventeen ways to say what's in a ship, in each of the sentences that say it: what
+    was lost with one, what a ship taken off Quarry's list still has in it, what's asked about
+    in one you no longer have, and what you still have of it."""
+    kite = {"name": "Kite", "what": "Test Kite"}
+    inside = ([], [{"name": "Racer", "what": "Test Kite"}], [kite, {"name": None, "what": "Mule"}])
+    shapes = set()
+    for rows in EVERY_WAY:
+        was = toolships.Aboard.of(rows)
+        words = old_aboard(rows)
+        assert was.words() == words and bool(was) == bool(words)
+        things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
+        assert was.told() == {
+            "bags": sum(r["kind"] == "bag" for r in rows),
+            "things": [{"name": r["what"], "amount": r["amount"]} for r in things],
+            "scu": round(sum(r["amount"] for r in rows if r["unit"] == "SCU"), 2),
+        }
+        for ships, mine in itertools.product(inside, (True, False)):
+            gone = toolships.Destroyed(
+                {"name": "Prospector", "what": "MISC Prospector"}, rows, ships
+            )
+            assert " ".join(gone.lost_said()) == old_lost(rows)
+            assert " ".join(gone.kept_said()) == old_kept(ships)
+            assert gone.emptied_said(mine) == old_emptied(gone.row, rows, ships, mine)
+        if not was:
             continue
-        what = [f"{n} bag{'' if n == 1 else 's'}"] if n else []
-        what += [old_things(aboard)] if aboard else []
-        what += [f"{lost:.2f} SCU"] if lost else []
-        assert tm._ship_lost_said("Prospector", n, aboard, lost) == (
-            f"Prospector: {old_and(what)} lost."
-        )
+        shapes.add(was.shape)
+        assert tm._still_yours_with(was) == f"It's still yours, with {words} in it."
+        assert toolcargo._still_have_said(was) == f"You still have {words}."
+        asked = toolcargo._gone_too_asked(was, "Prospector")
+        assert str(asked) == f"There's {words} in Prospector. Is that gone too, or do you have it?"
+        assert asked.said["values"]["holder"] == "Prospector"
+    assert len(shapes) == 17
+    # The same figures whichever sentence: bags as how many, the one thing by its name, more
+    # as how many, and the material as SCU.
+    lost = toolships.Destroyed(kite, aboard_rows(4, [SHIELD], 3.2, 2.5), [])
+    assert [t for line in lost.lost_said() for t in line.told] == [
+        {
+            "code": "mining.did_ship_lost_bags_thing_scu",
+            "values": {"count": 4, "thing": "Example Shield", "scu": 5.7},
+        },
+        {"code": "mining.did_mined_still_counts"},
+    ]
+    assert toolships.Destroyed(kite, [], inside[2]).kept_said()[0].told == (
+        {"code": "tools.did_ships_still_yours", "values": {"ships": ["Kite", "Mule"]}},
+    )
+
+
+def test_what_a_removed_ship_left_says_what_it_always_said():
+    things = ([], [SHIELD], [COOLERS], [SHIELD, COOLERS])
     stores = ([], [{"amount": 2.5}], [{"amount": 1}, {"amount": 2.255}])
     for left, refined, aboard in itertools.product(
         (bags(), bags(1), bags(1, 2, 3)), stores, things
@@ -152,12 +255,7 @@ def test_a_ship_lost_or_left_says_what_it_always_said():
         assert said == f"{', plus '.join(parts)} left at ARC-L1."
     for amount, (where, words) in itertools.product(
         (0, 0.001, 4),
-        {
-            "it": " in it ",
-            "them": " in them ",
-            "hold": " in its own hold ",
-            "aboard": " aboard ",
-        }.items(),
+        {"it": " in it ", "them": " in them ", "hold": " in its own hold "}.items(),
     ):
         old = f" {amount:.2f} SCU in it is lost; what you mined still counts." if amount else ""
         old = old.replace(" in it ", words)
@@ -243,7 +341,7 @@ def test_a_ship_handed_to_another_says_each_thing_that_moved(quarry):
     tools, m, ships, kind = quarry
     p, mole = ships["Prospector"], ships["MOLE"]
     m.bags_add(kind, 1, ship=p, how="attached")
-    out = m.ship_remove(p, "ship", to=mole)
+    out = m.ship_remove(p, "ship", to=mole, still=False)
     assert out["lines"] == ["Removed Prospector. Bag 1 on MOLE's rack. Moving is never mined."]
     assert out["lines_told"] == [
         [
@@ -262,41 +360,68 @@ def test_a_ship_handed_to_another_says_each_thing_that_moved(quarry):
     golem = next(s["id"] for s in m.state()["ships"] if s["name"] == "Golem")
     m.update(golem, [{"what": "Gold", "quality": 640, "amount": 5}])
     thing(tools, golem)
-    assert m.ship_remove(golem, "ship", to=mole)["lines"] == [
+    assert m.ship_remove(golem, "ship", to=mole, still=False)["lines"] == [
         "Removed Golem. Example Shield in MOLE; 5.00 SCU in MOLE's hold. Moving is never mined."
     ]
     m.ship_add("Cutter", "Drake Cutter", "carrier", 0, None)
     cutter = next(s["id"] for s in m.state()["ships"] if s["name"] == "Cutter")
     thing(tools, cutter)
-    assert m.ship_remove(cutter, "ship", to=mole)["lines"] == [
+    assert m.ship_remove(cutter, "ship", to=mole, still=False)["lines"] == [
         "Removed Cutter. Example Shield in MOLE."
     ]
     m.ship_add("Vulture", "Drake Vulture", "mining", 2, None)
     vulture = next(s["id"] for s in m.state()["ships"] if s["name"] == "Vulture")
     m.update(vulture, [{"what": "Gold", "quality": 640, "amount": 1.5}])
     thing(tools, vulture, "Example Cooler", 2)
-    assert m.ship_remove(vulture, "ship", to=mole)["lines"] == [
+    assert m.ship_remove(vulture, "ship", to=mole, still=False)["lines"] == [
         "Removed Vulture. 2 items in MOLE; 1.50 SCU in MOLE's hold. Moving is never mined."
     ]
 
 
-def test_a_ship_removed_with_its_bags_says_how_many(quarry):
-    _, m, ships, kind = quarry
+def test_a_ship_off_the_list_says_what_became_of_what_was_in_it(quarry):
+    tools, m, ships, kind = quarry
     p, mole = ships["Prospector"], ships["MOLE"]
     m.bags_add(kind, 1, ship=p, how="attached")
-    assert m.ship_remove(p, "lost")["lines"] == ["Removed Prospector and its 1 bag."]
-    m.bags_add(kind, 1, ship=mole, how="attached")
-    out = m.ship_remove(mole, "lost", still=True)
-    assert out["lines"] == ["MOLE is off Quarry's list. It's still yours. Its 1 bag is lost."]
-    assert [t["code"] for t in out["lines_told"][0]] == [
-        "mining.did_ship_off_list",
-        "mining.did_its_bag_lost",
+    # One you no longer have: what was in it is lost with it (decision 380.4).
+    out = m.ship_remove(p, "lost", still=False)
+    assert out["said"] == "Removed Prospector. 1 bag lost."
+    assert out["said_told"] == [
+        {"code": "mining.did_ship_removed", "values": {"ship": "Prospector"}},
+        {"code": "mining.did_ship_lost_bag", "values": {"count": 1}},
     ]
+    # Quarry's Undo says the same, by the same codes, and so does its result line.
+    assert m.state()["undo"] == {"rev": out["undo"], **{k: out[k] for k in ("said", "said_told")}}
+    assert m.result["lines"] == [out["said"]] and m.result["lines_told"] == [out["said_told"]]
+    # One you still have keeps all that's in it (380.1).
+    m.bags_add(kind, 2, ship=mole, how="attached")
+    out = m.ship_remove(mole, still=True)
+    assert out["said"] == "MOLE is off Quarry's list. It's still yours, with 2 bags in it."
+    assert out["said_told"] == [
+        {"code": "mining.did_ship_off_list_only", "values": {"ship": "MOLE"}},
+        {"code": "mining.did_still_yours_with_bags", "values": {"count": 2}},
+    ]
+    (own,) = m.state()["owned"]
+    assert (own["aboard"], own["aboard_told"]) == ("2 bags", {"bags": 2, "things": [], "scu": 0})
     m.ship_add("Golem", "Drake Golem", "mining", 2, kind)
     golem = next(s["id"] for s in m.state()["ships"] if s["name"] == "Golem")
-    m.bags_add(kind, 2, ship=golem, how="stowed")
-    assert m.ship_remove(golem, "lost", still=True)["lines"] == [
-        "Golem is off Quarry's list. It's still yours. Its 2 bags are lost."
+    out = m.ship_remove(golem, still=True)
+    assert out["said"] == "Golem is off Quarry's list. It's still yours."
+    assert out["said_told"] == [{"code": "mining.did_ship_off_list", "values": {"ship": "Golem"}}]
+    # Destroyed and claimed again: what was in it is lost, and it stays (380.2).
+    m.ship_add("Vulture", "Drake Vulture", "mining", 2, None)
+    vulture = next(s["id"] for s in m.state()["ships"] if s["name"] == "Vulture")
+    m.update(vulture, [{"what": "Gold", "quality": 640, "amount": 1.5}])
+    thing(tools, vulture)
+    out = m.ship_lost(vulture)
+    assert out["said"] == (
+        "Vulture was destroyed. Example Shield and 1.50 SCU lost. What you mined still counts. "
+        "It's still yours, empty."
+    )
+    assert [t["code"] for t in out["said_told"]] == [
+        "tools.did_ship_destroyed",
+        "mining.did_ship_lost_thing_scu",
+        "mining.did_mined_still_counts",
+        "mining.did_ship_still_yours",
     ]
 
 
@@ -521,7 +646,7 @@ def spoken(answer: object) -> list[tuple[str, list[dict]]]:
     if "lines" in answer and "lines_told" in answer:
         assert len(answer["lines"]) == len(answer["lines_told"])
         out += list(zip(answer["lines"], answer["lines_told"], strict=True))
-    if "said" in answer:
+    if answer.get("said"):  # (nothing said for what recorded nothing: "No, it wasn't")
         out.append((answer["said"], answer["said_told"]))
     if "suggestion" in answer:
         notes = answer["suggestion"]
@@ -547,7 +672,7 @@ def test_whatever_a_tool_says_it_did_has_its_codes(tool):
             assert told, f"{body['action']} said {text!r} with no code"
             assert as_a_page_would(told) == text
             heard += 1
-    assert heard or tool.id == "finder", "a tool that changes something says what it did"
+    assert heard or tool.id in RECORDLESS, "a tool that changes something says what it did"
 
 
 def test_the_list_has_what_tools_say_and_no_word_is_in_a_value():
