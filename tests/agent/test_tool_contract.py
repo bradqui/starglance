@@ -458,8 +458,13 @@ def test_every_tool_has_a_route_and_mistakes_are_answered(monkeypatch):
     asyncio.run(main())
 
 
-DEVICES = {"mining": "280.2", "refinery": "309.2", "shopping": "290.6", "cargo": "356.5"}
-DEVICES["spacedock"] = "0.3"
+DEVICES = {
+    "mining": "280.2",
+    "refinery": "309.2",
+    "shopping": "290.6",
+    "spacedock": "383.3",
+    "cargo": "356.5",
+}
 """The tools a device with Full control may change, and the decision that says so."""
 
 

@@ -1,5 +1,5 @@
 """Spacedock: any ship as it comes, what goes on each of its mounts (spec decisions 378.1 and
-378.2), and the loadouts you make for one (0.2).
+378.2), and the loadouts you make for one (383.2).
 
 What a ship is and what fits comes from ``/api/spacedock/*`` (``spacedock.py``), which needs no
 records. A loadout is kept here: a ship's model, and only the parts that differ from what it

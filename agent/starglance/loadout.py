@@ -1,4 +1,4 @@
-"""A ship with other parts in it than it comes with (spec decision 0.1): pure rules, for
+"""A ship with other parts in it than it comes with (spec decision 383.1): pure rules, for
 Spacedock's records (``toolspacedock.py``) and what it shows (``spacedock.py``).
 
 A loadout keeps only what differs: ``{place: class}``, a place by its names from the hull in

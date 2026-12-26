@@ -1,4 +1,4 @@
-"""Loadouts as Spacedock keeps them (decision 0.2), and what its page shows of a ship with one on
+"""Loadouts as Spacedock keeps them (decision 383.2), and what its page shows of a ship with one on
 it. Every ship, part, mount and price is made up (``test_loadout.py``)."""
 
 from types import SimpleNamespace

@@ -1,4 +1,4 @@
-"""A ship with other parts in it than it comes with (decision 0.1). Every ship, part and mount
+"""A ship with other parts in it than it comes with (decision 383.1). Every ship, part and mount
 is made up."""
 
 import pytest

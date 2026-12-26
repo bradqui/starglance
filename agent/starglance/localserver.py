@@ -1135,7 +1135,7 @@ class LocalServer:
         return web.json_response(answer)
 
     def _loadout(self, lid: str, cls: str) -> dict[str, str]:
-        """What differs on a ship with one of its loadouts (decision 0.2); nothing for one that
+        """What differs on a ship with one of its loadouts (decision 383.2); nothing for one that
         isn't there, or when the records can't be read: then it's as it comes."""
         if not lid or self.tools is None:
             return {}

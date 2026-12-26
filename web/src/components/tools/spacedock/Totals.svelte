@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a ship's parts come to, beside what it comes with (decision 0.1): sums, never a
+  // What a ship's parts come to, beside what it comes with (decision 383.1): sums, never a
   // calculator. What can't be added is said.
   import { price } from "../../../lib/finder.svelte";
   import { costSaid, totalRows, type DockShip } from "../../../lib/spacedock";

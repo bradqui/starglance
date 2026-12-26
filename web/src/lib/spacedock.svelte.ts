@@ -1,4 +1,4 @@
-// Spacedock's changes (spec decision 0.2): each applies at once, and the last can be undone. What
+// Spacedock's changes (spec decision 383.2): each applies at once, and the last can be undone. What
 // it shows is in spacedock.ts.
 import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
 

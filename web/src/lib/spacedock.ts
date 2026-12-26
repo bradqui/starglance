@@ -61,7 +61,7 @@ export interface DockShip {
   cost: { parts: number; low: number; unsold: number } | null;
 }
 export type Totals = Record<string, number>;
-/** One of your loadouts (decision 0.2), as the live feed has it. */
+/** One of your loadouts (decision 383.2), as the live feed has it. */
 export interface Loadout {
   id: string;
   cls: string;

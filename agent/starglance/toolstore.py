@@ -378,7 +378,7 @@ MIGRATIONS: list[Change] = [
     CREATE INDEX needs_list ON needs(list_id);
         """,
     ),
-    # 5 (decision 0.2): loadouts: a ship's model, the parts that differ from what it comes with,
+    # 5 (decision 383.2): loadouts: a ship's model, the parts that differ from what it comes with,
     # and which ship of yours it's for (none: any of that model, or one that's planned).
     Change(
         "loadouts",
