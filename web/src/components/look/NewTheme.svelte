@@ -1,6 +1,7 @@
 <script lang="ts">
   import { cleanText } from "../../lib/custom/model";
   import type { DesignId } from "../../lib/designs";
+  import { maybe, t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import { blankTheme, NAME_LEN, newThemeId, parseTheme, type CustomTheme } from "../../lib/look/model";
   import { READY } from "../../lib/look/ready";
@@ -21,7 +22,7 @@
   }: {
     prefs: Prefs;
     /** The new theme, and the side it looks its best on. */
-    onMake: (t: CustomTheme, scheme: Scheme) => void;
+    onMake: (made: CustomTheme, scheme: Scheme) => void;
     onClose: () => void;
   } = $props();
 
@@ -35,32 +36,44 @@
   }
   const now = $derived(themeById(prefs.theme));
   const own = $derived(themeStore.get(now.id));
-  const builtIn = (t: Theme, design: DesignId, more?: Partial<Start>): Start => ({ id: t.id, name: t.short, blurb: t.tagline, theme: t, scheme: prefs.scheme, make: () => blankTheme("", t.id, design), ...more });
-  const starts = $derived<{ title: string; list: Start[] }[]>([
+  // (A theme's name stays as it is in every language; its one line is a key.)
+  const builtIn = (th: Theme, design: DesignId, more?: Partial<Start>): Start => ({
+    id: th.id,
+    name: th.short,
+    blurb: maybe(`theme.${th.id.toLowerCase()}.tagline`) ?? th.tagline,
+    theme: th,
+    scheme: prefs.scheme,
+    make: () => blankTheme("", th.id, design),
+    ...more,
+  });
+  const starts = $derived<{ id: string; title: string; list: Start[] }[]>([
     {
-      title: "Start from",
+      id: "ready",
+      title: t("lookedit.new.from"),
       list: [
         own
-          ? { id: "now", name: "What you have now", blurb: `A copy of ${own.name}`, theme: now, scheme: prefs.scheme, make: () => structuredClone(own) }
-          : builtIn(now, prefs.design, { id: "now", name: "What you have now", blurb: now.short }),
-        ...READY.map((r): Start => ({ id: r.id, name: r.name, blurb: r.blurb, theme: buildTheme(r), scheme: r.home, make: () => parseTheme(structuredClone(r), false)! })),
+          ? { id: "now", name: t("lookedit.new.now.name"), blurb: t("lookedit.new.now.copy", { name: own.name }), theme: now, scheme: prefs.scheme, make: () => structuredClone(own) }
+          : builtIn(now, prefs.design, { id: "now", name: t("lookedit.new.now.name"), blurb: now.short }),
+        ...READY.map((r): Start => ({ id: r.id, name: r.name, blurb: maybe(`ready.${r.id}.blurb`) ?? "", theme: buildTheme(r), scheme: r.home, make: () => parseTheme(structuredClone(r), false)! })),
       ],
     },
-    { title: "Or one of the built-in themes", list: THEMES.map((t) => builtIn(t, t.house ? prefs.design : t.design)) },
+    { id: "builtin", title: t("lookedit.new.builtin"), list: THEMES.map((th) => builtIn(th, th.house ? prefs.design : th.design)) },
   ]);
   let from = $state("now");
   const picked = $derived(starts.flatMap((g) => g.list).find((s) => s.id === from)!);
   let typed = $state<string | null>(null);
-  const suggested = $derived(themeStore.freeName(from === "now" ? "My theme" : picked.name));
+  // (What's suggested is what the theme is called when nothing is typed, so it's kept as the
+  // player's own word, in the language it was suggested in.)
+  const suggested = $derived(themeStore.freeName(from === "now" ? t("lookedit.new.my_theme") : picked.name));
 
   function make() {
-    const t = { ...picked.make(), id: newThemeId(), name: themeStore.freeName(cleanText(typed) || suggested) };
-    themeStore.put(t);
-    onMake(t, picked.scheme);
+    const made = { ...picked.make(), id: newThemeId(), name: themeStore.freeName(cleanText(typed) || suggested) };
+    themeStore.put(made);
+    onMake(made, picked.scheme);
   }
 </script>
 
-<Dialog title="New theme" {onClose}>
+<Dialog title={t("lookedit.list.new")} {onClose}>
   <form
     class="set-page"
     onsubmit={(e) => {
@@ -69,11 +82,11 @@
     }}
   >
     <Group>
-      <Row label="Name" stack>
-        <input class="set-input" aria-label="Name" maxlength={NAME_LEN} placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
+      <Row label={t("lookedit.name")} stack>
+        <input class="set-input" aria-label={t("lookedit.name")} maxlength={NAME_LEN} placeholder={suggested} value={typed ?? ""} oninput={(e) => (typed = e.currentTarget.value)} />
       </Row>
     </Group>
-    {#each starts as g (g.title)}
+    {#each starts as g (g.id)}
       <Group title={g.title} bare>
         <div class="starts" role="radiogroup" aria-label={g.title}>
           {#each g.list as s (s.id)}
@@ -88,8 +101,8 @@
     {/each}
   </form>
   {#snippet footer()}
-    <button type="button" class="set-btn" onclick={onClose}>Cancel</button>
-    <button type="button" class="set-btn primary" onclick={make}>Make it</button>
+    <button type="button" class="set-btn" onclick={onClose}>{t("lookedit.new.cancel")}</button>
+    <button type="button" class="set-btn primary" onclick={make}>{t("lookedit.new.make")}</button>
   {/snippet}
 </Dialog>
 

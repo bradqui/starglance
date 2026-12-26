@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import en from "../../lang/en.json";
 import {
   autoLayout, blank, canSwitch, choices, cleanText, copyFor, framed, freeSpot, MAX_LAYOUTS, MAX_PARTS, named, NAME_LEN, needsFleet, parseLayout, parseLayouts, placeAt, resized,
-  screenOf, SCREEN_IDS, SCREENS, shownLayout, tooSmall, withBox, withCopy, without, withPart, type CustomLayout, type LayoutPart, type NewPart, type PanelPart, type ScreenId,
+  screenKey, screenName, screenOf, SCREEN_IDS, SCREENS, shownLayout, tooSmall, withBox, withCopy, without, withPart, type CustomLayout, type LayoutPart, type NewPart, type PanelPart, type ScreenId,
 } from "./model";
+import { SAMPLES } from "./sample";
 import { starter, starterRows, STARTERS } from "./starters";
 
 const speed: NewPart = { kind: "reading", reading: "speed", display: "number" };
@@ -230,5 +232,18 @@ describe("reading a layout", () => {
     expect(new Set(parseLayouts([raw([]), raw([])]).map((l) => l.id)).size).toBe(2);
     expect([...cleanText("🚀".repeat(400))]).toHaveLength(NAME_LEN);
     expect(cleanText("a\u200b\u2066b\u3164c\t\td")).toBe("a b c d");
+  });
+});
+
+describe("the words", () => {
+  // These tables keep their English for the pages not moved to keys yet (decision 326.1),
+  // held to the keys here until the last of those is moved and the fields can go.
+  it("says in the tables what the keys say", () => {
+    for (const id of SCREEN_IDS) expect([en[`screen.${screenKey(id)}.name`], screenName(id)], id).toEqual([SCREENS[id].name, SCREENS[id].name]);
+    for (const s of STARTERS) expect(en[`starter.${s.id}.name`], s.id).toBe(s.name);
+  });
+  it("has the words of every table that holds only ids", () => {
+    for (const s of STARTERS) expect(en[`starter.${s.id}.blurb`], s.id).toBeTruthy();
+    for (const s of SAMPLES) expect(en[`custom.preview.${s.id}`], s.id).toBeTruthy();
   });
 });

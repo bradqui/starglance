@@ -30,18 +30,21 @@ const TALK = "foip_pushtotalk";
 
 export interface Starter {
   id: "flight" | "combat" | "foot";
+  /** The English of `starter.<id>.name`, which is what's shown (custom.test.ts holds them
+   * alike). It is also the name a layout made from one is kept under when it's given no other
+   * (`starter`), as if the player had typed it. Its one line is `starter.<id>.blurb`. */
   name: string;
-  blurb: string;
   when: Deck;
 }
 export const STARTERS: Starter[] = [
-  { id: "flight", name: "Flight", blurb: "Your speed, altitude, ship, and fuel", when: "flight" },
-  { id: "combat", name: "Combat", blurb: "Your guns, shields, and countermeasures", when: "combat" },
-  { id: "foot", name: "On foot", blurb: "Your health, air, and where you are", when: "foot" },
+  { id: "flight", name: "Flight", when: "flight" },
+  { id: "combat", name: "Combat", when: "combat" },
+  { id: "foot", name: "On foot", when: "foot" },
 ];
 
 /** What's in each, by the shape of the screen. `mates`: your fleet's list, or, for someone
- * in no fleet, their contract. */
+ * in no fleet, their contract. (The titles here are kept in the layout that's made, as if
+ * the player had typed them.) */
 const PARTS: Record<Starter["id"], Record<"wide" | "tablet" | "tall" | "phone" | "sideways", (mates: PanelId) => Row[]>> = {
   flight: {
     wide: (mates) => [

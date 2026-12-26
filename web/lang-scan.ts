@@ -40,7 +40,7 @@ function words(text: string): boolean {
 export function wordy(text: string): boolean {
   const s = bare(text).trim();
   if (!letters(s)) return false;
-  if (/^[a-z0-9_.]+$/.test(s) || /^(https?:|\/|\.\/|#|--|data:|blob:|[MmLlHhVvCcSsQqTtAaZz][\d\s.,-])/.test(s)) return false; // a key, an address, a path's drawing
+  if (/^[a-z0-9_.]+$/.test(s) || /^(https?:|\/|\.\/|#|--|data:|blob:|[MmLlHhVvCcSsQqTtAaZz]\s*-?[\d.])/.test(s)) return false; // a key, an address, a path's drawing
   if (/[{};=]|\w\(|\)\s*$|^\.|^@|::|=>|^\w+:\s*\w+;?$/.test(s) && !/[.!?…]$/.test(s)) return false; // styles and code
   if (/^[A-Z][a-z]{2,}$/.test(s)) return !CODE_WORDS.has(s);
   // Words are what spaces part: "set-btn danger" is two names, not a phrase.
