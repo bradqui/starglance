@@ -1,5 +1,5 @@
-"""The ships you own: one list, asked in one place (decision 0.1), and marked by hand in the
-Ledger (0.2). Every ship, shop and price is made up."""
+"""The ships you own: one list, asked in one place (decision 377.1), and marked by hand in the
+Ledger (377.2). Every ship, shop and price is made up."""
 
 from types import SimpleNamespace
 

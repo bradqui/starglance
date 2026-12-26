@@ -1,4 +1,4 @@
-"""The ships you own, for every tool to ask (spec decision 0.1).
+"""The ships you own, for every tool to ask (spec decision 377.1).
 
 The list is the ledger's own entries of kind ``ship``, whichever tool made each: there's no
 other. This says which of them are yours and what model each is, so no tool works that out for

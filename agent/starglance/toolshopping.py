@@ -885,7 +885,7 @@ class Shopping(Changing):
 
     def _what(self, h: sqlite3.Row) -> tuple[str, str]:
         """What an entry is, for ``same``: a ship by the game's id for its model, however it
-        got here, so one marked as yours is the one a list wants (decision 0.1)."""
+        got here, so one marked as yours is the one a list wants (decision 377.1)."""
         tid, name = _who(h, self.details(h))
         return self.sessions.yours.game_id(h) or tid, name
 

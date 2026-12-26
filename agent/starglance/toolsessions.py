@@ -116,7 +116,7 @@ class ToolSessions:
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
         self.yours = YourShips(self)
-        """The ships you own, whichever tool added each (decision 0.1)."""
+        """The ships you own, whichever tool added each (decision 377.1)."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
         """Open spans of the running session: kind -> (rowid, value, start)."""
         self.running: str | None = None

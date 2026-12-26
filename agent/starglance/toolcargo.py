@@ -1,5 +1,5 @@
 """The Ledger tool (id ``cargo``): everything you have, wherever it is (spec decisions 356.1
-to 356.5), and where ships are marked as yours (0.2).
+to 356.5), and where ships are marked as yours (377.2).
 
 Not to be mixed up with ``toolledger.Ledger``, the store every tool shares. This is the page
 for it, with no store of its own: what it shows is what's in that one, whichever tool put a
@@ -244,7 +244,7 @@ class Cargo(Changing):
 
     def do_own(self, ask: Ask) -> dict:
         """Ships that are yours, by their class, one for each time it's named: picked from what
-        the game's files know, so no price list is needed (decision 0.2). Where each is can be
+        the game's files know, so no price list is needed (decision 377.2). Where each is can be
         said later."""
         facts, classes = self.sessions.ships, ask.ids("ships")
         if not classes:

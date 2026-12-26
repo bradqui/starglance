@@ -41,7 +41,7 @@ export interface CargoState {
   /** What left your hands lately, the last first: `state` says how. */
   gone: Thing[];
   places: Spot[];
-  /** How many ships the player's game files know: 0 until they're read (decision 0.2). */
+  /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
   models: number;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;

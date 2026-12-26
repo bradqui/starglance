@@ -1,7 +1,7 @@
 <script lang="ts">
   // Something you have, entered by hand (decision 356.4). The name is yours to type: the price
   // lists on the PC only offer the ones they know, which then have their section and picture.
-  // Ships are picked from what the game's files know, once those are read (0.2).
+  // Ships are picked from what the game's files know, once those are read (377.2).
   import { untrack } from "svelte";
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";

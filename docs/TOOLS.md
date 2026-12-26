@@ -79,7 +79,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 ## The ships you own
 
-`self.sessions.yours` is the one answer to "which ships are mine" (0.1). **Never work it out from the ledger yourself:** `ledger.entries("ship")` also has a friend's ship the player mined in, and one that hasn't come yet.
+`self.sessions.yours` is the one answer to "which ships are mine" (377.1). **Never work it out from the ledger yourself:** `ledger.entries("ship")` also has a friend's ship the player mined in, and one that hasn't come yet.
 
 - **`yours.ships()`** is their entries, oldest first. Two of a model are two entries.
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.

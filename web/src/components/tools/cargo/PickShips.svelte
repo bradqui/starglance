@@ -1,6 +1,6 @@
 <script lang="ts">
   // Ships that are yours, picked from every ship the player's own game files know (decision
-  // 0.2): several at once, two of one model too. The search stays where it was as they're picked.
+  // 377.2): several at once, two of one model too. The search stays where it was as they're picked.
   import { onMount } from "svelte";
   import { askShips, findShips, type Model } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
