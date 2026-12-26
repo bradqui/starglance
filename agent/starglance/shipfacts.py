@@ -108,6 +108,8 @@ class Ship(NamedTuple):
     tags: frozenset[str]
     places: Counter[tuple]
     """How many it has of each sort of place inside (``Part.place``)."""
+    id: str = ""
+    """The game's own, which the price lists have for most."""
 
     def takes(self, part: Part) -> int:
         """In how many of its places a part goes, for one of ``INSIDE``."""
@@ -163,7 +165,9 @@ class ShipFacts:
                 bags += [b for b in self.bags if b not in bags and needs[b] in like]
             places = Counter(parts[p].place for p in s["parts"])
             tags = frozenset(s["tags"])
-            self.ships[cls] = Ship(cls, s["name"], len(stock), tuple(bags), s["also"], tags, places)
+            self.ships[cls] = Ship(
+                cls, s["name"], len(stock), tuple(bags), s["also"], tags, places, s["id"]
+            )
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls
             if s["also"]:

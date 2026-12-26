@@ -121,6 +121,7 @@ def test_the_pages_ask_for_a_ship_and_know_which_are_yours(lists):
                 assert (await get("ships"))["yours"] == [], "no records"
                 tools, _, _ = keeper(ToolStore(None))
                 server.tools = tools
+                tools.know(lists.ships)  # one reading of the files tells both
                 owned(tools, "Kite")
                 owned(tools, "Some Ship")
                 assert (await get("ships"))["yours"] == ["TEST_Kite"]

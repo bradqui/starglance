@@ -12,6 +12,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
+| Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -75,6 +76,15 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
 - **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build. Opening the Market reads them too.
 - **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
+
+## The ships you own
+
+`self.sessions.yours` is the one answer to "which ships are mine" (0.1). **Never work it out from the ledger yourself:** `ledger.entries("ship")` also has a friend's ship the player mined in, and one that hasn't come yet.
+
+- **`yours.ships()`** is their entries, oldest first. Two of a model are two entries.
+- **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
+- **`yours.called(name)`** is a name no other ship has, for one your tool adds.
+- **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
 
 ## What happened: records and events
 

@@ -40,7 +40,7 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .shipfacts import Bag, Ship
+from .shipfacts import Bag
 from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id
@@ -233,11 +233,11 @@ class Mining(Selling):
         hand as just ``"Prospector"`` matches too. While the game says the one you're in is
         somebody else's, only one of theirs does. ``any_tools``: one you own that isn't one
         of Mining's yet does too."""
-        owner = self.sessions.owner
+        owner, yours = self.sessions.owner, self.sessions.yours
         rows = [
             r
             for r in (self.ledger.entries("ship") if any_tools else self._yours("ship"))
-            if ((r["whose"] or "").lower() == owner.lower() if owner else self._mine(r))
+            if ((r["whose"] or "").lower() == owner.lower() if owner else yours.mine(r))
         ]
         low = name.lower()
         for r in rows:
@@ -247,12 +247,6 @@ class Mining(Selling):
             if low.endswith(" " + r["what"].lower()):
                 return r["id"]
         return None
-
-    def _mine(self, row: sqlite3.Row) -> bool:
-        """It's yours, as far as anybody said: under any name you've played by on this PC, as
-        a handle can be changed."""
-        whose = (row["whose"] or "").lower()
-        return not whose or not self.sessions.handle or whose in self.sessions.handles
 
     # ------------------------------------------------------------ helpers
 
@@ -386,20 +380,15 @@ class Mining(Selling):
 
     # ------------------------------------------------------------ ships and bags
 
-    def _model(self, row: sqlite3.Row) -> Ship | None:
-        """What the game's files say a ship of yours is, once they're read (363.1)."""
-        ships = self.sessions.ships
-        return ships.ship(row["what_id"], row["what"]) if ships is not None else None
-
     def _room(self, row: sqlite3.Row) -> dict | None:
-        ship = self._model(row)
+        ship = self.sessions.yours.model(row)
         return {"slots": ship.slots, "bags": list(ship.bags)} if ship is not None else None
 
     def _rack(self, row: sqlite3.Row) -> int | None:
         """A ship's bag slots: as the player set them, else as the game's files have them;
         None when neither says (a ship a session added, with the files not read)."""
         rack = self.details(row).get("rack", 0)
-        if rack is None and (ship := self._model(row)) is not None and ship.slots:
+        if rack is None and (ship := self.sessions.yours.model(row)) is not None and ship.slots:
             return ship.slots
         return rack
 
@@ -463,11 +452,7 @@ class Mining(Selling):
         """The ships you own that aren't on Quarry's list, the one you're in first."""
         seen = self.sessions._seen[0] if self.sessions.in_game() else None
         here = self._ship_named(seen, any_tools=True) if seen else None
-        rows = [
-            r
-            for r in self.ledger.entries("ship")
-            if not self.details(r) and r["phase"] != "pending" and r["name"] and self._mine(r)
-        ]
+        rows = [r for r in self.sessions.yours.ships() if not self.details(r) and r["name"]]
         return sorted(rows, key=lambda r: r["id"] != here)
 
     def _ship_fits(self, role: str, rack: int | None, bag_type: str | None) -> None:
@@ -1698,7 +1683,7 @@ class Mining(Selling):
                     "id": r["id"],
                     "name": r["name"],
                     "type": r["what"],
-                    "whose": None if self._mine(r) else r["whose"],
+                    "whose": None if self.sessions.yours.mine(r) else r["whose"],
                     "role": d.get("role", "carrier"),
                     "rack": self._rack(r),  # None: not set yet (added by a session)
                     "room": self._room(r),

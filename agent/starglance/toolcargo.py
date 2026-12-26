@@ -1,5 +1,5 @@
 """The Ledger tool (id ``cargo``): everything you have, wherever it is (spec decisions 356.1
-to 356.5).
+to 356.5), and where ships are marked as yours (0.2).
 
 Not to be mixed up with ``toolledger.Ledger``, the store every tool shares. This is the page
 for it, with no store of its own: what it shows is what's in that one, whichever tool put a
@@ -35,6 +35,8 @@ only say it was got for a list. Any other tool runs what it keeps."""
 MAX_AMOUNT = 9999
 MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
+MAX_OWN = 60
+"""Ships marked as yours at once: a big hangar goes in with one change."""
 MAX_TEXT = 80
 
 
@@ -51,7 +53,7 @@ class Cargo(Changing):
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look"})
+    asks = frozenset({"look", "ships"})
     about = "thing"
 
     def _thing(self, h: sqlite3.Row, counted: dict[str, float]) -> dict:
@@ -84,6 +86,7 @@ class Cargo(Changing):
             "things": [self._thing(h, counted) for h in led.everything()],
             "gone": [self._thing(h, counted) for h in led.left(LEFT, RECENT)],
             "places": led.places(),
+            "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "undo": self.undo_state(),
         }
 
@@ -94,7 +97,7 @@ class Cargo(Changing):
         known = {}
         for h in self.ledger.entries(*IN_LISTS) if catalog is not None else ():
             what_id = h["what_id"] or ""
-            tid = what_id[5:] if what_id.startswith("uuid:") else ""
+            tid = what_id[5:] if what_id.startswith("uuid:") else self.sessions.yours.game_id(h)
             thing = catalog.find(tid, h["what"])
             if thing is not None:
                 known[h["id"]] = {
@@ -105,6 +108,12 @@ class Cargo(Changing):
                     "maker": thing.maker,
                 }
         return {"known": known}
+
+    def do_ships(self, ask: Ask) -> dict:
+        """Every ship the player's game files know, by name, and how many of each are yours."""
+        facts, yours = self.sessions.ships, self.sessions.yours.models()
+        ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold()) if facts else []
+        return {"ships": [{"cls": s.cls, "name": s.name, "have": yours[s.cls]} for s in ships]}
 
     # ------------------------------------------------------------ what a page sent, checked
 
@@ -201,29 +210,85 @@ class Cargo(Changing):
         own = thing is not None and games_own(thing.id)
 
         def work(db, touched, t):
-            details = {"added": t} | ({"id": thing.id} if thing is not None and not own else {})
+            details = {"id": thing.id} if thing is not None and not own else {}
+            what_id = f"uuid:{thing.id}" if own else None
             for count in [1] * n if kind == "ship" else [n]:
-                eid = self.ledger.add(
-                    db,
-                    kind,
-                    name,
-                    what_id=f"uuid:{thing.id}" if own else None,
-                    amount=count,
-                    t=t,
-                    source="entered",
-                    whose=self.sessions.handle,
-                    name=name if kind == "ship" else None,  # it can hold things
-                    tool=self.id,
-                    details=details,
-                )
-                touched("entry", eid, new=True)
-                self.ledger.set_came(db, eid, {})
+                eid = self._enter(db, touched, t, kind, name, what_id, count, **details)
                 self._put(db, eid, kind, into["id"] if into else None, place, t)
             many = f"{n} × " if n > 1 else ""
             data = {"what": name, "kind": kind, "amount": n, **self._to(into, place)}
             return Said(f"Added {many}{name}.", "holding", eid, data, eid)
 
         return self._change("added", work)
+
+    def _enter(
+        self, db, touched: Touched, t: int, kind: str, what: str, what_id: str | None, n=1, **own
+    ) -> str:
+        """A new entry, by hand. A ship can hold things, so it has a name of its own."""
+        eid = self.ledger.add(
+            db,
+            kind,
+            what,
+            what_id=what_id,
+            amount=n,
+            t=t,
+            source="entered",
+            whose=self.sessions.handle,
+            name=self.sessions.yours.called(what) if kind == "ship" else None,
+            tool=self.id,
+            details={"added": t, **own},
+        )
+        touched("entry", eid, new=True)
+        self.ledger.set_came(db, eid, {})
+        return eid
+
+    def do_own(self, ask: Ask) -> dict:
+        """Ships that are yours, by their class, one for each time it's named: picked from what
+        the game's files know, so no price list is needed (decision 0.2). Where each is can be
+        said later."""
+        facts, classes = self.sessions.ships, ask.ids("ships")
+        if not classes:
+            raise ValueError("Which ships?")
+        if len(classes) > MAX_OWN:
+            raise ValueError(f"Up to {MAX_OWN} ships at once.")
+        if facts is None or any(c not in facts.ships for c in classes):
+            raise ValueError("The game's files don't have that ship now. Open this again.")
+        catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
+
+        def work(db, touched, t):
+            names = []
+            for cls in classes:
+                ship = facts.ships[cls]
+                # As the price lists call it, where they're here: one name in every tool.
+                sold = catalog.find(ship.id, ship.name) if catalog is not None else None
+                names.append(sold.name if sold is not None else ship.name)
+                eid = self._enter(db, touched, t, "ship", names[-1], f"class:{cls}")
+            one = len(classes) == 1
+            said = f"{names[0]} is yours." if one else f"{len(classes)} ships are yours."
+            data = {"ships": classes}
+            return Said(said, "holding", eid, data, eid if one else None)
+
+        return self._change("owned", work)
+
+    def do_rename(self, ask: Ask) -> dict:
+        """What you call a ship, in every tool. What it is stays."""
+        h, name = self._mine(ask), " ".join(ask.text("name").split())[:MAX_TEXT]
+        if h["kind"] != "ship":
+            raise ValueError("Only a ship has a name of its own.")
+        if not name:
+            raise ValueError("A ship needs a name.")
+        if name == h["name"]:
+            raise ValueError("Nothing is changed.")
+        if name.casefold() != h["name"].casefold() and self.sessions.yours.called(name) != name:
+            raise ValueError(f"You have another ship named {name}.")
+
+        def work(db, touched, t):
+            eid = touched("entry", h["id"])
+            self.ledger.rename(db, eid, name)
+            data = {"from": h["name"], "to": name}
+            return Said(f"{h['name']} is now {name}.", "holding", eid, data, eid)
+
+        return self._change("renamed", work)
 
     @staticmethod
     def _to(into: sqlite3.Row | None, place: str | None) -> dict:
