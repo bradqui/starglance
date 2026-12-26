@@ -180,8 +180,9 @@ def test_a_ship_you_got_can_hold_things_and_each_is_its_own(shop):
     shop.do("got", need=shop.line("Example Heron")["id"], amount=2, place="Lorville", price=5)
     ships = shop.led.entries("ship")
     assert [(r["name"], r["amount"], r["place"]) for r in ships] == [
-        ("Example Heron", 1, "Lorville")
-    ] * 2
+        ("Example Heron", 1, "Lorville"),
+        ("Example Heron 2", 1, "Lorville"),
+    ]
     assert shop.line("Example Heron")["left"] == 0 and shop.view()["spent"] == 10
     with shop.store.write() as db:
         shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Bag 1", inside=ships[0]["id"])

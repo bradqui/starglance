@@ -1,6 +1,7 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId } from "./tools.svelte";
 
 export interface Thing {
@@ -25,10 +26,12 @@ export interface Thing {
   counted: number;
   /** What else uses it: other tools' details, and lists. */
   also: Also;
-  /** No other tool runs it, so it's changed here (decision 356.4). */
+  /** It's changed here: no other tool runs it (decision 356.4), or it's a ship of yours (380.4). */
   free: boolean;
-  /** It can be taken back here as a mistake: entered here, or no list counts on it. */
+  /** It can be removed here: a ship of yours, or a mistake (entered here, or no list counts on it). */
   removable: boolean;
+  /** A ship that's yours, whichever tool added it. */
+  mine?: boolean;
 }
 export interface Spot {
   label: string;
@@ -41,6 +44,8 @@ export interface CargoState {
   /** What left your hands lately, the last first: `state` says how. */
   gone: Thing[];
   places: Spot[];
+  /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
+  models: number;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;
 }
@@ -54,6 +59,22 @@ export interface Known {
   maker: string;
 }
 export const lookAt = () => toolCall<{ known: Record<string, Known> }>("cargo", { action: "look" }).then((r) => r.known);
+
+/** A ship the player's game files know, and how many of it are yours. */
+export interface Model {
+  cls: string;
+  name: string;
+  have: number;
+}
+export const askShips = () => toolCall<{ ships: Model[] }>("cargo", { action: "ships" }).then((r) => r.ships);
+
+/** The ships a search finds: every word of it in the name, those that start with it first. */
+export function findShips(all: Model[], q: string): Model[] {
+  const words = low(q).split(/\s+/).filter(Boolean);
+  const found = all.filter((m) => words.every((w) => low(m.name).includes(w)));
+  const starts = (m: Model) => low(m.name).split(/\s+/).some((w) => w.startsWith(words[0] ?? ""));
+  return [...found.filter(starts), ...found.filter((m) => !starts(m))];
+}
 
 export const MATERIAL = ["ore", "refined", "inert"];
 /** The kinds as the filter names them. */
@@ -208,6 +229,19 @@ export function kindSaid(t: Thing): string {
   return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind);
 }
 
-/** What's directly in it that's the player's to say about when it moves or goes: what another
- * tool runs goes along, and has to be out before it's sold or lost. */
+/** What's directly in it that's the player's to say about when it moves: what another tool
+ * runs goes along. */
 export const aboard = (t: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === t.id && x.free);
+
+/** Everything in it, at any depth. */
+export function inside(t: Thing, all: Thing[]): Thing[] {
+  const by = new Map(all.map((x) => [x.id, x]));
+  return all.filter((x) => around(x, by).some((o) => o.id === t.id));
+}
+/** "4 bags, Medpen and 6.00 SCU", "" for nothing: as the agent says it (`toolships.aboard_said`). */
+export function holds(things: Thing[]): string {
+  const bags = things.filter((x) => x.kind === "bag").length;
+  const load = things.reduce((n, x) => n + (x.unit === "SCU" ? x.n : 0), 0);
+  const rest = things.filter((x) => x.unit !== "SCU" && x.kind !== "bag").map((x) => ({ name: title(x), amount: x.n }));
+  return andList([bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "", thingsSaid(rest), load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
+}
