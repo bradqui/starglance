@@ -227,6 +227,11 @@
   const nowShip = $derived(pickedShip ?? m.ships.find((s) => s.id === pickedBag?.in) ?? firstShip);
   const nowLines = $derived(nowShip ? shipLines(m, nowShip) : []);
   const nowBags = $derived(nowShip ? m.bags.filter((b) => b.in === nowShip.id) : []);
+  // A sheet that's saved closes before the new contents arrive, so its editor is gone before it
+  // can say there's nothing left to save: closed, there's nothing.
+  $effect(() => {
+    if (!open && dirty) dirty = false;
+  });
   $effect(() => {
     if (!dirty) blocked = "";
     unsaved.what = dirty ? "Update contents" : null;
