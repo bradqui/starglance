@@ -1,6 +1,6 @@
 # Tools: the rules for adding one
 
-A tool is your own work over hours and days: Mining, and the ones that follow. This says what every tool keeps to. The design behind it is in the numbered decisions of [SPEC.md](SPEC.md) (271.1 on); how a page looks and moves is in [UI.md](UI.md) and [MOTION.md](MOTION.md). `tests/agent/test_tool_contract.py` holds what a test can.
+A tool is your own work over hours and days: Quarry, where your mining is, and the ones that follow. This says what every tool keeps to. The design behind it is in the numbered decisions of [SPEC.md](SPEC.md) (271.1 on); how a page looks and moves is in [UI.md](UI.md) and [MOTION.md](MOTION.md). `tests/agent/test_tool_contract.py` holds what a test can.
 
 ## The parts
 
@@ -11,18 +11,29 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 | The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
 | Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
+| What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
-| A tool | `toolmining.py` | One class |
+| Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
+| A tool | `toolmining.py` (Quarry) | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
 
+## Its name and its id
+
+- **A tool is named after a place** you'd go to do its work: Quarry (id `mining`), Refinery, Market (the Finder) and Requisitions (Shopping), then Spacedock. **The Ledger is the exception** (id `cargo`, decision 356.3): it's named for what it is, since it will hold more than what you own.
+- **The name is only shown:** `label` in its class, `name` in `TOOLS`, the guide. Its line in the picker says what it does, since the name alone may not.
+- **The id is for good:** the route, the records, saved choices and file names go by it. A new name never changes it.
+- **What a player does keeps its own word:** Quarry has mining sessions and mining ships.
+
 ## What you have: the ledger
+
+`Ledger` in `toolledger.py` is the store every tool shares. The tool a player sees as **Ledger** (id `cargo`, `toolcargo.py`) is a page that shows it, and has no store of its own. In these docs "the ledger" is the store.
 
 **Everything you have is one entry** in `holdings`: 3.1 SCU of Gold, twelve medpens, a ship. One that can hold things has a row in `containers` too, under the same id, with a name and a capacity. So a ship is an item on a shopping list and what holds your bags, once.
 
 | Field | Means |
 | --- | --- |
-| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none |
+| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none. A ship's is its class as soon as the game's files settle it, or from the first time you're seated in that model |
 | `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool** |
 | `quality` | The game's own number, 0 to 1000, never a band |
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
@@ -44,9 +55,25 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
-- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move.
+- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
+- **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
+- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
+- **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
+- **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
+- **`gone` takes everything inside with it**, so ask what became of what's aboard first, whichever tool put it there: `lines` for material, `things` for the rest.
 - **A thing you own joins your tool when the player says so** (or by using it, as a mining session does), not because it exists.
+
+## What ships are
+
+`self.sessions.ships` is a `ShipFacts`, or None until the game's files are read (363.1). **Never keep a table of ships of your own,** and never ask a tool about one.
+
+- **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
+- **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, quantum and jump drives. Say nothing about any other kind: the files don't tell which mounts are fixed.
+- **It fills in, it doesn't decide.** What the player entered stays, and what the files wouldn't allow is said, not refused.
+- **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
+- **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build. Opening the Market reads them too.
+- **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
 
 ## What happened: records and events
 
@@ -58,7 +85,7 @@ A tool is your own work over hours and days: Mining, and the ones that follow. T
 
 ## The file
 
-- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 4.
+- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 5.
 - **Changes only add.** An older app shows a newer file read-only, so nothing is renamed or dropped after change 3.
 - **Never edit one that's in a release,** and never use a name again.
 - **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record or details.
@@ -89,7 +116,7 @@ class Refinery(Tool):
 
 ## Phones and tablets
 
-A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's.
+A paired device sees every tool and changes none. **A tool is changed from a device only by a spec decision of its own,** which puts its route in `lanview.FULL_ROUTES` and in the test's `DEVICES`, and `devices: true` on its page in `pages.ts`. Deciding what happens to the file itself is never a device's. An action that changes nothing goes in the tool's `asks`, so the PC shows no notice for it.
 
 ## The page
 
@@ -98,6 +125,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.
 - **Ask before what can't be undone** (`Ask.svelte`), and not before what can.
+- **Keeps no records?** `recordless` in its entry: it's shown even when they can't be opened.
 - A card is a `panel-frame`, so a player's own theme reaches it.
 - **Explain in the guide or a tooltip,** not in paragraphs that stay on the page.
 

@@ -136,7 +136,7 @@ def test_showing_the_app_brings_a_lost_window_back(monkeypatch):
     a._bring_back(Win())  # a new window taking the old one's place (the title bar's switch)
     assert windows.moved[-1] == (780, 400, 1000, 600)
     windows.rect = (-32000, -32000, -31580, -31680)
-    a._bring_back(Win(), pop=True)
+    a._bring_back(Win(), "actions_window")
     assert windows.moved[-1][2:] == app.ACTIONS_SIZE
     monkeypatch.setattr(winplace, "screens", lambda: 1 / 0)
     windows.rect = (-32000, -32000, -31580, -31680)
