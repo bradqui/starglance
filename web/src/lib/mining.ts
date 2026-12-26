@@ -4,9 +4,11 @@
 // the PC or a device with Full control (decision 280.2). Quality is the game's own number,
 // kept as it was entered; bands only group it for showing.
 
+import type { Sentence } from "./didsay";
 import { fixed, t, whole } from "./lang/lang.svelte";
 import type { Sale } from "./sales";
-import { toolCall, type Also, type Materials } from "./tools.svelte";
+import { toolCall, type Also, type Materials, type ToolResult } from "./tools.svelte";
+import { whatAt, type Named } from "./toolwords";
 
 export interface MLine {
   what: string;
@@ -15,6 +17,10 @@ export interface MLine {
   quality: number | null;
   amount: number;
   basis?: "entered" | "assumed" | string;
+  /** An ore Capture Cargo couldn't name, and the name as it read it (`toolwords.ts`). Absent on
+   * every other line, and from an agent before them. */
+  unknown?: boolean;
+  read?: string;
 }
 
 /** What the game's files say a ship has room for (decision 363.1): its bag slots, 0 for none,
@@ -174,11 +180,12 @@ export interface MTotals {
   /** What became of it (decision 327.2): aUEC it sold for and cost, and the estimate of what
    * isn't sold or lost. Absent from an agent before it. */
   money?: { sold: number; costs: number; left: number; left_unrated: number };
-  lines: { what: string; quality: number | null; amount: number; value: number | null }[];
+  lines: { what: string; quality: number | null; amount: number; value: number | null; unknown?: boolean; read?: string }[];
 }
 
 export interface MiningState {
-  /** To add: the game's, or before its files are read (no `id`), the two everybody has. */
+  /** To add: the game's, or before its files are read (no `id`), the two everybody has, each
+   * with the game's class (`cls`; absent from an agent before it). */
   bag_presets: (Omit<BagKind, "id"> & { id?: string })[];
   bag_types: BagKind[];
   /** The ships with bag slots, for one that's typed. Absent from an agent before it. */
@@ -193,7 +200,7 @@ export interface MiningState {
   sales?: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
-  result: { t: number; lines: string[] } | null;
+  result: ToolResult | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */
   captures?: { count: number; bytes: number; session: number; auto_delete: boolean };
@@ -204,14 +211,16 @@ export interface MiningState {
 /** What Capture Cargo read in the game's screenshot (decision 280.1): a suggestion for
  * Update contents, never saved by itself. */
 export interface ReadSuggestion {
-  lines: { what: string; kind: string; quality: number | null; amount: number }[];
+  lines: (Named & { kind: string; quality: number | null; amount: number })[];
   /** Lines whose SCU couldn't be read: shown for the player to type in. */
-  unread: { what: string; kind: string; quality: number | null }[];
+  unread: (Named & { kind: string; quality: number | null })[];
   /** Every line was read and they add up to the panel's total. */
   complete: boolean;
   have: number | null;
   capacity: number | null;
   notes: string[];
+  /** Each note's sentences as codes (decision 336.1); absent from an agent before them. */
+  notes_told?: Sentence[][];
   /** When the screenshot was taken (ms). */
   taken: number;
 }
@@ -261,6 +270,13 @@ export function auec(x: number): string {
 /** A whole percent: "40%" ("40 %" in French). */
 export const percent = (n: number): string => t("amount.percent", { n: String(n) });
 
+/** What the agent says of a line's name beside it, to carry to a line made from it. */
+export const marks = (l: Named): Pick<Named, "unknown" | "read"> => (l.unknown === undefined ? {} : { unknown: l.unknown, ...(l.read ? { read: l.read } : {}) });
+
+/** The bag type a ready-made bag would be saved as, if it's one of yours already: by the
+ * game's class, and by its name only where an older agent sent no class. */
+export const sameBag = (kind: Pick<BagKind, "name" | "cls">, preset: Pick<BagKind, "name" | "cls">): boolean => (preset.cls ? kind.cls === preset.cls : kind.name === preset.name);
+
 /** Sum lines by what, kind and quality. */
 export function addUp(lists: MLine[][]): MLine[] {
   const m = new Map<string, MLine>();
@@ -269,7 +285,7 @@ export function addUp(lists: MLine[][]): MLine[] {
       const k = lineKey(l);
       const have = m.get(k);
       if (have) have.amount += l.amount;
-      else m.set(k, { what: l.what, kind: l.kind, quality: l.quality, amount: l.amount, basis: l.basis });
+      else m.set(k, { what: l.what, kind: l.kind, quality: l.quality, amount: l.amount, basis: l.basis, ...marks(l) });
     }
   return [...m.values()].sort(lineOrder);
 }
@@ -408,7 +424,7 @@ export function segments(
       key: lineKey(l),
       pct: Math.min(100, (l.amount / cap) * 100),
       colour: oreColour(l, slots),
-      label: `${l.what}${l.kind === "inert" || l.quality == null ? "" : ` ${l.quality}`} ${scu(l.amount)}`,
+      label: `${whatAt(l.kind === "inert" ? { ...l, quality: null } : l)} ${scu(l.amount)}`,
     }));
 }
 

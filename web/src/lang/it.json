@@ -5430,7 +5430,7 @@
   "quarryform.settings.tab.shots": "Screenshot",
   "quarryform.settings.tab.history": "Cronologia",
   "quarryform.settings.rates.note": "aUEC per SCU di minerale grezzo. Ciò che è già estratto mantiene la quotazione che aveva.",
-  "quarryform.settings.rate.none": "Nessuna quotazione",
+  "quarryform.settings.rate.none": "Nessuna",
   "quarryform.settings.rates.empty": "Ancora nessuna quotazione.",
   "quarryform.settings.rate.another": "Un altro minerale",
   "quarryform.settings.rate.bad": "{what}: una quotazione in aUEC per SCU.",

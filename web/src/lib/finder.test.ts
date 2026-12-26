@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { age, best, fitLine, groupOffers, MAX_RECENT, NEAREST, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+import { afterEach, describe, expect, it } from "vitest";
+import { showDefault, showWords } from "./lang/lang.svelte";
+import { age, best, fitLine, groupOffers, MAX_RECENT, NEAREST, noteSaid, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -127,5 +128,21 @@ describe("which ships a part goes on", () => {
     expect(fits([], 3)).toBe("None of yours, but 3 ships");
     expect(fits([], 3, 0)).toBe("3 ships");
     expect(fits([], 0)).toBe("No ship Starglance knows of comes with one like it.");
+  });
+});
+
+describe("a ship's note (decision 375.1)", () => {
+  afterEach(showDefault);
+  it("is said from its number where the agent gives one, and reads the same in English", () => {
+    expect(noteSaid({ note: "96 SCU of cargo", cargo: 96 })).toBe("96 SCU of cargo");
+    expect(noteSaid({ note: "5400 SCU of cargo", cargo: 5400 })).toBe("5400 SCU of cargo");
+    showWords("fr", [{ "market.item.cargo": "{n} SCU de cargaison" }]);
+    expect(noteSaid({ note: "96 SCU of cargo", cargo: 96 })).toBe("96 SCU de cargaison");
+  });
+  it("stays as it came from an older agent, and for a ship with no cargo", () => {
+    showWords("fr", [{ "market.item.cargo": "{n} SCU de cargaison" }]);
+    expect(noteSaid({ note: "96 SCU of cargo" })).toBe("96 SCU of cargo");
+    expect(noteSaid({ note: "", cargo: null })).toBe("");
+    expect(noteSaid({ note: "", cargo: 12 })).toBe("");
   });
 });

@@ -4,15 +4,18 @@
   // collected there; by material and quality; and one editor on what's picked, beside them
   // where there's room, else a dialog (a sheet on a phone). A standing tool: no session.
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { didSayAll } from "../../../lib/didsay";
   import Dialog from "../../fleet/Dialog.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import { t, whole } from "../../../lib/lang/lang.svelte";
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
-  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, namedIn, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
   import { runsLabel, type SalesPart } from "../../../lib/sales";
   import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { bandName, whatName } from "../../../lib/toolwords";
   import Sales from "../Sales.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
@@ -32,7 +35,10 @@
   const paid = $derived(r.jobs.reduce((x, j) => x + (j.cost ?? 0), 0));
   const unpaid = $derived(r.jobs.some((j) => j.cost == null));
   const rows = $derived(matrix(r, bands));
-  const BANDS = $derived([...bands.map((b) => ({ id: b.id, label: b.label })), { id: "na", label: t("refinery.matrix.not_entered") }]);
+  const BANDS = $derived([...bands.map((b) => ({ id: b.id, label: bandName(b) })), { id: "na", label: t("refinery.matrix.not_entered") }]);
+  const named = $derived(namedIn(r));
+  /** What the last change wrote, each line by its codes where the page has the words. */
+  const resultLines = $derived(r.result ? didSayAll(r.result.lines, r.result.lines_told) : []);
   const shownBands = $derived(BANDS.map((b, i) => ({ ...b, i })).filter((b) => rows.some((x) => x.cells[b.i] > 0.0005 || x.unknown[b.i])));
 
   // Each material in its ore's colour, the one Mining gave it (289.1), kept in this browser.
@@ -111,13 +117,13 @@
     handoff.ship = null;
     open = true;
   });
-  let undoError = $state("");
+  let undoError = $state.raw<Said | null>(null);
   async function undoSale(id: string) {
-    undoError = "";
+    undoError = null;
     try {
       await refineryCall({ action: "unsell", id });
     } catch (e) {
-      undoError = (e as Error).message;
+      undoError = sayOf(e);
     }
   }
   const title = $derived(job ? job.place : stock ? lineName(stock) : t("refinery.new.title"));
@@ -132,7 +138,7 @@
     {#if job || stock}
       <JobPanel {job} {stock} ships={r.ships} here={r.here} bind:form={picking} {now} {writes} {slots} bind:dirty ondone={back} />
     {:else if writes}
-      <NewJob {r} inert={host.materials.inert} {slots} bind:form bind:dirty ondone={() => (open = false)} />
+      <NewJob {r} {slots} bind:form bind:dirty ondone={() => (open = false)} />
     {:else}
       <p class="muted small">{t("refinery.readonly")}</p>
     {/if}
@@ -146,7 +152,7 @@
 
 {#snippet stockRow(s: RStock)}
   <button type="button" class="item" class:on={picked("stock", s.id)} aria-pressed={picked("stock", s.id)} onclick={() => choose({ kind: "stock", id: s.id })}>
-    <span class="nm"><i class="sw" style:background={colour(s.what)}></i>{s.what} <span class="muted num">{qualityLabel(s.quality)}</span></span>
+    <span class="nm"><i class="sw" style:background={colour(s.what)}></i>{whatName(s)} <span class="muted num">{qualityLabel(s.quality)}</span></span>
     <span class="num t">{t("quarryform.amount.scu", { amount: scu(s.amount) })}</span>
     <span class="muted small sub">{[t("refinery.stock.collected", { when: when(s.since, now) }), runsLabel(s.runs)].filter(Boolean).join(" · ")}</span>
   </button>
@@ -213,19 +219,20 @@
             {#each s.stock as x (x.id)}{@render stockRow(x)}{/each}
           </article>
         {/each}
-        <div class="result" aria-live="polite">{#each r.result?.lines ?? [] as l, i (i)}<p>{l}</p>{/each}</div>
+        <div class="result" aria-live="polite">{#each resultLines as l, i (i)}<p>{l()}</p>{/each}</div>
       </section>
 
       {#if rows.length}
         <section class="card panel-frame" aria-label={t("refinery.matrix.label")}>
           <span class="label">{t("refinery.matrix.title")}</span>
-          <div class="mx">
+          <!-- (It scrolls sideways when it holds more bands than fit, in English too.) -->
+          <div class="mx" data-fit="scroll">
             <table>
               <thead><tr><th scope="col">{t("refinery.head.material")}</th>{#each shownBands as b (b.id)}<th scope="col">{b.label}</th>{/each}<th scope="col">{t("refinery.matrix.refining")}</th><th scope="col">{t("refinery.matrix.collected")}</th></tr></thead>
               <tbody>
                 {#each rows as x (x.what)}
                   <tr>
-                    <th scope="row"><i class="sw" style:background={colour(x.what)}></i>{x.what}</th>
+                    <th scope="row"><i class="sw" style:background={colour(x.what)}></i>{whatName(named.get(x.what) ?? { what: x.what })}</th>
                     {#each shownBands as b (b.id)}{@render cell(x.cells[b.i], x.unknown[b.i])}{/each}
                     {@render cell(x.refining, x.short, true)}
                     {@render cell(x.collected, false, true)}
@@ -238,7 +245,7 @@
       {/if}
 
       {#if r.sales.length}
-        {#if undoError}<p class="set-alert warn">{undoError}</p>{/if}
+        {#if undoError}<p class="set-alert warn">{undoError()}</p>{/if}
         <Sales sales={r.sales} count={r.sales_count} {now} {writes} onundo={undoSale} onolder={(most) => refineryCall<SalesPart>({ action: "sales", most })} />
       {/if}
 
@@ -539,6 +546,16 @@
   }
   th:first-child {
     text-align: left;
+  }
+  /* Another language's heads are longer than the numbers under them: on a phone they take a
+     second line before the table has to scroll sideways. */
+  :global(:root:not([lang="en"])) thead th {
+    white-space: normal;
+    letter-spacing: 0.03em;
+  }
+  :global(:root:not([lang="en"])) th,
+  :global(:root:not([lang="en"])) td {
+    padding-inline: 5px;
   }
   tbody th {
     font-weight: 500;

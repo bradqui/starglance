@@ -4,22 +4,21 @@
   // shown there; then the time and the cost. Inert can't be refined, so it isn't a choice.
   import Chips from "./Chips.svelte";
   import T from "../../T.svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type NewJobForm, type RefineryState } from "../../../lib/refinery";
+  import { whatName } from "../../../lib/toolwords";
   import { parseAmount } from "../../../lib/typed";
 
   let {
     r,
-    inert,
     form = $bindable(),
     slots,
     dirty = $bindable(false),
     ondone,
   }: {
     r: RefineryState;
-    /** What the game calls inert. */
-    inert: string;
     form: NewJobForm;
     /** Each material's colour slot. */
     slots: Record<string, number>;
@@ -80,11 +79,12 @@
   }
 
   let busy = $state(false);
-  let error = $state("");
+  // What the agent said went wrong, kept as what to say: it follows the language.
+  let error = $state.raw<Said | null>(null);
   async function start() {
     if (!from) return;
     busy = true;
-    error = "";
+    error = null;
     try {
       await refineryCall({
         action: "start",
@@ -99,14 +99,15 @@
       dirty = false;
       ondone();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
   }
   function clear() {
     form.lines = {};
-    form.time = form.cost = error = "";
+    form.time = form.cost = "";
+    error = null;
     form.place = null;
     held = false;
   }
@@ -140,7 +141,7 @@
         <label class="nm">
           <input type="checkbox" role="switch" class="set-switch" checked={x.on} aria-label={t("refinery.new.line.on", { name: lineName(x.l) })} onchange={(e) => set(x.key, { on: e.currentTarget.checked })} />
           <i class="sw" style:background={oreColour(x.l, slots)}></i>
-          <span>{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
+          <span>{whatName(x.l)} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
         </label>
         <input class="set-input num" inputmode="numeric" aria-label={t("refinery.new.line.in", { name: lineName(x.l) })} value={x.typed} disabled={!x.on} oninput={(e) => set(x.key, { amount: e.currentTarget.value })} />
         <span class="num of">/ {cscu(x.l.amount)}</span>
@@ -148,7 +149,7 @@
       </div>
     {/each}
     {#if from.inert > 0.005}
-      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{inert}</span><span class="muted small two r">{t("refinery.new.inert")}</span><span class="num amt">{cscu(from.inert)}</span></div>
+      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{t("tools.inert")}</span><span class="muted small two r">{t("refinery.new.inert")}</span><span class="num amt">{cscu(from.inert)}</span></div>
     {/if}
   </div>
   {#if leftOut.length}
@@ -157,7 +158,7 @@
 
   <div class="foot">
     <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
-      {#if error || wrong}{error || wrong}{:else if held}{t("refinery.new.held")}{:else}{#if outSum > 0}<T id="refinery.new.sum.in_out" values={{ amount: scu(inSum), out: scu(outSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{:else}<T id="refinery.new.sum.in" values={{ amount: scu(inSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{/if}{#if needs.length}{" · "}{t("refinery.new.still_needs", { needs: needs.map((id) => t(`refinery.new.need.${id}`)).join(", ") })}{/if}{/if}
+      {#if error || wrong}{error ? error() : wrong}{:else if held}{t("refinery.new.held")}{:else}{#if outSum > 0}<T id="refinery.new.sum.in_out" values={{ amount: scu(inSum), out: scu(outSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{:else}<T id="refinery.new.sum.in" values={{ amount: scu(inSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{/if}{#if needs.length}{" · "}{t("refinery.new.still_needs", { needs: needs.map((id) => t(`refinery.new.need.${id}`)).join(", ") })}{/if}{/if}
     </span>
     <span class="btns">
       <button type="button" class="set-btn" disabled={!dirty || busy} onclick={clear}>{t("quarryform.clear")}</button>
@@ -241,6 +242,15 @@
   .yh {
     grid-column: 4;
     white-space: nowrap;
+  }
+  /* Another language's heads are longer than the numbers under them: each takes the room it
+     needs, to the left, and its right edge stays over its column's. */
+  :global(:root:not([lang="en"])) .ln.head {
+    grid-template-columns: minmax(0, 1fr) minmax(5em, max-content) 3.4em 5.5em;
+  }
+  :global(:root:not([lang="en"])) .ln.head .yh {
+    grid-column: 3 / 5;
+    text-align: right;
   }
   .of {
     color: var(--text-3);

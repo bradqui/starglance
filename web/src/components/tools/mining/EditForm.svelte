@@ -3,6 +3,7 @@
   // the bags it takes. It says what a change does before it's saved, and sends only what was
   // changed, so another device's change to the rest stays.
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
   import { bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
@@ -23,8 +24,8 @@
     /** Update contents has changes not saved: what the ship is for decides if they're mined. */
     dirty?: boolean;
     onclose: () => void;
-    /** What went wrong, "" for nothing. */
-    onresult: (error: string) => void;
+    /** What went wrong, as what to say (it follows the language); null for nothing. */
+    onresult: (error: Said | null) => void;
   } = $props();
 
   const opened = untrack(() => ({ ...ship }));
@@ -60,10 +61,10 @@
     busy = true;
     try {
       await miningCall({ action: "ship_edit", id: ship.id, ...changes });
-      onresult("");
+      onresult(null);
       onclose();
     } catch (e) {
-      onresult((e as Error).message);
+      onresult(sayOf(e));
     } finally {
       busy = false;
     }

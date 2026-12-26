@@ -4,11 +4,13 @@
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
   import Ask from "../../settings/Ask.svelte";
   import Chips from "./Chips.svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
   import { t, whole } from "../../../lib/lang/lang.svelte";
   import { oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
   import { runsLabel } from "../../../lib/sales";
   import { when } from "../../../lib/tools.svelte";
+  import { whatName } from "../../../lib/toolwords";
   import { parseAmount, typedAmount, typedExample } from "../../../lib/typed";
 
   let {
@@ -53,16 +55,17 @@
   });
 
   let busy = $state(false);
-  let error = $state("");
+  // What the agent said went wrong, kept as what to say: it follows the language.
+  let error = $state.raw<Said | null>(null);
   async function call(body: Record<string, unknown>) {
     busy = true;
-    error = "";
+    error = null;
     try {
       await refineryCall(body);
       dirty = false;
       ondone();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -89,7 +92,7 @@
     <div class="ln head"><span>{t("refinery.head.material")}</span><span>{t("refinery.job.head.in")}</span><span>{t("refinery.job.head.expected")}</span><span>{writes ? t("refinery.job.head.back") : ""}</span></div>
     {#each rows as x (x.l.id)}
       <div class="ln">
-        <span class="nm"><i class="sw" style:background={oreColour({ what: x.l.what, kind: "ore" }, slots)}></i>{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
+        <span class="nm"><i class="sw" style:background={oreColour({ what: x.l.what, kind: "ore" }, slots)}></i>{whatName(x.l)} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
         <span class="num r">{cscu(x.l.amount)}</span>
         <span class="num r">{x.l.expected == null ? "–" : cscu(x.l.expected)}</span>
         {#if writes}
@@ -107,7 +110,7 @@
     />
     <div class="foot">
       <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
-        {error ||
+        {error?.() ||
           (wrong
             ? t("refinery.job.back.bad", { name: lineName(wrong.l), max: String(cscu(wrong.l.amount)) })
             : missing.length
@@ -142,7 +145,7 @@
       <label class="set-field">{t("sell.where")}<input class="set-input" value={soldAt} oninput={(e) => (form.at = e.currentTarget.value)} placeholder={t("sell.not_entered")} maxlength="80" /></label>
     </div>
     <div class="foot">
-      <span class="said small" class:warn={!!(error || sellWrong)} aria-live="polite">{error || sellWrong || (got != null && amount ? t("refinery.stock.sell.rate", { price: whole(Math.round(got / amount)) }) : "")}</span>
+      <span class="said small" class:warn={!!(error || sellWrong)} aria-live="polite">{error?.() || sellWrong || (got != null && amount ? t("refinery.stock.sell.rate", { price: whole(Math.round(got / amount)) }) : "")}</span>
       <span class="btns">
         <button type="button" class="set-btn primary" disabled={busy || !!sellWrong || got == null} onclick={() => call({ action: "sell", id: stock.id, amount, price: got, place: soldAt })}>{t("sell.why.sold")}</button>
       </span>
@@ -228,6 +231,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
     gap: 8px 10px;
+  }
+  /* Another language's choices are longer ("L'inventaire d'une station"): a phone gives the
+     pick list the whole row. */
+  :global(:root:not([lang="en"])) .fields.apart {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   }
   .foot {
     display: flex;

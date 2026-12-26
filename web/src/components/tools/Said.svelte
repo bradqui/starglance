@@ -14,7 +14,7 @@
 </script>
 
 <div class="said" class:empty={!said} class:bad={said?.error} role="status">
-  <span class="text">{said?.text ?? ""}</span>
+  <span class="text">{said?.say() ?? ""}</span>
   {#if said?.undo != null}
     <button type="button" class="set-btn small" disabled={tool.busy} onclick={() => onundo(said.undo!)}>{t("tools.said.undo")}</button>
   {/if}

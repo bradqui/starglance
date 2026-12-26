@@ -5639,5 +5639,18 @@
   "refinery.stock.lost.open": "Perdu",
   "refinery.stock.lost.ask": "Retirer {amount}\u00a0SCU de {name} de votre liste, comme perdus\u00a0?",
   "refinery.stock.lost.yes": "C’est perdu",
-  "refinery.stock.move.yes": "Déplacer"
+  "refinery.stock.move.yes": "Déplacer",
+  "tools.inert": "Matière inerte",
+  "tools.ore.unknown": "Minerai inconnu",
+  "tools.ore.unknown_read": "Minerai inconnu (lu {read})",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
+  "req.gone.handed_in": "remis depuis",
+  "req.gone.entered_wrong": "saisi par erreur depuis",
+  "req.gone.collected": "récupéré depuis",
+  "req.gone.removed": "retiré depuis",
+  "market.item.cargo": "{n} SCU de cargaison",
+  "ledger.name.job": "Tâche de raffinage"
 }

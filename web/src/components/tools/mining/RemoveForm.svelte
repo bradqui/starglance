@@ -2,6 +2,8 @@
   // Taking bags and ships off your list (decision 308.1): bags that went missing, a ship that
   // was destroyed and will be claimed again, or one that's gone or was swapped for another.
   // It says exactly what goes before anything does, so its last button is the question.
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { bagName } from "../../../lib/toolwords";
   import { t } from "../../../lib/lang/lang.svelte";
   import { andList, miningCall, scu, sumFill, thingsSaid, type MBag, type MiningState, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
@@ -23,8 +25,8 @@
     /** Update contents has changes not saved: they'd be counted against what's removed. */
     dirty?: boolean;
     onclose: () => void;
-    /** What went wrong, "" for nothing. */
-    onresult: (error: string) => void;
+    /** What went wrong, as what to say (it follows the language); null for nothing. */
+    onresult: (error: Said | null) => void;
   } = $props();
 
   type What = "bags" | "all" | "ship";
@@ -86,7 +88,7 @@
   const yes = $derived(
     what === "bags"
       ? going.length === 1
-        ? t("quarryform.remove.yes.named", { name: going[0].name })
+        ? t("quarryform.remove.yes.named", { name: bagName(going[0]) })
         : going.length
           ? t("quarryform.remove.yes.bags", { n: going.length })
           : t("quarryform.remove.yes.plain")
@@ -109,10 +111,10 @@
         const to = fate !== "lost" && fate !== "station" ? fate : null;
         await miningCall({ action: "ship_remove", id: ship!.id, ...(used ? { still } : {}), ...(full ? { aboard: to ? "ship" : fate, to, place: fate === "station" ? place : null } : {}) });
       }
-      onresult("");
+      onresult(null);
       onclose();
     } catch (e) {
-      onresult((e as Error).message);
+      onresult(sayOf(e));
     } finally {
       busy = false;
     }
@@ -126,7 +128,7 @@
   {#if what === "bags"}
     <span class="picks">
       {#each bags as b (b.id)}
-        <label class="pickb"><input type="checkbox" class="set-check" checked={chosen.includes(b.id)} onchange={() => toggle(b.id)} /> {b.name} <span class="muted num">{b.fill > 0.0005 ? t("quarryform.amount.scu", { amount: scu(b.fill) }) : t("quarryform.remove.bag_empty")}</span></label>
+        <label class="pickb"><input type="checkbox" class="set-check" checked={chosen.includes(b.id)} onchange={() => toggle(b.id)} /> {bagName(b)} <span class="muted num">{b.fill > 0.0005 ? t("quarryform.amount.scu", { amount: scu(b.fill) }) : t("quarryform.remove.bag_empty")}</span></label>
       {/each}
       {#if bags.length > 1}
         <button type="button" class="set-btn small" onclick={() => (chosen = going.length === bags.length ? [] : bags.map((b) => b.id))}>{going.length === bags.length ? t("quarryform.remove.pick.none") : t("quarryform.remove.pick.all")}</button>

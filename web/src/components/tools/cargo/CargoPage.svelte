@@ -2,7 +2,7 @@
   // The Ledger tool's page (id `cargo`, decision 356.2), in the Market's frame: where things are, what's
   // there, and the picked thing, which is changed there if no other tool runs it (356.4).
   import { age } from "../../../lib/finder.svelte";
-  import { amount, byWhat, called, goneSaid, kindSaid, lookAt, nearSaid, pick, outside, scuIn, sortName, SORTS, wheres, whereSaid, type CargoState, type Known, type Same, type SortId, type Thing, type Where } from "../../../lib/cargo";
+  import { amount, byWhat, called, goneSaid, kindSaid, lookAt, nearSaid, numbered, pick, outside, scuIn, sortName, SORTS, wheres, whereSaid, type CargoState, type Known, type Same, type SortId, type Thing, type Where } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
@@ -10,7 +10,7 @@
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { snug } from "../../../lib/snug.svelte";
-  import { toolName, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import "../shop.css";
   import Said from "../Said.svelte";
   import AddThing from "./AddThing.svelte";
@@ -19,7 +19,9 @@
 
   let { state: part, host }: { state: CargoState | undefined; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
-  const s = $derived(part ?? null);
+  // (Quarry's bags by their number, from Quarry's own part: "Bag 3" is the app's word.)
+  const quarry = $derived(host.part("mining"));
+  const s = $derived(part ? numbered(part, quarry) : null);
   const all = $derived(s?.things ?? []);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
 
@@ -170,7 +172,7 @@
         {#if writes}
           <span class="does">
             <button type="button" class="set-btn" onclick={openAdd}>{t("ledger.add.button")}</button>
-            <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? s.undo.said : t("ledger.undo.none")} onclick={() => s.undo && undo(s.undo.rev)}>{t("ledger.undo.button")}</button>
+            <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? undoSaid(s.undo) : t("ledger.undo.none")} onclick={() => s.undo && undo(s.undo.rev)}>{t("ledger.undo.button")}</button>
           </span>
         {/if}
         {#if !aside}
@@ -260,6 +262,11 @@
   }
   .pickers {
     flex: 1 1 260px;
+  }
+  /* Another language's choices are longer ("Todos los tipos"): the two pick lists take a row
+     each before either is cut. */
+  :global(:root:not([lang="en"])) .pickers {
+    flex-wrap: wrap;
   }
   .does {
     display: flex;

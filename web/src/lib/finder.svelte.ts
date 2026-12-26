@@ -73,7 +73,11 @@ export interface FinderItem {
   section: string;
   category: string;
   maker: string;
+  /** What else the lists say of it, in English: a ship's "96 SCU of cargo". */
   note: string;
+  /** That number by itself, for the page to say; null or absent (an agent before it): the
+   * note is shown as it came. */
+  cargo?: number | null;
   located: boolean;
   offers: Offer[];
   craft: Recipe | null;
@@ -183,6 +187,12 @@ export function finderItem(id: string, signal: AbortSignal): Promise<FinderItem>
 
 // ---------------------------------------------------------------- words
 // (Looked up when they're called, so call these while drawing: they follow the language.)
+
+/** What else the lists say of an item, in a line: a ship's cargo by its number where the agent
+ * gives it, else the note as it came. (The number goes as text: it's written as it was.) */
+export function noteSaid(item: Pick<FinderItem, "note" | "cargo">): string {
+  return item.note && item.cargo != null ? t("market.item.cargo", { n: String(item.cargo) }) : item.note;
+}
 
 /** Which ships something goes on, in one line, yours first; the rest are opened. */
 export function fitLine(f: Fits): string {

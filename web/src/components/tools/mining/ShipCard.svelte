@@ -22,7 +22,8 @@
     type MiningState,
     type MShip,
   } from "../../../lib/mining";
-  import type { Said } from "../../../lib/actions/said";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { bagName, whatName } from "../../../lib/toolwords";
   import { t } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
   import T from "../../T.svelte";
@@ -64,9 +65,9 @@
     /** Go to Update contents, on this ship: from Unload, when it's due first. */
     onupdate: () => void;
     onaddbags: (shipId: string) => void;
-    /** What went wrong, "" for nothing: the agent's words as they came, or the page's own as
+    /** What went wrong, null for nothing: what the agent said or the page's own words, as
      * what to say (they follow the language). */
-    onresult: (error: string | Said) => void;
+    onresult: (error: Said | null) => void;
   } = $props();
 
   const bags = $derived(m.bags.filter((b) => b.in === ship.id));
@@ -118,10 +119,10 @@
     busy = true;
     try {
       await miningCall(body);
-      onresult("");
+      onresult(null);
       return true;
     } catch (e) {
-      onresult((e as Error).message);
+      onresult(sayOf(e));
       return false;
     } finally {
       busy = false;
@@ -183,7 +184,7 @@
 
 {#snippet bagButton(b: MBag)}
   <button type="button" class="bag" class:on={picked("bag", b.id)} onclick={() => onpick({ kind: "bag", id: b.id })} aria-pressed={picked("bag", b.id)}>
-    <span class="bn">{b.name}</span>
+    <span class="bn">{bagName(b)}</span>
     <OreBar lines={b.lines} capacity={b.capacity} assumed={!b.entered && b.lines.some((l) => l.basis === "assumed")} {slots} />
     <span class="num bf">{t("quarry.bag.figures", { have: scu(b.fill), capacity: scu(b.capacity), type: short(b), has_inert: b.fill > 0.0005 ? "yes" : "no", inert: percent(inertShare(b.lines)) })}</span>
   </button>
@@ -258,7 +259,7 @@
           {t("quarry.unload.empties.some", slotsSaid)}
           <span class="picks">
             {#each empties as b (b.id)}
-              <label class="pickb"><input type="checkbox" class="set-check" checked={chosen.includes(b.id)} onchange={() => toggle(b.id)} /> {b.name} <span class="muted">{b.type_name}</span></label>
+              <label class="pickb"><input type="checkbox" class="set-check" checked={chosen.includes(b.id)} onchange={() => toggle(b.id)} /> {bagName(b)} <span class="muted">{b.type_name}</span></label>
             {/each}
           </span>
         {:else}
@@ -301,7 +302,7 @@
       <div class="own">
         <span class="label">{t("quarry.ship.refined")}</span>
         {#each ship.refined as l, i (i)}
-          <span class="small">{l.what} <span class="muted num">{qualityLabel(l.quality)}</span> · <span class="num">{scu(l.amount)}</span></span>
+          <span class="small">{whatName(l)} <span class="muted num">{qualityLabel(l.quality)}</span> · <span class="num">{scu(l.amount)}</span></span>
         {/each}
       </div>
     {/if}
@@ -309,7 +310,7 @@
       <div class="own">
         <span class="label">{t("quarry.ship.hold")}</span>
         {#each ship.lines as l (l.what + l.quality)}
-          <span class="small"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
+          <span class="small"><i class="sw" style:background={oreColour(l, slots)}></i>{whatName(l)}{#if l.kind !== "inert"} <span class="muted num">{qualityLabel(l.quality)}</span>{/if} · <span class="num">{scu(l.amount)}</span></span>
         {/each}
       </div>
     {:else if !bags.length && !ship.refined?.length}

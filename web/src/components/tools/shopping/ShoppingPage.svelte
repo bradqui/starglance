@@ -1,6 +1,7 @@
 <script lang="ts">
   // Requisitions' page (decision 290.2), in the Market's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
+  import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { age, price, trust, whereabouts } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
@@ -8,7 +9,7 @@
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
-  import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
@@ -37,7 +38,8 @@
 
   // Where to go, asked for the list that's shown: again when it changed, here or on another
   // device, when the prices are new, and when you're somewhere else.
-  let failed = $state("");
+  // Why the plan couldn't be had, as what to say: it follows the language.
+  let failed = $state.raw<Words | null>(null);
   let plan = $state.raw<Where | null>(null);
   $effect(() => {
     if (socket === "open") openLists("shopping").catch(() => {}); // the prices may be due
@@ -51,10 +53,10 @@
     let gone = false;
     whereToGo(listId, shopping.plan).then(
       (w) => {
-        if (!gone) [plan, failed] = [w, ""];
+        if (!gone) [plan, failed] = [w, null];
       },
-      (e: Error) => {
-        if (!gone) failed = e.message;
+      (e: unknown) => {
+        if (!gone) failed = sayOf(e);
       },
     );
     return () => (gone = true);
@@ -197,7 +199,7 @@
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width}>
   {#if !s}
-    <p class="wait">{failed || (socket === "open" ? t("req.wait.agent") : view.remote ? t("req.wait.no_pc") : t("req.wait.no_agent"))}</p>
+    <p class="wait">{failed?.() || (socket === "open" ? t("req.wait.agent") : view.remote ? t("req.wait.no_pc") : t("req.wait.no_agent"))}</p>
   {:else}
     <div class="cols" class:aside class:open={!!(chosen || material) && !single}>
       {#if aside}
@@ -228,7 +230,7 @@
             {#if !aside}
               <div class="tight">
                 {#if s.lists.length}
-                  <select class="set-select pick" aria-label={t("req.list.pick")} value={summary?.id} onchange={(e) => pickList(e.currentTarget.value)}>
+                  <select class="set-select pick" data-fit="cut" aria-label={t("req.list.pick")} value={summary?.id} onchange={(e) => pickList(e.currentTarget.value)}>
                     {#each s.lists as l (l.id)}<option value={l.id}>{l.done ? t("req.list.option.done", { name: l.name }) : t("req.list.option.open", { name: l.name, met: String(l.met), lines: String(l.lines.length) })}</option>{/each}
                   </select>
                 {/if}
@@ -255,7 +257,7 @@
                         {#snippet children(close)}
                           {#if s.undo}
                             {@const last = s.undo}
-                            <button type="button" role="menuitem" title={last.said} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>{t("req.menu.undo")}</button>
+                            <button type="button" role="menuitem" title={undoSaid(last)} onclick={() => (changeShopping({ action: "undo", rev: last.rev }), close())}>{t("req.menu.undo")}</button>
                           {/if}
                           <button type="button" role="menuitem" onclick={() => (start("rename"), close())}>{t("req.menu.rename")}</button>
                           <button type="button" role="menuitem" onclick={() => (changeShopping({ action: "list_done", list: summary.id, done: !summary.done }), close())}>{summary.done ? t("req.menu.reopen") : t("req.list.finish")}</button>
@@ -295,7 +297,7 @@
                 </div>
               {/if}
             {/if}
-            {#if failed}<p class="set-alert warn">{failed}</p>{/if}
+            {#if failed}<p class="set-alert warn">{failed()}</p>{/if}
           </div>
 
           <div class="list" class:how={tab === "how"}>

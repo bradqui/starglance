@@ -26,11 +26,13 @@
     type Shop,
     type Sort,
   } from "../../../lib/finder.svelte";
+  import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { beside } from "../../../lib/told";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
@@ -53,8 +55,9 @@
   const socket = $derived(host.socket);
 
   const s = $derived(lists.state);
-  /** What the agent said went wrong, as it came. */
-  let failed = $state("");
+  /** What the agent said went wrong, kept as what to say: by its code where the page has the
+   * words, and it follows the language. */
+  let failed = $state.raw<Words | null>(null);
   /** How many things are crafted: more to find once the PC has read them. */
   const recipes = $derived(s?.recipes ?? 0);
 
@@ -63,8 +66,8 @@
   $effect(() => {
     if (socket !== "open") return;
     openLists("finder").then(
-      () => (failed = ""),
-      (e: Error) => (failed = e.message),
+      () => (failed = null),
+      (e: unknown) => (failed = sayOf(e)),
     );
   });
 
@@ -92,7 +95,7 @@
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
-    failed = "";
+    failed = null;
     try {
       await switchUex(on, "finder");
       if (!on) {
@@ -100,7 +103,7 @@
         query.shop = "";
       }
     } catch (e) {
-      failed = (e as Error).message;
+      failed = sayOf(e);
     } finally {
       switching = false;
     }
@@ -108,7 +111,7 @@
 
   // ---------------------------------------------------------------- results
   let results = $state.raw<FinderResults | null>(null);
-  let searchFailed = $state("");
+  let searchFailed = $state.raw<Words | null>(null);
   let more = $state(false);
   let list = $state<HTMLElement>();
   /** What's on your open lists, for its badges and its place in the Shop group. */
@@ -138,11 +141,11 @@
         searchFinder({ ...query }, 0, stop.signal, listed).then(
           (r) => {
             results = r;
-            searchFailed = "";
+            searchFailed = null;
             if (changed) list?.scrollTo({ top: 0 });
           },
           (e: Error) => {
-            if (e.name !== "AbortError") searchFailed = e.message;
+            if (e.name !== "AbortError") searchFailed = sayOf(e);
           },
         );
       },
@@ -163,7 +166,7 @@
       // Only when nothing else was asked for meanwhile.
       if (results === from) results = { ...from, total: next.total, rows: [...from.rows, ...next.rows] };
     } catch (e) {
-      searchFailed = (e as Error).message;
+      searchFailed = sayOf(e);
     } finally {
       more = false;
     }
@@ -198,7 +201,7 @@
 
   // ---------------------------------------------------------------- the picked item
   let item = $state.raw<FinderItem | null>(null);
-  let itemFailed = $state("");
+  let itemFailed = $state.raw<Words | null>(null);
   $effect(() => {
     const id = picked.id;
     void where;
@@ -207,19 +210,19 @@
     void known;
     if (!id) {
       item = null;
-      itemFailed = "";
+      itemFailed = null;
       return;
     }
     const stop = new AbortController();
     finderItem(id, stop.signal).then(
       (i) => {
         item = i;
-        itemFailed = "";
+        itemFailed = null;
       },
       (e: Error) => {
         if (e.name === "AbortError") return;
         item = null;
-        itemFailed = e.message;
+        itemFailed = sayOf(e);
       },
     );
     return () => stop.abort();
@@ -298,10 +301,16 @@
               ? t("market.none.craft")
               : t("market.none.sold"),
   );
-  /** Why there are no price lists yet. What the agent says went wrong goes in as it came. */
+  /** Why the last download failed, in the agent's sentence: by its code where the page has the
+   * words (`lists.uex_busy`), else as it came. It starts the page's own sentence, so it has no
+   * full stop of its own. */
+  const uexError = $derived(beside(s?.uex, "error"));
+  /** It, as the start of a sentence: without a full stop, should one come with it. */
+  const uexSaid = () => (uexError?.() ?? "").trim().replace(/[.。]$/u, "");
+  /** Why there are no price lists yet. */
   const noLists = $derived.by(() => {
     const tool = t("tool.finder.name");
-    const error = s?.uex.error;
+    const error = uexSaid();
     if (error) return s?.uex.refused ? t("market.lists.failed_hint_newer", { error, tool }) : t("market.lists.failed_hint", { error, tool });
     return s?.uex.refused ? t("market.lists.none_hint_newer", { tool }) : t("market.lists.none_hint", { tool });
   });
@@ -343,7 +352,7 @@
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
-    <p class="wait">{failed || (socket === "open" ? t("market.wait.agent") : view.remote ? t("market.wait.no_pc") : t("market.wait.no_agent"))}</p>
+    <p class="wait">{failed?.() || (socket === "open" ? t("market.wait.agent") : view.remote ? t("market.wait.no_pc") : t("market.wait.no_agent"))}</p>
   {:else if !s.uex.on}
     <div class="set-page intro">
       <Group title={t("tool.finder.name")} note={t("market.intro.note")}>
@@ -353,7 +362,7 @@
           {/if}
           {#snippet more()}
             {#if view.remote}<p class="note">{t("market.uex.at_pc")}</p>{/if}
-            {#if failed}<p class="set-alert warn">{failed}</p>{/if}
+            {#if failed}<p class="set-alert warn">{failed()}</p>{/if}
           {/snippet}
         </Row>
       </Group>
@@ -382,7 +391,7 @@
           <T id={!s.uex.fetched ? "market.source.plain" : days(s.uex.fetched, now) < 1 ? "market.source.today" : "market.source.ago"} values={{ age: s.uex.fetched ? age(s.uex.fetched, now) : "" }}>
             {#snippet a(words: string)}<a href={UEX_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}
           </T>
-          {#if s.uex.fetching}{t("market.source.updating")}{:else if s.uex.error}<span class="late">{s.uex.refused ? t("market.source.late_newer", { error: s.uex.error }) : t("market.source.late", { error: s.uex.error })}</span>{/if}
+          {#if s.uex.fetching}{t("market.source.updating")}{:else if uexError}<span class="late">{s.uex.refused ? t("market.source.late_newer", { error: uexSaid() }) : t("market.source.late", { error: uexSaid() })}</span>{/if}
         </p>
         {#if adds}<AddingTo />{/if}
         {#if !aside && !view.remote}{@render off()}{/if}
@@ -465,7 +474,7 @@
             {#if fitsOn}
               <p class="note">{t("market.note.fits")}</p>
             {/if}
-            {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
+            {#if searchFailed}<p class="set-alert warn">{searchFailed()}</p>{/if}
           </div>
           <div class="list" bind:this={list}>
             {#if browse}

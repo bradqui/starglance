@@ -2,11 +2,19 @@
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
 import { fixed, maybe, t, whole } from "./lang/lang.svelte";
-import { toolCall, type Also, type ToolId } from "./tools.svelte";
+import { toolCall, type Also, type ToolId, type UndoState } from "./tools.svelte";
+import { bagName, whatName } from "./toolwords";
 
 export interface Thing {
   id: string;
   what: string;
+  /** Material that's an ore Capture Cargo couldn't name, and the name as it read it
+   * (`toolwords.ts`). Absent on everything else, and from an agent before them. */
+  unknown?: boolean;
+  read?: string;
+  /** A bag's number in Quarry, which the Ledger's part doesn't say: the page puts it here from
+   * Quarry's own part, where it has that (`numbered`). */
+  bag?: number;
   /** What the player calls one that holds things: a ship, a bag. */
   name: string | null;
   kind: string;
@@ -43,7 +51,7 @@ export interface CargoState {
   gone: Thing[];
   places: Spot[];
   /** The last change, while it can be undone. */
-  undo: { rev: number; said: string } | null;
+  undo: UndoState | null;
 }
 
 /** What the public price lists know of an item or a ship: enough to find its picture. */
@@ -81,7 +89,24 @@ export interface Where {
   ship?: Thing;
 }
 
-export const title = (x: Thing): string => x.name ?? x.what;
+/** What it's called: its own name, and the app's own words for what it named itself (inert
+ * material and an ore that couldn't be named, by what the agent says they are; a refinery's
+ * job, by its kind, while its name is the one the app gave it). In the language on show. */
+export function title(x: Thing): string {
+  if (x.kind === "job" && x.name === "Refinery job") return t("ledger.name.job");
+  return x.name === null ? whatName(x) : bagName({ name: x.name, n: x.bag });
+}
+
+/** The state with each of Quarry's bags numbered, so one still called "Bag 3" is said in the
+ * page's words (`toolwords.bagName`). `quarry`: Quarry's own part of the feed, when the page
+ * has it; without it the names stay as they came. */
+export function numbered(s: CargoState, quarry: unknown): CargoState {
+  const bags = (quarry as { bags?: { id: string; n: number }[] } | null | undefined)?.bags;
+  if (!Array.isArray(bags) || !bags.length) return s;
+  const n = new Map(bags.map((b) => [b.id, b.n]));
+  const mark = (x: Thing): Thing => (x.kind === "bag" && typeof n.get(x.id) === "number" ? { ...x, bag: n.get(x.id) } : x);
+  return { ...s, things: s.things.map(mark), gone: s.gone.map(mark) };
+}
 
 /** What stands where nobody said a place. */
 const unsaidName = (): string => t("ledger.unsaid");
@@ -144,7 +169,7 @@ export function wheres(s: CargoState, where: string): Where[] {
 }
 
 /** What a row is called: one by its name, several bags by what they are. */
-export const called = (x: Same): string => (x.parts.length > 1 ? x.first.what : title(x.first));
+export const called = (x: Same): string => (x.parts.length > 1 ? whatName(x.first) : title(x.first));
 
 /** One thing you have, with every part of it. */
 export interface Same {
@@ -182,7 +207,8 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
     if (kinds && !kinds.includes(t.kind)) return false;
     if (!words.length) return true;
     const outer = around(t, by);
-    const text = low([t.what, t.name, t.place, ...outer.flatMap((o) => [o.name, o.what, o.place])].filter(Boolean).join(" "));
+    // (By what the page calls it too: "Sac 3" finds the bag the records call "Bag 3".)
+    const text = low([t.what, t.name, title(t), t.place, ...outer.flatMap((o) => [o.name, o.what, title(o), o.place])].filter(Boolean).join(" "));
     return words.every((w) => text.includes(w));
   });
 }

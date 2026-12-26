@@ -6,12 +6,16 @@
 import { t } from "./lang/lang.svelte";
 import { assignSlots, bandOf, scu, type MLine } from "./mining";
 import type { RRun, Sale } from "./sales";
-import { toolCall, type Materials } from "./tools.svelte";
+import { toolCall, type Materials, type ToolResult } from "./tools.svelte";
+import { isUnknown, whatAt, whatName, type Named } from "./toolwords";
 import { parseWhole } from "./typed";
 
 export interface RLine {
   id: string;
   what: string;
+  /** An ore Capture Cargo couldn't name, and the name as it read it (`toolwords.ts`). */
+  unknown?: boolean;
+  read?: string;
   quality: number | null;
   /** SCU that went in. */
   amount: number;
@@ -40,6 +44,8 @@ export interface RJob {
 export interface RStock {
   id: string;
   what: string;
+  unknown?: boolean;
+  read?: string;
   quality: number | null;
   amount: number;
   /** In this ship's hold; null: in a station's inventory. */
@@ -72,7 +78,7 @@ export interface RefineryState {
   sales: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
-  result: { t: number; lines: string[] } | null;
+  result: ToolResult | null;
 }
 
 export const refineryCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("refinery", body);
@@ -170,8 +176,12 @@ export function refinable(r: RefineryState): { ship: RShip; ore: MLine[]; inert:
     .filter((s) => s.ore.length);
 }
 
-/** "Bexalite, Gold": what's in some lines, each once. */
-export const names = (lines: { what: string }[]) => [...new Set(lines.map((l) => l.what))].join(", ");
+/** What the agent says of each material's name, by the name: for a table that has only names. */
+export const namedIn = (r: RefineryState): Map<string, Named> => new Map<string, Named>([...r.jobs.flatMap((j) => j.lines), ...r.stock].map((l) => [l.what, l]));
+
+/** "Bexalite, Gold": what's in some lines, each once. In the language on show (an ore that
+ * couldn't be named is the page's words), so it's called where it's drawn. */
+export const names = (lines: Named[]) => [...new Map(lines.map((l) => [l.what, l])).values()].map(whatName).join(", ");
 
 /** What's expected back, SCU, and whether every line says. */
 export function expected(lines: RLine[]): { scu: number; all: boolean } {
@@ -196,7 +206,8 @@ export interface RRow {
 /** Each material's colour slot, the same as in Mining: the ore aboard your ships keeps its
  * own, and what's only in a refinery takes one that's left (past eight, "other"). */
 export function materialSlots(r: RefineryState, saved: Record<string, number>): Record<string, number> {
-  const aboard = r.ships.flatMap((s) => s.lines.filter((l) => l.kind !== "inert").map((l) => l.what)).filter((w) => !w.startsWith("Unknown ore"));
+  // (An ore Capture Cargo couldn't name has no colour of its own: the agent marks one.)
+  const aboard = r.ships.flatMap((s) => s.lines.filter((l) => l.kind !== "inert" && !isUnknown(l)).map((l) => l.what));
   const here = [...r.jobs.flatMap((j) => j.lines), ...r.stock].map((l) => l.what);
   return assignSlots([...aboard, ...here], assignSlots(aboard, saved));
 }
@@ -224,8 +235,8 @@ export function matrix(r: RefineryState, bands: Materials["bands"]): RRow[] {
   });
 }
 
-/** "Bexalite 382" or "Bexalite". */
-export const lineName = (l: { what: string; quality: number | null }) => (l.quality == null ? l.what : `${l.what} ${l.quality}`);
+/** "Bexalite 382" or "Bexalite". In the language on show, so it's called where it's drawn. */
+export const lineName = (l: Named & { quality: number | null }) => whatAt(l);
 export { scu };
 
 /** Mining's Refine ›: the ship a new job opens on, once. */

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { byPlace, canCraft, heldAt, lineCost, listedIds, materialsOf, much, oreComing, parsePrice, parseQuality, parseScu, progress, shown, stopCost, stops, toMine, towards, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
+import { afterEach, describe, expect, it } from "vitest";
+import { showDefault, showWords } from "./lang/lang.svelte";
+import { byPlace, canCraft, goneSince, heldAt, lineCost, listedIds, materialsOf, much, oreComing, parsePrice, parseQuality, parseScu, progress, shown, stopCost, stops, toMine, towards, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
 
 const line = (what: string, place: string, ring: number | null, extra: Partial<Line> = {}, shop = "Example Outfitters", price = 10): Line => ({
   id: what,
@@ -186,5 +187,28 @@ describe("crafting", () => {
       const [dig] = toMine({ undo: null, lists: [list("A", false, a), list("B", false, b)] }, null);
       expect(towards(dig)).toEqual({ ore: 1.7, refining: 2, refined: 0.4, best: 700, good: 2.5 });
     });
+  });
+});
+
+describe("something counted that's no longer yours (decision 375.1)", () => {
+  afterEach(showDefault);
+  it("reads in English as it always did, for every way the records say it went", () => {
+    expect(["used", "sold", "lost", "handed in", "entered wrong", "collected", "removed"].map(goneSince)).toEqual([
+      "used since",
+      "sold since",
+      "lost since",
+      "handed in since",
+      "entered wrong since",
+      "collected since",
+      "removed since",
+    ]);
+    // One this page doesn't know: the agent's own word, as before.
+    expect(goneSince("traded")).toBe("traded since");
+  });
+  it("is said by the state's id in another language", () => {
+    showWords("fr", [{ "req.gone.handed_in": "remis depuis", "req.counted.gone": "{state, select, used {utilisé depuis} other {{state} depuis}}" }]);
+    expect(goneSince("handed in")).toBe("remis depuis");
+    expect(goneSince("used")).toBe("utilisé depuis");
+    expect(goneSince("traded")).toBe("traded depuis");
   });
 });

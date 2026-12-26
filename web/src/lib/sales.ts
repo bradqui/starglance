@@ -17,6 +17,9 @@ export interface Sale {
   id: string;
   what: string;
   kind: string;
+  /** An ore Capture Cargo couldn't name, and the name as it read it (`toolwords.ts`). */
+  unknown?: boolean;
+  read?: string;
   quality: number | null;
   /** Handed in: for a contract, its pay in place of a price. */
   why: "sold" | "handed in" | string;

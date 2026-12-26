@@ -23,13 +23,16 @@
     ownedTwin,
     percent,
     roomOf,
+    sameBag,
     saveSlots,
     scu,
     shipLines,
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
-  import { asCame, sayOf, type Said } from "../../../lib/actions/said";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { didSayAll } from "../../../lib/didsay";
+  import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
   import { t } from "../../../lib/lang/lang.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
@@ -73,8 +76,8 @@
   let savedSlots = $state(loadSlots());
   const heldOres = $derived(
     [...held, ...(m.session?.lines.map((l) => ({ ...l, kind: "ore" })) ?? [])]
-      // (The agent's own words for a line Capture Cargo couldn't name: it sends no mark for one.)
-      .filter((l) => l.kind !== "inert" && !l.what.startsWith("Unknown ore"))
+      // (A line Capture Cargo couldn't name has no colour of its own: the agent marks one.)
+      .filter((l) => l.kind !== "inert" && !isUnknown(l))
       .map((l) => l.what),
   );
   const slots = $derived(assignSlots(heldOres, savedSlots));
@@ -93,7 +96,8 @@
     const ores = [...new Set(held.filter((l) => l.kind !== "inert").map((l) => l.what))].sort();
     const cell = (what: string, band: string) =>
       held.filter((l) => l.what === what && l.kind !== "inert" && bandOf(l.quality, mats.bands) === band).reduce((x, l) => x + l.amount, 0);
-    return ores.map((what) => ({ what, cells: BANDS.map((b) => cell(what, b)) }));
+    // (`line`: one of its lines, for what the agent says of the name.)
+    return ores.map((what) => ({ what, line: held.find((l) => l.what === what && l.kind !== "inert") ?? { what }, cells: BANDS.map((b) => cell(what, b)) }));
   });
   const shownBands = $derived(BANDS.filter((_, i) => matrix.some((r) => r.cells[i] > 0.0005)));
   /** Each band's ore, and the band holding the most, highlighted (most ore lands in one). */
@@ -258,8 +262,10 @@
   // What went wrong, kept as what to say: the agent's own words as they came, or the page's.
   let error = $state.raw<Said | null>(null);
   const failed = $derived(error ? error() : "");
-  /** A card or a form says what went wrong, or "" that nothing did. */
-  const fail = (e: string | Said) => void (error = !e ? null : typeof e === "string" ? asCame(e) : e);
+  /** A card or a form says what went wrong, or null that nothing did. */
+  const fail = (e: Said | null) => void (error = e);
+  /** What the last change wrote, each line by its codes where the page has the words. */
+  const resultLines = $derived(m.result ? didSayAll(m.result.lines, m.result.lines_told) : []);
   let busy = $state(false);
   async function call(body: Record<string, unknown>): Promise<boolean> {
     busy = true;
@@ -348,7 +354,7 @@
   let newTypeCap = $state(12);
   const bagKinds = $derived([
     ...m.bag_types,
-    ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((k) => k.name === p.name)).map((p) => ({ ...p, id: p.id ?? `preset:${p.name}` })),
+    ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((k) => sameBag(k, p))).map((p) => ({ ...p, id: p.id ?? `preset:${p.cls ?? p.name}` })),
   ]);
   const typeChoices = $derived([...bagKinds.map((k) => ({ id: k.id, label: t("quarry.bags.kind", { name: k.name, capacity: k.capacity }) })), { id: "new", label: t("quarry.bags.add.type_new") }]);
   /** Said, never refused: the player may know better than the files. */
@@ -370,7 +376,7 @@
   async function saveBags() {
     let tid = bagType;
     if (tid === "new" || tid.startsWith("preset:")) {
-      const preset = m.bag_presets.find((p) => `preset:${p.name}` === tid);
+      const preset = m.bag_presets.find((p) => `preset:${p.cls ?? p.name}` === tid);
       const name = preset?.name ?? newTypeName;
       const capacity = preset?.capacity ?? newTypeCap;
       busy = true;
@@ -460,7 +466,7 @@
       {#if failed}
         <p class="warn">{failed}</p>
       {:else if m.result}
-        {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
+        {#each resultLines as l, i (i)}<p>{l()}</p>{/each}
       {/if}
     {/key}
   </div>
@@ -470,7 +476,7 @@
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
         <div class="ptop" bind:offsetHeight={topH}>
           <div class="pwhat">
-          <span class="label">{pickedBag ? t("quarry.contents.bag", { bag: pickedBag.name, type: pickedBag.type_name, capacity: scu(pickedBag.capacity) }) : t(writes ? "quarry.contents.update_ship" : "quarry.contents.view_ship", { ship: m.ships.find((s) => s.id === pick.id)?.name ?? "" })}</span>
+          <span class="label">{pickedBag ? t("quarry.contents.bag", { bag: bagName(pickedBag), type: pickedBag.type_name, capacity: scu(pickedBag.capacity) }) : t(writes ? "quarry.contents.update_ship" : "quarry.contents.view_ship", { ship: m.ships.find((s) => s.id === pick.id)?.name ?? "" })}</span>
           {#if pickedShip?.updated}<span class="muted small">{now - pickedShip.updated < 60000 ? t("quarry.contents.saved.now") : t("quarry.contents.saved.ago", { time: duration(now - pickedShip.updated) })}</span>{/if}
           {#if pickedBag && writes}
             {#if moving}
@@ -488,13 +494,13 @@
             {:else}
               <button type="button" class="set-btn small" onclick={openMove}>{t("quarry.move.open")}</button>
               {#if pickedBag.in}<button type="button" class="set-btn small" disabled={busy} onclick={() => call({ action: "bags_move", ids: [pickedBag.id], to: null, how: "transit" })}>{t("quarry.bag.detach")}</button>{/if}
-              <Ask class="set-btn small danger" label={t("quarry.bag.remove.button")} question={t("quarry.bag.remove.ask", { bag: pickedBag.name, full: pickedBag.fill > 0.0005 ? "yes" : "no", amount: scu(pickedBag.fill) })} yes={t("quarry.bag.remove.yes")} no={t("quarry.bag.remove.no")} danger onyes={() => removeBag(pickedBag)} />
+              <Ask class="set-btn small danger" label={t("quarry.bag.remove.button")} question={t("quarry.bag.remove.ask", { bag: bagName(pickedBag), full: pickedBag.fill > 0.0005 ? "yes" : "no", amount: scu(pickedBag.fill) })} yes={t("quarry.bag.remove.yes")} no={t("quarry.bag.remove.no")} danger onyes={() => removeBag(pickedBag)} />
             {/if}
           {/if}
           </div>
           {#if !docked}<button type="button" class="set-btn pclose" aria-label={t("kit.close")} title={t("kit.close")} onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} {failed} />
+        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? resultLines : []} {failed} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
@@ -510,7 +516,7 @@
       <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label={t("quarry.now.settings.label", { tool: t("tool.mining.name") })} title={t("quarry.now.settings.title")} onclick={() => (settings = true)}>{t("quarry.now.settings.button")}</button>
     </div>
     {#if host.session.endOffer}<p class="set-alert">{t("quarry.now.game_closed")}</p>{/if}
-    {#if host.session.error}<p class="set-alert warn">{host.session.error}</p>{/if}
+    {#if host.session.error}<p class="set-alert warn">{host.session.error()}</p>{/if}
     {#if onPhone && nowShip}
       <!-- A phone (decision 293.1): the ship picked, big, and the two ways to update it. -->
       <div class="pnow">
@@ -691,18 +697,19 @@
           <Seg options={[{ id: "scu", label: t("quarry.unit.scu") }, { id: "auec", label: t("quarry.unit.auec") }]} bind:value={unit} label={t("quarry.ores.show")} />
         </div>
         {#if matrix.length}
-          <div class="mx">
+          <!-- (It scrolls sideways when it holds more bands than fit, in English too.) -->
+          <div class="mx" data-fit="scroll">
             <table>
-              <thead><tr><th scope="col">{t("quarry.ores.col.ore")}</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? t("quarry.ores.col.none") : (mats.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">{t("quarry.ores.col.total")}</th></tr></thead>
+              <thead><tr><th scope="col">{t("quarry.ores.col.ore")}</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? t("quarry.ores.col.none") : bandName(mats.bands.find((x) => x.id === b) ?? { id: b, label: b })}</th>{/each}<th scope="col">{t("quarry.ores.col.total")}</th></tr></thead>
               <tbody>
                 {#each matrix as r (r.what)}
                   <tr>
-                    <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
+                    <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{whatName(r.line)}</th>
                     {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
                     <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
                   </tr>
                 {/each}
-                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{mats.inert}</th><td colspan={shownBands.length} class="z">{t("quarry.ores.inert")}</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
+                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{t("tools.inert")}</th><td colspan={shownBands.length} class="z">{t("quarry.ores.inert")}</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
               </tbody>
               <tfoot>
                 <tr>
@@ -1066,6 +1073,11 @@
   .pwhat > .label {
     flex: 1 1 8em;
     min-width: 0;
+  }
+  /* Another language's longest word ("AKTUALISIEREN") is wider than the label can be squeezed
+     to: it keeps that word's room, and what's beside it takes the next line. */
+  :global(:root:not([lang="en"])) .pwhat > .label {
+    min-width: min-content;
   }
   .ptop .place {
     width: 10em;

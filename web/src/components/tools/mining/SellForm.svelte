@@ -2,6 +2,8 @@
   // Raw ore and inert sold from a ship, or handed in for a contract (decision 327.1). A line is
   // sold when what it got is typed: its amount starts as all of it.
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { whatAt, whatName } from "../../../lib/toolwords";
   import { t, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, miningCall, oreColour, qualityLabel, scu, type MLine, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
@@ -23,8 +25,8 @@
     /** Update contents has changes not saved: they'd be of what's sold too. */
     dirty?: boolean;
     onclose: () => void;
-    /** What went wrong, "" for nothing. */
-    onresult: (error: string) => void;
+    /** What went wrong, as what to say (it follows the language); null for nothing. */
+    onresult: (error: Said | null) => void;
   } = $props();
 
   let why = $state<"sold" | "handed in">("sold");
@@ -39,7 +41,7 @@
         const key = lineKey(l);
         const amount = typed[key]?.amount ?? typedAmount(Math.round(l.amount * 100) / 100);
         const got = typed[key]?.got ?? "";
-        const name = l.quality == null ? l.what : `${l.what} ${l.quality}`;
+        const name = whatAt(l);
         const x = parseAmount(amount);
         const price = parseAmount(got);
         const bad =
@@ -69,10 +71,10 @@
     busy = true;
     try {
       await miningCall({ action: "sell", ship: ship.id, why, place, lines: going.map((r) => ({ what: r.l.what, kind: r.l.kind, quality: r.l.quality, amount: r.x, price: r.price })) });
-      onresult("");
+      onresult(null);
       onclose();
     } catch (e) {
-      onresult((e as Error).message);
+      onresult(sayOf(e));
     } finally {
       busy = false;
     }
@@ -87,7 +89,7 @@
   <div class="ln head"><span>{t("sell.form.head.aboard")}</span><span class="r">{t("quarryform.unit.scu")}</span><span class="r">{why === "sold" ? t("sell.form.head.got") : t("sell.form.head.paid")}</span></div>
   {#each rows as r (r.key)}
     <div class="ln">
-      <span class="nm"><i class="sw" style:background={oreColour(r.l, slots)}></i><span>{r.l.what}{#if r.l.kind !== "inert"} <span class="muted num q">{qualityLabel(r.l.quality)}</span>{/if}</span></span>
+      <span class="nm"><i class="sw" style:background={oreColour(r.l, slots)}></i><span>{whatName(r.l)}{#if r.l.kind !== "inert"} <span class="muted num q">{qualityLabel(r.l.quality)}</span>{/if}</span></span>
       <input class="set-input num" inputmode="decimal" aria-label={t("sell.form.line.scu", { name: r.name })} value={r.amount} oninput={(e) => set(r.key, { amount: e.currentTarget.value })} />
       <input class="set-input num" inputmode="numeric" aria-label={t("sell.form.line.auec", { name: r.name })} placeholder="–" value={r.got} oninput={(e) => set(r.key, { got: e.currentTarget.value })} />
     </div>

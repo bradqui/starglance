@@ -6,12 +6,15 @@
   // The PC changes them; a paired device reads them.
   // Built from the settings kit, so it moves as the kit does (docs/MOTION.md): rows fold open,
   // and another tool's page, keyed by the tool, rises into the last one's place.
+  import { sayOf, type Said } from "../../lib/actions/said";
   import { maybe, t } from "../../lib/lang/lang.svelte";
   import { phone } from "../../lib/phone.svelte";
   import { asPC, view } from "../../lib/remote.svelte";
   import {
     activeMs,
     duration,
+    partSaid,
+    problemSaid,
     sessionCall,
     startNewRecords,
     spanNames,
@@ -81,15 +84,16 @@
   const may = (id: ToolId) => asPC() && (!view.remote || !!PAGES[id].devices) && !!tools && !tools.newer;
 
   let busy = $state(false);
-  let error = $state("");
+  // What the agent said went wrong, kept as what to say: it follows the language.
+  let error = $state.raw<Said | null>(null);
   async function call(body: Record<string, unknown>): Promise<boolean> {
     busy = true;
-    error = "";
+    error = null;
     try {
       await sessionCall(body);
       return true;
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       return false;
     } finally {
       busy = false;
@@ -97,11 +101,11 @@
   }
 
   async function startNew() {
-    error = "";
+    error = null;
     try {
       await startNewRecords();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   }
 
@@ -157,6 +161,8 @@
   // Aaron Halo · 2h 14m · MISC Prospector". Without its part, the sessions show here.
   const page = $derived(PAGES[tool.id]);
   const part = $derived(tools?.parts[tool.id]);
+  /** Why the tool's part can't be shown, by its code where the page has the words. */
+  const partError = $derived(partSaid(part));
   const ownNow = $derived(!!part && !part.error);
   const nowLine = $derived.by(() => {
     if (running) {
@@ -205,7 +211,7 @@
 
 {#snippet records()}
   {#if tools}
-    {#if ownNow && error}<p class="set-alert warn">{error}</p>{/if}
+    {#if ownNow && error}<p class="set-alert warn">{error()}</p>{/if}
     {#if writes}
       <Group title={t("tools.enter.title")}>
         {#if entering}
@@ -288,7 +294,7 @@
     {/key}
   {:else if !tools && problem}
     <div class="set-page">
-      <p class="set-alert warn" role="status">{problem.problem}</p>
+      <p class="set-alert warn" role="status">{problemSaid(problem)()}</p>
       {#if problem.can_start_new}
         <Group>
           <Row label={t("tools.records.new.label")} hint={view.remote ? t("tools.records.new.pc_only") : t("tools.records.new.hint")}>
@@ -305,7 +311,7 @@
           </Row>
         </Group>
       {/if}
-      {#if error}<p class="set-alert warn">{error}</p>{/if}
+      {#if error}<p class="set-alert warn">{error()}</p>{/if}
     </div>
   {:else if !tools}
     <p class="wait">{socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none")}</p>
@@ -326,7 +332,7 @@
       {/if}
 
       {#if part?.error}
-        <p class="set-alert warn" role="status">{part.error}</p>
+        <p class="set-alert warn" role="status">{partError ? partError() : part.error}</p>
       {/if}
 
       {#if part?.error && page.sessions}
@@ -359,7 +365,7 @@
             {/if}
           </Row>
         {/if}
-        {#if error}<p class="set-alert warn">{error}</p>{/if}
+        {#if error}<p class="set-alert warn">{error()}</p>{/if}
       </Group>
       {/if}
 

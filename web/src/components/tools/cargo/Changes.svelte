@@ -150,6 +150,11 @@
     align-items: end;
     gap: 8px 10px;
   }
+  /* Another language's hint in the place's field is longer: on a phone each field takes a
+     row of its own. */
+  :global(:root:not([lang="en"])) .fields {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
   .rest {
     justify-items: start;
     align-items: flex-start;

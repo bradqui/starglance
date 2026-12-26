@@ -5639,5 +5639,18 @@
   "refinery.stock.lost.open": "Lost",
   "refinery.stock.lost.ask": "Take {amount} SCU of {name} off your list, as lost?",
   "refinery.stock.lost.yes": "It's lost",
-  "refinery.stock.move.yes": "Move"
+  "refinery.stock.move.yes": "Move",
+  "tools.inert": "Inert material",
+  "tools.ore.unknown": "Unknown ore",
+  "tools.ore.unknown_read": "Unknown ore (read {read})",
+  "tools.band.lt500": "<500",
+  "tools.band.500": "500–699",
+  "tools.band.700": "700–899",
+  "tools.band.900": "900+",
+  "req.gone.handed_in": "handed in since",
+  "req.gone.entered_wrong": "entered wrong since",
+  "req.gone.collected": "collected since",
+  "req.gone.removed": "removed since",
+  "market.item.cargo": "{n} SCU of cargo",
+  "ledger.name.job": "Refinery job"
 }

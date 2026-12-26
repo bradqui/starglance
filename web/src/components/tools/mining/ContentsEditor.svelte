@@ -10,6 +10,7 @@
     qualityLabel,
     lineKey,
     lineOrder,
+    marks,
     miningCall,
     oreColour,
     scu,
@@ -19,11 +20,14 @@
     type ReadSuggestion,
   } from "../../../lib/mining";
   import { tick } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { didSayAll } from "../../../lib/didsay";
   import { t, when } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
+  import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
   import { parseAmount, typedAmount } from "../../../lib/typed";
 
   let {
@@ -45,8 +49,8 @@
     capture?: boolean;
     /** A save went through (a sheet closes). */
     onsaved?: () => void;
-    /** What the last save wrote (decision 272.3's one result line). */
-    said?: string[];
+    /** What the last save wrote (decision 272.3's one result line), each line as what to say. */
+    said?: Said[];
     /** Something else in the panel that went wrong (a bag's move). */
     failed?: string;
     /** Each ore's colour slot (decision 289.1). */
@@ -67,7 +71,7 @@
 
   const ship = $derived(target.kind === "ship" ? m.ships.find((s) => s.id === target.id) : undefined);
   const bag = $derived(target.kind === "bag" ? m.bags.find((b) => b.id === target.id) : undefined);
-  const name = $derived(ship?.name ?? bag?.name ?? "");
+  const name = $derived(ship?.name ?? (bag ? bagName(bag) : ""));
   const attached = $derived(ship ? m.bags.filter((b) => b.in === ship.id && b.how === "attached") : []);
   const base = $derived<MLine[]>(ship ? shipLines(m, ship) : (bag?.lines ?? []));
 
@@ -78,10 +82,10 @@
     home
       ? [
           { kind: "ship" as const, id: home.id, label: t("quarryform.contents.scope.ship") },
-          ...m.bags.filter((b) => b.in === home.id && b.how === "attached").map((b) => ({ kind: "bag" as const, id: b.id, label: b.name })),
+          ...m.bags.filter((b) => b.in === home.id && b.how === "attached").map((b) => ({ kind: "bag" as const, id: b.id, label: bagName(b) })),
         ]
       : bag
-        ? [{ kind: "bag" as const, id: bag.id, label: bag.name }]
+        ? [{ kind: "bag" as const, id: bag.id, label: bagName(bag) }]
         : [],
   );
 
@@ -161,7 +165,7 @@
   /** More than it can hold: a typo, most likely (never refused: the bags' sizes are entered too). */
   const over = $derived.by(() => {
     const total = rows.reduce((x, l) => x + (Number.isNaN(value(l)) ? 0 : value(l)), 0);
-    if (bag) return total > bag.capacity + 0.005 ? t("quarryform.contents.over.bag", { name: bag.name, amount: scu(bag.capacity) }) : "";
+    if (bag) return total > bag.capacity + 0.005 ? t("quarryform.contents.over.bag", { name: bagName(bag), amount: scu(bag.capacity) }) : "";
     if (!ship || ship.role !== "mining") return "";
     const inShip = m.bags.filter((b) => b.in === ship.id);
     const cap = inShip.reduce((x, b) => x + b.capacity, 0);
@@ -178,13 +182,16 @@
         : ship?.role === "mining" || attached.length ? "" : "carrier",
   );
 
+  /** Inert was typed: by the page's name for it, or the one the records keep. */
+  const typedInert = (what: string) => [mats.inert, t("tools.inert")].some((o) => !!o && o.toLowerCase() === what.trim().toLowerCase());
   /** A typed name as the game spells it, when it's one of its ores or inert. */
   function canonical(what: string): string {
     const w = what.trim();
-    return [...mats.ores, mats.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
+    if (typedInert(w)) return mats.inert;
+    return mats.ores.find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
   }
-  // (The agent's own words for a line whose ore Capture Cargo couldn't read.)
-  const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
+  // A line whose ore Capture Cargo couldn't read: the agent marks one.
+  const unknown = (l: MLine) => isUnknown(l);
 
   // Renaming a line (an ore or quality Capture Cargo got wrong, or a typo): its amount
   // moves to the line it becomes. A line that's new here is replaced; one the ship has goes
@@ -198,7 +205,7 @@
   const renBad = $derived<"" | "ore" | "quality">(!renWhat.trim() ? "ore" : Number.isNaN(renQ) ? "quality" : "");
   function startRename(l: MLine) {
     renaming = lineKey(l);
-    renWhat = unknown(l) ? "" : l.what;
+    renWhat = unknown(l) ? "" : whatName(l);
     renQuality = l.quality == null ? "" : String(l.quality);
   }
   function applyRename(l: MLine) {
@@ -229,7 +236,7 @@
   let newWhat = $state("");
   let newQuality = $state("");
   let newAmount = $state("");
-  const newInert = $derived(newWhat.trim().toLowerCase() === mats.inert.toLowerCase());
+  const newInert = $derived(typedInert(newWhat));
   const newQ = $derived(newInert ? null : parseQuality(newQuality));
   /** What's wrong with it, said by `quarryform.contents.add.bad.<what>`. */
   const newBad = $derived.by((): "" | "quality" | "scu" => {
@@ -287,11 +294,11 @@
   );
   let countdown = $state(0);
   let reading = $state(false);
-  let readNote = $state<{ taken: number; complete: boolean; notes: string[] } | null>(null);
+  let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
   async function readScreen(how: "capture" | "read" | "countdown" = "capture") {
     if (!ship || reading) return;
     reading = true;
-    error = "";
+    error = null;
     let tick: ReturnType<typeof setInterval> | undefined;
     if (how === "countdown") {
       countdown = COUNTDOWN_S;
@@ -310,16 +317,17 @@
         if (!rows.some((x) => lineKey(x) === k) && !more.some((x) => lineKey(x) === k)) more.push(l);
         next[k] = amount;
       };
-      for (const l of s.lines) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0 }, typedAmount(l.amount));
-      for (const l of s.unread) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0 }, "");
+      for (const l of s.lines) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0, ...marks(l) }, typedAmount(l.amount));
+      for (const l of s.unread) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0, ...marks(l) }, "");
       // Everything was read and adds up: what the panel no longer shows is gone. Otherwise
       // lines that weren't read keep what they had.
       if (s.complete) for (const l of rows) if (!keys.has(lineKey(l))) next[lineKey(l)] = "0";
       added = [...added, ...more];
       draft = next;
-      readNote = { taken: s.taken, complete: s.complete, notes: s.notes };
+      // Its notes, each by its codes where the page has the words.
+      readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       clearInterval(tick);
       countdown = 0;
@@ -337,11 +345,12 @@
   });
 
   let busy = $state(false);
-  let error = $state("");
+  // What the agent said went wrong, kept as what to say: it follows the language.
+  let error = $state.raw<Said | null>(null);
   async function save() {
     if (bad || busy) return;
     busy = true;
-    error = "";
+    error = null;
     try {
       const lines = rows
         .map((l) => ({ what: l.what, kind: l.kind, quality: l.quality, amount: Math.round(value(l) * 100) / 100 }))
@@ -350,7 +359,7 @@
       // The new state arrives in the live feed and resets the draft.
       onsaved?.();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -372,10 +381,10 @@
     {:else if bad}<span class="warn">{t("quarryform.contents.bad_amount")}</span>
     {:else if dirty}<span>{summary}</span>
     {:else if said.length && !error && !failed}
-      {#key said.join("\n")}{#each said as l, i (i)}<p>{l}</p>{/each}{/key}
+      {#key said.map((l) => l()).join("\n")}{#each said as l, i (i)}<p>{l()}</p>{/each}{/key}
     {:else if !error && !failed}<span>{summary}</span>{/if}
     {#if over && !bad}<span class="warn">{over}</span>{/if}
-    {#if error || failed}<span class="warn">{error || failed}</span>{/if}
+    {#if error || failed}<span class="warn">{error ? error() : failed}</span>{/if}
   </div>
 {/snippet}
 
@@ -429,7 +438,7 @@
   {#if readNote}
     <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
       <p>{t("quarryform.capture.read_at", { complete: readNote.complete ? "yes" : "no", time: when(readNote.taken, { hour: "2-digit", minute: "2-digit" }) })}</p>
-      {#each readNote.notes as n, i (i)}<p class="small">{n}</p>{/each}
+      {#each readNote.notes as n, i (i)}<p class="small">{n()}</p>{/each}
     </div>
   {/if}
   <div class="lines" role="group" aria-label={t("quarryform.contents.lines")} bind:this={linesEl}>
@@ -437,34 +446,34 @@
       <div class="ln" class:fresh={fresh === lineKey(l)} class:ch={changed(l)} class:unknown={unknown(l)}>
         {#if writes}
           <button type="button" class="nm nmb" title={t("quarryform.contents.rename.title")} aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
-            ><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</button
+            ><i class="sw" style:background={oreColour(l, slots)}></i>{whatName(l)}</button
           >
         {:else}
-          <span class="nm"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</span>
+          <span class="nm"><i class="sw" style:background={oreColour(l, slots)}></i>{whatName(l)}</span>
         {/if}
         <span
           class="band num"
           class:na={l.kind !== "inert" && l.quality == null}
-          title={l.kind === "inert" ? undefined : l.quality == null ? t("quarryform.contents.no_quality") : t("quarryform.contents.shown_in", { band: mats.bands.find((b) => b.id === bandOf(l.quality, mats.bands))?.label ?? "" })}
+          title={l.kind === "inert" ? undefined : l.quality == null ? t("quarryform.contents.no_quality") : t("quarryform.contents.shown_in", { band: bandName(mats.bands.find((b) => b.id === bandOf(l.quality, mats.bands)) ?? { id: "", label: "" }) })}
           >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
         >
         <span class="step">
-          {#if writes}<button type="button" class="sb" aria-label={t("quarryform.contents.less", { what: l.what })} onclick={() => step(l, -0.1)}>−</button>{/if}
+          {#if writes}<button type="button" class="sb" aria-label={t("quarryform.contents.less", { what: whatName(l) })} onclick={() => step(l, -0.1)}>−</button>{/if}
           <input
             class="set-input num"
             inputmode="decimal"
-            aria-label={l.kind === "inert" ? t("quarryform.contents.amount.inert", { what: l.what }) : t("quarryform.contents.amount.ore", { what: l.what, quality: qualityLabel(l.quality) })}
+            aria-label={l.kind === "inert" ? t("quarryform.contents.amount.inert", { what: whatName(l) }) : t("quarryform.contents.amount.ore", { what: whatName(l), quality: qualityLabel(l.quality) })}
             value={shown(l)}
             readonly={!writes}
             oninput={(e) => set(l, (e.currentTarget as HTMLInputElement).value)}
           />
-          {#if writes}<button type="button" class="sb" aria-label={t("quarryform.contents.more", { what: l.what })} onclick={() => step(l, 0.1)}>+</button>{/if}
+          {#if writes}<button type="button" class="sb" aria-label={t("quarryform.contents.more", { what: whatName(l) })} onclick={() => step(l, 0.1)}>+</button>{/if}
         </span>
         <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
       </div>
       {#if renaming === lineKey(l)}
         <div class="rename" transition:fold>
-          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? l.what : t("quarryform.contents.ore")} aria-label={t("quarryform.contents.ore")} bind:value={renWhat} />
+          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? whatName(l) : t("quarryform.contents.ore")} aria-label={t("quarryform.contents.ore")} bind:value={renWhat} />
           <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : t("quarryform.contents.quality")} aria-label={t("quarryform.contents.rename.quality")} disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
           <button type="button" class="set-btn" onclick={() => (renaming = null)}>{t("kit.cancel")}</button>
           <button type="button" class="set-btn primary" disabled={!!renBad} onclick={() => applyRename(l)}>{t("quarryform.contents.rename.yes")}</button>
@@ -477,7 +486,7 @@
   {#if writes}
     <datalist id="sg-ores">
       {#each mats.ores as o (o)}<option value={o}></option>{/each}
-      <option value={mats.inert}></option>
+      <option value={t("tools.inert")}></option>
     </datalist>
     {#if low}
       <div class="ed-foot">
@@ -798,6 +807,11 @@
   .adder .set-input.a {
     width: 6.5em;
     text-align: right;
+  }
+  /* Another language's word for Quality is longer than the number typed there. */
+  :global(:root:not([lang="en"])) .adder .set-input.q,
+  :global(:root:not([lang="en"])) .rename .set-input.q {
+    width: 8.5em;
   }
   /* A phone: what changed and Save stay at the bottom of the screen (decision 293.1). */
   .ed-foot {

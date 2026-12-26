@@ -4,7 +4,10 @@
 // device may start and end a session (decision 271.4: the same route on its own server).
 
 import type { Snippet } from "svelte";
+import { asCame, sayOf, Told, type Said } from "./actions/said";
+import { didSay, type Sentence } from "./didsay";
 import { listed, maybe, t, when as whenIn } from "./lang/lang.svelte";
+import { beside, told } from "./told";
 import type { MTotals } from "./mining";
 import type { Prefs } from "./prefs.svelte";
 
@@ -69,6 +72,19 @@ export interface ToolPart {
   state?: unknown;
   /** It can't be shown, in the agent's words: the other tools carry on. */
   error?: string;
+  /** The same by its code, for a page in another language (decision 336.1). */
+  error_code?: string;
+  error_values?: Record<string, unknown>;
+}
+
+/** Why a tool's part can't be shown, as what to say: by its code where the page has the
+ * words, else as the agent said it. Null when it can. The sentence names the tool (`{tool}`,
+ * the agent's English name for it): the page says its own name for the tool, by its id. */
+export function partSaid(part: ToolPart | null | undefined): Said | null {
+  const said = beside(part, "error");
+  if (!said || !part?.error_values || !("tool" in part.error_values)) return said;
+  // (Its name is looked up when it's said, so it follows the language like the rest.)
+  return () => (beside({ ...part, error_values: { ...part.error_values, tool: toolName(part.id) } }, "error") ?? said)();
 }
 
 /** What the Tools view gives every tool's page (318.1): one object, so a new tool gets what the
@@ -102,7 +118,8 @@ export interface ToolHostInfo {
     start?: () => void;
     end?: () => void;
     busy: boolean;
-    error: string;
+    /** Why starting or ending one didn't work, as what to say. */
+    error: Said | null;
     /** The ones kept, for the tool's settings. */
     history: Snippet;
   };
@@ -201,9 +218,15 @@ export function toolLine(tool: { id: string; sub: string }, running: ToolSession
 /** Why your tool records can't be opened, in the agent's words. */
 export interface ToolsProblem {
   problem: string;
+  /** The same by its code (decision 336.1). */
+  problem_code?: string;
+  problem_values?: Record<string, unknown>;
   /** They're another build's: new ones can be started beside them, on the PC (317.1). */
   can_start_new?: boolean;
 }
+
+/** Why they can't, as what to say: by its code where the page has the words. */
+export const problemSaid = (p: ToolsProblem): Said => beside(p, "problem") ?? asCame(p.problem);
 
 /** Start new records, keeping the file that can't be used beside them. */
 export async function startNewRecords(): Promise<void> {
@@ -217,20 +240,55 @@ async function post(path: string, body: Record<string, unknown>): Promise<Record
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
+  // What the agent said went wrong, by its code where the page has the words (decision 341.1).
+  if (!r.ok) {
+    const status = String(r.status);
+    throw new Told(told(data, () => t("kit.said.agent", { status })));
+  }
   return data;
 }
 
-/** Ask a tool to do something (its `do_<action>`): its answer, or an Error in plain words. */
+/** Ask a tool to do something (its `do_<action>`): its answer, or an error that knows what to
+ * say (`Told`: `sayOf` gives it). */
 export async function toolCall<T = unknown>(tool: ToolId, body: Record<string, unknown>): Promise<T> {
   return (await post(tool, body)).result as T;
 }
 
-/** What a tool's last change did, with the number to undo it by, or why it couldn't be made. */
+/** What a tool's last change did, with the number to undo it by, or why it couldn't be made.
+ * Kept as what to say (`Said`), so the line follows the language while it's on the page. */
 export interface ChangeSaid {
-  text: string;
+  say: Said;
   undo: number | null;
   error: boolean;
+}
+
+/** A change's answer, as the agent gives one: the English line, and beside it its sentences
+ * as codes (`said_told`, decision 336.1; an older agent sends none). */
+export interface Changed {
+  said: string;
+  said_told?: Sentence[];
+  undo: number | null;
+}
+/** The last change that can still be undone, in a tool's state. */
+export interface UndoState {
+  rev: number;
+  said: string;
+  said_told?: Sentence[];
+}
+
+/** What a change did, for the result line. */
+export const changeSaid = (out: Changed): ChangeSaid => ({ say: didSay(out.said_told, out.said), undo: out.undo, error: false });
+/** Why one couldn't be made. */
+export const changeFailed = (e: unknown): ChangeSaid => ({ say: sayOf(e), undo: null, error: true });
+/** What Undo would take back, for its button's title. */
+export const undoSaid = (undo: UndoState): string => didSay(undo.said_told, undo.said)();
+
+/** What a tool's last change wrote: its lines, and beside them each line's sentences as codes
+ * (`lines_told`; an older agent sends none). */
+export interface ToolResult {
+  t: number;
+  lines: string[];
+  lines_told?: Sentence[][];
 }
 
 export async function sessionCall(body: Record<string, unknown>): Promise<ToolSession | null> {

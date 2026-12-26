@@ -2,7 +2,9 @@
 // everyone, downloaded to the PC and searched there. UEX's shops and prices are the first.
 // Every tool that shows a price shares them and their one switch. Nothing here contacts UEX.
 
+import { Told } from "./actions/said";
 import { t } from "./lang/lang.svelte";
+import { told } from "./told";
 import type { ToolId } from "./tools.svelte";
 
 export interface ListsSection {
@@ -17,6 +19,9 @@ export interface ListsState {
     fetching: boolean;
     /** Why the last download failed ("UEX can't be reached"). */
     error: string | null;
+    /** The same by its code (`lists.uex_busy`), for a page in another language. */
+    error_code?: string;
+    error_values?: Record<string, unknown>;
     /** UEX takes no requests from this version: only a newer one can bring new prices. */
     refused: boolean;
     /** When the oldest of the price lists was downloaded. */
@@ -43,8 +48,10 @@ export const lists = $state<{ state: ListsState | null }>({ state: null });
 export async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, init);
   if (!r.ok) {
-    const { error } = await r.json().catch(() => ({}));
-    throw new Error(error ?? t("kit.said.agent", { status: String(r.status) }));
+    // What the agent said went wrong, by its code where the page has the words.
+    const body: unknown = await r.json().catch(() => ({}));
+    const status = String(r.status);
+    throw new Told(told(body, () => t("kit.said.agent", { status })));
   }
   // Called off while the answer was still coming: that's an AbortError, not an empty answer.
   return (await r.json()) as T;

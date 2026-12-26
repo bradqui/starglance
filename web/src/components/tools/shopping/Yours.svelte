@@ -3,7 +3,7 @@
   // yet, and what's counted for it.
   import { age, price } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { changeShopping, much, parseScu, shopping, heldAt, type Held, type Line, type Loose } from "../../../lib/shopping.svelte";
+  import { changeShopping, goneSince, much, parseScu, shopping, heldAt, type Held, type Line, type Loose } from "../../../lib/shopping.svelte";
 
   let { line, loose = [], now, writes }: { line: Line; loose?: Loose[]; now: number; writes: boolean } = $props();
   const weighed = $derived(line.unit === "SCU");
@@ -48,7 +48,7 @@
     <h3>{t("req.counted.title")}</h3>
     {#each line.got as h (h.id)}
       <div class="held">
-        <span>{some(h, h.gone ? t("req.counted.gone", { state: h.gone }) : heldAt(h))} <span class="sub">{paid(h)}</span></span>
+        <span>{some(h, h.gone ? goneSince(h.gone) : heldAt(h))} <span class="sub">{paid(h)}</span></span>
         {#if writes && !h.gone}
           <span class="btns">
             <button type="button" class="set-btn small" title={t("req.release.title")} onclick={() => changeShopping({ action: "release", need: line.id, holding: h.id })}>{t("req.release.button")}</button>

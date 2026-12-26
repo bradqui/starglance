@@ -2,7 +2,8 @@
   // One item or ship: every shop that sells it, then every place that rents it, nearest
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
-  import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import type { Said } from "../../../lib/actions/said";
+  import { best, fitLine, groupOffers, NEAREST, noteSaid, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
@@ -26,8 +27,8 @@
     onclose,
   }: {
     item: FinderItem | null;
-    /** What the agent said went wrong, as it came. */
-    failed: string;
+    /** What the agent said went wrong, as what to say. */
+    failed: Said | null;
     now: number;
     prefs: Prefs;
     /** The live version ("5.0"). */
@@ -69,12 +70,12 @@
   {/if}
 </div>
 {#if failed}
-  <p class="set-alert warn">{failed}</p>
+  <p class="set-alert warn">{failed()}</p>
 {:else if item}
   <ItemPicture {item} {prefs}>
     <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
     <h2 class="display">{item.name}</h2>
-    {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
+    {#if item.maker || item.note}<p class="sub">{[item.maker, noteSaid(item)].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
   <Best offers={item.offers} {patch} {now} />

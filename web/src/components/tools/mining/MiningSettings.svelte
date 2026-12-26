@@ -15,6 +15,7 @@
   import { slides } from "../../../lib/motion";
   import { snug } from "../../../lib/snug.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
+  import { whatName, type Named } from "../../../lib/toolwords";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Dialog from "../../fleet/Dialog.svelte";
   import Ask from "../../settings/Ask.svelte";
@@ -62,6 +63,8 @@
   // Rates: the ores you have or mined, and any with a rate.
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
   let extra = $state<string[]>([]);
+  /** What the agent says of a name, by the name: an ore it couldn't name is said in the page's words. */
+  const named = $derived(new Map<string, Named>([...held, ...(m.session?.lines ?? [])].map((l) => [l.what, l])));
   const rateOres = $derived(
     [
       ...new Set([
@@ -112,7 +115,7 @@
           <div class="rates">
             {#each rateOres as what (what)}
               <label class="rate">
-                <span>{what}</span>
+                <span>{whatName(named.get(what) ?? { what })}</span>
                 <input
                   class="set-input num"
                   inputmode="numeric"
@@ -189,6 +192,14 @@
   }
   .rate .num {
     text-align: right;
+  }
+  /* Another language's hints are longer ("Pas de tarif", "Un altro minerale"): the rate's
+     field is wider, and the field for another ore has what Add leaves. */
+  :global(:root:not([lang="en"])) .rate {
+    grid-template-columns: minmax(0, 1fr) 9.5em;
+  }
+  :global(:root:not([lang="en"])) form.rate {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .none {
     color: var(--text-3);
