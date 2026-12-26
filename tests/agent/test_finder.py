@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).parents[2] / "tools"))
 import fake_uex  # noqa: E402
 
 NOW = 1_797_900_000
+MARKET = publiclists.NEEDS["finder"]
 
 
 def trimmed() -> dict[str, list[dict]]:
@@ -391,7 +392,8 @@ def test_on_downloads_once_and_a_restart_uses_the_copy():
             f = PublicLists(states.append, api=site.url, clock=lambda: NOW)
             await f.set_on(True, "finder")
             await settled(f)
-            assert sorted(site.asked) == sorted(LISTS), "each list once"
+            assert sorted(site.asked) == sorted(MARKET), "each list once"
+            assert f.catalog is not None and not f.catalog.materials
             assert all(a.startswith("Starglance/") for a in site.agents)
             assert (
                 states[0]["uex"]["fetching"]
@@ -411,7 +413,7 @@ def test_on_downloads_once_and_a_restart_uses_the_copy():
             assert site.asked == [], "starting asks nothing"
             later.touch("finder")
             await settled(later)
-            assert sorted(site.asked) == [n for n in sorted(LISTS) if "prices" in n]
+            assert sorted(site.asked) == [n for n in sorted(MARKET) if "prices" in n]
 
     asyncio.run(work())
 
@@ -525,6 +527,32 @@ def test_asked_to_wait_it_waits_as_long():
     asyncio.run(work())
 
 
+def test_what_material_costs_is_only_fetched_for_a_list():
+    """And a Market without it, from before or because it can't be read, works as it did."""
+
+    async def work():
+        async with Uex() as site:
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            await f.set_on(True, "finder")
+            await settled(f)
+            site.asked.clear()
+            site.instead = lambda name: web.json_response({"data": []})
+            f.touch("shopping")
+            await settled(f)
+            assert site.asked == list(uex.GOODS) and f.catalog is not None
+            assert f.state()["uex"]["error"] is None, "nothing the shops' prices need"
+            site.instead = None
+            f._unread.clear()
+            f.touch("shopping")
+            await settled(f)
+            assert set(f.catalog.materials) == {"titanium", "copper"}, "sold, in a shop there is"
+            assert f.catalog.search(q="titanium")["total"] == 0, "not one of the Market's items"
+            boxes = [o.box for o in f.catalog.materials["copper"].offers]
+            assert boxes == [1, 1], "1 SCU where UEX doesn't say"
+
+    asyncio.run(work())
+
+
 def test_off_deletes_what_was_downloaded(home):
     async def work():
         async with Uex() as site:
@@ -532,7 +560,7 @@ def test_off_deletes_what_was_downloaded(home):
             f = PublicLists(api=site.url, clock=lambda: NOW)
             await f.set_on(True, "finder")
             await settled(f)
-            assert len(list((home / "public-lists" / "uex").iterdir())) == len(LISTS)
+            assert len(list((home / "public-lists" / "uex").iterdir())) == len(MARKET)
             await f.set_on(False)
             assert list((home / "public-lists" / "uex").iterdir()) == []
             assert f.state()["ready"] is False and f.state()["sections"] == []
@@ -556,7 +584,7 @@ def test_a_damaged_copy_never_stops_the_agent(home):
         publiclists._write(home / "public-lists" / "uex" / "vehicles.json.gz", NOW, [{"id": 1}])
         f = PublicLists(clock=lambda: NOW)
         await f.start()
-        assert f.catalog is None and set(f._due("finder")) == set(LISTS)
+        assert f.catalog is None and set(f._due("finder")) == set(MARKET)
 
     asyncio.run(work())
 
@@ -597,6 +625,48 @@ def test_the_pc_searches_from_where_you_are():
                     assert len((await r.json())["offers"]) == 3
                 async with http.get(f"{base}/api/finder/item", params={"id": "i0"}) as r:
                     assert r.status == 404
+            finally:
+                await server.stop()
+
+    asyncio.run(work())
+
+
+def test_recipes_are_read_when_the_market_opens():
+    """Not for another tool, and not before the price lists are on (decision 360.1)."""
+
+    class Recipes:
+        touched = 0
+
+        def touch(self) -> None:
+            self.touched += 1
+
+    async def work():
+        async with Uex() as site, aiohttp.ClientSession() as http:
+            server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+            await server.start()
+            base = f"http://127.0.0.1:{server.port}"
+            try:
+                said: list[dict] = []
+                server.lists = PublicLists(said.append, api=site.url, clock=lambda: NOW)
+                server.recipes = Recipes()
+                await (await http.get(f"{base}/api/lists?for=finder")).read()
+                assert server.recipes.touched == 0
+                on = {"uex": True, "for": "finder"}
+                await http.post(f"{base}/api/lists", json=on, headers={"Origin": base})
+                await settled(server.lists)
+                assert server.recipes.touched == 1
+                await (await http.get(f"{base}/api/lists?for=mining")).read()
+                assert server.recipes.touched == 1
+                await (await http.get(f"{base}/api/lists?for=finder")).read()
+                await (await http.get(f"{base}/api/lists?for=shopping")).read()
+                assert server.recipes.touched == 3
+                known = {"name": "Made Up Thing", "kind": ["A", "B"], "maker": ""}
+                server.lists.craft({"00000000-0000-0000-0000-0000000abcde": known})
+                assert said[-1]["recipes"] == 1, "open pages hear of it"
+                async with http.get(f"{base}/api/finder/search?way=craft") as r:
+                    [row] = (await r.json())["rows"]
+                async with http.get(f"{base}/api/finder/item?id={row['id']}") as r:
+                    assert (await r.json())["craft"] == known
             finally:
                 await server.stop()
 
@@ -672,8 +742,8 @@ def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, c
             real = PublicLists(states.append, api=site.url, key=KEY)
             await real.set_on(True, "finder")
             await settled(real)
-            assert sorted(site.asked[-len(LISTS) :]) == sorted(LISTS), "every list there is"
-            assert site.keys == [(f"Bearer {KEY}", "1.0")] * len(LISTS)
+            assert sorted(site.asked[-len(MARKET) :]) == sorted(MARKET), "every list there is"
+            assert site.keys == [(f"Bearer {KEY}", "1.0")] * len(MARKET)
             states.append(real.state())
             await real.set_on(False)
 
@@ -682,7 +752,7 @@ def test_the_key_goes_to_uex_alone_and_is_seen_nowhere_else(home, monkeypatch, c
             moved = PublicLists(states.append, api=site.url, key=KEY)
             await moved.set_on(True, "finder")
             await settled(moved)
-            assert len(site.keys) == len(LISTS), "asked once each, and no redirect followed"
+            assert len(site.keys) == len(MARKET), "asked once each, and no redirect followed"
 
     asyncio.run(work())
     assert KEY not in caplog.text and KEY not in json.dumps(states)

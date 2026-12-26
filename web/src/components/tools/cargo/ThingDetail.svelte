@@ -51,7 +51,7 @@
     <div>{@render words()}</div>
   </header>
 {/if}
-{#if t.kind === "item" || t.kind === "ship"}<ItemText name={t.what} ship={t.kind === "ship"} />{/if}
+{#if t.kind === "item" || t.kind === "ship"}<ItemText name={t.what} id={known?.id} ship={t.kind === "ship"} />{/if}
 
 {#snippet listed(x: Thing)}
   {#if x.counted}<span class="chip waychip listed" title="Counted for a list in Requisitions">{x.counted === x.n ? "On a list" : `${amount(x, x.counted)} on a list`}</span>{/if}

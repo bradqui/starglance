@@ -1,5 +1,5 @@
 """What's sold where, whoever said so: the catalog the Market and the other tools search
-(spec decisions 287.1 and 287.4).
+(spec decisions 287.1 and 287.4), and what's crafted that nobody sells (360.2).
 
 Plain rows in, answers out. Nothing here downloads, keeps or logs anything, so the agent and
 the hub can share it and give the same answers. A source (``uex.py`` is the first) turns
@@ -9,6 +9,7 @@ Must run on Python 3.11.
 
 from __future__ import annotations
 
+import math
 import re
 import time
 from collections import Counter
@@ -24,6 +25,10 @@ OLD_DAYS = 60
 MAX_ROWS = 100
 
 SHIPS = "Ships and vehicles"
+MATERIALS = "Commodities"
+OTHER = "Other"
+"""The section of something crafted that's like nothing the shops sell."""
+CRAFT = "craft"
 HYPHENS = re.compile("[-\u2010\u2011\u2013]")
 HERE, NEAR, SYSTEM, ELSEWHERE = range(4)
 _GAME_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -66,6 +71,12 @@ class Price(NamedTuple):
     t: int
     way: str
     source: str
+    box: int = 0
+    """Material: the price is for 1 SCU, and this is the smallest box it's sold in."""
+
+    def takes(self, n: float) -> float:
+        """How much has to be bought there to have ``n``: whole boxes."""
+        return math.ceil(round(n / self.box, 6)) * self.box if self.box else n
 
 
 class Patch(NamedTuple):
@@ -94,26 +105,33 @@ class Thing:
 
 class Catalog:
     """Everything sold or rented, ready to search. Made anew when a list changes.
-    ``old_days``: days until a price counts as old, for "item", and for ships "buy" and
-    "rent"."""
+    ``old_days``: days until a price counts as old, for "item", for ships "buy" and "rent",
+    and for "material"."""
 
     def __init__(
         self,
         shops: list[dict],
         things: Iterable[Thing],
         *,
+        materials: Iterable[Thing] = (),
         old_days: dict[str, int] | None = None,
         patch: Patch | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.shops = {s["id"]: s for s in shops}
         self.things = {t.id: t for t in things if t.offers}
+        self.recipes: dict[str, dict] = {}
+        """By the thing's id here (``craft``)."""
+        self.unsold: dict[str, Thing] = {}
+        """What's crafted and nobody sells. Apart from ``things``, which all have prices."""
+        self._unsold_named: dict[str, Thing] = {}
         self.old_days = old_days or {}
         self.patch = patch
         self._clock = clock
-        for t in self.things.values():
-            t.keys = spellings(t.name)
-            t.words = " ".join(spellings(f"{t.name} {t.category} {t.section} {t.maker}"))
+        self._index(self.things.values())
+        self.materials = {t.name.casefold(): t for t in materials if t.offers}
+        """What's sold by the SCU, for crafting (decision 361.2), by name: the game's files and
+        the shops' lists have no id in common for it. Not searched."""
         self._by_name = {t.name.casefold(): t for t in self.things.values()}
 
         # Where a place or a moon is, by the names the game shows.
@@ -129,10 +147,46 @@ class Catalog:
                     self._planet_of[norm(name)] = (norm(s["system"]), norm(s["planet"]))
         self._rings: tuple[tuple, dict[int, int]] | None = None
 
+    @staticmethod
+    def _index(things: Iterable[Thing]) -> None:
+        for t in things:
+            t.keys = spellings(t.name)
+            t.words = " ".join(spellings(f"{t.name} {t.category} {t.section} {t.maker}"))
+
+    def craft(self, recipes: dict[str, dict]) -> None:
+        """How things are made (``recipes``, by the game's ids, each with ``name``, ``maker``
+        and ``kind``, the game's own two words for what it is). What nobody sells goes in the
+        section where the shops have most of its kind."""
+        found, unsold = {}, []
+        shelves: dict[tuple, Counter] = {}
+        for rid, recipe in recipes.items():
+            thing = self._sold(rid, recipe["name"])
+            if thing is None:
+                unsold.append((rid, recipe))
+                continue
+            found.setdefault(thing.id, recipe)
+            kind = tuple(recipe["kind"])
+            for like in (kind, kind[:1]):
+                shelves.setdefault(like, Counter())[thing.section, thing.category] += 1
+        self.unsold = {}
+        for rid, recipe in unsold:
+            kind = tuple(recipe["kind"])
+            like = shelves.get(kind) or shelves.get(kind[:1])
+            # The most of them, then by name, so it's the same each time.
+            shelf = min(like, key=lambda s: (-like[s], s)) if like else (OTHER, OTHER)
+            self.unsold[rid] = Thing(rid, recipe["name"], *shelf, recipe["maker"])
+            found[rid] = recipe
+        self._unsold_named = {t.name.casefold(): t for t in self.unsold.values()}
+        self._index(self.unsold.values())
+        self.recipes = found
+
+    def _all(self) -> dict[str, Thing]:
+        return {**self.things, **self.unsold} if self.unsold else self.things
+
     def sections(self, things: Iterable[Thing] | None = None) -> list[dict]:
         """UEX's own sections and categories, ships first, with how many are in each: of
         everything, or of ``things``."""
-        things = self.things.values() if things is None else things
+        things = self._all().values() if things is None else things
         count = Counter((t.section, t.category) for t in things)
         out: dict[str, list[dict]] = {}
         for (section, category), n in sorted(count.items()):
@@ -179,7 +233,9 @@ class Catalog:
 
     def _offer(self, thing: Thing, o: Price, rings: dict[int, int] | None) -> dict:
         s = self.shops[o.at]
-        days = self.old_days.get("item" if thing.section != SHIPS else o.way, OLD_DAYS)
+        days = self.old_days.get(
+            {SHIPS: o.way, MATERIALS: "material"}.get(thing.section, "item"), OLD_DAYS
+        )
         return {
             "at": o.at,
             "shop": s["shop"],
@@ -191,29 +247,51 @@ class Catalog:
             "t": o.t * 1000,
             "way": o.way,
             "source": o.source,
+            **({"box": o.box} if o.box else {}),
             "old": self._clock() - o.t > days * DAY,
             "before": self.patch is not None and o.t < self.patch.t,
         }
 
+    def get(self, tid: str) -> Thing | None:
+        """What a page picked here: sold, or only crafted."""
+        return self.things.get(tid) or self.unsold.get(tid)
+
     def find(self, tid: str, name: str) -> Thing | None:
         """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
-        A source's own number only picks between two of one name."""
-        thing = self.things.get(tid)
+        A source's own number only picks between two of one name. What somebody sells first,
+        then what's only crafted."""
+        return self._sold(tid, name) or self._among(self.unsold, self._unsold_named, tid, name)
+
+    def _sold(self, tid: str, name: str) -> Thing | None:
+        return self._among(self.things, self._by_name, tid, name)
+
+    @staticmethod
+    def _among(by_id: dict, by_name: dict, tid: str, name: str) -> Thing | None:
+        thing = by_id.get(tid)
         if thing is not None and same((tid, name), (thing.id, thing.name)):
             return thing
-        named = self._by_name.get(name.casefold())
+        named = by_name.get(name.casefold())
         return named if named and same((tid, name), (named.id, named.name)) else None
+
+    def offers(self, t: Thing, where: Location | None = None) -> list[dict]:
+        """Every price for something, nearest first, then cheapest."""
+        rings = self.rings(where)
+        offers = [self._offer(t, o, rings) for o in t.offers]
+        offers.sort(key=lambda o: (o["ring"] or 0, o["price"], o["place"]))
+        return offers
 
     def plan(
         self,
-        wants: list[tuple[str, Thing, dict | None, int]],
+        wants: list[tuple[str, Thing, dict | None, float]],
         where: Location | None = None,
         *,
         fewest: bool = False,
     ) -> dict[str, dict]:
         """Where to get each of ``wants`` (key, thing, the way picked or none, how many): the
         shop picked, where there is one; else the cheapest, or with ``fewest`` the fewest
-        places to stop at. Nothing for one nobody sells that way."""
+        places to stop at. Nothing for one nobody sells that way. Each says how much to buy there
+        (``buys``), which for material is whole boxes: the cheapest is what costs least with
+        that counted."""
         rings = self.rings(where)
 
         def near(sid: int) -> int:
@@ -223,7 +301,11 @@ class Catalog:
             return self.shops[sid]["place"], self.shops[sid]["system"]
 
         chosen: dict[str, Price] = {}
-        open_: dict[str, tuple[list[Price], int]] = {}
+        open_: dict[str, tuple[list[Price], float]] = {}
+
+        def total(o: Price, n: float) -> float:
+            return o.price * o.takes(n)
+
         for key, thing, how, n in wants:
             way = (how or {}).get("t") or (
                 "buy" if any(o.way == "buy" for o in thing.offers) else "rent"
@@ -236,29 +318,32 @@ class Catalog:
             elif offers and fewest:
                 open_[key] = (offers, n)
             elif offers:
-                chosen[key] = min(offers, key=lambda o: (o.price, near(o.at)))
+                chosen[key] = min(offers, key=lambda o, n=n: (total(o, n), near(o.at)))
         stops = {spot(o.at) for o in chosen.values()}  # you go there anyway
         while open_:
             at: dict[tuple[str, str], dict[str, Price]] = {}
-            for key, (offers, _) in open_.items():
+            for key, (offers, n) in open_.items():
                 for o in offers:
                     best = at.setdefault(spot(o.at), {})
-                    if key not in best or o.price < best[key].price:
+                    if key not in best or total(o, n) < total(best[key], n):
                         best[key] = o
 
             def cost(place: tuple[str, str], at=at) -> tuple:
                 found = at[place]
-                total = sum(o.price * open_[k][1] for k, o in found.items())
+                bill = sum(total(o, open_[k][1]) for k, o in found.items())
                 ring = min(near(o.at) for o in found.values())
-                return (place not in stops, -len(found), ring, total, place)
+                return (place not in stops, -len(found), ring, bill, place)
 
             place = min(at, key=cost)
             stops.add(place)
             for key, o in at[place].items():
                 chosen[key] = o
                 del open_[key]
-        of = {key: thing for key, thing, _, _ in wants}
-        return {key: self._offer(of[key], o, rings) for key, o in chosen.items()}
+        of = {key: (thing, n) for key, thing, _, n in wants}
+        return {
+            key: {**self._offer(of[key][0], o, rings), "buys": o.takes(of[key][1])}
+            for key, o in chosen.items()
+        }
 
     @staticmethod
     def _rank(t: Thing, words: list[tuple[str, str]], phrases: set[str]) -> int:
@@ -278,12 +363,18 @@ class Catalog:
 
     @staticmethod
     def _order(sort: str, rings: dict[int, int] | None) -> Callable[[tuple], tuple]:
-        """The best match first, then as asked: by name, by the lowest price, or nearest."""
+        """The best match first, then as asked: by name, by the lowest price, or nearest. What
+        nobody sells comes after what somebody does."""
         if sort == "name":
             return lambda f: (f[0], f[1].keys)
         if sort == "price" or rings is None:
-            return lambda f: (f[0], f[3].price, f[1].keys)
-        return lambda f: (f[0], rings[f[2].at], f[2].price, f[1].keys)
+            return lambda f: (f[0], f[3] is None, f[3].price if f[3] else 0, f[1].keys)
+        return lambda f: (
+            f[0],
+            f[2] is None,
+            (rings[f[2].at], f[2].price) if f[2] else (),
+            f[1].keys,
+        )
 
     def search(
         self,
@@ -301,30 +392,36 @@ class Catalog:
     ) -> dict:
         """A page of results: each with its nearest price, its lowest, and how many shops.
         With nothing looked for, also which sections they're in, to pick one from. ``ids``:
-        only among these, in their order (what the player viewed)."""
+        only among these, in their order (what the player viewed). ``way``: "buy", "rent" or
+        "craft"; what nobody sells has no price (``near`` and ``low`` are None)."""
         rings = self.rings(where)
         # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
         both = [(a, " ".join(b.split())) for a, b in map(spellings, q.split())]
         words = [w for w in both if w[0]][:8]
         phrases = {" ".join(w[n] for w in words) for n in (0, 1)}
         found = []
-        among = self.things.values()
+        everything = self._all()
+        among = everything.values()
         if ids is not None:
-            among = [self.things[i] for i in dict.fromkeys(ids) if i in self.things]
+            among = [everything[i] for i in dict.fromkeys(ids) if i in everything]
         for t in among:
             if (section and t.section != section) or (category and t.category != category):
                 continue
             if words and not all(a in t.words or b in t.words for a, b in words):
                 continue
-            offers = [o for o in t.offers if not way or o.way == way]
+            if way == CRAFT and t.id not in self.recipes:
+                continue
+            offers = [o for o in t.offers if way in ("", CRAFT) or o.way == way]
             if here:
                 offers = [o for o in offers if rings and rings[o.at] == HERE]
-            if not offers:
+            if not offers and (here or way not in ("", CRAFT)):
                 continue
             # A ship's rent and its price aren't compared: buying is the price it's known by.
             bought = [o for o in offers if o.way == "buy"] or offers
-            low = min(bought, key=lambda o: o.price)
-            near = min(bought, key=lambda o: (rings[o.at], o.price)) if rings else low
+            low = min(bought, key=lambda o: o.price, default=None)
+            near = low
+            if rings and bought:
+                near = min(bought, key=lambda o: (rings[o.at], o.price))
             rank = self._rank(t, words, phrases) if words else 0
             found.append((rank, t, near, low, offers))
         if ids is None:
@@ -347,23 +444,22 @@ class Catalog:
                     "section": t.section,
                     "category": t.category,
                     "maker": t.maker,
-                    "ways": sorted({o.way for o in offers}),
+                    "ways": sorted({o.way for o in offers})
+                    + ([CRAFT] if t.id in self.recipes else []),
                     "shops": len({o.at for o in offers}),
-                    "near": self._offer(t, near, rings),
-                    "low": low.price,
+                    "near": self._offer(t, near, rings) if near else None,
+                    "low": low.price if low else None,
                 }
                 for _, t, near, low, offers in found[offset : offset + limit]
             ],
         }
 
     def item(self, tid: str, where: Location | None = None) -> dict | None:
-        """One item or ship with every price, nearest first, then cheapest."""
-        t = self.things.get(tid)
+        """One item or ship with every price, nearest first, then cheapest, and how it's
+        crafted."""
+        t = self.get(tid)
         if t is None:
             return None
-        rings = self.rings(where)
-        offers = [self._offer(t, o, rings) for o in t.offers]
-        offers.sort(key=lambda o: (o["ring"] or 0, o["price"], o["place"]))
         return {
             "id": t.id,
             "name": t.name,
@@ -371,6 +467,7 @@ class Catalog:
             "category": t.category,
             "maker": t.maker,
             "note": t.note,
-            "located": rings is not None,
-            "offers": offers,
+            "located": self.rings(where) is not None,
+            "offers": self.offers(t, where),
+            "craft": self.recipes.get(t.id),
         }

@@ -26,15 +26,16 @@ describe("a description's parts", () => {
 
 describe("asking for one", () => {
   afterEach(() => vi.unstubAllGlobals());
-  it("goes by the whole name, and remembers one that's there but never none", async () => {
-    const answers = [null, "It hums.", "Another"];
+  it("sends the id where it's known, and remembers one that's there but never none", async () => {
+    const answers = [null, "It hums.", "Another", "By its id"];
     const asked: string[] = [];
     vi.stubGlobal("fetch", async (url: string) => (asked.push(url), { ok: true, json: async () => ({ text: answers[asked.length - 1] }) }));
     const signal = new AbortController().signal;
-    expect(await textOf("Bastion & Co", false, signal)).toBeNull();
-    expect(await textOf("Bastion & Co", false, signal)).toBe("It hums.");
-    expect(await textOf("Bastion & Co", false, signal)).toBe("It hums.");
-    expect(await textOf("Bastion & Co", true, signal)).toBe("Another"); // a ship of that name
-    expect(asked).toEqual(["", "", "&ship=1"].map((s) => `/api/finder/item?about=Bastion+%26+Co${s}`));
+    expect(await textOf("Bastion & Co", "", false, signal)).toBeNull();
+    expect(await textOf("Bastion & Co", "", false, signal)).toBe("It hums.");
+    expect(await textOf("Bastion & Co", "", false, signal)).toBe("It hums.");
+    expect(await textOf("Bastion & Co", "", true, signal)).toBe("Another"); // a ship of that name
+    expect(await textOf("Bastion & Co", "a1", false, signal)).toBe("By its id"); // another of that name
+    expect(asked).toEqual(["", "", "&ship=1", "&id=a1"].map((s) => `/api/finder/item?about=Bastion+%26+Co${s}`));
   });
 });

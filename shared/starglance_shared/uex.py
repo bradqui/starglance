@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .prices import MATERIALS, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
 
 SOURCE = "uex"
 API = "https://api.uexcorp.uk/2.0/"
@@ -25,10 +25,13 @@ LISTS = {
     "vehicles_rentals_prices_all": 12 * HOUR,
     "data_parameters": 24 * HOUR,
     "game_versions_all": 24 * HOUR,
+    "commodities_prices_all": 12 * HOUR,
 }
 """Each list and how long UEX's docs say a copy is good for."""
 SHOPS = tuple(LISTS)[:6]
 """What finding something in a shop takes."""
+GOODS = ("commodities_prices_all",)
+"""What finding material for crafting takes (decision 361.2). The rest is fine without it."""
 AGES = ("data_parameters", "game_versions_all")
 """What says how much a price's age matters. Prices are fine without them."""
 
@@ -141,7 +144,7 @@ def _parameters(data: object) -> list[dict]:
         return v if isinstance(v, dict) else {}
 
     live = _text(part("global"), "game_version")
-    names = {"item": "item", "buy": "vehicle_buy", "rent": "vehicle_rent"}
+    names = {"item": "item", "buy": "vehicle_buy", "rent": "vehicle_rent", "material": "commodity"}
     days = {k: d for k, name in names.items() if (d := _int(part(name).get("ttl"))) > 0}
     return [{"id": 1, "live": live, "days": days}] if live or days else []
 
@@ -164,6 +167,23 @@ def _price(id_key: str, price_key: str) -> Callable[[dict], dict | None]:
     return trim
 
 
+def _good(r: dict) -> dict | None:
+    """A commodity where it can be bought. Its price is for 1 SCU; ``box``: the smallest it's
+    sold in, 1 where UEX doesn't say."""
+    price = _int(r.get("price_buy"))
+    if price <= 0:
+        return None
+    sizes = [int(s) for s in re.findall(r"\d+", _text(r, "container_sizes")) if int(s) > 0]
+    return {
+        "id": _int(r.get("id_commodity")),
+        "at": _int(r.get("id_terminal")),
+        "price": price,
+        "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
+        "name": _text(r, "commodity_name"),
+        "box": min(sizes, default=1),
+    }
+
+
 TRIM: dict[str, Callable[[dict], dict | None]] = {
     "categories": _category,
     "terminals": _terminal,
@@ -172,6 +192,7 @@ TRIM: dict[str, Callable[[dict], dict | None]] = {
     "vehicles_purchases_prices_all": _price("id_vehicle", "price_buy"),
     "vehicles_rentals_prices_all": _price("id_vehicle", "price_rent"),
     "game_versions_all": _version,
+    "commodities_prices_all": _good,
 }
 
 
@@ -257,7 +278,18 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
                     f"{v['scu']} SCU of cargo" if v and v["scu"] else "",
                 )
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
+    goods: dict[int, Thing] = {}
+    for p in lists.get("commodities_prices_all", []):
+        if p["at"] in shops and p["name"]:
+            tid = f"{SOURCE}-c{p['id']}"
+            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, MATERIALS))
+            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"]))
     days = next((r["days"] for r in lists.get("data_parameters", [])), None)
     return Catalog(
-        lists.get("terminals", []), things.values(), old_days=days, patch=patch(lists), **kw
+        lists.get("terminals", []),
+        things.values(),
+        materials=goods.values(),
+        old_days=days,
+        patch=patch(lists),
+        **kw,
     )

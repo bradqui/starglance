@@ -8,18 +8,17 @@ import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
 import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
+import { readDocked, type ActionsAlign, type ActionsDock, type Docked } from "./actions/dock";
+import { BUTTONS_FOR, type ButtonsFor } from "./touch.svelte";
 
 export type ShipModels = "ask" | "real" | "generic" | "outline";
 export type ItemPictures = "ask" | "on" | "off";
 /** Which holograms stay still (issue 263): none (they turn), the Ship panel's, or every one. */
 export type Still = "none" | "ship" | "all";
 
-export type ActionsDock = "right" | "left" | "top" | "bottom";
-export const ACTIONS_DOCKS: ActionsDock[] = ["right", "left", "top", "bottom"];
+export { ACTIONS_DOCKS } from "./actions/dock";
+export type { ActionsAlign, ActionsDock } from "./actions/dock";
 export type QuickRow = "bar" | "below" | "off";
-export type ActionsAlign = "start" | "center" | "end";
-const span = (v: unknown, lo: number, hi: number, d: number) =>
-  typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi ? v : d;
 
 export interface Prefs {
   /** Dark or light. */
@@ -48,12 +47,16 @@ export interface Prefs {
   actionsOpen: boolean;
   /** Which edge of the dashboard the Actions drawer docks to. */
   actionsDock: ActionsDock;
-  /** How many columns of buttons it is, docked left or right (2 to 4). */
+  /** How many columns of buttons it is, docked left or right (2 to 6). */
   actionsCols: number;
-  /** How many rows of buttons it is, docked top or bottom (1 to 3). */
+  /** How many rows of buttons it is, docked top or bottom (1 to 4). */
   actionsRows: number;
   /** Where buttons that don't fill the dock sit along it: its start (left or top), middle or end. */
   actionsAlign: ActionsAlign;
+  /** The same for the fleet view's own Actions drawer (decision 364.3). */
+  fleetActions: Docked;
+  /** Finger-sized controls (lib/touch): as the screen is used, always, or never. */
+  buttonsFor: ButtonsFor;
   /** Which warning lights go in your top bar and the fleet header (lib/alerts.ts). */
   alerts: Alerts;
   /** Which ships destroyed show in Activity (lib/format destroyedShown). */
@@ -107,6 +110,8 @@ export function defaultPrefs(): Prefs {
     actionsCols: 3,
     actionsRows: 2,
     actionsAlign: "start",
+    fleetActions: { open: false, dock: "right", cols: 3, rows: 2, align: "start" },
+    buttonsFor: "auto",
     alerts: defaultAlerts(),
     destroyed: "fleet",
     awake: false,
@@ -140,6 +145,10 @@ export function parsePrefs(saved: unknown): Prefs {
   const raw = saved as any; // JSON from storage: every field is checked below
   // (From before there was a choice: a browser where somebody had picked a look keeps it.)
   const plain = (["theme", "design", "matchShip", "layout"] as const).every((k) => raw[k] === undefined || raw[k] === d[k]);
+  const drawer = readDocked(
+    { open: raw.actionsOpen, dock: raw.actionsDock, cols: raw.actionsCols, rows: raw.actionsRows, align: raw.actionsAlign },
+    { open: d.actionsOpen, dock: d.actionsDock, cols: d.actionsCols, rows: d.actionsRows, align: d.actionsAlign },
+  );
   return {
     scheme: raw.scheme === "light" ? "light" : "dark",
     // Saved before designs existed, Deep Space was simply the default: those move to
@@ -157,11 +166,13 @@ export function parsePrefs(saved: unknown): Prefs {
     speedUnit: raw.speedUnit === "kmh" ? "kmh" : "ms",
     autoHide: typeof raw.autoHide === "boolean" ? raw.autoHide : d.autoHide,
     rosterOpen: typeof raw.rosterOpen === "boolean" ? raw.rosterOpen : d.rosterOpen,
-    actionsOpen: raw.actionsOpen === true,
-    actionsDock: ACTIONS_DOCKS.includes(raw.actionsDock) ? raw.actionsDock : d.actionsDock,
-    actionsCols: span(raw.actionsCols, 2, 4, d.actionsCols),
-    actionsRows: span(raw.actionsRows, 1, 3, d.actionsRows),
-    actionsAlign: ["start", "center", "end"].includes(raw.actionsAlign) ? raw.actionsAlign : d.actionsAlign,
+    actionsOpen: drawer.open,
+    actionsDock: drawer.dock,
+    actionsCols: drawer.cols,
+    actionsRows: drawer.rows,
+    actionsAlign: drawer.align,
+    fleetActions: readDocked(raw.fleetActions, d.fleetActions),
+    buttonsFor: BUTTONS_FOR.includes(raw.buttonsFor) ? raw.buttonsFor : d.buttonsFor,
     alerts: loadAlerts(raw.alerts, raw.caution),
     destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,
     awake: raw.awake === true,
@@ -189,6 +200,16 @@ export class PrefsStore {
     } catch {
       /* storage unavailable: preferences last until the page closes */
     }
+  }
+
+  /** Another window of the same browser changed them (the fleet in its own window, the
+   * Actions pop-out): take them, or the next change here would put the old ones back. */
+  follow(): () => void {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === KEY && e.newValue && e.newValue !== JSON.stringify(this.value)) this.value = load();
+    };
+    addEventListener("storage", onStorage);
+    return () => removeEventListener("storage", onStorage);
   }
 
   reset(): void {

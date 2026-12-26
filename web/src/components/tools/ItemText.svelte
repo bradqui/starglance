@@ -7,11 +7,14 @@
 
   let {
     name,
+    id = "",
     ship = false,
     said = false,
   }: {
-    /** Its whole name: it's found by nothing else. */
+    /** Its whole name. */
     name: string;
+    /** Its id in the price lists, where it's known: it goes first. */
+    id?: string;
     ship?: boolean;
     /** The page shows its maker and its kind already. */
     said?: boolean;
@@ -19,24 +22,26 @@
 
   const uid = $props.id();
   /** What was found and for which thing, so one's is never shown on another. */
-  let found = $state.raw<{ key: string; text: string } | null>(null);
+  let found = $state.raw<{ key: string; id: string; text: string } | null>(null);
   // By value: the page makes the thing anew with every change to the records, and one with no
   // text would be asked for again each time.
   const what = $derived(name);
   const isShip = $derived(ship);
+  const itsId = $derived(id);
   const key = $derived(`${isShip} ${what}`);
   $effect(() => {
-    const asked = key;
+    const asked = { key, id: itsId };
     const stop = new AbortController();
-    textOf(what, isShip, stop.signal).then(
+    textOf(what, itsId, isShip, stop.signal).then(
       (text) => {
-        if (!stop.signal.aborted) found = text ? { key: asked, text } : null;
+        if (!stop.signal.aborted) found = text ? { ...asked, text } : null;
       },
       () => {}, // the page is whole without it
     );
     return () => stop.abort();
   });
-  const it = $derived(found?.key === key ? parts(found.text, said) : null);
+  // One found by name stays while it's asked for again by the id that came after.
+  const it = $derived(found?.key === key && (!found.id || found.id === itsId) ? parts(found.text, said) : null);
 
   let opened = $state<string | null>(null);
   const open = $derived(opened === key);

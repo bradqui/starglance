@@ -1,5 +1,5 @@
 // What the game itself says about an item or a ship (decision 359.1): the agent finds it in
-// the player's own game files, by its whole name, when the thing is opened. CIG's text, so it's
+// the player's own game files, by the game's id for it or its whole name, when it's opened. CIG's text, so it's
 // never kept here longer than the page, shared, or put in a test.
 import { ask } from "./lists.svelte";
 
@@ -38,11 +38,11 @@ const known = new Map<string, string>();
 
 /** Its description, or null for none. One that's there is remembered until the page closes; none
  * isn't, since the game may be found or patched meanwhile. */
-export async function textOf(name: string, ship: boolean, signal: AbortSignal): Promise<string | null> {
-  const key = `${ship} ${name}`;
+export async function textOf(name: string, id: string, ship: boolean, signal: AbortSignal): Promise<string | null> {
+  const key = `${ship} ${id} ${name}`;
   const have = known.get(key);
   if (have) return have;
-  const { text } = await ask<{ text: string | null }>(`/api/finder/item?${new URLSearchParams({ about: name, ...(ship ? { ship: "1" } : {}) })}`, { signal, cache: "no-store" });
+  const { text } = await ask<{ text: string | null }>(`/api/finder/item?${new URLSearchParams({ about: name, ...(id ? { id } : {}), ...(ship ? { ship: "1" } : {}) })}`, { signal, cache: "no-store" });
   if (text) known.set(key, text);
   return text || null;
 }

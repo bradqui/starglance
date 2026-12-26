@@ -56,7 +56,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
-from starglance_shared.prices import MAX_ROWS, SHIPS
+from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv
@@ -388,6 +388,9 @@ class LocalServer:
         devices search them; only this server switches them on or off (decision 287.2)."""
         self.descriptions = None
         """What the game says about an item (itemtext.Descriptions); none in a replay."""
+        self.recipes = None
+        """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
+        none in a replay."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
         self.uplinks: dict[str, dict] = {}
@@ -971,7 +974,9 @@ class LocalServer:
         so this is also when a list that tool needs and is due is fetched (decision 287.1)."""
         if self.lists is None:
             return web.json_response({"error": "Public lists aren't running."}, status=503)
-        self.lists.touch(request.query.get("for", ""))
+        self.lists.touch(tool := request.query.get("for", ""))
+        if tool in ("finder", "shopping") and self.lists.on and self.recipes is not None:
+            self.recipes.touch()
         return web.json_response(self.lists.state())
 
     async def _lists_set(self, request: web.Request) -> web.Response:
@@ -989,6 +994,8 @@ class LocalServer:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
+        if on and self.recipes is not None:
+            self.recipes.touch()
         return web.json_response(self.lists.state())
 
     def _where(self):
@@ -1026,21 +1033,19 @@ class LocalServer:
             return web.json_response({"error": "There are no price lists yet."}, status=409)
         item = self.lists.catalog.item(request.query.get("id", ""), self._where())
         if item is None:
-            return web.json_response({"error": "Nobody sells that now."}, status=404)
+            return web.json_response(
+                {"error": "Nobody sells that now, and there's no recipe for it."}, status=404
+            )
         return web.json_response(item)
 
     async def _item_text(self, request: web.Request) -> web.Response:
-        """``?about=<its whole name>`` (``&ship=1``): the game's own words about it, null when
-        there are none. By name, so it works for what's typed and with no price lists."""
-        text, name = None, request.query["about"][:120]
+        """``?about=<its whole name>`` (``&id=`` where it's known, ``&ship=1``): the game's own
+        words about it, null when there are none. A name is enough, so it works for what's
+        typed and with no price lists. The first one waits for the game's files to be read."""
+        ask, text = request.query, None
+        name, tid = ask["about"][:120], ask.get("id", "")[:80]
         if self.descriptions is not None and name.strip():
-            catalog = self.lists.catalog if self.lists is not None else None
-            things = catalog.things.values() if catalog is not None else ()
-            text = await self.descriptions.of(
-                name,
-                ship=request.query.get("ship") == "1",
-                listed=[(t.name, t.section == SHIPS) for t in things],
-            )
+            text = await self.descriptions.of(name, tid, ship=ask.get("ship") == "1")
         return web.json_response({"text": text})
 
     def tools_state(self) -> dict | None:

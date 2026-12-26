@@ -10,6 +10,7 @@
   import ItemText from "../ItemText.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
+  import Recipe from "./Recipe.svelte";
 
   let {
     item,
@@ -19,6 +20,7 @@
     patch,
     back,
     adds,
+    crafting,
     onclose,
   }: {
     item: FinderItem | null;
@@ -31,6 +33,8 @@
     back: boolean;
     /** It can be added to a list from here. */
     adds: boolean;
+    /** The results are what can be crafted, so the recipe goes before the shops (360.3). */
+    crafting: boolean;
     onclose: () => void;
   } = $props();
 
@@ -71,17 +75,26 @@
     <h2 class="display">{item.name}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, item.note].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
-  <ItemText name={item.name} ship={item.section === SHIPS} said />
+  <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
   <Best offers={item.offers} {patch} {now} />
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>
   {/each}
-  {#if adds}
+  {#if !item.offers.length}<p class="sub">Nobody sells it, as far as UEX knows.</p>{/if}
+  {#if adds && item.offers.length}
     <div class="addbar">
       <Amount label="How many" bind:value={amount} />
       <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>
+      {#if item.craft}<button type="button" class="set-btn" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>{/if}
     </div>
   {/if}
+  {#if adds && item.craft && !item.offers.length}
+    <div class="addbar">
+      <Amount label="How many" bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>
+    </div>
+  {/if}
+  {#if item.craft && crafting}<Recipe recipe={item.craft} />{/if}
   {#each WAYS as { way, title } (way)}
     {@const key = `${item.id} ${way}`}
     {@const all = opened.includes(key)}
@@ -118,7 +131,8 @@
       </section>
     {/if}
   {/each}
-  <p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>
+  {#if item.craft && !crafting}<Recipe recipe={item.craft} />{/if}
+  {#if item.offers.length}<p class="foot">Prices are in aUEC, with when a player last reported them. The shop in the game may differ{patch && item.offers.some((o) => o.before) ? `, most of all where the price is from before ${patch}` : ""}.</p>{/if}
 {:else}
   <p class="foot">Looking it up…</p>
 {/if}
