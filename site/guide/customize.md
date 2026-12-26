@@ -73,7 +73,7 @@ The Focus strip takes up about 45 pixels, and everything else still fits on a 10
 - **Keep the screen awake** stops a phone or tablet from going to sleep while the page is open. It only works on an https page or on this PC, and iPhones and iPads need iOS 18.4 or later.
 - **Speed in** switches between m/s and km/h.
 - **Ship models** sets how your ship is drawn. The Ship panel asks you the first time.
-  - **Real** shows a hologram of each ship's real model, which your browser loads from [FleetYards.net](/fleet/fleetyards), a community site. It only tells FleetYards which model it needs.
+  - **Real** shows a hologram of each ship's real model, which your browser loads from [FleetYards.net](/fleet/fleetyards), a community site. It only tells FleetYards which model it needs. On your PC, this also lets Starglance get the mounts of the ships you pick in [Spacedock](/guide/tools#spacedock) and the [Market](/guide/tools#market) from there.
   - **Generic** shows every ship as the same hologram, the SF-1 White Ghost by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). You'll also see it when FleetYards doesn't have a model of your ship.
   - **Outline** draws that ship from above, which is easier on an older PC.
 

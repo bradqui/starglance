@@ -121,7 +121,7 @@
     {
       id: "real",
       label: "Real",
-      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs.",
+      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs. On your PC, Starglance also gets the mounts of the ships you pick in Spacedock and the Market from there.",
     },
     {
       id: "generic",

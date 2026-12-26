@@ -3,7 +3,8 @@ and the rest, which are fixed, and what sizes go in. The game keeps them in an e
 that's left alone (363.1), and FleetYards publishes them for everyone. What a part is, and so
 what goes on a mount, still comes from the player's own game files (``shipfacts.py``).
 
-- **Off until the player says yes** in the Market, on the PC. Switching it off deletes them.
+- **Off until the player says yes** on the PC: to FleetYards' 3D ships, which is one to this too
+  (0.1, and the page's to know), or to this alone. Switching it off deletes them, and stays.
 - **One ship at a time, when it's picked,** and kept: nothing is asked for ships the player has
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
 - **Within FleetYards' limits**, which everyone behind one address shares: it's left alone when
@@ -149,6 +150,8 @@ class Mounts:
     ) -> None:
         self.api = (api or os.environ.get("STARGLANCE_FLEETYARDS_API") or API).rstrip("/")
         self.on = False
+        self.said = False
+        """The player switched it on or off, or said yes to 3D ships."""
         self.ships: dict[str, tuple[Mount, ...]] = {}
         """By the ship's class."""
         self._t: dict[str, int] = {}
@@ -173,6 +176,7 @@ class Mounts:
     def state(self) -> dict:
         return {
             "on": self.on,
+            "said": self.said,
             "fetching": self._busy or None,
             "known": sorted(self.ships),
             "errors": dict(self._why),
@@ -180,7 +184,8 @@ class Mounts:
 
     async def start(self) -> None:
         """What was kept. Asks FleetYards nothing."""
-        self.on = await asyncio.to_thread(publiclists.load_on, SOURCE)
+        said = await asyncio.to_thread(publiclists.load, SOURCE)
+        self.on, self.said = said is True, said is not None
         if not self.on:
             return
 
@@ -202,10 +207,10 @@ class Mounts:
         await asyncio.to_thread(read)
 
     async def set_on(self, on: bool) -> None:
-        if on == self.on:
+        if on == self.on and self.said:
             return
         await asyncio.to_thread(publiclists.save_on, on, SOURCE)
-        self.on = on
+        self.on, self.said = on, True
         if not on:
             await self.stop()
             self.ships, self._t, self._index = {}, {}, (0, {})

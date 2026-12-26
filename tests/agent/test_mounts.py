@@ -323,6 +323,22 @@ def test_the_last_one_picked_comes_after_the_one_on_its_way(facts):
     run(work)
 
 
+def test_an_answer_is_told_from_none_yet(home):
+    """A yes to 3D ships is one to this too, but never over a switch the player threw (0.1)."""
+
+    async def work(site, m, _now):
+        await m.start()
+        assert (m.state()["on"], m.state()["said"]) == (False, False)
+        await m.set_on(True)
+        assert (m.state()["on"], m.state()["said"]) == (True, True)
+        await m.set_on(False)
+        again = Mounts(api=site.url)
+        await again.start()
+        assert (again.state()["on"], again.state()["said"]) == (False, True), "it stays off"
+
+    run(work)
+
+
 def test_a_damaged_copy_is_asked_for_again(facts, home):
     (home / "mounts").mkdir()
     bad = {"v": mounts.FORMAT, "t": NOW, "what": {"cls": "TEST_Kite", "mounts": [{}]}}
