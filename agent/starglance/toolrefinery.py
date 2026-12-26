@@ -28,10 +28,10 @@ from __future__ import annotations
 import sqlite3
 from typing import TYPE_CHECKING
 
-from .errors import Invalid, scu
+from .errors import Invalid, did, scu, sentences
 from .toolkit import Ask
 from .toolledger import EPS, Came, by_run, merge, rounded
-from .toolmaterials import ore_id
+from .toolmaterials import ore_id, unknown_ore
 from .toolsales import Sale, Selling, price_of
 
 if TYPE_CHECKING:
@@ -317,8 +317,31 @@ class Refinery(Selling):
             self.event(db, "job_started", "holding", jid, data, t)
         n = len(takes)
         total = sum(a for _, a, _ in takes)
-        said = f"Started at {place}: {total:.2f} SCU from {row['name']}, {n} line"
-        return self.done([said + ("." if n == 1 else "s.")])
+        if n == 1:
+            return self.done(
+                [
+                    did(
+                        "Started at {place}: {scu} SCU from {ship}, {count} line.",
+                        "refinery.did_started_line",
+                        place=place,
+                        scu=scu(total),
+                        ship=row["name"],
+                        count=n,
+                    )
+                ]
+            )
+        return self.done(
+            [
+                did(
+                    "Started at {place}: {scu} SCU from {ship}, {count} lines.",
+                    "refinery.did_started",
+                    place=place,
+                    scu=scu(total),
+                    ship=row["name"],
+                    count=n,
+                )
+            ]
+        )
 
     def cancel(self, jid: str) -> dict:
         """A job entered wrong: its ore goes back where it was taken from, or into the ship's
@@ -353,8 +376,14 @@ class Refinery(Selling):
             led.unpay(db, self.id, jid)
             led.gone(db, jid, "entered wrong", t)
             self.event(db, "job_cancelled", "holding", jid, {}, t)
-        cost = " Its cost is taken back too." if d["cost"] else ""
-        return self.done([f"Taken off: its ore is back in {ship['name']}.{cost}"])
+        said = [
+            did(
+                "Taken off: its ore is back in {ship}.", "refinery.did_cancelled", ship=ship["name"]
+            )
+        ]
+        if d["cost"]:
+            said.append(did("Its cost is taken back too.", "refinery.did_cost_back"))
+        return self.done([sentences(*said)])
 
     def collect(self, jid: str, got: dict, to: str | None = None) -> dict:
         """What the terminal gave back, in SCU by line, into the station's inventory or the
@@ -408,11 +437,37 @@ class Refinery(Selling):
             led.gone(db, jid, "collected", t)
             data = {"got": amounts, "early": early, "to": to}
             self.event(db, "job_collected", "holding", jid, data, t)
-        where = f"{ship['name']}'s hold" if ship else job["place"]
         total = sum(amounts.values())
-        return self.done(
-            [f"Collected {total:.2f} SCU into {where}{', before it was ready' if early else ''}."]
-        )
+        match bool(ship), early:
+            case True, True:
+                said = did(
+                    "Collected {scu} SCU into {ship}'s hold, before it was ready.",
+                    "refinery.did_collected_aboard_early",
+                    scu=scu(total),
+                    ship=ship["name"],
+                )
+            case True, False:
+                said = did(
+                    "Collected {scu} SCU into {ship}'s hold.",
+                    "refinery.did_collected_aboard",
+                    scu=scu(total),
+                    ship=ship["name"],
+                )
+            case False, True:
+                said = did(
+                    "Collected {scu} SCU into {place}, before it was ready.",
+                    "refinery.did_collected_early",
+                    scu=scu(total),
+                    place=job["place"],
+                )
+            case _:
+                said = did(
+                    "Collected {scu} SCU into {place}.",
+                    "refinery.did_collected",
+                    scu=scu(total),
+                    place=job["place"],
+                )
+        return self.done([said])
 
     # ------------------------------------------------------------ refined material
 
@@ -436,7 +491,16 @@ class Refinery(Selling):
                 "now": now,
             }
             self.event(db, "moved", "holding", hid, data, t)
-        return self.done([f"{h['what']} moved to {ship['name'] if ship else at}."])
+        return self.done(
+            [
+                did(
+                    "{what} moved to {where}.",
+                    "refinery.did_moved",
+                    what=h["what"],
+                    where=ship["name"] if ship else at,
+                )
+            ]
+        )
 
     def sell(self, hid: str, amount: float, price: object, place: str = "") -> dict:
         """Refined material sold, all of a line or part of it, for ``price`` aUEC in all."""
@@ -457,7 +521,7 @@ class Refinery(Selling):
         with self.store.write() as db:
             sale = Sale(h["what"], h["kind"], h["quality"], [(hid, amount)], got)
             self._sell(db, sale, why="sold", place=place, t=t)
-        return self.done([f"Sold {amount:.2f} SCU of {name} for {got:,} aUEC."])
+        return self.done([self._sold_said("sold", amount, [name], got)])
 
     def remove(self, hid: str, why: str) -> dict:
         """Refined material you no longer have: used, or lost."""
@@ -468,7 +532,27 @@ class Refinery(Selling):
         with self.store.write() as db:
             self.ledger.gone(db, hid, why, t)
             self.event(db, "gone", "holding", hid, {"why": why}, t)
-        return self.done([f"{h['amount']:.2f} SCU of {h['what']} taken off your list: {why}."])
+        if why == "used":
+            return self.done(
+                [
+                    did(
+                        "{scu} SCU of {what} taken off your list: used.",
+                        "refinery.did_removed_used",
+                        scu=scu(h["amount"]),
+                        what=h["what"],
+                    )
+                ]
+            )
+        return self.done(
+            [
+                did(
+                    "{scu} SCU of {what} taken off your list: lost.",
+                    "refinery.did_removed_lost",
+                    scu=scu(h["amount"]),
+                    what=h["what"],
+                )
+            ]
+        )
 
     # ------------------------------------------------------------ what the page gets
 
@@ -489,7 +573,12 @@ class Refinery(Selling):
             "early": d.get("early", False),
             "to": d.get("to"),
             "lines": [
-                {k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")}
+                {
+                    **{
+                        k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")
+                    },
+                    **unknown_ore(ln["what"]),
+                }
                 for ln in d["lines"]
             ],
             "runs": self.runs(came),
@@ -508,7 +597,7 @@ class Refinery(Selling):
                     "name": r["name"],
                     "aboard": r["id"] == aboard,
                     "lines": [
-                        {"what": w, "kind": k, "quality": q, "amount": rounded(x)}
+                        {"what": w, "kind": k, "quality": q, "amount": rounded(x), **unknown_ore(w)}
                         for (w, k, q), x in sorted(
                             held.items(),
                             key=lambda i: (
@@ -542,6 +631,7 @@ class Refinery(Selling):
                     "place": h["place"],
                     "since": max(times),
                     "runs": self.runs(came),
+                    **unknown_ore(h["what"]),
                 }
             )
         key = lambda s: (s["what"], -1 if s["quality"] is None else s["quality"])  # noqa: E731

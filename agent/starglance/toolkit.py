@@ -13,7 +13,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from .errors import Coded, Invalid, Value
+from .errors import Coded, Did, Invalid, Value, telling
 
 if TYPE_CHECKING:
     from .toolledger import Ledger
@@ -104,7 +104,8 @@ class Tool:
         self.store: ToolStore = sessions.store
         self.ledger: Ledger = sessions.ledger
         self.result: dict | None = None
-        """What the last change did, in plain words, for the page's result line."""
+        """What the last change did, in plain words, for the page's result line, and the
+        codes for them (``done``)."""
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -181,8 +182,10 @@ class Tool:
         """Something its page shows changed."""
         self.sessions.changed()
 
-    def done(self, lines: list[str]) -> dict:
-        """A change was made: say what it did."""
-        self.result = {"t": self.sessions.clock(), "lines": lines}
+    def done(self, lines: list[Did]) -> dict:
+        """A change was made: say what it did. Each line is made with ``did``, so the English
+        goes out as it always did (``lines``) with every line's sentences as codes and values
+        beside it (``lines_told``), for a page in another language (spec decision 336.1)."""
+        self.result = {"t": self.sessions.clock(), **telling("lines", lines)}
         self.changed()
         return self.result

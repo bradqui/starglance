@@ -3,6 +3,8 @@ that has to do with it (the live feed's ``materials``)."""
 
 from __future__ import annotations
 
+import re
+
 BANDS: list[tuple[str, str, int]] = [
     ("lt500", "<500", 0),
     ("500", "500–699", 500),
@@ -14,6 +16,13 @@ the page groups qualities. What's kept is the quality itself; ``None`` is "not e
 QUALITY_MAX = 1000
 
 INERT = "Inert material"
+"""What a line of inert is called in the records. A page knows one by its ``kind``, ``inert``,
+and says it in its own language."""
+UNKNOWN = "Unknown ore"
+"""A line Capture Cargo read whose name is none of the game's ores: "Unknown ore (read
+Jheph)", for the player to rename before saving. It's the line's name in the records when
+it's saved as it is, so a page knows one by ``unknown`` beside the name (``unknown_ore``)."""
+_READ = re.compile(re.escape(UNKNOWN) + r" \(read (.+)\)")
 ORES: tuple[str, ...] = (
     "Agricium",
     "Aluminum",
@@ -49,6 +58,16 @@ def ore_id(what: str, kind: str = "ore") -> str | None:
     if kind == "inert":
         return "ore:inert"
     return f"ore:{what.lower()}" if what in ORES else None
+
+
+def unknown_ore(what: str) -> dict:
+    """What goes beside the name of a line that's an unknown ore, wherever a page gets one:
+    ``unknown``, and ``read``, the name as Capture Cargo read it, when it read one. Nothing
+    for any other line, so a line is as it always was."""
+    if not what.startswith(UNKNOWN):
+        return {}
+    read = _READ.fullmatch(what)
+    return {"unknown": True, **({"read": read[1]} if read else {})}
 
 
 def band_of(quality: int) -> str:

@@ -66,6 +66,8 @@ MAKERS: dict[str, tuple[int, tuple[str, ...]]] = {
     "ReadOnly": (0, ()),
     "NotNow": (0, ()),
     "Refused": (1, ()),
+    # What a tool says it did (errors.did): a sentence and its code, made the same way.
+    "did": (0, ()),
 }
 
 SAME_NAME = {
@@ -206,10 +208,12 @@ BARE: dict[tuple[str, str], str] = {
 """A plain exception with words in one of those modules (the file, the kind), and why no
 page sees it: its words go to the log, which stays English."""
 
-VALUE_NAMES = {"scu": "scu"}
+VALUE_NAMES = {"scu": "scu", "1": "tenth", "auec": "auec"}
 """How a number is written is in its name (what the name ends in: what makes the value), so a
-page knows without a table: ``scu`` is an amount in SCU, written to two places. Any other
-number is a count or a limit, written as it is."""
+page knows without a table: ``scu`` is an amount in SCU, written to two places; a name that
+ends in ``1`` (``scu1``, ``mb1``) is written to one; ``auec`` is money, a whole number grouped
+in thousands. Any other number is a count, a limit or an amount as short as it is
+(``errors.plain``), written as it is."""
 
 
 @dataclass(frozen=True)
@@ -443,7 +447,7 @@ def test_every_error_class_is_known_here():
 
     names = {c.__name__ for c in all_of(errors.Coded) if c.__module__.startswith("starglance.")}
     assert names <= set(MAKERS) | set(KEYED), f"add to MAKERS: {sorted(names - set(MAKERS))}"
-    assert set(MAKERS) - names == {"said", "refusal", "Coded"}
+    assert set(MAKERS) - names == {"said", "refusal", "Coded", "did"}
     assert set(KEYED) <= names
     # What a keyed one says is made with said(), so it's in the list.
     listed = catalog()

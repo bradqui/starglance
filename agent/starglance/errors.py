@@ -28,6 +28,14 @@ in another language can't translate a sentence. So each goes out the hub's way (
   sentence a page shows, the code goes beside it: ``error_code`` and ``error_values``, or
   ``message_code`` and ``message_values`` where the sentence is in ``message``
   (``beside``).
+- **What a tool says it did has codes too** (``did``): "Added Prospector." is the line a
+  page always got, and beside the lines goes each one's sentences as a code and values
+  (``lines_told``, ``said_told``, ``notes_told``: ``telling``). A line of several sentences
+  is several, a space between them (``sentences``).
+- **How a number is written is in its name.** An amount in SCU is a number whose name ends
+  in ``scu`` (two places, ``scu``) or in ``1`` (one place, ``tenth``), aUEC a whole number
+  whose name ends in ``auec`` (``auec``), and any other number is written as it is. Several
+  names are a list (``Names``), which each language joins its own way.
 
 ``tests/agent/test_error_codes.py`` reads the agent's source for every one of them and holds
 ``error_codes.json``, the whole list as ``{code: template}``, equal to it.
@@ -40,15 +48,20 @@ from starglance_shared.errors import CODE, Coded, Value, beside, carried, fields
 
 __all__ = [
     "CODE",
+    "AnyOf",
     "Coded",
+    "Did",
     "Invalid",
+    "Names",
     "Notice",
     "Sentence",
     "Value",
     "answer",
+    "auec",
     "back",
     "beside",
     "carried",
+    "did",
     "failed",
     "fields",
     "plain",
@@ -56,6 +69,9 @@ __all__ = [
     "refusal",
     "said",
     "scu",
+    "sentences",
+    "telling",
+    "tenth",
     "told",
     "wrong",
 ]
@@ -95,6 +111,108 @@ class Plain(float):
 def plain(number: float) -> int | Plain:
     """A whole number is one for a page too, so its language can make a plural of it."""
     return int(number) if float(number).is_integer() else Plain(number)
+
+
+class Tenth(float):
+    """A number the English has to one place (megabytes; the SCU in bags that were unloaded).
+    Its name in a sentence ends in ``1``."""
+
+    def __new__(cls, number: float) -> Tenth:
+        return super().__new__(cls, round(number, 1))
+
+    def __format__(self, spec: str) -> str:
+        return format(float(self), spec or ".1f")
+
+    def __str__(self) -> str:
+        return format(float(self), ".1f")
+
+
+def tenth(number: float) -> Tenth:
+    return Tenth(number)
+
+
+class Auec(int):
+    """Money as a value: a whole number, which the English groups in thousands (12,500).
+    Its name in a sentence ends in ``auec``."""
+
+    def __format__(self, spec: str) -> str:
+        return format(int(self), spec or ",")
+
+    def __str__(self) -> str:
+        return format(int(self), ",")
+
+
+def auec(amount: float) -> Auec:
+    return Auec(round(amount))
+
+
+class Names(list):
+    """Several names as one value: a page gets the list and joins it its language's way.
+    The English is "Bag 1, Bag 2 and Bag 3"; ``joined`` is what goes between them where a
+    sentence has always joined them another way (", " or " and " throughout)."""
+
+    def __init__(self, names=(), *, joined: str | None = None) -> None:
+        super().__init__(names)
+        self.joined = joined
+
+    def __format__(self, spec: str) -> str:
+        names = [str(n) for n in self]
+        if self.joined is not None or len(names) < 2:
+            return (self.joined or "").join(names)
+        return ", ".join(names[:-1]) + " and " + names[-1]
+
+
+class AnyOf(dict):
+    """The same for names any one of which it may be: ``{"any": [...]}`` to a page, and in
+    the English "382 or 392"."""
+
+    def __init__(self, names) -> None:
+        super().__init__(any=list(names))
+
+    def __format__(self, spec: str) -> str:
+        return " or ".join(str(n) for n in self["any"])
+
+
+class Did(str):
+    """What was done, as a tool says it: the English line a page has always got, and with
+    it (``told``) each of its sentences as a code and values, for a page in another
+    language."""
+
+    told: tuple[dict, ...]
+
+    def __new__(cls, text: str, told: tuple[dict, ...] = ()) -> Did:
+        line = super().__new__(cls, text)
+        line.told = told
+        return line
+
+
+def did(template: str, code: str, /, **values: object) -> Did:
+    """One sentence of what was done: the English (the template with its values filled in)
+    and its code, a literal here every time, as an error's is. A value is a name as the
+    player's records or the game have it (never translated), a number, or several names."""
+    part: dict = {"code": code}
+    if values:
+        part["values"] = values
+    return Did(template.format(**values), (part,))
+
+
+def sentences(*parts: str) -> Did:
+    """Sentences that make one line, a space between them: a page says each and joins them
+    the same way. All of them have their code or the line has none, and a page shows its
+    English: never part of what was said."""
+    told = [getattr(part, "told", ()) for part in parts]
+    return Did(" ".join(parts), tuple(p for one in told for p in one) if all(told) else ())
+
+
+def telling(name: str, lines: list) -> dict:
+    """Lines as an answer carries them: the English under ``name``, as it always was, and
+    under ``<name>_told`` each line's sentences as codes and values, in the same order. A
+    line that came without (a tool of someone's own) has none there, and a page shows its
+    English."""
+    return {
+        name: [str(line) for line in lines],
+        f"{name}_told": [list(getattr(line, "told", ())) for line in lines],
+    }
 
 
 class Sentence(Coded):

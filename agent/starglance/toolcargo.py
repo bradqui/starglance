@@ -17,10 +17,11 @@ import sqlite3
 
 from starglance_shared.prices import SHIPS, games_own
 
-from .errors import Invalid
+from .errors import Did, Invalid, auec, did, sentences
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import Users, rounded
+from .toolmaterials import unknown_ore
 from .toolsales import price_of
 
 LEFT = ("used", "sold", "handed in", "lost")
@@ -33,6 +34,8 @@ IN_LISTS = ("item", "ship")
 KEEPERS = {"shopping"}
 """Whose details on an entry, besides this tool's, leave it free to change here: Requisitions'
 only say it was got for a list. Any other tool runs what it keeps."""
+MATERIAL = ("ore", "refined")
+"""Kinds whose name can be an ore Capture Cargo couldn't name (``unknown_ore``)."""
 MAX_AMOUNT = 9999
 MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
@@ -43,8 +46,59 @@ def _title(h: sqlite3.Row) -> str:
     return h["name"] or h["what"]
 
 
-def _many(n: float, h: sqlite3.Row) -> str:
-    return f"{n:g} × {_title(h)}" if n > 1 else _title(h)
+def _moved_said(n: int, name: str, holder: str | None, place: str | None) -> Did:
+    """Something is somewhere else now: one or several, in something or at a place."""
+    match n > 1, holder is not None:
+        case True, True:
+            return did(
+                "{count} × {name}: now in {holder}.",
+                "cargo.did_moved_in_many",
+                count=n,
+                name=name,
+                holder=holder,
+            )
+        case False, True:
+            return did("{name}: now in {holder}.", "cargo.did_moved_in", name=name, holder=holder)
+        case True, False:
+            return did(
+                "{count} × {name}: now at {place}.",
+                "cargo.did_moved_at_many",
+                count=n,
+                name=name,
+                place=place,
+            )
+        case _:
+            return did("{name}: now at {place}.", "cargo.did_moved_at", name=name, place=place)
+
+
+def _left_said(n: int, name: str, why: str, price: int) -> Did:
+    """Something left your hands: one or several, used, lost or sold, for a price or none
+    said."""
+    match n > 1, why, bool(price):
+        case True, "used", _:
+            return did("{count} × {name}: used.", "cargo.did_used_many", count=n, name=name)
+        case False, "used", _:
+            return did("{name}: used.", "cargo.did_used", name=name)
+        case True, "lost", _:
+            return did("{count} × {name}: lost.", "cargo.did_lost_many", count=n, name=name)
+        case False, "lost", _:
+            return did("{name}: lost.", "cargo.did_lost", name=name)
+        case True, _, True:
+            return did(
+                "{count} × {name}: sold for {auec} aUEC.",
+                "cargo.did_sold_for_many",
+                count=n,
+                name=name,
+                auec=auec(price),
+            )
+        case False, _, True:
+            return did(
+                "{name}: sold for {auec} aUEC.", "cargo.did_sold_for", name=name, auec=auec(price)
+            )
+        case True, _, _:
+            return did("{count} × {name}: sold.", "cargo.did_sold_many", count=n, name=name)
+        case _:
+            return did("{name}: sold.", "cargo.did_sold", name=name)
 
 
 def _aboard_asked(own: list[sqlite3.Row], holder: str, why: str) -> Invalid:
@@ -139,6 +193,7 @@ class Cargo(Changing):
             "also": also._asdict(),
             "free": self._free(h, also),
             "removable": self._free(h, also) and self._removable(h, also),
+            **(unknown_ore(h["what"]) if h["kind"] in MATERIAL else {}),
         }
 
     def state(self) -> dict:
@@ -284,9 +339,12 @@ class Cargo(Changing):
                 touched("entry", eid, new=True)
                 self.ledger.set_came(db, eid, {})
                 self._put(db, eid, kind, into["id"] if into else None, place, t)
-            many = f"{n} × " if n > 1 else ""
             data = {"what": name, "kind": kind, "amount": n, **self._to(into, place)}
-            return Said(f"Added {many}{name}.", "holding", eid, data, eid)
+            if n > 1:
+                said = did("Added {count} × {name}.", "cargo.did_added_many", count=n, name=name)
+            else:
+                said = did("Added {name}.", "tools.did_added", name=name)
+            return Said(said, "holding", eid, data, eid)
 
         return self._change("added", work)
 
@@ -314,9 +372,9 @@ class Cargo(Changing):
             if stay:
                 self._stay(db, touched, h, own, t)
             self._put(db, eid, h["kind"], there, place, t)
-            where = f"in {_title(into)}" if into is not None else f"at {place}"
+            holder = _title(into) if into is not None else None
             data = {"what": h["what"], "amount": n, "stay": stay, **self._to(into, place)}
-            return Said(f"{_many(n, h)}: now {where}.", "holding", eid, data, eid)
+            return Said(_moved_said(n, _title(h), holder, place), "holding", eid, data, eid)
 
         return self._change("moved", work)
 
@@ -376,10 +434,11 @@ class Cargo(Changing):
                     t=t,
                     whose=self.sessions.handle,
                 )
-            said = f"{_many(n, h)}: {why}{f' for {price:,} aUEC' if price else ''}."
+            said = _left_said(n, _title(h), why, price)
             went = [gone] if stay else [gone, *(x["id"] for x in inside)]
             if why == "lost" and not self.ledger.counts().keys().isdisjoint(went):
-                said += " A list in Requisitions wants it again."
+                again = did("A list in Requisitions wants it again.", "cargo.did_list_wants_again")
+                said = sentences(said, again)
             data = {"what": h["what"], "amount": n, "price": price or None, "stay": stay}
             return Said(said, "holding", gone, data, eid)
 
@@ -392,7 +451,8 @@ class Cargo(Changing):
         def work(db, touched, t):
             eid = touched("entry", h["id"])
             self.ledger.known(db, eid, t, None)
-            return Said(f"{_title(h)}: still there.", "holding", eid, {"what": h["what"]}, eid)
+            said = did("{name}: still there.", "cargo.did_still_there", name=_title(h))
+            return Said(said, "holding", eid, {"what": h["what"]}, eid)
 
         return self._change("known", work)
 
@@ -425,7 +485,9 @@ class Cargo(Changing):
             self.ledger.unbuy(db, eid)
             self.ledger.gone(db, eid, "entered wrong", t)
             data = {"what": h["what"], "amount": h["amount"], "place": h["place"]}
-            said = f"{_title(h)} is no longer recorded as yours."
+            said = did(
+                "{name} is no longer recorded as yours.", "tools.did_forgotten", name=_title(h)
+            )
             return Said(said, "holding", eid, data, None)
 
         return self._change("forgotten", work)

@@ -13,16 +13,16 @@ import sqlite3
 from collections.abc import Callable
 from typing import Any, ClassVar, NamedTuple
 
-from .errors import Invalid
+from .errors import Did, Invalid, did
 from .toolkit import Ask, Tool
 
 SINCE = "Something else changed since, so that can't be undone."
 
 
 class Said(NamedTuple):
-    """What a change did: in words, and for its event."""
+    """What a change did: in words (with their codes: ``errors.did``), and for its event."""
 
-    text: str
+    text: Did
     subject: str
     subject_id: str
     data: dict
@@ -61,7 +61,7 @@ class Changing(Tool):
         super().__init__(sessions)
         self.rev = 0
         """Goes up with every change, so Undo is only ever of the one a page saw."""
-        self._undo: tuple[Touched, str] | None = None
+        self._undo: tuple[Touched, Did] | None = None
 
     def _change(self, kind: str, work: Callable[[sqlite3.Connection, Touched, int], Said]) -> dict:
         t = self.sessions.clock()
@@ -73,11 +73,17 @@ class Changing(Tool):
         self.rev += 1
         self._undo = (touched, said.text)
         self.done([said.text])
-        return {"said": said.text, self.about: said.about, "undo": self.rev}
+        return {**self._saying(said.text), self.about: said.about, "undo": self.rev}
+
+    @staticmethod
+    def _saying(text: Did) -> dict:
+        """What a change did, as an answer carries it: the English (``said``), and its
+        sentences as codes and values (``said_told``)."""
+        return {"said": str(text), "said_told": list(text.told)}
 
     def undo_state(self) -> dict | None:
         """The change that can be undone, for the page."""
-        return {"rev": self.rev, "said": self._undo[1]} if self._undo else None
+        return {"rev": self.rev, **self._saying(self._undo[1])} if self._undo else None
 
     def picture(self, what: str, rid: str) -> dict | None:
         """One of a change's rows as it is now: one of the tool's own, or an entry of the
@@ -126,8 +132,9 @@ class Changing(Tool):
                 else:
                     sets = ", ".join(f"{k} = ?" for k in row)
                     db.execute(f"UPDATE {what} SET {sets} WHERE id = ?", (*row.values(), rid))
-            self.event(db, "undone", self.id, "", {"undid": said}, t)
+            self.event(db, "undone", self.id, "", {"undid": str(said)}, t)
         self._undo = None
         self.rev += 1
-        self.done(["Undone."])
-        return {"said": "Undone.", self.about: None, "undo": None}
+        undone = did("Undone.", "tools.did_undone")
+        self.done([undone])
+        return {**self._saying(undone), self.about: None, "undo": None}
