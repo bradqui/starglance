@@ -14,6 +14,7 @@
     since,
     type EventCategory,
   } from "../../lib/format";
+  import { namesFor } from "../../lib/gamenames.svelte";
   import ActivityHistory from "../ActivityHistory.svelte";
   import EventIcon from "../EventIcon.svelte";
   import { keyedEvents } from "../../lib/keys";
@@ -31,6 +32,8 @@
   // On the fleet page, "You" means the member being shown.
   const label = (id: EventCategory) =>
     id === "you" && ctx.who ? ctx.who : (CATEGORIES.find((c) => c.id === id)?.label ?? id);
+  // The game's own names in an event, in your game's language (decision 376.1).
+  const named = $derived(namesFor(ctx));
   const session = $derived(ctx.snap.session ?? null);
   const events = $derived(
     ctx.events.filter((e) => e.kind !== "game_start" && destroyedShown(e.kind, e.data, ctx.prefs.destroyed)),
@@ -129,7 +132,7 @@
       <div class="latest {eventTone(latest.kind, latest.data)}" in:pop={{ from: "top", by: 10, scale: 1, duration: LARGE }}>
         <span class="big-icon"><EventIcon kind={latest.kind} size={20} /></span>
         <div class="what">
-          <span class="text">{eventText(latest.kind, latest.data)}</span>
+          <span class="text">{eventText(latest.kind, latest.data, named)}</span>
           <span class="meta">
             {label(eventCategory(latest.kind))} · {since(latest.t, ctx.now)}
           </span>
@@ -177,7 +180,7 @@
           in:pop={{ from: "top", scale: 1 }}
         >
           <span class="icon"><EventIcon kind={e.kind} size={12} /></span>
-          <span class="text">{eventText(e.kind, e.data)}</span>
+          <span class="text">{eventText(e.kind, e.data, named)}</span>
           <time class="num" title={clock(e.t)}>{since(e.t, ctx.now)}</time>
         </li>
       {:else}
@@ -192,7 +195,7 @@
   {/if}
 </div>
 {#if history}
-  <ActivityHistory {events} now={ctx.now} {label} bind:filter onClose={() => (history = false)} />
+  <ActivityHistory {events} now={ctx.now} {label} {named} bind:filter onClose={() => (history = false)} />
 {/if}
 
 <style>

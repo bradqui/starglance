@@ -4,6 +4,7 @@
   import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
   import { ago, placeText, ROLE_NAMES } from "../../lib/format";
+  import { asItCame, gameName } from "../../lib/gamenames.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import type { Trends } from "../../lib/trends.svelte";
   import type { MemberSummary, Snapshot, TelemetryEvent } from "../../lib/types";
@@ -132,8 +133,11 @@
     snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name, shares: member.shares, wing: isMe ? wing : null } : null,
   );
   const loc = $derived(snap?.location ?? null);
+  // Your own game's names in its language, on this PC's pages (decision 376.1); another
+  // member's as their PC sent them.
+  const named = $derived(isMe ? gameName : asItCame);
   const place = $derived(
-    placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
+    placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }, named),
   );
   const same = $derived(!isMe && !!myShard && loc?.shard === myShard);
   // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64),
@@ -174,7 +178,7 @@
     if (member.presence === "offline") return member.last_seen ? `Offline · seen ${ago(member.last_seen, now)}` : "Offline";
     if (member.presence === "stale") return "Connection lost";
     if (member.presence === "idle") return "Agent running · not in game";
-    if (ship) return `${ship.model}${snap?.status?.role ? ` · ${ROLE_NAMES[snap.status.role]}` : ""}`;
+    if (ship) return `${named(ship.model)}${snap?.status?.role ? ` · ${ROLE_NAMES[snap.status.role]}` : ""}`;
     return footLine({ ...member, locomotion: snap?.status?.locomotion ?? member.locomotion }, nameOf);
   });
   const mode = $derived(
@@ -193,7 +197,7 @@
       <b class="display">{member.name}{#if isMe}<em>you</em>{/if}</b>
       <small class="p-{member.presence}">{where}</small>
     </div>
-    {#if loc}<LocationChips {loc} {place} sameServer={same} />{/if}
+    {#if loc}<LocationChips {loc} {place} sameServer={same} {named} />{/if}
     {#if canAct}
       <button
         class="acts tap"
@@ -207,8 +211,8 @@
       <small class="crewhint">Crew Actions: open your fleet's page</small>
     {/if}
     {#if mode}
-      <span class="mode {mode.toLowerCase()}" title={mode === "QT" && loc?.route?.destination ? `Quantum to ${loc.route.destination}` : undefined}
-        >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{loc.route.destination}</small>{/if}</span
+      <span class="mode {mode.toLowerCase()}" title={mode === "QT" && loc?.route?.destination ? `Quantum to ${named(loc.route.destination)}` : undefined}
+        >{mode}{#if mode === "QT" && loc?.route?.destination}<small>{named(loc.route.destination)}</small>{/if}</span
       >
     {/if}
     {#if !isMe && theirs?.save}

@@ -22,6 +22,24 @@ export interface CatalogAction {
   states: string[];
   mode: string;
   maps: string[];
+  /** The label, description and category in the game's language, where the game isn't in
+   * plain English and they differ (decision 376.1): from this PC's agent only, never a
+   * hub. For showing and for search; short names, patterns and saved pages go by the
+   * English ones above. */
+  label_local?: string;
+  description_local?: string;
+  category_local?: string;
+}
+
+/** An action's label as the game shows it: in the game's language where the agent gave
+ * one, else the English. */
+export function shownLabel(a: Pick<CatalogAction, "label" | "label_local">): string {
+  return a.label_local || a.label;
+}
+
+/** The same for where the game files it ("Vehicles - Cockpit"). */
+export function shownCategory(a: Pick<CatalogAction, "category" | "category_local">): string {
+  return a.category_local || a.category;
 }
 
 export interface Catalog {
@@ -363,7 +381,8 @@ function words(s: string): string[] {
 }
 
 /** Actions matching the words you typed (every word must match something), best first:
- * a word in the button name or the game's label counts most. */
+ * a word in the button name or the game's label counts most. The game's own words in its
+ * language (`label_local` and the rest) are searched beside the English ones. */
 export function search(actions: CatalogAction[], query: string, context: Context = "all"): CatalogAction[] {
   const q = words(query);
   const pool = context === "all" ? actions : actions.filter((a) => contextsOf(a).has(context));
@@ -371,8 +390,9 @@ export function search(actions: CatalogAction[], query: string, context: Context
   const scored: [number, CatalogAction][] = [];
   for (const a of pool) {
     const short = shortName(a.name, a.label).toLowerCase();
-    const label = a.label.toLowerCase();
-    const rest = `${a.description} ${a.category} ${a.name.replace(/_/g, " ")}`.toLowerCase();
+    const label = (a.label_local ? `${a.label} ${a.label_local}` : a.label).toLowerCase();
+    const local = a.description_local || a.category_local ? ` ${a.description_local ?? ""} ${a.category_local ?? ""}` : "";
+    const rest = `${a.description} ${a.category} ${a.name.replace(/_/g, " ")}${local}`.toLowerCase();
     let score = 0;
     let all = true;
     for (const w of q) {

@@ -5,6 +5,7 @@
   import { alertLights } from "../lib/alerts";
   import type { PanelCtx } from "../lib/context";
   import { altitude, LIGHT_NAMES, pct, placeText, speedIn } from "../lib/format";
+  import { namesFor } from "../lib/gamenames.svelte";
   import { PHASE_NAMES, type Phase } from "../lib/phase";
 
   let { ctx, phase }: { ctx: PanelCtx; phase: Phase } = $props();
@@ -14,9 +15,11 @@
     const ship = s.ship;
     const f = ship?.flight;
     const v = s.vitals;
-    const route = s.location?.route;
+    const named = namesFor(ctx);
+    const to = s.location?.route?.destination;
+    const dest = to ? named(to) : null; // (the game's own name for it, in your game's language)
     const spd = speedIn(f?.speed ?? null, ctx.prefs.speedUnit);
-    const place = placeText(s.location, { locomotion: s.status?.locomotion, landed: ship?.landed, quantum: f?.quantum });
+    const place = placeText(s.location, { locomotion: s.status?.locomotion, landed: ship?.landed, quantum: f?.quantum }, named);
     switch (phase) {
       case "foot":
         return [
@@ -39,12 +42,12 @@
           ["Speed", `${spd.value} ${spd.unit}`],
           ["Altitude", `${alt.value} ${alt.unit}`.trim()],
           ["Hydrogen", pct(f?.h2_fuel ?? null), f?.h2_fuel != null && f.h2_fuel < 0.25 ? "warn" : ""],
-          [route?.destination ? "Route" : "Where", route?.destination ?? place ?? "—"],
+          [dest ? "Route" : "Where", dest ?? place ?? "—"],
         ];
       }
       case "quantum":
         return [
-          ["Quantum to", route?.destination ?? "—"],
+          ["Quantum to", dest ?? "—"],
           ["Quantum fuel", f?.qt_fuel == null ? "—" : pct(f.qt_fuel)],
           ["Hydrogen", pct(f?.h2_fuel ?? null)],
         ];

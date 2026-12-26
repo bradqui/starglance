@@ -371,6 +371,10 @@ _READS = re.compile(r"\d{1,3}|[A-Za-z']*[AEIOUYaeiouy][A-Za-z']*|[A-Z]")
 C of Region C, kept only when the rest reads too)."""
 
 
+def _no_name(_key: str) -> None:
+    return None
+
+
 def destination_name(raw: str, names: Names | None = None) -> str:
     """A quantum destination's id, as a person would say it.
 
@@ -383,29 +387,30 @@ def destination_name(raw: str, names: Names | None = None) -> str:
     s = re.sub(r"\.[A-Za-z]+$", "", s)  # .socpak
     s = _GUID.sub("", s)
     s = re.sub(r"_\d{6,}$", "", s)  # an entity's number
-    known = names.names if names is not None else {}
+    # (By the key, so the page can show the same key's name in the game's language.)
+    known = names.named if names is not None else _no_name
 
     if m := _CITY.match(s):
         key, plain = _CITIES[m.group(1).lower()]
-        return known.get(key) or plain
+        return known(key) or plain
     if m := _JUMP.match(s):
         a, b = (_SYSTEMS.get(x.lower(), x.lower()) for x in m.groups())
-        return known.get(f"{a}_jumppoint_{b}") or f"{a.title()} - {b.title()} Jump Point"
+        return known(f"{a}_jumppoint_{b}") or f"{a.title()} - {b.title()} Jump Point"
     if m := _REST_STOP.match(s):
         planet = int(m.group(1))
         if 1 <= planet <= 4:
             code = ("HUR", "CRU", "ARC", "MIC")[planet - 1]
-            return known.get(f"rr_{code.lower()}_l{m.group(2)}") or f"{code}-L{m.group(2)}"
+            return known(f"rr_{code.lower()}_l{m.group(2)}") or f"{code}-L{m.group(2)}"
     if m := _LAGRANGE.match(s):
         system, n, point = m.group(1).lower(), m.group(2), m.group(3)
-        return known.get(f"{system}{n}_l{point}") or f"{system[:3].upper()}{n} L{point}"
+        return known(f"{system}{n}_l{point}") or f"{system[:3].upper()}{n} L{point}"
     if m := _TRANSIT.match(s):
         ring, letter = m.group(1).title(), m.group(2).title()
         return f"Transit Point {ring} {letter}"
     if m := _CLUSTER.match(s):
         maker = m.group(1).lower()
         return f"{_MAKERS.get(maker, maker.title())} cluster {int(m.group(2))}"
-    if hit := known.get(s.lower()):
+    if hit := known(s.lower()):
         return hit
     if plain := _PLAIN.get(s.lower()):
         return plain
@@ -964,6 +969,8 @@ class LogState:
             and body is None
         ):
             return None
+        if self.names is not None:  # (the log gives the system by name, with no key)
+            self.names.seen(self.loc.get("system"))
         return Location(
             armistice=self.loc.get("armistice"),
             jurisdiction=self.loc.get("jurisdiction"),
@@ -1098,12 +1105,15 @@ class GameLogTail:
         self._stop.set()
         self._thread.join(timeout=3)
 
-    def _run(self) -> None:
+    def _read_notices(self) -> None:
         if self.load_notices is not None:
             try:
                 self.notices = self.load_notices()
             except Exception:  # the log is read as English, as before
                 log.exception("Game.log: couldn't read the game's language")
+
+    def _run(self) -> None:
+        self._read_notices()
         pos = 0
         quiet = True  # the first read is history
         buf = b""
@@ -1114,6 +1124,9 @@ class GameLogTail:
                 if size < pos:  # the game restarted and began a new log
                     pos, buf, joiner = 0, b"", LineJoiner()
                     quiet = False
+                    # The game was started again, perhaps in another language: a few file
+                    # reads, from the cache unless it is (never on a timer).
+                    self._read_notices()
                     if self.on_new_session:
                         self.on_new_session()
                 if size > pos:

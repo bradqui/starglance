@@ -5,6 +5,7 @@
   import Logo from "./Logo.svelte";
   import { alertLights, chosen, defaultAlerts, type AlertPick } from "../lib/alerts";
   import { LIGHT_NAMES, placeText, ROLE_NAMES as ROLE, shardLabel } from "../lib/format";
+  import { gameName } from "../lib/gamenames.svelte";
   import { openOnHub } from "../lib/hub";
   import { markNow, openReport } from "../lib/reports";
   import { asPC, view } from "../lib/remote.svelte";
@@ -125,7 +126,7 @@
   });
   const loc = $derived(snapshot?.location ?? null);
   const place = $derived(
-    placeText(loc, { locomotion: status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
+    placeText(loc, { locomotion: status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }, gameName),
   );
 
   // Cockpit | Fleet, once this PC is in a fleet (a phone has its sections instead). The
@@ -237,9 +238,9 @@
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
   <div class="who">
     {#if ship}
-      <span class="ship display">{ship.model}</span>
+      <span class="ship display">{gameName(ship.model)}</span>
       {#if ship.flight.quantum}
-        <span class="mode qt" title={loc?.route?.destination ? `Quantum to ${loc.route.destination}` : "Quantum travel"}>QT</span>
+        <span class="mode qt" title={loc?.route?.destination ? `Quantum to ${gameName(loc.route.destination)}` : "Quantum travel"}>QT</span>
       {:else if modeOf(ship)}
         {@const chip = modeChip(modeOf(ship)!)}
         <span class="mode {chip.cls}">{chip.text}</span>
@@ -264,7 +265,7 @@
   <!-- Where you are, against the right; a master warning or caution takes its place while
        it's on. One slot, so nothing else in the bar moves when either changes. -->
   <div class="mid" class:alarmed={!!alarm}>
-    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={phone} />{/if}
+    {#if loc}<LocationChips {loc} {place} route={status?.log_only ? loc.route : null} bar server={phone} named={gameName} />{/if}
     {#if alarm}
       <div class="alarm {alarm.level}" in:fade role="alert">
         <span class="tag">{alarm.level === "warning" ? "Warning" : "Caution"}</span>

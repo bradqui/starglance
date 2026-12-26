@@ -713,6 +713,19 @@ export interface UpdaterStatus {
   whats_new?: boolean;
 }
 
+/** The game's own names in the game's language (decision 376.1), from the agent to its own
+ * pages and paired devices, and to nobody else: each English name it has given so far (a
+ * place, a moon, a destination, a ship) with what the game calls it in the language it is
+ * set to. Sent on connecting and when it gains a name, only where the game isn't in plain
+ * English. Not part of the wire schema: nothing here is in a snapshot or reaches a hub.
+ * For drawing (lib/gamenames.svelte.ts), never for comparing. */
+export interface GameNamesMessage {
+  type: "game_names";
+  /** As the game spells it (`french_(france)`); null with an empty table: English again. */
+  language: string | null;
+  names: Record<string, string>;
+}
+
 /** A "Link this PC" link from a hub's page, waiting in the app for the person's answer. */
 export interface LinkOffer {
   id: number;

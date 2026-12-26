@@ -3,12 +3,14 @@ import { actionsStore } from "./actions/store.svelte";
 import { layoutStore } from "./custom/store.svelte";
 import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
+import { setGameNames } from "./gamenames.svelte";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
 import { lists, type ListsState } from "./lists.svelte";
 import type { ToolPart, ToolsProblem, ToolsState } from "./tools.svelte";
 import type {
   AgentState,
+  GameNamesMessage,
   LinkOffer,
   ReplayIndex,
   ReplayStatus,
@@ -77,6 +79,8 @@ export class LiveConnection {
   #stopped = false;
   /** Nobody can see the page (seen.ts): ship readings aren't taken in. */
   #away = false;
+  /** This connection has said what the game's names are in its language, or has none. */
+  #named = false;
   #unwatch: (() => void) | null = null;
   readonly url: string;
 
@@ -177,6 +181,7 @@ export class LiveConnection {
   #handle(msg: { type: string } & Record<string, unknown>): void {
     switch (msg.type) {
       case "hello":
+        this.#named = false;
         this.agentVersion = (msg.agent_version as string) ?? null;
         this.replay = msg.replay === true;
         view.remote = msg.remote === true;
@@ -191,7 +196,17 @@ export class LiveConnection {
         if (!this.agent.streaming && !this.agent.log_only) this.snapshot = null;
         break;
       case "snapshot":
+        // An agent whose game is in plain English sends no table: one left from before
+        // this connection (the agent was started again, the game set back) goes now.
+        if (!this.#named) {
+          this.#named = true;
+          setGameNames(null);
+        }
         this.snapshot = msg as unknown as Snapshot;
+        break;
+      case "game_names":
+        this.#named = true;
+        setGameNames((msg as unknown as GameNamesMessage).names);
         break;
       case "history":
         this.events = (msg.events as TelemetryEvent[]).slice(-MAX_EVENTS).reverse();

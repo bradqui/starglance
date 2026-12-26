@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ICONS, defaultTreatment, iconFor, shortName } from "../../lib/actions/info";
+  import { ICONS, defaultTreatment, iconFor, shortName, shownLabel } from "../../lib/actions/info";
   import { KINDS, TREATMENTS, type ItemKind, type Treatment } from "../../lib/actions/model";
   import type { Button, Half } from "../../lib/actions/pick";
   import { hasState } from "../../lib/actions/state";
@@ -42,7 +42,7 @@
     <svg viewBox="0 0 16 16" aria-hidden="true"><path d={ICONS[iconFor(name)]} /></svg>
     <span class="set-text">
       <span class="set-label">{name ? shortName(name, i?.label) : "Pick an action"}</span>
-      {#if i}<span class="set-hint">{i.label} · {i.api ? "through the game" : i.pressable ? i.keys : "not bound to a key"}</span>{/if}
+      {#if i}<span class="set-hint">{shownLabel(i)} · {i.api ? "through the game" : i.pressable ? i.keys : "not bound to a key"}</span>{/if}
     </span>
     <span class="set-btn">Change</span>
   </button>

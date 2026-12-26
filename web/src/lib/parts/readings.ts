@@ -19,6 +19,7 @@ import {
   temp,
   timeLeft,
 } from "../format";
+import { namesFor } from "../gamenames.svelte";
 import { currentObjective, objectiveCount } from "../missions";
 import { modeOf } from "../mode";
 import { driveFrom } from "../quantum";
@@ -202,6 +203,9 @@ export const speedUnit = (ctx: PanelCtx) => (ctx.prefs.speedUnit === "kmh" ? "km
 const kmhOf = (ctx: PanelCtx) => (ctx.prefs.speedUnit === "kmh" ? 3.6 : 1);
 const cm = (ctx: PanelCtx, type: string) => ctx.snap.weapons?.countermeasures.find((c) => c.type === type)?.count;
 const loc = (ctx: PanelCtx) => ctx.snap.location ?? null;
+/** One of the game's own names as it's shown: your own game's in its language (decision
+ * 376.1), another member's as it came. A map read, and only for drawing. */
+const named = (ctx: PanelCtx, name: string | null | undefined) => (name ? namesFor(ctx)(name) : name);
 const tracked = (ctx: PanelCtx) => ctx.snap.missions?.[0] ?? null;
 const roster = (ctx: PanelCtx) => (ctx.wing ? Object.values(ctx.wing.roster) : null);
 const nextOp = (ctx: PanelCtx) => (ctx.wing?.me ? (myOp(ctx.wing.ops, ctx.wing.me.id, ctx.now) ?? null) : null);
@@ -252,7 +256,7 @@ const READINGS_ = {
   landed: ofShip({ name: "Landed or flying", group: "flight", kind: "state", speaks: true, longest: "Landed" }, (s) => state(s.landed, "Landed", "Flying")),
 
   // -- Ship
-  ship: ofShip({ name: "Ship", group: "ship", kind: "text", longest: "Constellation Andromeda" }, (s) => words(s.model)),
+  ship: ofShip({ name: "Ship", group: "ship", kind: "text", longest: "Constellation Andromeda" }, (s, _f, ctx) => words(namesFor(ctx)(s.model))),
   hull: ofShip({ name: "Hull", group: "ship", kind: "level", longest: "100%" }, (s) => levelLook(s.hull)),
   // Where the game says each face and no total, their average, as a pilot would judge it.
   shields: ofShip({ name: "Shields", group: "ship", kind: "level", longest: "100%" }, (s) => {
@@ -326,15 +330,15 @@ const READINGS_ = {
     longest: "Flying at Everus Harbor",
     read: (ctx) =>
       words(
-        placeText(loc(ctx), {
-          locomotion: ctx.snap.status?.locomotion,
-          landed: ctx.ship?.landed,
-          quantum: ctx.ship?.flight.quantum,
-        }),
+        placeText(
+          loc(ctx),
+          { locomotion: ctx.snap.status?.locomotion, landed: ctx.ship?.landed, quantum: ctx.ship?.flight.quantum },
+          namesFor(ctx),
+        ),
       ),
   },
-  system: { name: "Star system", group: "place", kind: "text", also: ["badge"], longest: "Stanton", read: (ctx) => words(loc(ctx)?.system) },
-  jurisdiction: { name: "Jurisdiction", group: "place", kind: "text", also: ["badge"], longest: "Hurston Dynamics", read: (ctx) => words(loc(ctx)?.jurisdiction) },
+  system: { name: "Star system", group: "place", kind: "text", also: ["badge"], longest: "Stanton", read: (ctx) => words(named(ctx, loc(ctx)?.system)) },
+  jurisdiction: { name: "Jurisdiction", group: "place", kind: "text", also: ["badge"], longest: "Hurston Dynamics", read: (ctx) => words(named(ctx, loc(ctx)?.jurisdiction)) },
   route: {
     name: "Quantum route",
     group: "place",
@@ -342,7 +346,7 @@ const READINGS_ = {
     longest: "Everus Harbor · en route",
     read: (ctx) => {
       const r = loc(ctx)?.route;
-      return r ? words(`${r.destination ?? "Not named yet"}\u00a0· ${ROUTE[r.state]}`, r.state === "blocked" ? "bad" : "nav") : words("No route", "muted");
+      return r ? words(`${named(ctx, r.destination) ?? "Not named yet"}\u00a0· ${ROUTE[r.state]}`, r.state === "blocked" ? "bad" : "nav") : words("No route", "muted");
     },
   },
   server: { name: "Server", group: "place", kind: "text", longest: "use1b · 150", read: (ctx) => words(shardLabel(loc(ctx)?.shard)) },
