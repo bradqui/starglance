@@ -79,15 +79,29 @@ def summary(report: dict) -> dict:
     }
 
 
-def texts(data: bytes) -> dict[str, str]:
-    """The report's text files, for reading on the page (cut short if huge)."""
+CUT_NOTE = "\n… (cut here; the download has it all)"
+"""Ends a file's text that was cut short for the page."""
+
+
+def preview(data: bytes) -> dict:
+    """The report's text files, for reading on the page (cut short if huge): ``texts``, and
+    ``cut``, which names each file that was cut with how many characters at its end are the
+    hub's own note saying so. A page in another language takes those off and says it in its
+    own words (decision 374.1); an older page shows the text as it is."""
     out: dict[str, str] = {}
+    cut: dict[str, int] = {}
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = set(z.namelist())
         for name in TEXT_FILES:
             if name in names:
                 text = z.read(name).decode("utf-8", errors="replace")
                 if len(text) > PREVIEW_CHARS:
-                    text = text[:PREVIEW_CHARS] + "\n… (cut here; the download has it all)"
+                    text = text[:PREVIEW_CHARS] + CUT_NOTE
+                    cut[name] = len(CUT_NOTE)
                 out[name] = text
-    return out
+    return {"texts": out, "cut": cut}
+
+
+def texts(data: bytes) -> dict[str, str]:
+    """The report's text files alone."""
+    return preview(data)["texts"]

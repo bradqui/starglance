@@ -1205,8 +1205,8 @@ class Hub:
         await self._admin(request)
         meta, data = self._a_report(request)
         # Off the loop: a report unpacks to megabytes, and every member's page waits on it.
-        files = await asyncio.to_thread(reports_mod.texts, data)
-        return web.json_response({**meta, "texts": files})
+        files = await asyncio.to_thread(reports_mod.preview, data)
+        return web.json_response({**meta, **files})
 
     async def admin_report_download(self, request: web.Request) -> web.Response:
         await self._admin(request)
