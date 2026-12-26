@@ -97,7 +97,7 @@ export interface HoloOptions {
     onMarks: (at: Record<string, ([number, number] | null)[]>) => void;
     /** The ship is here, or was turned by hand and let go: the marks come right after. */
     onSettled: () => void;
-    /** A place that can be picked was clicked or tapped, on its part or close to it (decision 0.1). */
+    /** A place that can be picked was clicked or tapped, on its part or close to it (decision 388.1). */
     onPick: (spot: string) => void;
     /** The mouse is over one, and where in the view; null when it's over none. */
     onHover: (spot: string | null, at: [number, number]) => void;

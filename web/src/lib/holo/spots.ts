@@ -114,7 +114,7 @@ export const placeKey = (cls: string, name: string): string => `${cls}/${name}`.
 
 // ---------------------------------------------------------------- picking on the ship
 
-/** The place to pick for a part: its own, or the nearest one out that can be (decision 0.1). */
+/** The place to pick for a part: its own, or the nearest one out that can be (decision 388.1). */
 export function pickableOf(spot: string, can: Set<string>): string | null {
   for (let s = spot; s; s = s.slice(0, Math.max(0, s.lastIndexOf("/")))) if (can.has(s)) return s;
   return null;
