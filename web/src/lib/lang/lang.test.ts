@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ago, auec, clock, lightName, num, roleName, speedIn } from "../format";
 import { chipOf } from "../mode";
 import { chain, firstOf, LANGUAGES, MADE_UP, nearest } from "./languages";
-import { fixed, lang, listed, maybe, parts, showDefault, showLanguage, showWords, t, table, when, whole } from "./lang.svelte";
+import { fixed, lang, listed, listedOr, maybe, parts, showDefault, showLanguage, showWords, t, table, when, whole } from "./lang.svelte";
 
 afterEach(showDefault);
 
@@ -71,6 +71,7 @@ describe("the page's language", () => {
     showWords("en", []);
     expect([whole(12345), fixed(10.46, 1), fixed(3, 0)]).toEqual(["12,345", "10.5", "3"]);
     expect(listed(["Flight", "Combat", "Ops"])).toBe("Flight, Combat, and Ops");
+    expect(listedOr(["382", "392", "802"])).toBe("382, 392, or 802");
     const noon = Date.UTC(2026, 11, 23, 12, 0, 0);
     expect(when(noon, { dateStyle: "long", timeZone: "UTC" })).toBe("December 23, 2026");
     showWords("de", []);
@@ -83,6 +84,7 @@ describe("the page's language", () => {
     expect(whole(12345)).toBe("12\u00a0345");
     expect(t("quantum.distance.km", { n: 1234567 })).toBe("1\u00a0234\u00a0567 km");
     expect(listed(["Vol", "Combat", "Ops"])).toBe("Vol, Combat et Ops");
+    expect(listedOr(["382", "392", "802"])).toBe("382, 392 ou 802");
     showWords("ar", []);
     expect(whole(12345)).toMatch(/^12.345$/);
     showWords("not a language", []);

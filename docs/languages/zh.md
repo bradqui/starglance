@@ -1,6 +1,6 @@
 # Chinese: Simplified (`zh-Hans`) and Traditional (`zh-Hant`)
 
-Translated by a machine on 2026-12-24, the Tools pages on 2026-12-26, and waiting for somebody who speaks Chinese and plays the game to read each through. The files are `web/src/lang/zh-Hans.json`, in mainland usage, and `web/src/lang/zh-Hant.json`, in Taiwan's. Each has every string: one doesn't fill in for the other. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, the Tools pages and what the tools say back on 2026-12-26, and waiting for somebody who speaks Chinese and plays the game to read each through. The files are `web/src/lang/zh-Hans.json`, in mainland usage, and `web/src/lang/zh-Hant.json`, in Taiwan's. Each has every string: one doesn't fill in for the other. See [README.md](README.md) for how to help.
 
 The Simplified file was written from the English. The Traditional one was made from it with Taiwan's software terms and then corrected by hand, so it is the weaker of the two and wants a reader most.
 
@@ -66,6 +66,12 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | collected / handed in | 已领取 / 已上交 | 已領取 / 已上交 |
 | station / hold / a station's inventory | 空间站 / 货舱 / 物品栏 | 太空站 / 貨艙 / 庫存 |
 | gone (no longer yours) | 已不在手上 | 已不在手上 |
+| mining ship / carrier | 采矿船 / 运载船 | 採礦船 / 運載船 |
+| a tool's own list of what you have | 列表 | 清單 |
+| lost / used / sold (what a tool did) | 已损失 / 已使用 / 已售出 | 已損失 / 已使用 / 已售出 |
+| Mined: / Already had: / Corrected: | 已采： / 原本就有： / 已更正： | 已採： / 原本就有： / 已更正： |
+| not mined | 不计为已采 | 不計為已採 |
+| loose ore / Unknown ore | 散装矿石 / 未知矿石 | 散裝礦石 / 未知礦石 |
 
 Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stands in quotes where a sentence names it (“矿场”, 「礦場」), so the sentence reads right whatever the name is. Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 
@@ -83,10 +89,12 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 10. **Times in Tools** are written out (1 小时 31 分) where English has 1h 31m: look at the Now card, a session's line in History and a refinery job's time left.
 11. **The Market's section tiles**, two characters each in place of three letters: 舰载 (vehicle weapons), 摆件 (flair), 基底 and 連體 (undersuits).
 12. **Tools' trust and can't-undo strings:** UEX's price lists (what UEX sees), pictures from FleetYards, starting new records, removing a ship or a bag and what is lost with it, deleting Capture Cargo's screenshots.
+13. **What a tool says it did** (`error.mining.did_*`, `error.cargo.did_*`, `error.refinery.did_*`, `error.sales.did_*`, `error.shopping.did_*`), each a line under the page after a change. Read the ones that follow another in the same line with it: 已移除 Prospector。船上的 4.00 SCU 已损失；你已采的量仍然算数。 The lines for what was left at a station put the place first (已留在 {place}：…), so they read the same for one bag and for a list of them. 原本就有 (Already had) and 它当时没有在装矿 (it wasn't being filled) are the ones most worth a second look.
+14. **未知矿石 / 未知礦石 for "Unknown ore"** in `error.capture.note_unknown_ore*`. The line itself is still named in English in the list (`Unknown ore (read …)`), so the note and the list don't match until that name is translated.
 
 ## Errors
 
-The 531 strings under `error.` are what the hub and the agent answer when something can't be done. They were translated from the English on 2026-12-24, each script written by hand: the Traditional ones are not the Simplified ones converted.
+The 836 strings under `error.` are what the hub and the agent answer when something can't be done, and what a tool says it did. 529 were translated from the English on 2026-12-24 and the 307 the tools say on 2026-12-26, each script written by hand: the Traditional ones are not the Simplified ones converted.
 
 A short refusal that the English writes without a capital or a full stop (`no such invite`, `admins only`) has no 。 either. Where the note says a sentence answers a program, the names the program sends (`grants`, `kind`, `phase`, `tap`) stay as they are and only the words around them are Chinese. Where English names a control, the string uses that control's name from the page, in the file's own quotation marks: “完全控制” and 「完全控制」.
 
@@ -111,11 +119,11 @@ A short refusal that the English writes without a capital or a full stop (`no su
 | Snipping Tool / Smart App Control | 截图工具 / 智能应用控制 | 剪取工具 / 智慧型應用程式控制 |
 | mapped drive | 已映射驱动器 | 已連線網路磁碟機 |
 | screenshot / countdown | 截图 / 倒计时 | 截圖 / 倒數計時 |
-| cargo panel / cargo list | 货舱面板 / 货舱列表 | 貨艙面板 / 貨艙清單 |
-| mining bag / bag slot / rack | 矿袋 / 矿袋槽位 / 挂架 | 礦袋 / 礦袋插槽 / 掛架 |
-| attached / stowed | 挂载 / 存放 | 掛載 / 存放 |
+| cargo panel / cargo list | 货舱面板 / 货物列表 | 貨艙面板 / 貨物清單 |
+| mining bag / bag slot / rack | 矿袋 / 矿袋槽位 / 挂架 | 礦袋 / 礦袋槽位 / 掛架 |
+| attached / stowed | 在挂架上 / 已收纳 | 在掛架上 / 已收納 |
 | ore / quality / rate | 矿石 / 品质 / 单价 | 礦石 / 品質 / 單價 |
-| mining ship / carrier / station | 采矿船 / 运输船 / 空间站 | 採礦船 / 運輸船 / 太空站 |
+| mining ship / carrier / station | 采矿船 / 运载船 / 空间站 | 採礦船 / 運載船 / 太空站 |
 | tool records / session (Tools) | 工具记录 / 作业 | 工具記錄 / 作業 |
 | suspended / membership | 已停权 / 成员资格 | 已停權 / 成員資格 |
 | crew slot / open place | 船员席位 / 空位 | 船員席位 / 空位 |
@@ -128,12 +136,12 @@ A short refusal that the English writes without a capital or a full stop (`no su
 | camera (a phone's) | 摄像头 | 相機 |
 | uninstall | 卸载 | 解除安裝 |
 
-`Capture Cargo` and `Print Screen` stay in Latin letters. The Tools pages aren't translated yet, so the button a player sees still says Capture Cargo, and the mining words above are the first Chinese ones for that tool: when its pages are translated, both should agree.
+`Print Screen` stays in Latin letters. Capture Cargo is “截取货物” and 「擷取貨物」, as its button says. The mining words in the errors were written before the Tools pages were, and 21 Simplified and 27 Traditional strings were changed on 2026-12-26 to say what the pages say: 货物列表 / 貨物清單, 条目 / 項目 for a line, 在挂架上 and 已收纳 for attached and stowed, 运载船 / 運載船, 礦袋槽位.
 
 ### Read these first
 
-1. **The 14 strings `error.capture.none_taken*` and `error.capture.switch_to_game*`.** Each begins with the sentence Actions shows for why a key didn't go to the game. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`: Star Citizen 不是前台窗口。 / Star Citizen 不是前景視窗。, and the rest), and they read the same, word for word: change one and change the other. The seventh (按键没能发送到游戏。 / 按鍵沒能傳送到遊戲。) is only here.
-2. **Mining:** 矿袋 / 礦袋 for a bag (the game's Simplified file calls the Prospector's an 矿舱, and has no Traditional word), 矿袋槽位 / 礦袋插槽, 挂架 / 掛架 for the rack, 挂载 and 存放 for attached and stowed, 单价 / 單價 for a rate, 运输船 / 運輸船 for a carrier.
+1. **The 21 strings `error.capture.none_taken*`, `error.capture.switch_to_game*` and `error.capture.did_newest_read*`.** Each begins with the sentence Actions shows for why a key didn't go to the game. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`: Star Citizen 不是前台窗口。 / Star Citizen 不是前景視窗。, and the rest), and they read the same, word for word: change one and change the other. The seventh (按键没能发送到游戏。 / 按鍵沒能傳送到遊戲。) is only here.
+2. **Mining:** 矿袋 / 礦袋 for a bag (the game's Simplified file calls the Prospector's an 矿舱, and has no Traditional word), 矿袋槽位 / 礦袋槽位, 挂架 / 掛架 for the rack, 在挂架上 and 已收纳 for attached and stowed, 单价 / 單價 for a rate, 运载船 / 運載船 for a carrier.
 3. **作业 / 作業 for a Tools session** (`error.tools.session_*`, `error.notice.started_session`), after "runs" in the Tools view's own line. 时段 or 会话 / 工作階段 may read better.
 4. **`error.op.not_live`, `error.op.not_running`, `error.op.not_open`, `error.op.not_forming`:** live and running are both 进行中 on the page, so two of these read almost alike (它不在进行中。 and 它没有在进行。).
 5. **`error.notice.you_on_fleet_page`:** 你（在 {org} 的页面上）takes a device's name's place in "{device} 使用了 …", and a space follows the bracket there.
@@ -142,3 +150,5 @@ A short refusal that the English writes without a capital or a full stop (`no su
 8. **Windows' own names**, from memory of its Chinese interfaces: 截图工具 / 剪取工具, 以系統管理員身分執行, 安全性原則, 已連線網路磁碟機, “文档” / 「文件」 for Documents.
 9. **Certificates in Traditional:** 憑證授權單位 is Microsoft's term, and 憑證要求 for a certificate request, where many would say 憑證簽署要求.
 10. **The locked strings about who may do what** (`*_not_allowed`): "The commander, the deputy and the team's lead add objectives." became 目标由指挥官、副指挥和该队伍的队长添加。, and "Only those who plan ops cancel them." 只有策划行动的人才能取消行动。 Check that none reads softer or stronger than the English.
+11. **The tools' locked strings:** the screenshots Capture Cargo deleted (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`), `error.lists.uex_refuses_version`, and what a device changed (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`: 更改了你的“军需处”清单 for "changed your shopping lists").
+12. **One and many:** where English has two codes for one bag and several (`did_its_bag_lost` and `did_its_bags_lost`, `rack_too_full_one` and `rack_too_full`), both Chinese strings read the same. That is meant.

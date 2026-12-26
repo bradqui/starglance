@@ -112,7 +112,7 @@ What the hub and the agent answer when something can't be done (the keys that st
 |---|---|
 | bag / bag type / bag slot (Mining) | Sack / Sacktyp / Sackplatz |
 | attached / stowed / rack | angebracht / verstaut / Halterung |
-| mining ship / carrier | Bergbauschiff / Transporter |
+| mining ship / carrier | Bergbauschiff / Träger |
 | rate (aUEC per SCU) | Preis |
 | tool records / mining records | Werkzeug-Aufzeichnungen / Bergbau-Aufzeichnungen |
 | session | Sitzung |
@@ -128,8 +128,19 @@ What the hub and the agent answer when something can't be done (the keys that st
 | prep item | Vorbereitungspunkt |
 | time (a field's value) | Zeitpunkt |
 | disk | Datenträger |
+| inert material (the line's name) | Inertes Material, as the game's HUD says it |
+| already had / corrected | Schon vorhanden / Korrigiert |
+| left at (a place) | „Bei {place} gelassen: …“ |
+| a list wants | verlangt ("gewünscht" stays for the amount wanted) |
+| taken back (a sale) / undone | zurückgenommen / Rückgängig gemacht |
+| what you already had (counted for a list) | aus deinem Bestand |
+| loose ore | loses Erz |
 
-Capture Cargo keeps its English name until the Tools pages are translated. An answer to a program (a bot, a script) keeps the field names it sends (`action`, `grants`, `kind`) and its lower-case start. A setting or a button named in a sentence stands in quotation marks („Diesen PC verknüpfen“), because German has no other way to show where the name ends.
+What a tool says after a change (`error.<tool>.did_*`), Capture Cargo's notes (`error.capture.note_*`) and the tools' own errors were added on 2026-12-26, after the Tools pages, and use those pages' words: „Fracht erfassen“ in quotation marks, "Träger" for a carrier, "Posten" for a line. The eleven earlier strings that had other words were changed to these the same day: the seven `error.capture.none_taken*` ("Capture Cargo"), `error.mining.bad_amount_unnamed`, `bad_quality_unnamed` and `bad_line` ("Zeile"), and `error.mining.bad_role` ("Transporter"). `error.mining.bad_how` says "an der Halterung oder verstaut", as the page does.
+
+In those lines a name that comes from the page (a ship, a bag, a list, a place) never has an article, so nothing has to agree with it: "in {ship}", "Frachtraum von {ship}", "bei {place}". A list of names stands with a participle, which is the same for one and for many ("{bags} entfernt.", "Bei {place} gelassen: {bags}."). What follows a ship in the same line says "Das Schiff" or "sein", never "sie".
+
+An answer to a program (a bot, a script) keeps the field names it sends (`action`, `grants`, `kind`) and its lower-case start. A setting or a button named in a sentence stands in quotation marks („Diesen PC verknüpfen“), because German has no other way to show where the name ends.
 
 Read these first:
 
@@ -140,3 +151,10 @@ Read these first:
 5. **`error.tools.holder_is_single`** ("Etwas, das Dinge enthält, gibt es nur einzeln.") and **`error.prep.bad_reading`** ("Vorbereitung, die das Spiel sieht, ist eines von: {options}."): the English is terse, and the German is a guess at the same thing.
 6. **`error.update.bad_channel`** says "stable oder beta", the values a program sends, where Settings says "Stabil" and "Beta". `error.key.scope` keeps "Scope", the integration API's word.
 7. **"gesperrt" for a suspended membership** against "blockiert" for what Windows or a port does.
+8. **What a tool did, as short lines:** "{name}: verkauft.", "{bags} abgenommen: unterwegs.", "Abgebaut: {what} +{scu}; inert +{inert_scu}.", "Schon vorhanden: … (Frachtraum eines Trägers, also nicht abgebaut)." Do they read as a person would write them?
+9. **"an {ship}" for a bag on a ship's rack** (`error.mining.did_bags_on`, `did_bag_added_on`) against "in {ship} verstaut", and "an der Halterung von {ship}".
+10. **The lines that follow another** and lean on it: "Sein {count} Sack ist verloren." and "Seine Kosten wurden auch zurückgenommen." (the ship's, the job's), "{bags} darin verstaut, mit dem, was drin ist.", "{scu} SCU darin sind verloren; …" for one bag and for several.
+11. **`error.mining.did_had_*_not_filling`,** "(wurde nicht befüllt, also nicht abgebaut)": the English "it" is whatever the ore was in, so the German names nothing.
+12. **`error.shopping.did_not_all_counted`,** "Nicht das ganze Material dafür ({materials}) wurde hier gezählt.", and **`error.shopping.did_had_counted`,** "{amount} aus deinem Bestand gezählt."
+13. **What a device did to a tool** (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "hat dein Hauptbuch geändert", "hat deine Steinbruch-Aufzeichnungen geändert", "hat deine Listen in der Beschaffung geändert".
+14. **The screenshots Capture Cargo deletes** (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says.
