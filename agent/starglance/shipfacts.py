@@ -398,8 +398,9 @@ class _Reading(Look):
 def extract(data: bytes, ini: str) -> dict:
     """``{"ships": {class: {id, name, maker, also, tags, bags, parts}}, "bags": {class: {id,
     name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags, stats,
-    places}}, "left": ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one for each it comes
-    with, of ``INSIDE`` only; ``also``: the class its name goes by, where that's another."""
+    places}}, "left": ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one
+    for each it comes with, of ``INSIDE`` only; ``also``: the class its name goes by, where
+    that's another."""
     reading = _Reading(GameDb(data), texts(ini))
     bags: dict[str, dict] = {}
     fits: dict[str, dict] = {}
