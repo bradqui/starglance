@@ -7,9 +7,10 @@
 
   const show = $derived(appWindow.inApp && !!appWindow.state?.frameless);
   const where = $derived(appWindow.state?.show_in ?? "both");
-  const fleetPane = $derived(appWindow.state?.pane === "fleet");
-  const close = $derived(t(fleetPane ? "window.close" : where === "taskbar" ? "window.quit" : "window.close_tray"));
-  const minimize = $derived(t(where === "tray" && !fleetPane ? "window.minimize_tray" : "window.minimize"));
+  /** A view's own window: its buttons are only about it. */
+  const own = $derived((appWindow.state?.pane ?? "main") !== "main");
+  const close = $derived(t(own ? "window.close" : where === "taskbar" ? "window.quit" : "window.close_tray"));
+  const minimize = $derived(t(where === "tray" && !own ? "window.minimize_tray" : "window.minimize"));
   const maximize = $derived(t(appWindow.state?.maximized ? "window.restore" : "window.maximize"));
 </script>
 
