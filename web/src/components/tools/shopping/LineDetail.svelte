@@ -2,26 +2,42 @@
   // One line of a list: how many, what you got for it, and where to get it (decision
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
-  import { age, finderItem, groupOffers, NEAREST, picked, price, shopsFor, trust, whereabouts, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
-  import { changeShopping, parsePrice, shopping, type Line } from "../../../lib/shopping.svelte";
+  import { craftTime } from "../../../lib/recipes";
+  import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Best from "../finder/Best.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
+  import Shops from "./Shops.svelte";
+  import Yours from "./Yours.svelte";
 
   let {
     line,
+    materials,
+    renew,
     now,
     here,
     prefs,
     writes,
     back,
     where,
+    onpick,
     onclose,
-  }: { line: Line; now: number; here: string | null; prefs: Prefs; writes: boolean; back: boolean; where: string; onclose: () => void } = $props();
+  }: {
+    line: Line;
+    /** The list's, for one that's crafted. */
+    materials: Material[];
+    /** Its recipe is another in the version that's installed now. */
+    renew: boolean;
+    /** A material was picked, to see how to get it. */
+    onpick: (id: string) => void;
+    now: number; here: string | null; prefs: Prefs; writes: boolean; back: boolean; where: string;
+    onclose: () => void;
+  } = $props();
 
   // The list is asked for again after every change, anyone's: only another line, or another
   // number left, starts these over, never what's being typed.
@@ -72,9 +88,19 @@
     { way: "buy", title: "Buy" },
     { way: "rent", title: "Rent" },
   ];
-  /** The shops shown in full, by line and way: another line starts with the nearest again. */
-  let opened = $state<string[]>([]);
-  const at = (p: string | null) => (p ? `at ${p}` : "place not said");
+  /** Its materials, each with how the list gets it. */
+  const takes = $derived(
+    (line.craft?.of ?? []).map((t) => ({ ...t, m: materials.find((m) => m.unit === t.unit && m.what.toLowerCase() === t.what.toLowerCase()) })),
+  );
+  const ready = $derived(canCraft(line, materials));
+  const crafted = () => changeShopping({ action: "crafted", need: line.id, amount: n, place });
+  function wayOf(m: Material): string {
+    if (!m.left) return "You have it";
+    if (m.met) return `${progress(m)} so far`;
+    if (m.how?.t === "mine") return m.how.place ? `Mine it at ${m.how.place}` : "Mine it";
+    if (m.offer) return `Buy it at ${[...new Set([m.offer.shop, m.offer.place])].join(", ")}`;
+    return "Mine it or find it";
+  }
 </script>
 
 <div class="top">
@@ -101,9 +127,41 @@
   {/if}
 </div>
 
-{#if item && line.left}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
+{#if item?.offers.length && line.left && !line.craft}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
 
-{#if writes && line.left}
+{#if line.craft && line.left}
+  <section>
+    <h3><span class="chip waychip craft">Craft</span><span class="sub">{craftTime(line.craft.s)} each</span></h3>
+    {#if renew}
+      <p class="set-alert warn">
+        The recipe is a different one in your version of the game now.
+        {#if writes}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "way", need: line.id, way: "craft" })}>Use the new one</button>{/if}
+      </p>
+    {/if}
+    <ul>
+      {#each takes as t (t.unit + t.what)}
+        <li>
+          <button type="button" class="pickway" disabled={!t.m} onclick={() => t.m && onpick(t.m.id)}>
+            <span class="at"><b>{t.what}</b>{#if t.m}<span class="sub">{wayOf(t.m)}</span>{/if}</span>
+            <span class="cost"><span class="price num">{much(t.n * line.left, t.unit)}</span>{#if line.left > 1}<span class="sub num">{much(t.n, t.unit)} each</span>{/if}</span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if line.craft.choice}<p class="sub">This recipe leaves you a choice of materials. The list counts the first ones.</p>{/if}
+    {#if writes}
+      <div class="form">
+        <span class="set-field"><span>How many</span><Amount label="How many you crafted" max={line.left} bind:value={n} /></span>
+        <label class="set-field"><span>Where they are</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
+        <button type="button" class="set-btn primary" disabled={shopping.busy} onclick={crafted}>Crafted</button>
+      </div>
+      <p class="sub after">
+        {ready ? `You have the materials for ${ready === line.left ? (ready === 1 ? "it" : "all of them") : ready}.` : "Not all its materials are counted for this list yet."} Crafted takes what was counted off your records.
+      </p>
+      <button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "got", need: line.id, amount: n, place })}>Got it another way</button>
+    {/if}
+  </section>
+{:else if writes && line.left}
   <section>
     <h3>Got it</h3>
     <div class="form">
@@ -116,67 +174,26 @@
   </section>
 {/if}
 
-{#if line.have.length && line.left}
-  <section>
-    <h3>Yours already</h3>
-    {#each line.have as h (h.id)}
-      <div class="held">
-        <span>{h.n} {at(h.place)} <span class="sub">· {age(h.t, now)}</span></span>
-        {#if writes}
-          <span class="btns">
-            <button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: line.id, holding: h.id })}>Use {h.n > 1 ? "them" : "it"}</button>
-            {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}
-          </span>
-        {/if}
-      </div>
-    {/each}
-  </section>
-{/if}
-
-{#if line.got.length}
-  <section>
-    <h3>Counted for this list</h3>
-    {#each line.got as h (h.id)}
-      <div class="held">
-        <span>{h.n} {h.gone ? `${h.gone} since` : at(h.place)} <span class="sub">{h.price != null ? `· ${price(h.price)} each ` : ""}· {age(h.t, now)}</span></span>
-        {#if writes && !h.gone}
-          <span class="btns">
-            <button type="button" class="set-btn small" title="It's still yours, and free for another list" onclick={() => changeShopping({ action: "release", need: line.id, holding: h.id })}>Not for this list</button>
-            {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}
-          </span>
-        {/if}
-      </div>
-    {/each}
-  </section>
-{/if}
+<Yours {line} {now} {writes} />
 
 {#if item}
   <section>
-    <h3>Where to get it</h3>
-    <button type="button" class="way" aria-pressed={!line.how} disabled={!writes} onclick={() => line.how && changeShopping({ action: "way", need: line.id })}>
-      <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
-    </button>
+    <h3>How to get it</h3>
+    {#if item.craft}
+      <button type="button" class="pickway" aria-pressed={!!line.craft} disabled={!writes} onclick={() => !line.craft && changeShopping({ action: "way", need: line.id, way: "craft" })}>
+        <span class="at"><b>Craft it</b><span class="sub">The list works out the materials.</span></span>
+        <span class="chip waychip craft">Craft</span>
+      </button>
+    {/if}
+    {#if item.offers.length}
+      <button type="button" class="pickway" aria-pressed={!line.how} disabled={!writes} onclick={() => line.how && changeShopping({ action: "way", need: line.id })}>
+        <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
+      </button>
+    {/if}
     {#each WAYS as { way, title } (way)}
-      {@const key = `${line.id} ${way}`}
-      {@const picks = line.how?.t === way ? item.offers.find((o) => o.way === way && o.at === line.how?.at) : undefined}
-      {@const { shown, more, count } = shopsFor(item.offers, way, opened.includes(key))}
-      {#if count}
+      {#if item.offers.some((o) => o.way === way)}
         <h4><span class="chip waychip {way}">{title}</span>{#if way === "rent"}<span class="sub">per day</span>{/if}</h4>
-        {#each groupOffers(picks && !shown.includes(picks) ? [...shown, picks] : shown, way) as g (g.name)}
-          <p class="sub ring">{g.name}</p>
-          {#each g.offers as o (o.at)}
-            {@const on = line.how?.t === way && line.how.at === o.at}
-            <button type="button" class="way" aria-pressed={on} disabled={!writes} onclick={() => !on && changeShopping({ action: "way", need: line.id, way, shop: o.at })}>
-              <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
-              <span class="cost"><span class="price num">{price(o.price)}</span><span class="sub num" class:late={o.old}>{trust(o, lists.state?.patch, now)}</span></span>
-            </button>
-          {/each}
-        {/each}
-        {#if more}
-          <button type="button" class="set-btn rest" onclick={() => (opened = [...opened, key])}>{more === 1 ? "Show the other shop" : `Show the other ${more} shops`}</button>
-        {:else if count > NEAREST}
-          <button type="button" class="set-btn rest" onclick={() => (opened = opened.filter((k) => k !== key))}>Show only the nearest {NEAREST}</button>
-        {/if}
+        <Shops key={line.id} offers={item.offers} {way} picked={line.how?.t === way ? line.how.at : undefined} {now} disabled={!writes} onpick={(o) => changeShopping({ action: "way", need: line.id, way, shop: o.at })} />
       {/if}
     {/each}
   </section>
@@ -214,15 +231,15 @@
   header > div {
     min-width: 0;
   }
-  .rest {
-    margin: 8px 0 4px;
-  }
   h2 {
     margin: 2px 0;
     font-size: 1.2rem;
     overflow-wrap: anywhere;
   }
   h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     margin: 0 0 6px;
     font-size: 0.92rem;
   }
@@ -240,9 +257,6 @@
     margin: 0;
     color: var(--text-3);
     font-size: 0.78rem;
-  }
-  .ring {
-    margin: 6px 0 2px;
   }
   .want {
     display: flex;
@@ -269,16 +283,6 @@
   .form .set-btn {
     justify-content: center;
   }
-  .held {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 10px;
-    padding: 5px 0;
-    font-size: 0.85rem;
-  }
-  .btns,
   .foot {
     display: flex;
     flex-wrap: wrap;
@@ -289,53 +293,12 @@
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }
-  .way {
-    all: unset;
-    box-sizing: border-box;
-    width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 2px 12px;
-    align-items: center;
-    padding: 6px 8px;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
+  ul {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
   }
-  .way:disabled {
-    cursor: default;
-  }
-  .way[aria-pressed="true"] {
-    background: var(--accent-dim);
-    box-shadow: inset 3px 0 0 var(--accent);
-  }
-  @media (hover: hover) {
-    .way:not(:disabled):hover {
-      background-color: var(--panel-2);
-    }
-  }
-  .way:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-  .at,
-  .cost {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  .at b {
-    font-size: 0.86rem;
-    font-weight: 600;
-  }
-  .cost {
-    align-items: flex-end;
-  }
-  .price {
-    font-weight: 600;
-  }
-  @media (pointer: coarse) {
-    .way {
-      min-height: 44px;
-    }
+  .after {
+    margin: 8px 0;
   }
 </style>

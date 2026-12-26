@@ -452,7 +452,7 @@
                       </span>
                     {/if}
                   </button>
-                  {#if adds && r.near}<button type="button" class="set-btn small" aria-label="Add {r.name}" title="Add one, from any shop" onclick={() => addToList({ item: r.id, amount: 1 })}>+ Add</button>{/if}
+                  {#if adds}{@const craft = !r.near || query.way === "craft"}<button type="button" class="set-btn small" aria-label="Add {r.name}" title={craft ? "Add one, to craft" : "Add one, from any shop"} onclick={() => addToList({ item: r.id, amount: 1, ...(craft ? { way: "craft" as const } : {}) })}>+ Add</button>{/if}
                 </div>
               {:else}
                 {#if results}

@@ -33,6 +33,10 @@ export interface Offer {
   old: boolean;
   /** Reported before the live version came out. */
   before: boolean;
+  /** Material: the smallest box it's sold in, in SCU; its price is for 1. */
+  box?: number;
+  /** In a plan: how much to buy there. */
+  buys?: number;
 }
 
 export interface FinderRow {

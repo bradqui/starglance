@@ -132,6 +132,7 @@
   font-size: 0.8rem;
 }
 .shop .sec .n {
+  flex: none;
   color: var(--text-3);
   font-size: 0.74rem;
 }
@@ -339,13 +340,14 @@
 .shop .waychip.buy,
 .shop .waychip.rent,
 .shop .waychip.craft,
+.shop .waychip.mine,
 .shop .waychip.listed {
   color: color-mix(in srgb, var(--way) 60%, var(--text));
   border-color: color-mix(in srgb, var(--way) 40%, transparent);
   background: color-mix(in srgb, var(--way) 13%, transparent);
 }
 /* Bold fills its status chips and leaves the rest gray: these are filled too. */
-[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .listed) {
+[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .mine, .listed) {
   background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
   color: color-mix(in srgb, var(--way) 45%, var(--text));
 }
@@ -354,6 +356,9 @@
 }
 .shop .waychip.rent {
   --way: var(--nav);
+}
+.shop .waychip.mine {
+  --way: var(--good);
 }
 .shop .waychip.craft {
   --way: var(--accent-2);
@@ -405,4 +410,61 @@
 /* A row that starts with its tile. */
 .shop .item.pictured {
   grid-template-columns: auto minmax(0, 1fr) auto;
+}
+/* One of several ways to get a line, or a line to open from another: a row to tap. */
+.shop .pickway {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+.shop .pickway:disabled {
+  cursor: default;
+}
+.shop .pickway[aria-pressed="true"] {
+  background: var(--accent-dim);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+@media (hover: hover) {
+  .shop .pickway:not(:disabled):hover {
+    background-color: var(--panel-2);
+  }
+}
+.shop .pickway:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.shop .pickway :is(.at, .cost) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.shop .pickway .at b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.shop .pickway .cost {
+  align-items: flex-end;
+}
+.shop .pickway .price {
+  font-weight: 600;
+}
+.shop .pickway .sub {
+  color: var(--text-3);
+  font-size: 0.78rem;
+}
+.shop .pickway .sub.late {
+  color: var(--warn);
+}
+@media (pointer: coarse) {
+  .shop .pickway {
+    min-height: 44px;
+  }
 }

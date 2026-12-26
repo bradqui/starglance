@@ -52,7 +52,7 @@ log = logging.getLogger(__name__)
 
 FORMAT = 1
 """The shape of the files kept: another one is fetched again, not guessed at."""
-NEEDS = {"finder": uex.SHOPS + uex.AGES, "shopping": uex.SHOPS + uex.AGES}
+NEEDS = {"finder": uex.SHOPS + uex.AGES, "shopping": uex.SHOPS + uex.AGES + uex.GOODS}
 """The lists each tool needs, fetched while it's open."""
 HOUR = 3600
 MAX_BYTES = 40_000_000
