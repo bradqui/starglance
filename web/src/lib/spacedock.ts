@@ -254,6 +254,17 @@ export function placesOf(m: DockMount): string[][] {
   return m.spots.map((s) => [s, ...deeper.filter((d) => d.startsWith(`${s}/`))]);
 }
 
+/** The places that can be picked on the 3D ship, as ``placesOf``: all but the ship's own. */
+export const pickable = (mounts: DockMount[]): string[][] => mounts.flatMap((m) => [...(m.fixed ? [] : placesOf(m)), ...pickable(m.on)]);
+
+/** What's meant by picking a place on the ship: a gimbal is picked for the gun on it, which its
+ * page leads to and from. */
+export function meant(mounts: DockMount[], spot: string): string {
+  const m = findMount(mounts, rowOf(mounts, spot))?.mount;
+  const on = m?.kind === "Turret" ? m.on.filter((x) => x.has).flatMap((x) => x.spots.filter((s) => s.startsWith(`${spot}/`))) : [];
+  return on.length === 1 ? on[0] : spot;
+}
+
 /** What's on the ship that it doesn't come with, and every place on that, the outer ones first
  * (decision 385.1). */
 export function wornOf(mounts: DockMount[], under = ""): WornPart[] {

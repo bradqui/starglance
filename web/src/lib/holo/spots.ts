@@ -111,3 +111,34 @@ export function refits(stock: Map<string, StockPort>, worn: WornPart[], learned:
 }
 /** A part's place, whichever ship it's on. */
 export const placeKey = (cls: string, name: string): string => `${cls}/${name}`.toLowerCase();
+
+// ---------------------------------------------------------------- picking on the ship
+
+/** The place to pick for a part: its own, or the nearest one out that can be (decision 0.1). */
+export function pickableOf(spot: string, can: Set<string>): string | null {
+  for (let s = spot; s; s = s.slice(0, Math.max(0, s.lastIndexOf("/")))) if (can.has(s)) return s;
+  return null;
+}
+/** Right on a mark's own dot, in pixels. */
+const DOT = 5;
+/** What's meant by a click or a tap: a mark's own dot; the part right there, which may be behind
+ * the hull, since those show through; else a place marked very near; else a
+ * part around it, then a mark, within `reach` pixels, since a gun is a few pixels wide on a phone.
+ * `on`: the place of the part so far from the point. Of two in one place, a gimbal and the gun on
+ * it, the gun. */
+export function nearest(on: (dx: number, dy: number) => string | null, marks: { spot: string; away: number }[], reach: number): string | null {
+  const mark = (within: number): string | null => {
+    const near = marks.filter((m) => m.away <= within);
+    const least = Math.min(...near.map((m) => m.away));
+    const same = near.filter((m) => m.away <= least + 4);
+    return same.sort((a, b) => b.spot.split("/").length - a.spot.split("/").length)[0]?.spot ?? null;
+  };
+  const around = (r: number): string | null => {
+    for (let i = 0; i < 8; i++) {
+      const hit = on(Math.cos((i * Math.PI) / 4) * r, Math.sin((i * Math.PI) / 4) * r);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return mark(DOT) ?? on(0, 0) ?? mark(reach / 3) ?? around(reach / 2) ?? around(reach) ?? mark(reach);
+}
