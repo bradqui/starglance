@@ -1,4 +1,4 @@
-// Where a ship's mounts are on its 3D model (spec decision 0.1): FleetYards lists every place on
+// Where a ship's mounts are on its 3D model (spec decision 381.1): FleetYards lists every place on
 // a ship by its name, on what it's on, and where it is from there. Kept apart from the engine
 // so it can be checked without three.js.
 

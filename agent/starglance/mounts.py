@@ -39,7 +39,7 @@ log = logging.getLogger(__name__)
 SOURCE = "fleetyards"
 API = "https://api.fleetyards.net/v1"
 FORMAT = 2
-"""Of what's kept: 2 has the mounts' names (decision 0.1). An older copy is asked for again."""
+"""Of what's kept: 2 has the mounts' names (decision 381.1). An older copy is asked for again."""
 DAY = 86400
 WEEK = 7 * DAY
 """A copy is asked for again after this, when its ship is picked: patches change ships."""

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The picked ship in 3D with its mounts around it, a line from each box to where it is
-  // (decision 0.1). With less room the ship is over the list of mounts. Boxes stay where they are
+  // (decision 381.1). With less room the ship is over the list of mounts. Boxes stay where they are
   // while the ship turns, and are sorted again by hand only when it's let go. The lines are drawn
   // by the engine's own frames, which come only when something changed.
   import { onMount, untrack, type Snippet } from "svelte";

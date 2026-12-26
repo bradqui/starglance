@@ -8,7 +8,7 @@ are the price lists' (``publiclists.py``), and whose a ship is, the ledger's (``
 - **A mount goes by its path**, ``"3.0"``: the first place on the fourth mount. Mounts alike side by
   side are one, with how many. A mining laser's own places are ``"3.m"``: no source lists them.
 - **Where it is** on the 3D ship is its ``spots``: the names FleetYards has for each of them, from
-  the hull in (``"left_wing/gun"``), which the page finds in the model's own list (0.1).
+  the hull in (``"left_wing/gun"``), which the page finds in the model's own list (381.1).
 - **Without the mounts** only what's inside the ship is there, from what it comes with, and the
   page says so.
 """

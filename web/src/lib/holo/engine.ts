@@ -85,7 +85,7 @@ export interface HoloOptions {
   /** The big view, held still: the angle it was dragged to, or none after a double-click
    * put it back at the start. */
   onAngle?: (angle: Angle | null) => void;
-  /** Spacedock's view (decision 0.1): the ship alone, still, with where its mounts are. Nothing
+  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are. Nothing
    * in it moves by itself, so it's drawn only when something changed. */
   dock?: {
     /** Where each mark is, in the page's own pixels, after a frame that may have moved them:
