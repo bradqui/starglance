@@ -1,4 +1,5 @@
 // Small helpers for the hub's JSON API (same origin; the browser sends our Origin).
+import { t } from "./lang/lang.svelte";
 
 export class ApiError extends Error {
   constructor(
@@ -16,7 +17,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new ApiError((data as { error?: string }).error ?? `The hub said ${r.status}.`, r.status);
+  if (!r.ok) throw new ApiError((data as { error?: string }).error ?? t("kit.said.hub", { status: String(r.status) }), r.status);
   return data as T;
 }
 

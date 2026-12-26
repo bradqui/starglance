@@ -2,6 +2,7 @@
 // PC only, except marking: a paired device (Show on other devices) can mark a moment, and
 // the report is then made on the PC.
 import { appWindow } from "./appwin.svelte";
+import { t } from "./lang/lang.svelte";
 import { view } from "./remote.svelte";
 
 export async function reportCall<T = Record<string, unknown>>(path: string, body: unknown = {}): Promise<T> {
@@ -11,7 +12,7 @@ export async function reportCall<T = Record<string, unknown>>(path: string, body
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
+  if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
   return data as T;
 }
 
@@ -20,7 +21,7 @@ export async function markNow(): Promise<unknown> {
   if (!view.remote || view.full) return reportCall("mark");
   const r = await fetch("/api/mark", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `The PC said ${r.status}.`);
+  if (!r.ok) throw new Error(data.error ?? t("kit.said.pc", { status: String(r.status) }));
   return data;
 }
 

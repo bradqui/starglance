@@ -9,13 +9,9 @@ import { maybe } from "./lang/lang.svelte";
 export const LIGHTS = ["hit", "radr", "misl", "prox", "shld", "thr", "wpn", "pwr", "cool", "qdrv"] as const;
 
 /** Lights that are never a caution: getting hit is always a warning, and WPN is amber for
- * as long as the guns have less than full power, which is a setting, not a fault. The
- * words are the English of `warn.no_caution.<light>`, for the pages not moved to keys yet
- * (lang-files.test.ts holds them alike): new code uses `whyNoCaution`. */
-export const NO_CAUTION: Record<string, string> = {
-  hit: "Getting hit is always a warning",
-  wpn: "Amber only means your guns have less than full power",
-};
+ * as long as the guns have less than full power, which is a setting, not a fault. Why, in
+ * words, is `warn.no_caution.<light>` (`whyNoCaution`). */
+export const NO_CAUTION: Record<string, true> = { hit: true, wpn: true };
 
 /** Why a light is never a caution, in the language on show; null for one that can be. */
 export function whyNoCaution(light: string): string | null {

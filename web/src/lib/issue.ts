@@ -1,6 +1,7 @@
 // The project's bug form, filled in from a problem report (the same fields the agent's
 // report.py issue_url fills). GitHub has no way for a page to attach the file: the person
 // drags it into the form's "Log or recording" box.
+import { t } from "./lang/lang.svelte";
 
 export const ISSUE_URL = "https://github.com/bradqui/starglance/issues/new";
 
@@ -18,7 +19,7 @@ export function issueUrl(r: IssueFields, logs: string): string {
   if (r.expected?.trim()) body += `\n\nExpected: ${r.expected.trim()}`;
   const q = new URLSearchParams({
     template: "bug_report.yml",
-    title: (what.split("\n")[0] || "Problem report").slice(0, 80),
+    title: (what.split("\n")[0] || t("kit.issue.title")).slice(0, 80),
     what: body.slice(0, 1500),
     version: r.agent_version ?? "",
     part: r.part ?? "",

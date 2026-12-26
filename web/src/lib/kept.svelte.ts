@@ -3,6 +3,7 @@
 // the PC, or on a device with Full control. Without an agent (the demo) it lasts until the
 // page closes.
 import { cleanText } from "./custom/model";
+import { t } from "./lang/lang.svelte";
 
 const SAVE_DELAY_MS = 400;
 
@@ -37,7 +38,7 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
       this.fromAgent(((await r.json()) as Record<string, unknown>)[this.#key]);
       this.error = null;
     } catch {
-      this.error = `This page can't reach the agent, so your ${this.#key} didn't load.`;
+      this.error = t("kit.kept.load", { kind: this.#key });
     }
   }
 
@@ -158,9 +159,9 @@ export abstract class KeptStore<T extends { id: string; name: string; private?: 
         body: JSON.stringify({ [this.#key]: this.all }),
       });
       const body = (await r.json().catch(() => ({}))) as { error?: string };
-      this.error = r.ok ? null : `Your changes weren't saved. ${body.error ?? `The agent turned them down (${r.status}).`}`;
+      this.error = r.ok ? null : t("kit.kept.unsaved", { why: body.error ?? t("kit.kept.refused", { status: String(r.status) }) });
     } catch {
-      this.error = "Your changes weren't saved because this page can't reach the agent.";
+      this.error = t("kit.kept.unreachable");
     }
   }
 }

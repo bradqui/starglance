@@ -61,6 +61,8 @@
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone, pickSheet } from "./lib/phone.svelte";
+  import { maybe, t } from "./lib/lang/lang.svelte";
+  import T from "./components/T.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
   // and demo: no agent, so no Agent settings or problem reports, but the replay bar.
@@ -377,7 +379,7 @@
   // never over another dialog, Settings or an editor.
   const askLooks = $derived(
     speaks &&
-      (layoutStore.all.some((l) => !l.private) || themeStore.all.some((t) => !t.private)) &&
+      (layoutStore.all.some((l) => !l.private) || themeStore.all.some((th) => !th.private)) &&
       !(customizing || reporting || crewOpen || whatsNew || live.offer || editing || making || themeEditing || themeMaking),
   );
   function editTheme(id: string) {
@@ -482,16 +484,13 @@
       if (actionsStore.catalog) void actionsStore.refreshCatalog();
     });
   });
-  const WHY: Record<string, string> = {
-    off: "Switch it on under Settings → Agent, then restart the game.",
-    not_served: "CIG has it switched off in this build, so there's nothing to fix on this PC.",
-    passphrase: "Paste it under Settings → Agent.",
-  };
-  const why = $derived(
-    live.agent?.reason === "passphrase" && view.remote
-      ? "Paste it into Starglance on the PC, under Settings → Agent."
-      : (WHY[live.agent?.reason ?? ""] ?? "Make sure telemetry is on and the game is running."),
-  );
+  // (The reasons with words of their own: `app.why.off` and the rest.)
+  const WHY = ["off", "not_served", "passphrase"];
+  const why = $derived.by(() => {
+    const reason = live.agent?.reason ?? "";
+    if (reason === "passphrase" && view.remote) return t("app.why.passphrase_device");
+    return (WHY.includes(reason) ? maybe(`app.why.${reason}`) : null) ?? t("app.why.other");
+  });
   // The Actions drawer beside the dashboard: this PC, the full view (Compact has the panel).
   // (A phone has its Actions section instead.)
   const drawer = $derived(canAct && !compactNow && !phoneOn);
@@ -500,20 +499,20 @@
   // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
   const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
   const sections = $derived<PhoneSection[]>([
-    { id: "ship", label: "Ship", icon: ICONS.ship },
-    ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
+    { id: "ship", label: t("nav.ship"), icon: ICONS.ship },
+    ...(canAct ? [{ id: "actions", label: t("nav.actions"), icon: ICONS.actions }] : []),
     // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
-    ...(hasTools ? [{ id: "tools", label: "Tools", icon: ICONS.tools }] : []),
+    ...(hasTools ? [{ id: "tools", label: t("nav.tools"), icon: ICONS.tools }] : []),
     // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
-    ...(inFleet ? [{ id: "fleet", label: "Fleet", icon: ICONS.fleet }] : []),
-    { id: "more", label: "More", icon: ICONS.more },
+    ...(inFleet ? [{ id: "fleet", label: t("nav.fleet"), icon: ICONS.fleet }] : []),
+    { id: "more", label: t("nav.more"), icon: ICONS.more },
   ]);
   // The quick row (decision 283.3): in the top bar if there's room for the names, else under it.
   const quick = $derived(mine.filter((l) => !l.hidden));
   const quickOn = $derived(shownMode === "custom" && prefs.quickRow !== "off" && quick.length + (mayAuto ? 1 : 0) > 1);
-  const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? ["Auto"] : []), ...quick.map((l) => l.name)], pageSize().w));
+  const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? [t("style.auto.name")] : []), ...quick.map((l) => l.name)], pageSize().w));
   // Why a layout's Actions buttons don't work here.
-  const noActions = $derived(demo ? "Not in the demo" : canAct ? null : "Off on this device");
+  const noActions = $derived(demo ? t("app.actions.demo") : canAct ? null : t("app.actions.off_device"));
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, compact: compactNow, now, wing } : null,
   );
@@ -625,27 +624,25 @@
       <Radar />
       {#if live.socket !== "open"}
         {#if view.remote}
-          <h1>Can't reach the PC</h1>
-          <p>Make sure Starglance is running there with Show on other devices on. This page will reconnect by itself.</p>
+          <h1>{t("app.waiting.pc.title")}</h1>
+          <p>{t("app.waiting.pc.how", { show: t("devices.show.label") })}</p>
         {:else}
-          <h1>Can't reach the agent</h1>
-          <p>Start it with <code>python -m starglance run</code>. This page reconnects by itself.</p>
+          <h1>{t("app.waiting.agent.title")}</h1>
+          <p><T id="app.waiting.agent.how" /></p>
         {/if}
       {:else if live.agent?.connected}
-        <h1>Connected to Star Citizen</h1>
-        <p>Load into the game and your telemetry will appear here.</p>
+        <h1>{t("app.waiting.connected.title")}</h1>
+        <p>{t("app.waiting.connected.how")}</p>
       {:else}
-        <h1>Waiting for Star Citizen</h1>
-        <p>{live.agent?.message ?? "Starting"}. {why}</p>
+        <h1>{t("app.waiting.game.title")}</h1>
+        <p>{t("app.waiting.game.detail", { message: live.agent?.message ?? t("app.waiting.game.starting"), why })}</p>
       {/if}
     </section>
   {:else}
     {#if logOnly}
       <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
       <p class="focus-strip log-only" role="status">
-        <b>Game.log only.</b>
-        {live.agent?.message}. {why} You can still see what's in the game's log, like where you are,
-        your contracts, and what just happened. Actions work as usual.
+        <T id="app.log_only" values={{ message: live.agent?.message ?? "", why }} />
       </p>
     {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
@@ -723,9 +720,9 @@
 {#if themeMaking}
   <NewTheme
     {prefs}
-    onMake={(t, side) => {
+    onMake={(made, side) => {
       prefs.scheme = side;
-      editTheme(t.id);
+      editTheme(made.id);
     }}
     onClose={() => (themeMaking = false)}
   />
@@ -832,7 +829,8 @@
     color: var(--text-2);
     max-width: 46ch;
   }
-  code {
+  /* (Drawn by T.svelte, so it's reached from here.) */
+  .waiting :global(code) {
     font-family: var(--mono);
     background: var(--bg-2);
     border: 1px solid var(--line);

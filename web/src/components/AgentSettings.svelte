@@ -20,18 +20,16 @@
   import Seg from "./settings/Seg.svelte";
   import { DISCORD_URL } from "../lib/help";
   import { LOOKS_LEVELS, looksHint, type LooksLevel } from "../lib/look/levels";
+  import { t, when } from "../lib/lang/lang.svelte";
+  import T from "./T.svelte";
 
-  // Where the app shows (spec decision 96, issue #200).
-  const SHOW_IN: { id: ShowIn; label: string }[] = [
-    { id: "both", label: "Taskbar and tray" },
-    { id: "tray", label: "Tray only" },
-    { id: "taskbar", label: "Taskbar only" },
-  ];
-  const SHOW_IN_HINT: Record<ShowIn, string> = {
-    both: "Closing the window keeps Starglance running in the tray.",
-    tray: "There's no taskbar button, so closing or minimizing the window leaves Starglance in the tray.",
-    taskbar: "There's no tray icon, so closing the window quits Starglance and your fleet stops seeing you.",
-  };
+  // Where the app shows (spec decision 96, issue #200). Each one's words are keys
+  // (`agent.window.show.tray.label`, `.hint`), read when it's drawn.
+  const SHOW_IN: ShowIn[] = ["both", "tray", "taskbar"];
+  const showIn = $derived(SHOW_IN.map((id) => ({ id, label: t(`agent.window.show.${id}.label`) })));
+  // What a field shows as an example: an address and a folder, the same in every language.
+  const EXAMPLE_HUB = "fleet.example.org";
+  const EXAMPLE_FOLDER = "D:\\Games\\StarCitizen";
 
   let {
     store,
@@ -124,16 +122,13 @@
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error ?? `The agent said ${r.status}.`);
+    if (!r.ok) throw new Error(data.error ?? t("kit.said.agent", { status: String(r.status) }));
     info = data as State;
   }
   /** "18:42", or "Nov 24, 18:42" when it wasn't today. */
-  function checkedAt(t: number): string {
-    const d = new Date(t);
-    const time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    return d.toDateString() === new Date().toDateString()
-      ? time
-      : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+  function checkedAt(at: number): string {
+    const today = new Date(at).toDateString() === new Date().toDateString();
+    return when(at, { ...(today ? {} : { month: "short", day: "numeric" }), hour: "2-digit", minute: "2-digit" });
   }
 
   async function act(what: string, path: string, body: unknown) {
@@ -263,13 +258,13 @@
   }
 
   function live(f: Fleet): { text: string; ok: boolean } {
-    if (!f.enabled) return { text: "Paused", ok: false };
-    if (!info?.can_send) return { text: "Not sending (replay or --no-uplink)", ok: false };
+    if (!f.enabled) return { text: t("agent.fleet.status.paused"), ok: false };
+    if (!info?.can_send) return { text: t("agent.fleet.status.cannot"), ok: false };
     const u = uplinks[f.hub];
-    if (!u || u.state === "unlinked") return { text: f.sending ? "Connecting…" : "Not sending", ok: false };
-    if (u.state === "connected") return { text: "Connected", ok: true };
-    if (u.state === "rejected") return { text: u.message ?? "Refused by the hub", ok: false };
-    return { text: u.message ?? "Connecting…", ok: false };
+    if (!u || u.state === "unlinked") return { text: t(f.sending ? "agent.fleet.status.connecting" : "agent.fleet.status.not_sending"), ok: false };
+    if (u.state === "connected") return { text: t("agent.fleet.status.connected"), ok: true };
+    if (u.state === "rejected") return { text: u.message ?? t("agent.fleet.status.refused"), ok: false };
+    return { text: u.message ?? t("agent.fleet.status.connecting"), ok: false };
   }
   const offCount = (f: Fleet) => f.share.filter((s) => !s.on).length;
 </script>
@@ -278,12 +273,12 @@
 {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
 
 {#if !info}
-  <p class="set-note">Loading…</p>
+  <p class="set-note">{t("kit.loading")}</p>
 {:else}
   <section class="set-group">
-    <h3 class="set-title">{info.fleets.length > 1 ? "Fleets" : "Fleet"}</h3>
+    <h3 class="set-title">{t("agent.fleet.title", { count: info.fleets.length > 1 ? "many" : "one" })}</h3>
     {#if info.fleets.length > 1}
-      <p class="set-note">Each hub only sees what you share with it. Switch a fleet off to stop sending without leaving it.</p>
+      <p class="set-note">{t("agent.fleet.note")}</p>
     {/if}
     {#each info.fleets as f (f.hub)}
       {@const st = live(f)}
@@ -291,17 +286,15 @@
         <Toggle label={f.label} checked={f.enabled} disabled={busy === `fleet-${f.hub}`} onchange={(on) => enable(f, on)}>
           {#snippet hint()}
             <span class="status" class:ok={st.ok}><span class="set-dot" class:ok={st.ok} class:warn={!st.ok}></span>{st.text}</span>
-            <span>as {f.member ?? "you"} · {f.hub}</span>
+            <span>{f.member != null ? t("agent.fleet.as_member", { member: f.member, hub: f.hub }) : t("agent.fleet.as_you", { hub: f.hub })}</span>
           {/snippet}
         </Toggle>
         <Row
-          label="What you share"
-          hint={offCount(f)
-            ? `${offCount(f)} switched off for this hub`
-            : "You're sharing everything with this hub."}
+          label={t("agent.sharing.label")}
+          hint={offCount(f) ? t("agent.sharing.off", { n: offCount(f) }) : t("agent.sharing.all")}
         >
           <button class="set-btn" onclick={() => (open = open === f.hub ? null : f.hub)} aria-expanded={open === f.hub}>
-            {open === f.hub ? "Done" : "Change"}
+            {t(open === f.hub ? "kit.done" : "agent.sharing.change")}
           </button>
           {#snippet more()}
             {#if open === f.hub}
@@ -316,23 +309,21 @@
                   />
                 {/each}
               </div>
-              <p class="set-note">Anything you switch off here never gets sent to {f.label}.</p>
+              <p class="set-note">{t("agent.sharing.note", { fleet: f.label })}</p>
             {/if}
           {/snippet}
         </Row>
         <Toggle
-          label="Actions from its page"
-          hint={view.remote
-            ? "Lets you use your Actions from this fleet's page in a browser. You can only change this on the PC."
-            : "Lets you use your Actions from this fleet's page in a browser. Whoever runs its hub could use them too, while the game is in front."}
+          label={t("agent.fleet.actions.label")}
+          hint={t(view.remote ? "agent.fleet.actions.hint_device" : "agent.fleet.actions.hint")}
           checked={!!f.actions}
           disabled={view.remote || busy === `acts-${f.hub}`}
           onchange={(actions) => fleetActions(f, { actions })}
         />
         {#if f.actions}
           <Toggle
-            label="Guarded actions from its page"
-            hint="Adds eject, emergency exit, respawn, and the door locks, which you can't undo."
+            label={t("agent.fleet.guarded.label")}
+            hint={t("agent.fleet.guarded.hint")}
             checked={!!f.guarded}
             disabled={view.remote || busy === `acts-${f.hub}`}
             onchange={(guarded) => fleetActions(f, { guarded })}
@@ -340,12 +331,12 @@
         {/if}
         {#if uplinks[f.hub]?.looks}
           <Row
-            label="Your layouts and themes"
-            hint="{looksHint(f.looks ?? 'off', f.label)}{view.remote ? ' You can only change this on the PC.' : ''}"
+            label={t("looksq.label")}
+            hint={view.remote ? t("agent.fleet.looks.hint_device", { hint: looksHint(f.looks ?? "off", f.label) }) : looksHint(f.looks ?? "off", f.label)}
             stack
           >
             <Seg
-              label="Who gets your layouts and themes"
+              label={t("looksq.who")}
               options={LOOKS_LEVELS}
               value={f.looks ?? "off"}
               disabled={view.remote || busy === `looks-${f.hub}`}
@@ -354,13 +345,13 @@
             />
           </Row>
         {/if}
-        <Row label="Leave {f.label}" hint="This PC stops sending to it, and its hub forgets this PC.">
+        <Row label={t("agent.fleet.leave.label", { fleet: f.label })} hint={t("agent.fleet.leave.hint")}>
           <Ask
             class="set-btn danger"
-            label={busy === `leave-${f.hub}` ? "Leaving…" : "Leave"}
-            question="Leave {f.label}? This PC stops sending to it, and its hub forgets this PC. You can join again with an invite link."
-            yes="Leave"
-            no="Stay"
+            label={t(busy === `leave-${f.hub}` ? "agent.fleet.leave.busy" : "agent.fleet.leave.button")}
+            question={t("agent.fleet.leave.question", { fleet: f.label })}
+            yes={t("agent.fleet.leave.button")}
+            no={t("agent.fleet.leave.stay")}
             danger
             disabled={busy === `leave-${f.hub}`}
             onyes={() => leave(f)}
@@ -373,57 +364,57 @@
       <!-- Whom this PC sends to is decided at the PC (spec decision 99). -->
       <div class="set-card">
         <Row
-          label={info.fleets.length ? "Another org's fleet" : "Join your org's fleet"}
-          hint="You can only do this in Starglance on the PC."
+          label={t(info.fleets.length ? "agent.join.another" : "agent.join.yours")}
+          hint={t("agent.join.pc_only")}
           off
         />
       </div>
     {:else if !info.fleets.length || adding}
       <div class="set-card">
-        <Row label="Join {info.fleets.length ? "another org's" : "your org's"} fleet from its page" stack>
+        <Row label={t("agent.join.from_page", { which: info.fleets.length ? "another" : "yours" })} stack>
           {#snippet more()}
             <ol class="steps">
-              <li>Open the invite or hub address your org gave you in your browser.</li>
-              <li>Sign in, then click <b>Link this PC</b>.</li>
-              <li>Confirm it here in Starglance.</li>
+              <li>{t("agent.join.step1")}</li>
+              <li><T id="agent.join.step2" values={{ link: t("link.this_pc") }} /></li>
+              <li>{t("agent.join.step3")}</li>
             </ol>
             {#if manual}
               <form onsubmit={joinFleet}>
                 <label class="set-field"
-                  >The hub's address, or an invite link
+                  >{t("agent.join.target")}
                   <input
                     class="set-input"
                     type="text"
                     inputmode="url"
                     autocomplete="off"
                     spellcheck="false"
-                    placeholder="fleet.example.org"
+                    placeholder={EXAMPLE_HUB}
                     bind:value={target}
                     required
                   /></label
                 >
                 {#if isInvite}
                   <label class="set-field"
-                    >Your name in this fleet
-                    <input class="set-input" type="text" bind:value={name} maxlength="32" placeholder="Your in-game handle" required /></label
+                    >{t("agent.join.name")}
+                    <input class="set-input" type="text" bind:value={name} maxlength="32" placeholder={t("agent.join.name_hint")} required /></label
                   >
                 {/if}
                 <label class="set-field"
-                  >This PC's name on the hub
+                  >{t("agent.join.pc_name")}
                   <input class="set-input" type="text" bind:value={pcName} maxlength="32" autocomplete="off" spellcheck="false" /></label
                 >
                 <div class="buttons">
                   <button class="set-btn primary" type="submit" disabled={busy === "join" || !target.trim()}>
-                    {busy === "join" ? (info?.joining ? "Confirm in your browser…" : "Joining…") : isInvite ? "Join the fleet" : "Link this PC"}
+                    {t(busy === "join" ? (info?.joining ? "agent.join.confirming" : "agent.join.joining") : isInvite ? "agent.join.submit" : "link.this_pc")}
                   </button>
-                  {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
+                  {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>{t("kit.cancel")}</button>{/if}
                 </div>
-                {#if !isInvite}<p class="set-note">The hub's page opens in your browser so you can confirm it's you.</p>{/if}
+                {#if !isInvite}<p class="set-note">{t("agent.join.opens")}</p>{/if}
               </form>
             {:else}
               <div class="buttons">
-                <button class="set-btn" type="button" aria-expanded={manual} onclick={() => (manual = true)}>Enter the hub's address</button>
-                {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>Cancel</button>{/if}
+                <button class="set-btn" type="button" aria-expanded={manual} onclick={() => (manual = true)}>{t("agent.join.manual")}</button>
+                {#if info?.fleets.length}<button class="set-btn" type="button" onclick={() => (adding = false)}>{t("kit.cancel")}</button>{/if}
               </div>
             {/if}
           {/snippet}
@@ -431,22 +422,20 @@
       </div>
     {:else}
       <div class="set-card">
-        <Row label="Another org's fleet" hint="Each hub only gets what you share with it.">
-          <button class="set-btn" onclick={() => (adding = true)}>Join</button>
+        <Row label={t("agent.join.another")} hint={t("agent.join.another_hint")}>
+          <button class="set-btn" onclick={() => (adding = true)}>{t("agent.join.button")}</button>
         </Row>
       </div>
     {/if}
   </section>
 
   <Group
-    title="Game telemetry"
-    note={info.installs.length
-      ? "This is a line in the game's user.cfg file that lets Starglance read its telemetry. Switching it off puts the file back the way it was. From Star Citizen 5.0 on, the game's Options have this switch too."
-      : undefined}
+    title={t("agent.game.title")}
+    note={info.installs.length ? t("agent.game.note") : undefined}
   >
     {#each info.installs as i (i.path)}
       <Toggle
-        label={i.current ? `${i.channel} · this one` : i.channel}
+        label={i.current ? t("agent.game.current", { channel: i.channel }) : i.channel}
         hint={i.path}
         checked={i.telemetry}
         disabled={busy === `tel-${i.channel}`}
@@ -455,26 +444,21 @@
         {#snippet more()}
           {#if restartFor === i.channel && i.telemetry}<p class="set-alert warn">{info?.restart_note}</p>{/if}
           {#if i.in_game && !i.telemetry}
-            <p class="set-note">Game Telemetry is already on in the game's Options, so you don't need this switch. You can only turn it off there.</p>
+            <p class="set-note">{t("agent.game.in_game")}</p>
           {/if}
           {#if i.external}
-            <p class="set-alert warn">
-              <b>Local Services Access</b> is on <b>External</b> in the game's Options, so anyone on your network could read your game and
-              use actions in it. Starglance only needs <b>Local Only</b>.
-            </p>
+            <p class="set-alert warn"><T id="agent.game.external" /></p>
           {/if}
         {/snippet}
       </Toggle>
       {#if asksHere(i)}
         <Row
-          label="Game Telemetry passphrase · {i.channel}"
-          hint={i.pasted && !(i.current && gameReason === "passphrase")
-            ? "You pasted this one. It stays on this PC and only goes to the game."
-            : "Starglance couldn't find the game's passphrase. Copy it in the game under Options → Game Telemetry Passphrase."}
+          label={t("agent.game.pass.label", { channel: i.channel })}
+          hint={t(i.pasted && !(i.current && gameReason === "passphrase") ? "agent.game.pass.pasted" : "agent.game.pass.missing")}
           stack
         >
           {#if view.remote}
-            <p class="set-note">Paste it into Starglance on the PC.</p>
+            <p class="set-note">{t("agent.game.pass.on_pc")}</p>
           {:else}
             <form class="folder" onsubmit={(e) => (e.preventDefault(), savePass(i, pass))}>
               <input
@@ -482,16 +466,16 @@
                 type="password"
                 autocomplete="off"
                 spellcheck="false"
-                aria-label="Game Telemetry passphrase for {i.channel}"
-                placeholder="Paste it here"
+                aria-label={t("agent.game.pass.field", { channel: i.channel })}
+                placeholder={t("agent.game.pass.placeholder")}
                 maxlength="128"
                 bind:value={pass}
               />
               {#if passError}<p class="set-alert" role="alert">{passError}</p>{/if}
               <div class="buttons">
-                <button class="set-btn primary" type="submit" disabled={busy === `pass-${i.channel}` || !pass.trim()}>Save</button>
+                <button class="set-btn primary" type="submit" disabled={busy === `pass-${i.channel}` || !pass.trim()}>{t("kit.save")}</button>
                 {#if i.pasted}
-                  <button class="set-btn" type="button" disabled={busy === `pass-${i.channel}`} onclick={() => savePass(i, "")}>Forget it</button>
+                  <button class="set-btn" type="button" disabled={busy === `pass-${i.channel}`} onclick={() => savePass(i, "")}>{t("agent.game.pass.forget")}</button>
                 {/if}
               </div>
             </form>
@@ -499,30 +483,30 @@
         </Row>
       {/if}
     {:else}
-      <Row label="No Star Citizen install found" hint={canChoose ? "If it's somewhere else, choose its folder." : undefined}>
+      <Row label={t("agent.game.none.label")} hint={canChoose ? t("agent.game.none.hint") : undefined}>
         {#if canChoose}{@render chooser()}{/if}
       </Row>
     {/each}
     {#if canChoose && info.installs.length}
-      <Row label="Another copy of the game" hint="Choose a folder Starglance didn't find.">{@render chooser()}</Row>
+      <Row label={t("agent.game.other.label")} hint={t("agent.game.other.hint")}>{@render chooser()}</Row>
     {/if}
     {#if canChoose && (folderOpen || folderError)}
-      <Row label="The game's folder" hint="Your StarCitizen folder, the one with LIVE in it" stack>
+      <Row label={t("agent.game.folder.label")} hint={t("agent.game.folder.hint")} stack>
         <form class="folder" onsubmit={(e) => (e.preventDefault(), useFolder(folder))}>
           <input
             class="set-input"
             type="text"
             autocomplete="off"
             spellcheck="false"
-            aria-label="The game's folder"
-            placeholder="D:\Games\StarCitizen"
+            aria-label={t("agent.game.folder.label")}
+            placeholder={EXAMPLE_FOLDER}
             bind:value={folder}
             required
           />
           {#if folderError}<p class="set-alert" role="alert">{folderError}</p>{/if}
           <div class="buttons">
-            <button class="set-btn primary" type="submit" disabled={busy === "folder" || !folder.trim()}>Use this folder</button>
-            <button class="set-btn" type="button" onclick={() => ((folderOpen = false), (folderError = ""))}>Cancel</button>
+            <button class="set-btn primary" type="submit" disabled={busy === "folder" || !folder.trim()}>{t("agent.game.folder.use")}</button>
+            <button class="set-btn" type="button" onclick={() => ((folderOpen = false), (folderError = ""))}>{t("kit.cancel")}</button>
           </div>
         </form>
       </Row>
@@ -530,7 +514,7 @@
   </Group>
 
   {#snippet chooser()}
-    <button class="set-btn" type="button" disabled={busy === "folder"} onclick={chooseFolder}>Choose folder…</button>
+    <button class="set-btn" type="button" disabled={busy === "folder"} onclick={chooseFolder}>{t("agent.game.folder.choose")}</button>
   {/snippet}
 
   {#if info.lan}
@@ -547,62 +531,59 @@
   {#if u}
     {@const working = ["downloading", "checking", "installing"].includes(u.state)}
     <Group
-      title="Updates"
-      note="Starglance only downloads updates from the project's GitHub releases, and it checks each one before installing it."
+      title={t("agent.update.title")}
+      note={t("agent.update.note")}
     >
       <Row label="Starglance {versionName(u.current)}">
         {#snippet hint()}
-          {#if info?.agent_build}<b class="new">A test build: {info.agent_build}.</b>{/if}
-          {#if u.available}<b class="new">{versionName(u.available)} is out.</b>
-            {#if u.auto && u.can && u.waits_until && u.waits_until > Date.now()}It installs by itself after {checkedAt(u.waits_until)}.{/if}
+          {#if info?.agent_build}<b class="new">{t("agent.update.test_build", { build: info.agent_build })}</b>{/if}
+          {#if u.available}<b class="new">{t("agent.update.out", { version: versionName(u.available) })}</b>
+            {#if u.auto && u.can && u.waits_until && u.waits_until > Date.now()}{t("agent.update.waits", { time: checkedAt(u.waits_until) })}{/if}
           {:else if u.check_error}<span class="warn">{u.check_error}</span>
-          {:else if u.check || info?.fleets.length}You're up to date{u.checked ? `, as of ${checkedAt(u.checked)}` : ""}.
-          {:else}The regular check is off and you're not in a fleet, so Starglance won't hear about new versions. Use Check now or look at the
-            <a href={u.releases} target="_blank" rel="noopener noreferrer">releases page</a>.{/if}
+          {:else if u.check || info?.fleets.length}{u.checked ? t("agent.update.current_as_of", { time: checkedAt(u.checked) }) : t("agent.update.current")}
+          {:else}<T id="agent.update.unheard" values={{ check: t("agent.update.check_now") }}
+              >{#snippet a(words: string)}<a href={u.releases} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T
+            >{/if}
         {/snippet}
         {#if u.available && view.remote}
           <!-- A device with Full control: updating is the PC's alone (spec decision 68). -->
-          <span class="set-hint">Update on the PC</span>
+          <span class="set-hint">{t("agent.update.on_pc")}</span>
         {:else if u.available && u.can}
           <button class="set-btn primary" disabled={working || busy === "update"} onclick={() => act("update", "update", {})}>
             {u.state === "downloading"
-              ? `Downloading… ${Math.round((u.progress ?? 0) * 100)}%`
+              ? t("agent.update.downloading", { percent: Math.round((u.progress ?? 0) * 100) })
               : u.state === "checking"
-                ? "Checking the download…"
+                ? t("agent.update.checking_download")
                 : u.state === "installing"
-                  ? "Restarting…"
-                  : `Update to ${versionName(u.available)}`}
+                  ? t("update.restarting")
+                  : t("agent.update.to", { version: versionName(u.available) })}
           </button>
         {:else if u.available}
-          <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">Download {versionName(u.available)}</a>
+          <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">{t("agent.update.download", { version: versionName(u.available) })}</a>
         {:else}
           <button
             class="set-btn"
             disabled={u.checking || busy === "checknow" || working}
-            onclick={() => act("checknow", "update/check-now", {})}>{u.checking ? "Checking…" : "Check now"}</button
+            onclick={() => act("checknow", "update/check-now", {})}>{t(u.checking ? "agent.update.check_busy" : "agent.update.check_now")}</button
           >
         {/if}
         {#snippet more()}
           {#if u.state === "error" && u.error}
             <p class="set-alert" role="alert">
-              {u.error} <a href={u.releases} target="_blank" rel="noopener noreferrer">Releases page</a>
+              {u.error} <a href={u.releases} target="_blank" rel="noopener noreferrer">{t("agent.update.releases")}</a>
             </p>
           {/if}
         {/snippet}
       </Row>
       <Row
-        label="Channel"
-        hint={view.remote
-          ? "You choose this on the PC."
-          : u.channel === "beta"
-            ? "You get new versions early, so some things may not work yet."
-            : "You get finished releases only."}
+        label={t("agent.update.channel.label")}
+        hint={t(view.remote ? "agent.update.channel.on_pc" : u.channel === "beta" ? "agent.update.channel.beta_hint" : "agent.update.channel.stable_hint")}
       >
         <Seg
-          label="Channel"
+          label={t("agent.update.channel.label")}
           options={[
-            { id: "stable", label: "Stable" },
-            { id: "beta", label: "Beta" },
+            { id: "stable", label: t("agent.update.channel.stable") },
+            { id: "beta", label: t("agent.update.channel.beta") },
           ]}
           value={u.channel}
           disabled={view.remote || busy === "channel" || working}
@@ -611,35 +592,33 @@
       </Row>
       {#if u.channel === "stable" && isBeta(u.current) && !u.available && !view.remote}
         <Row
-          label="Still on {versionName(u.current)}"
-          hint="You'll get the next Stable release once it's newer than this beta, or you can go back now."
+          label={t("agent.update.still.label", { version: versionName(u.current) })}
+          hint={t("agent.update.still.hint")}
         >
           {#if u.can}
             <Ask
-              label={u.stable ? `Go back to ${u.stable}` : "Go back to Stable"}
-              question="Go back to {u.stable ?? 'the latest Stable release'}? Starglance restarts, and your settings and fleet links stay."
-              yes="Go back"
+              label={u.stable ? t("agent.update.back.to", { version: u.stable }) : t("agent.update.back.stable")}
+              question={u.stable != null ? t("agent.update.back.question", { version: u.stable }) : t("agent.update.back.question_latest")}
+              yes={t("agent.update.back.yes")}
               disabled={working || busy === "channel"}
               onyes={() => act("channel", "update/channel", { channel: "stable", now: true })}
             />
           {:else}
-            <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">Releases page</a>
+            <a class="set-btn" href={u.releases} target="_blank" rel="noopener noreferrer">{t("agent.update.releases")}</a>
           {/if}
         </Row>
       {/if}
       <Toggle
-        label="Check for new versions"
-        hint="Asks GitHub for the latest version at startup and every few hours. It doesn't send anything about you or your game."
+        label={t("agent.update.check.label")}
+        hint={t("agent.update.check.hint")}
         checked={u.check !== false}
         disabled={busy === "check"}
         onchange={(on) => act("check", "update/check", { on })}
       />
       {#if u.can && !view.remote}
         <Toggle
-          label="Update automatically"
-          hint={u.channel === "beta"
-            ? "Installs new versions as soon as they're out, with no day's wait, and restarts by itself when Star Citizen isn't running."
-            : "Installs new versions a day after they come out and restarts by itself when Star Citizen isn't running."}
+          label={t("agent.update.auto.label")}
+          hint={t(u.channel === "beta" ? "agent.update.auto.beta" : "agent.update.auto.stable")}
           checked={u.auto}
           disabled={busy === "auto"}
           onchange={(on) => act("auto", "update/auto", { on })}
@@ -652,34 +631,31 @@
 
   {#if info.reports?.available}
     {@const r = info.reports}
-    <Group title="Problem reports">
-      {#snippet note()}
-        If something looks wrong, <b>Report a problem</b> puts the minutes around it into one file for your fleet's admins or a GitHub
-        issue. You can also mark the moment with the flag in the top bar and report it later.
-      {/snippet}
-      <Row label="Report a problem" hint={r.keep ? "Covers the last few minutes or a moment you marked." : "Switch on the setting below first."}>
-        <button class="set-btn" disabled={!r.keep} onclick={openReport}>Report…</button>
+    <Group title={t("report.group.title")}>
+      {#snippet note()}<T id="agent.report.note" values={{ report: t("report.title") }} />{/snippet}
+      <Row label={t("report.title")} hint={t(r.keep ? "agent.report.hint" : "agent.report.off")}>
+        <button class="set-btn" disabled={!r.keep} onclick={openReport}>{t("agent.report.button")}</button>
       </Row>
       <Toggle
-        label="Keep the last {r.keep_minutes} minutes"
-        hint="Keeps what the game sent on this PC only, in 1 to 2.5 MB. Moments you mark are kept for a day. Switching this off deletes all of it."
+        label={t("report.keep.label", { minutes: r.keep_minutes })}
+        hint={t("agent.report.keep_hint")}
         checked={r.keep}
         disabled={busy === "keep"}
         onchange={(on) => reportSet("keep", "keep", { on })}
       />
       <Row
-        label="Hotkey to mark a moment"
-        hint={r.hotkey_on ? "Works in the game and plays a short sound. The key won't do anything else while this is on." : "Lets you mark a moment without leaving the game."}
+        label={t("agent.report.hotkey.label")}
+        hint={t(r.hotkey_on ? "agent.report.hotkey.on" : "agent.report.hotkey.hint")}
         off={!r.keep}
       >
         <select
           class="set-select"
-          aria-label="Hotkey to mark a moment"
+          aria-label={t("agent.report.hotkey.label")}
           value={r.hotkey ?? ""}
           disabled={busy === "hotkey" || !r.keep}
           onchange={(e) => reportSet("hotkey", "hotkey", { key: e.currentTarget.value || null })}
         >
-          <option value="">Off</option>
+          <option value="">{t("agent.report.hotkey.none")}</option>
           {#each r.hotkeys as h (h.id)}<option value={h.id}>{h.label}</option>{/each}
         </select>
         {#snippet more()}
@@ -691,43 +667,39 @@
 
   {#if appWindow.inApp && appWindow.state}
     {@const w = appWindow.state}
-    <Group title="Window">
+    <Group title={t("agent.window.title")}>
       <Toggle
-        label="Hide the title bar"
-        hint="You can still drag the window by its top bar."
+        label={t("agent.window.frameless.label")}
+        hint={t("agent.window.frameless.hint")}
         checked={w.frameless}
         onchange={(on) => appWindow.setFrameless(on)}
       />
       <Toggle
-        label="Always on top"
-        hint="Keeps the window above the game."
+        label={t("agent.window.on_top.label")}
+        hint={t("agent.window.on_top.hint")}
         checked={w.on_top}
         onchange={(on) => appWindow.setOnTop(on)}
       />
       {#if w.keep_front !== undefined}
         <Toggle
-          label="Keep the game in front"
-          hint="Clicking or touching Starglance won't take the keyboard from the game, so your Actions still get there. It takes it only while you type in a box."
+          label={t("agent.window.front.label")}
+          hint={t("agent.window.front.hint")}
           checked={w.keep_front}
           onchange={(on) => appWindow.setKeepFront(on)}
         />
       {/if}
-      <Row label="Show Starglance in" hint={SHOW_IN_HINT[w.show_in ?? "both"]} stack>
+      <Row label={t("agent.window.show.label")} hint={t(`agent.window.show.${w.show_in ?? "both"}.hint`)} stack>
         <Seg
-          label="Show Starglance in"
-          options={SHOW_IN}
+          label={t("agent.window.show.label")}
+          options={showIn}
           fill
           value={w.show_in ?? "both"}
           onchange={(where) => appWindow.setShowIn(where)}
         />
       </Row>
       <Toggle
-        label="Start with Windows"
-        hint={w.autostart === null
-          ? "Only works in the installed starglance.exe."
-          : w.show_in === "taskbar"
-            ? "Starts minimized when you sign in."
-            : "Starts in the tray when you sign in."}
+        label={t("agent.window.autostart.label")}
+        hint={t(w.autostart === null ? "agent.window.autostart.exe_only" : w.show_in === "taskbar" ? "agent.window.autostart.minimized" : "agent.window.autostart.tray")}
         checked={!!w.autostart}
         disabled={w.autostart === null}
         onchange={(on) => appWindow.setAutostart(on)}
@@ -735,14 +707,16 @@
     </Group>
   {/if}
 
-  <Group title="Help">
-    <Row label="Ask on the Starglance Discord" hint="Other players and the developers are there to help.">
+  <Group title={t("agent.help.title")}>
+    <Row label={t("agent.help.label")} hint={t("agent.help.hint")}>
       <a class="set-btn" href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a>
     </Row>
   </Group>
 
   <p class="set-note">
-    Agent {versionName(info.agent_version)}{#if info.agent_build}, test build <b>{info.agent_build}</b>{/if}. These settings are saved on this PC.
+    {#if info.agent_build}<T id="agent.about_build" values={{ version: versionName(info.agent_version), build: info.agent_build }} />{:else}{t("agent.about", {
+        version: versionName(info.agent_version),
+      })}{/if}
   </p>
 {/if}
 </div>
