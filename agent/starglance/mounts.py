@@ -38,7 +38,8 @@ log = logging.getLogger(__name__)
 
 SOURCE = "fleetyards"
 API = "https://api.fleetyards.net/v1"
-FORMAT = 1
+FORMAT = 2
+"""Of what's kept: 2 has the mounts' names (decision 381.1). An older copy is asked for again."""
 DAY = 86400
 WEEK = 7 * DAY
 """A copy is asked for again after this, when its ship is picked: patches change ships."""
@@ -79,8 +80,9 @@ def trim(raw: Any) -> list[dict]:
             n = h.get(name)
             return n if isinstance(n, int) and not isinstance(n, bool) else 0
 
-        most = size("maxSize")
+        most, name = size("maxSize"), h.get("name")
         return {
+            "name": name.lower()[:120] if isinstance(name, str) else "",
             "kinds": kinds,
             "least": size("minSize") or most,
             "most": most,
@@ -102,7 +104,15 @@ def trim(raw: Any) -> list[dict]:
 
 def mounts(kept: list[dict]) -> tuple[Mount, ...]:
     return tuple(
-        Mount(frozenset(m["kinds"]), m["least"], m["most"], m["fixed"], m["has"], mounts(m["on"]))
+        Mount(
+            frozenset(m["kinds"]),
+            m["least"],
+            m["most"],
+            m["fixed"],
+            m["has"],
+            mounts(m["on"]),
+            m["name"],
+        )
         for m in kept
     )
 
