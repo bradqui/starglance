@@ -1,5 +1,5 @@
 """What's sold where, whoever said so: the catalog the Market and the other tools search
-(spec decisions 287.1 and 287.4), and what's crafted that nobody sells (360.2).
+(spec decisions 287.1 and 287.4), and what's crafted (360.2) or looted (369.2) that nobody sells.
 
 Plain rows in, answers out. Nothing here downloads, keeps or logs anything, so the agent and
 the hub can share it and give the same answers. A source (``uex.py`` is the first) turns
@@ -27,8 +27,8 @@ MAX_ROWS = 100
 SHIPS = "Ships and vehicles"
 MATERIALS = "Commodities"
 OTHER = "Other"
-"""The section of something crafted that's like nothing the shops sell."""
-CRAFT = "craft"
+"""The section of something that's like nothing the shops sell."""
+CRAFT, LOOT = "craft", "loot"
 HYPHENS = re.compile("[-\u2010\u2011\u2013]")
 HERE, NEAR, SYSTEM, ELSEWHERE = range(4)
 _GAME_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -126,8 +126,17 @@ class Catalog:
         self.recipes: dict[str, dict] = {}
         """By the thing's id here (``craft``)."""
         self.unsold: dict[str, Thing] = {}
-        """What's crafted and nobody sells. Apart from ``things``, which all have prices."""
+        """What's crafted or looted and nobody sells. Apart from ``things``, which all have
+        prices."""
+        self.looted: dict[str, dict] = {}
+        """What can turn up as loot, by the thing's id here (``loot``)."""
+        self._made: dict[str, dict] = {}
+        self._found: dict[str, dict] = {}
+        self._sites: dict[str, list[dict]] = {}
         self._unsold_named: dict[str, Thing] = {}
+        self._merged: dict[str, Thing] = {}
+        """The other ids of unsold things that are one here by their name. A line may have been
+        kept by one of them: which id is the thing's can change with a build of the game."""
         self.old_days = old_days or {}
         self.patch = patch
         self._clock = clock
@@ -158,30 +167,68 @@ class Catalog:
 
     def craft(self, recipes: dict[str, dict]) -> None:
         """How things are made (``recipes``, by the game's ids, each with ``name``, ``maker``
-        and ``kind``, the game's own two words for what it is). What nobody sells goes in the
-        section where the shops have most of its kind."""
-        found, unsold = {}, []
+        and ``kind``, the game's own two words for what it is)."""
+        self._made = recipes
+        self._shelve()
+
+    def loot(self, items: dict[str, dict], sites: dict[str, list[dict]] | None = None) -> None:
+        """What can turn up as loot, by the game's ids, with the same and ``rarity`` and ``at``,
+        the places it's singled out for. ``sites``: each place's, by name and where they are."""
+        self._found, self._sites = items, sites or {}
+        self._shelve()
+
+    def _shelve(self) -> None:
+        """What nobody sells goes in the section where the shops have most of its kind."""
+        recipes: dict[str, dict] = {}
+        looted: dict[str, dict] = {}
+        unsold: list[tuple[str, dict, bool]] = []
         shelves: dict[tuple, Counter] = {}
-        for rid, recipe in recipes.items():
-            thing = self._sold(rid, recipe["name"])
-            if thing is None:
-                unsold.append((rid, recipe))
-                continue
-            found.setdefault(thing.id, recipe)
-            kind = tuple(recipe["kind"])
-            for like in (kind, kind[:1]):
-                shelves.setdefault(like, Counter())[thing.section, thing.category] += 1
+
+        def turns_up(tid: str, item: dict) -> None:
+            """Several of the game's can be one thing here, by their name: a rarity is said
+            only when it's all of theirs."""
+            was = looted.get(tid)
+            same_one = was is None or was["rarity"] == item["rarity"]
+            looted[tid] = {
+                "rarity": item["rarity"] if same_one else "",
+                "at": sorted({*item["at"], *(was["at"] if was else ())}),
+            }
+
+        for known, crafted in ((self._made, True), (self._found, False)):
+            for rid, item in known.items():
+                thing = self._sold(rid, item["name"])
+                if thing is None:
+                    unsold.append((rid, item, crafted))
+                    continue
+                if crafted:
+                    recipes.setdefault(thing.id, item)
+                else:
+                    turns_up(thing.id, item)
+                kind = tuple(item["kind"])
+                for like in (kind, kind[:1]):
+                    shelves.setdefault(like, Counter())[thing.section, thing.category] += 1
         self.unsold = {}
-        for rid, recipe in unsold:
-            kind = tuple(recipe["kind"])
-            like = shelves.get(kind) or shelves.get(kind[:1])
-            # The most of them, then by name, so it's the same each time.
-            shelf = min(like, key=lambda s: (-like[s], s)) if like else (OTHER, OTHER)
-            self.unsold[rid] = Thing(rid, recipe["name"], *shelf, recipe["maker"])
-            found[rid] = recipe
-        self._unsold_named = {t.name.casefold(): t for t in self.unsold.values()}
+        self._unsold_named = {}
+        self._merged = {}
+        for rid, item, crafted in unsold:
+            thing = self.unsold.get(rid)
+            if thing is None and not crafted:
+                thing = self._unsold_named.get(item["name"].casefold())
+            if thing is None:
+                kind = tuple(item["kind"])
+                like = shelves.get(kind) or shelves.get(kind[:1])
+                # The most of them, then by name, so it's the same each time.
+                shelf = min(like, key=lambda s: (-like[s], s)) if like else (OTHER, OTHER)
+                thing = self.unsold[rid] = Thing(rid, item["name"], *shelf, item["maker"])
+                self._unsold_named[item["name"].casefold()] = thing
+            if crafted:
+                recipes[rid] = item
+            else:
+                turns_up(thing.id, item)
+                if thing.id != rid:
+                    self._merged[rid] = thing
         self._index(self.unsold.values())
-        self.recipes = found
+        self.recipes, self.looted = recipes, looted
 
     def _all(self) -> dict[str, Thing]:
         return {**self.things, **self.unsold} if self.unsold else self.things
@@ -256,14 +303,18 @@ class Catalog:
         }
 
     def get(self, tid: str) -> Thing | None:
-        """What a page picked here: sold, or only crafted."""
-        return self.things.get(tid) or self.unsold.get(tid)
+        """What a page picked here, sold or not."""
+        return self.things.get(tid) or self.unsold.get(tid) or self._merged.get(tid)
 
     def find(self, tid: str, name: str) -> Thing | None:
         """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
         A source's own number only picks between two of one name. What somebody sells first,
-        then what's only crafted."""
-        return self._sold(tid, name) or self._among(self.unsold, self._unsold_named, tid, name)
+        then the rest."""
+        return (
+            self._sold(tid, name)
+            or self._merged.get(tid)
+            or self._among(self.unsold, self._unsold_named, tid, name)
+        )
 
     def _sold(self, tid: str, name: str) -> Thing | None:
         return self._among(self.things, self._by_name, tid, name)
@@ -397,15 +448,18 @@ class Catalog:
         """A page of results: each with its nearest price, its lowest, and how many shops.
         With nothing looked for, also which sections they're in, to pick one from. ``ids``:
         only among these, in their order (what the player viewed); ``only``: and of what's found,
-        only these (what goes on a ship), whose sections are then in ``within``, whatever else
-        is looked for. ``way``: "buy", "rent" or
-        "craft"; what nobody sells has no price (``near`` and ``low`` are None)."""
+        only these (what goes on a ship). ``way``: "buy", "rent", "craft" or "loot", which has
+        what's in a certain place first; what nobody sells has no price (``near`` and ``low``
+        are None). ``within``: the sections of all that these filters together leave, whatever
+        words or section are looked for, to pick another from; None with no filter on."""
         rings = self.rings(where)
         # Each word joined and as it's spaced: "multi-tool" finds "Multi Tool" too.
         both = [(a, " ".join(b.split())) for a, b in map(spellings, q.split())]
         words = [w for w in both if w[0]][:8]
         phrases = {" ".join(w[n] for w in words) for n in (0, 1)}
-        found = []
+        found, left = [], []
+        filtered = bool(way or here) or ids is not None or only is not None
+        others = {CRAFT: self.recipes, LOOT: self.looted}
         everything = self._all()
         among = everything.values()
         if ids is not None:
@@ -413,16 +467,22 @@ class Catalog:
         for t in among:
             if only is not None and t.id not in only:
                 continue
-            if (section and t.section != section) or (category and t.category != category):
+            looked_for = (
+                (not section or t.section == section)
+                and (not category or t.category == category)
+                and all(a in t.words or b in t.words for a, b in words)
+            )
+            if not (looked_for or filtered):
                 continue
-            if words and not all(a in t.words or b in t.words for a, b in words):
+            if way in others and t.id not in others[way]:
                 continue
-            if way == CRAFT and t.id not in self.recipes:
-                continue
-            offers = [o for o in t.offers if way in ("", CRAFT) or o.way == way]
+            offers = [o for o in t.offers if way == "" or way in others or o.way == way]
             if here:
                 offers = [o for o in offers if rings and rings[o.at] == HERE]
-            if not offers and (here or way not in ("", CRAFT)):
+            if not offers and (here or (way and way not in others)):
+                continue
+            left.append(t)
+            if not looked_for:
                 continue
             # A ship's rent and its price aren't compared: buying is the price it's known by.
             bought = [o for o in offers if o.way == "buy"] or offers
@@ -434,6 +494,8 @@ class Catalog:
             found.append((rank, t, near, low, offers))
         if ids is None:
             found.sort(key=self._order(sort, rings))
+            if way == LOOT:  # as they were, otherwise: a sort keeps the order of equals
+                found.sort(key=lambda f: (f[0], not self.looted[f[1].id]["at"]))
         limit = max(1, min(limit, MAX_ROWS))
         offset = max(0, offset)
         return {
@@ -445,9 +507,7 @@ class Catalog:
             "sections": None
             if words or section or ids is not None
             else self.sections(f[1] for f in found),
-            "within": None
-            if only is None
-            else self.sections(t for t in everything.values() if t.id in only),
+            "within": self.sections(left) if filtered else None,
             "rows": [
                 {
                     "id": t.id,
@@ -456,7 +516,8 @@ class Catalog:
                     "category": t.category,
                     "maker": t.maker,
                     "ways": sorted({o.way for o in offers})
-                    + ([CRAFT] if t.id in self.recipes else []),
+                    + [w for w, known in others.items() if t.id in known],
+                    "loot": self.looted.get(t.id),
                     "shops": len({o.at for o in offers}),
                     "near": self._offer(t, near, rings) if near else None,
                     "low": low.price if low else None,
@@ -466,11 +527,14 @@ class Catalog:
         }
 
     def item(self, tid: str, where: Location | None = None) -> dict | None:
-        """One item or ship with every price, nearest first, then cheapest, and how it's
-        crafted."""
+        """One item or ship with every price, nearest first, then cheapest, how it's
+        crafted and whether it's loot."""
         t = self.get(tid)
         if t is None:
             return None
+        loot = self.looted.get(t.id)
+        if loot is not None:  # their names, only here: a page of results doesn't need them
+            loot = {**loot, "sites": {p: self._sites[p] for p in loot["at"] if p in self._sites}}
         return {
             "id": t.id,
             "name": t.name,
@@ -482,4 +546,5 @@ class Catalog:
             "located": self.rings(where) is not None,
             "offers": self.offers(t, where),
             "craft": self.recipes.get(t.id),
+            "loot": loot,
         }

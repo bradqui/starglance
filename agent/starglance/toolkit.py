@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, ClassVar
 from .errors import Coded, Did, Invalid, Value, telling
 
 if TYPE_CHECKING:
-    from .toolledger import Ledger
+    from .toolledger import Key, Ledger
     from .toolsessions import ToolSessions
     from .toolstore import ToolStore
 
@@ -121,6 +121,13 @@ class Tool:
 
     def session_ended(self, sid: str) -> None:
         """One of its sessions ended."""
+
+    def ship_destroyed(
+        self, db: sqlite3.Connection, ships: list[sqlite3.Row], lost: dict[Key, float], t: int
+    ) -> None:
+        """A ship was destroyed (``YourShips.destroyed``), with the ``ships`` in it after it:
+        all this material was ``lost``. In the change that says so, and undone with it when
+        what's written is on those ships' entries, or a record about the first."""
 
     # ------------------------------------------------------------ what it's asked
 
