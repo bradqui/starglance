@@ -146,6 +146,105 @@ def test_the_ledger_only_destroys_a_ship_of_yours():
     assert tools.ledger.entry(friends) is None
 
 
+# ---------------------------------------------------------------- the same in the Ledger (380.4)
+
+
+def test_quarrys_ship_moves_and_is_renamed_in_the_ledger(rig):  # noqa: F811
+    tools, m, ships, _ = rig
+    p, shield = loaded(tools, m, ships)
+    loose = bag(m, "Bag 4")["id"]
+    m.bags_move([loose], to=None, how="station", place="Area18")
+    was = m.state()
+    before = dump(tools)
+
+    def same() -> None:
+        """Its place on the list, bags, ore and session."""
+        now = m.state()
+        assert [s["id"] for s in now["ships"]] == [s["id"] for s in was["ships"]]
+        assert [(b["id"], b["in"], b["fill"]) for b in now["bags"]] == [
+            (b["id"], b["in"], b["fill"]) for b in was["bags"]
+        ]
+        assert now["session"] == was["session"]
+
+    with pytest.raises(ValueError, match="There's Example Shield in Prospector"):
+        do(tools, "move", id=p, place="Orison")
+    moved = do(tools, "move", id=p, place="Orison", aboard="along")
+    assert next(s for s in m.state()["ships"] if s["id"] == p)["place"] == "Orison"
+    assert tools.ledger.entry(shield)["container_id"] == p
+    same()
+    do(tools, "undo", rev=moved["undo"])
+    assert dump(tools) == before
+    named = do(tools, "rename", id=p, name="Digger")
+    assert names(m) == ["Digger", "Liberator"]
+    assert next(b for b in m.state()["bags"] if b["id"] == loose)["came_from"] == "Digger"
+    same()
+    do(tools, "undo", rev=named["undo"])
+    assert dump(tools) == before
+    do(tools, "known", id=p)
+    same()
+    with pytest.raises(ValueError, match="another ship named"):
+        do(tools, "rename", id=p, name="liberator")
+
+
+def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F811
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0, ship="Prospector", place="Area18"))
+    p, shield = loaded(tools, m, ships)
+    before = dump(tools)
+    with pytest.raises(ValueError, match="Do you still have Prospector"):
+        do(tools, "forget", id=p, aboard="along")
+    with pytest.raises(ValueError, match="There's 4 bags, Example Shield and 11.00 SCU in Pros"):
+        do(tools, "forget", id=p, still=False)
+    with pytest.raises(ValueError, match="can't stay behind"):
+        do(tools, "forget", id=p, still=False, aboard="stay")  # the refined Gold
+    assert dump(tools) == before
+    done = do(tools, "forget", id=p, still=False, aboard="along")
+    assert done["said"] == (
+        "Prospector is no longer recorded as yours. 4 bags, Example Shield and 11.00 SCU lost. "
+        "What you mined still counts."
+    )
+    assert names(m) == ["Liberator"] and m.state()["session"]["lost"] == 6.0
+    tools.feed(snap(T0 + MIN, ship="Prospector", place="Orison"))  # you're still in it
+    do(tools, "undo", rev=done["undo"])
+    assert dump(tools) == before
+    gold = next(iter(tools.ledger.lines(p, "refined").values()))["id"]
+    with tools.store.write() as db:
+        tools.ledger.gone(db, gold, "sold", T0)
+    full = m.state()["ships"][0]["fill"]
+    before = dump(tools)
+    done = do(tools, "forget", id=p, still=False, aboard="stay")
+    left = [b for b in m.state()["bags"] if b["in"] is None]
+    assert len(left) == 4 and sum(b["fill"] for b in left) == full, "its bags keep their ore"
+    assert {(b["how"], b["place"]) for b in left} == {("station", "Area18")}
+    assert tools.ledger.entry(shield)["place"] == "Area18"
+    assert m.state()["session"]["lost"] == 0
+    do(tools, "undo", rev=done["undo"])
+    assert dump(tools) == before
+
+
+def test_a_ship_a_list_counts_still_counts_when_its_gone(rig):  # noqa: F811
+    tools, m, _, _ = rig
+    eid = bought(tools, "Test Kite")
+    m.ship_take(eid, "Kite", "carrier", 0, None)
+    with tools.store.write() as db:
+        tools.ledger.claim(db, "need", "a list's line", eid, 1, T0)
+    paid = dump(tools)["records"]
+    done = do(tools, "forget", id=eid, still=False)
+    assert "Your list still counts it." in done["said"]
+    assert tools.ledger.entry(eid) is None and dump(tools)["records"] == paid
+
+
+def test_a_friends_ship_is_quarrys_only():
+    tools, _, _ = keeper(ToolStore(None))
+    tools.handles = {"testpilot"}
+    friends = owned(tools, "Test Kite", source="seen", whose="Kestrel", tool="mining")
+    (row,) = tools.tool("cargo").state()["things"]
+    assert not (row["free"] or row["removable"] or row["mine"])
+    for action in ("move", "rename", "known", "forget"):
+        with pytest.raises(ValueError, match="Another tool keeps that"):
+            do(tools, action, id=friends, place="Orison", name="Mine", still=False)
+
+
 # ---------------------------------------------------------------- the game says it
 
 

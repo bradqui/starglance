@@ -205,18 +205,19 @@ def loaded(hold_) -> tuple[str, str, str]:
     return ship, inner, hold_.add("Medpen", amount=3, into=inner)
 
 
-def test_what_is_in_a_ship_that_goes_is_asked_about(hold_, why="sold"):
+def test_what_is_in_a_ship_that_goes_is_asked_about(hold_):
     ship, inner, pens = loaded(hold_)
     before = hold_.dump()
-    with pytest.raises(ValueError, match="There's Rover in Hull. Was that"):
-        hold_.do(why, id=ship)
+    with pytest.raises(ValueError, match="There's 4 items in Hull. Is that gone too"):
+        hold_.do("forget", id=ship)
     assert hold_.dump() == before
-    done = hold_.do(why, id=ship, aboard="along")
-    assert hold_.all() == {}
-    assert {t["state"] for t in hold_.c.state()["gone"]} == {why}
+    done = hold_.do("forget", id=ship, aboard="along")
+    said = "Hull is no longer recorded as yours. 3 items lost. Rover is still yours, empty."
+    assert done["said"] == said
+    assert set(hold_.all()) == {inner}
     hold_.do("undo", rev=done["undo"])
     assert hold_.dump() == before
-    done = hold_.do(why, id=ship, aboard="stay")
+    done = hold_.do("forget", id=ship, aboard="stay")
     things = hold_.all()
     assert set(things) == {inner, pens} and things[pens]["in"] == inner
     assert (things[inner]["in"], things[inner]["place"]) == (None, "Area18")
@@ -247,14 +248,17 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
         led.put(db, ship, ("Gold", "refined", 640), 3, {HAD: 3}, source="entered", t=T0)
         bag = led.add(db, "bag", "Bag", t=T0, source="entered", name="Bag 1", inside=quarrys)
     gold = next(t["id"] for t in hold_.all().values() if t["what"] == "Gold")
-    assert not any(hold_.all()[i]["free"] for i in (quarrys, gold, bag))
+    assert not any(hold_.all()[i]["free"] for i in (gold, bag))
     before = hold_.dump()
     for action in ("move", "used", "sold", "lost", "known", "forget"):
-        for eid in (quarrys, gold, bag):
+        for eid in (gold, bag):
             with pytest.raises(ValueError, match="Another tool keeps that"):
                 hold_.do(action, id=eid, place="Lorville")
-    with pytest.raises(ValueError, match="Material in Hull is another tool's"):
-        hold_.do("sold", id=ship, aboard="along")
+    for eid in (ship, quarrys):
+        with pytest.raises(ValueError, match="nobody to sell a ship to"):
+            hold_.do("sold", id=eid)
+    with pytest.raises(ValueError, match="can't stay behind"):
+        hold_.do("forget", id=ship, aboard="stay")
     with pytest.raises(ValueError, match="say Destroyed"):
         hold_.do("lost", id=ship, aboard="along")
     assert hold_.dump() == before
@@ -266,13 +270,13 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
 
 def test_a_ship_isnt_used_and_a_mistake_is_only_of_what_was_entered_here(hold_):
     ship = hold_.add("Hull", kind="ship")
-    with pytest.raises(ValueError, match="sold or lost"):
+    with pytest.raises(ValueError, match="isn't used up"):
         hold_.do("used", id=ship)
     got, _ = hold_.bought(1, 50)
     with pytest.raises(ValueError, match="A list in Requisitions counts that"):
         hold_.do("forget", id=got)
     hold_.do("add", name="Medpen", into=ship)
-    with pytest.raises(ValueError, match="things in Hull"):
+    with pytest.raises(ValueError, match="There's Medpen in Hull"):
         hold_.do("forget", id=ship)
     pens = next(t["id"] for t in hold_.all().values() if t["what"] == "Medpen")
     hold_.do("forget", id=pens)

@@ -222,8 +222,9 @@ class Mining(Selling, Changing):
     def _flush(self, aboard: tuple[str, str | None, int]) -> bool:
         """False: not written now (the file is busy), so ask again."""
         cid, place, t = aboard
-        if self.store.newer:
-            return True
+        row = self.ledger.entry(cid)
+        if self.store.newer or row is None or not self.details(row):
+            return True  # off the list, in whichever tool that was said: not Quarry's to say
         try:
             with self.store.write(watching=True) as db:
                 self.ledger.known(db, cid, t, place, self.sessions.where)
@@ -504,9 +505,6 @@ class Mining(Selling, Changing):
         with self.store.write() as db:
             if "name" in changed:
                 self.ledger.rename(db, cid, name)
-                for b in self._yours("bag"):
-                    if self.details(b).get("came_from") and self._left(b["id"]) == cid:
-                        self.set_details(db, b["id"], came_from=name)
             own = {k: new[k] for k in ("role", "rack", "bag_type") if k in changed}
             if own:
                 self.set_details(db, cid, **own)
@@ -540,11 +538,10 @@ class Mining(Selling, Changing):
         return row["f"] if row else None
 
     def _came_from(self, bag: sqlite3.Row) -> str | None:
-        """The ship a loose bag came out of, as it's called now: another tool may have renamed
-        it since."""
+        """The ship a loose bag came out of, as it's called now, whichever tool renamed it, or
+        was called last if you no longer have it."""
         was = self.details(bag).get("came_from")
-        ship = self.ledger.entry(self._left(bag["id"]) or "", "ship") if was else None
-        return ship["name"] if ship is not None else was
+        return (self.ledger.called(self._left(bag["id"]) or "") or was) if was else None
 
     def _insert_ship(
         self, name: str, type_: str, details: dict, source: str = "entered", whose=None
@@ -729,7 +726,7 @@ class Mining(Selling, Changing):
                     " in it ", " in its own hold "
                 )
             self._remove(db, [cid], t, {"aboard": aboard})
-        return self._off(cid, self.done([said]))
+        return self.done([said])
 
     def _let_go(self, row: sqlite3.Row, mine: bool) -> dict:
         """Off Quarry's list, and nothing else: + Ship offers it again, with what's in it."""
@@ -743,13 +740,7 @@ class Mining(Selling, Changing):
             said += f", with {aboard} in it." if mine and aboard else "." if mine else ""
             return Said(said, "container", cid, {}, None)
 
-        return self._off(cid, self._change("let_go", work))
-
-    def _off(self, cid: str, out: dict) -> dict:
-        """It's off the list: Quarry no longer says where it is, though you may be in it."""
-        if self._aboard is not None and self._aboard[0] == cid:
-            self._aboard = None
-        return out
+        return self._change("let_go", work)
 
     def _gone(self, row: sqlite3.Row) -> dict:
         """You no longer have it, and what was in it is lost with it, but for a ship of yours."""
@@ -761,7 +752,7 @@ class Mining(Selling, Changing):
             said = " ".join(x for x in (f"Removed {name}.", gone.said(), gone.kept_said()) if x)
             return Said(said, "container", cid, gone.data(), None)
 
-        return self._off(cid, self._change("removed", work))
+        return self._change("removed", work)
 
     def done(self, lines: list[str]) -> dict:
         """Undo is of the last change only, so one that has none ends it."""
