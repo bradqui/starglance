@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coatOf, costSaid, FACTORY, figures, findMount, howMany, LIVERY, liveryBox, loadoutsOf, mountGroups, mountName, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout } from "./spacedock";
+import { coatOf, costSaid, FACTORY, figures, findMount, howMany, inShort, LIVERY, liveryBox, loadoutsOf, mountGroups, mountName, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, listed: false, sold: null, ...o });
@@ -37,6 +37,9 @@ describe("the parts that go there", () => {
     const shield = (delay: number) => ({ ...own, stats: { kind: "Shield", size: 1, delay } });
     expect(figures(shield(2), shield(5))[0].beside, "sooner is better").toBe(1);
     expect(figures(shield(2), own)[0].beside, "nothing to compare with").toBe(0);
+  });
+  it("have shorter names where there's little room", () => {
+    expect(["Damage per second", "Damage per shot", "Range"].map(inShort)).toEqual(["Damage/sec", "Damage/shot", "Range"]);
   });
   it("are sorted by a figure, a price or a name, what has none last", () => {
     const parts = [gun("B", 90, { sold: sold(500, 0) }), gun("C", 200), gun("A", 90, { sold: sold(100, 2) }), { ...gun("D", 0), stats: null }];
