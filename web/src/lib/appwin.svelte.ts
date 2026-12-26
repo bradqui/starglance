@@ -11,6 +11,11 @@ export interface AppState {
   /** Where the app shows (spec decision 96): the taskbar and the tray (closing hides to the
    * tray), the tray only (no taskbar button), or the taskbar only (closing quits). */
   show_in: ShowIn;
+  /** Clicking or touching Starglance leaves the game in front (decision 364.1). An app from
+   * before it has none. */
+  keep_front?: boolean;
+  /** Which window this page is in: the main one, or the fleet's own (decision 364.2). */
+  pane?: "main" | "fleet";
 }
 
 export type ShowIn = "both" | "tray" | "taskbar";
@@ -30,6 +35,11 @@ interface AppApi {
   open_settings(url: string, title: string): Promise<boolean>;
   /** Actions in a small window of their own, on top of the game (spec decision 60). */
   open_actions(): Promise<boolean>;
+  /** The fleet in a window of its own (decision 364.2). */
+  open_fleet?(): Promise<boolean>;
+  set_keep_front?(on: boolean): Promise<AppState>;
+  /** A text box was tapped, or left, with the game kept in front. */
+  typing?(on: boolean): Promise<void>;
   /** Windows' folder picker: the game's folder, when Starglance didn't find it (issue #166). */
   pick_folder(): Promise<string | null>;
   /** Windows' save dialog, for a layout, a theme or a backup (lib/share), as base64. No name:
@@ -106,6 +116,10 @@ class AppWindow {
   async setAutostart(on: boolean): Promise<void> {
     if (this.api) this.state = await this.api.set_autostart(on);
   }
+  async setKeepFront(on: boolean): Promise<void> {
+    if (this.api?.set_keep_front) this.state = await this.api.set_keep_front(on);
+  }
+  typing = (on: boolean) => void this.api?.typing?.(on);
   async setShowIn(where: ShowIn): Promise<void> {
     if (this.api?.set_show_in) this.state = await this.api.set_show_in(where);
   }
@@ -119,4 +133,14 @@ export async function popOutActions(): Promise<void> {
   const api = window.pywebview?.api;
   if (api?.open_actions && (await api.open_actions())) return;
   window.open(`${location.origin}/?popout#actions`, "starglance-actions", "popup,width=520,height=560");
+}
+
+/** This page is the fleet in a window of its own (decision 364.2). */
+export const fleetWindow = typeof location !== "undefined" && new URLSearchParams(location.search).get("window") === "fleet";
+
+/** The fleet in a window of its own, for a second monitor: the app's, or a browser's. */
+export async function popOutFleet(): Promise<void> {
+  const api = window.pywebview?.api;
+  if (api?.open_fleet && (await api.open_fleet())) return;
+  window.open(`${location.origin}/?window=fleet#fleet`, "starglance-fleet", "popup,width=1280,height=800");
 }

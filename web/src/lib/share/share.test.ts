@@ -357,10 +357,10 @@ describe("restoring a backup", () => {
     const file = here({ layouts: [{ ...flight(), parts: [] }], themes: [{ ...themes()[0], radius: 31 }] });
     const m = merge(compare(file, mine), mine, all("both"));
     const now = defaultPrefs();
-    const was = { ...now, layout: "custom" as const, custom: "l-flight", theme: themes()[0].id, shipModels: "real" as const };
-    expect(lookFor(was, now, m)).toMatchObject({ layout: "custom", custom: m.layouts[1].id, theme: m.themes[1].id, shipModels: "ask" });
+    const was = { ...now, layout: "custom" as const, custom: "l-flight", theme: themes()[0].id, shipModels: "real" as const, itemPictures: "on" as const };
+    expect(lookFor(was, now, m)).toMatchObject({ layout: "custom", custom: m.layouts[1].id, theme: m.themes[1].id, shipModels: "ask", itemPictures: "ask" });
     expect(lookFor({ ...was, theme: "t-gone" }, now, m).theme).toBe(now.theme);
-    expect(lookFor(was, { ...now, shipModels: "real" }, m).shipModels).toBe("real");
+    expect(lookFor(was, { ...now, shipModels: "real" }, m)).toMatchObject({ shipModels: "real", itemPictures: "ask" });
     // The language is each browser's own choice: a file never changes it (decision 344.1).
     expect(lookFor({ ...was, lang: "de", langAsked: true }, { ...now, lang: "fr" }, m)).toMatchObject({ lang: "fr", langAsked: false });
     expect(lookFor({ ...was, lang: "de" }, now, m).lang).toBe("");
