@@ -5,6 +5,7 @@
 
 import type { Snippet } from "svelte";
 import type { MTotals } from "./mining";
+import type { Prefs } from "./prefs.svelte";
 
 export interface ToolSpan {
   value: string;
@@ -73,13 +74,22 @@ export interface ToolPart {
  * others do. */
 export interface ToolHostInfo {
   now: number;
+  /** Where you are, as one text that changes only when you get somewhere else. */
+  where: string;
+  /** Whether the agent is there: a page that asks it for things waits for this. */
+  socket: "connecting" | "open" | "closed";
   materials: Materials;
+  /** What this browser or window is set to. */
+  prefs: Prefs;
   /** The page fills the screen: only its columns scroll (decision 293.4). */
   framed: boolean;
   /** This page may change the tool: the PC, or a device with Full control. */
   writes: boolean;
   /** The same of any tool: whether a way into it leads somewhere (Mining's Refine ›). */
   may: (tool: ToolId) => boolean;
+  /** Another tool's own part, for a way into it (the Market's + Add): none while it can't be
+   * shown. */
+  part: (tool: ToolId) => unknown;
   /** The tool's sessions, for one that has them. */
   session: {
     running: boolean;
@@ -97,15 +107,16 @@ export interface ToolHostInfo {
   };
 }
 
-/** The tools in the Tool pick list: in the agent's order (toolregistry.py). */
-export type ToolId = "mining" | "refinery";
+/** The tools in the Tool pick list: in the agent's order (toolregistry.py). A tool's name is a
+ * place and only what's shown; its id is what everything is kept under, and never changes. */
+export type ToolId = "mining" | "refinery" | "finder" | "shopping" | "cargo";
 export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = [
   {
     id: "mining",
-    name: "Mining",
-    sub: "Your mining runs",
-    // A pickaxe: the handle and the head.
-    icon: "M3 13.5 10 6.5 M6.5 3.5c3 -1 5.5 -0.5 7 2 M9 4.5l2.5 2.5",
+    name: "Quarry",
+    sub: "Your mining runs, ships and bags",
+    // A pickaxe: the handle and a two-pointed head.
+    icon: "M2.5 14 11 5.5 M5.5 2.5Q12.5 4 14 11Q11.8 7.2 10.55 5.95Q9.3 4.7 5.5 2.5z",
   },
   {
     id: "refinery",
@@ -114,7 +125,48 @@ export const TOOLS: { id: ToolId; name: string; sub: string; icon: string }[] = 
     // A works: its floor, its roof and its door.
     icon: "M2.5 13.5h11 M4 13.5V7.5l4-3.5 4 3.5v6 M6.5 13.5v-3h3v3",
   },
+  {
+    id: "finder",
+    name: "Market",
+    sub: "Where things are sold, and for how much",
+    // A market stall: its awning, its posts and its counter.
+    icon: "M3.5 2.5h9l1.5 4H2z M2 6.5a2 2 0 0 0 4 0a2 2 0 0 0 4 0a2 2 0 0 0 4 0 M3.5 8.5v5 M12.5 8.5v5 M3.5 11h9",
+  },
+  {
+    id: "shopping",
+    name: "Requisitions",
+    sub: "What you need, and where to get it",
+    // A clipboard: its board, its clip and its lines.
+    icon: "M5.5 3.5h-2v10.5h9V3.5h-2 M5.5 2h5v3h-5z M6 8h4 M6 11h4",
+  },
+  {
+    id: "cargo",
+    name: "Ledger",
+    sub: "Everything you have, and where it is",
+    // An open book: its two pages and the fold between them.
+    icon: "M8 4.6Q5.4 2.9 1.8 3.2v9Q5.4 11.9 8 13.6Q10.6 11.9 14.2 12.2v-9Q10.6 2.9 8 4.6z M8 4.6v9",
+  },
 ];
+
+/** What a tool is called. */
+/** What else uses an entry than the tool that shows it: other tools' details on it, and what
+ * counts on it (`Ledger.others` in the agent). */
+export interface Also {
+  tools: string[];
+  claims: string[];
+}
+/** Whose each kind of claim is. */
+const CLAIMS: Record<string, string> = { need: "shopping" };
+
+/** "Requisitions uses it too.", "" when nothing else does: beside "Do you still have it?". */
+export function alsoSaid(also: Also | undefined): string {
+  if (!also || !(also.tools.length || also.claims.length)) return "";
+  const ids = [...also.tools, ...also.claims.map((c) => CLAIMS[c] ?? "")];
+  const names = [...new Set(ids.map((id) => TOOLS.find((t) => t.id === id)?.name ?? "Something else here"))];
+  return `${names.join(" and ")} ${names.length > 1 ? "use" : "uses"} it too.`;
+}
+
+export const toolName = (id: string): string => TOOLS.find((t) => t.id === id)?.name ?? "Tools";
 
 const PICK_KEY = "sg.tool";
 function savedTool(): ToolId {
@@ -126,8 +178,6 @@ function savedTool(): ToolId {
   }
   return TOOLS[0].id;
 }
-/** A phone's sheet of tools is open: from its button, or Tools tapped again in the bar. */
-export const toolSheet = $state({ open: false });
 /** The tool picked last (a saved preference: no Auto, it never follows what you do). */
 export const toolPick = $state<{ id: ToolId }>({ id: savedTool() });
 /** What's typed on the tool's page and not saved, in a word or two ("Update contents"): its page
@@ -180,6 +230,13 @@ async function post(path: string, body: Record<string, unknown>): Promise<Record
 /** Ask a tool to do something (its `do_<action>`): its answer, or an Error in plain words. */
 export async function toolCall<T = unknown>(tool: ToolId, body: Record<string, unknown>): Promise<T> {
   return (await post(tool, body)).result as T;
+}
+
+/** What a tool's last change did, with the number to undo it by, or why it couldn't be made. */
+export interface ChangeSaid {
+  text: string;
+  undo: number | null;
+  error: boolean;
 }
 
 export async function sessionCall(body: Record<string, unknown>): Promise<ToolSession | null> {

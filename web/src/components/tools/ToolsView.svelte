@@ -16,6 +16,8 @@
     spanNames,
     pickTool,
     toolPick,
+    toolLine,
+    toolName,
     TOOLS,
     unsaved,
     when,
@@ -26,28 +28,34 @@
     type ToolsState,
   } from "../../lib/tools.svelte";
   import { auec, scu } from "../../lib/mining";
+  import type { Prefs } from "../../lib/prefs.svelte";
   import { madeInAll, madeLabel } from "../../lib/sales";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Dialog from "../fleet/Dialog.svelte";
   import { PAGES } from "./pages";
-  import PhoneToolPick from "./PhoneToolPick.svelte";
+  import PhonePick from "../PhonePick.svelte";
 
   let {
     tools,
     problem = null,
     now,
+    where = "",
     framed = false,
     socket,
+    prefs,
   }: {
     tools: ToolsState | null;
     /** Why the records can't be opened: said here, and the rest of the cockpit carries on. */
     problem?: ToolsProblem | null;
     now: number;
+    /** Where the player is, for tools that go by it. */
+    where?: string;
     /** The view fills the screen and scrolls inside itself (decision 293.4). */
     framed?: boolean;
     socket: "connecting" | "open" | "closed";
+    prefs: Prefs;
   } = $props();
 
   const tool = $derived(TOOLS.find((t) => t.id === toolPick.id) ?? TOOLS[0]);
@@ -150,7 +158,7 @@
       const away = running.active_since == null ? "not in the game now" : "";
       return [activity.label, place, `${duration(activeMs(running, now))} in the game`, ships, away].filter(Boolean).join(" · ");
     }
-    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${other.label} first.`;
+    if (other) return `A ${other.label.toLowerCase()} session is running: one at a time, so end it in ${toolName(other.activity)} first.`;
     return offered
       ? `No session running · you're ${activity.label.toLowerCase()} now.`
       : "No session running. Start one when you begin; nothing starts by itself.";
@@ -158,10 +166,14 @@
 
   const host = $derived<ToolHostInfo>({
     now,
+    where,
+    socket,
     materials: tools?.materials ?? { bands: [], ores: [], inert: "" },
+    prefs,
     framed,
     writes: may(tool.id),
     may,
+    part: (id) => tools?.parts[id]?.state,
     session: {
       running: running != null,
       line: nowLine,
@@ -242,7 +254,7 @@
 {#if unsaved.next}
   {@const to = unsaved.next}
   <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
-    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {TOOLS.find((t) => t.id === to)?.name} now.</p>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {toolName(to)} now.</p>
     {#snippet footer()}
       <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
       <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
@@ -250,8 +262,23 @@
   </Dialog>
 {/if}
 
-<section class="tools" class:framed class:own={ownNow} class:wide={page.wide} aria-label="{tool.name}: your records">
-  {#if !tools && problem}
+<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? tool.name : `${tool.name}: your records`}>
+  {#if phone.on && TOOLS.length > 1}
+    <!-- Over everything, so a tool that keeps no records can be reached when the records can't
+         be opened (decision 287.5). -->
+    <PhonePick
+      title="Tools"
+      what="Tool"
+      places={TOOLS.map((t) => ({ id: t.id, name: t.name, icon: t.icon, line: toolLine(t, tools?.running ?? null, now) }))}
+      at={tool.id}
+      onPick={(id) => pickTool(id as ToolId)}
+    />
+  {/if}
+  {#if page.recordless}
+    {#key tool.id}
+    <div class="set-page"><page.page state={part?.state} {host} /></div>
+    {/key}
+  {:else if !tools && problem}
     <div class="set-page">
       <p class="set-alert warn" role="status">{problem.problem}</p>
       {#if problem.can_start_new}
@@ -275,9 +302,6 @@
   {:else if !tools}
     <p class="wait">{socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
   {:else}
-    {#if phone.on && TOOLS.length > 1}
-      <PhoneToolPick {tool} running={tools.running} {now} />
-    {/if}
     {#key tool.id}
     <div class="set-page">
       {#if tools.newer}
@@ -320,7 +344,7 @@
             {/snippet}
           </Row>
         {:else if other}
-          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {other.label} first." off />
+          <Row label="A {other.label.toLowerCase()} session is running" hint="One session at a time. End it in {toolName(other.activity)} first." off />
         {:else}
           <Row
             label="No session running"
