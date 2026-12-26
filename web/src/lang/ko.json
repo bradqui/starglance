@@ -166,6 +166,7 @@
   "tray.pause_devices": "다른 기기 일시 중지",
   "tray.revoke_crew": "승무원 액션 모두 회수",
   "tray.on_top": "항상 위에 표시",
+  "tray.keep_front": "게임을 앞에 유지",
   "tray.hide_title_bar": "제목 표시줄 숨기기",
   "tray.autostart": "Windows 시작 시 실행",
   "tray.show.title": "Starglance 표시 위치",
@@ -180,6 +181,7 @@
 
   "appwin.title.actions": "액션 · Starglance",
   "appwin.title.fleet_settings": "함대 설정 · Starglance",
+  "appwin.title.fleet": "함대 · Starglance",
   "appwin.file_type": "Starglance 파일",
   "appwin.no_start.why": "Starglance를 시작하지 못했습니다: {why}.\n\n자세한 내용은 {log} 파일에 있습니다.",
   "appwin.no_start.slow": "시간이 너무 오래 걸려 Starglance를 시작하지 못했습니다.\n\n자세한 내용은 {log} 파일에 있습니다.",

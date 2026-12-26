@@ -1,12 +1,18 @@
 ---
-description: "Starglance's Tools view keeps your own records over hours and days on your PC: mining runs, your ships and mining bags, what each run was worth, and your refinery jobs."
+description: "Starglance's Tools view keeps your own records on your PC, such as mining runs, refinery jobs and shopping lists, and finds where items and ships are sold, nearest to you first."
 ---
 
 # Tools
 
 **Tools** is a view of its own, beside Cockpit and Fleet: your own work over hours and days, with the game running or not. Pick it from the **View** list in the top bar, and the tool from the **Tool** list beside it. On a phone it's **Tools** in the bar along the bottom. With more than one tool, the button at the top says which one you're in: tap it, or tap **Tools** again, to see them all and pick another. To make room, a fleet's **Ops** is inside **Fleet**, beside its roster and cards.
 
-There are two tools. **Mining** has your mining sessions, your ships and mining bags, what's in them, and what each run mined. **Refinery** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
+There are five tools, each named after a place:
+
+- **Quarry** is for mining: it has your mining sessions, your ships and mining bags, what's in them, and what each run mined.
+- **[Refinery](#refinery)** has your refinery jobs, when each is ready, and the refined material you haven't used yet.
+- **[Market](#market)** shows where items and ships are sold or rented, nearest to you first.
+- **[Requisitions](#requisitions)** keeps lists of what you want and shows which shops to visit.
+- The **[Ledger](#ledger)** shows everything you have and where it is, whichever tool you entered it in.
 
 ## Sessions
 
@@ -16,51 +22,109 @@ A session is one run: a few hours of mining, say.
 - **Time in the game** only counts while the game is sending to Starglance, so a crash or a break doesn't add to it.
 - **Ships and places** are noted as you go: a session can use a Prospector and the Liberator you unload into.
 - **Ending:** click **End session**. If you quit the game, the view suggests ending it; going back in carries it on. A session with nothing happening for 4 hours ends by itself.
-- **History:** your past sessions are in Mining's **Settings**, under **History**.
+- **History:** your past sessions are in Quarry's **Settings**, under **History**.
 - **Forgot to start one?** Enter it afterwards there, with rough times.
 - **Delete**, there too, removes a session you started by mistake.
 
-## Mining
+## Quarry
 
 The game doesn't tell Starglance anything about ore, so you copy it from the game's cargo panel. It's quick, because you only change what changed.
 
-- **Ships and bags.** Start a mining session in your mining ship and Starglance adds it for you, by the name the game uses. If the game says it's somebody else's, it's added as theirs (*Han's Prospector*). Add others yourself (**+ Ship**: the name the game uses, such as *MISC Prospector*, so Starglance knows when you're in it), such as the one you carry bags in. Then add your bags (**+ Bags**: their type, how many and where), on a ship's rack or stowed. Starglance numbers them.
+- **Ships and bags.** Start a mining session in your mining ship and Starglance adds it for you, by the name the game uses. If the game says it's somebody else's, it's added as theirs (*Han's Prospector*). Add others yourself (**+ Ship**: the name the game uses, such as *MISC Prospector*, so Starglance knows when you're in it), such as the one you carry bags in. **+ Ship** starts with the ships you own that aren't in Quarry yet, such as one you got for a shopping list, so the same ship isn't added twice. Then add your bags (**+ Bags**: their type, how many and where), on a ship's rack or stowed. Starglance numbers them.
 - **Update contents** of the ship you're mining in: type in what the cargo panel shows now, line by line: each ore at the quality the panel shows (*Bexalite 382*), and inert. **+ Add a line** takes the ore, its quality and its SCU, in the panel's order. Starglance keeps each quality as you entered it and groups them in bands (below 500, 500–699, 700–899, 900+) only to show them. It splits what's new across the bags on the rack by their size (striped: worked out, not entered) and counts it as mined in your session. A mining ship with no bags yet keeps it in its own hold, and that counts too. Less than before corrects your last entry.
 - **Capture Cargo** instead of typing: in your mining ship's mining view, with the cargo list showing, tap **Capture Cargo** in Update contents on your phone or tablet (it needs Full control). Starglance has the game take a screenshot (Print Screen), reads the cargo list in it with OCR, and fills in the lines for you to check against the game before you save. It reads only that corner of the picture, on your PC, and keeps nothing of it. A black background (empty space) behind the cargo list reads best. On the PC itself, clicking puts Starglance's window in front, so there it offers **Read last screenshot** (press Print Screen in the game first; it reads your newest one from the last 10 minutes) and **Capture in 5 s** (click it and switch back to the game; the screenshot is taken when the countdown ends). The game keeps every screenshot, so **Settings** → **Screenshots** counts the ones Capture Cargo took, with **Delete them** and a switch to delete each once it's read (off at first). Your own screenshots are never deleted. Small digits can be misread (a 0 and an 8 are a few pixels apart), so it says what it wasn't sure of, points out a quality one digit off one you already have, and tells you when the lines don't add up to the panel's total. A name it can't match to one of the game's ores comes in as *Unknown ore (read …)*. Click a line's ore to rename it, or to fix its quality, before you save.
 - **One bag exactly:** pick a bag to enter just that one. What it gained is first taken from the bags that shared with it, so nothing is counted twice.
 - **Unload** a mining ship into your carrier: its full bags go into the carrier, and you pick the empties that go back on the rack. Moving ore never counts as mining it. If you've been in mining mode since your last update, the ship's card reminds you to update first.
 - **On a tablet or the PC**, the top of the page stays put: your ships and the ore table scroll on the left, and **Update contents** is always on the right (below them on a tablet held upright). Click or tap a ship or a bag to update it there.
+- **Slots and bags are filled in.** Starglance reads from your game files how many bag slots a ship has and which bags go on it, so for a ship it knows, **+ Ship** has both filled in and can add the bags it came with too (**Its bags are on it**). You can change any of it. If you put a bag on a ship the game wouldn't, it says so, and lets you. The files are read the first time you open Quarry after a game update, which takes a few seconds.
 - **Edit…** on a ship's card changes your name for it, what it's for, its bag slots and the bags it takes. Bags never leave the rack by themselves, so to have fewer slots than bags on it, stow or move some first. A mining ship you turn into a carrier has its bags stowed with what's in them, and keeps its number of slots for when it mines again. What you mined never changes.
 - **Lost or swapped something?** **Remove…** on a ship's card, or beside bags that aren't in a ship:
   - **Some bags:** tick the ones that are gone.
-  - **All cargo:** the ship was destroyed and you'll claim it again. Its bags and ore are lost; the ship stays on your list, empty.
-  - **The ship:** it's gone, or you swapped it. Say whether what was aboard was lost with it, moved to another of your ships, or left at a station (bags and refined material can be; loose ore can't).
+  - **All cargo:** the ship was destroyed and you'll claim it again. Its bags and ore are lost, and anything else in it; the ship stays on your list, empty.
+  - **The ship:** it's gone, or you swapped it. Say whether what was aboard was lost with it, moved to another of your ships, or left at a station (everything but loose ore can be). If another tool uses the ship too, Starglance first asks whether you still have it. **Yes** takes it off Quarry only, and **+ Ship** offers it again. **No** means it's gone in every tool; a shopping list that counted it still does.
 
   What you mined still counts: lost ore is shown beside it, in the session and in History. If you only typed something wrong, fix it in Update contents instead.
 - **Sold it raw, or handed it in for a contract?** **Sell…** on a ship's card: type what you got beside each line you sold (all of it unless you type less), and Starglance takes it out of the ship and its bags. What you mined doesn't change. Your sales are in **Settings** → **Sold**, where **Undo** puts one back. If a bag it was in is gone by then, that part goes in the ship's own hold.
 - **Inert** fills bags like ore but has no value and never counts as mined.
-- **On a phone:** tap a ship to pick it. The top of Mining shows that ship: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons for it. It starts on the mining ship you're in. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; the arrow opens one. The ore table is further down.
+- **On a phone:** tap a ship to pick it. The top of Quarry shows that ship: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons for it. It starts on the mining ship you're in. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; the arrow opens one. The ore table is further down.
 - **Colours:** each ore you hold has a colour of its own, the same in the ore table, in Update contents and in every bag's bar, so you can see what's in each bag at a glance. An ore keeps its colour while you hold it. Hover over or tap a bar to see what's in it.
-- **Your rates** (in **Settings**, at the top of Mining): a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined and what it has made so far, with aUEC per hour of time in the game: an estimate at your rates (≈) until something sells, then what it sold for, an estimate of the rest, and less what refining it cost. When ore from two runs is sold together, each gets its share by how much of the ore was its. What was lost is no longer counted as worth anything.
+- **For your lists**, at the bottom on the left, shows what your lists in Requisitions still need that you'll mine or find, grouped by the places you typed. It's only there when a list needs something. The ore you enter in **Update contents** shows there by itself, along with what's being refined and how much of it is good enough for your lists. Mine more than a list needs, because refining gives less than the ore. Once it's refined and you've collected it, use it for a list in Requisitions. Click a material to change where to mine it, for all your lists at once.
+- **Your rates** (in **Settings**, at the top of Quarry): a price per SCU for each ore, which Starglance remembers. What you mine is valued at the rate you had then, so changing a rate later never changes an old run. History shows what each session mined and what it has made so far, with aUEC per hour of time in the game: an estimate at your rates (≈) until something sells, then what it sold for, an estimate of the rest, and less what refining it cost. When ore from two runs is sold together, each gets its share by how much of the ore was its. What was lost is no longer counted as worth anything.
 - Ore that was already aboard when no session was running, or that's put in a carrier by hand, is ore you had, not ore you mined.
 
 ## Refinery
 
 The game doesn't tell Starglance about refineries either, so you copy a job from the terminal when you start it.
 
-- **Start a job:** in Mining, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
+- **Start a job:** in Quarry, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
 - **What goes in:** every ore aboard is switched on. Switch one off, or type less, to leave some out. Amounts are in cSCU, as on the terminal (100 cSCU is 1 SCU). Type the terminal's yield for each line and the cost too if you want them; they can be left empty. The cost is kept as an expense of the runs the ore came from, shared by how much each put in. Inert can't be refined, so it stays aboard.
 - **Leaving ore out:** Starglance keeps it in your ship. It isn't known yet whether the terminal does, so check your ship after.
 - **When it's ready:** jobs are listed by refinery, with where you are first and a countdown on each. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Collected**.
 - **Stopped it early?** Type what came back and click **Stopped early…**.
 - **Entered it wrong?** **Entered wrong…** takes the job off, puts its ore back in your ship and takes its cost back out.
 - **Sell it:** click refined material, type how much you sold, what you got for it in all and where, and click **Sold**. **Sold** further down lists your sales; **Undo** takes one back if you typed it wrong.
-- **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you sell it, or take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Mining, and it never counts as mined.
+- **Refined material** stays on the list, by where it is (what two jobs gave of one material and quality, in one place, is one line), until you sell it, or take it off as used or lost. You can also move it. In a ship, it shows on the ship's card in Quarry, and it never counts as mined.
 - **Which run it came from:** Starglance remembers it for every job. When ore from two runs is mixed in your bags and only part of it is refined, it's shared between the runs by how much each put in.
+
+## Market
+
+The Market answers "where can I buy this?" for ship parts, weapons, armor, other items, and ships. It's off until you switch on **Public price lists from UEX** there, because it needs the lists of [UEX](https://uexcorp.space), a community site where players report prices.
+
+- **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, rent, or craft, what's sold where you are, what's on your shopping lists, or what you viewed last (kept only on the device you viewed it on). On a phone, that's behind **Filters**.
+- **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
+- **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
+- **Pictures** of the item or ship you open come from [FleetYards.net](/fleet/fleetyards), a community site, if you want them. They're off until you say yes. The Market asks when you open something, until you answer, and **Settings → Display → Show pictures from FleetYards** changes it later, on each device by itself. FleetYards then sees your IP address and which item or ship you open, but never your searches. Not everything has a picture. Starglance only shows one when it's sure it's the same thing, and the section's icon stays when it isn't.
+- **What the game says about it** is under its name: its size, grade and class where the game gives them, then its description. **More** shows the rest. Starglance reads it from your own game files, in English, so the first one can take a few seconds after a patch. A few things have none.
+- **How to craft it.** An item that can be crafted shows its materials, how long it takes, and what better materials change. With **Craft** chosen in the filters, that comes before the shops. A quality of 500 is average, and 700 or more is worth going for. It also shows which contracts can give you its blueprint, and the reputation they need. The game's files don't name a source for about half of the blueprints, and the Market says so when that's the case. Items that no shop sells are in the Market too, if they can be crafted. The recipes come from your own game files, so they match your version. The first time after a patch, they take a few seconds to show up.
+- **Fits my ship** shows only what goes inside a ship you pick: shields, coolers, power plants, quantum drives, and jump drives, with your own ships at the top of the list. Open one of those parts to see its size and which ships it goes on. Starglance works this out from your game files, by the parts each ship comes with, so the first time after a patch it takes a few seconds to show up. It can't tell yet which guns, missile racks, or other parts go on a ship.
+- **It's all searched on your PC.** Starglance downloads the whole lists, so UEX never sees what you look for or where you are. It downloads them again only while you have the Market open and the prices are more than 12 hours old. If UEX can't be reached, the last copy stays.
+- **On a phone or tablet** paired with *Show on other devices*, you can search the lists your PC has. Switching UEX's price lists on or off is done on the PC. Switching them off deletes them, for every tool that uses them.
+
+The prices are what players reported, so the shop in the game may charge something else or be out of stock. The Market only lists what UEX says is sold or rented and what your game files say can be crafted, and it doesn't show an item's stats yet.
+
+## Requisitions
+
+Requisitions keeps lists of the items and ships you want, and works out where to go for them.
+
+- **Add to a list from the Market.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on, and if you have no list yet, the first one is made for you. Adding something that's already on the list adds to its amount.
+- **What** shows what you're getting and how much of it you have. **How** shows where to go: the places to stop at, nearest to you first, and what to buy at each. **Cheapest** picks the lowest price for each line. **Fewest stops** picks shops that have the most on your list together.
+- **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read your lists.
+- **Click a line** to see its picture, if you switched pictures on, and what the game says about it, as in the Market. There you can also change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
+- **Got it** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. Starglance doesn't notice purchases by itself yet, so you say when you've got something.
+- **More than you needed?** What's left over is still yours. The next list that wants the same thing offers it under **Yours already**, and so are things from your other tools, such as a ship in Quarry.
+- **Craft it.** A line can be crafted instead of bought, if your game's files have a recipe for it. Use **Add, to craft** in the Market, or pick **Craft it** under **How to get it** on the line. The list then works out all the materials you need, and How shows where to buy them, what to mine or find, and what you can craft.
+- **Click a material** to choose **Buy** and a shop, or **Mine** and where. You can also aim for a quality: 500 or better, or 700 or better. Shops sell material in whole boxes, so the plan shows how much you have to buy as well as how much you need.
+- **Fill a material up.** Each one shows how much of it you have so far, like 0.3 of 0.42 SCU, and there are two ways to add to it:
+  - **Use what I have** counts material from your Ledger, all of it or as much as you type. What you count for one list isn't offered to another, until you choose **Not for this list**.
+  - **Enter what I got** takes any amount, with its quality if you know it, and whether you bought, looted or mined it. If you got more than the list needs, the rest stays yours. Switch off **Add to Ledger** if you only want it to count for this list. The rest isn't kept then.
+- **What you'll mine** for all your lists is together in [Quarry](#quarry), under **For your lists**, so you don't have to switch tools while you're mining.
+- **On its way** shows ore you have that turns into the material, and what's being refined. It counts once you've collected it from the refinery.
+- **Crafted** records the item as yours and takes the materials counted for the list off your records. If you got the item some other way, use **Got it another way**.
+- **Undo** takes back the last change you made, until you make another one or the thing itself changes. After you close the line that offers it, or switch tools, it's in the list's **…** menu.
+- **Finish the list** when you're done. It moves to **Finished**, and you can open it again. Deleting a list doesn't delete what you got for it.
+
+Your lists stay readable if you switch UEX's price lists off, but then there are no prices and no plan of where to go. How is a suggestion based on the prices players reported to UEX. It knows which places are in the same system as you, but not how long each trip takes.
+
+## Ledger
+
+The Ledger shows everything you have in one place: your ships and what's in them, bags, ore and refined material, refinery jobs, and what you got for your lists.
+
+- **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
+- **Find something** by its name, or by the ship, bag or station it's in.
+- **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market.
+- **Add** something you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
+- **Change an item or a ship** after you click it: **Move** it to a place or into one of your ships, or say it was **Used**, **Sold** or **Lost**. You can do that with all of them or just some. What you sold it for is optional, and is kept as income. **Still there** updates when you last saw it. **Remove** is for something you entered by mistake. If a list in Requisitions counts it and you didn't add it here, remove it from there instead.
+- **Moving, selling or losing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise.
+- **Some things are changed in their own tool:** Quarry for ore, bags and mining ships, Refinery for jobs and refined material. There's a button that takes you there. You can't sell or lose a ship here while there's ore, bags or refined material in it.
+- **Undo** takes back the last change you made here, until you make another one or the thing itself changes.
+- **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read the Ledger.
+- **Gone** has the last things you used, sold, handed in or lost.
+
+Starglance only knows what your tools know. The game doesn't tell it what's in your inventory or your ship's hold.
 
 ## Where they're kept
 
-Your sessions, ships, bags, what's in them, your rates and your refinery jobs are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Mining (ships, bags, Update contents, Read the screen, rates) and Refinery, as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, bags, what's in them, your rates, your refinery jobs, your shopping lists and what you enter in the Ledger are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, bags, Update contents, Read the screen, rates), Refinery, your shopping lists and the Ledger, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 

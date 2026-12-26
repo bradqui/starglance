@@ -39,8 +39,8 @@ const SAVED = "is saved into a player's file in English as if they had typed it,
  *  the whole file), or `names`: a table's names, each kept whole. */
 const KEPT: Record<string, { why: string; starts?: string[]; names?: string[] }> = {
   "components/Customize.svelte": {
-    why: "the notice CIG asks fan sites to carry, in CIG's own words, and the name of its badge",
-    starts: ["This is an unofficial Star Citizen fan site", "Made by the Community"],
+    why: "the notice CIG asks fan sites to carry, in CIG's own words, the name of its badge, and the names of who drew the item icons",
+    starts: ["This is an unofficial Star Citizen fan site", "Made by the Community", "Delapouite", "Lorc"],
   },
   "components/custom/Library.svelte": { why: `the title a new group or text block is given ${SAVED} (the library lists them by custom.part.group and custom.part.note)`, names: ["Group", "Text"] },
   "components/look/ThemeStage.svelte": { why: "a made-up ship's name in the theme editor's sample of a page: a ship's name is the game's, alike in every language", names: ["Cutlass Black"] },

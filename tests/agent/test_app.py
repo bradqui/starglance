@@ -227,7 +227,7 @@ def test_a_window_in_the_tray_tells_its_page_nobody_can_see_it(monkeypatch):
     monkeypatch.setattr(app, "save_prefs", lambda prefs: None)
     a = app.App.__new__(app.App)
     a.window, a.prefs, a.maximized, a.hidden, a.quitting = Window(), {}, False, False, False
-    a.port = 8740
+    a.port, a.fleet_window = 8740, None
 
     app.Api(a).hide()  # the page's own close button
     assert did == [("seen", False), "hide"] and a.hidden
@@ -305,6 +305,8 @@ def test_page_state_without_a_window():
         "maximized": False,
         "autostart": None,
         "show_in": "both",
+        "keep_front": False,
+        "pane": "main",
     }
 
 
@@ -324,7 +326,8 @@ def _app(monkeypatch, did, **prefs):
     monkeypatch.setattr(app, "taskbar_button", lambda w, on: did.append(("button", on)))
     a = app.App.__new__(app.App)
     a.window, a.prefs, a.maximized, a.hidden, a.quitting = _Window(did), prefs, False, False, False
-    a.settings = a.actions_window = a.icon = a.loop = a.stop = None
+    a.settings = a.actions_window = a.fleet_window = a.icon = a.loop = a.stop = None
+    a.fleet_maximized, a.was_front = False, None
     a.port = 8740
     return a
 
@@ -412,6 +415,7 @@ TRAY = [
     "Revoke all crew Actions",
     "-",
     "Always on top",
+    "Keep the game in front",
     "Hide the title bar",
     "Start with Windows",
     "Show Starglance in",
@@ -435,7 +439,7 @@ def test_the_tray_menu_in_english_reads_as_it_always_did(monkeypatch):
     a = _app(monkeypatch, [])
     items = a.tray_items()
     assert _said(items) == TRAY
-    assert [i.default for i in items if i.key] == [True] + [False] * 15
+    assert [i.default for i in items if i.key] == [True] + [False] * 16
     (show,) = [i for i in items if i.items]
     assert _said(show.items) == ["Taskbar and tray", "Tray only", "Taskbar only (closing quits)"]
     assert all(i.radio and i.checked for i in show.items)
@@ -490,7 +494,7 @@ def test_the_tray_menu_follows_the_language_without_a_restart(monkeypatch):
     french = shown()
     assert a.icon.made == 1 and did == ["Actions · Starglance"]
     assert french[0] == "Ouvrir Starglance" and french[-1] == "Quitter Starglance"
-    assert french[15] == "Ouvrir dans le navigateur" and french.count("-") == TRAY.count("-")
+    assert french[16] == "Ouvrir dans le navigateur" and french.count("-") == TRAY.count("-")
     assert not set(french) & set(TRAY) - {"-"}, "every item has French words"
     (show,) = [i for i in a.icon.menu.items if i != "-" and isinstance(i.action, Menu)]
     assert shown(show.action)[1] == "Zone de notification seulement"

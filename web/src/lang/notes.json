@@ -2496,5 +2496,6 @@
   "hubpage.suspended.title": { "locked": true },
   "hubpage.suspended.text": { "locked": true },
   "hubpage.link_expired.title": { "locked": true },
-  "hubpage.link_expired.text": { "locked": true }
+  "hubpage.link_expired.text": { "locked": true },
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
 }

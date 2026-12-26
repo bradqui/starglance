@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from . import ocr, readscreen
-from .actions import MESSAGES, SCREENSHOT
+from .actions import SCREENSHOT
+from .errors import Did, did, telling
 from .toolkit import Refused
 from .toolmaterials import INERT, ORES
 from .toolstore import NotNow
@@ -55,7 +56,7 @@ async def capture(
     have = list(ship["lines"]) + [
         ln for b in state["bags"] if b["in"] == ship_id for ln in b["lines"]
     ]
-    notes: list[str] = []
+    notes: list[Did] = []
     path = None
     ours = False
     status = ""  # why the key didn't go to the game: the press's own word for it
@@ -96,8 +97,7 @@ async def capture(
                     raise
                 raise _none_taken(status, readscreen.RECENT_S // 60) from None
             if press:
-                why = MESSAGES.get(status) or "The key couldn't go to the game."
-                notes.append(f"{why} No screenshot was taken, so your newest one was read.")
+                notes.append(_newest_read(status))
         panel = await asyncio.to_thread(readscreen.read, path, _reader(), ORES, INERT)
     except readscreen.NoScreenshot as exc:
         raise Refused.saying(404, exc.said) from exc
@@ -119,13 +119,64 @@ async def capture(
     # the same records are open: reading takes a moment).
     if ours and mining.sessions.open:
         if mining.auto_delete and mining.delete_capture(path, stat.st_size):
-            notes.append("The screenshot was deleted once it was read.")
+            notes.append(
+                did("The screenshot was deleted once it was read.", "capture.did_deleted_once_read")
+            )
         else:
             with contextlib.suppress(NotNow):  # what was read matters more
                 mining.capture_kept(path, stat.st_size, int(time.time() * 1000))
             mining.changed()
-    out["notes"] = notes + out["notes"]
+    # The notes as they always were, and their codes beside them (``notes_told``).
+    out.update(telling("notes", notes + out["notes"]))
     return {"suggestion": out}
+
+
+def _newest_read(status: str) -> Did:
+    """Capture Cargo whose key didn't go to the game, so the newest screenshot was read in its
+    place: why, as ``_switch_to_game`` says it, a whole sentence for each status."""
+    match status:
+        case "not_in_front":
+            return did(
+                "Star Citizen isn't the window in front. No screenshot was taken, so your "
+                "newest one was read.",
+                "capture.did_newest_read_not_in_front",
+            )
+        case "no_bindings":
+            return did(
+                "Can't read the game's key bindings. No screenshot was taken, so your newest "
+                "one was read.",
+                "capture.did_newest_read_no_bindings",
+            )
+        case "unknown":
+            return did(
+                "This version of the game doesn't have that action. No screenshot was taken, so "
+                "your newest one was read.",
+                "capture.did_newest_read_unknown",
+            )
+        case "too_fast":
+            return did(
+                "That's too fast. You can use 10 actions a second at most. No screenshot was "
+                "taken, so your newest one was read.",
+                "capture.did_newest_read_too_fast",
+            )
+        case "blocked":
+            return did(
+                "Windows blocked the key. If Star Citizen runs as administrator, run Starglance "
+                "the same way. No screenshot was taken, so your newest one was read.",
+                "capture.did_newest_read_blocked",
+            )
+        case "unsupported":
+            return did(
+                "Pressing keys only works on Windows. No screenshot was taken, so your newest "
+                "one was read.",
+                "capture.did_newest_read_unsupported",
+            )
+        case _:
+            return did(
+                "The key couldn't go to the game. No screenshot was taken, so your newest one "
+                "was read.",
+                "capture.did_newest_read",
+            )
 
 
 def _switch_to_game(status: str) -> Refused:

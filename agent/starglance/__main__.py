@@ -277,6 +277,30 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
     tool_ticking = loop.create_task(tool_ticks())
 
+    # Public price lists (decisions 287.1 and 287.4): off until the player says yes, and
+    # asked for only while a tool that needs them is open.
+    from .publiclists import PublicLists
+
+    lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
+    await lists.start()
+    if playhead is None:  # from the game's own files (decisions 359.1, 360.1 and 363.1)
+        from .itemtext import Descriptions
+        from .recipes import Recipes
+        from .shipfacts import ShipReading
+
+        def folder():
+            return reader.install.path if reader.install else None
+
+        server.recipes = Recipes(folder, lists.craft)
+
+        def ships_read(read: dict) -> None:
+            tools.know(read)
+            lists.fit(tools.ships)
+
+        server.ships = ShipReading(folder, ships_read)
+        server.ships.recall()
+        server.descriptions = Descriptions(folder, lambda: lists.catalog)
+
     async def log_only() -> None:
         """With no telemetry, show what Game.log alone gives while you're in the universe
         (decision 91). Once a second; the game's watcher says whether the game is running
@@ -321,6 +345,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             pipeline.on_new_log()
             tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
             tail.start()
+            if server.ships is not None:
+                server.ships.recall()
             moving = loop.create_task(tools.follow(new.channel))
             tools_moving.add(moving)
             moving.add_done_callback(tools_moving.discard)
@@ -356,6 +382,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         bindings_watch.cancel()
         pruning.cancel()
         tool_ticking.cancel()
+        await lists.stop()
         await tools.close()
         if log_watch is not None:
             log_watch.cancel()

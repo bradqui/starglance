@@ -23,10 +23,10 @@ For that, switch on **Game Telemetry Actions** in the game's Options, under Comm
 
 ## Where they are
 
-- **The drawer** sits along one edge of the dashboard as a bar marked **Actions**. Click anywhere on the bar to open it, and choose **Hide** to fold it away. **Edit** opens your pages, and **⋯ More** lets you pick which edge it's on and how big it is. You can have two to four columns of buttons on the left or right, or one to three rows along the top or bottom. Your buttons keep their order and size but wrap to fit, and the drawer scrolls if they don't all fit. If there's room to spare, you can line them up wherever they're easiest to reach.
+- **The drawer** sits along one edge of the dashboard as a bar marked **Actions**, and the fleet view in Starglance has one of its own. Click anywhere on the bar to open it, and choose **Hide** to fold it away. Drag it by its name to put it on another edge, and drag its inner edge to make it bigger or smaller. **⋯ More** does both without dragging. You can have two to six columns of buttons on the left or right, or one to four rows along the top or bottom. **Edit** opens your pages. Your buttons keep their order and size but wrap to fit, and the drawer scrolls if they don't all fit. If there's room to spare, you can line them up wherever they're easiest to reach.
 - **A panel** works in the Grid layout. Add **Actions** under *Settings → Layout*.
 - **Single buttons** can go anywhere on [a layout you made yourself](/guide/layouts), so your landing gear can sit right next to your altimeter.
-- **Its own window** stays on top of the game. Choose **⋯ More → Open in its own window**. In the app, clicking that window never takes the keyboard away from the game, so the key still gets there.
+- **Its own window** stays on top of the game. Choose **⋯ More → Open in its own window**. In the app, clicking that window never takes the keyboard away from the game, so the key still gets there. If you'd like the rest of Starglance to work that way too, see [Keep the game in front](/guide/other-devices#a-touch-screen-beside-the-game).
 - **The whole screen** is handy on a second monitor. Choose **⋯ More → Whole screen** in the drawer or the panel, and **◀ Cockpit** takes you back.
 
 You can also use your buttons from [a phone or tablet at home](/guide/other-devices#actions-on-a-phone-or-tablet), once you switch Actions on for that device. If you're away from home, your fleet's page has them too, but only if you switch on **Actions from its page** for that fleet under Settings → Agent.
