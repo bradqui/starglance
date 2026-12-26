@@ -4,6 +4,7 @@
 - ``/ws``    WebSocket: state, then every snapshot (~17/s) and event as they happen
 - ``/api/state``  the latest of everything, as JSON
 - ``/api/ships``  the game's ship names, from its own files (spec decision 37)
+- ``/api/shipfacts``  a tool that goes by what ships are is open (spec decision 363.1)
 - ``/api/fleetyards?hub=``  that fleet's ships from FleetYards, through its hub (decision 38)
 - ``/api/mode``   ``{"mode": "local"}``: the same page is served by the hub in fleet mode
 - ``/api/fleet/open``  POST: a one-time link to the fleet page, signed in (when linked)
@@ -286,6 +287,7 @@ class LocalServer:
                 web.get("/ws", self._ws),
                 web.get("/api/state", self.api_state),
                 web.get("/api/ships", self._ships),
+                web.get("/api/shipfacts", self._shipfacts),
                 web.get("/api/fleetyards", self._fleetyards),
                 web.get("/api/mode", self._api_mode),
                 web.get("/open", self._open),
@@ -388,6 +390,9 @@ class LocalServer:
         devices search them; only this server switches them on or off (decision 287.2)."""
         self.recipes = None
         """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
+        none in a replay."""
+        self.ships = None
+        """What ships are, from the game's files (shipfacts.ShipReading, decision 363.1);
         none in a replay."""
         self._tasks: set[asyncio.Future] = set()
         """Background work started by a request (checking a link with its hub)."""
@@ -1188,6 +1193,14 @@ class LocalServer:
         if proof is not None:
             answer["proof"] = proof
         return web.json_response(answer)
+
+    async def _shipfacts(self, _request: web.Request) -> web.Response:
+        """A tool that goes by what ships are is open (decision 363.1): this is when they're
+        read from the game's files, once per build. The tools' own parts then say what came
+        of it, so the answer is only whether there's anything to read them from."""
+        if self.ships is not None:
+            self.ships.touch()
+        return web.json_response({"reads": self.ships is not None})
 
     async def _ships(self, _request: web.Request) -> web.Response:
         from .places import ship_names

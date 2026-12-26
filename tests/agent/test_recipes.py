@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from starglance import places, recipes
+from starglance import gamefacts, places, recipes
 from starglance.recipes import Recipes
 from starglance_shared.prices import OTHER, Catalog, Price, Thing
 
@@ -433,7 +433,7 @@ def test_theyre_read_once_per_build_and_kept(tmp_path, monkeypatch):
     g = Game()
     gun = g.item("Gun")
     g.blueprint(gun, g.slot("A", g.scu(g.metal("Tin"), 1)))
-    files = {recipes.GAME_DB: g.bytes(), places.GLOBAL_INI: g.ini().encode()}
+    files = {gamefacts.GAME_DB: g.bytes(), places.GLOBAL_INI: g.ini().encode()}
     reads, now, came = [], [0.0], []
 
     def entries(path):
@@ -468,7 +468,7 @@ def test_theyre_read_once_per_build_and_kept(tmp_path, monkeypatch):
         await opened(r)
         await opened(r)
         assert len(reads) == 2 and len(came) == 2, "left alone for a while"
-        now[0] += recipes.RETRY_S
+        now[0] += gamefacts.RETRY_S
         await opened(r)
         assert len(reads) == 3
         p4k.write_bytes(b"newer")

@@ -9,30 +9,22 @@ blueprint. The Market shows it, and finds what no shop sells by it.
 - **CIG's data stays on the PC and its own pages:** none ships with Starglance, is logged,
   goes to a hub or in a report. The tests' is made up.
 
-``gamedb.py`` reads the database, ``places.py`` the archive and the text file.
+``gamedb.py`` reads the database, ``gamefacts.py`` finds it and keeps what was read.
 """
 
 from __future__ import annotations
 
-import asyncio
-import gzip
-import json
-import logging
 import re
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import paths, places
-from .gamedb import GAME_DB, GameDb, Node, Record, Ref
-
-log = logging.getLogger(__name__)
+from .gamedb import GameDb, Ref
+from .gamefacts import GameReading, Kind, Look, texts
 
 VERSION = 1
 """Of what's kept, so a change in how it's read reads it again."""
-RETRY_S = 600.0
-"""After files that couldn't be read (the game being patched)."""
 MAX_CHANGE = 5.0
 """A material can't make an item more than this many times as good: a few in the game's files
 say nine times where the others say 0.9, so those are taken for slips and left out."""
@@ -43,37 +35,10 @@ _BLANK = re.compile(r"~\w+\([^)]*\)")
 """A place in a contract's text for the game to fill in (``~mission(Ship)``)."""
 
 
-def texts(ini: str) -> dict[str, str]:
-    out: dict[str, str] = {}
-    for line in ini.splitlines():
-        key, sep, value = line.partition("=")
-        if sep and (value := value.strip()):
-            out.setdefault(key.strip().split(",")[0].lower(), value)
-    return out
-
-
-class _Reading:
-    """One look through the database. ``said``: the game's text file."""
-
+class _Reading(Look):
     def __init__(self, db: GameDb, said: dict[str, str]) -> None:
-        self.db = db
-        self.said = said
+        super().__init__(db, said)
         self._items: dict[str, dict | None] = {}
-
-    def go(self, x: Any) -> dict[str, Any]:
-        """What's there, whether it's inside, pointed at or another record; {} for nothing."""
-        if isinstance(x, Ref):
-            x = self.db.by_id.get(x.id)
-        if isinstance(x, Node | Record):
-            return self.db.read(x)
-        return x if isinstance(x, dict) else {}
-
-    def text(self, key: Any) -> str:
-        """What the player reads for a key of the text file; "" when there's nothing real."""
-        if not isinstance(key, str) or not key.startswith("@"):
-            return ""
-        value = self.said.get(key[1:].lower(), "")
-        return "" if value.startswith(("@", "<=")) or "placeholder" in value.lower() else value
 
     def item(self, ref: Any) -> dict | None:
         """An item by its shown name, with what kind of thing it is."""
@@ -272,40 +237,10 @@ def extract(data: bytes, ini: str) -> dict:
     return {"items": items, "left": left}
 
 
-def cache_file(p4k: Path) -> Path:
-    st = p4k.stat()
-    return paths.data_dir() / "recipes" / f"recipes-{st.st_size}-{st.st_mtime_ns}.json.gz"
+class Recipes(GameReading):
+    """``changed`` gets the recipes themselves."""
 
-
-def load(p4k: Path) -> dict:
-    """From what was kept for this build of the game, else from its archive."""
-    cache = cache_file(p4k)
-    try:
-        kept = json.loads(gzip.decompress(cache.read_bytes()))
-        if kept["version"] == VERSION and isinstance(kept["items"], dict):
-            return kept
-    except FileNotFoundError:
-        pass
-    except (OSError, EOFError, ValueError, KeyError, TypeError):
-        log.info("Recipes: what was kept can't be read, so the game's files are read again")
-    found = places.p4k_find(p4k, GAME_DB, places.GLOBAL_INI)
-    if missing := {GAME_DB, places.GLOBAL_INI} - set(found):
-        raise places.P4kError(f"No {', '.join(sorted(missing))}.")
-    ini = places.p4k_read(p4k, found[places.GLOBAL_INI]).decode("utf-8-sig", "replace")
-    read = {"version": VERSION, **extract(places.p4k_read(p4k, found[GAME_DB]), ini)}
-    try:
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        for old in cache.parent.glob("recipes-*.json.gz"):
-            old.unlink(missing_ok=True)
-        cache.write_bytes(gzip.compress(json.dumps(read, separators=(",", ":")).encode()))
-    except OSError:
-        log.warning("Recipes: they can't be kept", exc_info=True)
-    return read
-
-
-class Recipes:
-    """``folder``: the game being read now (its channel's folder), or None. ``changed`` is
-    called on the loop with the recipes, when another build's are there."""
+    kind = Kind("recipes", VERSION, "items", extract)
 
     def __init__(
         self,
@@ -314,45 +249,4 @@ class Recipes:
         *,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._folder = folder
-        self._changed = changed
-        self._clock = clock
-        self._of: tuple | None = None
-        """Whose they are: the archive's path, size and time."""
-        self._failed: tuple[tuple, float] | None = None
-        self._task: asyncio.Task | None = None
-
-    @staticmethod
-    def _archive(folder: Path | None) -> tuple | None:
-        if folder is None:
-            return None
-        try:
-            st = (folder / "Data.p4k").stat()
-        except OSError:
-            return None
-        return folder / "Data.p4k", st.st_size, st.st_mtime_ns
-
-    def touch(self) -> None:
-        """The Market is open: read them if this build's aren't here yet."""
-        if self._task is None:
-            self._task = asyncio.get_running_loop().create_task(self._read())
-
-    async def _read(self) -> None:
-        try:
-            archive = await asyncio.to_thread(self._archive, self._folder())
-            if archive is None or archive == self._of:
-                return
-            failed, at = self._failed or (None, 0.0)
-            if failed == archive and self._clock() < at + RETRY_S:
-                return
-            try:
-                read = await asyncio.to_thread(load, archive[0])
-            except Exception:  # a damaged archive, the game being patched, or a new version
-                log.warning("Recipes: they can't be read from the game's files", exc_info=True)
-                self._failed = (archive, self._clock())
-                return
-            self._of, self._failed = archive, None
-            log.info("Recipes: %d items, %d left out", len(read["items"]), read.get("left", 0))
-            self._changed(read["items"])
-        finally:
-            self._task = None
+        super().__init__(folder, lambda read: changed(read["items"]), clock=clock)

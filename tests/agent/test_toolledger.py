@@ -500,11 +500,12 @@ def test_a_file_from_before_carries_over(tmp_path):
     page = json.loads((FIXTURES / "change-2-page.json").read_text(encoding="utf-8"))
     now = tools.state()
     mining = now["parts"]["mining"]["state"]
-    since = ("whose", "refined", "things", "also")
+    since = ("whose", "refined", "things", "also", "room")
     ships = [{k: v for k, v in s.items() if k not in since} for s in mining["ships"]]
     assert ships == page["ships"] and mining["bags"] == page["bags"]
     assert mining["rates"] == page["rates"]
-    assert mining["bag_types"] == page["bag_types"]
+    types = [{k: v for k, v in t.items() if k != "cls"} for t in mining["bag_types"]]
+    assert types == page["bag_types"]
     kept = now["recent"] + ([now["running"]] if now["running"] else [])
     for s in kept:
         s["totals"].pop("money")  # new since (decision 327.2)
