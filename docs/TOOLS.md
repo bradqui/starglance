@@ -32,7 +32,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 | Field | Means |
 | --- | --- |
-| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none |
+| `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none. A ship's is its class from the first time you're seated in that model |
 | `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool** |
 | `quality` | The game's own number, 0 to 1000, never a band |
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
