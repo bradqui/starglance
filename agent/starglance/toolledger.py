@@ -899,7 +899,14 @@ class Ledger:
                 (*row.values(), eid),
             )
         for table, col, _ in self._ABOUT:
-            if table in parts:
+            if table == "containers" and table in parts and before[table] and after[table]:
+                # In its place: what's in it points at this row.
+                named = before[table][0]
+                db.execute(
+                    "UPDATE containers SET name = ?, capacity = ? WHERE id = ?",
+                    (named["name"], named["capacity"], eid),
+                )
+            elif table in parts:
                 db.execute(f"DELETE FROM {table} WHERE {col} = ?", (eid,))
                 for r in before[table]:
                     db.execute(
