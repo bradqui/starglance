@@ -14,6 +14,7 @@
     sessionCall,
     startNewRecords,
     spanNames,
+    leaveAnyway,
     pickTool,
     toolPick,
     toolLine,
@@ -252,13 +253,14 @@
   {/if}
 {/snippet}
 
-{#if unsaved.next}
-  {@const to = unsaved.next}
-  <Dialog title="Leave {tool.name}?" onClose={() => (unsaved.next = null)}>
-    <p>{unsaved.what} has changes that aren't saved. They're lost if you go to {toolName(to)} now.</p>
+{#if unsaved.next || unsaved.leave}
+  <!-- For another tool, or (decision 382.2) another view. -->
+  {@const stay = () => (unsaved.next = unsaved.leave = null)}
+  <Dialog title="Leave {tool.name}?" onClose={stay}>
+    <p>{unsaved.what} has changes that aren't saved. They're lost if you {unsaved.next ? `go to ${toolName(unsaved.next)}` : "leave"} now.</p>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (unsaved.next = null)}>Stay here</button>
-      <button type="button" class="set-btn danger" onclick={() => pickTool(to, true)}>Leave without saving</button>
+      <button type="button" class="set-btn" onclick={stay}>Stay here</button>
+      <button type="button" class="set-btn danger" onclick={leaveAnyway}>Leave without saving</button>
     {/snippet}
   </Dialog>
 {/if}
