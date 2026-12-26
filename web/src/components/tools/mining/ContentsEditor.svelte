@@ -10,6 +10,7 @@
     qualityLabel,
     lineKey,
     lineOrder,
+    marks,
     miningCall,
     oreColour,
     scu,
@@ -19,10 +20,15 @@
     type ReadSuggestion,
   } from "../../../lib/mining";
   import { tick } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { didSayAll } from "../../../lib/didsay";
+  import { t, when } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
+  import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
+  import { parseAmount, typedAmount } from "../../../lib/typed";
 
   let {
     m,
@@ -43,8 +49,8 @@
     capture?: boolean;
     /** A save went through (a sheet closes). */
     onsaved?: () => void;
-    /** What the last save wrote (decision 272.3's one result line). */
-    said?: string[];
+    /** What the last save wrote (decision 272.3's one result line), each line as what to say. */
+    said?: Said[];
     /** Something else in the panel that went wrong (a bag's move). */
     failed?: string;
     /** Each ore's colour slot (decision 289.1). */
@@ -65,7 +71,7 @@
 
   const ship = $derived(target.kind === "ship" ? m.ships.find((s) => s.id === target.id) : undefined);
   const bag = $derived(target.kind === "bag" ? m.bags.find((b) => b.id === target.id) : undefined);
-  const name = $derived(ship?.name ?? bag?.name ?? "");
+  const name = $derived(ship?.name ?? (bag ? bagName(bag) : ""));
   const attached = $derived(ship ? m.bags.filter((b) => b.in === ship.id && b.how === "attached") : []);
   const base = $derived<MLine[]>(ship ? shipLines(m, ship) : (bag?.lines ?? []));
 
@@ -75,11 +81,11 @@
   const scopes = $derived(
     home
       ? [
-          { kind: "ship" as const, id: home.id, label: "Whole ship" },
-          ...m.bags.filter((b) => b.in === home.id && b.how === "attached").map((b) => ({ kind: "bag" as const, id: b.id, label: b.name })),
+          { kind: "ship" as const, id: home.id, label: t("quarryform.contents.scope.ship") },
+          ...m.bags.filter((b) => b.in === home.id && b.how === "attached").map((b) => ({ kind: "bag" as const, id: b.id, label: bagName(b) })),
         ]
       : bag
-        ? [{ kind: "bag" as const, id: bag.id, label: bag.name }]
+        ? [{ kind: "bag" as const, id: bag.id, label: bagName(bag) }]
         : [],
   );
 
@@ -115,22 +121,23 @@
   }
   function value(l: MLine): number {
     const k = lineKey(l);
-    if (k in draft) {
-      const v = parseFloat(draft[k]);
-      return Number.isFinite(v) && v >= 0 ? v : NaN;
-    }
-    return was(l);
+    // (Typed, and nothing left in the field: not a number either.)
+    return k in draft ? (parseAmount(draft[k]) ?? NaN) : was(l);
   }
+  /** What a line's field starts from: what it has, to two places under 10 SCU and one from
+   * there, as the page writes SCU, and without the zeros at its end. */
   function shown(l: MLine): string {
     const k = lineKey(l);
-    return k in draft ? draft[k] : scu(was(l)).replace(/\.?0+$/, "") || "0";
+    if (k in draft) return draft[k];
+    const x = was(l);
+    return typedAmount(Number(x.toFixed(Math.abs(x) < 10 ? 2 : 1)));
   }
   function set(l: MLine, v: string) {
     draft = { ...draft, [lineKey(l)]: v };
   }
   function step(l: MLine, by: number) {
     const v = value(l);
-    set(l, String(Math.max(0, Math.round(((Number.isNaN(v) ? 0 : v) + by) * 100) / 100)));
+    set(l, typedAmount(Math.max(0, Math.round(((Number.isNaN(v) ? 0 : v) + by) * 100) / 100)));
   }
   const delta = (l: MLine) => value(l) - was(l);
   const changed = (l: MLine) => Number.isNaN(value(l)) || Math.abs(delta(l)) >= 0.005;
@@ -149,37 +156,42 @@
     }
     const sign = (x: number) => (x >= 0 ? "+" : "−") + scu(Math.abs(x));
     const parts = [];
-    if (Math.abs(ore) >= 0.005) parts.push(`ore ${sign(ore)}`);
-    if (Math.abs(inert) >= 0.005) parts.push(`inert ${sign(inert)}`);
-    if (ore >= 0.005 && unmined) parts.push(unmined);
-    return parts.length ? parts.join(" · ") : "No changes yet";
+    if (Math.abs(ore) >= 0.005) parts.push(t("quarryform.contents.change.ore", { change: sign(ore) }));
+    if (Math.abs(inert) >= 0.005) parts.push(t("quarryform.contents.change.inert", { change: sign(inert) }));
+    if (ore >= 0.005 && unmined) parts.push(t(`quarryform.contents.unmined.${unmined}`));
+    return parts.length ? parts.join(" · ") : t("quarryform.contents.no_changes");
   });
 
   /** More than it can hold: a typo, most likely (never refused: the bags' sizes are entered too). */
   const over = $derived.by(() => {
     const total = rows.reduce((x, l) => x + (Number.isNaN(value(l)) ? 0 : value(l)), 0);
-    if (bag) return total > bag.capacity + 0.005 ? `More than ${bag.name} holds (${scu(bag.capacity)} SCU): check the numbers.` : "";
+    if (bag) return total > bag.capacity + 0.005 ? t("quarryform.contents.over.bag", { name: bagName(bag), amount: scu(bag.capacity) }) : "";
     if (!ship || ship.role !== "mining") return "";
     const inShip = m.bags.filter((b) => b.in === ship.id);
     const cap = inShip.reduce((x, b) => x + b.capacity, 0);
-    return inShip.length && total > cap + 0.005 ? `More than its bags hold (${scu(cap)} SCU): check the numbers.` : "";
+    return inShip.length && total > cap + 0.005 ? t("quarryform.contents.over.ship", { amount: scu(cap) }) : "";
   });
 
-  /** Ore added here that a save won't count as mined, and why: beside the change, only then. */
-  const unmined = $derived(
+  /** Ore added here that a save won't count as mined, and why: beside the change, only then.
+   * Said by `quarryform.contents.unmined.<why>`. */
+  const unmined = $derived<"" | "session" | "rack" | "carrier">(
     !running
-      ? "not mined: no session"
+      ? "session"
       : bag
-        ? bag.how === "attached" ? "" : "not mined: not on a rack"
-        : ship?.role === "mining" || attached.length ? "" : "not mined: a carrier",
+        ? bag.how === "attached" ? "" : "rack"
+        : ship?.role === "mining" || attached.length ? "" : "carrier",
   );
 
+  /** Inert was typed: by the page's name for it, or the one the records keep. */
+  const typedInert = (what: string) => [mats.inert, t("tools.inert")].some((o) => !!o && o.toLowerCase() === what.trim().toLowerCase());
   /** A typed name as the game spells it, when it's one of its ores or inert. */
   function canonical(what: string): string {
     const w = what.trim();
-    return [...mats.ores, mats.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
+    if (typedInert(w)) return mats.inert;
+    return mats.ores.find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
   }
-  const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
+  // A line whose ore Capture Cargo couldn't read: the agent marks one.
+  const unknown = (l: MLine) => isUnknown(l);
 
   // Renaming a line (an ore or quality Capture Cargo got wrong, or a typo): its amount
   // moves to the line it becomes. A line that's new here is replaced; one the ship has goes
@@ -189,12 +201,11 @@
   let renQuality = $state("");
   const renInert = $derived(canonical(renWhat) === mats.inert);
   const renQ = $derived(renInert ? null : parseQuality(renQuality));
-  const renBad = $derived(
-    !renWhat.trim() ? "Which ore?" : Number.isNaN(renQ) ? "Quality is a whole number, 0 to 1000, or empty." : "",
-  );
+  /** What's wrong with it: no ore named, or a quality that isn't one. */
+  const renBad = $derived<"" | "ore" | "quality">(!renWhat.trim() ? "ore" : Number.isNaN(renQ) ? "quality" : "");
   function startRename(l: MLine) {
     renaming = lineKey(l);
-    renWhat = unknown(l) ? "" : l.what;
+    renWhat = unknown(l) ? "" : whatName(l);
     renQuality = l.quality == null ? "" : String(l.quality);
   }
   function applyRename(l: MLine) {
@@ -225,14 +236,13 @@
   let newWhat = $state("");
   let newQuality = $state("");
   let newAmount = $state("");
-  const newInert = $derived(newWhat.trim().toLowerCase() === mats.inert.toLowerCase());
+  const newInert = $derived(typedInert(newWhat));
   const newQ = $derived(newInert ? null : parseQuality(newQuality));
-  const newBad = $derived.by(() => {
+  /** What's wrong with it, said by `quarryform.contents.add.bad.<what>`. */
+  const newBad = $derived.by((): "" | "quality" | "scu" => {
     if (!newWhat.trim()) return "";
-    if (Number.isNaN(newQ)) return "Quality is a whole number, 0 to 1000, as the panel shows it.";
-    const a = newAmount.trim();
-    if (a && !(Number.isFinite(parseFloat(a)) && parseFloat(a) >= 0)) return "SCU is a number.";
-    return "";
+    if (Number.isNaN(newQ)) return "quality";
+    return Number.isNaN(parseAmount(newAmount)) ? "scu" : "";
   });
   function addLine() {
     const what = newWhat.trim();
@@ -278,17 +288,17 @@
   // On the PC itself, clicking puts Starglance in front, so the key can't go to the game: it
   // reads the newest screenshot, or counts down while you switch back (decision 280.3).
   const onPC = !view.remote;
-  const CAPTURE_HELP = onPC
-    ? "Reads the cargo list in a screenshot from the game, with OCR, to suggest updates to your cargo. You check them and save. Read last screenshot: press Print Screen in your mining ship's mining view first. Capture in 5 s: click it, switch back to the game, and the screenshot is taken when the countdown ends. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list."
-    : "Uses the game's own screenshot to capture the cargo list shown in your mining ship's mining view, and reads it with OCR to suggest updates to your cargo. You check them and save. No data leaves your PC. For best results, have a black background (empty space) behind the cargo list.";
   const COUNTDOWN_S = 5;
+  const captureHelp = $derived(
+    onPC ? t("quarryform.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }) : t("quarryform.capture.help.device"),
+  );
   let countdown = $state(0);
   let reading = $state(false);
-  let readNote = $state<{ taken: number; complete: boolean; notes: string[] } | null>(null);
+  let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
   async function readScreen(how: "capture" | "read" | "countdown" = "capture") {
     if (!ship || reading) return;
     reading = true;
-    error = "";
+    error = null;
     let tick: ReturnType<typeof setInterval> | undefined;
     if (how === "countdown") {
       countdown = COUNTDOWN_S;
@@ -307,16 +317,17 @@
         if (!rows.some((x) => lineKey(x) === k) && !more.some((x) => lineKey(x) === k)) more.push(l);
         next[k] = amount;
       };
-      for (const l of s.lines) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0 }, String(l.amount));
-      for (const l of s.unread) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0 }, "");
+      for (const l of s.lines) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0, ...marks(l) }, typedAmount(l.amount));
+      for (const l of s.unread) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0, ...marks(l) }, "");
       // Everything was read and adds up: what the panel no longer shows is gone. Otherwise
       // lines that weren't read keep what they had.
       if (s.complete) for (const l of rows) if (!keys.has(lineKey(l))) next[lineKey(l)] = "0";
       added = [...added, ...more];
       draft = next;
-      readNote = { taken: s.taken, complete: s.complete, notes: s.notes };
+      // Its notes, each by its codes where the page has the words.
+      readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       clearInterval(tick);
       countdown = 0;
@@ -334,11 +345,12 @@
   });
 
   let busy = $state(false);
-  let error = $state("");
+  // What the agent said went wrong, kept as what to say: it follows the language.
+  let error = $state.raw<Said | null>(null);
   async function save() {
     if (bad || busy) return;
     busy = true;
-    error = "";
+    error = null;
     try {
       const lines = rows
         .map((l) => ({ what: l.what, kind: l.kind, quality: l.quality, amount: Math.round(value(l) * 100) / 100 }))
@@ -347,7 +359,7 @@
       // The new state arrives in the live feed and resets the draft.
       onsaved?.();
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -356,29 +368,29 @@
 
 {#snippet saves()}
   <span class="btns">
-    <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>Clear</button>
-    <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>Save</button>
+    <button type="button" class="set-btn" disabled={!dirty || busy} onclick={reset}>{t("quarryform.clear")}</button>
+    <button type="button" class="set-btn primary" disabled={!dirty || bad || busy} onclick={save}>{t("kit.save")}</button>
   </span>
 {/snippet}
 
 <!-- One place, beside Save, for what would be saved, what's wrong, and what was. -->
 {#snippet says()}
   <div class="foot" class:said={!dirty && !!said.length && !blocked && !error && !failed} aria-live="polite" bind:offsetHeight={footH} style:min-height={!low && footRoom ? `${footRoom}px` : undefined}>
-    {#if countdown > 0}<span>Switch to the game now: the screenshot is taken in {countdown} s.</span>
+    {#if countdown > 0}<span>{t("quarryform.capture.countdown", { s: String(countdown) })}</span>
     {:else if blocked}<span class="warn">{blocked}</span>
-    {:else if bad}<span class="warn">A line's amount isn't a number.</span>
+    {:else if bad}<span class="warn">{t("quarryform.contents.bad_amount")}</span>
     {:else if dirty}<span>{summary}</span>
     {:else if said.length && !error && !failed}
-      {#key said.join("\n")}{#each said as l, i (i)}<p>{l}</p>{/each}{/key}
+      {#key said.map((l) => l()).join("\n")}{#each said as l, i (i)}<p>{l()}</p>{/each}{/key}
     {:else if !error && !failed}<span>{summary}</span>{/if}
     {#if over && !bad}<span class="warn">{over}</span>{/if}
-    {#if error || failed}<span class="warn">{error || failed}</span>{/if}
+    {#if error || failed}<span class="warn">{error ? error() : failed}</span>{/if}
   </div>
 {/snippet}
 
-<div class="editor" class:low role="group" aria-label="Update contents: {name}">
+<div class="editor" class:low role="group" aria-label={t("quarryform.contents.label", { name })}>
   {#if onpick && scopes.length > 1}
-    <span class="scopes" role="group" aria-label="What to update">
+    <span class="scopes" role="group" aria-label={t("quarryform.contents.scope.label")}>
       {#each scopes as s (s.id)}
         <button type="button" class="scope" data-label={s.label} class:on={s.kind === target.kind && s.id === target.id} aria-pressed={s.kind === target.kind && s.id === target.id} onclick={() => onpick({ kind: s.kind, id: s.id })}>{s.label}</button>
       {/each}
@@ -388,35 +400,35 @@
     <!-- Over the list (decision 293.3): a tablet reaches all of it without scrolling. -->
     <div class="bar">
       <div class="tools">
-        <button type="button" class="set-btn" aria-expanded={adding} onclick={() => (adding = !adding)}>+ Add a line</button>
+        <button type="button" class="set-btn" aria-expanded={adding} onclick={() => (adding = !adding)}>{t("quarryform.contents.add.open")}</button>
         {#if ship}
           {#if onPC}
-            <button type="button" class="set-btn" disabled={reading} onclick={() => readScreen("read")}>Read last screenshot</button>
-            <button type="button" class="set-btn num keeps" data-label="Capture in {COUNTDOWN_S} s" disabled={reading} onclick={() => readScreen("countdown")}
-              >{countdown > 0 ? `Capture in ${countdown} s` : reading ? "Capturing…" : `Capture in ${COUNTDOWN_S} s`}</button
+            <button type="button" class="set-btn" disabled={reading} onclick={() => readScreen("read")}>{t("quarryform.capture.read")}</button>
+            <button type="button" class="set-btn num keeps" data-label={t("quarryform.capture.timed", { s: String(COUNTDOWN_S) })} disabled={reading} onclick={() => readScreen("countdown")}
+              >{countdown > 0 ? t("quarryform.capture.timed", { s: String(countdown) }) : reading ? t("quarryform.capture.busy") : t("quarryform.capture.timed", { s: String(COUNTDOWN_S) })}</button
             >
           {:else}
-            <button type="button" class="set-btn keeps" data-label="Capture Cargo" disabled={reading} onclick={() => readScreen("capture")}>{reading ? "Capturing…" : "Capture Cargo"}</button>
+            <button type="button" class="set-btn keeps" data-label={t("quarry.contents.capture")} disabled={reading} onclick={() => readScreen("capture")}>{reading ? t("quarryform.capture.busy") : t("quarry.contents.capture")}</button>
           {/if}
-          <span class="help" role="note" title={CAPTURE_HELP} aria-label="How Capture Cargo works: {CAPTURE_HELP}">?</span>
+          <span class="help" role="note" title={captureHelp} aria-label={t("quarryform.capture.help.label", { capture: t("quarry.contents.capture"), help: captureHelp })}>?</span>
         {/if}
         {#if !low}{@render saves()}{/if}
       </div>
       {#if adding}
         <div class="adder" transition:fold>
-          <input class="set-input" list="sg-ores" placeholder="Ore" aria-label="Ore" bind:value={newWhat} />
+          <input class="set-input" list="sg-ores" placeholder={t("quarryform.contents.ore")} aria-label={t("quarryform.contents.ore")} bind:value={newWhat} />
           <input
             class="set-input num q"
             inputmode="numeric"
-            placeholder={newInert ? "–" : "Quality"}
-            aria-label="Quality, 0 to 1000"
+            placeholder={newInert ? "–" : t("quarryform.contents.quality")}
+            aria-label={t("quarryform.contents.add.quality")}
             disabled={newInert}
             bind:value={newQuality}
           />
-          <input class="set-input num a" inputmode="decimal" placeholder="SCU" aria-label="SCU" bind:value={newAmount} onkeydown={(e) => e.key === "Enter" && addLine()} />
-          <button type="button" class="set-btn" onclick={() => (adding = false)}>Cancel</button>
-          <button type="button" class="set-btn" disabled={!newWhat.trim() || !!newBad} onclick={addLine}>Add</button>
-          {#if newBad}<span class="warn small">{newBad}</span>{/if}
+          <input class="set-input num a" inputmode="decimal" placeholder={t("quarryform.unit.scu")} aria-label={t("quarryform.unit.scu")} bind:value={newAmount} onkeydown={(e) => e.key === "Enter" && addLine()} />
+          <button type="button" class="set-btn" onclick={() => (adding = false)}>{t("kit.cancel")}</button>
+          <button type="button" class="set-btn" disabled={!newWhat.trim() || !!newBad} onclick={addLine}>{t("quarryform.add")}</button>
+          {#if newBad}<span class="warn small">{t(`quarryform.contents.add.bad.${newBad}`)}</span>{/if}
         </div>
       {/if}
       {#if !low}{@render says()}{/if}
@@ -425,46 +437,47 @@
   <div class="scroll">
   {#if readNote}
     <div class="readnote" transition:fold class:partial={!readNote.complete} role="status">
-      <p>
-        Read at {new Date(readNote.taken).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}{readNote.complete ? "" : ", but not every line"}. Check it against the game, then save.
-      </p>
-      {#each readNote.notes as n, i (i)}<p class="small">{n}</p>{/each}
+      <p>{t("quarryform.capture.read_at", { complete: readNote.complete ? "yes" : "no", time: when(readNote.taken, { hour: "2-digit", minute: "2-digit" }) })}</p>
+      {#each readNote.notes as n, i (i)}<p class="small">{n()}</p>{/each}
     </div>
   {/if}
-  <div class="lines" role="group" aria-label="Lines" bind:this={linesEl}>
+  <div class="lines" role="group" aria-label={t("quarryform.contents.lines")} bind:this={linesEl}>
     {#each rows as l (lineKey(l))}
       <div class="ln" class:fresh={fresh === lineKey(l)} class:ch={changed(l)} class:unknown={unknown(l)}>
         {#if writes}
-          <button type="button" class="nm nmb" title="Rename: another ore or quality" aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
-            ><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</button
+          <button type="button" class="nm nmb" title={t("quarryform.contents.rename.title")} aria-expanded={renaming === lineKey(l)} onclick={() => (renaming === lineKey(l) ? (renaming = null) : startRename(l))}
+            ><i class="sw" style:background={oreColour(l, slots)}></i>{whatName(l)}</button
           >
         {:else}
-          <span class="nm"><i class="sw" style:background={oreColour(l, slots)}></i>{l.what}</span>
+          <span class="nm"><i class="sw" style:background={oreColour(l, slots)}></i>{whatName(l)}</span>
         {/if}
-        <span class="band num" class:na={l.kind !== "inert" && l.quality == null} title={l.kind === "inert" ? undefined : l.quality == null ? "No quality entered" : `Shown in ${mats.bands.find((b) => b.id === bandOf(l.quality, mats.bands))?.label ?? ""}`}
+        <span
+          class="band num"
+          class:na={l.kind !== "inert" && l.quality == null}
+          title={l.kind === "inert" ? undefined : l.quality == null ? t("quarryform.contents.no_quality") : t("quarryform.contents.shown_in", { band: bandName(mats.bands.find((b) => b.id === bandOf(l.quality, mats.bands)) ?? { id: "", label: "" }) })}
           >{l.kind === "inert" ? "" : qualityLabel(l.quality)}</span
         >
         <span class="step">
-          {#if writes}<button type="button" class="sb" aria-label="Less {l.what}" onclick={() => step(l, -0.1)}>−</button>{/if}
+          {#if writes}<button type="button" class="sb" aria-label={t("quarryform.contents.less", { what: whatName(l) })} onclick={() => step(l, -0.1)}>−</button>{/if}
           <input
             class="set-input num"
             inputmode="decimal"
-            aria-label="{l.what} {l.kind === 'inert' ? '' : `quality ${qualityLabel(l.quality)}`}, SCU"
+            aria-label={l.kind === "inert" ? t("quarryform.contents.amount.inert", { what: whatName(l) }) : t("quarryform.contents.amount.ore", { what: whatName(l), quality: qualityLabel(l.quality) })}
             value={shown(l)}
             readonly={!writes}
             oninput={(e) => set(l, (e.currentTarget as HTMLInputElement).value)}
           />
-          {#if writes}<button type="button" class="sb" aria-label="More {l.what}" onclick={() => step(l, 0.1)}>+</button>{/if}
+          {#if writes}<button type="button" class="sb" aria-label={t("quarryform.contents.more", { what: whatName(l) })} onclick={() => step(l, 0.1)}>+</button>{/if}
         </span>
         <span class="dl num">{#if changed(l) && !Number.isNaN(value(l))}{delta(l) >= 0 ? "+" : "−"}{scu(Math.abs(delta(l)))}{/if}</span>
       </div>
       {#if renaming === lineKey(l)}
         <div class="rename" transition:fold>
-          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? l.what : "Ore"} aria-label="Ore" bind:value={renWhat} />
-          <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : "Quality"} aria-label="Quality, 0 to 1000, or empty" disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
-          <button type="button" class="set-btn" onclick={() => (renaming = null)}>Cancel</button>
-          <button type="button" class="set-btn primary" disabled={!!renBad} onclick={() => applyRename(l)}>Rename</button>
-          {#if renBad && renWhat.trim()}<span class="warn small">{renBad}</span>{/if}
+          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? whatName(l) : t("quarryform.contents.ore")} aria-label={t("quarryform.contents.ore")} bind:value={renWhat} />
+          <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : t("quarryform.contents.quality")} aria-label={t("quarryform.contents.rename.quality")} disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
+          <button type="button" class="set-btn" onclick={() => (renaming = null)}>{t("kit.cancel")}</button>
+          <button type="button" class="set-btn primary" disabled={!!renBad} onclick={() => applyRename(l)}>{t("quarryform.contents.rename.yes")}</button>
+          {#if renBad === "quality"}<span class="warn small">{t("quarryform.contents.rename.bad")}</span>{/if}
         </div>
       {/if}
     {/each}
@@ -473,7 +486,7 @@
   {#if writes}
     <datalist id="sg-ores">
       {#each mats.ores as o (o)}<option value={o}></option>{/each}
-      <option value={mats.inert}></option>
+      <option value={t("tools.inert")}></option>
     </datalist>
     {#if low}
       <div class="ed-foot">
@@ -794,6 +807,11 @@
   .adder .set-input.a {
     width: 6.5em;
     text-align: right;
+  }
+  /* Another language's word for Quality is longer than the number typed there. */
+  :global(:root:not([lang="en"])) .adder .set-input.q,
+  :global(:root:not([lang="en"])) .rename .set-input.q {
+    width: 8.5em;
   }
   /* A phone: what changed and Save stay at the bottom of the screen (decision 293.1). */
   .ed-foot {

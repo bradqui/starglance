@@ -42,8 +42,40 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | armistice zone | 휴전 지대 |
 | contract / objective | 계약 / 목표 |
 | incapacitated | 행동 불능 |
+| Tools | 도구 |
+| Quarry / Refinery / Market / Requisitions / Ledger (the tools' names) | 채광장 / 정제소 / 마켓 / 조달 / 장부 |
+| session, run (a mining session) | 세션 (채광 세션) |
+| records / history (in Tools) | 기록 / 내역 |
+| job (a refinery job) | 작업 |
+| process / yield / in / back / collected | 정제 방식 / 산출량 / 투입 / 회수 / 수령함 |
+| ore / refined / material | 광석 / 정제됨 / 재료 |
+| inert (inert material) | 불활성 / 불활성 물질 |
+| quality | 품질 |
+| bag (mining bag) / crate | 가방 / 상자 |
+| rack / on the rack / stowed / detach | 거치대 / 거치대에 장착 / 보관 / 분리 |
+| bag slots | 가방 슬롯 |
+| carrier (a ship that only carries bags) | 운반선 |
+| hold (a ship's own) / a station's inventory | 화물칸 / 인벤토리 |
+| station | 정거장 |
+| Update contents | 내용물 업데이트 |
+| Capture Cargo / screenshot | 화물 캡처 / 스크린샷 |
+| unload | 하역 |
+| your rates / unrated | 내 단가 / 단가 없음 |
+| list / line | 목록 / 항목 |
+| met (a line you have all of) / counted for a list | 충족됨 / 목록에 반영 |
+| stop (a place the plan goes to) / plan | 경유지 / 계획 |
+| buy / rent / craft / mine | 구매 / 대여 / 제작 / 채광 |
+| bought / looted / mined | 구매 / 습득 / 채광 |
+| recipe / blueprint / reputation | 제작법 / 설계도 / 평판 |
+| shop / price lists | 상점 / 가격표 |
+| used / sold / handed in / lost | 사용함 / 판매함 / 납품함 / 잃음 (an amount lost: 손실) |
+| Gone (what left your hands) | 이제 없는 것 |
+| on its way (ore that becomes a material) | 확보 예정 |
+| entered / assumed / seen in the game | 입력 / 추정 / 게임에서 확인 |
 
-Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the warning codes, ETA.
+Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the warning codes, ETA. So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, BAG, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
+
+A tool's name is filled into sentences, so they are built so no particle has to guess: `{tool}에서`, `{tool} 열기`, `{tool} 도구를 열면`.
 
 ## What to read first
 
@@ -55,6 +87,12 @@ Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the w
 6. **Windows' and Discord's own words,** which were written from memory of their Korean interfaces.
 7. **Colors:** 황색, 적색 and 녹색 for status, while the wing colors use 호박색 and 초록.
 8. **Tight labels:** the roster's tags (휴전, 금지, 서버, 부상) and 방어막 on a narrow card.
+9. **The tools' names:** 채광장 (Quarry), 정제소 (Refinery), 마켓 (Market), 조달 (Requisitions) and 장부 (Ledger). They stand in the top bar's pick list and inside sentences.
+10. **가방 for a mining bag.** The game's item is 광물 포드 (Ore Pod); English Starglance says bag, as players do. If Korean players say 포드 or 백, change it everywhere.
+11. **재료 for material.** The game has 원료, 소재 and 자원 in different places; 재료 is what crafting games usually say.
+12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 반영 (counted for a list), 경유지 (stop), 내 단가 (your rates).
+13. **What can't be undone in Tools:** removing a ship or bags with what's aboard (the sentences that end 채광한 양은 그대로 집계됩니다), starting new records, and switching UEX's price lists on and off.
+14. **내역 for History inside Tools,** because 기록 there is your records. Elsewhere history is still 기록.
 
 ## Errors
 
@@ -75,7 +113,7 @@ Terms the table above doesn't have:
 | cargo panel / cargo list / mining HUD | 화물 패널 / 화물 목록 / 채광 HUD (the game's own) |
 | mining ship / carrier | 채광 함선 / 운반용 |
 | bag / bag type / bag slot / rack | 가방 / 가방 종류 / 가방 슬롯 / 거치대 |
-| attached / stowed | 장착 / 수납 |
+| attached / stowed | 장착 / 보관 |
 | ore / quality / rate / station | 광석 / 품질 / 단가 / 정거장 |
 | a ship's type, as the game names it | 기종 |
 | tool records / session | 도구 기록 / 세션 |
@@ -90,6 +128,12 @@ Terms the table above doesn't have:
 | stick / gamepad | 조이스틱 / 게임패드 |
 | a former member | 이전 멤버 |
 | camera | 카메라 |
+| a line (of a cargo list, a job, a shopping list) | 항목 |
+| loose ore (in a hold, not in a bag) | 가방에 담기지 않은 광석 |
+| items (aboard a ship) | 아이템 {count}개 |
+| counts for a list / no longer counts | 반영 / 더 이상 반영되지 않습니다 |
+| taken off a list | 목록에서 뺐습니다 |
+| open a list again | 다시 열기 |
 
 How they're written:
 
@@ -100,7 +144,16 @@ How they're written:
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}: {did}`, and each string ends in 함 or its like, as 사용함 does in `act.device.used`: 레이아의 태블릿: 내 레이아웃을 변경함.
 - **An op report's lines** (`opreport.line.*`) put the name first and a colon after it (`{who}: {target} 격파`), as `act.device.did` does, because `{who}` can be one name, several, or 이전 멤버, and no particle fits them all.
 - **The agent's state** (`error.state.*`, `error.telemetry.*`) is a label (게임 대기 중, 텔레메트리 수신 중), because it stands in the top bar and before a second sentence (`{message}. {why}`).
-- **Capture Cargo** is left in English, because the Tools pages aren't in Korean yet. When they are, use the tool's Korean name in the seven `error.capture.none_taken*` strings.
+- **Capture Cargo** is 화물 캡처, the tool's name on Quarry's page, here too.
+- **What a tool did** (`error.<tool>.did_*`) is a 합니다체 sentence in the past with its full stop: {ship} 함선을 제거했습니다. A line on the page is one or more of them with a space between.
+- **A name the page fills in** takes no particle that has to guess. A ship or a list has its noun after it ({ship} 함선을, {list} 목록에) or a particle that doesn't change ({ship}의, {place}에). A thing's, an ore's or a bag's name stands first with a colon: {name}: 판매했습니다. {what}: {list} 목록에 추가했습니다.
+- **A list of names** ({bags}, {materials}, {lines}) comes joined as 가방 1, 가방 2 및 가방 3 and can be one name or several, so it stands before a colon ({bags}: 제거했습니다.) or after one ({place}에 남긴 것: {bags}, 그리고 아이템 {count}개.). After such a list, "plus" is 그리고.
+- **What a ship lost** (`error.mining.did_ship_lost_*`) is a label and the things with commas: {ship}에서 잃은 것: 가방 {count}개, {thing}, {scu} SCU.
+- **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Korean says both the same way, with a counter after the number: 가방 {count}개, 스크린샷 {count}장, {most}척.
+- **A clause the next one continues** (the four `error.mining.did_*_and` strings, which end in a semicolon in English) ends in 고 and a comma: {bags}: {ship}에 보관했고, The last clause of the line is the same sentence with its 습니다.
+- **Mined, Already had, Corrected** are a label, a colon and the amounts as the panel writes them: 채광: {what} +{scu}, 불활성 +{inert_scu}. Why something wasn't mined is in brackets and ends 채광 아님, the page's own words.
+- **A renamed ship or list** is 함선 이름을 바꿨습니다: {was} → {ship}.
+- **Unknown ore** stays in English inside quotation marks in the two `error.capture.note_unknown_ore*` strings, because the list shows that line under the name the app gave it, in English.
 - The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`), and they read the same, word for word: change one and change the other.
 
 Read these first, because the translator wasn't sure:
@@ -109,9 +162,16 @@ Read these first, because the translator wasn't sure:
 2. The mining words in `error.mining.*`: 가방 for bag (the game's own item is 광물 포드), 가방 슬롯, 거치대 for rack, 단가 for rate, 정거장 for station (the game writes 스테이션 in place names) and 기종 for a ship's type.
 3. **Linked and connected are both 연결** in this file. The errors tell them apart by wording: 지금 연결되어 있지 않습니다 is "not connected", and 연결된 PC가 아닙니다 is "not linked" (`error.fleetlink.not_connected`, `error.fleetlink.pc_not_linked`, `error.pc.not_connected`, `error.uplink.not_linked`).
 4. **진행 중 is both live and running.** `error.op.not_live` is 진행 중인 작전이 아닙니다, `error.op.not_running` is 진행 단계가 아닙니다 and `error.op.not_forming` is 편성 단계가 아닙니다.
-5. `error.tools.holder_is_single` (무언가를 담는 것은 수량이 하나입니다.) and `error.mining.bad_amount_unnamed` (한 줄: 몇 SCU입니까?): the English is very short and the Korean guesses at what it stands for.
+5. `error.tools.holder_is_single` (무언가를 담는 것은 수량이 하나입니다.) and `error.mining.bad_amount_unnamed` (한 항목: 몇 SCU입니까?): the English is very short and the Korean guesses at what it stands for.
 6. `error.op.not_open` (참가를 받고 있지 않습니다.): "It isn't open" is said of an op that is neither posted nor live.
 7. `error.report.pick_window` (목록에서 시점을 선택하세요.): the "window" is the moment a report is about.
 8. The locked strings about your own Actions: `error.actions.not_granted`, `error.crew.is_you`, `error.device.full_includes_actions`, `error.device.plain_http`.
 9. `error.notice.opened_fleet_page` (내 함대 페이지를 엶): 엶 is right but rare. And `error.notice.crew_member` (`{name} 님 ({role})`) stands where a device's name does, before 에서 in `act.device.used`, which doesn't suit a person. Crew Actions are switched off, so nobody sees it for now.
 10. `error.crew.who` (누구입니까?) and `error.actions.whose_ship` (누구의 함선입니까?): one-word questions in the English.
+11. A line of several clauses after moving what's aboard a ship: `error.mining.did_moved_on_rack_and`, `did_bags_stowed_and`, `did_thing_in_and`, `did_items_in_and`, then `did_scu_in_hold` and `did_moving_never_mined` ({bags}: {ship}의 거치대에 장착했고, {bags}: {ship}에 보관했고, {scu} SCU를 {ship}의 화물칸에 옮겼습니다. 옮긴 것은 채광으로 집계되지 않습니다.).
+12. The colon after a name in what a tool did ({name}: 잃었습니다. {what}: 구했습니다.). It keeps particles from guessing, but a reader may want 을(를) sentences here, as the pages have after a name somebody typed.
+13. The eighteen `error.mining.did_had_*` strings: 이미 있던 것 for "Already had", and 채우는 중이 아니었으므로 for "it wasn't being filled".
+14. `error.mining.did_difference_shared` (차이는 {bag}의 몫을 함께 나누던 가방들에서 가져왔거나 그 가방들에 되돌렸습니다.): "the bags that shared with it" are the bags on the same rack.
+15. `error.shopping.did_*` after a colon: what a line's way of getting it is now (아무 상점에서 구매합니다, {shop}, {place}에서 구합니다, 제작합니다, 품질은 상관없습니다).
+16. `error.lists.*` without a full stop (UEX에 연결할 수 없습니다, UEX가 혼잡합니다): they stand before a full stop in `market.lists.failed_hint`.
+17. `error.shopping.price_needs_purchase` (지불한 금액은 장부에서 구매한 것으로 기록된 것에 붙습니다.) and `error.cargo.did_list_wants_again` (조달의 한 목록에 다시 필요해졌습니다.): the English is short and the Korean guesses.

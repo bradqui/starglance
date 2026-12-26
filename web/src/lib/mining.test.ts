@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { afterEach, describe, expect, it } from "vitest";
+import { showDefault, showWords } from "./lang/lang.svelte";
+import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, oreColour, sameBag, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -152,5 +153,31 @@ describe("what the game's files say of a ship", () => {
     expect(misfit(m.bag_types[0], room, "Digger")).toBe("The game doesn't let a MOLE bag go on Digger.");
     expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for bags on a rack.");
     expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
+  });
+});
+
+describe("what the agent says beside a name (decision 375.1)", () => {
+  afterEach(showDefault);
+  const odd = { what: "Unknown ore (read Jheph)", kind: "ore", quality: 510, amount: 2, unknown: true, read: "Jheph" };
+  it("stays with a line that's added up or made from another", () => {
+    const [sum] = addUp([[odd], [{ ...odd, amount: 1 }]]);
+    expect(sum).toMatchObject({ amount: 3, unknown: true, read: "Jheph" });
+    expect(marks(odd)).toEqual({ unknown: true, read: "Jheph" });
+    // Any other line, and every line of an older agent, is as it always was.
+    expect(marks({ what: "Gold" })).toEqual({});
+    expect(addUp([[{ what: "Gold", kind: "ore", quality: 640, amount: 1 }]])[0]).toEqual({ what: "Gold", kind: "ore", quality: 640, amount: 1, basis: undefined });
+  });
+  it("names a bar's parts in the page's words, and in English as before", () => {
+    const lines = [odd, { what: "Inert material", kind: "inert", quality: null, amount: 1 }];
+    expect(segments(lines, 12, {}).map((x) => x.label)).toEqual(["Unknown ore (read Jheph) 510 2.00", "Inert material 1.00"]);
+    showWords("fr", [{ "tools.inert": "Matière inerte", "tools.ore.unknown_read": "Minerai inconnu (lu {read})" }]);
+    expect(segments(lines, 12, {}).map((x) => x.label)).toEqual(["Minerai inconnu (lu Jheph) 510 2,00", "Matière inerte 1,00"]);
+  });
+  it("knows a ready-made bag from one of yours by the game's class, and by name from an older agent", () => {
+    const yours = { name: "Sac MOLE", cls: "cargo_shipmining_pod_mole" };
+    expect(sameBag(yours, { name: "MOLE bag", cls: "cargo_shipmining_pod_mole" })).toBe(true);
+    expect(sameBag(yours, { name: "MOLE bag", cls: "cargo_shipmining_pod_prospector" })).toBe(false);
+    expect(sameBag({ name: "MOLE bag" }, { name: "MOLE bag" })).toBe(true);
+    expect(sameBag({ name: "MOLE bag", cls: null }, { name: "Prospector bag" })).toBe(false);
   });
 });

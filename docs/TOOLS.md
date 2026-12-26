@@ -124,6 +124,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 
 - Its entry goes in `TOOLS` (`lib/tools.svelte.ts`) and `PAGES` (`components/tools/pages.ts`). It gets `state`, its own shape, and `host`, what every page gets.
 - Ask with `toolCall(id, body)`.
+- **What the agent said is kept as what to say, and worded where it's drawn** (decision 375.1; docs/UI.md, "Words in other languages"): `toolCall` throws an error that knows its words (`error = sayOf(e)`, drawn `error()`), a result's lines go through `didSayAll(result.lines, result.lines_told)`, a change's line and its Undo through `changeSaid` and `undoSaid`, and a name the app made up (inert, an ore that couldn't be named, "Bag 3", a band) through `lib/toolwords.ts`, by the id or the mark the agent sends beside it. Never show `.error`, `.said` or a line as it came, and never look for the agent's words in a name.
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.
 - **Ask before what can't be undone** (`Ask.svelte`), and not before what can.

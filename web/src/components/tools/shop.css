@@ -112,6 +112,24 @@
 .shop .field > .label {
   margin-bottom: 3px;
 }
+/* The side's narrow column in a language whose words are longer than English's (never in
+   English: lib/snug.svelte.ts marks a row only in another language, spec decision 343.1). Three
+   or four choices that don't fit as they're drawn take a second row, each word whole and with
+   its air, before they're pressed together or a word is broken in two. */
+.shop .side .set-seg[data-snug] {
+  flex-wrap: wrap;
+}
+.shop .side .set-seg[data-snug] button {
+  flex: 1 1 34%;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.shop .side .set-seg[data-snug] button:nth-child(n + 3) {
+  border-top: 1px solid var(--line);
+}
+.shop .side .set-seg[data-snug] button:nth-child(3) {
+  border-left: 0;
+}
 .shop .here {
   justify-content: center;
 }
@@ -339,6 +357,14 @@
 .shop .waychip {
   padding: 1px 6px;
 }
+/* A chip never leaves its row: words longer than "On list" take a second line in it when the
+   row is narrower than they are, and a single word wider than the row breaks (never in
+   English: spec decision 343.1). */
+:root:not([lang="en"]) .shop .tags .waychip {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .shop .waychip.listed {
   --way: var(--accent);
 }
@@ -411,6 +437,29 @@
 }
 .shop .withadd > .set-btn {
   margin-right: 6px;
+}
+/* On a phone, in a language whose words are longer than English's, a result's chips get the
+   row's whole width, under the price too: beside a ship's price and a long word on the button,
+   the column the name has is narrower than one chip (never in English: spec decision 343.1).
+   The name, the two lines under it and the chips are then the row's own, one under the other. */
+:root:not([lang="en"]) .shop.single .withadd > .item.pictured {
+  row-gap: 2px;
+}
+:root:not([lang="en"]) .shop.single .withadd > .item.pictured > .tile {
+  grid-row: 1 / span 4;
+}
+:root:not([lang="en"]) .shop.single .withadd > .item.pictured > .what {
+  display: contents;
+}
+:root:not([lang="en"]) .shop.single .withadd > .item.pictured > .what > * {
+  grid-column: 2;
+}
+:root:not([lang="en"]) .shop.single .withadd > .item.pictured > .what > .tags {
+  grid-column: 2 / -1;
+}
+:root:not([lang="en"]) .shop.single .withadd > .item.pictured > .cost {
+  grid-column: 3;
+  grid-row: 1 / span 3;
 }
 /* A row that starts with its tile. */
 .shop .item.pictured {

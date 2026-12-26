@@ -3,6 +3,8 @@
   // tile holds it until the picture is here (ItemPicture takes it away when there's none). The
   // credit is there exactly as long as a picture is.
   import { FLEETYARDS_URL } from "../../lib/fleetyards";
+  import { t } from "../../lib/lang/lang.svelte";
+  import T from "../T.svelte";
   import SectionTile from "./SectionTile.svelte";
 
   let {
@@ -34,8 +36,8 @@
   </div>
   {#if url && here}
     <figcaption>
-      <span>Picture: <a class="tap" href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a></span>
-      <span>Star Citizen artwork © Cloud Imperium. Unofficial fan project.</span>
+      <span><T id="item.picture.credit">{#snippet a(words: string)}<a class="tap" href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T></span>
+      <span>{t("item.picture.artwork")}</span>
     </figcaption>
   {/if}
 </figure>

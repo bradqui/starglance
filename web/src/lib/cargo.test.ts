@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { afterEach, describe, expect, it } from "vitest";
+import { showDefault, showWords } from "./lang/lang.svelte";
+import { aboard, amount, byWhat, called, numbered, title, goneSaid, kindSaid, nearSaid, pick, ringOf, runs, scuIn, sortName, SORTS, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -81,5 +82,54 @@ describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
     const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false })];
     expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+  });
+});
+
+describe("the words for what a thing is", () => {
+  it("are there for every kind, and one this page doesn't know is said by its id", () => {
+    const said = (kind: string, state = "stored") => kindSaid(thing("x", { kind, state }));
+    expect(["ore", "refined", "inert", "item", "ship", "bag", "crate", "job"].map((k) => said(k))).toEqual(["Ore", "Refined", "Inert", "Item", "Ship", "Bag", "Crate", "Job"]);
+    expect([said("job", "refining"), said("widget")]).toEqual(["Being refined", "widget"]);
+    expect(["item", "bag", "crate", "job", "widget"].map((kind) => tileWord(thing("x", { kind })))).toEqual(["ITEM", "BAG", "CRATE", "JOB", "WIDGET"]);
+  });
+  it("are there for every way it left, every ring and every filter", () => {
+    expect(["used", "sold", "handed in", "lost", "eaten"].map(goneSaid)).toEqual(["Used", "Sold", "Handed in", "Lost", "Eaten"]);
+    expect([0, 1, 2, 3, null, 9].map(nearSaid)).toEqual(["Where you are", "Around the same planet", "In this system", "Elsewhere", "", ""]);
+    expect(SORTS.map((x) => sortName(x.id))).toEqual(["All kinds", "Items", "Ships", "Material", "Bags and crates"]);
+  });
+  it("says where something is from the inside out, however deep", () => {
+    const all = [thing("hull", { kind: "ship", name: "Carrier" }), thing("rover", { kind: "ship", name: "Rover", in: "hull" }), thing("box", { kind: "crate", name: "Box", in: "rover" }), thing("pen", { in: "box" })];
+    expect(whereSaid(all[3], new Map(all.map((x) => [x.id, x])))).toBe("Box, in Rover, in Carrier");
+  });
+});
+
+describe("the app's own names for things, by what the agent says they are (decision 375.1)", () => {
+  afterEach(showDefault);
+  const job = thing("j", { what: "Refinery job", name: "Refinery job", kind: "job", state: "refining" });
+  const inert = thing("i", { what: "Inert material", kind: "inert", unit: "SCU" });
+  const odd = thing("o", { what: "Unknown ore (read Jheph)", kind: "ore", unit: "SCU", unknown: true, read: "Jheph" });
+  const older = thing("o2", { what: "Unknown ore (read Jheph)", kind: "ore", unit: "SCU" });
+  const bag = thing("b3", { what: "MOLE bag", name: "Bag 3", kind: "bag" });
+  const french = () =>
+    showWords("fr", [{ "ledger.name.job": "Tâche de raffinage", "tools.inert": "Matière inerte", "tools.ore.unknown_read": "Minerai inconnu (lu {read})", "quarry.bag.one": "Sac {n}" }]);
+
+  it("reads in English as the records have them", () => {
+    expect([job, inert, odd, older, bag].map(title)).toEqual(["Refinery job", "Inert material", "Unknown ore (read Jheph)", "Unknown ore (read Jheph)", "Bag 3"]);
+  });
+  it("is said in the page's language, and what an older agent sent stays as it came", () => {
+    french();
+    expect([job, inert, odd].map(title)).toEqual(["Tâche de raffinage", "Matière inerte", "Minerai inconnu (lu Jheph)"]);
+    expect(title(older)).toBe("Unknown ore (read Jheph)");
+    expect(title(thing("j2", { what: "Refinery job", name: "Gold for Rook", kind: "job" }))).toBe("Gold for Rook");
+    expect(called({ key: "k", first: inert, n: 2, parts: [inert, inert] })).toBe("Matière inerte");
+  });
+  it("numbers Quarry's bags from Quarry's own part, and leaves the names alone without it", () => {
+    const state: CargoState = { ...s, things: [bag, job], gone: [thing("b9", { name: "Bag 9", kind: "bag", state: "lost" })] };
+    french();
+    expect(numbered(state, undefined).things.map(title)).toEqual(["Bag 3", "Tâche de raffinage"]);
+    const with3 = numbered(state, { bags: [{ id: "b3", n: 3 }, { id: "b9", n: 9 }] });
+    expect([...with3.things, ...with3.gone].map(title)).toEqual(["Sac 3", "Tâche de raffinage", "Sac 9"]);
+    // A name of its own stays, numbered or not.
+    expect(title({ ...bag, name: "Spare", bag: 3 })).toBe("Spare");
   });
 });

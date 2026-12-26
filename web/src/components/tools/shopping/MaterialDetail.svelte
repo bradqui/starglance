@@ -4,10 +4,12 @@
   // quality to aim for. How much is the list's to work out.
   import { untrack } from "svelte";
   import type { Offer } from "../../../lib/finder.svelte";
-  import { changeShopping, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Material } from "../../../lib/shopping.svelte";
+  import { t, when } from "../../../lib/lang/lang.svelte";
+  import { changeShopping, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
+  import T from "../../T.svelte";
   import Shops from "./Shops.svelte";
   import Yours from "./Yours.svelte";
 
@@ -60,9 +62,9 @@
   type How = "any" | "buy" | "mine";
   const how = $derived<How>(m.how?.t === "mine" ? "mine" : m.how ? "buy" : "any");
   const HOWS: { id: How; label: string }[] = $derived([
-    { id: "any", label: "Any way" },
-    ...(offers?.length || how === "buy" ? [{ id: "buy" as const, label: "Buy" }] : []),
-    { id: "mine", label: "Mine" },
+    { id: "any", label: t("req.how.any") },
+    ...(offers?.length || how === "buy" ? [{ id: "buy" as const, label: t("req.how.buy") }] : []),
+    { id: "mine", label: t("req.how.mine") },
   ]);
   const setHow = (to: How) => changeShopping({ action: "material", need: id, ...(to === "any" ? {} : { way: to }) });
 
@@ -77,15 +79,12 @@
 
   /** What a recipe asks for is the least; the player can aim higher. */
   const least = $derived(m.asked > 1 ? m.asked : 0);
-  const aims = $derived([{ id: least, label: least ? `${least}+` : "Any" }, ...[500, 700].filter((q) => q > least).map((q) => ({ id: q, label: `${q}+` }))]);
+  const aims = $derived([{ id: least, label: least ? `${least}+` : t("req.aim.any") }, ...[500, 700].filter((q) => q > least).map((q) => ({ id: q, label: `${q}+` }))]);
 
   // What you got: how, how much, where, what all of it cost, and its quality. How much is never
   // filled in: it's hardly ever just what the list wants.
-  const BY: { id: CameBy; label: string }[] = [
-    { id: "bought", label: "Bought" },
-    { id: "looted", label: "Looted" },
-    { id: "mined", label: "Mined" },
-  ];
+  const BY: CameBy[] = ["bought", "looted", "mined"];
+  const ways = $derived(BY.map((id) => ({ id, label: t(`req.by.${id}`) })));
   let by = $state<CameBy>("bought");
   let n = $state("");
   let place = $state("");
@@ -121,12 +120,12 @@
   const wrong = $derived(
     n.trim() && Number.isNaN(amount)
       ? weighed
-        ? "How much is in SCU, like 0.42."
-        : "How many is a whole number."
+        ? t("req.wrong.scu")
+        : t("req.wrong.count")
       : Number.isNaN(cost)
-        ? "What you paid is a whole number, or nothing."
+        ? t("req.wrong.paid")
         : Number.isNaN(grade)
-          ? "Quality is a number from 0 to 1000, or nothing."
+          ? t("req.wrong.quality")
           : "",
   );
   const over = $derived(amount > m.left ? Math.round((amount - m.left) * 1000) / 1000 : 0);
@@ -136,92 +135,97 @@
     const out = await changeShopping({ action: "got", need: from, amount, by, place, ledger, ...(cost !== null ? { price: cost } : {}), ...(grade !== null ? { quality: grade } : {}) });
     if (out && id === from) clear();
   }
-  const when = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const clock = (ms: number) => when(ms, { hour: "2-digit", minute: "2-digit" });
+  /** Ore on its way: where it is, or how far along its refining is. */
+  const comingSaid = (c: Coming) =>
+    c.refining
+      ? t("req.coming.refining", { at: c.place ? "yes" : "no", place: c.place ?? "", ready: !c.ready ? "unknown" : c.ready > now ? "later" : "now", time: clock(c.ready ?? 0) })
+      : t("req.coming.ore", { where: heldAt(c) });
 </script>
 
 <div class="top">
-  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the list" : "Close"}</button>
+  <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("req.back") : t("kit.close")}</button>
 </div>
-<p class="sub">Material for crafting</p>
+<p class="sub">{t("req.material.kind")}</p>
 <h2 class="display">{m.what}</h2>
 <p class="big num" class:met={!m.left}>{progress(m)}</p>
 {#if m.amount}
-  <div class="filled" class:full={!m.left} role="progressbar" aria-label="How much of it you have" aria-valuemin="0" aria-valuemax={m.amount} aria-valuenow={Math.min(m.met, m.amount)}>
+  <div class="filled" class:full={!m.left} role="progressbar" aria-label={t("req.material.bar")} aria-valuemin="0" aria-valuemax={m.amount} aria-valuenow={Math.min(m.met, m.amount)}>
     <span style:transform="scaleX({Math.min(1, m.met / m.amount)})"></span>
   </div>
-  <p class="sub">{m.left ? `${much(m.left, m.unit)} to go` : "All of it is counted for this list"}</p>
+  <p class="sub">{m.left ? t("req.material.to_go", { amount: much(m.left, m.unit) }) : t("req.material.all_counted")}</p>
 {/if}
 
 {#if m.for.length}
   <section>
-    <h3>For</h3>
+    <h3>{t("req.material.for")}</h3>
     {#each m.for as f (f.id)}
       <button type="button" class="pickway" onclick={() => onpick(f.id)}><span class="at"><b>{f.what}</b></span><span class="num">{much(f.n, m.unit)}</span></button>
     {/each}
   </section>
 {:else}
-  <p class="sub">Nothing on this list takes it any more. What's counted here is still yours: let it go for another list.</p>
+  <p class="sub">{t("req.material.unused")}</p>
 {/if}
 
 <Yours line={m} loose={m.loose} {now} {writes} />
 
 {#if m.coming.length}
   <section>
-    <h3>On its way<span class="sub"> · {much(oreComing(m), "SCU")} of ore</span></h3>
+    <h3><T id="req.coming.title" values={{ ore: much(oreComing(m), "SCU") }}>{#snippet s(words: string)}<span class="sub">{words}</span>{/snippet}</T></h3>
     {#each m.coming as c (c.id)}
-      <p class="ore">{much(c.n, "SCU")}{c.quality != null ? `, quality ${c.quality}` : ""} <span class="sub">{c.refining ? `being refined${c.place ? ` at ${c.place}` : ""}${c.ready ? (c.ready > now ? `, ready at ${when(c.ready)}` : ", ready to collect") : ""}` : `not refined yet, ${heldAt(c)}`}</span></p>
+      <p class="ore">{c.quality != null ? t("req.amount.quality", { amount: much(c.n, "SCU"), quality: String(c.quality) }) : much(c.n, "SCU")} <span class="sub">{comingSaid(c)}</span></p>
     {/each}
-    <p class="sub">It counts once it's refined, and that gives less than the ore.</p>
-    <button type="button" class="set-btn small" onclick={() => pickTool("refinery")}>Open the Refinery</button>
+    <p class="sub">{t("req.coming.note")}</p>
+    <button type="button" class="set-btn small" onclick={() => pickTool("refinery")}>{t("req.open.refinery", { tool: t("tool.refinery.name") })}</button>
   </section>
 {/if}
 
 {#if writes && m.left}
   <section>
-    <h3>Enter what I got</h3>
-    <Seg label="How I got it" options={BY} value={by} disabled={shopping.busy} fill onchange={setBy} />
+    <h3>{t("req.enter.title")}</h3>
+    <Seg label={t("req.enter.by")} options={ways} value={by} disabled={shopping.busy} fill onchange={setBy} />
     <div class="form">
-      <label class="set-field"><span>{weighed ? "SCU" : "How many"}</span><input bind:this={amountField} class="set-input num" inputmode="decimal" maxlength="9" placeholder="{much(m.left, 'count')} to go" bind:value={n} /></label>
-      {#if weighed}<label class="set-field"><span>Quality</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? `${m.quality} or more` : "Optional"} bind:value={quality} /></label>{/if}
-      <label class="set-field"><span>Where it is</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
-      {#if priced}<label class="set-field"><span>{weighed ? "Paid in all" : "Paid for each"}</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+      <label class="set-field"><span>{weighed ? t("req.unit.scu") : t("req.form.how_many")}</span><input bind:this={amountField} class="set-input num" inputmode="decimal" maxlength="9" placeholder={t("req.material.to_go", { amount: much(m.left, "count") })} bind:value={n} /></label>
+      {#if weighed}<label class="set-field"><span>{t("req.form.quality")}</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? t("req.form.quality_min", { quality: String(m.quality) }) : t("req.form.optional")} bind:value={quality} /></label>{/if}
+      <label class="set-field"><span>{t("req.form.where_it")}</span><input class="set-input" maxlength="80" placeholder={t("req.form.optional")} bind:value={place} /></label>
+      {#if priced}<label class="set-field"><span>{weighed ? t("req.form.paid_all") : t("req.form.paid_each")}</span><input class="set-input num" inputmode="numeric" placeholder={t("req.form.optional")} bind:value={paid} /></label>{/if}
     </div>
-    <div class="keep"><Toggle label="Add to Ledger" hint={ledger ? "Recorded as yours, and what's over is free for another list." : "Counts for this list only, and what's over isn't kept."} bind:checked={ledger} /></div>
+    <div class="keep"><Toggle label={t("req.enter.ledger", { tool: t("tool.cargo.name") })} hint={ledger ? t("req.enter.kept") : t("req.enter.loose")} bind:checked={ledger} /></div>
     {#if wrong}<p class="set-alert warn">{wrong}</p>{/if}
     <div class="enter">
-      <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={got}>Enter it</button>
-      {#if over && !wrong}<span class="sub">{much(m.left, m.unit)} counts here, {much(over, m.unit)} {ledger ? "stays yours" : "isn't kept"}.</span>{/if}
+      <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={got}>{t("req.enter.button")}</button>
+      {#if over && !wrong}<span class="sub">{ledger ? t("req.enter.over_kept", { counts: much(m.left, m.unit), over: much(over, m.unit) }) : t("req.enter.over_dropped", { counts: much(m.left, m.unit), over: much(over, m.unit) })}</span>{/if}
     </div>
   </section>
 {/if}
 
 {#if m.for.length}
   <section>
-    <h3>How to get {m.met ? "the rest" : "it"}</h3>
-    <Seg label="How to get it" options={HOWS} value={how} disabled={!writes || shopping.busy} fill onchange={setHow} />
+    <h3>{m.met ? t("req.how.get_rest") : t("req.how.get_it")}</h3>
+    <Seg label={t("req.how.get_it")} options={HOWS} value={how} disabled={!writes || shopping.busy} fill onchange={setHow} />
     {#if how === "mine"}
       <label class="set-field spot"
-        ><span>Where to mine it</span><input
+        ><span>{t("req.how.spot")}</span><input
           class="set-input"
           maxlength="80"
-          placeholder="Optional"
+          placeholder={t("req.form.optional")}
           disabled={!writes}
           bind:value={spot}
           onchange={setSpot}
         /></label
       >
-      <button type="button" class="set-btn small" onclick={() => pickTool("mining")}>Open Quarry</button>
+      <button type="button" class="set-btn small" onclick={() => pickTool("mining")}>{t("req.open.mining", { tool: t("tool.mining.name") })}</button>
     {:else if m.quality && weighed}
-      <p class="sub">Shops don't say what quality they sell, so the plan has none for quality {m.quality} or better.</p>
+      <p class="sub">{t("req.how.no_quality", { quality: String(m.quality) })}</p>
     {:else if offers && !offers.length}
-      <p class="sub">No shop sells it, as far as UEX knows.</p>
+      <p class="sub">{t("req.how.unsold")}</p>
     {:else if !weighed}
-      <p class="sub">It's picked up by hand, not sold by the SCU.</p>
+      <p class="sub">{t("req.how.by_hand")}</p>
     {/if}
     {#if offers?.length && how !== "mine"}
-      <p class="sub">Prices are for 1 SCU.</p>
+      <p class="sub">{t("req.how.per_scu")}</p>
       <button type="button" class="pickway" aria-pressed={m.how?.at === undefined} disabled={!writes} onclick={() => m.how?.at !== undefined && setHow("buy")}>
-        <span class="at"><b>Any shop</b><span class="sub">The plan picks one.</span></span>
+        <span class="at"><b>{t("req.how.any_shop")}</b><span class="sub">{t("req.how.any_shop_note")}</span></span>
       </button>
       <Shops key={id} {offers} way="buy" picked={m.how?.at} {now} disabled={!writes} onpick={(o) => changeShopping({ action: "material", need: id, way: "buy", shop: o.at })} />
     {/if}
@@ -229,9 +233,9 @@
 
   {#if weighed}
     <section>
-      <h3>Quality to aim for</h3>
-      <Seg label="Quality to aim for" options={aims} value={m.quality ?? least} disabled={!writes || shopping.busy} fill onchange={(q) => changeShopping({ action: "quality", need: id, quality: q === least ? null : q })} />
-      <p class="sub">500 is average, and 700 or more is worth going for. Only material this good is offered for the list.</p>
+      <h3>{t("req.aim.title")}</h3>
+      <Seg label={t("req.aim.title")} options={aims} value={m.quality ?? least} disabled={!writes || shopping.busy} fill onchange={(q) => changeShopping({ action: "quality", need: id, quality: q === least ? null : q })} />
+      <p class="sub">{t("req.aim.note")}</p>
     </section>
   {/if}
 {/if}

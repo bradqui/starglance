@@ -44,6 +44,45 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | party (the game's) / party member | squadrone / membro dello squadrone |
 | nav point / point of interest | punto di navigazione / punto d’interesse |
 | camera (a phone's) | fotocamera |
+| Tools / a tool | Strumenti / strumento |
+| Quarry / Refinery / Market | Cava / Raffineria / Mercato |
+| Requisitions / Ledger | Requisizioni / Libro mastro |
+| run, session | sessione |
+| records | registri |
+| mining / to mine / mined | estrazione / estrarre / estratto |
+| ore / refined / inert | minerale / raffinato / inerte |
+| raw ore | minerale grezzo |
+| refinery job | lavorazione |
+| yield | resa |
+| process (of a refinery) | processo |
+| collect / collected | ritirare / ritirato |
+| mining bag / crate | sacca / cassa |
+| rack (for bags, for missiles) | rastrelliera |
+| stowed / hold | in stiva / stiva |
+| bag slots / loadout | slot per sacche / dotazione |
+| carrier (a ship that carries bags) | nave da trasporto, "Trasporto" |
+| Update contents / Capture Cargo | Aggiorna contenuto / Cattura carico |
+| the game's cargo list | elenco del carico |
+| your rates / unrated | quotazioni / senza quotazione |
+| list / line / stop | lista / riga / tappa |
+| met (a line) / finished (a list) | completa / conclusa |
+| counted for a list | contato per una lista |
+| craft / recipe / blueprint | fabbricare / ricetta / progetto |
+| buy / rent / shop | acquistare / noleggiare / negozio |
+| loot, looted | saccheggiato |
+| price lists | listini prezzi |
+| item / material | oggetto / materiale |
+| used / sold / handed in / lost | usato / venduto / consegnato / perso |
+| gone | "non c’è più", and "Non più tuoi" for the list |
+| seen / worked out / entered | visto in gioco / dedotto / inserito |
+| size (of a ship's part) | misura |
+| coolers / power plants / quantum and jump drives | radiatori / generatori / propulsori quantici e di salto |
+| screenshot / Print Screen | screenshot / Stamp |
+| inert material / loose ore | materiale inerte / minerale sfuso |
+| already had (ore that was aboard) | c’era già |
+| entries (of one material on a list) | voci |
+
+A tool's name goes into a sentence without an article, as a name: "Apri Mercato", "in Cava", "Aggiungi a Libro mastro". A string that writes a name out itself uses one ("nel Mercato").
 
 The game's Italian HUD has its own short forms, and this file uses them: MCS (SCM), VQ (QT), AEV (EVA), PLA (ESP). NAV stays NAV. The warning codes (PWR, WPN, SHLD) stay as they are, since the game's Italian has its own for only four of the ten. The designs are Precisione, Holo, Vetro, Strumento, Audace.
 
@@ -60,6 +99,31 @@ The game's Italian HUD has its own short forms, and this file uses them: MCS (SC
 9. **Masculine forms for the player:** "Sono pronto", "Ricercato", "Seduto".
 10. **Windows' own words,** which were written from memory of its Italian interface.
 
+The Tools pages (Cava, Raffineria, Mercato, Requisizioni, Libro mastro) were added on 2026-12-26, by a machine too:
+
+11. **"Libro mastro" for the Ledger and "Requisizioni" for Requisitions.** "Registro" was the other choice for the first, but records are "registri". "Requisizioni" can also mean a seizure, and "Forniture" was the other choice.
+12. **Tools' names without an article:** "Apri Mercato", "in Cava", "Lasciare Raffineria?". The name is filled in, so the sentence can't fit an article to it.
+13. **"lavorazione" for a refinery job,** and whether players say "ordine" or just "job".
+14. **"sacca" and "rastrelliera"** for a mining bag and the rack it sits on. The game says "capsula per minerali" for an ore pod and "rastrelliera" only for missiles.
+15. **"quotazioni" for your rates,** what an SCU of each ore is worth to you. "Tariffe" was the other choice.
+16. **"fabbricare" for craft.** The game's one "Craft" button says "Crea", which this file already uses for making a layout.
+17. **"Saccheggiato" for looted.** The game's own "Loot" is "Perquisisci".
+18. **"Stamp" for the Print Screen key.** The game's key list says "Stampa".
+19. **What's gone:** "Che cosa non c’è più?", "No, non c’è più", "Non c’è più in nessuno strumento", and the list "Non più tuoi".
+20. **Short labels cut to fit:** "OGG." and "LAV." on the Ledger's tiles, "Messi", "Attesi" and "Resi, cSCU" over a job's columns, "Entra, cSCU", "Raffinazione", "Op. in corso".
+21. **Ages and times:** "3 g" for days, "{d}g {h}h" for a job's time left, "pronto alle {time}".
+22. **Words that agree with a thing nobody named** are masculine ("Usato", "Venduto", "Perso", "Ce l’hai ancora?"), and feminine where it's a ship, a bag, a list or a job ("Rimuovila", "Tienila", "Pronta").
+
+What the tools say back was added on 2026-12-26, by a machine too: the line a tool shows after a change (`error.<tool>.did_*`), the notes about reading a screenshot (`error.capture.note_*`) and the tools' other errors.
+
+23. **Names after a colon.** Where a line names bags or things that may be one or several, they follow a word that doesn't agree with them, as the pages' "Perso: …" does: "Rimosso: {bags}.", "Lasciato a {place}: {bags}.", "Staccato, in transito: {bags}.", "Aggiunto: {name}.", "Perso a bordo: {thing}." Where there are always two or more the word is plural ("Aggiunti: {count} × {name}.", "Fabbricati: …"), and an amount in SCU takes the plural too ("Venduti {scu} SCU di {what}…", "Ottenuti: {amount} SCU…").
+24. **"C’era già" for "Already had",** with its reason in brackets: "(nessuna sessione in corso, quindi non estratto)", "(stiva di una nave da trasporto, quindi non estratto)", "(non si stava riempiendo, quindi non estratto)".
+25. **"Materiale inerte" and "minerale sconosciuto"** in a tool's line. The game says "Materiali inerti". The list on the page shows a line's name as it was saved, so these two may still read "Inert material" and "Unknown ore" there.
+26. **What a list says to do with a thing:** "da acquistare", "da noleggiare", "da ottenere", "da fabbricare", "da estrarre", and "ne vuoi {amount}" for how many are wanted, as the page asks "Quanti ne vuoi".
+27. **"{amount} da ciò che avevi già"** for what a list counted from what you already had, and "Dei suoi materiali ({materials}) non tutto è stato contato qui."
+28. **A sentence that follows another** in the same line: "Il suo contenuto, {scu} SCU, è andato perso; ciò che hai estratto conta ancora." after "Rimosso: Sacca 1.", "La sua {count} sacca è andata persa." after the ship's own sentence.
+29. **What a device did,** in the PC's notice: "ha modificato il tuo Libro mastro", "ha modificato i tuoi registri di Cava", "ha modificato le tue liste di Requisizioni".
+
 ## Errors
 
 The `error.` keys are what the hub and the agent answer when something can't be done. Where an answer is for a program (a bot, a script), the names it sends (`action`, `grants`, `kind`) stay as they are and only the sentence around them is Italian.
@@ -68,7 +132,7 @@ The `error.` keys are what the hub and the agent answer when something can't be 
 |---|---|
 | No such … | … inesistente |
 | screenshot / Print Screen | screenshot / Stamp |
-| Capture Cargo, the tool | Capture Cargo |
+| Capture Cargo, the tool | Cattura carico |
 | cargo panel / cargo list | pannello del carico / elenco del carico |
 | key bindings | assegnazioni dei tasti |
 | crewmate / crew Actions | compagno d’equipaggio / Azioni dell’equipaggio |
@@ -76,8 +140,8 @@ The `error.` keys are what the hub and the agent answer when something can't be 
 | membership | appartenenza |
 | mining ship / carrier | nave da estrazione / nave da trasporto |
 | bag / bag slot | sacca / slot per sacche |
-| attached / stowed / rack | agganciata / stivata / rastrelliera |
-| ore / rate | minerale / tariffa |
+| attached / stowed / rack | sulla rastrelliera / in stiva / rastrelliera |
+| ore / rate | minerale / quotazione |
 | tool records | registri dei tuoi strumenti |
 | secure address | indirizzo sicuro |
 | certificate / authority / request | certificato / autorità di certificazione / richiesta di certificato |
@@ -88,8 +152,8 @@ Read these first:
 
 1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("Star Citizen non è la finestra in primo piano.", "Troppo veloce. Puoi usare al massimo 10 azioni al secondo."). Actions' own sentences are the `act.status.` keys, and both must say the same.
 2. **SCU.** The game's Italian writes UCS. The file already said SCU on the ops pages, so the errors do too.
-3. **Mining's words:** "sacca", "slot per sacche", "rastrelliera", "tariffa". The Tools pages aren't translated yet, so nothing on a page settles them. The game calls a ship's ore pod "capsula per minerali".
-4. **"Capture Cargo"** is left in English for the same reason: it's the tool's name on a page that is still English.
+3. **Mining's words** are the Tools pages' own: "sacca", "slot per sacche", "sulla rastrelliera", "in stiva", "quotazione". The game calls a ship's ore pod "capsula per minerali".
+4. **"Cattura carico"** is the tool's name here too, as on Cava's page.
 5. **"Stamp" for Print Screen** and "Strumento di cattura" for Windows' Snipping Tool (`error.capture.none_appeared`).
 6. **"autore" for publisher** (`error.update.other_publisher`), as Windows' Italian says of a signed program, and "con la firma del codice" for code-signed.
 7. **Who may do what.** These are short on purpose and may not be softened: "Solo chi pianifica le operazioni le annulla.", "Le persone le invitano il comandante, il vice e i capisquadra."

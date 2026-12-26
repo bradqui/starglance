@@ -3,13 +3,19 @@
 // and sends it as its part of the live feed; changes go to POST /api/tools/refinery. Amounts are kept in SCU; the terminal's are cSCU, so what's copied
 // from it is typed in cSCU.
 
+import { t } from "./lang/lang.svelte";
 import { assignSlots, bandOf, scu, type MLine } from "./mining";
 import type { RRun, Sale } from "./sales";
-import { toolCall, type Materials } from "./tools.svelte";
+import { toolCall, type Materials, type ToolResult } from "./tools.svelte";
+import { isUnknown, whatAt, whatName, type Named } from "./toolwords";
+import { parseWhole } from "./typed";
 
 export interface RLine {
   id: string;
   what: string;
+  /** An ore Capture Cargo couldn't name, and the name as it read it (`toolwords.ts`). */
+  unknown?: boolean;
+  read?: string;
   quality: number | null;
   /** SCU that went in. */
   amount: number;
@@ -38,6 +44,8 @@ export interface RJob {
 export interface RStock {
   id: string;
   what: string;
+  unknown?: boolean;
+  read?: string;
   quality: number | null;
   amount: number;
   /** In this ship's hold; null: in a station's inventory. */
@@ -70,7 +78,7 @@ export interface RefineryState {
   sales: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
-  result: { t: number; lines: string[] } | null;
+  result: ToolResult | null;
 }
 
 export const refineryCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("refinery", body);
@@ -79,30 +87,30 @@ export const refineryCall = <T = unknown>(body: Record<string, unknown>) => tool
 export const cscu = (x: number) => Math.round(x * 100);
 /** Typed cSCU, in SCU: null for nothing typed, NaN when it isn't a whole number. */
 export function parseCscu(s: string): number | null {
-  const t = s.trim().replace(/[,\s]/g, "");
-  if (!t) return null;
-  return /^\d{1,8}$/.test(t) ? Number(t) / 100 : NaN;
+  const n = parseWhole(s);
+  return n == null ? null : n / 100;
 }
 
 /** The time as the terminal shows it, in minutes: "9h 20m", "1d 4h", "45m", "9:20", "1h 2m
  * 30s" (rounded up). NaN when it isn't one. A bare number says no unit, so it isn't one. */
 export function parseTime(s: string): number {
-  const t = s.trim().toLowerCase();
-  const clock = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(t);
+  const typed = s.trim().toLowerCase();
+  const clock = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(typed);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]) + (Number(clock[3] ?? 0) > 0 ? 1 : 0);
-  const m = /^(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/.exec(t);
-  if (!t || !m) return NaN;
+  const m = /^(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?$/.exec(typed);
+  if (!typed || !m) return NaN;
   return Math.ceil(Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) + Number(m[4] ?? 0) / 60);
 }
 
-/** "1d 4h", "3h 20m", "12m"; under a minute "<1m"; "Ready" once it is. */
+/** "1d 4h", "3h 20m", "12m"; under a minute "<1m"; "Ready" once it is. In the language on
+ * show, so it's called where it's drawn. */
 export function left(ready: number, now: number): string {
   const ms = ready - now;
-  if (ms <= 0) return "Ready";
+  if (ms <= 0) return t("refinery.left.ready");
   const m = Math.floor(ms / 60000);
-  if (m < 1) return "<1m";
-  if (m >= 1440) return `${Math.floor(m / 1440)}d ${Math.floor((m % 1440) / 60)}h`;
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
+  if (m < 1) return t("refinery.left.soon");
+  if (m >= 1440) return t("refinery.left.days", { d: String(Math.floor(m / 1440)), h: String(Math.floor((m % 1440) / 60)) });
+  return m >= 60 ? t("refinery.left.hours", { h: String(Math.floor(m / 60)), m: String(m % 60) }) : t("refinery.left.minutes", { m: String(m) });
 }
 
 /** Refinery names are typed or the game's: one place, however it's capitalised. */
@@ -118,7 +126,8 @@ export interface RPlace {
 }
 
 /** A card for each place with a job or material waiting: where you are first, then what's
- * ready, then what's ready soonest. Material in a ship goes under the ship. */
+ * ready, then what's ready soonest. Material in a ship goes under the ship. A place or a ship
+ * with no name is called something in the language on show, so it's called where it's drawn. */
 export function byPlace(r: RefineryState, now: number): { places: RPlace[]; ships: { name: string; stock: RStock[] }[] } {
   const map = new Map<string, RPlace>();
   const at = (name: string) => {
@@ -136,9 +145,9 @@ export function byPlace(r: RefineryState, now: number): { places: RPlace[]; ship
   }
   const ships = new Map<string, { name: string; stock: RStock[] }>();
   for (const s of r.stock) {
-    if (!s.ship) at(s.place ?? "Somewhere").stock.push(s);
+    if (!s.ship) at(s.place ?? t("refinery.place.somewhere")).stock.push(s);
     else {
-      const ship = ships.get(s.ship) ?? { name: s.ship_name ?? "A ship", stock: [] };
+      const ship = ships.get(s.ship) ?? { name: s.ship_name ?? t("refinery.place.a_ship"), stock: [] };
       ship.stock.push(s);
       ships.set(s.ship, ship);
     }
@@ -167,8 +176,12 @@ export function refinable(r: RefineryState): { ship: RShip; ore: MLine[]; inert:
     .filter((s) => s.ore.length);
 }
 
-/** "Bexalite, Gold": what's in some lines, each once. */
-export const names = (lines: { what: string }[]) => [...new Set(lines.map((l) => l.what))].join(", ");
+/** What the agent says of each material's name, by the name: for a table that has only names. */
+export const namedIn = (r: RefineryState): Map<string, Named> => new Map<string, Named>([...r.jobs.flatMap((j) => j.lines), ...r.stock].map((l) => [l.what, l]));
+
+/** "Bexalite, Gold": what's in some lines, each once. In the language on show (an ore that
+ * couldn't be named is the page's words), so it's called where it's drawn. */
+export const names = (lines: Named[]) => [...new Map(lines.map((l) => [l.what, l])).values()].map(whatName).join(", ");
 
 /** What's expected back, SCU, and whether every line says. */
 export function expected(lines: RLine[]): { scu: number; all: boolean } {
@@ -193,7 +206,8 @@ export interface RRow {
 /** Each material's colour slot, the same as in Mining: the ore aboard your ships keeps its
  * own, and what's only in a refinery takes one that's left (past eight, "other"). */
 export function materialSlots(r: RefineryState, saved: Record<string, number>): Record<string, number> {
-  const aboard = r.ships.flatMap((s) => s.lines.filter((l) => l.kind !== "inert").map((l) => l.what)).filter((w) => !w.startsWith("Unknown ore"));
+  // (An ore Capture Cargo couldn't name has no colour of its own: the agent marks one.)
+  const aboard = r.ships.flatMap((s) => s.lines.filter((l) => l.kind !== "inert" && !isUnknown(l)).map((l) => l.what));
   const here = [...r.jobs.flatMap((j) => j.lines), ...r.stock].map((l) => l.what);
   return assignSlots([...aboard, ...here], assignSlots(aboard, saved));
 }
@@ -221,8 +235,8 @@ export function matrix(r: RefineryState, bands: Materials["bands"]): RRow[] {
   });
 }
 
-/** "Bexalite 382" or "Bexalite". */
-export const lineName = (l: { what: string; quality: number | null }) => (l.quality == null ? l.what : `${l.what} ${l.quality}`);
+/** "Bexalite 382" or "Bexalite". In the language on show, so it's called where it's drawn. */
+export const lineName = (l: Named & { quality: number | null }) => whatAt(l);
 export { scu };
 
 /** Mining's Refine ›: the ship a new job opens on, once. */

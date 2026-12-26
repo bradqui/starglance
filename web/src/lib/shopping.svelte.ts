@@ -4,7 +4,8 @@
 // it, and Requisitions shows it.
 
 import type { Offer, Way } from "./finder.svelte";
-import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
+import { maybe, t, whole } from "./lang/lang.svelte";
+import { changeFailed, changeSaid, toolCall, toolPick, type Changed, type ChangeSaid, type UndoState } from "./tools.svelte";
 
 /** Some of what you have: how many, where, and what you paid for each. */
 export interface Held {
@@ -21,7 +22,8 @@ export interface Held {
   t: number;
   /** Entered with Got it, and no other tool keeps it: it can be taken back here. */
   entered: boolean;
-  /** Why it's no longer yours ("used", "sold"); it still counts for the line. */
+  /** Why it's no longer yours, as the records' word for it ("used", "sold", "handed in",
+   * "lost", "entered wrong", "collected", "removed"); it still counts for the line. */
   gone: string | null;
 }
 
@@ -120,7 +122,7 @@ export interface List {
 /** Requisitions' part of the live feed. */
 export interface ShoppingPart {
   lists: List[];
-  undo: { rev: number; said: string } | null;
+  undo: UndoState | null;
 }
 
 /** Where to go for what's left of one list. */
@@ -206,20 +208,30 @@ export function shopsOf(need: string): Promise<{ located: boolean; offers: Offer
   return toolCall("shopping", { action: "offers", need });
 }
 
-/** An amount in its own unit: "3", "0.42 SCU". */
+/** An amount in its own unit: "3", "0.42 SCU". In the language on show, so it's worked out
+ * where it's drawn, like the two after it. */
 export function much(n: number, unit: string): string {
-  const said = n.toLocaleString("en-US", { maximumFractionDigits: 3 });
-  return unit === "SCU" ? `${said} SCU` : said;
+  const said = whole(n); // (to three places, as a number is written)
+  return unit === "SCU" ? t("req.amount.scu", { n: said }) : said;
 }
 
 /** How far along it is: "0.3 of 0.42 SCU". */
 export function progress(m: { met: number; amount: number; unit: string }): string {
-  return `${much(m.met, "count")} of ${much(m.amount, m.unit)}`;
+  return t("req.progress", { met: much(m.met, "count"), amount: much(m.amount, m.unit) });
 }
 
 /** Where something is, in words. */
 export function heldAt(h: { place: string | null; inside?: string | null }): string {
-  return [h.inside ? `in ${h.inside}` : "", h.place ? `at ${h.place}` : ""].filter(Boolean).join(", ") || "place not said";
+  if (h.inside && h.place) return t("req.held.in_at", { inside: h.inside, place: h.place });
+  if (h.inside) return t("req.held.in", { inside: h.inside });
+  return h.place ? t("req.held.at", { place: h.place }) : t("req.held.unsaid");
+}
+
+/** In place of where it is, for something counted that's no longer yours: "used since". The
+ * records' word for how it went is an id here (`req.gone.<state>`, and the three the first
+ * sentence had); one this page doesn't know goes in as the agent names it. */
+export function goneSince(state: string): string {
+  return maybe(`req.gone.${state.replaceAll(" ", "_")}`) ?? t("req.counted.gone", { state });
 }
 
 /** How much ore is on its way to a material, all of it. */
@@ -317,11 +329,11 @@ export async function changeShopping(body: Record<string, unknown>): Promise<{ l
   shopping.busy = true;
   const from = toolPick.id;
   try {
-    const out = await toolCall<{ said: string; undo: number | null; list: string | null }>("shopping", body);
-    if (toolPick.id === from) shopping.said = { text: out.said, undo: out.undo, error: false };
+    const out = await toolCall<Changed & { list: string | null }>("shopping", body);
+    if (toolPick.id === from) shopping.said = changeSaid(out);
     return out;
   } catch (e) {
-    shopping.said = { text: (e as Error).message, undo: null, error: true };
+    shopping.said = changeFailed(e);
     return null;
   } finally {
     shopping.busy = false;

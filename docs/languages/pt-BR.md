@@ -46,6 +46,46 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | party (the game's) / party member | time / membro do time |
 | nav point / point of interest | ponto de navegação / ponto de interesse |
 | camera (a phone's) | câmera |
+| Tools / a tool | Ferramentas / ferramenta |
+| Quarry / Refinery / Market | Pedreira / Refinaria / Mercado |
+| Requisitions / Ledger | Requisições / Livro-razão |
+| run, session | sessão |
+| records | registros |
+| mining / to mine / mined | mineração / minerar / minerado |
+| ore / refined / inert | minério / refinado / inerte |
+| raw ore / refining | minério bruto / refino |
+| refinery job | ordem |
+| yield | rendimento |
+| process (of a refinery) | processo |
+| collect / collected | retirar / retirado |
+| mining bag / crate | saco / caixa |
+| rack (for bags, for missiles) | suporte |
+| stowed / hold | no porão / porão |
+| bag slots | encaixes de sacos |
+| carrier (a ship that carries bags) | nave de transporte, "Transporte" |
+| Update contents / Capture Cargo | Atualizar conteúdo / Capturar carga |
+| the game's cargo list | lista de carga |
+| your rates / unrated | cotações / sem cotação |
+| list / line / stop | lista / linha / parada |
+| met (a line) / finished (a list) | completa / concluída |
+| counted for a list | contado para uma lista |
+| enter (type in) / entered | inserir / inserido |
+| craft / recipe / blueprint | fabricar / receita / projeto |
+| buy / rent / shop | comprar / alugar / loja |
+| loot, looted | saqueado |
+| price lists | tabelas de preços |
+| item / material | item / material |
+| used / sold / handed in / lost | usado / vendido / entregue / perdido |
+| gone | "você não tem mais", and "Não são mais seus" for the list |
+| seen / worked out / entered | visto no jogo / deduzido / inserido |
+| size (of a ship's part) | tamanho |
+| coolers / power plants / quantum and jump drives | radiadores / geradores / motores quantum e de salto |
+| screenshot / Print Screen | captura de tela / Print Screen |
+| inert material / loose ore | material inerte / minério a granel |
+| already had (ore that was aboard) | já estava a bordo |
+| entries (of one material on a list) | entradas |
+
+A tool's name goes into a sentence without an article, as a name: "Abrir Mercado", "em Pedreira", "Adicionar a Livro-razão". A string that writes a name out itself uses one ("no Mercado"). UEX takes "o", as FleetYards does ("do UEX").
 
 NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM three different ways. The designs are Precisão, Holo, Vidro, Instrumento, Arrojado.
 
@@ -60,6 +100,33 @@ NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM thre
 7. **Windows' and Discord's own words,** which were written from memory of their Portuguese interfaces.
 8. **Gender after a member's name:** verbs are used where they could be (Pousou, Morreu), and two follow the game's own "(a)" form ("Morto(a) por").
 
+The Tools pages (Pedreira, Refinaria, Mercado, Requisições, Livro-razão) were added on 2026-12-26, by a machine too:
+
+9. **"Livro-razão" for the Ledger.** "Registro" was the other choice, but records are "registros".
+10. **"Pedreira" for Quarry,** where a miner might expect "Mina".
+11. **Tools' names without an article:** "Abrir Mercado", "em Pedreira", "Sair de Refinaria?". The name is filled in, so the sentence can't fit an article to it.
+12. **"saco" for a mining bag** and "suporte" for the rack it sits on. The game says "cápsula de minérios" for an ore pod, and "bolsa" was the other choice.
+13. **"ordem" for a refinery job,** short for "ordem de refino".
+14. **"cotações" for your rates,** what an SCU of each ore is worth to you.
+15. **"no porão" for stowed** and "porão" for a ship's hold. The game's cargo bay is "área de carga".
+16. **"encaixes" for bag slots,** since "vaga" is an op's slot.
+17. **"fabricar" for craft.** The game's one "Craft" button says "Criar". And "projeto" for a blueprint.
+18. **"inserir" for entering something by hand** ("Inserir…", "Inserida", "Não inserido"), beside "Local não informado" for a place nobody said.
+19. **What's gone:** "O que você não tem mais?", "Não, não tenho mais", "Você não a tem mais, em nenhuma ferramenta", and the list "Não são mais seus".
+20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado" and "Voltou, cSCU" over a job's columns, "Op ao vivo", "<1min".
+21. **Ages and times:** "3 d" for days, "{d}d {h}h" for a job's time left, "pronto às {time}", "há 3 d".
+22. **Words that agree with a thing nobody named** are masculine ("Usado", "Vendido", "Perdido"), and feminine where it's a ship, a list or a job ("ela", "Pronta", "concluída").
+
+What the tools say back was added on 2026-12-26, by a machine too: the line a tool shows after a change (`error.<tool>.did_*`), the notes about reading a screenshot (`error.capture.note_*`) and the tools' other errors.
+
+23. **Names after a colon.** Where a line names bags or things that may be one or several, they follow a word that doesn't agree with them, as the pages' "Perdido: …" does: "Removido: {bags}.", "Deixado em {place}: {bags}.", "Solto, em trânsito: {bags}.", "Adicionado: {name}.", "Perdido a bordo: {thing}." Where there are always two or more the word is plural ("Adicionados: {count} × {name}."), and an amount in SCU takes the plural too ("Vendidos {scu} SCU de {what}…").
+24. **A verb where a participle would need a gender:** "Você conseguiu {what}.", "Você fabricou {what}.", "{thing} se perdeu.", "{what}: você quer {amount}.", and "Isso também foi vendido, ou você ainda tem?" for a thing whose name is filled in.
+25. **"Já estava a bordo" for "Already had",** with its reason in brackets: "(nenhuma sessão em andamento, então não minerado)", "(porão de uma nave de transporte, então não minerado)", "(não estava sendo enchido, então não minerado)".
+26. **"Material inerte" and "minério desconhecido"** in a tool's line. The game says "Materiais inertes". The list on the page shows a line's name as it was saved, so these two may still read "Inert material" and "Unknown ore" there.
+27. **What a list says to do with a thing** is an infinitive, as on the page: "comprar em {shop}", "alugar", "conseguir", "fabricar", "minerar em {place}".
+28. **A sentence that follows another** in the same line: "O conteúdo dele, {scu} SCU, foi perdido; o que você minerou continua contando." after "Removido: Saco 1.", "O {count} saco dela foi perdido." after the ship's own sentence, where "dela" is the ship.
+29. **What a device did,** in the PC's notice: "alterou o seu Livro-razão", "alterou os seus registros de Pedreira", "alterou as suas listas de Requisições".
+
 ## Errors
 
 The `error.` keys are what the hub and the agent answer when something can't be done. Where an answer is for a program (a bot, a script), the names it sends (`action`, `grants`, `kind`) stay as they are and only the sentence around them is Portuguese.
@@ -69,16 +136,16 @@ The `error.` keys are what the hub and the agent answer when something can't be 
 | No such … | Esse … não existe, … inexistente |
 | can't reach | não foi possível falar com |
 | screenshot / Print Screen | captura de tela / Print Screen |
-| Capture Cargo, the tool | Capture Cargo |
+| Capture Cargo, the tool | Capturar carga |
 | cargo panel / cargo list | painel de carga / lista de carga |
 | key bindings | mapeamento de teclas |
 | crewmate / crew Actions | tripulante / Ações de tripulação |
 | a role in Starglance / a role in Discord | função / cargo |
 | membership | participação |
 | mining ship / carrier | nave de mineração / nave de transporte |
-| bag / bag slot | bolsa / encaixe de bolsa |
-| attached / stowed / rack | encaixada / guardada / suporte |
-| ore / rate | minério / taxa |
+| bag / bag slot | saco / encaixe de sacos |
+| attached / stowed / rack | no suporte / no porão / suporte |
+| ore / rate | minério / cotação |
 | tool records | registros das suas ferramentas |
 | secure address | endereço seguro |
 | certificate / authority / request | certificado / autoridade certificadora / solicitação de certificado |
@@ -90,8 +157,8 @@ Read these first:
 
 1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("O Star Citizen não é a janela que está na frente.", "Rápido demais. Você pode usar no máximo 10 ações por segundo."). Actions' own sentences are the `act.status.` keys, and both must say the same.
 2. **SCU.** The game's Portuguese writes UCP. The file already said SCU on the ops pages, so the errors do too.
-3. **Mining's words:** "bolsa", "encaixe de bolsa", "suporte", and above all "taxa" for a rate in aUEC per SCU, where players may say "preço" or "cotação". The Tools pages aren't translated yet, so nothing on a page settles them. The game calls a ship's ore pod "cápsula de minérios".
-4. **"Capture Cargo"** is left in English for the same reason: it's the tool's name on a page that is still English.
+3. **Mining's words** are the Tools pages' own: "saco", "encaixe de sacos", "no suporte", "no porão", and "cotação" for a rate in aUEC per SCU. The game calls a ship's ore pod "cápsula de minérios".
+4. **"Capturar carga"** is the tool's name here too, as on Pedreira's page.
 5. **"Ferramenta de Captura"** for Windows' Snipping Tool (`error.capture.none_appeared`), and **"fornecedor"** for a program's publisher (`error.update.other_publisher`), both from memory of Windows in Portuguese.
 6. **"Ao vivo" and "em andamento"** for an op that is live and one that is running, as the pages say them ("Ela não está ao vivo.", "Ela não está em andamento.").
 7. **Who may do what.** These are short on purpose and may not be softened: "Só quem planeja operações as cancela.", "Só o comandante e o subcomandante tiram pessoas da operação."

@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24 and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 373 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, with Tools and what else was new added on 2026-12-26, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 452 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -45,14 +45,43 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | gamepad | mando (controlador in Latin America) |
 | refined material | material refinado |
 | remove (uninstall) | quitar |
+| Tools / tool | Utilidades / utilidad |
+| Quarry / Refinery / Market / Requisitions / Ledger | Cantera / Refinería / Mercado / Requisiciones / Libro mayor |
+| session, run | sesión (one word for both) |
+| records / history | registros / historial |
+| mining / to mine / mined | minería / minar / minado |
+| ore / useful ore / raw | mena / mena útil / en bruto |
+| refined / being refined / inert | refinado / en refinado / inerte |
+| yield | rendimiento ("Rend." in a column's head) |
+| job (refinery) / process | trabajo / proceso |
+| collect / collected | recoger / recogido |
+| bag / crate | bolsa / caja |
+| rack / bag slots | soporte / ranuras para bolsas |
+| on the rack / stowed / own hold | en el soporte / en la bodega / bodega propia |
+| carrier (a ship that carries bags) | transporte |
+| loadout | equipamiento |
+| Update contents / Capture Cargo | Actualizar contenido / Capturar carga |
+| screenshot / Print Screen | captura de pantalla / Impr Pant |
+| your rates / unrated | tus tarifas / sin tarifa |
+| list / line / stop / met | lista / línea / parada / cubierta |
+| price lists | listas de precios |
+| craft / recipe / blueprint | fabricar / receta / plano |
+| buy / rent / loot | comprar / alquilar / saquear |
+| shop / item / quality | tienda / objeto / calidad |
+| sold / handed in / used / lost | vendido / entregado / usado / perdido |
+| gone (what you no longer have) | "Ya no lo tienes" |
+| entered / worked out, assumed / seen | introducido / deducido, supuesto / visto en el juego |
+| station / inventory / terminal | estación / inventario / el terminal |
+| coolers / power plants / quantum drives / jump drives / missile racks | radiadores / generadores / motores cuánticos / vinculadores de salto / portamisiles |
 
-The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU), CTA (ATC), CPS (ESP). Warning-light codes (PWR, SHLD) stay as they are.
+The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU) and cUCE (cSCU), CTA (ATC), CPS (ESP). aUEC stays as it is. Warning-light codes (PWR, SHLD) stay as they are.
 
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
-- "la PC" for "el PC", with every agreement. That is about 100 of the 373.
-- Regional wording ("en vivo", "video", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
+- "la PC" for "el PC", with every agreement. That is about 110 of the 452.
+- Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
+- In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
 
 ## What to read first
 
@@ -65,24 +94,32 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 7. For Latin America: whether "la PC" and "Advertencia / Turbo / Ruido" read right.
 8. What you share (`agent.share.*`), the pairing page (`pair.*`) and the hub's sign-in messages (`hubpage.*`): they say what is shared and who is let in, so they must say exactly what the English says. `hubpage.no_account.text` names the invite page's button as this file has it, «Unirme con Discord», and `hubpage.suspended.title` is "Pertenencia suspendida", so that it fits anybody.
 9. An op report's lines (`opreport.line.*`), in the simple past in both files: "{who} consiguió una baja", "{who} cayó" for downed, "{who} destruyó un hostil: {target}" so that the ship's name needs no article.
+10. The five tools' names, "Requisiciones" and "Libro mayor" most of all, and "Utilidades" for Tools.
+11. "mena" for ore, the game's own word (REFINAR MENA), and "minar / minado" for mining it, where the game also says "extraer".
+12. "UCE" and "cUCE" for SCU and cSCU, as the game's Spanish writes them, against what the cargo panel and the refinery terminal show.
+13. "trabajo" for a refinery job, "soporte" for the rack a mining ship's bags sit on, "ranuras" for its slots, and "en la bodega" for stowed.
+14. "sesión" for both session and run, and "cubierta" for a line of a list that is met.
+15. Tight labels in Tools: "TRAB.", "OBJ.", "Rend., cUCE", "Manual" for a session entered afterwards, "Capturas" for the Screenshots tab.
+16. A tool's name inside a sentence has no article ("Termínala antes en Cantera", "Abrir Mercado").
+
 
 ## Errors
 
-What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 96 of the 531: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar" and "cuenta regresiva".
+What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 127 of the 836: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
 
 Terms the errors added:
 
 | English | Spanish |
 |---|---|
 | tool records | los registros de tus utilidades ("Utilidades" is the page's word for Tools) |
-| mining: bag / bag slot / rack | saco / ranura para sacos / soporte |
-| bags attached or stowed | montados o guardados |
+| mining: bag / bag slot / rack | bolsa / ranura para bolsas / soporte |
+| bags attached or stowed | en el soporte o en la bodega |
 | ore | mena, as the game's commodities say it ("Oro (mena)") |
 | rate | tarifa (aUEC por UCE) |
-| mining ship / carrier | nave de minería / de transporte |
+| mining ship / carrier | nave minera / transporte |
 | screenshot / cargo panel / cargo list | captura de pantalla / panel de carga / lista de carga |
 | Print Screen / Snipping Tool | Impr Pant / Herramienta Recortes |
-| Capture Cargo | left in English until the Tools pages are translated |
+| Capture Cargo | «Capturar carga», in quotes |
 | the window in front | la ventana en primer plano |
 | key bindings | asignaciones de teclas |
 | certificate authority / certificate request | autoridad de certificación / solicitud de certificado |
@@ -97,14 +134,27 @@ Terms the errors added:
 | membership | pertenencia |
 | expired | ha caducado (caducó) |
 | no such … | no existe ese … |
+| inert material (the line's name) | Material inerte |
+| already had / corrected | "Ya lo tenías:" / "Corregido:" |
+| added, removed, changed, got, crafted, collected (what a tool did) | "Añadido:", "Quitado:", "Cambiado:", "Conseguido:", "Fabricado:", "Recogido:" and the names after the colon |
+| left at (a place) | "Se queda en {place}: …", as the page's "Se queda en la estación" |
+| is lost, are lost | se pierde, se pierden |
+| a list wants | pide ("quieres {amount}" for the amount wanted) |
+| a sale taken back / undone | "Venta deshecha" / "Deshecho." |
+| loose ore | mena suelta |
+| not mined | no cuenta como minado |
+
+What a tool says after a change (`error.<tool>.did_*`), Capture Cargo's notes (`error.capture.note_*`) and the tools' own errors were added on 2026-12-26, after the Tools pages, and use those pages' words: "bolsa", "en el soporte" and "en la bodega", "nave minera", "transporte", and «Capturar carga» in quotes. The twenty-one earlier strings that had other words were changed to these the same day: the seven `error.capture.none_taken*` ("Capture Cargo"), in `es-419.json` too; twelve `error.mining.*` that said "saco" (`bad_bag_count`, `bad_bag_type`, `bad_how`, `bad_slots`, `needs_slots`, `no_bag`, `no_bag_type`, `one_slot`, `one_slot_in_use`, `pick_bag`, `slots`, `slots_in_use`); `error.mining.bag_not_empty` ("no está vacía"); and `error.mining.bad_role` ("Una nave es para minería o es un transporte.").
+
+In those lines a name that comes from the page (a bag, a thing, a list, a place) has nothing that agrees with it: a word and a colon in front ("Quitado: {bags}."), a verb that fits one and many ("Se queda en {place}: {bags}."), or no verb at all ("{bags} en la bodega de {ship}."). Only a ship is feminine, as on the page ("Sigue siendo tuya."), and a thing sold, used or lost is masculine ("{name}: vendido.", "{count} × {name}: vendidos."). Where both files can say the same, the line has no perfect and no simple past, so most of them are in `es.json` only.
 
 An answer to a program that asked wrongly keeps the field's name and translates around it ("grants es una lista", "role es member, officer o admin"). The lines a device's name goes in front of are in the simple past in both files, as "usó" is on the page ("cambió tus disposiciones").
 
 Read these first:
 
 1. The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*`. Each begins with the sentence Actions shows for that status, and those sentences had no Spanish yet, so the beginnings were written here: "No se ha podido enviar la tecla al juego.", "Windows ha bloqueado la tecla. Si Star Citizen se ejecuta como administrador, ejecuta Starglance de la misma forma.", "No se pueden leer las asignaciones de teclas del juego.", "Star Citizen no es la ventana en primer plano.", "Demasiado rápido. Puedes usar 10 acciones por segundo como máximo.", "Esta versión del juego no tiene esa acción.", "Pulsar teclas solo funciona en Windows." Actions' own sentences (`act.status.*`) are the same words: change them together.
-2. "Impr Pant" for the Print Screen key and "el botón Captura" for the Screenshot button (`error.capture.none_recent`), and "Capture Cargo" left in English.
-3. The mining words, before the Mining page is translated: "saco", "ranura para sacos", "soporte" for the rack, "montados o guardados", "mena".
+2. "Impr Pant" for the Print Screen key and "el botón Captura" for the Screenshot button (`error.capture.none_recent`), and «Capturar carga» in quotes for Capture Cargo.
+3. The mining words, which are the Quarry page's own: "bolsa", "ranura para bolsas", "soporte" for the rack, "en el soporte o en la bodega", "mena".
 4. "Los otros dispositivos no están disponibles aquí." and "Los otros dispositivos están en pausa en el PC." (`error.device.not_here`, `error.device.paused`), where English uses the feature's name, Other devices.
 5. `error.tools.holder_is_single`, "Lo que contiene otras cosas es una sola unidad.": the English ("One that holds things is a single one.") is terse, and this is a guess at it.
 6. "deck" kept as a word in `error.actions.deck_not_pages`, and "El canal es stable o beta." (`error.update.bad_channel`) with the values as a program sends them.
@@ -112,3 +162,11 @@ Read these first:
 8. `error.prep.ack_not_cant`, "Solo se marca como visto un «no puedo».", and `error.prep.too_many`, "y otros tantos por equipo".
 9. `error.state.stream_ended`, "El flujo del juego ha terminado": "flujo" for the game's stream appears nowhere else.
 10. `error.crew.who` is "¿A quién?" (to whom the crew Actions go), where the English is "Who?".
+11. What a tool did, as short lines: "Quitado: {bags}.", "{bags}: fuera del soporte, en tránsito.", "Minado: {what} +{scu}; inerte +{inert_scu}.", "Ya lo tenías: … (bodega de un transporte, así que no cuenta como minado)." Do they read as a person would write them?
+12. "is lost" as "se pierde" and "se pierden", in the present as the page's questions have it: "{ship}: se pierden {count} bolsas y {scu} UCE.", "Las {scu} UCE que lleva dentro se pierden; lo que minaste sigue contando."
+13. "en el soporte de {ship}" for a bag on a ship (`error.mining.did_bags_on`, `did_bag_added_on`), the same words as for "on {ship}'s rack", so that it can't be read as "en la bodega de {ship}".
+14. The lines that follow another and lean on it: "Su {count} bolsa se pierde." and "Su coste también se anula." (the ship's, the job's), "{bags}: en su bodega, con lo que haya dentro.", "La nave sigue siendo tuya, vacía."
+15. The eight questions about what is inside something (`error.cargo.aboard_*`): "¿Van con ello, o se quedan donde están?", "¿Perdidas también, o aún las tienes?", after the page's "Va con ello" and "Perdido también".
+16. `error.shopping.did_had_counted` ("{what}: {amount} de lo que ya tenías, para esta lista."), `did_counted_here` ("{what}: {amount}, solo para esta lista.") and `did_rest_is_yours` ("Aquí solo cuenta una parte, {amount} UCE, y el resto es tuyo para usarlo."): each says less literally what the English says, so that no verb has to agree with the amount.
+17. What a device did to a tool (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "cambió tu Libro mayor", "cambió tus registros de Cantera", "cambió tus listas de Requisiciones".
+18. The screenshots Capture Cargo deletes (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says. "CARGO … SCU" in `error.capture.note_no_total` is the game's panel as the English has it: does a game in Spanish show "UCE" there?

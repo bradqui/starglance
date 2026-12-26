@@ -4,8 +4,11 @@
 // the PC or a device with Full control (decision 280.2). Quality is the game's own number,
 // kept as it was entered; bands only group it for showing.
 
+import type { Sentence } from "./didsay";
+import { fixed, t, whole } from "./lang/lang.svelte";
 import type { Sale } from "./sales";
-import { toolCall, type Also, type Materials } from "./tools.svelte";
+import { toolCall, type Also, type Materials, type ToolResult } from "./tools.svelte";
+import { whatAt, type Named } from "./toolwords";
 
 export interface MLine {
   what: string;
@@ -14,6 +17,10 @@ export interface MLine {
   quality: number | null;
   amount: number;
   basis?: "entered" | "assumed" | string;
+  /** An ore Capture Cargo couldn't name, and the name as it read it (`toolwords.ts`). Absent on
+   * every other line, and from an agent before them. */
+  unknown?: boolean;
+  read?: string;
 }
 
 /** What the game's files say a ship has room for (decision 363.1): its bag slots, 0 for none,
@@ -79,15 +86,15 @@ export interface OwnedShip {
 
 /** The ship you own that was typed as another one, by its type or your name for it. */
 export function ownedTwin(owned: OwnedShip[], typed: string): OwnedShip | undefined {
-  const t = typed.trim().toLowerCase();
-  return t ? owned.find((o) => o.type.toLowerCase() === t || o.name.toLowerCase() === t) : undefined;
+  const name = typed.trim().toLowerCase();
+  return name ? owned.find((o) => o.type.toLowerCase() === name || o.name.toLowerCase() === name) : undefined;
 }
 
 /** What a typed ship has room for: by the game's name for it, with or without its maker. */
 export function roomOf(m: Pick<MiningState, "mining_ships">, typed: string): Room | null {
-  const t = typed.trim().toLowerCase();
-  if (!t) return null;
-  const same = (m.mining_ships ?? []).filter((s) => s.name.toLowerCase() === t || s.name.toLowerCase().endsWith(` ${t}`));
+  const name = typed.trim().toLowerCase();
+  if (!name) return null;
+  const same = (m.mining_ships ?? []).filter((s) => s.name.toLowerCase() === name || s.name.toLowerCase().endsWith(` ${name}`));
   return same.length === 1 ? same[0].room : null;
 }
 
@@ -100,20 +107,25 @@ export function bagsFor(m: Pick<MiningState, "bag_types" | "bag_presets">, room:
   return all.filter((k) => at(k) >= 0 || k.id === keep).sort((a, b) => (at(a) < 0 ? 1e3 : at(a)) - (at(b) < 0 ? 1e3 : at(b)));
 }
 
+// What this file says in words (`misfit`, `thingsSaid`, `andList`, `bagNames`) and the numbers
+// it writes (`scu`, `auec`, `percent`) are in the language on show: call them while drawing
+// (in the markup or a `$derived`), never once into a table or a handler's text.
+
 /** Why a bag doesn't go on a ship, "" when it does or nobody knows. */
 export function misfit(kind: BagKind | undefined, room: Room | null | undefined, ship: string): string {
   if (!kind?.cls || !room || room.bags.includes(kind.cls)) return "";
-  return room.slots ? `The game doesn't let a ${kind.name} go on ${ship}.` : `${ship} has no room for bags on a rack.`;
+  return room.slots ? t("quarry.misfit.kind", { bag: kind.name, ship }) : t("quarry.misfit.none", { ship });
 }
 
 /** "Example Shield", or "3 items"; "" for none. */
 export function thingsSaid(things: { name: string; amount: number }[] | undefined): string {
-  const n = Math.round((things ?? []).reduce((x, t) => x + t.amount, 0));
-  return !n ? "" : n === 1 ? things![0].name : `${n} items`;
+  const n = Math.round((things ?? []).reduce((x, thing) => x + thing.amount, 0));
+  return !n ? "" : n === 1 ? things![0].name : t("quarry.things.count", { n });
 }
 
 /** "a, b and c". */
-export const andList = (parts: string[]): string => (parts.length < 2 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
+export const andList = (parts: string[]): string =>
+  parts.length < 2 ? (parts[0] ?? "") : t("quarry.list.and", { rest: parts.slice(0, -1).join(", "), last: parts.at(-1) ?? "" });
 
 /** A ship's own fields while they're being changed (decision 347.1). */
 export interface ShipDraft {
@@ -168,11 +180,12 @@ export interface MTotals {
   /** What became of it (decision 327.2): aUEC it sold for and cost, and the estimate of what
    * isn't sold or lost. Absent from an agent before it. */
   money?: { sold: number; costs: number; left: number; left_unrated: number };
-  lines: { what: string; quality: number | null; amount: number; value: number | null }[];
+  lines: { what: string; quality: number | null; amount: number; value: number | null; unknown?: boolean; read?: string }[];
 }
 
 export interface MiningState {
-  /** To add: the game's, or before its files are read (no `id`), the two everybody has. */
+  /** To add: the game's, or before its files are read (no `id`), the two everybody has, each
+   * with the game's class (`cls`; absent from an agent before it). */
   bag_presets: (Omit<BagKind, "id"> & { id?: string })[];
   bag_types: BagKind[];
   /** The ships with bag slots, for one that's typed. Absent from an agent before it. */
@@ -187,7 +200,7 @@ export interface MiningState {
   sales?: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
-  result: { t: number; lines: string[] } | null;
+  result: ToolResult | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */
   captures?: { count: number; bytes: number; session: number; auto_delete: boolean };
@@ -198,14 +211,16 @@ export interface MiningState {
 /** What Capture Cargo read in the game's screenshot (decision 280.1): a suggestion for
  * Update contents, never saved by itself. */
 export interface ReadSuggestion {
-  lines: { what: string; kind: string; quality: number | null; amount: number }[];
+  lines: (Named & { kind: string; quality: number | null; amount: number })[];
   /** Lines whose SCU couldn't be read: shown for the player to type in. */
-  unread: { what: string; kind: string; quality: number | null }[];
+  unread: (Named & { kind: string; quality: number | null })[];
   /** Every line was read and they add up to the panel's total. */
   complete: boolean;
   have: number | null;
   capacity: number | null;
   notes: string[];
+  /** Each note's sentences as codes (decision 336.1); absent from an agent before them. */
+  notes_told?: Sentence[][];
   /** When the screenshot was taken (ms). */
   taken: number;
 }
@@ -227,24 +242,40 @@ export function qualityLabel(q: number | null): string {
 
 /** A typed quality: a whole number 0 to 1000, null for none, NaN when it isn't one. */
 export function parseQuality(s: string): number | null {
-  const t = s.trim();
-  if (!t) return null;
-  const n = Number(t);
+  const typed = s.trim();
+  if (!typed) return null;
+  const n = Number(typed);
   return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : NaN;
 }
 
 export const lineKey = (l: { what: string; kind: string; quality: number | null }) => `${l.kind}|${l.what}|${l.quality ?? ""}`;
 
-/** 12.3 (SCU to one place; two under 10). */
+/** 12.3 (SCU to one place; two under 10), as the language on show writes it (12,3 in French).
+ * It's for showing: a field that's typed in and read back takes `scuPlain`. */
 export function scu(x: number): string {
+  const a = Math.abs(x);
+  return a < 0.005 ? "0" : fixed(x, a < 10 ? 2 : 1);
+}
+/** The same with a point, whatever the language: for what code reads back as a number. */
+export function scuPlain(x: number): string {
   const a = Math.abs(x);
   return a < 0.005 ? "0" : a < 10 ? x.toFixed(2) : x.toFixed(1);
 }
 /** 1.24M, 160k, 940. */
 export function auec(x: number): string {
   const a = Math.abs(x);
-  return a >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : a >= 1e4 ? `${Math.round(x / 1e3)}k` : Math.round(x).toLocaleString();
+  // (A count of thousands goes as text: it's written bare, as it always was.)
+  return a >= 1e6 ? t("amount.millions", { n: fixed(x / 1e6, 2) }) : a >= 1e4 ? t("amount.thousands", { n: String(Math.round(x / 1e3)) }) : whole(Math.round(x));
 }
+/** A whole percent: "40%" ("40 %" in French). */
+export const percent = (n: number): string => t("amount.percent", { n: String(n) });
+
+/** What the agent says of a line's name beside it, to carry to a line made from it. */
+export const marks = (l: Named): Pick<Named, "unknown" | "read"> => (l.unknown === undefined ? {} : { unknown: l.unknown, ...(l.read ? { read: l.read } : {}) });
+
+/** The bag type a ready-made bag would be saved as, if it's one of yours already: by the
+ * game's class, and by its name only where an older agent sent no class. */
+export const sameBag = (kind: Pick<BagKind, "name" | "cls">, preset: Pick<BagKind, "name" | "cls">): boolean => (preset.cls ? kind.cls === preset.cls : kind.name === preset.name);
 
 /** Sum lines by what, kind and quality. */
 export function addUp(lists: MLine[][]): MLine[] {
@@ -254,7 +285,7 @@ export function addUp(lists: MLine[][]): MLine[] {
       const k = lineKey(l);
       const have = m.get(k);
       if (have) have.amount += l.amount;
-      else m.set(k, { what: l.what, kind: l.kind, quality: l.quality, amount: l.amount, basis: l.basis });
+      else m.set(k, { what: l.what, kind: l.kind, quality: l.quality, amount: l.amount, basis: l.basis, ...marks(l) });
     }
   return [...m.values()].sort(lineOrder);
 }
@@ -301,11 +332,17 @@ export function bagRows(bags: MBag[]): BagRow[] {
 
 /** "Bags 9–12" or "Bags 3, 5 and 8". */
 export function bagNames(bags: MBag[]): string {
+  // (Their numbers go as text: a bag's number is a name, never 1,000.)
   const ns = bags.map((b) => b.n).sort((a, b) => a - b);
-  if (ns.length === 1) return `Bag ${ns[0]}`;
+  if (ns.length === 1) return t("quarry.bag.one", { n: String(ns[0]) });
   const run = ns.every((n, i) => i === 0 || n === ns[i - 1] + 1);
-  return run ? `Bags ${ns[0]}–${ns[ns.length - 1]}` : `Bags ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`;
+  return run ? t("quarry.bag.run", { first: String(ns[0]), last: String(ns[ns.length - 1]) }) : t("quarry.bag.some", { list: andList(ns.map(String)) });
 }
+
+/** A bag type's name without "bag" at its end ("MOLE bag" is "MOLE"), for the tight line of
+ * figures. It reads an English word in a name the agent or the player wrote, so it shortens
+ * only English names: the short name should come from the agent. */
+export const bagShort = (typeName: string): string => typeName.replace(/\s*bag$/i, "");
 
 export function sumFill(bags: MBag[]): number {
   return bags.reduce((x, b) => x + b.fill, 0);
@@ -387,7 +424,7 @@ export function segments(
       key: lineKey(l),
       pct: Math.min(100, (l.amount / cap) * 100),
       colour: oreColour(l, slots),
-      label: `${l.what}${l.kind === "inert" || l.quality == null ? "" : ` ${l.quality}`} ${scu(l.amount)}`,
+      label: `${whatAt(l.kind === "inert" ? { ...l, quality: null } : l)} ${scu(l.amount)}`,
     }));
 }
 

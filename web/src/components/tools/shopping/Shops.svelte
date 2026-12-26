@@ -2,6 +2,7 @@
   // The shops to pick one from, for a line or a material: the nearest few, until the rest are
   // asked for, and always the one that's picked.
   import { groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type Offer, type Way } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
 
   let {
@@ -21,19 +22,19 @@
   const shown = $derived(mine && !list.shown.includes(mine) ? [...list.shown, mine] : list.shown);
 </script>
 
-{#each groupOffers(shown, way) as g (g.name)}
+{#each groupOffers(shown, way) as g (g.key)}
   <p class="ring">{g.name}</p>
   {#each g.offers as o (o.at)}
     <button type="button" class="pickway" aria-pressed={picked === o.at} {disabled} onclick={() => picked !== o.at && onpick(o)}>
-      <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}{o.box && o.box > 1 ? ` · boxes of ${o.box} SCU and up` : ""}</span></span>
+      <span class="at"><b>{o.shop}</b><span class="sub">{o.box && o.box > 1 ? t("req.shops.boxes", { where: whereabouts(o, true), box: String(o.box) }) : whereabouts(o, true)}</span></span>
       <span class="cost"><span class="price num">{price(o.price)}</span><span class="sub num" class:late={o.old}>{trust(o, lists.state?.patch, now)}</span></span>
     </button>
   {/each}
 {/each}
 {#if list.more}
-  <button type="button" class="set-btn rest" onclick={() => (opened = key)}>{list.more === 1 ? "Show the other shop" : `Show the other ${list.more} shops`}</button>
+  <button type="button" class="set-btn rest" onclick={() => (opened = key)}>{t("req.shops.more", { n: list.more })}</button>
 {:else if list.count > NEAREST}
-  <button type="button" class="set-btn rest" onclick={() => (opened = null)}>Show only the nearest {NEAREST}</button>
+  <button type="button" class="set-btn rest" onclick={() => (opened = null)}>{t("req.shops.nearest", { n: String(NEAREST) })}</button>
 {/if}
 
 <style>

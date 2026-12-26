@@ -1,11 +1,20 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
-import { toolCall, type Also, type ToolId } from "./tools.svelte";
+import { fixed, maybe, t, whole } from "./lang/lang.svelte";
+import { toolCall, type Also, type ToolId, type UndoState } from "./tools.svelte";
+import { bagName, whatName } from "./toolwords";
 
 export interface Thing {
   id: string;
   what: string;
+  /** Material that's an ore Capture Cargo couldn't name, and the name as it read it
+   * (`toolwords.ts`). Absent on everything else, and from an agent before them. */
+  unknown?: boolean;
+  read?: string;
+  /** A bag's number in Quarry, which the Ledger's part doesn't say: the page puts it here from
+   * Quarry's own part, where it has that (`numbered`). */
+  bag?: number;
   /** What the player calls one that holds things: a ship, a bag. */
   name: string | null;
   kind: string;
@@ -42,7 +51,7 @@ export interface CargoState {
   gone: Thing[];
   places: Spot[];
   /** The last change, while it can be undone. */
-  undo: { rev: number; said: string } | null;
+  undo: UndoState | null;
 }
 
 /** What the public price lists know of an item or a ship: enough to find its picture. */
@@ -56,14 +65,17 @@ export interface Known {
 export const lookAt = () => toolCall<{ known: Record<string, Known> }>("cargo", { action: "look" }).then((r) => r.known);
 
 export const MATERIAL = ["ore", "refined", "inert"];
-/** The kinds as the filter names them. */
-export const SORTS: { id: string; label: string; kinds: string[] | null }[] = [
-  { id: "", label: "Everything", kinds: null },
-  { id: "item", label: "Items", kinds: ["item"] },
-  { id: "ship", label: "Ships", kinds: ["ship"] },
-  { id: "material", label: "Material", kinds: MATERIAL },
-  { id: "box", label: "Bags and crates", kinds: ["bag", "crate"] },
+/** The kinds the filter has, "" for all of them. Their names are `ledger.sort.<id>` (`sortName`). */
+export type SortId = "" | "item" | "ship" | "material" | "box";
+export const SORTS: { id: SortId; kinds: string[] | null }[] = [
+  { id: "", kinds: null },
+  { id: "item", kinds: ["item"] },
+  { id: "ship", kinds: ["ship"] },
+  { id: "material", kinds: MATERIAL },
+  { id: "box", kinds: ["bag", "crate"] },
 ];
+/** What the filter calls one of them, in the language on show. */
+export const sortName = (id: SortId): string => t(`ledger.sort.${id || "all"}`);
 
 /** Somewhere things are: a ship, a place, or nowhere anyone said. */
 export interface Where {
@@ -77,7 +89,32 @@ export interface Where {
   ship?: Thing;
 }
 
-export const title = (t: Thing): string => t.name ?? t.what;
+/** What it's called: its own name, and the app's own words for what it named itself (inert
+ * material and an ore that couldn't be named, by what the agent says they are; a refinery's
+ * job, by its kind, while its name is the one the app gave it). In the language on show. */
+export function title(x: Thing): string {
+  if (x.kind === "job" && x.name === "Refinery job") return t("ledger.name.job");
+  return x.name === null ? whatName(x) : bagName({ name: x.name, n: x.bag });
+}
+
+/** The state with each of Quarry's bags numbered, so one still called "Bag 3" is said in the
+ * page's words (`toolwords.bagName`). `quarry`: Quarry's own part of the feed, when the page
+ * has it; without it the names stay as they came. */
+export function numbered(s: CargoState, quarry: unknown): CargoState {
+  const bags = (quarry as { bags?: { id: string; n: number }[] } | null | undefined)?.bags;
+  if (!Array.isArray(bags) || !bags.length) return s;
+  const n = new Map(bags.map((b) => [b.id, b.n]));
+  const mark = (x: Thing): Thing => (x.kind === "bag" && typeof n.get(x.id) === "number" ? { ...x, bag: n.get(x.id) } : x);
+  return { ...s, things: s.things.map(mark), gone: s.gone.map(mark) };
+}
+
+/** What stands where nobody said a place. */
+const unsaidName = (): string => t("ledger.unsaid");
+
+/** How near a ring is, by the Market's rings: `ledger.near.<id>`. */
+const NEAR = ["here", "planet", "system", "elsewhere"] as const;
+/** A ring in words ("Around the same planet"), "" when nobody can say. */
+export const nearSaid = (ring: number | null): string => (ring === null || !NEAR[ring] ? "" : t(`ledger.near.${NEAR[ring]}`));
 
 /** What it's in, from the outside in. A loop, which can't be, ends it. */
 export function around(t: Thing, by: Map<string, Thing>): Thing[] {
@@ -109,7 +146,7 @@ export function wheres(s: CargoState, where: string): Where[] {
   const by = new Map(s.things.map((t) => [t.id, t]));
   const ships = new Map<string, Where>();
   const places = new Map<string, Where>();
-  const unsaid: Where = { key: "unsaid", kind: "unsaid", name: "No place said", ring: null, things: [] };
+  const unsaid: Where = { key: "unsaid", kind: "unsaid", name: unsaidName(), ring: null, things: [] };
   for (const t of s.things)
     if (t.kind === "ship") ships.set(t.id, { key: `ship:${t.id}`, kind: "ship", name: title(t), ring: ringOf(t.place, s.places, where), things: [], ship: t });
   for (const t of s.things) {
@@ -132,7 +169,7 @@ export function wheres(s: CargoState, where: string): Where[] {
 }
 
 /** What a row is called: one by its name, several bags by what they are. */
-export const called = (x: Same): string => (x.parts.length > 1 ? x.first.what : title(x.first));
+export const called = (x: Same): string => (x.parts.length > 1 ? whatName(x.first) : title(x.first));
 
 /** One thing you have, with every part of it. */
 export interface Same {
@@ -170,7 +207,8 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
     if (kinds && !kinds.includes(t.kind)) return false;
     if (!words.length) return true;
     const outer = around(t, by);
-    const text = low([t.what, t.name, t.place, ...outer.flatMap((o) => [o.name, o.what, o.place])].filter(Boolean).join(" "));
+    // (By what the page calls it too: "Sac 3" finds the bag the records call "Bag 3".)
+    const text = low([t.what, t.name, title(t), t.place, ...outer.flatMap((o) => [o.name, o.what, title(o), o.place])].filter(Boolean).join(" "));
     return words.every((w) => text.includes(w));
   });
 }
@@ -184,30 +222,46 @@ export function runs(t: Thing): ToolId | null {
   return t.also.tools.includes("mining") ? "mining" : null;
 }
 
-export const amount = (t: Pick<Thing, "unit">, n: number): string => (t.unit === "SCU" ? `${n.toFixed(2)} SCU` : n.toLocaleString("en-US"));
+export const amount = (x: Pick<Thing, "unit">, n: number): string => (x.unit === "SCU" ? t("ledger.amount.scu", { n: fixed(n, 2) }) : whole(n));
 
 /** SCU of material in a ship, its bags included. */
 export const scuIn = (things: Thing[]): number => Math.round(things.reduce((n, t) => n + (t.unit === "SCU" ? t.n : 0), 0) * 1000) / 1000;
 
 /** The ship or the place it's in, whatever is between. */
-export function outside(t: Thing, by: Map<string, Thing>): string {
-  const outer = around(t, by);
+export function outside(x: Thing, by: Map<string, Thing>): string {
+  const outer = around(x, by);
   const ship = outer.filter((o) => o.kind === "ship").at(-1);
-  return ship ? title(ship) : ((outer[0] ?? t).place ?? "No place said");
+  return ship ? title(ship) : ((outer[0] ?? x).place ?? unsaidName());
 }
 
 /** Where it is, in words: "Bag 2, in Prospector", "Area18". */
-export function whereSaid(t: Thing, by: Map<string, Thing>): string {
-  const outer = around(t, by);
-  if (outer.length) return outer.map(title).reverse().join(", in ");
-  return t.place ?? "No place said";
+export function whereSaid(x: Thing, by: Map<string, Thing>): string {
+  const outer = around(x, by);
+  // From the inside out, each in the next: one message for every step, so a language says "in" its own way.
+  if (outer.length) {
+    const [first, ...rest] = outer.map(title).reverse();
+    return rest.reduce((inner, next) => t("ledger.where.in", { inner, outer: next }), first);
+  }
+  return x.place ?? unsaidName();
 }
 
-const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "Inert", item: "Item", ship: "Ship", bag: "Bag", crate: "Crate", job: "Being refined" };
-export function kindSaid(t: Thing): string {
-  return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind);
+/** What kind of thing it is, in a word (`ledger.kind.<kind>`): a kind this page doesn't know is
+ * said by its id. A job that's still being refined says so. */
+export function kindSaid(x: Thing): string {
+  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.kind}`) ?? x.kind;
+}
+
+/** How something left your hands (`ledger.gone.<state>`: used, sold, handed in, lost); one this
+ * page doesn't know is said as the agent names it. */
+export function goneSaid(state: string): string {
+  return maybe(`ledger.gone.${state.replaceAll(" ", "_")}`) ?? state.charAt(0).toUpperCase() + state.slice(1);
+}
+
+/** What stands on the tile of a thing with no section's drawing (`ledger.tile.<kind>`). */
+export function tileWord(x: Thing): string {
+  return maybe(`ledger.tile.${x.kind}`) ?? x.kind.toUpperCase();
 }
 
 /** What's directly in it that's the player's to say about when it moves or goes: what another
  * tool runs goes along, and has to be out before it's sold or lost. */
-export const aboard = (t: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === t.id && x.free);
+export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free);

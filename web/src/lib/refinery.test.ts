@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { showDefault, showWords } from "./lang/lang.svelte";
 import type { MLine } from "./mining";
 import type { Materials } from "./tools.svelte";
-import { byPlace, cscu, expected, left, materialSlots, matrix, parseCscu, parseTime, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
+import { byPlace, cscu, expected, left, lineName, materialSlots, matrix, namedIn, names, parseCscu, parseTime, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
 
 const H = 3600000;
 const line = (what: string, amount: number, exp: number | null, quality: number | null = 600): RLine => ({ id: what, what, quality, amount, expected: exp, got: null });
@@ -61,4 +62,26 @@ it("adds up what's coming and what's back, and says when a yield isn't known", (
     { what: "Tin", cells: [0, 0, 0], unknown: [false, true, false], refining: 0, short: true, collected: 0 },
   ]);
   expect(expected(r.jobs[0].lines)).toEqual({ scu: 4.5, all: false });
+});
+
+describe("an ore that couldn't be named (decision 375.1)", () => {
+  afterEach(showDefault);
+  const odd = "Unknown ore (read Jheph)";
+  const aboard = (lines: Partial<MLine>[]) => [{ id: "s", name: "Prospector", aboard: false, lines: lines.map((l) => ({ kind: "ore", quality: null, amount: 1, ...l }) as MLine) }];
+  it("has no colour of its own, by the agent's mark or (an older agent) by its name", () => {
+    const r = state([]);
+    expect(materialSlots({ ...r, ships: aboard([{ what: "Gold" }, { what: odd, unknown: true, read: "Jheph" }]) }, {})).toEqual({ Gold: 1 });
+    expect(materialSlots({ ...r, ships: aboard([{ what: "Gold" }, { what: odd }]) }, {})).toEqual({ Gold: 1 });
+    // The agent's word is final: a line it doesn't mark is an ore like any other.
+    expect(Object.keys(materialSlots({ ...r, ships: aboard([{ what: odd, unknown: false }]) }, {}))).toEqual([odd]);
+  });
+  it("is named in the page's words, and as it came from an older agent", () => {
+    const marked = { ...line(odd, 1, null, 510), unknown: true, read: "Jheph" };
+    const r = state([job("a", "X", 1, [marked, line("Gold", 1, 1)])]);
+    expect([lineName(marked), names(r.jobs[0].lines)]).toEqual([`${odd} 510`, `${odd}, Gold`]);
+    showWords("fr", [{ "tools.ore.unknown_read": "Minerai inconnu (lu {read})" }]);
+    expect([lineName(marked), names(r.jobs[0].lines)]).toEqual(["Minerai inconnu (lu Jheph) 510", "Minerai inconnu (lu Jheph), Gold"]);
+    expect(namedIn(r).get(odd)).toMatchObject({ unknown: true, read: "Jheph" });
+    expect(lineName(line(odd, 1, null, 510))).toBe(`${odd} 510`);
+  });
 });

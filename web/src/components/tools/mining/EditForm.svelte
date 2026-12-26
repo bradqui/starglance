@@ -3,6 +3,8 @@
   // the bags it takes. It says what a change does before it's saved, and sends only what was
   // changed, so another device's change to the rest stays.
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import Seg from "../../settings/Seg.svelte";
@@ -22,8 +24,8 @@
     /** Update contents has changes not saved: what the ship is for decides if they're mined. */
     dirty?: boolean;
     onclose: () => void;
-    /** What went wrong, "" for nothing. */
-    onresult: (error: string) => void;
+    /** What went wrong, as what to say (it follows the language); null for nothing. */
+    onresult: (error: Said | null) => void;
   } = $props();
 
   const opened = untrack(() => ({ ...ship }));
@@ -41,18 +43,17 @@
 
   const wrong = $derived.by(() => {
     const name = d.name.trim().toLowerCase();
-    if (!name) return "It needs a name.";
-    if (changes.name && m.ships.some((s) => s.id !== ship.id && s.name.toLowerCase() === name)) return "Another of your ships has that name.";
-    if (d.role !== "mining") return changes.role && dirty ? "Save or clear your changes in Update contents first." : "";
+    const saveFirst = () => (changes.role && dirty ? t("quarryform.save_first", { contents: t("quarry.contents.update") }) : "");
+    if (!name) return t("quarryform.edit.wrong.name");
+    if (changes.name && m.ships.some((s) => s.id !== ship.id && s.name.toLowerCase() === name)) return t("quarryform.edit.wrong.taken");
+    if (d.role !== "mining") return saveFirst();
     if (d.rack == null) {
-      if (opened.rack != null) return "Bag slots: 1 to 12.";
-    } else if (!Number.isInteger(d.rack) || d.rack < 1 || d.rack > 12) return "Bag slots: 1 to 12.";
-    else if (d.rack < attached.length) return `${attached.length} bags are on its rack: stow or move some first.`;
-    return changes.role && dirty ? "Save or clear your changes in Update contents first." : "";
+      if (opened.rack != null) return t("quarryform.edit.wrong.slots");
+    } else if (!Number.isInteger(d.rack) || d.rack < 1 || d.rack > 12) return t("quarryform.edit.wrong.slots");
+    else if (d.rack < attached.length) return t("quarryform.edit.wrong.rack", { n: attached.length });
+    return saveFirst();
   });
-  const says = $derived(
-    changes.role !== "carrier" ? "" : `${attached.length ? `${bagNames(attached)} ${attached.length === 1 ? "is" : "are"} stowed, with what's inside. ` : ""}What you add to it from now on isn't counted as mined.`,
-  );
+  const says = $derived(changes.role !== "carrier" ? "" : t("quarryform.edit.carrier", { n: attached.length, bags: attached.length ? bagNames(attached) : "" }));
 
   let busy = $state(false);
   async function save() {
@@ -60,33 +61,33 @@
     busy = true;
     try {
       await miningCall({ action: "ship_edit", id: ship.id, ...changes });
-      onresult("");
+      onresult(null);
       onclose();
     } catch (e) {
-      onresult((e as Error).message);
+      onresult(sayOf(e));
     } finally {
       busy = false;
     }
   }
 </script>
 
-<div class="edit" transition:fold role="group" aria-label="Edit: {ship.name}">
-  <label class="set-field">Your name for it<input class="set-input" bind:value={d.name} placeholder="Prospector" autocomplete="off" /></label>
-  <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={d.role} label="What it's for" /></div>
+<div class="edit" transition:fold role="group" aria-label={t("quarryform.edit.label", { name: ship.name })}>
+  <label class="set-field">{t("quarryform.edit.name.label")}<input class="set-input" bind:value={d.name} placeholder={t("quarryform.edit.name.example")} autocomplete="off" /></label>
+  <div class="set-field">{t("quarryform.edit.role.title")}<Seg options={[{ id: "mining", label: t("quarryform.edit.role.mining") }, { id: "carrier", label: t("quarryform.edit.role.carrier") }]} bind:value={d.role} label={t("quarryform.edit.role.label")} /></div>
   {#if d.role === "mining"}
-    <label class="set-field">Bag slots<input class="set-input num" type="number" min="1" max="12" bind:value={d.rack} placeholder="Not set" /></label>
+    <label class="set-field">{t("quarryform.edit.slots")}<input class="set-input num" type="number" min="1" max="12" bind:value={d.rack} placeholder={t("quarryform.edit.not_set")} /></label>
     <label class="set-field">
-      Bags it takes
+      {t("quarryform.edit.bags.label")}
       <select class="set-select" bind:value={d.bag_type}>
-        <option value="">Not set</option>
-        {#each kinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+        <option value="">{t("quarryform.edit.not_set")}</option>
+        {#each kinds as k (k.id)}<option value={k.id}>{t("quarryform.edit.bags.kind", { name: k.name, capacity: String(k.capacity) })}</option>{/each}
       </select>
     </label>
   {/if}
   {#if wrong || says || nofit}<p class="small full" class:warn={!!wrong} aria-live="polite">{wrong || says || nofit}</p>{/if}
   <span class="acts full">
-    <button type="button" class="set-btn small" onclick={onclose}>Cancel</button>
-    <button type="button" class="set-btn small primary" disabled={!changed || !!wrong || busy} onclick={save}>Save</button>
+    <button type="button" class="set-btn small" onclick={onclose}>{t("kit.cancel")}</button>
+    <button type="button" class="set-btn small primary" disabled={!changed || !!wrong || busy} onclick={save}>{t("kit.save")}</button>
   </span>
 </div>
 

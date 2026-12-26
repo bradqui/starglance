@@ -13,6 +13,7 @@
     bagNames,
     bagRows,
     bagsFor,
+    bagShort,
     bandOf,
     inertShare,
     loadSlots,
@@ -20,13 +21,19 @@
     misfit,
     oreColour,
     ownedTwin,
+    percent,
     roomOf,
+    sameBag,
     saveSlots,
     scu,
     shipLines,
     sumCap,
     type MiningState,
   } from "../../../lib/mining";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { didSayAll } from "../../../lib/didsay";
+  import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
   import { duration, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
@@ -36,6 +43,7 @@
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
+  import T from "../../T.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
@@ -68,7 +76,8 @@
   let savedSlots = $state(loadSlots());
   const heldOres = $derived(
     [...held, ...(m.session?.lines.map((l) => ({ ...l, kind: "ore" })) ?? [])]
-      .filter((l) => l.kind !== "inert" && !l.what.startsWith("Unknown ore"))
+      // (A line Capture Cargo couldn't name has no colour of its own: the agent marks one.)
+      .filter((l) => l.kind !== "inert" && !isUnknown(l))
       .map((l) => l.what),
   );
   const slots = $derived(assignSlots(heldOres, savedSlots));
@@ -87,7 +96,8 @@
     const ores = [...new Set(held.filter((l) => l.kind !== "inert").map((l) => l.what))].sort();
     const cell = (what: string, band: string) =>
       held.filter((l) => l.what === what && l.kind !== "inert" && bandOf(l.quality, mats.bands) === band).reduce((x, l) => x + l.amount, 0);
-    return ores.map((what) => ({ what, cells: BANDS.map((b) => cell(what, b)) }));
+    // (`line`: one of its lines, for what the agent says of the name.)
+    return ores.map((what) => ({ what, line: held.find((l) => l.what === what && l.kind !== "inert") ?? { what }, cells: BANDS.map((b) => cell(what, b)) }));
   });
   const shownBands = $derived(BANDS.filter((_, i) => matrix.some((r) => r.cells[i] > 0.0005)));
   /** Each band's ore, and the band holding the most, highlighted (most ore lands in one). */
@@ -117,7 +127,8 @@
     return firstShip ? { kind: "ship" as const, id: firstShip.id } : null;
   });
   let dirty = $state(false);
-  let blocked = $state("");
+  /** Another ship or bag was picked, or the sheet closed, with changes not saved. */
+  let blocked = $state(false);
 
   // ---------------------------------------------------------------- Update contents (293.2)
   // Always there, on the ship or bag picked: the right column, or on an upright tablet the
@@ -164,18 +175,18 @@
     opener = document.activeElement as HTMLElement | null;
     if (pick?.kind === "ship") before = pick;
     chosen = p;
-    blocked = "";
+    blocked = false;
     captureFirst = capture;
     editing = true;
   }
   function closeEditor(saved = false) {
     if (dirty && !saved) {
-      blocked = "Save or clear these changes first.";
+      blocked = true;
       return;
     }
     editing = false;
     captureFirst = false;
-    blocked = "";
+    blocked = false;
     // A bag is updated and left: the page behind has a ship picked.
     if (!docked && pickedBag) chosen = pickedBag.in ? { kind: "ship", id: pickedBag.in } : before;
     void tick().then(() => opener?.isConnected && opener.focus({ preventScroll: true }));
@@ -188,10 +199,10 @@
     }
     if (pick && pick.kind === p.kind && pick.id === p.id) return;
     if (dirty) {
-      blocked = "Save or clear these changes first.";
+      blocked = true;
       return;
     }
-    blocked = "";
+    blocked = false;
     chosen = p;
   }
   // What it's open on was removed (here or on another device): a sheet closes, and the
@@ -208,7 +219,7 @@
    * fixed element inside a container is fixed to it, not the screen. Turning a tablet moves
    * the same panel, so what's typed in it stays. */
   function portal(node: HTMLElement, away: boolean) {
-    const home = document.createComment("Update contents");
+    const home = document.createComment("contents");
     const put = (a: boolean) => {
       if (a && !home.isConnected) {
         node.replaceWith(home);
@@ -240,23 +251,30 @@
   $effect(() => {
     if (!open && dirty) dirty = false;
   });
+  // (`t()` is read here, so what's unsaved is named again when the language changes.)
   $effect(() => {
-    if (!dirty) blocked = "";
-    unsaved.what = dirty ? "Update contents" : null;
+    if (!dirty) blocked = false;
+    unsaved.what = dirty ? t("quarry.contents.update") : null;
     return () => void (unsaved.what = null);
   });
 
   // ---------------------------------------------------------------- actions
-  let error = $state("");
+  // What went wrong, kept as what to say: the agent's own words as they came, or the page's.
+  let error = $state.raw<Said | null>(null);
+  const failed = $derived(error ? error() : "");
+  /** A card or a form says what went wrong, or null that nothing did. */
+  const fail = (e: Said | null) => void (error = e);
+  /** What the last change wrote, each line by its codes where the page has the words. */
+  const resultLines = $derived(m.result ? didSayAll(m.result.lines, m.result.lines_told) : []);
   let busy = $state(false);
   async function call(body: Record<string, unknown>): Promise<boolean> {
     busy = true;
-    error = "";
+    error = null;
     try {
       await miningCall(body);
       return true;
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
       return false;
     } finally {
       busy = false;
@@ -336,9 +354,9 @@
   let newTypeCap = $state(12);
   const bagKinds = $derived([
     ...m.bag_types,
-    ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((t) => t.name === p.name)).map((p) => ({ ...p, id: p.id ?? `preset:${p.name}` })),
+    ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((k) => sameBag(k, p))).map((p) => ({ ...p, id: p.id ?? `preset:${p.cls ?? p.name}` })),
   ]);
-  const typeChoices = $derived([...bagKinds.map((t) => ({ id: t.id, label: `${t.name} · ${t.capacity} SCU` })), { id: "new", label: "Another type…" }]);
+  const typeChoices = $derived([...bagKinds.map((k) => ({ id: k.id, label: t("quarry.bags.kind", { name: k.name, capacity: k.capacity }) })), { id: "new", label: t("quarry.bags.add.type_new") }]);
   /** Said, never refused: the player may know better than the files. */
   const bagMisfit = $derived.by(() => {
     const ship = m.ships.find((s) => s.id === bagWhere);
@@ -350,7 +368,7 @@
     const free = ship?.role !== "mining" ? 0 : ship.rack == null ? 4 : ship.rack - m.bags.filter((b) => b.in === ship.id && b.how === "attached").length;
     bagHow = ship && free > 0 ? "attached" : "stowed";
     bagCount = ship && free > 0 ? free : 4;
-    const its = ship?.bag_type && m.bag_types.some((t) => t.id === ship.bag_type) ? ship.bag_type : ship?.room?.slots ? bagsFor(m, ship.room)[0]?.id : undefined;
+    const its = ship?.bag_type && m.bag_types.some((k) => k.id === ship.bag_type) ? ship.bag_type : ship?.room?.slots ? bagsFor(m, ship.room)[0]?.id : undefined;
     bagType = its ?? typeChoices[0]?.id ?? "new";
     bagPlace = "";
     addingBags = true;
@@ -358,7 +376,7 @@
   async function saveBags() {
     let tid = bagType;
     if (tid === "new" || tid.startsWith("preset:")) {
-      const preset = m.bag_presets.find((p) => `preset:${p.name}` === tid);
+      const preset = m.bag_presets.find((p) => `preset:${p.cls ?? p.name}` === tid);
       const name = preset?.name ?? newTypeName;
       const capacity = preset?.capacity ?? newTypeCap;
       busy = true;
@@ -366,7 +384,7 @@
         const r = await miningCall<{ id: string }>({ action: "bag_type", name, capacity });
         tid = r.id;
       } catch (e) {
-        error = (e as Error).message;
+        error = sayOf(e);
         busy = false;
         return;
       }
@@ -416,7 +434,9 @@
     if (!(await call({ action: "bags_remove", ids: [b.id] }))) chosen = was;
     else if (!b.in) closeEditor(true);
   }
-  let removingLoose = $state("");
+  /** Where bags out of a ship are, as the page groups them. */
+  const LOOSE = ["transit", "station"] as const;
+  let removingLoose = $state<(typeof LOOSE)[number] | "">("");
 
   // Bags not in a ship: in transit, or at a station.
   const loose = $derived(m.bags.filter((b) => b.in == null));
@@ -425,24 +445,28 @@
 
   // Your bags, by type: "16 MOLE bags (4 empty) · 4 Prospector bags (0 empty)".
   const inventory = $derived.by(() => {
-    const by = new Map<string, { n: number; empty: number }>();
+    const by = new Map<string, { name: string; n: number; empty: number }>();
     for (const b of m.bags) {
-      const t = by.get(b.type_name) ?? { n: 0, empty: 0 };
-      t.n += 1;
-      if (b.fill < 0.0005) t.empty += 1;
-      by.set(b.type_name, t);
+      const kind = by.get(b.type) ?? { name: b.type_name, n: 0, empty: 0 };
+      kind.n += 1;
+      if (b.fill < 0.0005) kind.empty += 1;
+      by.set(b.type, kind);
     }
-    return [...by].map(([name, t]) => `${t.n} ${name}${t.n === 1 ? "" : "s"} (${t.empty} empty)`).join(" · ");
+    return [...by.values()].map((k) => t("quarry.inventory.type", { n: k.n, type: k.name, empty: k.empty })).join(" · ");
   });
 </script>
 
+<!-- What a message writes small (its <small>), and the ship's name in the phone's line. -->
+{#snippet quiet(words: string)}<small>{words}</small>{/snippet}
+{#snippet shipNamed(words: string)}<b class="pname">{words}</b>{/snippet}
+
 {#snippet resultLine()}
-  <div class="result" class:said={!!error || !!m.result} aria-live="polite">
-    {#key error || m.result?.lines.join("\n")}
-      {#if error}
-        <p class="warn">{error}</p>
+  <div class="result" class:said={!!failed || !!m.result} aria-live="polite">
+    {#key failed || m.result?.lines.join("\n")}
+      {#if failed}
+        <p class="warn">{failed}</p>
       {:else if m.result}
-        {#each m.result.lines as l, i (i)}<p>{l}</p>{/each}
+        {#each resultLines as l, i (i)}<p>{l()}</p>{/each}
       {/if}
     {/key}
   </div>
@@ -452,77 +476,77 @@
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
         <div class="ptop" bind:offsetHeight={topH}>
           <div class="pwhat">
-          <span class="label">{pickedBag ? `${pickedBag.name} · ${pickedBag.type_name}, ${scu(pickedBag.capacity)} SCU` : `${writes ? "Update contents" : "Contents"} · ${m.ships.find((s) => s.id === pick.id)?.name ?? ""}`}</span>
-          {#if pickedShip?.updated}<span class="muted small">last saved {now - pickedShip.updated < 60000 ? "just now" : `${duration(now - pickedShip.updated)} ago`}</span>{/if}
+          <span class="label">{pickedBag ? t("quarry.contents.bag", { bag: bagName(pickedBag), type: pickedBag.type_name, capacity: scu(pickedBag.capacity) }) : t(writes ? "quarry.contents.update_ship" : "quarry.contents.view_ship", { ship: m.ships.find((s) => s.id === pick.id)?.name ?? "" })}</span>
+          {#if pickedShip?.updated}<span class="muted small">{now - pickedShip.updated < 60000 ? t("quarry.contents.saved.now") : t("quarry.contents.saved.ago", { time: duration(now - pickedShip.updated) })}</span>{/if}
           {#if pickedBag && writes}
             {#if moving}
-              <select class="set-select" aria-label="Move to" bind:value={moveTo}>
+              <select class="set-select" aria-label={t("quarry.move.to")} bind:value={moveTo}>
                 {#each m.ships as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-                <option value="station">A station</option>
+                <option value="station">{t("quarry.move.station")}</option>
               </select>
               {#if moveTo === "station"}
-                <input class="set-input place" aria-label="Which station" placeholder="ARC-L1" bind:value={movePlace} />
+                <input class="set-input place" aria-label={t("quarry.station.which")} placeholder={t("quarry.station.example")} bind:value={movePlace} />
               {:else if m.ships.find((s) => s.id === moveTo)?.role === "mining"}
-                <Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={moveHow} label="How" />
+                <Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={moveHow} label={t("quarry.how.label")} />
               {/if}
-              <button type="button" class="set-btn small" onclick={() => (moving = false)}>Cancel</button>
-              <button type="button" class="set-btn small primary" disabled={busy || (moveTo === "station" && !movePlace.trim())} onclick={saveMove}>Move</button>
+              <button type="button" class="set-btn small" onclick={() => (moving = false)}>{t("kit.cancel")}</button>
+              <button type="button" class="set-btn small primary" disabled={busy || (moveTo === "station" && !movePlace.trim())} onclick={saveMove}>{t("quarry.move.go")}</button>
             {:else}
-              <button type="button" class="set-btn small" onclick={openMove}>Move…</button>
-              {#if pickedBag.in}<button type="button" class="set-btn small" disabled={busy} onclick={() => call({ action: "bags_move", ids: [pickedBag.id], to: null, how: "transit" })}>Detach</button>{/if}
-              <Ask class="set-btn small danger" label="Remove" question="Remove {pickedBag.name}?{pickedBag.fill > 0.0005 ? ` The ${scu(pickedBag.fill)} SCU in it is lost. What you mined still counts.` : ''}" yes="Remove it" no="Keep it" danger onyes={() => removeBag(pickedBag)} />
+              <button type="button" class="set-btn small" onclick={openMove}>{t("quarry.move.open")}</button>
+              {#if pickedBag.in}<button type="button" class="set-btn small" disabled={busy} onclick={() => call({ action: "bags_move", ids: [pickedBag.id], to: null, how: "transit" })}>{t("quarry.bag.detach")}</button>{/if}
+              <Ask class="set-btn small danger" label={t("quarry.bag.remove.button")} question={t("quarry.bag.remove.ask", { bag: bagName(pickedBag), full: pickedBag.fill > 0.0005 ? "yes" : "no", amount: scu(pickedBag.fill) })} yes={t("quarry.bag.remove.yes")} no={t("quarry.bag.remove.no")} danger onyes={() => removeBag(pickedBag)} />
             {/if}
           {/if}
           </div>
-          {#if !docked}<button type="button" class="set-btn pclose" aria-label="Close" title="Close" onclick={() => closeEditor()}>×</button>{/if}
+          {#if !docked}<button type="button" class="set-btn pclose" aria-label={t("kit.close")} title={t("kit.close")} onclick={() => closeEditor()}>×</button>{/if}
         </div>
-        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty {blocked} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? (m.result?.lines ?? []) : []} failed={error} />
+        <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? resultLines : []} {failed} />
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
-  <section class="card panel-frame summary" aria-label="Now">
+  <section class="card panel-frame summary" aria-label={t("quarry.now.title")}>
     <div class="nowrow">
-      <span class="label">Now</span>
+      <span class="label">{t("quarry.now.title")}</span>
       <span class="nowline">{host.session.line}</span>
       {#if host.session.end}
-        <button type="button" class="set-btn small" disabled={host.session.busy} onclick={host.session.end}>End session</button>
+        <button type="button" class="set-btn small" disabled={host.session.busy} onclick={host.session.end}>{t("quarry.now.end")}</button>
       {:else if host.session.start}
-        <button type="button" class="set-btn small primary" disabled={host.session.busy} onclick={host.session.start}>Start a session</button>
+        <button type="button" class="set-btn small primary" disabled={host.session.busy} onclick={host.session.start}>{t("quarry.now.start")}</button>
       {/if}
-      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label="Quarry settings" title="Your rates, sales, screenshots and history" onclick={() => (settings = true)}>Settings</button>
+      <button type="button" class="set-btn small gear" aria-haspopup="dialog" aria-label={t("quarry.now.settings.label", { tool: t("tool.mining.name") })} title={t("quarry.now.settings.title")} onclick={() => (settings = true)}>{t("quarry.now.settings.button")}</button>
     </div>
-    {#if host.session.endOffer}<p class="set-alert">The game closed. End the session if you're done; it carries on if you go back in.</p>{/if}
-    {#if host.session.error}<p class="set-alert warn">{host.session.error}</p>{/if}
+    {#if host.session.endOffer}<p class="set-alert">{t("quarry.now.game_closed")}</p>{/if}
+    {#if host.session.error}<p class="set-alert warn">{host.session.error()}</p>{/if}
     {#if onPhone && nowShip}
       <!-- A phone (decision 293.1): the ship picked, big, and the two ways to update it. -->
       <div class="pnow">
-        <span class="pbig num">{scu(nowShip.fill)}<small> / {scu(nowShip.capacity || nowShip.fill)} SCU</small></span>
+        <span class="pbig num"><T id="quarry.fill.of" values={{ have: scu(nowShip.fill), capacity: scu(nowShip.capacity || nowShip.fill) }} small={quiet} /></span>
         <OreBar lines={nowLines} capacity={nowShip.capacity || nowShip.fill} assumed={nowBags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-        <span class="muted small"><b class="pname">{nowShip.name}</b>{nowBags.length ? ` · ${nowBags.length} bag${nowBags.length === 1 ? "" : "s"}` : ""}{nowShip.fill > 0.0005 ? ` · inert ${inertShare(nowLines)}%` : ""}</span>
-        {#if m.session}<span class="muted small">Mined this session: {scu(m.session.ore)} SCU ≈ {auec(m.session.value)} aUEC</span>{/if}
-        {#if nowShip.mined_since_ms >= 60000}<span class="pnudge">You've mined for {duration(nowShip.mined_since_ms)} since your last update.</span>{/if}
+        <span class="muted small"><T id="quarry.now.ship" values={{ name: nowShip.name, bags: nowBags.length, has_inert: nowShip.fill > 0.0005 ? "yes" : "no", inert: percent(inertShare(nowLines)) }} b={shipNamed} /></span>
+        {#if m.session}<span class="muted small">{t("quarry.now.mined", { ore: scu(m.session.ore), value: auec(m.session.value) })}</span>{/if}
+        {#if nowShip.mined_since_ms >= 60000}<span class="pnudge">{t("quarry.nudge", { time: duration(nowShip.mined_since_ms) })}</span>{/if}
         {#if writes}
-          <button type="button" class="set-btn primary pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>Update contents</button>
-          <button type="button" class="set-btn pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id }, true)}>Capture Cargo</button>
+          <button type="button" class="set-btn primary pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>{t("quarry.contents.update")}</button>
+          <button type="button" class="set-btn pbtn" onclick={() => openEditor({ kind: "ship", id: nowShip.id }, true)}>{t("quarry.contents.capture")}</button>
         {/if}
       </div>
     {/if}
     <div class="kpis num" class:phonehide={onPhone && nowShip}>
       <div>
-        <span class="label">Mined this session</span>
+        <span class="label">{t("quarry.kpi.mined.label")}</span>
         {#if m.session}
-          <span class="v">{scu(m.session.ore)} <small>SCU</small></span><span class="sub">useful ore · ≈ {auec(m.session.value)} aUEC{m.session.unrated > 0 ? `, ${scu(m.session.unrated)} SCU unrated` : ""}{m.session.lost ? ` · ${scu(m.session.lost)} SCU lost` : ""}</span>
+          <span class="v"><T id="quarry.kpi.scu" values={{ n: scu(m.session.ore) }} small={quiet} /></span><span class="sub">{t("quarry.kpi.mined.sub", { value: auec(m.session.value), has_unrated: m.session.unrated > 0 ? "yes" : "no", unrated: scu(m.session.unrated), has_lost: m.session.lost ? "yes" : "no", lost: scu(m.session.lost ?? 0) })}</span>
         {:else}
-          <span class="v muted">–</span><span class="sub">No session running</span>
+          <span class="v muted">–</span><span class="sub">{t("quarry.kpi.mined.none")}</span>
         {/if}
       </div>
-      <div><span class="label">Inert</span><span class="v">{scu(inert)} <small>{aboard > 0 ? Math.round((inert / aboard) * 100) : 0}%</small></span><span class="sub">of what's aboard, no value</span></div>
-      <div><span class="label">Holding now</span><span class="v">{scu(aboard)} <small>SCU</small></span><span class="sub">{m.ships.length} ship{m.ships.length === 1 ? "" : "s"}, {m.bags.length} bag{m.bags.length === 1 ? "" : "s"}</span></div>
-      <div><span class="label">Worth now</span><span class="v">≈ {auec(heldValue)}</span><span class="sub">aUEC at your rates{unratedHeld ? ", some unrated" : ""} · an estimate</span></div>
+      <div><span class="label">{t("quarry.kpi.inert.label")}</span><span class="v">{scu(inert)} <small>{percent(aboard > 0 ? Math.round((inert / aboard) * 100) : 0)}</small></span><span class="sub">{t("quarry.kpi.inert.sub")}</span></div>
+      <div><span class="label">{t("quarry.kpi.holding.label")}</span><span class="v"><T id="quarry.kpi.scu" values={{ n: scu(aboard) }} small={quiet} /></span><span class="sub">{t("quarry.kpi.holding.sub", { ships: m.ships.length, bags: m.bags.length })}</span></div>
+      <div><span class="label">{t("quarry.kpi.worth.label")}</span><span class="v">≈ {auec(heldValue)}</span><span class="sub">{t("quarry.kpi.worth.sub", { unrated: unratedHeld ? "yes" : "no" })}</span></div>
     </div>
     {#if !docked && !onPhone && writes && nowShip}
       <!-- A small window: no room for the panel, so its ship and its button are here. -->
-      <button type="button" class="set-btn primary opened" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>Update contents · {nowShip.name}</button>
+      <button type="button" class="set-btn primary opened" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>{t("quarry.contents.update_ship", { ship: nowShip.name })}</button>
     {/if}
   </section>
 
@@ -530,13 +554,13 @@
        column beside the two, which only narrow for it. -->
   <div class="split" class:open={open && wide} class:tall={open && tall}>
     <div class="left" bind:offsetWidth={leftW} bind:clientWidth={leftIn} style:--bar="{leftW - leftIn}px">
-      <section class="card panel-frame have" aria-label="By ship and bag">
+      <section class="card panel-frame have" aria-label={t("quarry.have.title")}>
         <div class="row">
-          <span class="label">By ship and bag</span>
+          <span class="label">{t("quarry.have.title")}</span>
           {#if writes}
             <span class="btns">
-              <button type="button" class="set-btn small" onclick={() => openBags()}>+ Bags</button>
-              <button type="button" class="set-btn small" onclick={openShip}>+ Ship</button>
+              <button type="button" class="set-btn small" onclick={() => openBags()}>{t("quarry.have.add_bags")}</button>
+              <button type="button" class="set-btn small" onclick={openShip}>{t("quarry.have.add_ship")}</button>
             </span>
           {/if}
         </div>
@@ -544,108 +568,107 @@
           <div class="form" transition:fold>
             {#if owned.length}
               <div class="set-field full">
-                Which ship
-                <div class="owned" role="radiogroup" aria-label="Which ship">
+                {t("quarry.ship.add.which")}
+                <div class="owned" role="radiogroup" aria-label={t("quarry.ship.add.which")}>
                   {#each owned as o (o.id)}
                     <label class:on={shipPick === o.id}><input type="radio" name="own-ship" checked={shipPick === o.id} onchange={() => pickShip(o.id)} /><span>{o.type}{#if o.name !== o.type && !o.type.endsWith(` ${o.name}`)}<span class="muted">{` · ${o.name}`}</span>{/if}</span><small class="muted">{o.place ?? ""}</small></label>
                   {/each}
-                  <label class:on={!shipOwn}><input type="radio" name="own-ship" checked={!shipOwn} onchange={() => pickShip("")} /><span>Another ship</span></label>
+                  <label class:on={!shipOwn}><input type="radio" name="own-ship" checked={!shipOwn} onchange={() => pickShip("")} /><span>{t("quarry.ship.add.another")}</span></label>
                 </div>
               </div>
             {/if}
             {#if !shipOwn}
-              <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
+              <label class="set-field">{t("quarry.ship.add.type")}<input class="set-input" bind:value={shipType} placeholder={t("quarry.ship.add.type_example")} /></label>
             {/if}
-            <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
-            <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
+            <label class="set-field">{t("quarry.ship.add.name")}<input class="set-input" bind:value={shipName} placeholder={t("quarry.ship.add.name_example")} /></label>
+            <div class="set-field">{t("quarry.ship.add.role")}<Seg options={[{ id: "mining", label: t("quarry.role.mining") }, { id: "carrier", label: t("quarry.ship.add.carrying") }]} bind:value={shipRole} label={t("quarry.ship.add.role_label")} /></div>
             {#if shipRole === "mining"}
-              <label class="set-field">Bag slots<input class="set-input num" type="number" min="1" max="12" bind:value={shipRack} /></label>
+              <label class="set-field">{t("quarry.ship.add.slots")}<input class="set-input num" type="number" min="1" max="12" bind:value={shipRack} /></label>
               <label class="set-field">
-                Bags it takes
+                {t("quarry.ship.add.bags")}
                 <select class="set-select" bind:value={shipBagType}>
-                  <option value="">Not set</option>
-                  {#each shipKinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+                  <option value="">{t("quarry.ship.add.bags_unset")}</option>
+                  {#each shipKinds as k (k.id)}<option value={k.id}>{t("quarry.bags.kind", { name: k.name, capacity: k.capacity })}</option>{/each}
                 </select>
               </label>
               {#if withBags}
-                <div class="full"><Toggle label="Its bags are on it" hint="Adds {shipRack} empty one{shipRack === 1 ? '' : 's'}. Off if yours are somewhere else." bind:checked={shipBags} /></div>
+                <div class="full"><Toggle label={t("quarry.ship.add.with_bags.label")} hint={t("quarry.ship.add.with_bags.hint", { n: shipRack || 0 })} bind:checked={shipBags} /></div>
               {/if}
             {/if}
             {#if twin}
-              <p class="small full twin" aria-live="polite">You already own one{twin.place ? `, at ${twin.place}` : ""}. <button type="button" class="set-btn small" onclick={() => pickShip(twin.id)}>Use that one</button></p>
+              <p class="small full twin" aria-live="polite">{t("quarry.ship.add.twin", { has_place: twin.place ? "yes" : "no", place: twin.place ?? "" })} <button type="button" class="set-btn small" onclick={() => pickShip(twin.id)}>{t("quarry.ship.add.twin_use")}</button></p>
             {/if}
-            {#if m.seen_ship && !shipOwn}<p class="muted small full">You're in: {m.seen_ship}</p>{/if}
+            {#if m.seen_ship && !shipOwn}<p class="muted small full">{t("quarry.ship.add.seen", { ship: m.seen_ship })}</p>{/if}
             <span class="btns full">
-              <button type="button" class="set-btn" onclick={() => (addingShip = false)}>Cancel</button>
-              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || (!shipOwn && !shipType.trim())} onclick={saveShip}>Add ship</button>
+              <button type="button" class="set-btn" onclick={() => (addingShip = false)}>{t("kit.cancel")}</button>
+              <button type="button" class="set-btn primary" disabled={busy || !shipName.trim() || (!shipOwn && !shipType.trim())} onclick={saveShip}>{t("quarry.ship.add.go")}</button>
             </span>
           </div>
         {/if}
         {#if addingBags}
           <div class="form" transition:fold>
             <label class="set-field">
-              Type
+              {t("quarry.bags.add.type")}
               <select class="set-select" bind:value={bagType}>
-                {#each typeChoices as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
+                {#each typeChoices as c (c.id)}<option value={c.id}>{c.label}</option>{/each}
               </select>
             </label>
             {#if bagType === "new"}
-              <label class="set-field">Its name<input class="set-input" bind:value={newTypeName} placeholder="MOLE bag" /></label>
-              <label class="set-field">Capacity, SCU<input class="set-input num" type="number" min="1" step="0.5" bind:value={newTypeCap} /></label>
+              <label class="set-field">{t("quarry.bags.add.name")}<input class="set-input" bind:value={newTypeName} placeholder={t("quarry.bags.add.name_example")} /></label>
+              <label class="set-field">{t("quarry.bags.add.capacity")}<input class="set-input num" type="number" min="1" step="0.5" bind:value={newTypeCap} /></label>
             {/if}
-            <label class="set-field">How many<input class="set-input num" type="number" min="1" max="64" bind:value={bagCount} /></label>
+            <label class="set-field">{t("quarry.bags.add.count")}<input class="set-input num" type="number" min="1" max="64" bind:value={bagCount} /></label>
             <label class="set-field">
-              Where
+              {t("quarry.bags.add.where")}
               <select class="set-select" bind:value={bagWhere}>
                 {#each m.ships as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
-                <option value="station">At a station</option>
+                <option value="station">{t("quarry.bags.add.station")}</option>
               </select>
             </label>
             {#if bagWhere === "station"}
-              <label class="set-field">Which station<input class="set-input" bind:value={bagPlace} placeholder="ARC-L1" /></label>
+              <label class="set-field">{t("quarry.station.which")}<input class="set-input" bind:value={bagPlace} placeholder={t("quarry.station.example")} /></label>
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
-              <div class="set-field">On the ship<Seg options={[{ id: "attached", label: "On the rack" }, { id: "stowed", label: "Stowed" }]} bind:value={bagHow} label="How" /></div>
+              <div class="set-field">{t("quarry.bags.add.how")}<Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={bagHow} label={t("quarry.how.label")} /></div>
             {/if}
             {#if bagMisfit}<p class="muted small full" aria-live="polite">{bagMisfit}</p>{/if}
             <span class="btns full">
-              <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
-              <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
+              <button type="button" class="set-btn" onclick={() => (addingBags = false)}>{t("kit.cancel")}</button>
+              <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>{t("quarry.bags.add.go")}</button>
             </span>
           </div>
         {/if}
         {#if m.bags.length}
           <div class="legendrow">
             <span class="legend">
-              <span><i class="sample assumed"></i>assumed</span>
-              <span><i class="sample"></i>entered</span>
+              <span><i class="sample assumed"></i>{t("quarry.legend.assumed")}</span>
+              <span><i class="sample"></i>{t("quarry.legend.entered")}</span>
             </span>
             <span class="muted small">{inventory}</span>
           </div>
         {/if}
         {#if !m.ships.length && !addingShip}
           <p class="muted small">
-            {writes
-              ? "Add the ships you mine with and carry bags in."
-              : "No ships yet. They're added on the PC, or from a device with Full control."}
+            {writes ? t("quarry.have.none.writes") : t("quarry.have.none.view")}
           </p>
         {/if}
         <div class="ships">
           {#each m.ships as s (s.id)}
-            <ShipCard {m} ship={s} {now} {pick} {writes} refines={host.may("refinery")} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={(e) => (error = e)} />
+            <ShipCard {m} ship={s} {now} {pick} {writes} refines={host.may("refinery")} {slots} dirty={open && dirty} folds={onPhone} onpick={choose} onupdate={() => (docked ? choose({ kind: "ship", id: s.id }) : openEditor({ kind: "ship", id: s.id }))} onaddbags={(id) => openBags(id)} onresult={fail} />
           {/each}
         </div>
-        {#each [{ title: "In transit", list: transit }, { title: "At a station", list: atStation }] as group (group.title)}
-          {#if group.list.length}
+        {#each LOOSE as where (where)}
+          {@const group = where === "transit" ? transit : atStation}
+          {#if group.length}
             <!-- Bags out of a ship (decision 289.1): where they came from and are, and what's in them. -->
             <div class="loose">
               <div class="row">
-                <span class="label">{group.title}</span>
-                {#if writes}<button type="button" class="set-btn small" aria-expanded={removingLoose === group.title} onclick={() => (removingLoose = removingLoose === group.title ? "" : group.title)}>Remove…</button>{/if}
+                <span class="label">{t(`quarry.loose.${where}`)}</span>
+                {#if writes}<button type="button" class="set-btn small" aria-expanded={removingLoose === where} onclick={() => (removingLoose = removingLoose === where ? "" : where)}>{t("quarry.remove.open")}</button>{/if}
               </div>
-              {#if removingLoose === group.title}
-                <RemoveForm {m} bags={group.list} {dirty} onclose={() => (removingLoose = "")} onresult={(e) => (error = e)} />
+              {#if removingLoose === where}
+                <RemoveForm {m} bags={group} {dirty} onclose={() => (removingLoose = "")} onresult={fail} />
               {/if}
-              {#each bagRows(group.list) as r (r.kind === "one" ? r.bag.id : r.key)}
+              {#each bagRows(group) as r (r.kind === "one" ? r.bag.id : r.key)}
                 {@const list = r.kind === "one" ? [r.bag] : r.bags}
                 {@const lines = addUp(list.map((b) => b.lines))}
                 {@const first = list[0]}
@@ -653,10 +676,10 @@
                   <span class="ln1">
                     <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
                     <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-                    <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} / {scu(sumCap(list))} · {first.type_name.replace(/\s*bag$/i, "")}{lines.length ? ` · ${inertShare(lines)}% inert` : ""}</span>
+                    <span class="num">{t("quarry.bag.figures", { have: scu(list.reduce((x, b) => x + b.fill, 0)), capacity: scu(sumCap(list)), type: bagShort(first.type_name), has_inert: lines.length ? "yes" : "no", inert: percent(inertShare(lines)) })}</span>
                   </span>
                   <span class="muted small">
-                    {[first.came_from ? `from the ${first.came_from}` : "", first.how === "transit" ? (first.place ? `last at ${first.place}` : "") : `at ${first.place ?? "a station"}`, first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || "Where it is isn't known"}
+                    {[first.came_from ? t("quarry.loose.from", { ship: first.came_from }) : "", first.how === "transit" ? (first.place ? t("quarry.loose.last_at", { place: first.place }) : "") : first.place ? t("quarry.loose.at", { place: first.place }) : t("quarry.loose.at_station"), first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || t("quarry.loose.unknown")}
                   </span>
                 </button>
               {/each}
@@ -668,28 +691,29 @@
         {#if !(open && writes)}{@render resultLine()}{/if}
       </section>
 
-      <section class="card panel-frame ores" aria-label="By ore and quality">
+      <section class="card panel-frame ores" aria-label={t("quarry.ores.title")}>
         <div class="row">
-          <span class="label">By ore and quality</span>
-          <Seg options={[{ id: "scu", label: "SCU" }, { id: "auec", label: "aUEC" }]} bind:value={unit} label="Show" />
+          <span class="label">{t("quarry.ores.title")}</span>
+          <Seg options={[{ id: "scu", label: t("quarry.unit.scu") }, { id: "auec", label: t("quarry.unit.auec") }]} bind:value={unit} label={t("quarry.ores.show")} />
         </div>
         {#if matrix.length}
-          <div class="mx">
+          <!-- (It scrolls sideways when it holds more bands than fit, in English too.) -->
+          <div class="mx" data-fit="scroll">
             <table>
-              <thead><tr><th scope="col">Ore</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? "Not entered" : (mats.bands.find((x) => x.id === b)?.label ?? b)}</th>{/each}<th scope="col">Total</th></tr></thead>
+              <thead><tr><th scope="col">{t("quarry.ores.col.ore")}</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? t("quarry.ores.col.none") : bandName(mats.bands.find((x) => x.id === b) ?? { id: b, label: b })}</th>{/each}<th scope="col">{t("quarry.ores.col.total")}</th></tr></thead>
               <tbody>
                 {#each matrix as r (r.what)}
                   <tr>
-                    <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{r.what}</th>
+                    <th scope="row"><i class="sw" style:background={oreColour({ what: r.what, kind: "ore" }, slots)}></i>{whatName(r.line)}</th>
                     {#each shownBands as b (b)}{@const v = r.cells[BANDS.indexOf(b)]}<td class:z={v < 0.0005} class:hi={b === topBand && v >= 0.0005}>{v < 0.0005 ? "·" : val(r.what, v)}</td>{/each}
                     <td class="tot">{val(r.what, r.cells.reduce((x, y) => x + y, 0))}</td>
                   </tr>
                 {/each}
-                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{mats.inert}</th><td colspan={shownBands.length} class="z">no quality, no value</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
+                <tr class="inert"><th scope="row"><i class="sw" style:background="var(--text-3)"></i>{t("tools.inert")}</th><td colspan={shownBands.length} class="z">{t("quarry.ores.inert")}</td><td class="tot">{unit === "scu" ? scu(inert) : "–"}</td></tr>
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row">Useful ore</th>
+                  <th scope="row">{t("quarry.ores.useful")}</th>
                   {#each shownBands as b (b)}{@const i = BANDS.indexOf(b)}<td class:hi={b === topBand}>{valTotal((what) => matrix.find((r) => r.what === what)?.cells[i] ?? 0)}</td>{/each}
                   <td class="tot">{unit === "scu" ? scu(usefulOre) : valTotal((what) => matrix.find((r) => r.what === what)?.cells.reduce((x, y) => x + y, 0) ?? 0)}</td>
                 </tr>
@@ -697,7 +721,7 @@
             </table>
           </div>
         {:else}
-          <p class="muted small">No ore aboard yet.</p>
+          <p class="muted small">{t("quarry.ores.none")}</p>
         {/if}
       </section>
 
@@ -713,7 +737,7 @@
         style:--ptop="{topH}px"
         role={docked ? undefined : "dialog"}
         aria-modal={docked ? undefined : "true"}
-        aria-label="Update contents"
+        aria-label={t("quarry.contents.update")}
         transition:comes
         use:portal={!docked}
       >
@@ -1049,6 +1073,11 @@
   .pwhat > .label {
     flex: 1 1 8em;
     min-width: 0;
+  }
+  /* Another language's longest word ("AKTUALISIEREN") is wider than the label can be squeezed
+     to: it keeps that word's room, and what's beside it takes the next line. */
+  :global(:root:not([lang="en"])) .pwhat > .label {
+    min-width: min-content;
   }
   .ptop .place {
     width: 10em;

@@ -4,9 +4,11 @@
   // picture it folds back to the tile. Until it's answered, a line under them asks. For every
   // tool that opens an item.
   import { untrack, type Snippet } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { fold } from "../../lib/motion";
   import { didntLoad, lookUp, noneNow, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import T from "../T.svelte";
   import PictureFrame from "./PictureFrame.svelte";
   import SectionTile from "./SectionTile.svelte";
 
@@ -67,11 +69,11 @@
   <div>{@render children()}</div>
 </header>
 {#if prefs.itemPictures === "ask"}
-  <div class="ask" role="group" aria-label="Pictures from FleetYards" transition:fold>
-    <span class="q"><b>Show a picture?</b> It comes from FleetYards.net, which then sees which items you open.</span>
+  <div class="ask" role="group" aria-label={t("item.picture.ask.label")} transition:fold>
+    <span class="q"><T id="item.picture.ask.text" /></span>
     <span class="btns">
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show pictures</button>
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>Not now</button>
+      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>{t("item.picture.ask.yes")}</button>
+      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>{t("item.picture.ask.no")}</button>
     </span>
   </div>
 {/if}
@@ -102,7 +104,7 @@
   .q {
     flex: 1 1 220px;
   }
-  .q b {
+  .q :global(b) {
     color: var(--text);
     font-weight: 600;
   }

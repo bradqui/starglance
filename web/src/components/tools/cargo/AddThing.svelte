@@ -5,7 +5,9 @@
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { searchFinder, type FinderRow } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists, openLists } from "../../../lib/lists.svelte";
+  import { SHIPS } from "../../../lib/sections";
   import Seg from "../../settings/Seg.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "../shopping/Amount.svelte";
@@ -19,7 +21,6 @@
   let n = $state(1);
   let to = $state<To>(untrack(() => into ?? { into: null, place: here }));
   let offered = $state.raw<FinderRow[]>([]);
-  const SHIPS = "Ships and vehicles"; // as the price lists' section is called
   const isShip = $derived(item ? item.section === SHIPS : kind === "ship");
   const most = $derived(isShip ? 20 : 9999);
 
@@ -59,8 +60,8 @@
   }
 </script>
 
-<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back" : "Close"}</button></div>
-<h2>Add something you have</h2>
+<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button></div>
+<h2>{t("ledger.add.title")}</h2>
 <form
   onsubmit={(e) => {
     e.preventDefault();
@@ -68,23 +69,23 @@
   }}
 >
   <label class="set-field">
-    <span>What is it?</span>
+    <span>{t("ledger.add.what")}</span>
     <!-- svelte-ignore a11y_autofocus -- it opened to be typed in -->
-    <input class="set-input" autofocus maxlength="80" autocomplete="off" spellcheck="false" placeholder="Its name" value={name} oninput={(e) => ((name = e.currentTarget.value), (item = null))} />
+    <input class="set-input" autofocus maxlength="80" autocomplete="off" spellcheck="false" placeholder={t("ledger.add.name")} value={name} oninput={(e) => ((name = e.currentTarget.value), (item = null))} />
   </label>
   {#if offered.length}
-    <div class="offered" role="group" aria-label="From the price lists">
+    <div class="offered" role="group" aria-label={t("ledger.add.offered")}>
       {#each offered as r (r.id)}
         <button type="button" class="offer" onclick={() => choose(r)}><SectionTile section={r.section} /><span><b>{r.name}</b><span class="sub">{r.category}</span></span></button>
       {/each}
     </div>
   {/if}
   <div class="fields">
-    {#if !item}<div class="set-field kind"><span>Kind</span><Seg options={[{ id: "item", label: "Item" }, { id: "ship", label: "Ship" }]} bind:value={kind} label="Kind" /></div>{/if}
-    <span class="set-field"><span>How many</span><Amount label="How many" max={most} bind:value={n} /></span>
-    <WhereTo bind:to {ships} {places} label="Where is it?" optional />
+    {#if !item}<div class="set-field kind"><span>{t("ledger.add.kind")}</span><Seg options={[{ id: "item", label: t("ledger.kind.item") }, { id: "ship", label: t("ledger.kind.ship") }]} bind:value={kind} label={t("ledger.add.kind")} /></div>{/if}
+    <span class="set-field"><span>{t("ledger.count.label")}</span><Amount label={t("ledger.count.label")} max={most} bind:value={n} /></span>
+    <WhereTo bind:to {ships} {places} label={t("ledger.add.where")} optional />
   </div>
-  <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>Add</button>
+  <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>{t("ledger.add.button")}</button>
 </form>
 
 <style>

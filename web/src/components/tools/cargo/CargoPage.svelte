@@ -1,14 +1,16 @@
 <script lang="ts">
   // The Ledger tool's page (id `cargo`, decision 356.2), in the Market's frame: where things are, what's
   // there, and the picked thing, which is changed there if no other tool runs it (356.4).
-  import { age, RINGS } from "../../../lib/finder.svelte";
-  import { amount, byWhat, called, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
+  import { age } from "../../../lib/finder.svelte";
+  import { amount, byWhat, called, goneSaid, kindSaid, lookAt, nearSaid, numbered, pick, outside, scuIn, sortName, SORTS, wheres, whereSaid, type CargoState, type Known, type Same, type SortId, type Thing, type Where } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
-  import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import { snug } from "../../../lib/snug.svelte";
+  import { toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import "../shop.css";
   import Said from "../Said.svelte";
   import AddThing from "./AddThing.svelte";
@@ -17,9 +19,11 @@
 
   let { state: part, host }: { state: CargoState | undefined; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
-  const s = $derived(part ?? null);
+  // (Quarry's bags by their number, from Quarry's own part: "Bag 3" is the app's word.)
+  const quarry = $derived(host.part("mining"));
+  const s = $derived(part ? numbered(part, quarry) : null);
   const all = $derived(s?.things ?? []);
-  const by = $derived(new Map(all.map((t) => [t.id, t])));
+  const by = $derived(new Map(all.map((x) => [x.id, x])));
 
   // What the price lists on the PC know of them: sections and pictures. Asked again when a
   // thing comes, or the lists do. A device without
@@ -27,8 +31,8 @@
   let known = $state.raw<Record<string, Known>>({});
   const items = $derived(
     all
-      .filter((t) => t.kind === "item" || t.kind === "ship")
-      .map((t) => t.id)
+      .filter((x) => x.kind === "item" || x.kind === "ship")
+      .map((x) => x.id)
       .join(),
   );
   // The host is made anew on every clock tick: by value, so a tick doesn't ask again.
@@ -46,7 +50,7 @@
   });
 
   let q = $state("");
-  let sort = $state("");
+  let sort = $state<SortId>("");
   let spot = $state(""); // a Where's key, "gone", or everything
   let tab = $state<"where" | "what">("where");
   let chosen = $state<string | null>(null);
@@ -57,7 +61,7 @@
   const places = $derived(spots.filter((x) => x.kind !== "ship"));
   const at = $derived(spots.find((x) => x.key === spot) ?? null);
   const gone = $derived(spot === "gone");
-  const sorts = $derived(SORTS.filter((x) => !x.kinds || all.some((t) => x.kinds!.includes(t.kind))));
+  const sorts = $derived(SORTS.filter((x) => !x.kinds || all.some((y) => x.kinds!.includes(y.kind))));
 
   const shown = $derived(
     spots.map((x) => ({ ...x, things: pick(x.things, q, sort, all) })).filter((x) => x.things.length), // an empty ship is a row of its place
@@ -73,8 +77,8 @@
     if (!chosen) return null;
     const whole = gone ? null : grouped ? heads.flatMap((h) => h.rows).find((x) => x.key === chosen) : flat.find((x) => x.key === chosen);
     if (whole) return whole;
-    const t = by.get(chosen) ?? s?.gone.find((x) => x.id === chosen);
-    return t ? { key: t.id, first: t, n: t.n, parts: [t] } : null;
+    const one = by.get(chosen) ?? s?.gone.find((x) => x.id === chosen);
+    return one ? { key: one.id, first: one, n: one.n, parts: [one] } : null;
   });
 
   // Changes (decision 356.4): on the PC, and from a device with Full control (356.5).
@@ -82,7 +86,7 @@
   /** Where you are, for something you have on hand: never just the system. */
   const here = $derived(host.where.split("|").slice(0, 2).find(Boolean) ?? "");
   /** The ships things can be put in. */
-  const holds = $derived(all.filter((t) => t.kind === "ship"));
+  const holds = $derived(all.filter((x) => x.kind === "ship"));
   /** What Add starts with: the ship or the place that's shown. */
   const addTo = $derived(at?.ship ? { into: at.ship.id, place: "" } : at?.kind === "place" ? { into: null, place: at.name } : null);
   function openAdd() {
@@ -100,15 +104,18 @@
   /** Where a row's parts are: the ship or place, or how many of them. */
   function spread(x: Same): string {
     const all = new Set(x.parts.map((p) => outside(p, by)));
-    return all.size > 1 ? `In ${all.size} places` : x.parts.length > 1 ? [...all][0] : whereSaid(x.first, by);
+    return all.size > 1 ? t("ledger.row.places", { n: all.size }) : x.parts.length > 1 ? [...all][0] : whereSaid(x.first, by);
   }
   const undo = (rev: number) => void changeCargo({ action: "undo", rev });
   function go(key: string) {
     spot = key;
     chosen = null;
   }
-  const near = (x: Where) => (x.ring === null ? "" : RINGS[x.ring]);
-  const about = (x: Where) => (x.ship ? [x.ship.name !== x.ship.what ? x.ship.what : "", x.ship.place ?? "", scuIn(x.things) ? `${scuIn(x.things).toFixed(2)} SCU` : ""] : [near(x)]).filter(Boolean).join(" · ");
+  const about = (x: Where) => (x.ship ? [x.ship.name !== x.ship.what ? x.ship.what : "", x.ship.place ?? "", scuIn(x.things) ? amount({ unit: "SCU" }, scuIn(x.things)) : ""] : [nearSaid(x.ring)]).filter(Boolean).join(" · ");
+  /** A ship or a place in a pick list, with how many things are there. */
+  const counted = (x: Where) => (x.things.length ? t("ledger.where.count", { name: x.name, n: String(byWhat(x.things).length) }) : x.name);
+  /** What the list is of: what left your hands, one ship or place, or everything. */
+  const heading = $derived(gone ? t("ledger.where.gone") : (at?.name ?? t("ledger.everything")));
 
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
@@ -130,17 +137,17 @@
 </script>
 
 {#snippet row(x: Same, there: boolean)}
-  {@const t = x.first}
+  {@const it = x.first}
   <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => ((adding = false), (chosen = chosen === x.key || (lit(x) && x.parts.length === 1) ? null : x.key))}>
-    <Mark thing={t} known={known[t.id]} />
+    <Mark thing={it} known={known[it.id]} />
     <span class="what">
       <span class="name">{called(x)}</span>
-      <span class="sub">{[t.kind === "inert" ? "" : (known[t.id]?.category ?? kindSaid(t)), t.quality !== null ? `quality ${qualityLabel(t.quality)}` : "", gone && t.t ? age(t.t, now) : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[it.kind === "inert" ? "" : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
     <span class="cost">
-      {#if t.name === null || x.parts.length > 1}<span class="price num">{amount(t, x.n)}</span>{/if}
-      {#if gone}<span class="chip">{t.state[0].toUpperCase() + t.state.slice(1)}</span>{:else if x.parts.some((p) => p.counted)}<span class="chip waychip listed">On a list</span>{/if}
+      {#if it.name === null || x.parts.length > 1}<span class="price num">{amount(it, x.n)}</span>{/if}
+      {#if gone}<span class="chip">{goneSaid(it.state)}</span>{:else if x.parts.some((p) => p.counted)}<span class="chip waychip listed">{t("ledger.row.listed")}</span>{/if}
     </span>
   </button>
 {/snippet}
@@ -151,33 +158,33 @@
 
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
-    <p class="wait">{host.socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
+    <p class="wait">{host.socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none")}</p>
   {:else if !all.length && !s.gone.length && !adding}
     <div class="wait">
-      <p>Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
-      {#if writes}<button type="button" class="set-btn" onclick={openAdd}>Add something you have</button>{/if}
+      <p>{t("ledger.empty", { mining: toolName("mining"), refinery: toolName("refinery"), shopping: toolName("shopping") })}</p>
+      {#if writes}<button type="button" class="set-btn" onclick={openAdd}>{t("ledger.add.title")}</button>{/if}
     </div>
     {#if writes}<Said tool={cargo} onundo={undo} />{/if}
   {:else}
     {#if listShown}
       <div class="bar">
-        <input class="set-input search" type="search" placeholder="Find something you have" aria-label="Find something you have" autocomplete="off" spellcheck="false" bind:value={q} />
+        <input class="set-input search" type="search" placeholder={t("ledger.find")} aria-label={t("ledger.find")} autocomplete="off" spellcheck="false" bind:value={q} />
         {#if writes}
           <span class="does">
-            <button type="button" class="set-btn" onclick={openAdd}>Add</button>
-            <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? s.undo.said : "Nothing to undo"} onclick={() => s.undo && undo(s.undo.rev)}>Undo</button>
+            <button type="button" class="set-btn" onclick={openAdd}>{t("ledger.add.button")}</button>
+            <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? undoSaid(s.undo) : t("ledger.undo.none")} onclick={() => s.undo && undo(s.undo.rev)}>{t("ledger.undo.button")}</button>
           </span>
         {/if}
         {#if !aside}
           <div class="pickers">
-            <select class="set-select" aria-label="Where" value={at || gone ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
-              <option value="">Everywhere</option>
-              {#if ships.length}<optgroup label="Ships">{#each ships as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
-              {#if places.length}<optgroup label="Places">{#each places as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
-              {#if s.gone.length}<option value="gone">Gone</option>{/if}
+            <select class="set-select" aria-label={t("ledger.where.label")} value={at || gone ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
+              <option value="">{t("ledger.where.all")}</option>
+              {#if ships.length}<optgroup label={t("ledger.where.ships")}>{#each ships as x (x.key)}<option value={x.key}>{counted(x)}</option>{/each}</optgroup>{/if}
+              {#if places.length}<optgroup label={t("ledger.where.places")}>{#each places as x (x.key)}<option value={x.key}>{counted(x)}</option>{/each}</optgroup>{/if}
+              {#if s.gone.length}<option value="gone">{t("ledger.where.gone")}</option>{/if}
             </select>
             {#if sorts.length > 2}
-              <select class="set-select" aria-label="Kind" bind:value={sort}>{#each sorts as x (x.id)}<option value={x.id}>{x.id ? x.label : "All kinds"}</option>{/each}</select>
+              <select class="set-select" aria-label={t("ledger.sort.label")} bind:value={sort}>{#each sorts as x (x.id)}<option value={x.id}>{sortName(x.id)}</option>{/each}</select>
             {/if}
           </div>
         {/if}
@@ -185,33 +192,33 @@
     {/if}
     <div class="cols" class:aside class:open={panel && !single}>
       {#if aside}
-        <nav class="card panel-frame side" aria-label="Where things are">
+        <nav class="card panel-frame side" aria-label={t("ledger.side.label")}>
           <div class="field">
-            <button type="button" class="sec" class:on={!at && !gone} aria-current={!at && !gone} onclick={() => go("")}><span>Everything</span><span class="n num">{byWhat(all).length}</span></button>
+            <button type="button" class="sec" class:on={!at && !gone} aria-current={!at && !gone} onclick={() => go("")}><span>{t("ledger.everything")}</span><span class="n num">{byWhat(all).length}</span></button>
           </div>
-          {#if ships.length}<div class="field"><span class="label">Ships</span>{#each ships as x (x.key)}{@render way(x)}{/each}</div>{/if}
-          {#if places.length}<div class="field"><span class="label">Places</span>{#each places as x (x.key)}{@render way(x)}{/each}</div>{/if}
+          {#if ships.length}<div class="field"><span class="label">{t("ledger.where.ships")}</span>{#each ships as x (x.key)}{@render way(x)}{/each}</div>{/if}
+          {#if places.length}<div class="field"><span class="label">{t("ledger.where.places")}</span>{#each places as x (x.key)}{@render way(x)}{/each}</div>{/if}
           {#if sorts.length > 2}
             <div class="field">
-              <span class="label">Kind</span>
-              {#each sorts as x (x.id)}<button type="button" class="sec" class:on={sort === x.id} aria-pressed={sort === x.id} onclick={() => (sort = x.id)}><span>{x.id ? x.label : "All kinds"}</span></button>{/each}
+              <span class="label">{t("ledger.sort.label")}</span>
+              {#each sorts as x (x.id)}<button type="button" class="sec" class:on={sort === x.id} aria-pressed={sort === x.id} onclick={() => (sort = x.id)}><span>{sortName(x.id)}</span></button>{/each}
             </div>
           {/if}
           {#if s.gone.length}
-            <div class="field"><button type="button" class="sec" class:on={gone} aria-current={gone} onclick={() => go("gone")}><span>Gone</span><span class="n num">{s.gone.length}</span></button></div>
+            <div class="field"><button type="button" class="sec" class:on={gone} aria-current={gone} onclick={() => go("gone")}><span>{t("ledger.where.gone")}</span><span class="n num">{s.gone.length}</span></button></div>
           {/if}
         </nav>
       {/if}
 
       {#if listShown}
-        <section class="card panel-frame results" aria-label={gone ? "Gone" : (at?.name ?? "Everything")}>
+        <section class="card panel-frame results" aria-label={heading}>
           <div class="head">
             <div class="row">
-              <h2 class="title">{gone ? "Gone" : (at?.name ?? "Everything")}{#if at && about(at)}<span class="muted about">{about(at)}</span>{/if}</h2>
+              <h2 class="title">{heading}{#if at && about(at)}<span class="muted about">{about(at)}</span>{/if}</h2>
               {#if !at && !gone}
-                <span class="view-tabs small" role="radiogroup" aria-label="Group by">
-                  <button type="button" role="radio" class="tap" class:on={tab === "where"} aria-checked={tab === "where"} onclick={() => ((tab = "where"), (chosen = null))}>By where</button>
-                  <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => ((tab = "what"), (chosen = null))}>By what</button>
+                <span class="view-tabs small" role="radiogroup" aria-label={t("ledger.group.label")} use:snug>
+                  <button type="button" role="radio" class="tap" class:on={tab === "where"} aria-checked={tab === "where"} onclick={() => ((tab = "where"), (chosen = null))}>{t("ledger.group.where")}</button>
+                  <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => ((tab = "what"), (chosen = null))}>{t("ledger.group.what")}</button>
                 </span>
               {/if}
             </div>
@@ -224,24 +231,24 @@
                 </h3>
                 {#each rows as r (r.key)}{@render row(r, false)}{/each}
               {/each}
-              {#if !heads.length}<p class="none">Nothing like that.</p>{/if}
+              {#if !heads.length}<p class="none">{t("ledger.none.like")}</p>{/if}
             {:else if gone}
-              {#each left as t (t.id)}{@render row({ key: t.id, first: t, n: t.n, parts: [t] }, false)}{:else}<p class="none">Nothing like that.</p>{/each}
+              {#each left as x (x.id)}{@render row({ key: x.id, first: x, n: x.n, parts: [x] }, false)}{:else}<p class="none">{t("ledger.none.like")}</p>{/each}
             {:else}
               {#if at?.ship}{@render row({ key: at.ship.id, first: at.ship, n: 1, parts: [at.ship] }, true)}{/if}
-              {#each flat as x (x.key)}{@render row(x, !at)}{:else}<p class="none">{q || sort ? "Nothing like that." : "Nothing in it."}</p>{/each}
+              {#each flat as x (x.key)}{@render row(x, !at)}{:else}<p class="none">{q || sort ? t("ledger.none.like") : t("ledger.none.in")}</p>{/each}
             {/if}
           </div>
         </section>
       {/if}
 
       {#if adding}
-        <section class="card panel-frame detail" aria-label="Add something you have">
+        <section class="card panel-frame detail" aria-label={t("ledger.add.title")}>
           <AddThing ships={holds} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (adding = false)} />
         </section>
       {:else if same}
-        <section class="card panel-frame detail" aria-label="The picked thing">
-          <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} onchanged={changed} onpick={(t: Thing) => (chosen = t.id)} onclose={() => (chosen = null)} />
+        <section class="card panel-frame detail" aria-label={t("ledger.picked")}>
+          <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} onchanged={changed} onpick={(x: Thing) => (chosen = x.id)} onclose={() => (chosen = null)} />
         </section>
       {/if}
     </div>
@@ -255,6 +262,11 @@
   }
   .pickers {
     flex: 1 1 260px;
+  }
+  /* Another language's choices are longer ("Todos los tipos"): the two pick lists take a row
+     each before either is cut. */
+  :global(:root:not([lang="en"])) .pickers {
+    flex-wrap: wrap;
   }
   .does {
     display: flex;

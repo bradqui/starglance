@@ -4,14 +4,18 @@
   // collected there; by material and quality; and one editor on what's picked, beside them
   // where there's room, else a dialog (a sheet on a phone). A standing tool: no session.
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
+  import { didSayAll } from "../../../lib/didsay";
   import Dialog from "../../fleet/Dialog.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
+  import { t, whole } from "../../../lib/lang/lang.svelte";
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
-  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, namedIn, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
   import { runsLabel, type SalesPart } from "../../../lib/sales";
   import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { bandName, whatName } from "../../../lib/toolwords";
   import Sales from "../Sales.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
@@ -31,7 +35,10 @@
   const paid = $derived(r.jobs.reduce((x, j) => x + (j.cost ?? 0), 0));
   const unpaid = $derived(r.jobs.some((j) => j.cost == null));
   const rows = $derived(matrix(r, bands));
-  const BANDS = $derived([...bands.map((b) => ({ id: b.id, label: b.label })), { id: "na", label: "Not entered" }]);
+  const BANDS = $derived([...bands.map((b) => ({ id: b.id, label: bandName(b) })), { id: "na", label: t("refinery.matrix.not_entered") }]);
+  const named = $derived(namedIn(r));
+  /** What the last change wrote, each line by its codes where the page has the words. */
+  const resultLines = $derived(r.result ? didSayAll(r.result.lines, r.result.lines_told) : []);
   const shownBands = $derived(BANDS.map((b, i) => ({ ...b, i })).filter((b) => rows.some((x) => x.cells[b.i] > 0.0005 || x.unknown[b.i])));
 
   // Each material in its ore's colour, the one Mining gave it (289.1), kept in this browser.
@@ -66,7 +73,7 @@
   });
   $effect(() => {
     if (!dirty) blocked = false;
-    unsaved.what = dirty ? (chosen.kind === "new" ? "The new job" : "This job") : null;
+    unsaved.what = dirty ? (chosen.kind === "new" ? t("refinery.unsaved.new") : t("refinery.unsaved.job")) : null;
     return () => void (unsaved.what = null);
   });
   // Without room for the column any more, what's typed stays in view, in the dialog.
@@ -110,109 +117,122 @@
     handoff.ship = null;
     open = true;
   });
-  let undoError = $state("");
+  let undoError = $state.raw<Said | null>(null);
   async function undoSale(id: string) {
-    undoError = "";
+    undoError = null;
     try {
       await refineryCall({ action: "unsell", id });
     } catch (e) {
-      undoError = (e as Error).message;
+      undoError = sayOf(e);
     }
   }
-  const title = $derived(job ? job.place : stock ? lineName(stock) : "New job");
+  const title = $derived(job ? job.place : stock ? lineName(stock) : t("refinery.new.title"));
   const picked = (kind: string, id: string) => (wide || open) && chosen.kind === kind && (chosen as { id: string }).id === id;
   const canStart = $derived(writes && refinable(r).length > 0);
   const progress = (j: RJob) => Math.min(100, Math.max(0, ((now - j.started) / Math.max(1, j.ready_at - j.started)) * 100));
 </script>
 
 {#snippet editor()}
-  {#if blocked}<p class="set-alert warn">Finish or clear this first.</p>{/if}
+  {#if blocked}<p class="set-alert warn">{t("refinery.blocked")}</p>{/if}
   {#key chosen.kind === "new" ? "new" : chosen.id}
     {#if job || stock}
       <JobPanel {job} {stock} ships={r.ships} here={r.here} bind:form={picking} {now} {writes} {slots} bind:dirty ondone={back} />
     {:else if writes}
-      <NewJob {r} inert={host.materials.inert} {slots} bind:form bind:dirty ondone={() => (open = false)} />
+      <NewJob {r} {slots} bind:form bind:dirty ondone={() => (open = false)} />
     {:else}
-      <p class="muted small">Pick a job to see it. Changes are made on the PC, or from a device with Full control.</p>
+      <p class="muted small">{t("refinery.readonly")}</p>
     {/if}
   {/key}
 {/snippet}
 
 <!-- "?" or "+": something refining has no yield entered. -->
 {#snippet cell(v: number, short: boolean, tot = false)}
-  <td class:z={v < 0.0005 && !short} class:tot title={short ? "Some of it has no yield entered" : undefined}>{v < 0.0005 ? (short ? "?" : "·") : `${scu(v)}${short ? "+" : ""}`}</td>
+  <td class:z={v < 0.0005 && !short} class:tot title={short ? t("refinery.matrix.short") : undefined}>{v < 0.0005 ? (short ? "?" : "·") : `${scu(v)}${short ? "+" : ""}`}</td>
 {/snippet}
 
 {#snippet stockRow(s: RStock)}
   <button type="button" class="item" class:on={picked("stock", s.id)} aria-pressed={picked("stock", s.id)} onclick={() => choose({ kind: "stock", id: s.id })}>
-    <span class="nm"><i class="sw" style:background={colour(s.what)}></i>{s.what} <span class="muted num">{qualityLabel(s.quality)}</span></span>
-    <span class="num t">{scu(s.amount)} SCU</span>
-    <span class="muted small sub">{[`collected ${when(s.since, now)}`, runsLabel(s.runs)].filter(Boolean).join(" · ")}</span>
+    <span class="nm"><i class="sw" style:background={colour(s.what)}></i>{whatName(s)} <span class="muted num">{qualityLabel(s.quality)}</span></span>
+    <span class="num t">{t("quarryform.amount.scu", { amount: scu(s.amount) })}</span>
+    <span class="muted small sub">{[t("refinery.stock.collected", { when: when(s.since, now) }), runsLabel(s.runs)].filter(Boolean).join(" · ")}</span>
   </button>
 {/snippet}
 
 <div class="refinery" class:framed bind:clientWidth={width}>
-  <section class="card panel-frame summary" aria-label="Refinery">
-    <div class="row"><span class="label">Refinery</span>{#if r.here}<span class="small at">You're at {r.here}</span>{/if}</div>
+  <section class="card panel-frame summary" aria-label={t("tool.refinery.name")}>
+    <div class="row"><span class="label">{t("tool.refinery.name")}</span>{#if r.here}<span class="small at">{t("refinery.here", { place: r.here })}</span>{/if}</div>
     <div class="kpis num">
-      <div><span class="label">Jobs</span><span class="v" class:good={ready > 0}>{ready ? `${ready} ready` : r.jobs.length}</span><span class="sub">{ready ? `of ${r.jobs.length}` : next ? `next in ${left(next.ready_at, now)}` : "none running"}</span></div>
-      <div><span class="label">Refining</span><span class="v">{scu(going)} <small>SCU</small></span><span class="sub">{out.scu > 0 ? `${out.all ? "" : "at least "}${scu(out.scu)} expected back` : r.jobs.length ? "no yields entered" : "nothing in"}</span></div>
-      <div><span class="label">Collected</span><span class="v">{scu(waiting)} <small>SCU</small></span><span class="sub">refined, still yours</span></div>
-      <div><span class="label">Cost</span><span class="v">{paid.toLocaleString()}</span><span class="sub">aUEC, for the jobs running{unpaid ? ", some not entered" : ""}</span></div>
+      <div>
+        <span class="label">{t("refinery.kpi.jobs.label")}</span><span class="v" class:good={ready > 0}>{ready ? t("refinery.kpi.jobs.ready", { n: ready }) : r.jobs.length}</span><span class="sub"
+          >{ready ? t("refinery.kpi.jobs.of", { n: String(r.jobs.length) }) : next ? t("refinery.kpi.jobs.next", { time: left(next.ready_at, now) }) : t("refinery.kpi.jobs.none")}</span
+        >
+      </div>
+      <div>
+        <span class="label">{t("refinery.kpi.refining.label")}</span><span class="v">{scu(going)} <small>{t("quarryform.unit.scu")}</small></span><span class="sub"
+          >{out.scu > 0 ? t("refinery.kpi.refining.expected", { all: out.all ? "yes" : "no", amount: scu(out.scu) }) : r.jobs.length ? t("refinery.kpi.refining.no_yields") : t("refinery.kpi.refining.nothing")}</span
+        >
+      </div>
+      <div><span class="label">{t("refinery.kpi.collected.label")}</span><span class="v">{scu(waiting)} <small>{t("quarryform.unit.scu")}</small></span><span class="sub">{t("refinery.kpi.collected.sub")}</span></div>
+      <div><span class="label">{t("refinery.kpi.cost.label")}</span><span class="v">{whole(paid)}</span><span class="sub">{t("refinery.kpi.cost.sub", { unpaid: unpaid ? "yes" : "no" })}</span></div>
     </div>
   </section>
 
   <div class="split" class:open={wide}>
     <div class="left">
-      <section class="card panel-frame" aria-label="By refinery">
+      <section class="card panel-frame" aria-label={t("refinery.places.title")}>
         <div class="row">
-          <span class="label">By refinery</span>
-          {#if writes}<button type="button" class="set-btn small" class:primary={!wide} disabled={!canStart} title={canStart ? undefined : "No ore aboard your ships"} onclick={() => choose({ kind: "new" })}>+ New job</button>{/if}
+          <span class="label">{t("refinery.places.title")}</span>
+          {#if writes}<button type="button" class="set-btn small" class:primary={!wide} disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ore")} onclick={() => choose({ kind: "new" })}>{t("refinery.new.open")}</button>{/if}
         </div>
-        {#if !r.jobs.length && !r.stock.length}<p class="muted small">No jobs, and nothing waiting.</p>{/if}
+        {#if !r.jobs.length && !r.stock.length}<p class="muted small">{t("refinery.places.empty")}</p>{/if}
         {#each groups.places as p (p.name.trim().toLowerCase())}
           <article class="place" class:here={p.here} aria-label={p.name}>
             <header class="band">
               <span class="pname">{p.name}</span>
-              {#if p.here}<span class="chip">You're here</span>{/if}
-              <span class="num cnt">{#if p.ready}<b class="good">{p.ready} ready</b>{#if p.jobs.length > p.ready} · {/if}{/if}{#if p.jobs.length > p.ready}{p.jobs.length - p.ready} running{/if}</span>
-              {#if p.here && writes}<button type="button" class="set-btn small" disabled={!canStart} title={canStart ? undefined : "No ore aboard your ships"} onclick={() => newAt(p.name)}>New job here</button>{/if}
+              {#if p.here}<span class="chip">{t("refinery.place.here")}</span>{/if}
+              <span class="num cnt">{#if p.ready}<b class="good">{t("refinery.place.ready", { n: p.ready })}</b>{#if p.jobs.length > p.ready} · {/if}{/if}{#if p.jobs.length > p.ready}{t("refinery.place.running", { n: p.jobs.length - p.ready })}{/if}</span>
+              {#if p.here && writes}<button type="button" class="set-btn small" disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ore")} onclick={() => newAt(p.name)}>{t("refinery.new.here")}</button>{/if}
             </header>
-            {#if !p.jobs.length && !p.stock.length}<p class="muted small none">No jobs here.</p>{/if}
+            {#if !p.jobs.length && !p.stock.length}<p class="muted small none">{t("refinery.place.none")}</p>{/if}
             {#each p.jobs as j (j.id)}
               {@const e = expected(j.lines)}
               <button type="button" class="item job" class:on={picked("job", j.id)} aria-pressed={picked("job", j.id)} onclick={() => choose({ kind: "job", id: j.id })}>
                 <span class="nm">{#each [...new Set(j.lines.map((l) => l.what))] as w (w)}<i class="sw" style:background={colour(w)}></i>{/each}{names(j.lines)}</span>
                 <span class="num t" class:good={j.ready_at <= now}>{left(j.ready_at, now)}</span>
                 <span class="prog" aria-hidden="true"><i class:done={j.ready_at <= now} style:width="{progress(j)}%"></i></span>
-                <span class="muted small sub">{[`from ${j.ship}`, `${scu(j.lines.reduce((x, l) => x + l.amount, 0))} SCU in${e.all ? `, ${scu(e.scu)} expected` : ""}`, runsLabel(j.runs)].filter(Boolean).join(" · ")}</span>
+                <span class="muted small sub"
+                  >{[t("refinery.job.from", { ship: j.ship }), t("refinery.job.in", { amount: scu(j.lines.reduce((x, l) => x + l.amount, 0)), known: e.all ? "yes" : "no", expected: scu(e.scu) }), runsLabel(j.runs)]
+                    .filter(Boolean)
+                    .join(" · ")}</span
+                >
               </button>
             {/each}
             {#if p.stock.length}
-              <span class="label kept">Collected</span>
+              <span class="label kept">{t("refinery.place.collected")}</span>
               {#each p.stock as s (s.id)}{@render stockRow(s)}{/each}
             {/if}
           </article>
         {/each}
         {#each groups.ships as s (s.stock[0].ship)}
           <article class="place" aria-label={s.name}>
-            <header class="band"><span class="pname">{s.name}</span><span class="chip">In its hold</span></header>
+            <header class="band"><span class="pname">{s.name}</span><span class="chip">{t("refinery.place.hold")}</span></header>
             {#each s.stock as x (x.id)}{@render stockRow(x)}{/each}
           </article>
         {/each}
-        <div class="result" aria-live="polite">{#each r.result?.lines ?? [] as l, i (i)}<p>{l}</p>{/each}</div>
+        <div class="result" aria-live="polite">{#each resultLines as l, i (i)}<p>{l()}</p>{/each}</div>
       </section>
 
       {#if rows.length}
-        <section class="card panel-frame" aria-label="By material and quality">
-          <span class="label">By material and quality, SCU</span>
-          <div class="mx">
+        <section class="card panel-frame" aria-label={t("refinery.matrix.label")}>
+          <span class="label">{t("refinery.matrix.title")}</span>
+          <!-- (It scrolls sideways when it holds more bands than fit, in English too.) -->
+          <div class="mx" data-fit="scroll">
             <table>
-              <thead><tr><th scope="col">Material</th>{#each shownBands as b (b.id)}<th scope="col">{b.label}</th>{/each}<th scope="col">Refining</th><th scope="col">Collected</th></tr></thead>
+              <thead><tr><th scope="col">{t("refinery.head.material")}</th>{#each shownBands as b (b.id)}<th scope="col">{b.label}</th>{/each}<th scope="col">{t("refinery.matrix.refining")}</th><th scope="col">{t("refinery.matrix.collected")}</th></tr></thead>
               <tbody>
                 {#each rows as x (x.what)}
                   <tr>
-                    <th scope="row"><i class="sw" style:background={colour(x.what)}></i>{x.what}</th>
+                    <th scope="row"><i class="sw" style:background={colour(x.what)}></i>{whatName(named.get(x.what) ?? { what: x.what })}</th>
                     {#each shownBands as b (b.id)}{@render cell(x.cells[b.i], x.unknown[b.i])}{/each}
                     {@render cell(x.refining, x.short, true)}
                     {@render cell(x.collected, false, true)}
@@ -225,20 +245,28 @@
       {/if}
 
       {#if r.sales.length}
-        {#if undoError}<p class="set-alert warn">{undoError}</p>{/if}
+        {#if undoError}<p class="set-alert warn">{undoError()}</p>{/if}
         <Sales sales={r.sales} count={r.sales_count} {now} {writes} onundo={undoSale} onolder={(most) => refineryCall<SalesPart>({ action: "sales", most })} />
       {/if}
 
       {#if r.done.length}
-        <Group title="Collected jobs">
+        <Group title={t("refinery.done.title")}>
           {#each r.done as j (j.id)}
             {@const got = j.lines.reduce((x, l) => x + (l.got ?? 0), 0)}
             {@const e = expected(j.lines)}
             <Row
-              label="{when(j.collected ?? j.started, now)} · {j.place}"
-              hint={[names(j.lines), `${scu(j.lines.reduce((x, l) => x + l.amount, 0))} SCU in, ${scu(got)} back${e.all && Math.abs(got - e.scu) >= 0.005 ? ` (${scu(e.scu)} expected)` : ""}`, j.process, j.cost == null ? "" : `${j.cost.toLocaleString()} aUEC`, runsLabel(j.runs)].filter(Boolean).join(" · ")}
+              label={t("refinery.done.row", { when: when(j.collected ?? j.started, now), place: j.place })}
+              hint={[
+                names(j.lines),
+                t("refinery.done.amounts", { amount: scu(j.lines.reduce((x, l) => x + l.amount, 0)), back: scu(got), off: e.all && Math.abs(got - e.scu) >= 0.005 ? "yes" : "no", expected: scu(e.scu) }),
+                j.process,
+                j.cost == null ? "" : t("quarryform.amount.auec", { amount: whole(j.cost) }),
+                runsLabel(j.runs),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             >
-              {#if j.early}<span class="chip">Stopped early</span>{/if}
+              {#if j.early}<span class="chip">{t("refinery.done.early")}</span>{/if}
             </Row>
           {/each}
         </Group>
@@ -518,6 +546,16 @@
   }
   th:first-child {
     text-align: left;
+  }
+  /* Another language's heads are longer than the numbers under them: on a phone they take a
+     second line before the table has to scroll sideways. */
+  :global(:root:not([lang="en"])) thead th {
+    white-space: normal;
+    letter-spacing: 0.03em;
+  }
+  :global(:root:not([lang="en"])) th,
+  :global(:root:not([lang="en"])) td {
+    padding-inline: 5px;
   }
   tbody th {
     font-weight: 500;
