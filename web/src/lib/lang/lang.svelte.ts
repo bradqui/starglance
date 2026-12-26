@@ -51,6 +51,7 @@ class Shown implements Rules {
   #ordinal: Intl.PluralRules;
   #dates = new Map<string, Intl.DateTimeFormat>();
   #lists?: Intl.ListFormat;
+  #choices?: Intl.ListFormat;
 
   /** The language `Intl` is asked for. */
   readonly intl: string;
@@ -101,6 +102,9 @@ class Shown implements Rules {
   }
   list(): Intl.ListFormat {
     return (this.#lists ??= new Intl.ListFormat(this.intl, { type: "conjunction" }));
+  }
+  choice(): Intl.ListFormat {
+    return (this.#choices ??= new Intl.ListFormat(this.intl, { type: "disjunction" }));
   }
 
   /** A key's message, read once. */
@@ -215,6 +219,11 @@ export function when(ms: number | Date, options: Intl.DateTimeFormatOptions): st
 /** "Flight, Combat, and Ops", as the language joins a list. */
 export function listed(items: string[]): string {
   return shown.list().format(items);
+}
+
+/** "382, 392, or 402", as the language says one of several. */
+export function listedOr(items: string[]): string {
+  return shown.choice().format(items);
 }
 
 // -- choosing it
