@@ -2,9 +2,10 @@
   // Raw ore and inert sold from a ship, or handed in for a contract (decision 327.1). A line is
   // sold when what it got is typed: its amount starts as all of it.
   import { untrack } from "svelte";
+  import { t, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, miningCall, oreColour, qualityLabel, scu, type MLine, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
-  import { parseAmount } from "../../../lib/sales";
+  import { parseAmount, typedAmount } from "../../../lib/typed";
   import Seg from "../../settings/Seg.svelte";
 
   let {
@@ -36,7 +37,7 @@
       .filter((l) => l.amount >= 0.005)
       .map((l) => {
         const key = lineKey(l);
-        const amount = typed[key]?.amount ?? String(Math.round(l.amount * 100) / 100);
+        const amount = typed[key]?.amount ?? typedAmount(Math.round(l.amount * 100) / 100);
         const got = typed[key]?.got ?? "";
         const name = l.quality == null ? l.what : `${l.what} ${l.quality}`;
         const x = parseAmount(amount);
@@ -45,9 +46,9 @@
           price == null
             ? ""
             : Number.isNaN(price)
-              ? `${name}: what it got is a number, 26000.`
+              ? t("sell.form.bad.price", { name })
               : x == null || !(x >= 0.005) || x > l.amount + 0.006
-                ? `${name}: up to ${scu(l.amount)} SCU.`
+                ? t("sell.form.bad.amount", { name, amount: scu(l.amount) })
                 : "";
         return { l, key, name, amount, got, x: x ?? 0, price, bad };
       }),
@@ -55,12 +56,12 @@
   const going = $derived(rows.filter((r) => r.price != null));
   const wrong = $derived(rows.find((r) => r.bad)?.bad ?? "");
   const says = $derived.by(() => {
-    if (dirty) return "Save or clear your changes in Update contents first.";
+    if (dirty) return t("quarryform.save_first", { contents: t("quarryform.contents.name") });
     if (wrong) return wrong;
-    if (!going.length) return why === "sold" ? "Type what you got for each one you sold." : "Type what the contract paid for each one you handed in.";
+    if (!going.length) return why === "sold" ? t("sell.form.hint.sold") : t("sell.form.hint.handed");
     const n = going.reduce((a, r) => a + r.x, 0);
     const sum = going.reduce((a, r) => a + (r.price ?? 0), 0);
-    return `${scu(n)} SCU for ${sum.toLocaleString()} aUEC, for the runs it came from.`;
+    return t("sell.form.sum", { amount: scu(n), price: whole(sum) });
   });
 
   let busy = $state(false);
@@ -78,23 +79,23 @@
   }
 </script>
 
-<div class="sell" transition:fold role="group" aria-label="Sell from {ship.name}">
+<div class="sell" transition:fold role="group" aria-label={t("sell.form.label", { name: ship.name })}>
   <div class="top">
-    <div class="set-field how">What happened?<Seg options={[{ id: "sold", label: "Sold" }, { id: "handed in", label: "Handed in" }]} bind:value={why} label="What happened?" /></div>
-    <label class="set-field">Where<input class="set-input" bind:value={place} placeholder="Not entered" maxlength="80" /></label>
+    <div class="set-field how">{t("sell.form.why")}<Seg options={[{ id: "sold", label: t("sell.why.sold") }, { id: "handed in", label: t("sell.why.handed") }]} bind:value={why} label={t("sell.form.why")} /></div>
+    <label class="set-field">{t("sell.where")}<input class="set-input" bind:value={place} placeholder={t("sell.not_entered")} maxlength="80" /></label>
   </div>
-  <div class="ln head"><span>Aboard</span><span class="r">SCU</span><span class="r">{why === "sold" ? "Got, aUEC" : "Paid, aUEC"}</span></div>
+  <div class="ln head"><span>{t("sell.form.head.aboard")}</span><span class="r">{t("quarryform.unit.scu")}</span><span class="r">{why === "sold" ? t("sell.form.head.got") : t("sell.form.head.paid")}</span></div>
   {#each rows as r (r.key)}
     <div class="ln">
       <span class="nm"><i class="sw" style:background={oreColour(r.l, slots)}></i><span>{r.l.what}{#if r.l.kind !== "inert"} <span class="muted num q">{qualityLabel(r.l.quality)}</span>{/if}</span></span>
-      <input class="set-input num" inputmode="decimal" aria-label="{r.name}: SCU" value={r.amount} oninput={(e) => set(r.key, { amount: e.currentTarget.value })} />
-      <input class="set-input num" inputmode="numeric" aria-label="{r.name}: aUEC" placeholder="–" value={r.got} oninput={(e) => set(r.key, { got: e.currentTarget.value })} />
+      <input class="set-input num" inputmode="decimal" aria-label={t("sell.form.line.scu", { name: r.name })} value={r.amount} oninput={(e) => set(r.key, { amount: e.currentTarget.value })} />
+      <input class="set-input num" inputmode="numeric" aria-label={t("sell.form.line.auec", { name: r.name })} placeholder="–" value={r.got} oninput={(e) => set(r.key, { got: e.currentTarget.value })} />
     </div>
   {/each}
   <p class="small" class:warn={dirty || !!wrong} aria-live="polite">{says}</p>
   <span class="acts">
-    <button type="button" class="set-btn small" onclick={onclose}>Cancel</button>
-    <button type="button" class="set-btn small primary" disabled={busy || dirty || !!wrong || !going.length} onclick={go}>{why === "sold" ? "Sold" : "Handed in"}</button>
+    <button type="button" class="set-btn small" onclick={onclose}>{t("kit.cancel")}</button>
+    <button type="button" class="set-btn small primary" disabled={busy || dirty || !!wrong || !going.length} onclick={go}>{why === "sold" ? t("sell.why.sold") : t("sell.why.handed")}</button>
   </span>
 </div>
 

@@ -3,8 +3,11 @@
   // each line on with all or part of it and the yield the terminal shows, in cSCU as it's
   // shown there; then the time and the cost. Inert can't be refined, so it isn't a choice.
   import Chips from "./Chips.svelte";
+  import T from "../../T.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type NewJobForm, type RefineryState } from "../../../lib/refinery";
+  import { parseAmount } from "../../../lib/typed";
 
   let {
     r,
@@ -42,9 +45,9 @@
       const bad = !on
         ? ""
         : amount == null || Number.isNaN(amount) || cscu(amount) > cscu(l.amount)
-          ? `${lineName(l)}: 1 to ${cscu(l.amount)} cSCU goes in.`
+          ? t("refinery.new.bad.amount", { name: lineName(l), max: String(cscu(l.amount)) })
           : out != null && (Number.isNaN(out) || out > amount)
-            ? `${lineName(l)}: the yield is a whole number of cSCU, less than what goes in.`
+            ? t("refinery.new.bad.yield", { name: lineName(l) })
             : "";
       return { l, key, on, typed: d.amount ?? String(cscu(l.amount)), out: d.out ?? "", amount: amount ?? 0, yields: out, bad };
     }),
@@ -52,19 +55,18 @@
   const going = $derived(rows.filter((x) => x.on && x.amount > 0));
   const leftOut = $derived(rows.filter((x) => !x.on || (!x.bad && cscu(x.amount) < cscu(x.l.amount))));
   const minutes = $derived(parseTime(form.time));
-  const paid = $derived(form.cost.trim() ? Number(form.cost.replace(/[,\s]/g, "")) : null);
+  const paid = $derived(parseAmount(form.cost));
   const inSum = $derived(going.reduce((x, y) => x + (Number.isNaN(y.amount) ? 0 : y.amount), 0));
   const outSum = $derived(going.reduce((x, y) => x + (y.yields && !Number.isNaN(y.yields) ? y.yields : 0), 0));
 
   /** What's wrong with something typed; what's only missing is in `needs`. */
   const wrong = $derived(
     rows.find((x) => x.bad)?.bad ||
-      (form.time.trim() && !(minutes > 0) ? "Time as the terminal shows it: 9h 20m." : "") ||
-      (paid != null && !(paid >= 0) ? "The cost is a number." : ""),
+      (form.time.trim() && !(minutes > 0) ? t("refinery.new.bad.time", { example: t("refinery.new.time.example") }) : "") ||
+      (paid != null && !(paid >= 0) ? t("refinery.new.bad.cost") : ""),
   );
-  const needs = $derived(
-    [!at.trim() && "the refinery", !form.process && "the process", !going.length && "a line", !form.time.trim() && "the time"].filter(Boolean).join(", "),
-  );
+  /** What's still missing, each said by `refinery.new.need.<what>`. */
+  const needs = $derived([...(at.trim() ? [] : (["place"] as const)), ...(form.process ? [] : (["process"] as const)), ...(going.length ? [] : (["line"] as const)), ...(form.time.trim() ? [] : (["time"] as const))]);
   $effect(() => {
     dirty = !!form.time.trim() || !!form.cost.trim() || Object.keys(form.lines).length > 0;
   });
@@ -111,55 +113,55 @@
 </script>
 
 {#if !from}
-  <p class="muted small">No ore aboard your ships. It's entered in Quarry.</p>
+  <p class="muted small">{t("refinery.new.none", { tool: t("tool.mining.name") })}</p>
 {:else}
-  <Chips label="From" value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: `${scu(s.ore.reduce((x, l) => x + l.amount, 0))} SCU` }))} />
+  <Chips label={t("refinery.new.from")} value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: t("quarryform.amount.scu", { amount: scu(s.ore.reduce((x, l) => x + l.amount, 0)) }) }))} />
   <div class="fields">
     <label class="set-field">
-      Refinery
-      <input class="set-input" list="refineries" value={at} oninput={(e) => (form.place = e.currentTarget.value)} placeholder="HUR-L1" maxlength="80" />
+      {t("refinery.new.place.label")}
+      <input class="set-input" list="refineries" value={at} oninput={(e) => (form.place = e.currentTarget.value)} placeholder={t("refinery.new.place.example")} maxlength="80" />
       <datalist id="refineries">{#each r.places as p (p)}<option value={p}></option>{/each}</datalist>
     </label>
     <label class="set-field">
-      Process
+      {t("refinery.new.process.label")}
       <select class="set-select" bind:value={form.process}>
-        <option value="" disabled>Pick one</option>
+        <option value="" disabled>{t("refinery.new.process.pick")}</option>
         {#each r.processes as p (p)}<option value={p}>{p}</option>{/each}
       </select>
     </label>
-    <label class="set-field">Time<input class="set-input num" bind:value={form.time} placeholder="9h 20m" autocomplete="off" /></label>
-    <label class="set-field">Cost, aUEC<input class="set-input num" inputmode="numeric" bind:value={form.cost} placeholder="Not entered" autocomplete="off" /></label>
+    <label class="set-field">{t("refinery.new.time.label")}<input class="set-input num" bind:value={form.time} placeholder={t("refinery.new.time.example")} autocomplete="off" /></label>
+    <label class="set-field">{t("refinery.new.cost.label")}<input class="set-input num" inputmode="numeric" bind:value={form.cost} placeholder={t("refinery.new.cost.none")} autocomplete="off" /></label>
   </div>
 
-  <div class="lines" role="group" aria-label="What goes in, in cSCU">
-    <div class="ln head"><span>Material</span><span class="r two">In, cSCU</span><span class="r yh">Yield, cSCU</span></div>
+  <div class="lines" role="group" aria-label={t("refinery.new.lines")}>
+    <div class="ln head"><span>{t("refinery.head.material")}</span><span class="r two">{t("refinery.new.head.in")}</span><span class="r yh">{t("refinery.new.head.yield")}</span></div>
     {#each rows as x (x.key)}
       <div class="ln" class:off={!x.on}>
         <label class="nm">
-          <input type="checkbox" role="switch" class="set-switch" checked={x.on} aria-label="Refine {lineName(x.l)}" onchange={(e) => set(x.key, { on: e.currentTarget.checked })} />
+          <input type="checkbox" role="switch" class="set-switch" checked={x.on} aria-label={t("refinery.new.line.on", { name: lineName(x.l) })} onchange={(e) => set(x.key, { on: e.currentTarget.checked })} />
           <i class="sw" style:background={oreColour(x.l, slots)}></i>
           <span>{x.l.what} <span class="muted num">{qualityLabel(x.l.quality)}</span></span>
         </label>
-        <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: cSCU in" value={x.typed} disabled={!x.on} oninput={(e) => set(x.key, { amount: e.currentTarget.value })} />
+        <input class="set-input num" inputmode="numeric" aria-label={t("refinery.new.line.in", { name: lineName(x.l) })} value={x.typed} disabled={!x.on} oninput={(e) => set(x.key, { amount: e.currentTarget.value })} />
         <span class="num of">/ {cscu(x.l.amount)}</span>
-        <input class="set-input num" inputmode="numeric" aria-label="{lineName(x.l)}: yield in cSCU" value={x.out} placeholder="–" disabled={!x.on} oninput={(e) => set(x.key, { out: e.currentTarget.value })} />
+        <input class="set-input num" inputmode="numeric" aria-label={t("refinery.new.line.yield", { name: lineName(x.l) })} value={x.out} placeholder="–" disabled={!x.on} oninput={(e) => set(x.key, { out: e.currentTarget.value })} />
       </div>
     {/each}
     {#if from.inert > 0.005}
-      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{inert}</span><span class="muted small two r">stays aboard</span><span class="num amt">{cscu(from.inert)}</span></div>
+      <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{inert}</span><span class="muted small two r">{t("refinery.new.inert")}</span><span class="num amt">{cscu(from.inert)}</span></div>
     {/if}
   </div>
   {#if leftOut.length}
-    <p class="set-alert warn">Left out: {leftOut.map((x) => lineName(x.l)).join(", ")}. It stays in {from.ship.name} here, but the terminal may not give it back: check your ship after.</p>
+    <p class="set-alert warn">{t("refinery.new.left_out", { names: leftOut.map((x) => lineName(x.l)).join(", "), ship: from.ship.name })}</p>
   {/if}
 
   <div class="foot">
     <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
-      {#if error || wrong}{error || wrong}{:else if held}Clear this first to change ship.{:else}<span class="num">{scu(inSum)}</span> SCU in{outSum > 0 ? `, ${scu(outSum)} out` : ""}{needs ? ` · still needs ${needs}` : ""}{/if}
+      {#if error || wrong}{error || wrong}{:else if held}{t("refinery.new.held")}{:else}{#if outSum > 0}<T id="refinery.new.sum.in_out" values={{ amount: scu(inSum), out: scu(outSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{:else}<T id="refinery.new.sum.in" values={{ amount: scu(inSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{/if}{#if needs.length}{" · "}{t("refinery.new.still_needs", { needs: needs.map((id) => t(`refinery.new.need.${id}`)).join(", ") })}{/if}{/if}
     </span>
     <span class="btns">
-      <button type="button" class="set-btn" disabled={!dirty || busy} onclick={clear}>Clear</button>
-      <button type="button" class="set-btn primary" disabled={busy || !!wrong || !!needs} onclick={start}>Start job</button>
+      <button type="button" class="set-btn" disabled={!dirty || busy} onclick={clear}>{t("quarryform.clear")}</button>
+      <button type="button" class="set-btn primary" disabled={busy || !!wrong || needs.length > 0} onclick={start}>{t("refinery.new.start")}</button>
     </span>
   </div>
 {/if}
