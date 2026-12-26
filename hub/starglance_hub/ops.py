@@ -116,15 +116,68 @@ quantum directly (5.0), mark those "direct" and they're offered."""
 AUTO_OFFERED = frozenset(k for k, v in AUTO.items() if v != "inferred")
 
 
-def kill_text(who: str, d: dict) -> str:
-    """A kill in the report's timeline, said in words: a ship destroyed (its event carries the
-    game's id for the vehicle) or someone killed."""
+LINES: dict[str, str] = {
+    "kill": "{who} made a kill",
+    "kill_ship": "{who} destroyed {target}",
+    "kill_hostile": "{who} destroyed a hostile {target}",
+    "kill_person": "{who} killed {target}",
+    "lost": "{who} lost a ship",
+    "lost_ship": "{who} lost {ship}",
+    "died": "{who} died",
+    "downed": "{who} was downed",
+    "arrived": "{who} arrived at the destination",
+    "arrived_at": "{who} arrived at {place}",
+    "contract": "{who}: contract done",
+    "contract_titled": "{who}: {title} done",
+    "objective": "{team}: {objective} done",
+    "objective_noted": "{team}: {objective} done ({note})",
+    "objective_auto": "{team}: {objective} done (by the game)",
+    "objective_noted_auto": "{team}: {objective} done ({note}) (by the game)",
+    "phase_running": "{by}: Go, running",
+    "phase_forming": "{by}: back to forming",
+}
+"""Every line a report's timeline can have (decision 374.1): its code and its English, a
+whole sentence with named values. ``line`` is the one way to make one, so a line's ``text``
+is its template filled in and the two can't drift. The page says a line by its code, the key
+``opreport.line.<code>`` of its language files, held to this list through
+``report_lines.json`` (``tests/hub/test_report_lines.py``). A code is never renamed, and a
+sentence that changes its values is a new code: reports are kept for as long as the hub is."""
+
+
+def and_list(names: list[str]) -> str:
+    """Names as English joins them, for a line's ``text``: "Rook, Ace and Kestrel"."""
+    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+
+
+def line(t: int, kind: str, code: str, /, **values: str | list[str]) -> dict:
+    """One line of a report's timeline: the English ``text``, as bots, older pages and
+    reports already saved have it, and beside it the ``code`` and ``values`` it was made of,
+    for a page in another language. Several people are a list, joined only in the text."""
+    english = {k: and_list(v) if isinstance(v, list) else v for k, v in values.items()}
+    return {
+        "t": t,
+        "kind": kind,
+        "text": LINES[code].format(**english),
+        "code": code,
+        "values": values,
+    }
+
+
+def kill_line(t: int, who: str, d: dict) -> dict:
+    """A kill in the report's timeline: a ship destroyed (its event carries the game's id
+    for the vehicle) or someone killed."""
     target = d.get("target")
     if not target:
-        return f"{who} made a kill"
+        return line(t, "kill", "kill", who=who)
     if "vehicle" in d:
-        return f"{who} destroyed {'a hostile ' if d.get('npc') == 'hostile' else ''}{target}"
-    return f"{who} killed {target}"
+        code = "kill_hostile" if d.get("npc") == "hostile" else "kill_ship"
+        return line(t, "kill", code, who=who, target=str(target))
+    return line(t, "kill", "kill_person", who=who, target=str(target))
+
+
+def kill_text(who: str, d: dict) -> str:
+    """A kill, said in words."""
+    return kill_line(0, who, d)["text"]
 
 
 SAME_CONTRACT_MS = 10 * 60_000
@@ -146,23 +199,33 @@ def contracts_done(completed: list[tuple[int, str, dict]]) -> list[dict]:
             runs.append([(t, who, d)])
     for runs in groups.values():
         for run in runs:
+            # (Who did it is a list in a contract's line, one name or several.)
+            done = [(t, [who], d) for t, who, d in run]
             if len(run) > 1 and any(d.get("shared") for _, _, d in run):
-                who = list(dict.fromkeys(w for _, w, _ in run))
-                both = ", ".join(who[:-1]) + " and " + who[-1] if len(who) > 1 else who[0]
-                run = [(run[0][0], both, run[0][2])]
-            for t, who, d in run:
-                lines.append(
-                    {
-                        "t": t,
-                        "kind": "contract",
-                        "text": f"{who}: {d.get('title') or 'contract'} done",
-                    }
-                )
+                done = [(run[0][0], list(dict.fromkeys(w for _, w, _ in run)), run[0][2])]
+            for t, who, d in done:
+                if d.get("title"):
+                    made = line(t, "contract", "contract_titled", who=who, title=str(d["title"]))
+                else:
+                    made = line(t, "contract", "contract", who=who)
+                lines.append(made)
     return lines
 
 
 FORMER = "a former member"
 """In place of a name, in a stored report, once its member deleted their account."""
+
+
+def without_name(value, name: str, named: re.Pattern[str]):
+    """One of a line's values with a name taken out of it, as it is taken out of the line's
+    text: None where the value was the name (the page says "a former member" there in its own
+    language), and the English in its place where the name is a word inside something longer.
+    A list, each of its names."""
+    if isinstance(value, list):
+        return [without_name(v, name, named) for v in value]
+    if not isinstance(value, str):
+        return value
+    return None if value == name else named.sub(FORMER, value)
 
 
 class OpError(Coded):
@@ -918,15 +981,14 @@ class Ops:
         objectives = op.get("objectives") or []
         for o in objectives:
             if o["done_at"] and t0 <= o["done_at"] <= t1:
-                timeline.append(
-                    {
-                        "t": o["done_at"],
-                        "kind": "objective",
-                        "text": f"{team_of[o['wing']]['name']}: {o['text']} done"
-                        + (f" ({o['note']})" if o["note"] else "")
-                        + (" (by the game)" if o.get("auto") and not o["done_by"] else ""),
-                    }
-                )
+                said = {"team": team_of[o["wing"]]["name"], "objective": o["text"]}
+                code = "objective"
+                if o["note"]:
+                    said["note"] = o["note"]
+                    code += "_noted"
+                if o.get("auto") and not o["done_by"]:
+                    code += "_auto"
+                timeline.append(line(o["done_at"], "objective", code, **said))
         for e in events:
             c = counts.get(e["member"])
             if c is None:
@@ -935,47 +997,36 @@ class Ops:
             if k == "kill":
                 c["kills"] += 1
                 totals["kills"] += 1
-                timeline.append({"t": e["t"], "kind": "kill", "text": kill_text(who, d)})
+                timeline.append(kill_line(e["t"], who, d))
             elif k == "ship_lost":
                 c["lost"] += 1
                 totals["lost"] += 1
-                timeline.append(
-                    {"t": e["t"], "kind": "lost", "text": f"{who} lost {d.get('ship') or 'a ship'}"}
-                )
+                if d.get("ship"):
+                    timeline.append(line(e["t"], "lost", "lost_ship", who=who, ship=str(d["ship"])))
+                else:
+                    timeline.append(line(e["t"], "lost", "lost", who=who))
             elif k in ("death", "incapacitated"):
                 c["downed"] += 1
                 totals["downed"] += 1
-                timeline.append(
-                    {
-                        "t": e["t"],
-                        "kind": "downed",
-                        "text": f"{who} {'died' if k == 'death' else 'was downed'}",
-                    }
-                )
+                code = "died" if k == "death" else "downed"
+                timeline.append(line(e["t"], "downed", code, who=who))
             elif k == "contract_complete":
                 completed.append((e["t"], who, d))
             elif k == "quantum_arrived":
                 totals["quantum"] += 1
-                timeline.append(
-                    {
-                        "t": e["t"],
-                        "kind": "quantum",
-                        "text": f"{who} arrived at {d.get('destination') or 'the destination'}",
-                    }
-                )
-        for line in contracts_done(completed):
+                place = d.get("destination")
+                if place:
+                    made = line(e["t"], "quantum", "arrived_at", who=who, place=str(place))
+                else:
+                    made = line(e["t"], "quantum", "arrived", who=who)
+                timeline.append(made)
+        for done in contracts_done(completed):
             totals["contracts"] += 1
-            timeline.append(line)
+            timeline.append(done)
         for p in op["phases"][1:]:  # the first is the start itself
             if p["t"] <= t1:
-                timeline.append(
-                    {
-                        "t": p["t"],
-                        "kind": "phase",
-                        "text": f"{p['by']}: "
-                        + ("Go, running" if p["phase"] == "running" else "back to forming"),
-                    }
-                )
+                code = "phase_running" if p["phase"] == "running" else "phase_forming"
+                timeline.append(line(p["t"], "phase", code, by=p["by"]))
         timeline.sort(key=lambda x: x["t"])
         # Sampled each minute, so a short op can count a minute more than it lasted.
         longest = max(1, -(-(t1 - t0) // 60_000))
@@ -1057,8 +1108,9 @@ class Ops:
 
     def forget_member(self, member_id: str) -> None:
         """A member deleted their account: their name and numbers leave the reports, the
-        people list and wherever else the report wrote the name out (who commanded, and
-        the timeline's lines, which are text)."""
+        people list and wherever else the report wrote the name out: who commanded
+        (``former`` then lists which of the two it was, for the page's own words), and the
+        timeline's lines, their text and the values beside it alike (decision 374.1)."""
         for op_id, report in self.db.reports_naming(member_id):
             gone = [p for p in report["people"] if p["member"] == member_id]
             report["people"] = [p for p in report["people"] if p["member"] != member_id]
@@ -1067,9 +1119,14 @@ class Ops:
                 for key in ("commander", "deputy"):
                     if report.get(key) == name:
                         report[key] = FORMER
-                for line in report.get("timeline") or []:
-                    if isinstance(line.get("text"), str):
-                        line["text"] = named.sub(FORMER, line["text"])
+                        report["former"] = sorted({*(report.get("former") or []), key})
+                for told in report.get("timeline") or []:
+                    if isinstance(told.get("text"), str):
+                        told["text"] = named.sub(FORMER, told["text"])
+                    if isinstance(told.get("values"), dict):
+                        told["values"] = {
+                            k: without_name(v, name, named) for k, v in told["values"].items()
+                        }
             self.db.save_op_report(op_id, report)
 
     def past(self, member: Member, before: int | None = None) -> list[dict]:

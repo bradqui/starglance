@@ -271,7 +271,16 @@
   // -- problem reports members sent (docs/REPORTS.md)
   let openReport = $state<number | null>(null);
   let texts = $state<Record<string, string> | null>(null);
+  let cut = $state<Record<string, number>>({});
   let shown = $state("gamelog.txt");
+  // A file too long to read here comes cut short, with the hub's English note at its end.
+  // `cut` says how long that note is (decision 374.1; an older hub sends none): it's taken
+  // off, and said in the language on show.
+  const shownText = $derived.by(() => {
+    const text = texts?.[shown] ?? "";
+    const note = Object.hasOwn(cut, shown) ? cut[shown] : 0;
+    return Number.isInteger(note) && note > 0 && note <= text.length ? `${text.slice(0, -note)}\n${t("admin.reports.cut")}` : text;
+  });
   const STATUSES: Report["status"][] = ["new", "forwarded", "not_a_bug"];
   async function viewReport(r: Report) {
     if (openReport === r.id) {
@@ -281,7 +290,9 @@
     await run(`report:${r.id}`, async () => {
       texts = null;
       openReport = r.id;
-      texts = (await api<{ texts: Record<string, string> }>("GET", `/api/admin/reports/${r.id}`)).texts;
+      const got = await api<{ texts: Record<string, string>; cut?: Record<string, number> }>("GET", `/api/admin/reports/${r.id}`);
+      cut = got.cut && typeof got.cut === "object" ? got.cut : {};
+      texts = got.texts;
       shown = texts["gamelog.txt"] ? "gamelog.txt" : "report.json";
     });
   }
@@ -811,7 +822,7 @@
                       <button role="tab" aria-selected={shown === name} class:on={shown === name} onclick={() => (shown = name)}>{name}</button>
                     {/each}
                   </div>
-                  <pre>{texts[shown] || t("admin.reports.empty_file")}</pre>
+                  <pre>{shownText || t("admin.reports.empty_file")}</pre>
                 {:else}
                   <p class="said">{t("kit.loading")}</p>
                 {/if}

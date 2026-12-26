@@ -1,0 +1,20 @@
+{
+  "kill": "{who} made a kill",
+  "kill_ship": "{who} destroyed {target}",
+  "kill_hostile": "{who} destroyed a hostile {target}",
+  "kill_person": "{who} killed {target}",
+  "lost": "{who} lost a ship",
+  "lost_ship": "{who} lost {ship}",
+  "died": "{who} died",
+  "downed": "{who} was downed",
+  "arrived": "{who} arrived at the destination",
+  "arrived_at": "{who} arrived at {place}",
+  "contract": "{who}: contract done",
+  "contract_titled": "{who}: {title} done",
+  "objective": "{team}: {objective} done",
+  "objective_noted": "{team}: {objective} done ({note})",
+  "objective_auto": "{team}: {objective} done (by the game)",
+  "objective_noted_auto": "{team}: {objective} done ({note}) (by the game)",
+  "phase_running": "{by}: Go, running",
+  "phase_forming": "{by}: back to forming"
+}

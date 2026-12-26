@@ -274,7 +274,39 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 }]
 ```
 
-An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`, the line as an English sentence; `code` and `values`, see below) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+
+A line of the timeline is written once, when the op ends, and kept: `text` is the whole sentence in English, and is all a bot needs. Beside it, for pages in other languages, are the `code` that names the sentence and the `values` that were filled in (a report written before the hub kept them has `text` alone, and so may any line):
+
+```json
+{"t": 1790000060000, "kind": "kill", "text": "Rook destroyed a hostile Cutlass Black",
+ "code": "kill_hostile", "values": {"who": "Rook", "target": "Cutlass Black"}}
+{"t": 1790000120000, "kind": "contract", "text": "Rook, Ace and Kestrel: Defend Operative done",
+ "code": "contract_titled", "values": {"who": ["Rook", "Ace", "Kestrel"], "title": "Defend Operative"}}
+```
+
+| `kind` | `code` | `text` |
+|---|---|---|
+| `kill` | `kill` | {who} made a kill |
+| | `kill_ship` | {who} destroyed {target} |
+| | `kill_hostile` | {who} destroyed a hostile {target} |
+| | `kill_person` | {who} killed {target} |
+| `lost` | `lost` | {who} lost a ship |
+| | `lost_ship` | {who} lost {ship} |
+| `downed` | `died` | {who} died |
+| | `downed` | {who} was downed |
+| `quantum` | `arrived` | {who} arrived at the destination |
+| | `arrived_at` | {who} arrived at {place} |
+| `contract` | `contract` | {who}: contract done |
+| | `contract_titled` | {who}: {title} done |
+| `objective` | `objective` | {team}: {objective} done |
+| | `objective_noted` | {team}: {objective} done ({note}) |
+| | `objective_auto` | {team}: {objective} done (by the game) |
+| | `objective_noted_auto` | {team}: {objective} done ({note}) (by the game) |
+| `phase` | `phase_running` | {by}: Go, running |
+| | `phase_forming` | {by}: back to forming |
+
+A value is text, except `who` in the two contract lines, which is a list of names (one, or everyone a shared contract was done by; the text joins them). A code is never renamed and its values never change; new codes may come, so go by `text` for one you don't know. When a member deletes their account their name leaves the reports: in `text`, and in `commander` or `deputy`, it becomes "a former member", in `values` it becomes `null` (inside a list too), and the report's `former` lists which of `commander` and `deputy` it was (`["commander"]`; absent when neither).
 
 A plan sent to the hub (by the app, the page or anything else that plans ops) may carry `prep` the way it carries `objectives`: each item with a `key` (an existing item's id keeps it and its answers), `wing` and `slot` as the keys of the plan's teams and slots, `text` and `auto`; a plan without `prep` leaves it as it was. Prep sends no events.
 
