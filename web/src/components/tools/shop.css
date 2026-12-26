@@ -132,6 +132,7 @@
   font-size: 0.8rem;
 }
 .shop .sec .n {
+  flex: none;
   color: var(--text-3);
   font-size: 0.74rem;
 }

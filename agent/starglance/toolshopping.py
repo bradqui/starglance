@@ -16,6 +16,11 @@ spaceport ``product/tools.md``, "Needs").
   the list works out its materials from its lines each time: the amounts are never entered or
   stored. A material has a line of its own among the list's (``material`` in its details), only
   to keep the way picked for it, the quality aimed for and what's counted for it.
+- **A material fills up** (decisions 365.1, 365.2) with any part of what you have, or with what
+  you enter: bought, looted or mined, as much as it was. What's entered goes in the ledger,
+  unless the player says it's for this list alone (``loose``, on the material's own line).
+- **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the
+  page: here are only which materials no shop has (``unsold``), and one place for several lists.
 - **Changes apply at once, and the last one can be undone** (until the next, or a restart):
   only the rows it touched go back, and only while they're as it left them.
 """
@@ -48,7 +53,12 @@ FOR = "need"
 
 MATERIAL = "refined"
 """The ledger's kind for material that's weighed."""
+ORE = "ore"
+"""What becomes it once it's refined, by the same name; until then it counts for nothing."""
 MINE = "mine"
+CAME_BY = ("bought", "looted", "mined")
+"""How the player got some of a material, when they say."""
+MAX_LOOSE = 50
 ANY_QUALITY = 1
 """A recipe's least quality up to this asks for nothing: any material has it."""
 
@@ -84,7 +94,7 @@ class Shopping(Changing):
 
     id = "shopping"
     label = "Requisitions"
-    asks = frozenset({"plan", "offers"})
+    asks = frozenset({"plan", "offers", "unsold"})
 
     tables = ("needs_lists", "needs")
     about = "list"
@@ -115,7 +125,10 @@ class Shopping(Changing):
         return row
 
     def _need(self, ask: Ask) -> sqlite3.Row:
-        row = self.db.execute("SELECT * FROM needs WHERE id = ?", (ask.text("need"),)).fetchone()
+        return self._need_of(ask.text("need"))
+
+    def _need_of(self, nid: str) -> sqlite3.Row:
+        row = self.db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
         if row is None:
             raise ValueError("That line is gone.")
         return row
@@ -140,7 +153,22 @@ class Shopping(Changing):
         return used["amount"] if used else 0.0
 
     def _left(self, need: sqlite3.Row) -> float:
-        return max(0.0, rounded(self._wants(need) - self.ledger.claimed(FOR, need["id"])))
+        met = self.ledger.claimed(FOR, need["id"]) + self._loose(need)
+        return max(0.0, rounded(self._wants(need) - met))
+
+    def _loose(self, need: sqlite3.Row) -> float:
+        """How much of a material is counted for this list alone, and in no ledger."""
+        return rounded(sum(x["n"] for x in self._own(need).get("loose", ())))
+
+    def _set_loose(self, db, touched: Touched, need: sqlite3.Row, loose: list[dict]) -> None:
+        own = {k: v for k, v in self._own(need).items() if k != "loose"}
+        db.execute(
+            "UPDATE needs SET details = ? WHERE id = ?",
+            (
+                json.dumps({**own, "loose": loose} if loose else own),
+                touched("needs", need["id"]),
+            ),
+        )
 
     @staticmethod
     def _catalog(ask: Ask) -> Catalog | None:
@@ -182,6 +210,14 @@ class Shopping(Changing):
             return Said(f"{row['name']} is now {name}.", "list", lid, data, lid)
 
         return self._change("list_renamed", work)
+
+    def _lists(self) -> list[sqlite3.Row]:
+        """The open ones first, then the last finished."""
+        return self.db.execute(
+            "SELECT * FROM needs_lists WHERE tool = ? ORDER BY state = 'done', "
+            "CASE WHEN state = 'done' THEN -closed ELSE created END, rowid",
+            (self.id,),
+        ).fetchall()
 
     def do_list_done(self, ask: Ask) -> dict:
         """Finished, or picked up again. The player's to say, never worked out."""
@@ -418,6 +454,57 @@ class Shopping(Changing):
 
         return self._change("material", work)
 
+    def _several(self, ids: object) -> list[sqlite3.Row]:
+        """One material, as several open lists need it."""
+        if not isinstance(ids, list) or not 1 <= len(ids) <= MAX_LISTS:
+            raise ValueError("Bad request.")
+        if not all(isinstance(i, str) for i in ids) or len(set(ids)) < len(ids):
+            raise ValueError("Bad request.")
+        needs = [self._need_of(i) for i in ids]
+        if not all(map(self._material, needs)) or len({self._key(n) for n in needs}) > 1:
+            raise ValueError("Bad request.")
+        if any(self._list(n["list_id"])["state"] != "open" for n in needs):
+            raise ValueError("One of those lists is finished.")
+        return needs
+
+    def do_mine_at(self, ask: Ask) -> dict:
+        """Where to mine a material, for several lists at once."""
+        needs, place = self._several(ask.body.get("needs")), self._text(ask, "place", 80)
+        how = {"t": MINE, **({"place": place} if place else {})}
+
+        def work(db, touched, t):
+            for n in needs:
+                nid = touched("needs", n["id"])
+                db.execute("UPDATE needs SET how = ? WHERE id = ?", (json.dumps(how), nid))
+            said = f"{needs[0]['what']}: mine it{f' at {place}' if place else ''}."
+            data = {"how": how, "needs": [n["id"] for n in needs]}
+            return Said(said, "need", needs[0]["id"], data, None)
+
+        return self._change("mine_at", work)
+
+    def do_unsold(self, ask: Ask) -> dict:
+        """The open lists' materials with no way picked that the plan has no shop for: to mine
+        or find, like those picked to be. Asking changes nothing."""
+        catalog, out = self._catalog(ask), []
+        for r in self._lists():
+            if r["state"] != "open":
+                continue
+            rows = self._rows(r["id"])
+            uses = self._uses([n for n in rows if not self._material(n)])
+            for n in rows:
+                use = uses.get(self._key(n)) if self._material(n) and not n["how"] else None
+                if use is not None and not self._sold(n, use["min"], catalog):
+                    out.append(n["id"])
+        return {"needs": out}
+
+    def _sold(self, need: sqlite3.Row, asked: int, catalog: Catalog | None) -> Thing | None:
+        """The material as shops sell it, when they're an answer: a shop doesn't say what
+        quality it sells, so it's none to a quality."""
+        if catalog is None or need["unit"] != "SCU" or self._least(need, asked):
+            return None
+        good = catalog.materials.get(need["what"].casefold())
+        return good if good is not None and any(o.way == "buy" for o in good.offers) else None
+
     def do_quality(self, ask: Ask) -> dict:
         """The quality to aim for in a material, on this list. None: any."""
         need, least = self._need(ask), ask.body.get("quality")
@@ -453,6 +540,9 @@ class Shopping(Changing):
             used, short = {}, []
             for m in recipe["of"]:
                 row, left = stock.get((m["unit"], m["what"].casefold())), rounded(m["n"] * amount)
+                if row is not None and (n := self._use_loose(db, touched, row, left)) > EPS:
+                    used[m["what"]] = rounded(used.get(m["what"], 0) + n)
+                    left = rounded(left - n)
                 for h, x in self.ledger.counted(FOR, row["id"]) if row is not None else ():
                     if h["phase"] == "gone" or (n := rounded(min(x, left))) <= EPS:
                         continue
@@ -470,6 +560,19 @@ class Shopping(Changing):
             return Said(said, "need", need["id"], data, need["list_id"])
 
         return self._change("crafted", work)
+
+    def _use_loose(self, db, touched: Touched, need: sqlite3.Row, most: float) -> float:
+        """What's counted for this list alone goes into a craft first: it's good for nothing
+        else. How much of it went."""
+        left, rest = most, []
+        for x in self._own(need).get("loose", ()):
+            n = rounded(min(x["n"], left))
+            left = rounded(left - n)
+            if (keep := rounded(x["n"] - n)) > EPS:
+                rest.append({**x, "n": keep})
+        if left < most:
+            self._set_loose(db, touched, need, rest)
+        return rounded(most - left)
 
     def _use_up(self, db, touched: Touched, nid: str, eid: str, claimed: float, n: float, t: int):
         """``n`` of what's counted for a material went into something."""
@@ -543,7 +646,9 @@ class Shopping(Changing):
 
     def do_got(self, ask: Ask) -> dict:
         """Got some, entered by hand: yours, where you say, and counted for the line. More
-        than the line needs is yours all the same, free for another list."""
+        than the line needs is yours all the same, free for another list. For a material, ``by``
+        says how it was got, and with ``ledger`` false it counts for this list and is recorded
+        nowhere else, so what's over isn't kept."""
         need = self._need(ask)
         weighed = need["unit"] == "SCU"
         amount, left = self._amount(ask, need["unit"]), self._left(need)
@@ -566,24 +671,77 @@ class Shopping(Changing):
         least = self._least(need, self._asked(need))
         if least and weighed and (quality or 0) < least:
             raise ValueError(f"This list wants quality {least} or better.")
+        by, ledger = ask.body.get("by"), ask.body.get("ledger", True)
+        if (by is not None and by not in CAME_BY) or not isinstance(ledger, bool):
+            raise ValueError("Bad request.")
+        if not self._material(need) and (by is not None or not ledger):
+            raise ValueError("Bad request.")
+        if price is not None and (by in ("looted", "mined") or not ledger):
+            raise ValueError("What you paid goes with something you bought, in the Ledger.")
+        if not ledger:
+            return self._got_loose(need, rounded(min(amount, left)), quality, by, place)
 
         def work(db, touched, t):
             over = left
             for n in [1] * amount if ship else [amount]:
-                eid = self._bought(db, need, n, place, price, t, quality)
+                eid = self._bought(db, need, n, place, price, t, quality, by)
                 touched("entry", eid, new=True)
                 if (use := min(n, over)) > EPS:
                     self.ledger.claim(db, FOR, need["id"], eid, use, t)
                     over -= use
             many = f"{amount:g} SCU of " if weighed else f"{amount} × " if amount > 1 else ""
             said = f"Got {many}{need['what']}{f' at {place}' if place else ''}."
+            if weighed and amount - left > EPS:
+                said += f" {left:g} SCU counts here, and the rest is yours to use."
             data = {"need": need["id"], "amount": amount, "place": place, "price": price}
+            if by:
+                data["by"] = by
             return Said(said, "need", need["id"], data, need["list_id"])
 
         return self._change("got", work)
 
+    def _got_loose(self, need: sqlite3.Row, n: float, quality, by, place) -> dict:
+        """Some of a material that counts for this list and is in no ledger."""
+        loose = self._own(need).get("loose", [])
+        if len(loose) >= MAX_LOOSE:
+            raise ValueError("That's a lot of entries for one material. Take some off first.")
+
+        def work(db, touched, t):
+            one = {"id": uuid.uuid4().hex, "n": n, "t": t}
+            said = {"quality": quality, "by": by, "place": place}
+            one |= {k: v for k, v in said.items() if v is not None}
+            self._set_loose(db, touched, need, [*loose, one])
+            unit = " SCU" if need["unit"] == "SCU" else ""
+            text = f"{need['what']}: {n:g}{unit} counted for this list only."
+            return Said(text, "need", need["id"], {"amount": n, **said}, need["list_id"])
+
+        return self._change("got_here", work)
+
+    def do_drop(self, ask: Ask) -> dict:
+        """Something counted for this list alone, taken off it again."""
+        need, one = self._need(ask), ask.text("loose")
+        loose = self._own(need).get("loose", [])
+        rest = [x for x in loose if x["id"] != one]
+        if len(rest) == len(loose):
+            raise ValueError("That's not counted here any more.")
+
+        def work(db, touched, t):
+            self._set_loose(db, touched, need, rest)
+            said = f"{need['what']}: taken off this list."
+            return Said(said, "need", need["id"], {"loose": one}, need["list_id"])
+
+        return self._change("dropped", work)
+
     def _bought(
-        self, db, need: sqlite3.Row, n: float, place: str | None, price, t: int, quality=None
+        self,
+        db,
+        need: sqlite3.Row,
+        n: float,
+        place: str | None,
+        price,
+        t: int,
+        quality: int | None = None,
+        by: str | None = None,
     ) -> str:
         """An entry for what was got. What was paid is an Expense about it, and then it came
         from that purchase; with no price, it's something you had. ``price``: for each, or for all
@@ -593,6 +751,7 @@ class Shopping(Changing):
         own = {**self._own(need), "price": round(price / n, 4) if weighed and price else price}
         if weighed:
             own["n"] = n
+        own["by"] = by
         eid = led.add(
             db,
             need["kind"],
@@ -610,7 +769,7 @@ class Shopping(Changing):
             quality=quality,
             details={
                 "got": t,
-                **{k: own[k] for k in ("id", "price", "n") if own.get(k) is not None},
+                **{k: own[k] for k in ("id", "price", "n", "by") if own.get(k) is not None},
             },
         )
         led.known(db, eid, t, place, self.sessions.where)
@@ -634,16 +793,23 @@ class Shopping(Changing):
         return eid
 
     def do_use(self, ask: Ask) -> dict:
-        """Something you already have, counted for a line, whichever tool added it."""
+        """Something you already have, counted for a line, whichever tool added it: as much as
+        the player says (``amount``), or else as much as it takes."""
         need, h = self._need(ask), self._holding(ask)
         free = next((x for r, x in self._spare(need) if r["id"] == h["id"]), 0.0)
         n = rounded(min(free, self._left(need)))
         if n <= EPS:
             raise ValueError("That can't be counted for this line.")
+        if ask.body.get("amount") is not None:
+            asked = self._amount(ask, need["unit"])
+            if asked > n + EPS:
+                raise ValueError(f"{n:g} is the most of that this list can use.")
+            n = min(asked, n)
 
         def work(db, touched, t):
             self.ledger.claim(db, FOR, need["id"], touched("entry", h["id"]), n, t)
-            said = f"{need['what']}: {n:g} you already had counted."
+            unit = " SCU" if need["unit"] == "SCU" else ""
+            said = f"{need['what']}: {n:g}{unit} you already had counted."
             data = {"holding": h["id"], "amount": n}
             return Said(said, "need", need["id"], data, need["list_id"])
 
@@ -726,13 +892,44 @@ class Shopping(Changing):
         return {
             "id": h["id"],
             "n": self._shown(n, h["unit"]),
-            "place": h["place"],
+            **self._whereabouts(h),
+            "by": self.details(h).get("by"),
             "price": self.details(h).get("price"),
             "quality": h["quality"],
             "t": h["last_known"],
             "entered": self._entered(h),
             "gone": h["state"] if h["phase"] == "gone" else None,
         }
+
+    def _whereabouts(self, h: sqlite3.Row) -> dict:
+        """Where an entry is: its place, or that of what it's in, and the name of that."""
+        inside, at = None, h
+        while at is not None and at["container_id"] and at["place"] is None:
+            at = self.ledger.entry(at["container_id"])
+            if at is not None:
+                inside = inside or at["name"]
+        return {"place": at["place"] if at is not None else None, "inside": inside}
+
+    def _coming(self, need: sqlite3.Row, ore: list[sqlite3.Row], least: int | None) -> list[dict]:
+        """Ore you have that refines into a material: on its way, and counted for nothing yet."""
+        out = []
+        for h in ore:
+            if h["what"].casefold() != need["what"].casefold():
+                continue
+            if least is not None and (h["quality"] or 0) < least:
+                continue
+            job = self.ledger.entry(h["container_id"], "job") if h["container_id"] else None
+            out.append(
+                {
+                    "id": h["id"],
+                    "n": rounded(h["amount"]),
+                    "quality": h["quality"],
+                    **self._whereabouts(h),
+                    "refining": job is not None,
+                    "ready": job["ready_at"] if job is not None else None,
+                }
+            )
+        return out
 
     @staticmethod
     def _shown(x: float, unit: str) -> float:
@@ -743,7 +940,7 @@ class Shopping(Changing):
         wanted = use["amount"] if use is not None else need["amount"]
         asked = use["min"] if use is not None else 0
         got = self.ledger.counted(FOR, need["id"])
-        met = rounded(sum(n for _, n in got))
+        met = rounded(sum(n for _, n in got) + self._loose(need))
         unit = need["unit"]
         return {
             "id": need["id"],
@@ -768,7 +965,7 @@ class Shopping(Changing):
         recipe = self._own(need).get("recipe")
         return {"craft": recipe} if recipe else {}
 
-    def _materials(self, rows: list[sqlite3.Row], spare: list) -> list[dict]:
+    def _materials(self, rows: list[sqlite3.Row], spare: list, ore: list) -> list[dict]:
         """What the list's crafting takes, and what's still counted for something it no longer
         does, so that can be let go."""
         uses = self._uses([n for n in rows if not self._material(n)])
@@ -777,7 +974,11 @@ class Shopping(Changing):
             if self._material(n):
                 use = uses.get(self._key(n), {"amount": 0.0, "min": 0, "for": []})
                 line = self._line(n, spare, use)
-                if line["amount"] or line["got"]:
+                loose = self._own(n).get("loose", [])
+                line["loose"] = [{**x, "n": self._shown(x["n"], n["unit"])} for x in loose]
+                weighed = n["unit"] == "SCU" and line["left"]
+                line["coming"] = self._coming(n, ore, line["quality"]) if weighed else []
+                if line["amount"] or line["got"] or loose:
                     out.append(line)
         return sorted(out, key=lambda x: (-len(x["for"]), x["what"]))
 
@@ -788,16 +989,12 @@ class Shopping(Changing):
             needs[n["list_id"]].append(n)
         kinds = {n["kind"] for ns in needs.values() for n in ns}
         spare = self.ledger.spare(*{*THINGS, *kinds}) if needs else []
+        ore = self.ledger.entries(ORE) if MATERIAL in kinds else []
         lists = []
-        for r in self.db.execute(
-            "SELECT * FROM needs_lists WHERE tool = ? "
-            "ORDER BY state = 'done', "
-            "CASE WHEN state = 'done' THEN -closed ELSE created END, rowid",
-            (self.id,),
-        ):
+        for r in self._lists():
             rows = needs[r["id"]]
             lines = [self._line(n, spare) for n in rows if not self._material(n)]
-            materials = self._materials(rows, spare)
+            materials = self._materials(rows, spare, ore)
             lists.append(
                 {
                     "id": r["id"],
@@ -843,11 +1040,10 @@ class Shopping(Changing):
                 wants.append((n["id"], thing, how, int(left)))
         uses = self._uses(lines)
         for n in self._rows(lid) if catalog is not None else ():
-            good = catalog.materials.get(n["what"].casefold())
-            use = uses.get(self._key(n)) if self._material(n) and n["unit"] == "SCU" else None
+            use = uses.get(self._key(n)) if self._material(n) else None
+            good = self._sold(n, use["min"], catalog) if use else None
             how = json.loads(n["how"]) if n["how"] else None
-            # A shop doesn't say what quality it sells, so it's no answer to a quality.
-            if not good or not use or self._least(n, use["min"]) or (how and how["t"] == MINE):
+            if not good or (how and how["t"] == MINE):
                 continue
             if (left := self._left(n)) > EPS:
                 wants.append((n["id"], good, how, left))

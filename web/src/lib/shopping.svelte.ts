@@ -1,4 +1,4 @@
-// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 for crafting): your lists, kept on the PC. They come in the live
+// Requisitions (spec decisions 290.1 to 290.5, and 361.1 to 361.3 365.1 to 365.3 and 366.1 for crafting): your lists, kept on the PC. They come in the live
 // feed, like every tool's; where to go is worked out by the agent from the price lists, for
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
@@ -11,6 +11,10 @@ export interface Held {
   id: string;
   n: number;
   place: string | null;
+  /** What it's in there: a ship, a bag. */
+  inside?: string | null;
+  /** How you got it, when you said. */
+  by?: CameBy | null;
   /** Material's, when it's known. */
   quality?: number | null;
   price?: number | null;
@@ -19,6 +23,31 @@ export interface Held {
   entered: boolean;
   /** Why it's no longer yours ("used", "sold"); it still counts for the line. */
   gone: string | null;
+}
+
+/** How you got some of a material. */
+export type CameBy = "bought" | "looted" | "mined";
+
+/** Some of a material that counts for one list and is in no ledger. */
+export interface Loose {
+  id: string;
+  n: number;
+  t: number;
+  quality?: number;
+  by?: CameBy;
+  place?: string;
+}
+
+/** Ore of yours that becomes a material once it's refined. */
+export interface Coming {
+  id: string;
+  n: number;
+  quality: number | null;
+  place: string | null;
+  inside: string | null;
+  refining: boolean;
+  /** When the refinery is done with it. */
+  ready: number | null;
 }
 
 /** One of a recipe's materials, as the line keeps it. */
@@ -73,6 +102,8 @@ export interface Material extends Line {
   /** The least a recipe asks for; the rest is the player's own aim. */
   asked: number;
   for: { id: string; what: string; n: number }[];
+  loose: Loose[];
+  coming: Coming[];
 }
 
 export interface List {
@@ -132,12 +163,15 @@ export const shopping = $state<{
   /** The list you're working on. */
   list: string | null;
   plan: Plan;
+  /** A line or a material to open there, from another tool's page. */
+  at: string | null;
   said: ChangeSaid | null;
   busy: boolean;
 }>({
   part: null,
   list: saved(LIST_KEY),
   plan: saved(PLAN_KEY) === "fewest" ? "fewest" : "cheap",
+  at: null,
   said: null,
   busy: false,
 });
@@ -178,6 +212,21 @@ export function much(n: number, unit: string): string {
   return unit === "SCU" ? `${said} SCU` : said;
 }
 
+/** How far along it is: "0.3 of 0.42 SCU". */
+export function progress(m: { met: number; amount: number; unit: string }): string {
+  return `${much(m.met, "count")} of ${much(m.amount, m.unit)}`;
+}
+
+/** Where something is, in words. */
+export function heldAt(h: { place: string | null; inside?: string | null }): string {
+  return [h.inside ? `in ${h.inside}` : "", h.place ? `at ${h.place}` : ""].filter(Boolean).join(", ") || "place not said";
+}
+
+/** How much ore is on its way to a material, all of it. */
+export function oreComing(m: Material): number {
+  return Math.round(m.coming.reduce((sum, c) => sum + c.n, 0) * 1000) / 1000;
+}
+
 const keyOf = (unit: string, what: string) => `${unit} ${what.toLowerCase()}`;
 
 /** What a craft still waits for: its materials the list hasn't enough of counted. */
@@ -193,6 +242,72 @@ export function canCraft(line: Line, materials: Material[]): number {
   // A hair over, so that 0.3 of 0.1 is three.
   const each = line.craft.of.map((t) => Math.floor((met.get(keyOf(t.unit, t.what)) ?? 0) / t.n + 0.002));
   return Math.min(line.left, ...each);
+}
+
+// ---------------------------------------------------------------- what to mine, for all the lists
+
+/** A material that's to mine or find, for every open list that needs it. */
+export interface Dig {
+  /** Which material it is. */
+  key: string;
+  what: string;
+  unit: string;
+  left: number;
+  parts: { list: string; name: string; m: Material }[];
+  coming: Coming[];
+}
+
+/** The open lists' materials picked to be mined, or that no shop answers for (`unsold`, from the
+ * agent; null: not known, so only what was picked). */
+export function toMine(s: ShoppingPart | null, unsold: string[] | null): Dig[] {
+  const none = new Set(unsold);
+  const out = new Map<string, Dig>();
+  for (const l of s?.lists ?? []) {
+    if (l.done) continue;
+    for (const m of l.materials) {
+      if (!m.left || !(m.how ? m.how.t === "mine" : none.has(m.id))) continue;
+      const key = keyOf(m.unit, m.what);
+      let dig = out.get(key);
+      if (!dig) out.set(key, (dig = { key, what: m.what, unit: m.unit, left: 0, parts: [], coming: [] }));
+      dig.parts.push({ list: l.id, name: l.name, m });
+      dig.left = Math.round((dig.left + m.left) * 1e5) / 1e5;
+      for (const c of m.coming) if (!dig.coming.some((x) => x.id === c.id)) dig.coming.push(c);
+    }
+  }
+  return [...out.values()].sort((a, b) => a.what.localeCompare(b.what));
+}
+
+/** Those, by the place to mine them, as the player typed it; the ones with none last. A material
+ * its lists want from two places is at both, with what's wanted from each. */
+export function byPlace(digs: Dig[]): { place: string; digs: { dig: Dig; left: number; parts: Dig["parts"] }[] }[] {
+  const out = new Map<string, { place: string; digs: { dig: Dig; left: number; parts: Dig["parts"] }[] }>();
+  for (const dig of digs) {
+    for (const p of dig.parts) {
+      const place = p.m.how?.place ?? "";
+      const at = out.get(place.toLowerCase()) ?? { place, digs: [] };
+      out.set(place.toLowerCase(), at);
+      let row = at.digs.find((d) => d.dig === dig);
+      if (!row) at.digs.push((row = { dig, left: 0, parts: [] }));
+      row.left = Math.round((row.left + p.m.left) * 1e5) / 1e5;
+      row.parts.push(p);
+    }
+  }
+  return [...out.values()].sort((a, b) => Number(!a.place) - Number(!b.place) || a.place.localeCompare(b.place));
+}
+
+/** What you have towards one that isn't counted yet: ore, what's being refined, and refined
+ * material, and how much of the ore is good enough for the list that wants the best. */
+export function towards(dig: Dig): { ore: number; refining: number; refined: number; best: number; good: number } {
+  const sum = (xs: { n: number }[]) => Math.round(xs.reduce((a, x) => a + x.n, 0) * 1000) / 1000;
+  const best = Math.max(0, ...dig.parts.map((p) => p.m.quality ?? 0));
+  const refined = [...new Map(dig.parts.flatMap((p) => p.m.have).map((h) => [h.id, h])).values()];
+  return {
+    ore: sum(dig.coming.filter((c) => !c.refining)),
+    refining: sum(dig.coming.filter((c) => c.refining)),
+    refined: sum(refined),
+    best,
+    good: sum(dig.coming.filter((c) => (c.quality ?? 0) >= best)),
+  };
 }
 
 /** One change. What it did, or why it couldn't, shows in the result line; what it did isn't

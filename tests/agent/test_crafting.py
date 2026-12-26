@@ -218,7 +218,8 @@ def test_bought_material_is_yours_with_what_all_of_it_cost(shop):
     gun(shop)
     titanium = material(shop, "Titanium")["id"]
     said = shop.do("got", need=titanium, amount=1, place="Area 18", price=900)["said"]
-    assert said == "Got 1 SCU of Titanium at Area 18."
+    over = " 0.5 SCU counts here, and the rest is yours to use."
+    assert said == "Got 1 SCU of Titanium at Area 18." + over
     assert shop.rows("SELECT role, amount FROM records") == [("expense", 900)]
     (held,) = material(shop, "Titanium")["got"]
     assert (held["n"], held["price"], held["entered"]) == (0.5, 900, True)
@@ -305,3 +306,191 @@ def test_every_change_can_be_undone(shop):
     rev = shop.do("got", need=titanium["id"], amount=2, price=900, place="Area 18")["undo"]
     shop.do("undo", rev=rev)
     assert everything(shop) == before
+
+
+# ---------------------------------------------------------------- filling up (365.1, 365.2)
+
+
+def test_a_material_fills_up_from_parts_of_what_you_have(shop):
+    gun(shop, 2)
+    have(shop, "Titanium", 0.3)
+    have(shop, "Titanium", 5, 800)
+    titanium = material(shop, "Titanium")
+    small, big = titanium["have"]
+    shop.do("use", need=titanium["id"], holding=big["id"], amount=0.25)
+    assert (material(shop, "Titanium")["met"], material(shop, "Titanium")["left"]) == (0.25, 0.75)
+    shop.do("use", need=titanium["id"], holding=big["id"], amount=0.25)
+    shop.do("use", need=titanium["id"], holding=small["id"])
+    now = material(shop, "Titanium")
+    assert {h["n"] for h in now["got"]} == {0.5, 0.3} and now["left"] == 0.2
+    for amount in (0.3, 0, -1, True, "1"):
+        with pytest.raises(ValueError):
+            shop.do("use", need=titanium["id"], holding=big["id"], amount=amount)
+
+
+def test_what_one_list_counts_no_other_can(shop):
+    one = gun(shop, 2)
+    other = gun(shop, 2)
+    assert one != other
+    have(shop, "Titanium", 1.2)
+    first = material(shop, "Titanium", one)
+    pile = first["have"][0]["id"]
+    shop.do("use", need=first["id"], holding=pile)
+    second = material(shop, "Titanium", other)
+    assert second["have"][0]["n"] == 0.2
+    with pytest.raises(ValueError, match=r"0\.2 is the most"):
+        shop.do("use", need=second["id"], holding=pile, amount=0.5)
+    shop.do("release", need=first["id"], holding=pile)
+    assert material(shop, "Titanium", other)["have"][0]["n"] == 1.2
+
+
+def test_what_you_enter_is_more_or_less_than_the_list_wants(shop):
+    gun(shop)
+    titanium = material(shop, "Titanium")["id"]
+    shop.do("got", need=titanium, amount=0.2, by="mined", quality=640)
+    now = material(shop, "Titanium")
+    assert (now["met"], now["left"], now["got"][0]["by"]) == (0.2, 0.3, "mined")
+    said = shop.do("got", need=titanium, amount=4, by="looted")["said"]
+    assert said == "Got 4 SCU of Titanium. 0.3 SCU counts here, and the rest is yours to use."
+    assert material(shop, "Titanium")["left"] == 0
+    assert shop.rows("SELECT SUM(amount) FROM holdings") == [(4.2,)]
+    assert shop.rows("SELECT COUNT(*) FROM records") == [(0,)], "only what's bought costs"
+
+
+def test_what_stays_out_of_the_ledger_counts_for_this_list_alone(shop):
+    lid, other = gun(shop, 2), gun(shop)
+    titanium = material(shop, "Titanium", lid)["id"]
+    shop.do("got", need=titanium, amount=0.4, by="looted", ledger=False, quality=500)
+    shop.do("got", need=titanium, amount=9, ledger=False)
+    now = material(shop, "Titanium", lid)
+    assert (now["met"], now["left"]) == (1.0, 0), "what's over isn't kept"
+    assert [(x["n"], x.get("by"), x.get("quality")) for x in now["loose"]] == [
+        (0.4, "looted", 500),
+        (0.6, None, None),
+    ]
+    assert shop.rows("SELECT COUNT(*) FROM holdings") == [(0,)]
+    assert material(shop, "Titanium", other)["have"] == []
+    shop.do("drop", need=titanium, loose=now["loose"][1]["id"])
+    assert material(shop, "Titanium", lid)["left"] == 0.6
+    with pytest.raises(ValueError, match="any more"):
+        shop.do("drop", need=titanium, loose=now["loose"][1]["id"])
+
+
+def test_crafting_uses_whats_only_on_the_list_first(shop):
+    gun(shop, 2)
+    have(shop, "Titanium", 3)
+    titanium, line = material(shop, "Titanium"), shop.line("Kestrel Carbine")["id"]
+    shop.do("got", need=titanium["id"], amount=0.4, ledger=False)
+    shop.do("use", need=titanium["id"], holding=titanium["have"][0]["id"])
+    shop.do("crafted", need=line, amount=1)
+    now = material(shop, "Titanium")
+    assert (now["loose"], now["met"], now["left"]) == ([], 0.5, 0)
+    used = shop.rows("SELECT SUM(amount) FROM holdings WHERE state = 'used' AND unit = 'SCU'")
+    assert used == [(0.1,)]
+
+
+def test_ore_is_on_its_way_and_counts_only_once_refined(shop):
+    gun(shop)
+    with shop.store.write() as db:
+        for what, quality in (("Titanium", 640), ("Copper", 700)):
+            shop.led.put_at(
+                db, "ARC-L1", (what, "ore", quality), 2, {}, source="entered", t=shop.tick()
+            )
+        job = shop.led.add(
+            db, "job", "Job", t=shop.tick(), source="entered", state="refining", phase="pending",
+            place="HUR-L2", name="Job", ready_at=99,
+        )  # fmt: skip
+        shop.led.put(db, job, ("Titanium", "ore", 500), 1, {}, source="entered", t=shop.tick())
+    now = material(shop, "Titanium")
+    assert (now["met"], now["have"]) == (0, [])
+    assert [(c["n"], c["place"], c["refining"], c["ready"]) for c in now["coming"]] == [
+        (2, "ARC-L1", False, None),
+        (1, "HUR-L2", True, 99),
+    ]
+    shop.do("quality", need=now["id"], quality=600)
+    assert [c["quality"] for c in material(shop, "Titanium")["coming"]] == [640]
+
+
+def test_where_something_is_says_what_its_in(shop):
+    gun(shop)
+    with shop.store.write() as db:
+        ship = shop.led.add(
+            db, "ship", "Mule", t=shop.tick(), source="entered", place="Area 18", name="Mule"
+        )
+        shop.led.put(
+            db, ship, ("Titanium", "refined", None), 1, {}, source="entered", t=shop.tick()
+        )
+    (held,) = material(shop, "Titanium")["have"]
+    assert (held["place"], held["inside"]) == ("Area 18", "Mule")
+
+
+def test_odd_entries_are_refused(shop):
+    lid = gun(shop)
+    shop.add(COLA, 1, lid)
+    titanium, cola = material(shop, "Titanium")["id"], shop.line(COLA)["id"]
+    for body in (
+        {"need": titanium, "by": "stolen"},
+        {"need": titanium, "ledger": "no"},
+        {"need": titanium, "by": "looted", "price": 5},
+        {"need": titanium, "ledger": False, "price": 5},
+        {"need": cola, "by": "looted"},
+        {"need": cola, "ledger": False},
+    ):
+        with pytest.raises(ValueError):
+            shop.do("got", amount=1, **body)
+    assert shop.rows("SELECT COUNT(*) FROM holdings") == [(0,)]
+
+
+def test_what_stays_out_of_the_ledger_can_be_undone(shop):
+    lid = gun(shop, 2)
+    titanium, line = material(shop, "Titanium")["id"], shop.line("Kestrel Carbine")["id"]
+    empty = everything(shop)
+    rev = shop.do("got", need=titanium, amount=0.7, ledger=False)["undo"]
+    shop.do("undo", rev=rev)
+    assert everything(shop) == empty
+    shop.do("got", need=titanium, amount=0.7, ledger=False)
+    one = material(shop, "Titanium")["loose"][0]["id"]
+    for action, body in [
+        ("drop", {"need": titanium, "loose": one}),
+        ("crafted", {"need": line, "amount": 1}),
+        ("remove", {"need": line}),
+        ("list_remove", {"list": lid}),
+    ]:
+        before = everything(shop)
+        rev = shop.do(action, **body)["undo"]
+        assert everything(shop) != before, action
+        shop.do("undo", rev=rev)
+        assert everything(shop) == before, action
+
+
+# ---------------------------------------------------------------- what several lists need mined
+
+
+def two(shop: Shop) -> tuple[str, str]:
+    """Two lists that need Titanium: 0.5, and 1."""
+    a = gun(shop)
+    b = shop.do("list_add", name="Second")["list"]
+    gun(shop, 2, b)
+    return a, b
+
+
+def test_one_place_to_mine_for_several_lists(shop):
+    a, b = two(shop)
+    out = shop.do(
+        "mine_at", needs=[material(shop, "Titanium", x)["id"] for x in (a, b)], place="Lyria"
+    )
+    at = {"t": "mine", "place": "Lyria"}
+    assert [material(shop, "Titanium", x)["how"] for x in (a, b)] == [at, at]
+    shop.do("undo", rev=out["undo"])
+    assert material(shop, "Titanium", b)["how"] is None
+
+
+def test_what_no_shop_sells_is_to_mine_too(shop):
+    a, b = two(shop)
+    glow = [material(shop, "Glowstone", x)["id"] for x in (a, b)]
+    assert shop.do("unsold")["needs"] == glow, "Titanium is sold"
+    metal = material(shop, "Titanium", b)["id"]
+    shop.do("quality", need=metal, quality=500)
+    assert set(shop.do("unsold")["needs"]) == {*glow, metal}, "no shop says its quality"
+    shop.do("list_done", list=a, done=True)
+    assert set(shop.do("unsold")["needs"]) == {glow[1], metal}

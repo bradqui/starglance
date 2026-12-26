@@ -2,23 +2,33 @@
   // What you have for a line of a list, a material's too: what would do and counts for nothing
   // yet, and what's counted for it.
   import { age, price } from "../../../lib/finder.svelte";
-  import { changeShopping, much, type Held, type Line } from "../../../lib/shopping.svelte";
+  import { changeShopping, much, parseScu, shopping, heldAt, type Held, type Line, type Loose } from "../../../lib/shopping.svelte";
 
-  let { line, now, writes }: { line: Line; now: number; writes: boolean } = $props();
+  let { line, loose = [], now, writes }: { line: Line; loose?: Loose[]; now: number; writes: boolean } = $props();
+  const weighed = $derived(line.unit === "SCU");
+  // How much of each to use, once it's typed; until then, as much as the list takes.
+  let typed = $state<Record<string, string>>({});
+  const most = (h: Held) => Math.min(h.n, line.left);
+  const asked = (h: Held) => (typed[h.id]?.trim() ? parseScu(typed[h.id]) : most(h));
+  const badly = (h: Held) => !(asked(h) <= most(h));
+  async function use(h: Held) {
+    if (weighed && badly(h)) return;
+    if (await changeShopping({ action: "use", need: line.id, holding: h.id, ...(weighed ? { amount: asked(h) } : {}) })) delete typed[h.id];
+  }
   const each = $derived(line.unit === "SCU" ? "an SCU" : "each");
-  const at = (p: string | null) => (p ? `at ${p}` : "place not said");
   const some = (h: Held) => much(h.n, line.unit) + (h.quality != null ? `, quality ${h.quality},` : "");
 </script>
 
 {#if line.have.length && line.left}
   <section>
-    <h3>Yours already</h3>
+    <h3>{weighed ? "Use what I have" : "Yours already"}</h3>
     {#each line.have as h (h.id)}
       <div class="held">
-        <span>{some(h)} {at(h.place)} <span class="sub">· {age(h.t, now)}</span></span>
+        <span>{some(h)} {heldAt(h)} <span class="sub">· {age(h.t, now)}</span></span>
         {#if writes}
           <span class="btns">
-            <button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: line.id, holding: h.id })}>Use {h.n > 1 && line.unit !== "SCU" ? "them" : "it"}</button>
+            {#if weighed}<input class="set-input num part" inputmode="decimal" maxlength="9" aria-label="How much of it to use, in SCU" placeholder={String(most(h))} value={typed[h.id] ?? ""} oninput={(e) => (typed[h.id] = e.currentTarget.value)} /><span class="sub">SCU</span>{/if}
+            <button type="button" class="set-btn small" disabled={shopping.busy || (weighed && badly(h))} title={weighed && badly(h) ? `Up to ${most(h)} SCU` : undefined} onclick={() => use(h)}>{weighed ? "Use" : h.n > 1 ? "Use them" : "Use it"}</button>
             {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}
           </span>
         {/if}
@@ -27,18 +37,24 @@
   </section>
 {/if}
 
-{#if line.got.length}
+{#if line.got.length || loose.length}
   <section>
     <h3>Counted for this list</h3>
     {#each line.got as h (h.id)}
       <div class="held">
-        <span>{some(h)} {h.gone ? `${h.gone} since` : at(h.place)} <span class="sub">{h.price != null ? `· ${price(h.price)} ${each} ` : ""}· {age(h.t, now)}</span></span>
+        <span>{some(h)} {h.gone ? `${h.gone} since` : heldAt(h)} <span class="sub">{h.by ? `· ${h.by} ` : ""}{h.price != null ? `· ${price(h.price)} ${each} ` : ""}· {age(h.t, now)}</span></span>
         {#if writes && !h.gone}
           <span class="btns">
             <button type="button" class="set-btn small" title="It's still yours, and free for another list" onclick={() => changeShopping({ action: "release", need: line.id, holding: h.id })}>Not for this list</button>
             {#if h.entered}<button type="button" class="set-btn small" title="Entered by mistake: it's no longer recorded as yours" onclick={() => changeShopping({ action: "forget", holding: h.id })}>Remove</button>{/if}
           </span>
         {/if}
+      </div>
+    {/each}
+    {#each loose as x (x.id)}
+      <div class="held">
+        <span>{much(x.n, line.unit)}{x.quality != null ? `, quality ${x.quality}` : ""}{x.by ? `, ${x.by}` : ""}{x.place ? ` at ${x.place}` : ""} <span class="sub">· on this list only · {age(x.t, now)}</span></span>
+        {#if writes}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "drop", need: line.id, loose: x.id })}>Take it off</button>{/if}
       </div>
     {/each}
   </section>
@@ -66,9 +82,13 @@
     padding: 5px 0;
     font-size: 0.85rem;
   }
+  .part {
+    width: 5.5em;
+  }
   .btns {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 6px;
   }
 </style>
