@@ -1,10 +1,12 @@
 <script lang="ts">
   // What can be said of one thing no other tool runs (decision 356.4): moved, used, sold, lost,
-  // still there, entered by mistake. With nothing to ask, a button does it at once: the result
+  // still there, entered by mistake; and of any ship of yours, whichever tool added it (380.4):
+  // moved, renamed, destroyed, still there, removed. With nothing to ask, a button does it at once: the result
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
-  import { aboard, title, type Spot, type Thing } from "../../../lib/cargo";
+  import { aboard, holds, inside, title, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { andList } from "../../../lib/mining";
   import { calm, fold } from "../../../lib/motion";
   import { parsePrice } from "../../../lib/shopping.svelte";
   import { alsoSaid } from "../../../lib/tools.svelte";
@@ -14,17 +16,25 @@
 
   let { thing, all, ships, places, here, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; places: Spot[]; here: string; onchanged: (id: string | null) => void } = $props();
 
-  type What = "move" | "used" | "sold" | "lost" | "forget";
+  type What = "move" | "rename" | "used" | "sold" | "lost" | "destroyed" | "forget";
   const ship = $derived(thing.kind === "ship");
   const inIt = $derived(aboard(thing, all));
-  /** A list counts on it: removing it asks first, in the words every tool uses (decision 357.1). */
-  const also = $derived(alsoSaid({ tools: [], claims: thing.also.claims }));
+  /** A list counts on it, or another tool runs the ship: removing it asks first, in the words every
+   * tool uses (decision 357.1). */
+  const also = $derived(alsoSaid({ tools: ship ? thing.also.tools.filter((t) => t !== "shopping") : [], claims: thing.also.claims }));
+  /** A ship that goes: everything in it, at any depth, is asked about. */
+  const load = $derived(inside(thing, all));
+  const full = $derived(holds(load));
+  const loose = $derived(load.some((x) => x.in === thing.id && x.unit === "SCU"));
+  const lost = $derived(holds(load.filter((x) => x.kind !== "ship")));
+  const kept = $derived(load.filter((x) => x.kind === "ship").map(title));
   /** The ships it can go in: never itself. One it's inside of already is where it is. */
   const others = $derived(ships.filter((s) => s.id !== thing.id && s.id !== thing.in));
 
   let open = $state<What | null>(null);
   let n = $state(1);
   let paid = $state("");
+  let called = $state("");
   let to = $state<To>({ into: null, place: "" });
   let rest = $state<"along" | "stay" | "">("");
   // Another thing, or another number of it: the question starts over.
@@ -41,22 +51,26 @@
     }
     n = thing.n;
     paid = "";
+    called = title(thing);
     rest = "";
     to = { into: null, place: thing.place === here ? "" : here };
-    if ((what === "used" || what === "lost") && thing.n === 1 && !inIt.length) void say(what);
-    else if (what === "forget" && !also) void say(what);
+    if (what === "destroyed" || ((what === "used" || what === "lost") && thing.n === 1)) void say(what);
+    else if (what === "forget" && !also && !full) void say(what);
     else open = what;
   }
   const price = $derived(parsePrice(paid));
   const badPrice = $derived(open === "sold" && Number.isNaN(price));
-  const ready = $derived(!cargo.busy && !badPrice && (!inIt.length || rest !== "") && (open !== "move" || !!to.into || !!to.place.trim()));
+  /** What's in it goes along or stays. */
+  const asks = $derived(open === "move" && inIt.length > 0);
+  const ready = $derived(!cargo.busy && !badPrice && (!asks || rest !== "") && (open !== "rename" || (!!called.trim() && called.trim() !== title(thing))) && (open !== "move" || !!to.into || !!to.place.trim()));
 
   async function say(action: string) {
     const body: Record<string, unknown> = { action, id: thing.id };
-    if (open === "forget") body.still = false;
+    if (open === "forget") Object.assign(body, { still: false }, full ? { aboard: rest } : {});
     else if (open) {
       if (thing.n > 1) body.amount = n;
-      if (inIt.length) body.aboard = rest;
+      if (asks) body.aboard = rest;
+      if (action === "rename") body.name = called;
       if (action === "move") Object.assign(body, to.into ? { into: to.into } : { place: to.place });
       if (action === "sold" && price !== null) body.price = price;
     }
@@ -68,10 +82,24 @@
   const names = $derived(inIt.length === 1 ? title(inIt[0]) : `the ${inIt.length} things`);
   const CHOICES: { what: What; label: string; go: string }[] = [
     { what: "move", label: "Move", go: "Move" },
+    { what: "rename", label: "Rename", go: "Rename" },
     { what: "used", label: "Used", go: "Used" },
     { what: "sold", label: "Sold", go: "Sold" },
     { what: "lost", label: "Lost", go: "Lost" },
+    { what: "destroyed", label: "Destroyed", go: "Destroyed" },
   ];
+  /** The game has no way to sell a ship, and one that's destroyed is claimed again (decision 380.2). */
+  const choices = $derived(CHOICES.filter((c) => (ship ? c.what === "move" || c.what === "rename" || (c.what === "destroyed" && thing.mine) : c.what !== "rename" && c.what !== "destroyed")));
+  const removing = $derived(ship ? "It's gone in every tool: you no longer have it, or it was entered by mistake" : "Entered by mistake: it's no longer recorded as yours");
+  const goes = $derived(
+    rest === "along"
+      ? [lost && `${lost} lost.`, kept.length && `${andList(kept)} ${kept.length > 1 ? "stay" : "stays"} yours, empty.`].filter(Boolean).join(" ")
+      : rest === "stay"
+        ? loose
+          ? "Material loose in its hold can't stay behind. In Quarry, Remove… can move it to another ship."
+          : `You still have ${full}${thing.place ? `, at ${thing.place}` : ""}.`
+        : "",
+  );
   /** On a phone the result line stays over the foot of the page: a question opens clear of it. */
   const clear = (e: Event) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
   const go = $derived(CHOICES.find((c) => c.what === open)?.go);
@@ -79,18 +107,25 @@
 
 <section>
   <div class="acts">
-    {#each CHOICES.filter((c) => !(ship && c.what === "used")) as c (c.what)}
-      <button type="button" class="set-btn small" aria-expanded={open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
+    {#each choices as c (c.what)}
+      <button type="button" class="set-btn small" title={c.what === "destroyed" ? "You'll claim it again: what was in it is lost, and it's still yours" : undefined} aria-expanded={c.what === "destroyed" ? undefined : open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
     {/each}
     <button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>
-    {#if thing.removable}<button type="button" class="set-btn small danger" title="Entered by mistake: it's no longer recorded as yours" disabled={cargo.busy} aria-expanded={also ? open === "forget" : undefined} onclick={() => ask("forget")}>Remove</button>{/if}
+    {#if thing.removable}<button type="button" class="set-btn small danger" title={removing} disabled={cargo.busy} aria-expanded={also || full ? open === "forget" : undefined} onclick={() => ask("forget")}>Remove</button>{/if}
   </div>
   {#if open === "forget"}
     <div class="still" transition:fold onintroend={clear} role="group" aria-label="Do you still have it?">
       <p>Do you still have it? {also}</p>
+      {#if full}
+        <div class="set-field rest">
+          <span>If not, what about {full} in it?</span>
+          <Seg options={[{ id: "along", label: "Gone too" }, { id: "stay", label: "Still have it" }]} bind:value={rest} label="What about {full} in it?" />
+        </div>
+        {#if goes}<p class="sub" class:warn={rest === "stay" && loose} aria-live="polite">{goes}</p>{/if}
+      {/if}
       <div class="acts end">
         <button type="button" class="set-btn small" onclick={() => (open = null)}>Yes, keep it</button>
-        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={() => say("forget")}>No, remove it</button>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy || (!!full && (!rest || (rest === "stay" && loose)))} onclick={() => say("forget")}>No, remove it</button>
       </div>
     </div>
   {:else if open}
@@ -105,12 +140,13 @@
       <div class="fields">
         {#if thing.n > 1}<span class="set-field"><span>How many, of {thing.n}</span><Amount label="How many" max={thing.n} bind:value={n} /></span>{/if}
         {#if open === "move"}<WhereTo bind:to ships={others} {places} label="Where is it now?" />{/if}
+        {#if open === "rename"}<label class="set-field"><span>Your name for it</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
         {#if open === "sold"}<label class="set-field"><span>Got for {thing.n > 1 && n > 1 ? `all ${n}` : "it"}, aUEC</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
       </div>
-      {#if inIt.length}
+      {#if asks}
         <div class="set-field rest">
           <span>What about {names} in it?</span>
-          <Seg options={[{ id: "along", label: open === "move" ? "Goes along" : open === "sold" ? "Sold too" : "Lost too" }, { id: "stay", label: open === "move" ? "Stays there" : "Still have it" }]} bind:value={rest} label="What about {names} in it?" />
+          <Seg options={[{ id: "along", label: "Goes along" }, { id: "stay", label: "Stays there" }]} bind:value={rest} label="What about {names} in it?" />
         </div>
       {/if}
       {#if badPrice}<p class="set-alert warn">What you got is a whole number, or nothing.</p>{/if}
@@ -158,5 +194,8 @@
   }
   p {
     margin: 0;
+  }
+  .warn {
+    color: var(--warn);
   }
 </style>
