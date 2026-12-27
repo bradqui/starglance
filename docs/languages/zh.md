@@ -1,6 +1,6 @@
 # Chinese: Simplified (`zh-Hans`) and Traditional (`zh-Hant`)
 
-Translated by a machine on 2026-12-24, the Tools pages, what the tools say back and Tools' newer pages (Spacedock, a part's figures, loot, ships' mounts, ships that stay yours) on 2026-12-26, and waiting for somebody who speaks Chinese and plays the game to read each through. The files are `web/src/lang/zh-Hans.json`, in mainland usage, and `web/src/lang/zh-Hant.json`, in Taiwan's. Each has every string: one doesn't fill in for the other. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, the Tools pages, what the tools say back and Tools' newer pages (Spacedock and its loadouts, a part's figures, loot, ships' mounts, ships that stay yours, the one question about FleetYards) on 2026-12-26, and waiting for somebody who speaks Chinese and plays the game to read each through. The files are `web/src/lang/zh-Hans.json`, in mainland usage, and `web/src/lang/zh-Hant.json`, in Taiwan's. Each has every string: one doesn't fill in for the other. See [README.md](README.md) for how to help.
 
 The Simplified file was written from the English. The Traditional one was made from it with Taiwan's software terms and then corrected by hand, so it is the weaker of the two and wants a reader most.
 
@@ -94,7 +94,16 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | resistance / instability / overcharge rate | 阻力 / 不稳定性 / 过载率 | 阻力 / 不穩定性 / 過充率 |
 | contested zones / distribution centers | 争夺区 / 配送中心 | 爭奪區 / 配送中心 |
 | destroyed / claim again | 被摧毁 / 重新索赔 | 被摧毀 / 重新申請理賠 |
-| livery | 涂装 | 塗裝 |
+| livery / the paint it comes in | 涂装 / 出厂涂装 | 塗裝 / 原廠塗裝 |
+| painted (the 3D ship in its colors) | 带涂装 | 含塗裝 |
+| loadout | 装备配置 | 裝備配置 |
+| fit / fitted / take out, taken off | 装上 / 已装上 / 卸下 | 裝上 / 已裝上 / 卸下 |
+| on it now (a part, a loadout) / on it now (a livery) | 当前装着 / 当前涂装 | 目前裝著 / 目前塗裝 |
+| back to stock | 换回出厂自带 | 換回原廠配備 |
+| grade / class (a part's) | 等级 / 类别 | 等級 / 類別 |
+| to get (parts a loadout still takes) | 待获取 | 待取得 |
+| damage per salvo | 齐射伤害 | 齊射傷害 |
+| snub / capital (a ship's size) | 舰载机 / 主力舰 | 艦載機 / 主力艦 |
 
 Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stands in quotes where a sentence names it (“矿场”, 「礦場」), so the sentence reads right whatever the name is. Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 
@@ -120,10 +129,16 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 18. **The figures** (`item.stat.*`, `spacedock.fig.*`): a label comes before its number (每秒伤害 350, 锁定时间 2.5 s), and a rate of fire reads 每分钟 600 发. Look at 持续开火 and 恢复时间 (Fires for, Back after), 武装延迟 (Arms after), 失效后延迟 (Delay once down), 全力距离 (Full force to), 模组位 (Module places), 扭曲承受量 (Distortion it takes) and 提取 (Extraction), which were made up here.
 19. **The new trust and can't-undo strings:** what FleetYards sees (`market.mounts.*`, `spacedock.ship.whole`, `fetching`, `inside_ask`, `spacedock.mounts.get`, `spacedock.model.*`: 对方随后会看到你的 IP 地址，以及你在这里选了哪些飞船。), and what is lost with a ship (`quarryform.remove.says.destroyed`, `still`, `still_with`, `gone_lost`). Those last ones are several sentences in a row, with no space between them, as Chinese is written. 索赔 for claiming a ship again is the game's Simplified word; the Traditional file says 申請理賠, Taiwan's word for an insurance claim, because the game's Traditional file has none.
 20. **掠夺 / 搜刮 where English has the noun** ("Loot: many places", "turns up as loot"): the strings say it with the verb (掠夺：很多地方, 很多地方都能掠夺到它). 战利品 may read better for the thing itself.
+21. **装备配置 / 裝備配置 for a loadout.** 装备配置 is the game's Simplified word. The game's Traditional file only says 裝備, which is any equipment, so the Traditional file has the Simplified game's word in its own characters. Many players say 配装 / 配裝.
+22. **"On it", "On it now", "Fitted" and "This is on it now"** (`spacedock.loadouts.on`, `spacedock.part.now`, `spacedock.fits.now`, `item.stat.fitted`, `spacedock.fit.fitted`, `ledger.row.fitted`, `spacedock.loadouts.wear`): 当前装着 / 目前裝著 for what is there now, 已装上 / 已裝上 for fitted, and 现在装的就是这套 on the button. A livery says 当前涂装 / 目前塗裝 instead, because a paint isn't 装 on a ship. 卸下 stands for "take out", "taken off" and "came off" alike.
+23. **The one question about FleetYards** (`fleetyards.ask.text.pc`, `.device`, `holo.ask.question`, `display.fleetyards.hint.*`, all locked): 选“是”即适用于 Starglance 显示的所有来自那里的内容 for "A yes is for everything Starglance shows from there", and FleetYards.net 随后会看到你的 IP 地址，以及你打开了哪些飞船和物品。 Check that neither reads narrower or wider than the English. The bold question that starts it ends in ？ and the next sentence follows with no space.
+24. **What Spacedock says it did** (`error.spacedock.did_*`): several follow each other in one line. Read them together: Kite 上现在装的是 PvP。2 个部件已移到船上，1 个已添加到你的“账本”。已卸下 1 个部件，现在位于 Lorville。 The ship comes first in `did_on` and `did_stock_on`, the reverse of the English. One part and many read the same.
+25. **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`), a few words that are joined into a list after 你已经有了，: 装在 {ship} 上, 在 {holder} 里, 为 {list} 拿到的, 未说明地点.
+26. **Words made up here for the 3D ship:** 带涂装 / 含塗裝 for "Painted", 斜上方, 上方 and 侧面 for the Angle, Top and Side views, 齐射伤害 for damage per salvo (the game has no word for a salvo), and 舰载机 for a snub, after the game's 舰载战斗机. The sides of several mounts alike are 左侧, 右侧, 顶部, 底部, 前部 and 后部, joined by a space (左侧 顶部).
 
 ## Errors
 
-The 897 strings under `error.` are what the hub and the agent answer when something can't be done, and what a tool says it did. 529 were translated from the English on 2026-12-24 and the 368 the tools say on 2026-12-26, each script written by hand: the Traditional ones are not the Simplified ones converted.
+The 967 strings under `error.` are what the hub and the agent answer when something can't be done, and what a tool says it did. 529 were translated from the English on 2026-12-24, the 368 the tools say on 2026-12-26 and 70 more about Spacedock's loadouts later that day, each script written by hand: the Traditional ones are not the Simplified ones converted.
 
 A short refusal that the English writes without a capital or a full stop (`no such invite`, `admins only`) has no 。 either. Where the note says a sentence answers a program, the names the program sends (`grants`, `kind`, `phase`, `tap`) stay as they are and only the words around them are Chinese. Where English names a control, the string uses that control's name from the page, in the file's own quotation marks: “完全控制” and 「完全控制」.
 
