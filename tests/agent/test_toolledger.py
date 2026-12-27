@@ -502,7 +502,7 @@ def test_a_file_from_before_carries_over(tmp_path):
     mining = now["parts"]["mining"]["state"]
     since = ("whose", "refined", "things", "also", "room")
     ships = [{k: v for k, v in s.items() if k not in since} for s in mining["ships"]]
-    # "Bag 1", a "MOLE bag", then; and one kind now where several read alike (NNN.1).
+    # "Bag 1", a "MOLE bag", then; and one kind now where several read alike (398.1).
     called = {t["id"]: f"Ore pod, {t['capacity']} SCU" for t in page["bag_types"]}
     first = {i: next(k for k in called if called[k] == name) for i, name in called.items()}
     for b in page["bags"]:

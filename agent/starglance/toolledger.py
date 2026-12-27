@@ -46,7 +46,7 @@ NAME = (
     "'*[^0-9]*' THEN 'Pod' || substr(c.name, 4) ELSE c.name END"
 )
 """What one that holds things is called, as shown. A mining pod was "Bag 7" when it got its name
-from Starglance before decision NNN.1, and is kept so."""
+from Starglance before decision 398.1, and is kept so."""
 
 ENTRY = (
     f"SELECT h.*, {NAME} AS name, c.capacity, p.label AS place FROM holdings h "

@@ -60,7 +60,7 @@ def _plain(scu: float) -> str:
 
 BAG_PRESETS: list[dict] = [{"name": _plain(n), "capacity": n} for n in (8.0, 12.0)]
 """Offered when adding pods, until the game's files are read; the player's own types (and
-capacities) are remembered. In code a pod is a ``bag``, as it was called before NNN.1."""
+capacities) are remembered. In code a pod is a ``bag``, as it was called before 398.1."""
 
 PRESET_BAGS = {
     _plain(8): "cargo_shipmining_pod_prospector",

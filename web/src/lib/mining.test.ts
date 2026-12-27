@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, podKind, podShort, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -153,4 +153,9 @@ describe("what the game's files say of a ship", () => {
     expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for pods on a rack.");
     expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
   });
+});
+
+it("names a kind of pod with its size once, and shortly", () => {
+  expect([podKind("Kite Ore Pod", 16), podKind("Ore pod, 12 SCU", 12)]).toEqual(["Kite Ore Pod · 16 SCU", "Ore pod, 12 SCU"]);
+  expect(["Kite Ore Pod", "Kite pod", "My bag", "Ore pod, 12 SCU", "Mine"].map(podShort)).toEqual([" · Kite", " · Kite", " · My", "", " · Mine"]);
 });
