@@ -300,6 +300,16 @@ def test_who_runs_a_material(book):
     }
 
 
+def test_a_commodity_is_sold_by_the_scu(book):
+    book.do("track_kind", kind="trade", on=True)
+    book.buy(ALLOY, n=10)
+    said = book.do("sold", id=book.row["entries"][0], amount=2.5, price=900)
+    assert said["said"] == "2.50 SCU of Example Scrap: sold for 900 aUEC."
+    assert book.row["left"] == 7.5
+    book.do("move", id=book.row["entries"][0], place="on me")
+    assert book.things()["Example Scrap"] == ("commodity", 7.5, "On me")
+
+
 def test_a_ship_is_asked_about(book):
     rid = book.buy(ROVER, cls="EXMP_Rover")
     assert book.row["asks"] and not book.things()

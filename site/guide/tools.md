@@ -184,7 +184,7 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **What you buy in the game** is under **Bought**, by itself: what, where and for how much. That goes for everything, down to a drink. If you open Starglance later, it still finds what you bought since you started the game.
 - **What's tracked** says which kinds also become your things in the Ledger. Ship parts, armor and weapons start switched on; food, ammo and commodities start switched off. Something a shopping list wants always goes in.
 - **To make an exception,** open a purchase. **Add this one** puts it in the Ledger. **Always track** is for the next ones you buy.
-- **Where it went** isn't in the game's log, so a purchase is put at the station you were at. If you have it with you or put it in a ship, move it there.
+- **Where it went** isn't in the game's log, so a purchase is put at the station you were at. If you have it with you, move it to **On me**; if you put it in a ship, move it there. **On me** stays as it is until you say otherwise.
 - **A ship or vehicle** is only added once you say it's yours, because a rental may look the same in the log.
 - **I didn't buy this** takes a purchase back, for when something went wrong at the shop. **Worked out** on a commodity means the log shows its boxes arriving but never says the purchase went through.
 - **Your blueprints** are under **Blueprints**, by kind. The ones you earn while you play show up by themselves, even if you open Starglance later in the same session. **Still to get** lists the rest, and clicking one shows what it takes to craft and which contracts can give it, if the game's files say.

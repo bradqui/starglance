@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from .goods import SORTS
 from .toolblueprints import KEEPER, UUID
-from .toolledger import EPS, WRONG, Source, rounded
+from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -355,7 +355,7 @@ class Purchases:
             name = self._model(own["cls"], name)
             called = self.sessions.yours.called(name)
         elif own["unit"] == "SCU":
-            kind = "refined" if good.get("refined") else "commodity"
+            kind = "refined" if good.get("refined") else COMMODITY
         eid = led.add(
             db,
             kind,
