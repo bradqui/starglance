@@ -1156,6 +1156,9 @@
   "holo.load.preparing": "Préparation de {name}",
   "holo.load.size": "{label} · {got} sur {total}\u00a0Mo",
   "holo.load.weapons": "Montage des armes {n} sur {total}",
+  "holo.load.paint_loading": "Chargement du vaisseau peint",
+  "holo.load.paint_preparing": "Préparation du vaisseau peint",
+  "holo.load.painting": "Mise en peinture",
   "holo.note.none": "FleetYards n’a pas de modèle de ce vaisseau",
   "holo.note.failed": "Impossible de charger le modèle depuis FleetYards",
 

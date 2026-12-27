@@ -1156,6 +1156,9 @@
   "holo.load.preparing": "Preparing {name}",
   "holo.load.size": "{label} · {got} of {total} MB",
   "holo.load.weapons": "Mounting weapons {n} of {total}",
+  "holo.load.paint_loading": "Loading the painted ship",
+  "holo.load.paint_preparing": "Preparing the painted ship",
+  "holo.load.painting": "Painting it",
   "holo.note.none": "FleetYards has no model of this ship",
   "holo.note.failed": "Couldn't load the model from FleetYards",
 
