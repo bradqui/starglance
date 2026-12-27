@@ -96,8 +96,6 @@
   "view.your_fleet": "Votre flotte",
   "view.cockpit.name": "Cockpit",
   "view.cockpit.sub": "Les instruments de votre vaisseau",
-  "view.compact.name": "Compact",
-  "view.compact.sub": "Une colonne étroite, à côté du jeu",
   "view.fleet.name": "Flotte",
   "view.fleet.sub": "Toute votre flotte, et l’onglet de l’opération",
   "view.tools.name": "Outils",
@@ -244,7 +242,7 @@
 
   "settings.title": "Paramètres",
   "settings.saved.pc": "Enregistré sur le PC",
-  "settings.saved.browser": "{view, select, compact {Vue compacte, enregistrée dans ce navigateur} other {Vue complète, enregistrée dans ce navigateur}}",
+  "settings.saved.browser": "Enregistré dans ce navigateur",
   "settings.tab.look": "Apparence",
   "settings.tab.layout": "Disposition",
   "settings.tab.display": "Affichage",
@@ -680,10 +678,6 @@
   "preset.explorer.blurb": "Le vol, vos alentours et votre santé",
   "preset.minimal.title": "Minimal",
   "preset.minimal.blurb": "Juste le vol et votre vaisseau",
-  "preset.vr.title": "Étroit",
-  "preset.vr.blurb": "L’essentiel en une colonne",
-  "preset.vr_min.title": "Étroit minimal",
-  "preset.vr_min.blurb": "Juste le vol et les voyants",
 
   "span.3": "¼",
   "span.4": "⅓",

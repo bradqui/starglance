@@ -9,7 +9,7 @@
 <script lang="ts">
   import { drawer, slides } from "../lib/motion";
   import { snug } from "../lib/snug.svelte";
-  import { COMPACT_PRESETS, presetKey, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
+  import { presetKey, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
   import { LAYOUT_MODES } from "../lib/layouts";
@@ -38,7 +38,6 @@
 
   let {
     store,
-    compact,
     onClose,
     agent = false,
     uplinks = {},
@@ -56,7 +55,6 @@
     onWhatsNew,
   }: {
     store: PrefsStore;
-    compact: boolean;
     onClose: () => void;
     /** The cockpit page: also the Agent tab (this PC's fleet link, sharing, telemetry). */
     agent?: boolean;
@@ -118,13 +116,11 @@
   /** A built-in theme's one line. */
   const tagline = (theme: { id: string }) => maybe(`theme.${theme.id.toLowerCase()}.tagline`) ?? "";
   const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
-  const layout = $derived<Layout>(compact ? prefs.compact : prefs.full);
-  const presets = $derived(compact ? COMPACT_PRESETS : PRESETS);
-  const gridEditing = $derived(!layouts || compact || prefs.layout === "grid");
+  const layout = $derived<Layout>(prefs.full);
+  const gridEditing = $derived(!layouts || prefs.layout === "grid");
 
   function applyPreset(l: Layout) {
-    if (compact) prefs.compact = structuredClone(l);
-    else prefs.full = structuredClone(l);
+    prefs.full = structuredClone(l);
   }
   function move(i: number, dir: -1 | 1) {
     const j = i + dir;
@@ -168,7 +164,7 @@
       <div>
         <h2>{t("settings.title")}</h2>
         <p>
-          {tab === "agent" ? t("settings.saved.pc") : t("settings.saved.browser", { view: compact ? "compact" : "full" })}
+          {tab === "agent" ? t("settings.saved.pc") : t("settings.saved.browser")}
         </p>
       </div>
       <button class="done tap" onclick={onClose}>{t("kit.done")}</button>
@@ -262,7 +258,7 @@
         </Group>
       {/if}
     {:else if tab === "layout"}
-      {#if layouts && !compact}
+      {#if layouts}
         <Group title={t("layoutset.title")} bare>
           <div class="modes" role="radiogroup" aria-label={t("layoutset.title")}>
             {#each LAYOUT_MODES as m (m.id)}
@@ -286,9 +282,9 @@
       {/if}
 
       {#if gridEditing}
-        <Group title={t(layouts && !compact ? "layoutset.presets.title_grid" : "layoutset.presets.title")} bare>
+        <Group title={t(layouts ? "layoutset.presets.title_grid" : "layoutset.presets.title")} bare>
           <div class="presets">
-            {#each presets as p (p.id)}
+            {#each PRESETS as p (p.id)}
               <button class="preset" onclick={() => applyPreset(p.layout)}>
                 <b>{maybe(`preset.${presetKey(p.id)}.title`)}</b><span>{maybe(`preset.${presetKey(p.id)}.blurb`)}</span>
               </button>
