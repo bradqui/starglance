@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24, with Tools and what else was new added on 2026-12-26, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 478 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, with Tools, Spacedock's loadouts and what else was new added on 2026-12-26, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 484 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -59,7 +59,6 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | rack / bag slots | soporte / ranuras para bolsas |
 | on the rack / stowed / own hold | en el soporte / en la bodega / bodega propia |
 | carrier (a ship that carries bags) | transporte |
-| loadout | equipamiento |
 | Update contents / Capture Cargo | Actualizar contenido / Capturar carga |
 | screenshot / Print Screen | captura de pantalla / Impr Pant |
 | your rates / unrated | tus tarifas / sin tarifa |
@@ -77,13 +76,20 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | mount (the place on a ship a part goes on) | anclaje, after the game's "punto de anclaje"; never "ranura", which is a bag's slot |
 | gun mount (a gimbal) / turret | afuste de armas / torreta |
 | ship part | componente |
-| as it comes, comes with (a ship's stock parts) | de serie |
+| as it comes, comes with, stock (a ship's own parts) | de serie ("Volver a lo de serie", "lo que trae de serie") |
+| loadout | equipamiento, the game's word ("Equipamiento de la nave") |
+| fit / fitted / take out | montar / montado / quitar |
+| on it, on it now (a part, a livery, a loadout) | the ship "lleva" it: "Lleva ahora: …", "Lo lleva ahora", "La lleva ahora", "Es el que lleva ahora"; "En tu nave" in a loadout's tab |
+| to get (parts a loadout still takes) | por conseguir ("por obtener" in the one small tag) |
+| grade / class (a part's) | categoría (grado in Latin America) / clase, as the game's part descriptions say them |
+| snub (a ship's size) | Compacta (Auxiliar in Latin America), after the game's "caza compacto" and "caza auxiliar" |
+| salvo | salva |
 | guns / bomb racks / shields (the part) | cañones / portabombas / escudos |
 | mining laser / laser module / tractor beam | láser de minería / módulo de láser / rayo tractor |
 | salvage head / salvage module | cabezal de reciclaje / módulo de reciclaje (de recuperación in Latin America) |
 | pod (ore or cargo, outside the ship) | cápsula |
 | flight blade / EMP / interdiction device | módulo de vuelo / PEM / dispositivo de bloqueo cuántico |
-| livery | pintura |
+| livery, paint / the paint it comes in | pintura, the game's name for that mount (its paints' own texts say "aspecto") / la pintura de serie |
 | loot, the way to get something / what turns up | saquear / botín |
 | contested zones | zonas disputadas (zonas en disputa in Latin America) |
 | destroyed / claim again | destruida / reclamar de nuevo |
@@ -99,10 +105,10 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
-- "la PC" for "el PC", with every agreement. That is about 110 of the 477.
+- "la PC" for "el PC", with every agreement. That is about 125 of the 484.
 - Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 - In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
-- In Spacedock and a part's figures, again where the game's two files differ: "de recuperación" for "de reciclaje", "señal EM" and "señal IR", "cadencia de disparo", "tiempo de recuperación", "estado del escudo", "zonas en disputa".
+- In Spacedock and a part's figures, again where the game's two files differ: "de recuperación" for "de reciclaje", "señal EM" and "señal IR", "cadencia de disparo", "tiempo de recuperación", "estado del escudo", "zonas en disputa", "grado" for a part's "categoría", and "Auxiliar" for a snub where Spain has "Compacta".
 
 ## What to read first
 
@@ -127,13 +133,21 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 19. "Cápsula" for a pod in Spacedock, the game's word ("Cápsula de minería"), beside "bolsa" for the same thing in Quarry.
 20. A part's figures (`item.stat.*`, `spacedock.fig.*`) against the game's own screens: "Daño por segundo", "Cadencia", "Fija en", "Guiado por", "Integridad del escudo", "Se carga en", "Vuelve tras", and "Utilitarios" for the Utility group.
 21. The kinds of place loot turns up at (`market.loot.kind.*`). The game's Spanish has none of them yet, so they were written here: "Zonas disputadas", "Centros de distribución", "Instalaciones Onyx", "Plataformas láser orbitales", "Centros de datos Farro", "Complejos Lazarus", "Asedio de Orison".
-22. What FleetYards sees (`market.mounts.*`, `spacedock.ship.inside_ask`, `spacedock.model.*`): "El sitio ve entonces tu dirección IP y qué naves eliges aquí." must say exactly what the English says.
+22. What FleetYards sees, where it is said outside the one question (`spacedock.model.show_title`, `fleetyards.mounts.*`, `spacedock.ship.whole`, `spacedock.livery.credit`): "Con los modelos de FleetYards, que ve tu dirección IP y qué naves abres" must say exactly what the English says.
 23. A destroyed ship (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): "Perdido: {things}.", "{names} sigue siendo tuya, vacía.", "La reclamarás de nuevo".
+24. The one question about FleetYards.net (`fleetyards.ask.*`, `display.fleetyards.hint.*`, `holo.ask.question`): "Un sí vale para todo lo que Starglance muestra de allí" and "FleetYards.net ve entonces tu dirección IP y qué naves y objetos abres" must say exactly what the English says, no softer and no stronger.
+25. "Equipamiento" for a loadout and "pintura" for a livery, both the game's words, with "la pintura de serie" for the paint a ship comes in.
+26. What is on the ship is said with "llevar": "Lleva ahora: {name}", "Lo lleva ahora" (a part, and `item.stat.fitted`), "La lleva ahora" (a livery), "Es el que lleva ahora" (the button), "{ship} lleva ahora {loadout}." and "{loadout}: ahora lleva {part}." (the agent). "Montar" and "Montado" are the button and the Ledger's word for fitted. Do they read as one thing?
+27. "En tu nave" for the small mark in a loadout's tab (`spacedock.loadouts.on`, ten characters of room), and "{n} por obtener" in the small tag on a ship (`spacedock.ship.to_get`), where "por conseguir", the word everywhere else, is one character too long.
+28. A part's "categoría" (grade) and "clase" in `spacedock.part.make_grade`, against a part's description in the game; Latin America has "grado".
+29. The sizes of ships (`spacedock.about.size.*`) are feminine, as "nave": "Pequeña", "Mediana", "Grande", "Capital", "Compacta", and "Vehículo".
+30. Where a part is (`error.spacedock.where_on`, `error.shopping.where_*`), a few words after "Lo tienes," or "Tienes {n},": "en los anclajes de {ship}" for fitted on a ship, so that it can't be read as carried in it ("en {holder}"), "de lo conseguido para {list}", "sin lugar indicado".
+31. "Daño por salva" for damage per salvo, "Sostenido", "Capacidad de mena", and the short column heads "Daño/s", "Daño/disparo", "Regen./s".
 
 
 ## Errors
 
-What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 129 of the 897: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
+What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 129 of the 967: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
 
 Terms the errors added:
 
@@ -171,10 +185,17 @@ Terms the errors added:
 | a sale taken back / undone | "Venta deshecha" / "Deshecho." |
 | loose ore | mena suelta |
 | not mined | no cuenta como minado |
+| loadout / livery / factory livery | equipamiento / pintura / pintura de serie |
+| fitted (a part, in a loadout) | "{loadout}: ahora lleva {part}." |
+| moved onto it / taken off / taken out | movido a la nave / quitado / "{loadout}: componente quitado." |
+| started / deleted (a loadout) | "Empezado: {name}." / "Eliminado: {name}." |
+| blade (the flight computer part) | módulo de vuelo, the game's word |
 
 What a tool says after a change (`error.<tool>.did_*`), Capture Cargo's notes (`error.capture.note_*`) and the tools' own errors were added on 2026-12-26, after the Tools pages, and use those pages' words: "bolsa", "en el soporte" and "en la bodega", "nave minera", "transporte", and «Capturar carga» in quotes. The twenty-one earlier strings that had other words were changed to these the same day: the seven `error.capture.none_taken*` ("Capture Cargo"), in `es-419.json` too; twelve `error.mining.*` that said "saco" (`bad_bag_count`, `bad_bag_type`, `bad_how`, `bad_slots`, `needs_slots`, `no_bag`, `no_bag_type`, `one_slot`, `one_slot_in_use`, `pick_bag`, `slots`, `slots_in_use`); `error.mining.bag_not_empty` ("no está vacía"); and `error.mining.bad_role` ("Una nave es para minería o es un transporte.").
 
 In those lines a name that comes from the page (a bag, a thing, a list, a place) has nothing that agrees with it: a word and a colon in front ("Quitado: {bags}."), a verb that fits one and many ("Se queda en {place}: {bags}."), or no verb at all ("{bags} en la bodega de {ship}."). Only a ship is feminine, as on the page ("Sigue siendo tuya."), and a thing sold, used or lost is masculine ("{name}: vendido.", "{count} × {name}: vendidos."). Where both files can say the same, the line has no perfect and no simple past, so most of them are in `es.json` only.
+
+Spacedock's lines (`error.spacedock.*`, added on 2026-12-26 with the thirteen `error.shopping.*` about parts for a ship) keep to the same rule: a loadout's, a part's, a ship's or a livery's name has nothing that agrees with it ("{ship} lleva ahora {loadout}.", "Ya tenías {part}, pero es de otra nave y se queda ahí.", "También se quita {part}, junto con lo que había ahí."), and where a second number can be one or many it stands after a colon ("{count} componente movido a la nave; añadidos a tu Libro mayor: {added}."). None of them has a perfect or a simple past, so all are in `es.json` only.
 
 An answer to a program that asked wrongly keeps the field's name and translates around it ("grants es una lista", "role es member, officer o admin"). The lines a device's name goes in front of are in the simple past in both files, as "usó" is on the page ("cambió tus disposiciones").
 
