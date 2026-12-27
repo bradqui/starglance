@@ -1,4 +1,4 @@
-"""What moves in the ledger when a loadout is on a ship of yours (Spacedock's step 7): its parts
+"""What moves in the ledger when a loadout is on a ship of yours (spec decision 395.1): its parts
 are recorded as fitted to that ship, and those it took the place of are where the ship is.
 
 - **Only what the ledger has moves.** What a ship comes with isn't entered by anybody, so it's

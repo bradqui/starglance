@@ -1,9 +1,14 @@
 """What moves in the ledger when a loadout is on a ship (the parts of ``test_loadout.py``)."""
 
-import pytest
-from starglance.toolkit import Ask
+from pathlib import Path
 
-from .test_loadouts import Bay, held
+import pytest
+from starglance.localserver import LocalServer
+from starglance.runtime import Pipeline
+from starglance.toolkit import Ask
+from starglance_shared.prices import Catalog, Price, Thing
+
+from .test_loadouts import SHOP, Bay, held
 from .test_shipfacts import owned
 from .test_tools import T0
 
@@ -231,10 +236,6 @@ def test_whats_fitted_goes_along_and_is_lost_with_the_ship(yard):
 
 
 def test_a_livery_you_have_goes_on_and_is_never_missed(yard):
-    from starglance_shared.prices import Catalog, Price, Thing
-
-    from .test_loadouts import SHOP
-
     lid = yard.do("livery", cls="KITE", livery="p1")["loadout"]
     offer = [Price(1, 700, 1, "buy", "t")]
     paint = Thing("x", "Kite Dawn Livery", "Liveries", "Liveries", offers=offer)
@@ -252,3 +253,17 @@ def test_a_change_in_the_ledger_since_stops_undo(yard):
     yard.ask("cargo", "used", id=eid)
     with pytest.raises(ValueError, match="since"):
         yard.do("undo", rev=out["undo"])
+
+
+def test_the_page_is_told_what_isnt_where_the_loadout_says(yard):
+    server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+    lid = yard.loadout(("left/gun", "gun_b"))
+    assert server._moves(yard.kite, "KITE", lid) == 0, "no records"
+    server.lists, server.tools = yard.lists, yard.tools
+    yard.on(lid, yard.kite)
+    yard.have("Gun B", 2)
+    assert server._moves(yard.kite, "KITE", lid) == 1
+    assert server._moves(yard.twin, "KITE", lid) == 0 == server._moves("", "KITE", "")
+    yard.on(lid, yard.kite)
+    yours = server._standing("KITE", yard.kite)
+    assert ([n for _, n, _ in yours.on], [n for _, n, _ in yours.have]) == ([1], [1])
