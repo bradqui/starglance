@@ -599,5 +599,9 @@
   "agent.window.autostart.exe_only": { "note": "starglance.exe is the app's file; leave its name." },
   "agent.window.autostart.minimized": { "note": "Signing in to Windows." },
   "agent.about": { "note": "{version} is the agent's version, as '1.7.0'." },
-  "agent.about_build": { "note": "{build} is the test build's name." }
+  "agent.about_build": { "note": "{build} is the test build's name." },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
 }

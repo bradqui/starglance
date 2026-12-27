@@ -1,4 +1,5 @@
 [
+  "components/FleetYardsAsk.svelte",
   "components/actions/ActionFields.svelte",
   "components/actions/ActionItem.svelte",
   "components/actions/ActionPicker.svelte",
@@ -82,6 +83,8 @@
   "lib/holo/engine.ts",
   "lib/holo/lean.ts",
   "lib/holo/models.ts",
+  "lib/holo/paint.ts",
+  "lib/holo/spots.ts",
   "lib/lists.svelte.ts",
   "lib/look/build.ts",
   "lib/look/fonts.ts",

@@ -5,7 +5,8 @@
  * `actions`: this device may use Actions (paired over HTTPS and switched on on the PC, spec
  * decision 63); `guarded` the guarded ones too; `paused`: the PC paused them for now. */
 export const view = $state({
-  remote: !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname),
+  // (No address at all is a test drawing a part of the page.)
+  remote: typeof location !== "undefined" && !["127.0.0.1", "localhost", "[::1]"].includes(location.hostname),
   actions: false,
   guarded: false,
   /** Full control (spec decision 68): this device may act as the PC. */
