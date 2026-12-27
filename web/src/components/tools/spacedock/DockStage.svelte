@@ -7,7 +7,7 @@
   import { useDesign } from "../../../lib/designs";
   import type { HoloView } from "../../../lib/holo/engine";
   import { STYLE, tints } from "../../../lib/holo/tints";
-  import { findMount, placesOf, sidesOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
+  import { findMount, placesOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
   let {
@@ -136,6 +136,8 @@
     draw();
     void holo.show({ source: "fleetyards", cls, name, weapons: true });
   });
+  // Other parts than it comes with, once they're fitted (decision 385.1).
+  $effect(() => holo?.setParts(wornOf(ship.mounts)));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;
     holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [] });

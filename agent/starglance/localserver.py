@@ -1127,14 +1127,26 @@ class LocalServer:
             named = [{"cls": s.cls, "name": s.name} for s in ships]
             return web.json_response({"ships": named, "yours": self._own_ships()})
         dock, cls = Dock(self.lists), ask.get("cls", "")[:100]
+        parts = self._loadout(ask.get("loadout", "")[:40], cls)
         if what == "ship":
             self._want_mounts(cls)
-            answer = dock.ship(cls)
+            answer = dock.ship(cls, parts)
         else:
-            answer = dock.fits(cls, ask.get("at", "")[:60], self._where())
+            answer = dock.fits(cls, ask.get("at", "")[:60], self._where(), parts)
         if answer is None:
             return web.json_response({"error": "Your game files don't have that."}, status=404)
         return web.json_response(answer)
+
+    def _loadout(self, lid: str, cls: str) -> dict[str, str]:
+        """What differs on a ship with one of its loadouts (decision 383.2); nothing for one that
+        isn't there, or when the records can't be read: then it's as it comes."""
+        if not lid or self.tools is None:
+            return {}
+        try:
+            of, parts = self.tools.tool("spacedock").parts(lid)
+        except (ValueError, sqlite3.Error):
+            return {}
+        return parts if of == cls else {}
 
     def _own_ships(self) -> list[dict]:
         """Each ship you own whose model the files know, the one you're in first."""

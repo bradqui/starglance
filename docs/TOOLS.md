@@ -72,6 +72,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
 - **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, quantum and jump drives. Say nothing about any other kind from that: the files don't tell which mounts are fixed.
 - **`ships.goes(part, ship, mounts)`** is the same for every kind, with the ship's mounts from FleetYards (`mounts.py`, 370.1), which are only here for ships the player picked in the Market or Spacedock after saying yes. Never ask for the mounts of a ship just because the player has it.
+- **`part.places`** are a part's own places, empty: a rack's, a gimbal's (383.1). **`ships.full(mounts)`** is a ship's mounts with what its parts say of theirs, such as which are fixed: use that, not the mounts as they come.
 - **`part.stats`** is what a part does, in figures (372.1): plain numbers by key, only the ones the files have. Show them with `PartStats.svelte`, so they're called the same everywhere.
 - **It fills in, it doesn't decide.** What the player entered stays, and what the files wouldn't allow is said, not refused.
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
@@ -100,7 +101,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 ## The file
 
-- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 5.
+- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 6.
 - **Changes only add.** An older app shows a newer file read-only, so nothing is renamed or dropped after change 3.
 - **Never edit one that's in a release,** and never use a name again.
 - **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record or details.
