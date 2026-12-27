@@ -172,6 +172,12 @@ def shopping_samples(tools):
     yield {"action": "drop", "need": metal()["id"], "loose": metal()["loose"][0]["id"]}
     yield {"action": "quality", "need": metal()["id"], "quality": 500}
     yield {"action": "crafted", "need": need, "amount": 1}
+    ref = line()["ref"]
+    tools.bought.know({ref: {"name": "Example Thing", "kind": "food"}})
+    tools.tool("cargo").do_for_lists(Ask({"action": "for_lists", "how": "ask"}, None))
+    tools.purchased(Bought(T0, ref, "test_thing", 1, "count", 10, True, "Area18"))
+    bought = tools.bought.state()["rows"][0]["id"]
+    yield {"action": "count", "need": need, "purchase": bought}
     yield {"action": "remove", "need": need}
     tools.know(FILES)
     parts = [{"cls": "gun_b", "n": 2}]

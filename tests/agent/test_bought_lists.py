@@ -1,0 +1,232 @@
+"""What you buy counts for your lists (decisions 407.1 and 407.2). Every item, shop and price is
+made up."""
+
+import json
+
+import pytest
+from starglance.buying import Bought
+from starglance.toolkit import Ask
+from starglance_shared import uex
+
+from .test_crafting import GUN, material, part, recipe
+from .test_shopping import NOW, SHIELD, Shop, fake_uex
+
+SHIELD_ID = "00000000-0000-0000-0000-000000000001"
+METAL, SCRAP, ROCK = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abc")
+GOODS = {
+    SHIELD_ID: {"name": SHIELD, "kind": "parts"},
+    GUN: {"name": "Kestrel Carbine", "kind": "guns"},
+    METAL: {"name": "Example Metal", "kind": "trade", "refined": True},
+    SCRAP: {"name": "Example Scrap", "kind": "trade"},
+    ROCK: {"name": "Example Rock", "kind": "rest"},
+}
+
+
+@pytest.fixture
+def shop() -> Shop:
+    raw = fake_uex.data(NOW)
+    lists = {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS}
+    catalog = uex.catalog(lists, clock=lambda: NOW)
+    gun = recipe(
+        "Kestrel Carbine",
+        part("Barrel", ("Example Metal", 0.4, 0)),
+        part("Grip", ("Example Scrap", 0.2, 0)),
+        part("Sight", ("Example Rock", 3, 0)),
+    )
+    for p, rid in zip(gun["parts"], (METAL, SCRAP, ROCK), strict=True):
+        p["of"][0]["id"] = rid
+    catalog.craft({GUN: gun})
+    shop = Shop(catalog)
+    shop.tools.bought.know(GOODS)
+    return shop
+
+
+def buy(shop: Shop, item: str = SHIELD_ID, n: float = 1, paid: int = 4200, **more) -> str:
+    unit = "SCU" if item in (METAL, SCRAP) else "count"
+    one = Bought(shop.tick(), item, "thing", n, unit, paid, unit == "count", "Example Station")
+    shop.tools.purchased(one._replace(**more))
+    return row(shop)["id"]
+
+
+def row(shop: Shop) -> dict:
+    return shop.tools.bought.state()["rows"][0]
+
+
+def ledger(shop: Shop, action: str, **body) -> dict:
+    return getattr(shop.tools.tool("cargo"), f"do_{action}")(Ask({"action": action, **body}, None))
+
+
+def new_list(shop: Shop, name: str, amount: int = 1) -> str:
+    lid = shop.do("list_add", name=name)["list"]
+    shop.add(SHIELD, amount, lid)
+    return lid
+
+
+def test_a_purchase_ticks_the_line_that_wants_it(shop):
+    shop.add(SHIELD, 3)
+    buy(shop, n=2, paid=8400)
+    line = shop.line(SHIELD)
+    assert (line["met"], line["left"]) == (2, 1)
+    (got,) = line["got"]
+    assert (got["n"], got["place"], got["by"], got["price"]) == (
+        2,
+        "Example Station",
+        "bought",
+        4200,
+    )
+    assert not got["entered"], "it isn't Got it's to take back"
+    assert shop.view()["spent"] == 8400
+    assert row(shop)["counts"] == [{"need": line["id"], "list": "Shopping list", "n": 2}]
+
+
+def test_more_than_the_line_wants_is_free_for_another(shop):
+    shop.add(SHIELD, 1)
+    buy(shop, n=3)
+    assert shop.line(SHIELD)["met"] == 1
+    other = new_list(shop, "Later", 5)
+    assert [h["n"] for h in shop.line(SHIELD, other)["have"]] == [2]
+
+
+def test_the_list_youre_working_on_counts_first_then_the_oldest(shop):
+    first, second, third = (new_list(shop, x) for x in ("First", "Second", "Third"))
+    shop.do("amount", need=shop.line(SHIELD, second)["id"], amount=1)
+    met = lambda: [shop.line(SHIELD, x)["met"] for x in (first, second, third)]  # noqa: E731
+    buy(shop)
+    assert met() == [0, 1, 0]
+    buy(shop, n=2)
+    assert met() == [1, 1, 1]
+
+
+def test_a_finished_list_wants_nothing(shop):
+    lid = new_list(shop, "Done")
+    shop.do("list_done", list=lid, done=True)
+    buy(shop)
+    assert shop.line(SHIELD, lid)["met"] == 0
+
+
+def test_only_the_very_item_counts(shop):
+    shop.add(SHIELD)
+    other = "00000000-0000-0000-0000-0000000fffff"
+    shop.tools.bought.know({**GOODS, other: {"name": SHIELD, "kind": "parts"}})
+    buy(shop, other)
+    assert shop.line(SHIELD)["met"] == 0, "the same name isn't enough"
+
+
+def test_whats_wanted_goes_in_the_ledger_though_its_kind_isnt_tracked(shop):
+    shop.do("add", list=None, item=GUN, amount=1, way="craft")
+    buy(shop, SCRAP, 0.5, 300)
+    assert material(shop, "Example Scrap")["met"] == 0.2
+    buy(shop, ROCK, 2)
+    assert material(shop, "Example Rock")["met"] == 2
+
+
+def test_a_material_is_found_whichever_kind_it_is(shop):
+    ledger(shop, "track_kind", kind="trade", on=True)
+    buy(shop, METAL, 1)
+    buy(shop, SCRAP, 1)
+    kinds = {t["what"]: t["kind"] for t in shop.tools.tool("cargo").state()["things"]}
+    assert kinds == {"Example Metal": "refined", "Example Scrap": "commodity"}
+    shop.do("add", list=None, item=GUN, amount=1, way="craft")
+    for name, n in (("Example Metal", 0.4), ("Example Scrap", 0.2)):
+        m = material(shop, name)
+        assert [h["n"] for h in m["have"]] == [1], name
+        shop.do("use", need=m["id"], holding=m["have"][0]["id"])
+        assert material(shop, name)["met"] == n
+    shop.do("crafted", need=shop.line("Kestrel Carbine")["id"], amount=1)
+    left = {t["what"]: t["n"] for t in shop.tools.tool("cargo").state()["things"]}
+    assert (left["Example Metal"], left["Example Scrap"]) == (0.6, 0.8)
+
+
+def test_a_line_that_wants_a_quality_isnt_ticked(shop):
+    shop.do("add", list=None, item=GUN, amount=1, way="craft")
+    shop.do("quality", need=material(shop, "Example Metal")["id"], quality=500)
+    buy(shop, METAL, 1)
+    assert material(shop, "Example Metal")["met"] == 0
+
+
+def test_something_crafted_isnt_taken_for_a_purchase(shop):
+    shop.do("add", list=None, item=GUN, amount=2, way="craft")
+    need = shop.line("Kestrel Carbine")["id"]
+    shop.do("crafted", need=need, amount=1)
+    buy(shop, GUN)
+    line = shop.line("Kestrel Carbine")
+    assert line["met"] == 2, "one crafted, and one bought"
+    assert [h["by"] for h in line["got"]] == ["crafted", "bought"]
+
+
+def test_got_it_before_the_purchase_is_read_counts_once(shop):
+    shop.add(SHIELD, 2)
+    shop.do("got", need=shop.line(SHIELD)["id"], amount=1, place="")
+    buy(shop)
+    line = shop.line(SHIELD)
+    assert line["met"] == 1 and line["got"][0]["price"] == 4200
+
+
+# ---------------------------------------------------------------- asked first
+
+
+def test_asked_about_it_counts_only_after_a_yes(shop):
+    ledger(shop, "for_lists", how="ask")
+    lid = new_list(shop, "Refit", 2)
+    need = shop.line(SHIELD)["id"]
+    pid = buy(shop, n=3)
+    assert shop.line(SHIELD)["met"] == 0
+    assert row(shop)["wanted"] == [{"need": need, "list": "Refit", "n": 2}]
+    said = shop.do("count", need=need, purchase=pid)
+    assert said["said"] == f"{SHIELD}: 2 counted for Refit." and said["list"] == lid
+    assert shop.line(SHIELD)["met"] == 2 and row(shop)["wanted"] == []
+    assert len(row(shop)["entries"]) == 1, "it was in the Ledger already"
+    shop.do("undo", rev=said["undo"])
+    assert shop.line(SHIELD)["met"] == 0 and row(shop)["wanted"], "and it asks again"
+
+
+def test_a_yes_puts_it_in_the_ledger_if_it_isnt(shop):
+    ledger(shop, "for_lists", how="ask")
+    ledger(shop, "track_kind", kind="parts", on=False)
+    new_list(shop, "First")
+    second = new_list(shop, "Second")
+    pid = buy(shop)
+    assert row(shop)["entries"] == []
+    ledger(shop, "for_lists", how="count")
+    first = shop.lists()[0]["id"]
+    assert first != second
+    said = shop.do("count", need=shop.line(SHIELD, first)["id"], purchase=pid)
+    assert shop.line(SHIELD, first)["met"] == 1, "for the line that was picked"
+    assert shop.line(SHIELD, second)["met"] == 0
+    assert len(row(shop)["entries"]) == 1
+    shop.do("undo", rev=said["undo"])
+    assert row(shop)["entries"] == [] and shop.line(SHIELD, first)["met"] == 0
+
+
+def test_what_cant_be_counted_says_why(shop):
+    ledger(shop, "for_lists", how="ask")
+    new_list(shop, "Refit")
+    need, pid = shop.line(SHIELD)["id"], buy(shop)
+    shop.add(SHIELD, 1)
+    ledger(shop, "not_bought", id=pid)
+    with pytest.raises(ValueError, match="isn't yours"):
+        shop.do("count", need=need, purchase=pid)
+    ledger(shop, "bought", id=pid)
+    shop.do("count", need=need, purchase=pid)
+    with pytest.raises(ValueError, match="free to count"):
+        shop.do("count", need=need, purchase=pid)
+    shop.do("amount", need=need, amount=1)
+    with pytest.raises(ValueError, match="want it any more"):
+        shop.do("count", need=need, purchase=pid)
+
+
+def test_not_for_this_list_is_the_players_last_word(shop):
+    shop.add(SHIELD)
+    buy(shop)
+    line = shop.line(SHIELD)
+    shop.do("release", need=line["id"], holding=line["got"][0]["id"])
+    shop.tools.bought.again()
+    assert shop.line(SHIELD)["met"] == 0 and row(shop)["counts"] == []
+    assert len(row(shop)["entries"]) == 1, "it's still yours"
+
+
+def test_a_lists_name_is_said_of_its_own_claims_only(shop):
+    lid = new_list(shop, "Refit")
+    s, need = shop.s, shop.line(SHIELD)["id"]
+    assert s.list_of("need", need) == "Refit"
+    assert s.list_of("target", need) is None and s.list_of("need", lid) is None
