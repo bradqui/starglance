@@ -255,6 +255,13 @@
     vertical-align: middle;
     margin-right: 4px;
   }
+  /* In another language the question runs longer, and over a small ship it reached past the
+     panel's top: closer lines and less air around them there (decision 343.1). */
+  :global(:root:not([lang="en"])) .ask {
+    gap: 4px 10px;
+    padding: 4px 8px;
+    line-height: 1.2;
+  }
   .btns {
     display: inline-flex;
     gap: 8px;
