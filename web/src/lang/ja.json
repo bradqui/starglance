@@ -96,8 +96,6 @@
   "view.your_fleet": "あなたのフリート",
   "view.cockpit.name": "コックピット",
   "view.cockpit.sub": "自分の船の計器",
-  "view.compact.name": "コンパクト",
-  "view.compact.sub": "ゲームの横に置ける細い1列",
   "view.fleet.name": "フリート",
   "view.fleet.sub": "フリートの全員と、作戦のタブ",
   "view.tools.name": "ツール",
@@ -272,7 +270,7 @@
 
   "settings.title": "設定",
   "settings.saved.pc": "PCに保存済み",
-  "settings.saved.browser": "{view, select, compact {コンパクトビュー。このブラウザーに保存されます} other {フルビュー。このブラウザーに保存されます}}",
+  "settings.saved.browser": "このブラウザーに保存済み",
   "settings.tab.look": "外観",
   "settings.tab.layout": "レイアウト",
   "settings.tab.display": "表示",
@@ -821,10 +819,6 @@
   "preset.explorer.blurb": "フライト、周囲の環境、バイタル",
   "preset.minimal.title": "ミニマル",
   "preset.minimal.blurb": "フライトと船だけ",
-  "preset.vr.title": "細幅",
-  "preset.vr.blurb": "必要なものを1列に",
-  "preset.vr_min.title": "細幅ミニマル",
-  "preset.vr_min.blurb": "フライトと警告だけ",
 
   "span.3": "¼",
   "span.4": "⅓",
