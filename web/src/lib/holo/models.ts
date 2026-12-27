@@ -5,6 +5,13 @@
 // browser.
 
 export const FY = "https://api.fleetyards.net/v1";
+/** Where FleetYards' files are asked for: the page's own rules allow no other (pagepolicy.py). */
+export const FILES = "https://api.fleetyards.net/files/";
+const ALSO = "https://fleetyards.net/files/";
+/** A file's address as we ask for it. FleetYards gives the same files at either of two addresses,
+ * and only its API's is one the page may load from. Anything else stays as it is. */
+export const fileAt = (url: string): string => (url.startsWith(ALSO) ? FILES + url.slice(ALSO.length) : url);
+
 const INDEX_KEY = "sg.fy.models.v2";
 const INDEX_DAYS = 7;
 const PER_PAGE = 240;

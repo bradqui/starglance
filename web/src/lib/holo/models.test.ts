@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { classKey, gunKey, indexOf, matchName, nameWords, namesOf, sizeOf } from "./models";
+import { classKey, fileAt, FILES, gunKey, indexOf, matchName, nameWords, namesOf, sizeOf } from "./models";
 
 describe("finding FleetYards' models", () => {
   it("matches a ship by its class name, case aside", () => {
@@ -112,4 +112,9 @@ describe("keeping to FleetYards' limits", () => {
     await expect(getJSON("https://x/a")).resolves.toEqual({});
     expect(calls).toBe(4);
   });
+});
+
+it("asks for a file at the one address the page may load from, whichever FleetYards gave", () => {
+  expect(fileAt("https://fleetyards.net/files/made-up/a.glb?x=1")).toBe(`${FILES}made-up/a.glb?x=1`);
+  for (const as of [`${FILES}made-up/a.glb`, "https://fleetyards.net/other/a.glb", "https://fleetyards.net.example.org/files/a.glb", "/generic-ship.glb"]) expect(fileAt(as)).toBe(as);
 });
