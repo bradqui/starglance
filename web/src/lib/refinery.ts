@@ -75,7 +75,7 @@ export interface RefineryState {
   sales: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
-  /** Sales to ask about (decision 0.1); an older agent sends none. */
+  /** Sales to ask about (decision 410.1); an older agent sends none. */
   sold?: SaleSeen[];
   result: { t: number; lines: string[] } | null;
 }

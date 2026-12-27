@@ -1,4 +1,4 @@
-// The question after a sale (spec decision 0.1): the game's log says you asked to sell something
+// The question after a sale (spec decision 410.1): the game's log says you asked to sell something
 // you have, and only you can say whether you did, how much and for what. The Ledger asks about a
 // commodity, Refinery about refined material.
 import { parseAmount } from "./sales";

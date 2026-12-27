@@ -1,4 +1,4 @@
-"""What the game's log says you asked to sell, and the question whether you did (decision 0.1).
+"""What the game's log says you asked to sell, and the question whether you did (decision 410.1).
 
 No line confirms a sale, the amount in it is wrong, and what it says you got is only probably
 for all of it. So **nothing is ever sold by itself:** what was seen is kept, and while you have

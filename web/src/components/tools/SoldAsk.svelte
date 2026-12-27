@@ -1,6 +1,6 @@
 <script lang="ts">
   // Did you sell it? At the top of the Ledger and of Refinery, one material at a time (decision
-  // 0.1). Nothing is recorded until a press, and it never opens over anything.
+  // 410.1). Nothing is recorded until a press, and it never opens over anything.
   import { fold } from "../../lib/motion";
   import { some, type SaleSeen } from "../../lib/sold";
   import { when } from "../../lib/tools.svelte";

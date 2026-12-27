@@ -67,7 +67,7 @@ export interface BoughtState {
   older: number;
   /** Taken back, the last few. */
   back: Purchase[];
-  /** Sales to ask about (decision 0.1); an older agent sends none. */
+  /** Sales to ask about (decision 410.1); an older agent sends none. */
   sold?: SaleSeen[];
 }
 
