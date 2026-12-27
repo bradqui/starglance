@@ -76,7 +76,7 @@ export function findShips(all: Model[], q: string): Model[] {
   return [...found.filter(starts), ...found.filter((m) => !starts(m))];
 }
 
-/** What you carry (decision 0.1), as the agent names it (`toolledger.ME`): it's where you are. */
+/** What you carry (decision 405.1), as the agent names it (`toolledger.ME`): it's where you are. */
 export const ME = "On me";
 export const onMe = (place: string | null | undefined): boolean => low(place) === low(ME);
 

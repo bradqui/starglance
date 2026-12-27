@@ -34,10 +34,10 @@ EPS = 0.0005
 COMMODITY = "commodity"
 """Goods to haul or sell, by the SCU, that no refinery makes. A ship holds a lot of them as it
 does a thing: an entry of its own, never joined with another and never in ``lines``, so each
-keeps what it cost (decision 0.2)."""
+keeps what it cost (decision 405.2)."""
 
 ME = "On me"
-"""What the player carries (decision 0.1): a place by this name, which counts as where they are."""
+"""What the player carries (decision 405.1): a place by this name, and where they are."""
 
 Key = tuple[str, str, int | None]
 """A line of material: (what, kind, quality), quality as the game shows it."""
