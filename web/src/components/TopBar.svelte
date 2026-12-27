@@ -245,7 +245,7 @@
   <!-- Who you are: the ship (its mode in a chip of its own width), maker and seat. -->
   <div class="who">
     {#if ship}
-      <span class="ship display">{ship.model}</span>
+      <span class="ship display" data-fit="cut">{ship.model}</span>
       {#if ship.flight.quantum}
         <span class="mode qt" title={loc?.route?.destination ? t("topbar.quantum_to", { destination: destinationName(loc.route.destination) }) : t("topbar.quantum")}>{t("mode.qt")}</span>
       {:else if modeOf(ship)}
@@ -276,7 +276,7 @@
     {#if alarm}
       <div class="alarm {alarm.level}" in:fade role="alert">
         <span class="tag">{t(alarm.level === "warning" ? "alarm.warning" : "alarm.caution")}</span>
-        <span class="what">{alarm.text}</span>
+        <span class="what" data-fit="cut">{alarm.text}</span>
       </div>
     {/if}
   </div>
