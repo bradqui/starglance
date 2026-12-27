@@ -253,6 +253,13 @@ export function findMount(mounts: DockMount[], at: string): { mount: DockMount; 
   }
   return null;
 }
+/** What's on a mount, by its name. One nobody names (a mining arm's turret) isn't empty: what's on
+ * it says enough, and with nothing on it that's what's said. */
+export function calledAt(m: DockMount): string {
+  if (m.has?.name) return m.has.name;
+  if (m.has || m.unknown) return m.on.some((x) => x.has || x.unknown) ? "" : "Something your game files don't name";
+  return m.fixed && m.kind !== "MiningModifier" ? "" : "Empty";
+}
 /** The row a place is in now. */
 export function rowOf(mounts: DockMount[], spot: string): string {
   for (const m of mounts) {
@@ -297,6 +304,14 @@ export function placesOf(m: DockMount): string[][] {
   const deeper = under(m);
   return m.spots.map((s) => [s, ...deeper.filter((d) => d.startsWith(`${s}/`))]);
 }
+
+/** The same for the mount that's open, and then what it's on: nobody says where a laser's modules
+ * are, and they're on the laser. */
+export const nearestOf = (m: DockMount): string[][] =>
+  placesOf(m).map((p) => {
+    const steps = p[0].split("/");
+    return [...p, ...steps.slice(1).map((_, i) => steps.slice(0, steps.length - 1 - i).join("/"))];
+  });
 
 /** The places that can be picked on the 3D ship, as ``placesOf``: all but the ship's own. */
 export const pickable = (mounts: DockMount[]): string[][] => mounts.flatMap((m) => [...(m.fixed ? [] : placesOf(m)), ...pickable(m.on)]);

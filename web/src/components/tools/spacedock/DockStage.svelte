@@ -17,7 +17,7 @@
   import { keepPainted, ownPaint } from "../../../lib/holo/swatch.svelte";
   import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
-  import { findMount, meant, mountName, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
+  import { calledAt, findMount, meant, mountName, nearestOf, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
   let {
@@ -214,14 +214,14 @@
   $effect(() => holo?.setPlaces(painted === null ? [] : pickable(ship.mounts)));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;
-    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [], [UNDER]: under && hovered ? placesOf(under).filter((p) => p[0] === hovered!.spot) : [] });
+    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? nearestOf(on) : [], [UNDER]: under && hovered ? placesOf(under).filter((p) => p[0] === hovered!.spot) : [] });
   });
   // The picked mount lights up on the ship, which turns to it, and back when it's closed.
   $effect(() => {
     if (!holo || !here) return;
     const mount = picked ? findMount(ship.mounts, picked)?.mount : null;
     holo.light(mount?.spots ?? []);
-    if (mount) holo.turnTo(placesOf(mount).flat());
+    if (mount) holo.turnTo(nearestOf(mount).flat());
     else untrack(() => turned && holo?.turnTo(null));
     turned = !!mount;
   });
@@ -252,7 +252,7 @@
       <g data-at={UNDER} class="ring under"><path /></g>
     </svg>
     {#if under && hovered}
-      <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {under.has?.name || "Empty"}</div>
+      <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {calledAt(under)}</div>
     {/if}
   </div>
   <div class="views">
