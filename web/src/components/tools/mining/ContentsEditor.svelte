@@ -641,8 +641,8 @@
     padding: 3px 6px;
   }
   .sb {
-    width: 26px;
-    height: 26px;
+    width: var(--ctl);
+    height: var(--ctl);
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
     background: var(--bg-2);
@@ -692,7 +692,7 @@
   .rename {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
     padding: 6px 8px 8px;
     border-bottom: 1px solid var(--line);
@@ -753,7 +753,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
   .tools .set-btn {
     padding-inline: 9px;
@@ -846,6 +846,6 @@
   }
   .btns {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
 </style>

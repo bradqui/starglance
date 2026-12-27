@@ -1,20 +1,22 @@
 <script lang="ts">
   // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
   // deep as it goes. One that's part of the ship says so, and has nothing to pick.
-  import { figures, mountName, whereOf, type DockMount } from "../../../lib/spacedock";
+  import { calledAt, figureSaid, mountName, whereOf, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
+  import Swatch from "./Swatch.svelte";
 
-  let { mount: m, picked, onpick }: { mount: DockMount; picked: string; onpick: (at: string) => void } = $props();
-  const what = $derived(m.has?.name || (m.unknown ? "Something your game files don't name" : m.kind === "MiningModifier" ? "Empty" : m.fixed ? "" : "Empty"));
-  const figure = $derived(m.has ? figures(m.has, null)[0] : undefined);
+  let { mount: m, picked, onpick, coat = "" }: { mount: DockMount; picked: string; onpick: (at: string) => void; /** The livery whose colors it shows. */ coat?: string } = $props();
+  const what = $derived(calledAt(m));
+  const figure = $derived(m.has ? figureSaid(m.has) : "");
 </script>
 
 {#snippet words()}
   <span class="what">
-    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}</span>
+    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}{#if m.changed}{" "}<span class="mine">· {m.get ? `${m.get} to get` : "Changed"}</span>{/if}</span>
     {#if what}<span class="name">{what}</span>{/if}
   </span>
-  {#if figure}<span class="sub fig"><span class="num">{figure.value}</span> {figure.label.toLowerCase()}</span>{/if}
+  {#if coat}<Swatch id={coat} />{/if}
+  {#if figure}<span class="sub fig num">{figure}</span>{/if}
 {/snippet}
 
 <div class="mount" class:fixed={m.fixed}>
@@ -30,6 +32,7 @@
 
 <style>
   .mount {
+    container: mount / inline-size;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     min-width: 0;
@@ -74,8 +77,18 @@
       min-height: 44px;
     }
   }
+  .mine {
+    color: var(--accent);
+  }
   .fig {
     text-align: right;
+  }
+  /* Deep inside another there's no room beside the name: it goes under it. */
+  @container mount (max-width: 262px) {
+    .fig {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
   }
   .inner {
     display: flex;
