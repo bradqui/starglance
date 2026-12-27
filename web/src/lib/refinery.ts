@@ -5,6 +5,7 @@
 
 import { assignSlots, bandOf, scu, type MLine } from "./mining";
 import type { RRun, Sale } from "./sales";
+import type { SaleSeen } from "./sold";
 import { toolCall, type Materials } from "./tools.svelte";
 
 export interface RLine {
@@ -45,8 +46,12 @@ export interface RStock {
   ship_name: string | null;
   place: string | null;
   since: number;
+  /** It was bought, by the game's log, and came out of no job. */
+  bought?: boolean;
   runs: RRun[];
 }
+/** How it got here, and when: "collected 18:02". */
+export const cameSaid = (s: Pick<RStock, "bought">, at: string): string => `${s.bought ? "bought" : "collected"} ${at}`;
 
 /** A ship of yours, whichever tool added it, with the ore and inert in it and its bags. */
 export interface RShip {
@@ -70,6 +75,8 @@ export interface RefineryState {
   sales: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
+  /** Sales to ask about (decision 0.1); an older agent sends none. */
+  sold?: SaleSeen[];
   result: { t: number; lines: string[] } | null;
 }
 

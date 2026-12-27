@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
-from starglance.buying import Bought
+from starglance.buying import Bought, Sold
 from starglance.gamelog import Ended, Received
 from starglance.localserver import LocalServer
 from starglance.mounts import Livery
@@ -139,6 +139,7 @@ def refinery_samples(tools):
         yield {"action": "sales", "most": 40}
         yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
+    yield from sale_samples(tools, "refined", lambda: r.state()["sold"])
 
 
 def finder_samples(tools):
@@ -243,6 +244,19 @@ def bought_samples(tools, c):
     yield {"action": "bought", "id": c.state()["bought"]["back"][0]["id"]}
     yield {"action": "for_lists", "how": "ask"}
     yield {"action": "not_for_list", "id": rows()[soda]}
+    yield from sale_samples(tools, "commodity", lambda: c.state()["bought"]["sold"])
+
+
+def sale_samples(tools, kind: str, asked):
+    """The answers after a sale in the game's log, about 2 SCU of a made-up material."""
+    metal = "dddddddd-0000-4000-8000-000000000001"
+    with tools.store.write() as db:
+        kept = {"t": T0, "source": "entered", "unit": "SCU", "place": "Area18"}
+        tools.ledger.add(db, kind, "Example Metal", what_id=f"uuid:{metal}", amount=2, **kept)
+    tools.sales(Sold(T0 + 1, metal, 50, "Area18"))
+    yield {"action": "sale", "id": asked()[0]["id"], "amount": 0.5, "price": 20}
+    tools.sales(Sold(T0 + 2, metal, 50, "Area18"))
+    yield {"action": "not_sold", "id": asked()[0]["id"]}
 
 
 def spacedock_samples(tools):
@@ -369,7 +383,8 @@ def test_every_action_is_sampled_and_leaves_an_event(tool):
     kept = db.execute("SELECT details FROM holdings").fetchall()
     assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}, "its own only"
     kept = db.execute("SELECT details FROM records").fetchall()
-    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}
+    # A sale the game's log told of is no tool's: the one that runs the material answers.
+    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id, "sales"}
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)

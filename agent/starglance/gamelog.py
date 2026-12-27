@@ -51,7 +51,7 @@ from starglance_shared import (
 from starglance_shared.shipid import ship_words
 
 from . import buying
-from .buying import Bought, Till
+from .buying import Bought, Sold, Till
 from .direct import UNNAMED
 from .normalize import model_name
 from .places import Names
@@ -645,6 +645,8 @@ class LogState:
         """Every one this log says you got, for tool records that are opened later."""
         self.bought: list[Bought] = []
         """Everything this log says you bought, for the same."""
+        self.sold: list[Sold] = []
+        """And everything it says you asked to sell."""
         self._till = Till()
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
@@ -788,10 +790,11 @@ class LogState:
                 del self._notice_ids[next(iter(self._notice_ids))]
             return []
         if k == "shop":
-            if isinstance(one := self._till.take(d["line"], d["at"]), Bought):
+            if (one := self._till.take(d["line"], d["at"])) is not None:
                 landing = self._place_name(self.landing_id) if self.landing_id else None
                 here = landing or self._body_name(self.landing_id or self.body_id)
-                self.bought.append(one._replace(place=here, whose=self.handle))
+                one = one._replace(place=here, whose=self.handle)
+                (self.bought if isinstance(one, Bought) else self.sold).append(one)
             return []
         if k in ("contract_is", "shared_with_you"):
             about: dict = self._which if k == "contract_is" else self._shared

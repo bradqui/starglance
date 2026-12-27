@@ -103,7 +103,7 @@ class Cargo(Changing):
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),
             "reputation": self.sessions.reputation.state(),
-            "bought": self.sessions.bought.state(),
+            "bought": {**self.sessions.bought.state(), "sold": self.sessions.sold.asks(COMMODITY)},
             "undo": self.undo_state(),
         }
 
@@ -601,6 +601,54 @@ class Cargo(Changing):
             return Said(f"What a list wants {does} from now on.", "record", rid, {}, None)
 
         return self._change("for_lists", work)
+
+    # ------------------------------------------------------------ after a sale
+
+    def do_sale(self, ask: Ask) -> dict:
+        """Yes, that was sold: all of it, or as much as is said, for what the game's log has or
+        what's said. One Income, whichever lots it came from."""
+        seen = self.sessions.sold
+        answer = seen.sold(ask, COMMODITY)
+        first = answer.parts[0][0]
+
+        def work(db, touched, t):
+            gone = []
+            for h, n in answer.parts:
+                eid = touched("entry", h["id"])
+                gone.append(self.ledger.part(db, eid, n, "sold", t))
+                touched("entry", gone[-1], new=True)  # when it was split off
+            if answer.price:
+                self.ledger.money(
+                    db,
+                    tool=self.id,
+                    type="sale",
+                    direction="in",
+                    amount=answer.price,
+                    runs={None: answer.amount},
+                    subject_id=gone[0],
+                    t=t,
+                    whose=self.sessions.handle,
+                )
+            seen.answered(db, answer, "sold", touched)
+            for_ = f" for {answer.price:,} aUEC" if answer.price else ""
+            said = f"{_many(answer.amount, first)}: sold{for_}."
+            data = {"what": first["what"], "amount": answer.amount, "price": answer.price or None}
+            return Said(said, "holding", gone[0], data, None)
+
+        return self._change("sold", work)
+
+    def do_not_sold(self, ask: Ask) -> dict:
+        """No, it's still yours: it isn't asked again."""
+        seen = self.sessions.sold
+        answer = seen.kept(ask, COMMODITY)
+        first = answer.parts[0][0]
+
+        def work(db, touched, t):
+            seen.answered(db, answer, "kept", touched)
+            said = f"{_title(first)}: still yours."
+            return Said(said, "holding", first["id"], {"what": first["what"]}, None)
+
+        return self._change("not_sold", work)
 
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""

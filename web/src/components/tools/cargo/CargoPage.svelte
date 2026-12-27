@@ -15,6 +15,7 @@
   import "../shop.css";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
+  import SoldAsk from "../SoldAsk.svelte";
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
@@ -290,6 +291,7 @@
         {/if}
       </div>
     {/if}
+    {#if listShown && (!progress || bought)}<SoldAsk seen={shop?.sold ?? []} {now} {writes} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />{/if}
     <div class="cols" class:aside class:open={panel && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Where things are">

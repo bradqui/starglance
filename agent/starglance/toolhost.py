@@ -90,6 +90,7 @@ class ToolHost:
         tools.received(*pipeline.blueprints)  # the log is read from its start before this
         tools.over(*pipeline.over)
         tools.purchased(*pipeline.bought)
+        tools.sales(*pipeline.sold)
         tools.changed()
 
     def know(self, read: dict) -> None:
