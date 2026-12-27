@@ -86,6 +86,8 @@ export interface Line {
   how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
   /** What crafting one takes, while that's its way. */
   craft?: Crafting;
+  /** How many of them are for which ship (decision 393.1). */
+  ships?: { name: string; n: number }[];
   got: Held[];
   /** Yours, and not counted for any list. */
   have: Held[];
@@ -387,8 +389,29 @@ export function parseScu(s: string): number {
   return /^\d{1,4}(\.\d{1,3})?$/.test(v) && Number(v) > 0 ? Number(v) : NaN;
 }
 
+/** Which ship something is for: one of yours, or a model you plan. */
+export interface ForShip {
+  ship?: string;
+  cls: string;
+}
+/** "For your Cutlass", "For Cutlass (2) and Gladius (1)"; "" when nobody said. */
+export function forShips(l: Line): string {
+  const s = l.ships ?? [];
+  if (!s.length) return "";
+  const all = s.reduce((n, x) => n + x.n, 0);
+  const said = s.map((x) => (s.length > 1 || all < l.amount ? `${x.name} (${x.n})` : x.name));
+  return `For ${[said.slice(0, -1).join(", "), said.at(-1)].filter(Boolean).join(" and ")}`;
+}
+
+/** Several ship parts at once, onto a list or a new one by this name (decision 393.1). */
+export async function addParts(parts: { cls?: string; item?: string; n: number }[], ship: ForShip, list: string | null, name = ""): Promise<boolean> {
+  const out = await changeShopping({ action: "add_parts", parts, for: ship, list, ...(list ? {} : { name }) });
+  if (out?.list) workOn(out.list);
+  return !!out;
+}
+
 /** + Add. With no list yet, the agent makes the first one. */
-export async function addToList(what: { item: string; amount: number; way?: Get; shop?: number }): Promise<void> {
+export async function addToList(what: { item: string; amount: number; way?: Get; shop?: number; for?: ForShip }): Promise<void> {
   const out = await changeShopping({ action: "add", list: target(shopping.part, shopping.list)?.id ?? null, ...what });
   if (out?.list) workOn(out.list);
 }
