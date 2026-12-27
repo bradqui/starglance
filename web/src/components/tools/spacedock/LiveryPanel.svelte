@@ -241,13 +241,18 @@
     outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
+  /* The picture never decides how tall it is: a tall one would push the rest down as it came. */
   .pic {
+    position: relative;
+    overflow: hidden;
     display: block;
     aspect-ratio: 16 / 9;
     margin-bottom: 4px;
     background: var(--panel-2);
   }
   .pic img {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
