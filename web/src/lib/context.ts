@@ -11,7 +11,6 @@ export interface PanelCtx {
   events: TelemetryEvent[];
   trends: Trends;
   prefs: Prefs;
-  compact: boolean;
   /** Wall clock, ticking once a second (for "12s ago"). */
   now: number;
   /** Whose data this is, when it isn't yours (the fleet page): labels say their name. */
@@ -21,7 +20,7 @@ export interface PanelCtx {
   /** On a member's page: the categories they share, so what they don't says so. */
   shares?: string[];
   /** The panels on screen in a fixed layout (Center stage, Context deck); the dashboard
-   * sets it. In Grid, `prefs.full` and `prefs.compact` say. */
+   * sets it. In Grid, `prefs.full` says. */
   shown?: ReadonlySet<PanelId>;
   /** A fixed layout: the panel's box has a set height, so instruments fill it. */
   fill?: boolean;
@@ -32,7 +31,7 @@ export interface PanelCtx {
 /** Is this panel on screen? Panels take over a job when its own panel isn't: Flight draws
  * the compass and the history, Activity shows the contract. */
 export function onScreen(ctx: PanelCtx, id: PanelId): boolean {
-  return ctx.shown ? ctx.shown.has(id) : showing(ctx.prefs, ctx.compact, id);
+  return ctx.shown ? ctx.shown.has(id) : showing(ctx.prefs, id);
 }
 
 /** The same, for panels that only render in a ship. */

@@ -165,31 +165,6 @@ export const PRESETS: Preset[] = [
   },
 ];
 
-export const COMPACT_PRESETS: Preset[] = [
-  {
-    id: "vr",
-    title: "Narrow",
-    blurb: "The essentials in one column",
-    layout: layout([
-      ["flight", 12],
-      ["status", 12],
-      ["fuel", 6],
-      ["weapons", 6],
-      ["mission", 12],
-      ["vitals", 12],
-    ]),
-  },
-  {
-    id: "vr-min",
-    title: "Narrow minimal",
-    blurb: "Just flight and warnings",
-    layout: layout([
-      ["flight", 12],
-      ["warnings", 12],
-    ]),
-  },
-];
-
 /** Grid's rows as the page lays them out (in order, a panel that doesn't fit the row's
  * 12 columns starts the next), with each row's share of the height. */
 export function gridRows(slots: { id: PanelId; span: number }[]): { ids: PanelId[]; height: number }[] {
@@ -208,11 +183,11 @@ export function gridRows(slots: { id: PanelId; span: number }[]): { ids: PanelId
   return rows;
 }
 
-/** Is this panel on screen in the layout in use (full or compact)? Panels use it to take
+/** Is this panel on screen in the layout in use? Panels use it to take
  * over a job when its own panel is off: Flight draws the compass and the history when the
  * Heading and Trends panels aren't shown; Activity shows the contract when Contract isn't. */
-export function showing(prefs: { full: Layout; compact: Layout }, compact: boolean, id: PanelId): boolean {
-  return (compact ? prefs.compact : prefs.full).some((s) => s.id === id && !s.hidden);
+export function showing(prefs: { full: Layout }, id: PanelId): boolean {
+  return prefs.full.some((s) => s.id === id && !s.hidden);
 }
 
 /** The built-in layouts before 0.10, by their visible panels: a saved layout still exactly
@@ -222,7 +197,6 @@ const OLD_PRESETS: Record<string, string> = {
   "ship:4,warnings:4,weapons:4,flight:6,power:3,fuel:3,events:6,mission:3,vitals:3,wingmates:6": "combat",
   "heading:12,flight:6,trends:6,environment:3,vitals:3,mission:3,events:3": "explorer",
   "flight:8,warnings:4,ship:6,fuel:6": "minimal",
-  "heading:12,flight:12,warnings:12,ship:6,fuel:6,weapons:12,mission:12,vitals:12": "vr",
 };
 
 export function upgradeLayout(saved: Layout): Layout {
@@ -231,7 +205,7 @@ export function upgradeLayout(saved: Layout): Layout {
     .map((s) => `${s.id}:${s.span}`)
     .join(",");
   const id = OLD_PRESETS[key];
-  const preset = id ? [...PRESETS, ...COMPACT_PRESETS].find((p) => p.id === id) : undefined;
+  const preset = id ? PRESETS.find((p) => p.id === id) : undefined;
   return preset ? structuredClone(preset.layout) : saved;
 }
 
