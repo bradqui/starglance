@@ -5,7 +5,7 @@ import { NO_CAUTION } from "./src/lib/alerts";
 import { DESIGNS } from "./src/lib/designs";
 import { CATEGORIES, LIGHT_NAMES, ROLE_NAMES } from "./src/lib/format";
 import { ROLE_NAMES as CREW_ROLES } from "./src/lib/actions/crew";
-import { COMPACT_PRESETS, PANEL_IDS, PANELS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
+import { PANEL_IDS, PANELS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
 import { FACE_LABEL } from "./src/lib/shields";
 import { THEMES } from "./src/lib/themes";
 import { LIGHT_KEYS } from "./src/lib/types";
@@ -71,7 +71,7 @@ describe("the English file", () => {
     const need = (key: string) => {
       if (!english[key]) missing.push(key);
     };
-    for (const p of [...PRESETS, ...COMPACT_PRESETS]) for (const part of ["title", "blurb"]) need(`preset.${presetKey(p.id)}.${part}`);
+    for (const p of PRESETS) for (const part of ["title", "blurb"]) need(`preset.${presetKey(p.id)}.${part}`);
     for (const s of SPANS) need(`span.${s.span}`);
     for (const light of LIGHT_KEYS) for (const part of ["code", "name"]) need(`warn.${part}.${light}`);
     expect(missing).toEqual([]);
