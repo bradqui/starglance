@@ -16,7 +16,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { START, clampPitch, tidyAngle, type Angle } from "./angle";
+import { FRONT, START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
@@ -24,7 +24,7 @@ import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut
 import type { LeanAnswer } from "./lean.worker";
 import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
-import { OUTSIDE, closeUp, dockDistance, faceOn, heldIn, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
+import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -89,7 +89,8 @@ export interface HoloOptions {
   /** The big view, held still: the angle it was dragged to, or none after a double-click
    * put it back at the start. */
   onAngle?: (angle: Angle | null) => void;
-  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are. Nothing
+  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are; and an
+   * opened item's (389.1), which has none. Nothing
    * in it moves by itself, so it's drawn only when something changed. */
   dock?: {
     /** Where each mark is, in the page's own pixels, after a frame that may have moved them:
@@ -101,6 +102,9 @@ export interface HoloOptions {
     onPick: (spot: string) => void;
     /** The mouse is over one, and where in the view; null when it's over none. */
     onHover: (spot: string | null, at: [number, number]) => void;
+    /** Which of `VIEWS` the ship is seen from now: null once it's turned by hand, and while it's
+     * turned to a mount (decision 392.1). */
+    onView: (view: DockLook | null) => void;
     /** What became of the livery it was to wear (decision 386.1): it's "on", or the ship is a
      * hologram since there's none for it ("none"), its file is too much for this device ("big")
      * or it didn't load ("failed"). */
@@ -834,6 +838,11 @@ export class HoloView {
   /** The parts on the ship now that it doesn't come with, and what they took the place of. */
   private dressed: { key: string; hidden: THREE.Object3D[]; tops: THREE.Object3D[]; spots: Map<string, THREE.Object3D> } | null = null;
   private dressing = 0;
+  /** Where the whole ship is seen from, and by which of the views, null by hand. */
+  private view_: DockLook | null = null;
+  /** The whole ship is looked at, though a mount is open. */
+  private whole = false;
+  private wheels = false;
   private places: string[][] = [];
   private ray = new THREE.Raycaster();
   /** What's pressed hasn't gone anywhere yet. */
@@ -853,7 +862,9 @@ export class HoloView {
   private room = { left: 0, right: 0, down: 0 };
   private close = 1;
   /** Where the player left it, to go back to from a mount. */
-  private left: Angle = START;
+  private left = VIEWS.angle;
+  /** An item's: where it's first seen from, and again after a double-click. A ship has `VIEWS`. */
+  private start: typeof VIEWS.angle | null = null;
   private settling = false;
   /** The mount it's turned to, by its places; null: the whole ship. */
   private mount: string[] | null = null;
@@ -906,9 +917,10 @@ export class HoloView {
           this.drag = null;
           if (this.opts.dock) {
             if (this.mount) return this.turnTo(this.mount);
-            this.left = START;
             this.settling = true;
-            return this.turnTo(null);
+            if (!this.start) return this.look("angle");
+            this.left = this.start;
+            return this.goBack();
           }
           ({ yaw: this.yaw, pitch: this.pitch } = START);
           this.opts.onAngle?.(null);
@@ -938,9 +950,14 @@ export class HoloView {
         if (!this.drag) return;
         this.drag = null;
         if (this.opts.dock) {
-          // Turned while it's close to a mount: that's for looking, and the whole ship is as it was.
-          if (this.mount) return;
-          this.left = { yaw: this.yaw, pitch: this.pitch };
+          // Turned while a mount is open: that's for looking, and the whole ship is as it was.
+          if (this.mount) {
+            this.whole = false;
+            return this.sayView();
+          }
+          this.left = { yaw: this.yaw, pitch: this.pitch, close: this.close };
+          this.view_ = null;
+          this.sayView();
           this.stale = true;
           return this.opts.dock.onSettled();
         }
@@ -955,6 +972,19 @@ export class HoloView {
         if (spot) this.opts.dock!.onPick(spot);
       });
       this.canvas.addEventListener("pointerleave", () => this.hover(null));
+      this.canvas.addEventListener(
+        "wheel",
+        (e) => {
+          // Only where the page has nothing to scroll; with Ctrl it's the browser's own zoom.
+          if (!this.opts.dock || !this.wheels || e.ctrlKey || !this.active) return;
+          e.preventDefault();
+          this.going = null;
+          this.close = zoomed(this.close, e.deltaMode ? e.deltaY * 16 : e.deltaY);
+          if (!this.mount) this.left = { ...this.left, close: this.close };
+          this.stale = true;
+        },
+        { passive: false },
+      );
       this.canvas.addEventListener("pointercancel", letGo);
     }
     this.ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resize()) : null;
@@ -1384,14 +1414,51 @@ export class HoloView {
       void this.dress();
       void this.paint();
       this.going = null;
-      this.close = 1;
       this.eye = { x: 0, y: 0, z: 0 };
       this.mount = null;
-      this.left = START;
-      ({ yaw: this.yaw, pitch: this.pitch } = START);
+      this.whole = false;
+      this.view_ ??= "angle"; // the next ship is seen from where the last one was
+      this.left = VIEWS[this.view_];
+      ({ yaw: this.yaw, pitch: this.pitch, close: this.close } = this.left);
+      this.sayView();
       this.stale = true;
       this.opts.dock.onSettled();
     }
+    this.opts.onShown?.(true);
+  }
+
+  /** Show an item from its model's file (decision 389.1), in a `dock` view. */
+  async showItem(url: string, name: string, ship: boolean): Promise<void> {
+    if (this.key === url) return;
+    this.key = url;
+    this.dropRoots();
+    this.fit = null;
+    const token = ++this.token;
+    const bag: Bag = { lease: new Lease(), mats: [] };
+    const mine: Progress = (got, total, done) => {
+      if (token !== this.token) return;
+      if (done) this.progress(`Preparing ${name}`);
+      else this.progress(`Loading ${name}`, got, total);
+    };
+    this.progress(`Loading ${name}`);
+    try {
+      const got = await bag.lease.take(glb(url, ship ? BUDGET.ship : BUDGET.item, mine));
+      if (token !== this.token) return this.discard(bag);
+      const root = new THREE.Group();
+      root.add(this.holo(got, "hull", bag));
+      this.fit = this.fitOf(root);
+      this.roots.flight = this.place(root, this.fit, bag);
+    } catch {
+      this.discard(bag);
+      if (token !== this.token) return;
+      this.key = "";
+      this.empty();
+      return this.opts.onShown?.(false);
+    }
+    this.loaded();
+    ({ yaw: this.yaw, pitch: this.pitch, close: this.close } = this.left = this.start = { ...FRONT, close: 1 });
+    this.swapTo(this.roots.flight);
+    this.stale = true;
     this.opts.onShown?.(true);
   }
 
@@ -1557,7 +1624,7 @@ export class HoloView {
     }
     this.dressed = { key, hidden, spots: new Map(want.filter((w) => w.known).map((w) => [w.spot, made.get(w.spot)!])), tops: want.filter((w) => w.on === null).map((w) => made.get(w.spot)!) };
     this.light(this.lit);
-    if (this.mount) this.turnTo(this.mount);
+    if (this.mount && !this.whole) this.turnTo(this.mount);
   }
 
   /** In a livery, by FleetYards' id for it, "" for the paint it comes in, or as the hologram:
@@ -1747,12 +1814,33 @@ export class HoloView {
   turnTo(spots: string[] | null) {
     const node = spots?.map((s) => this.spot(s)).find((n) => n);
     this.mount = node ? spots : null;
+    this.whole = false;
+    this.sayView();
     // Nobody says where it is: the whole ship, which is as near as it gets.
-    if (!node || !this.fit) return this.go({ yaw: shortWay(this.yaw, this.left.yaw), pitch: this.left.pitch, close: 1, x: 0, y: 0, z: 0 });
+    if (!node || !this.fit) return this.goBack();
     const at = node.getWorldPosition(this.v3);
     const { yaw, pitch } = faceOn(at, this.fit.half);
     const near = 0.8; // of the way to it, so it's seen on the ship and not in the very middle
     this.go({ yaw: shortWay(this.yaw, yaw), pitch, close: closeUp(1.75 / this.fit.k), x: at.x * near, y: at.y * near, z: at.z * near });
+  }
+
+  /** The whole ship from one side. With a mount open that stays so, its part still lit. */
+  look(view: DockLook) {
+    this.view_ = view;
+    this.left = VIEWS[view];
+    this.whole = !!this.mount;
+    this.sayView();
+    this.goBack();
+  }
+  private goBack() {
+    this.go({ yaw: shortWay(this.yaw, this.left.yaw), pitch: this.left.pitch, close: this.left.close, x: 0, y: 0, z: 0 });
+  }
+  private sayView() {
+    this.opts.dock?.onView(this.mount && !this.whole ? null : this.view_);
+  }
+  /** The mouse's wheel brings the ship closer: only where that takes no scrolling away. */
+  setWheel(on: boolean) {
+    this.wheels = on;
   }
 
   private spot(path: string): THREE.Object3D | undefined {
