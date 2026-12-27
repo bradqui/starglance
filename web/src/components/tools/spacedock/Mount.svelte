@@ -1,6 +1,6 @@
 <script lang="ts">
   // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
-  // deep as it goes. One you can change is a button and looks it (0.1). One that's part of the ship
+  // deep as it goes. One you can change is a button and looks it (399.1). One that's part of the ship
   // is a heading over what's on it, and has nothing to pick.
   import { calledAt, figureSaid, mountName, whereOf, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
