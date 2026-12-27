@@ -7,7 +7,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, howMany, inOrder, inShort, mountName, sidesSaid, sortParts, sortsFor, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, howMany, inOrder, inShort, mountName, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool } from "../../../lib/tools.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
@@ -106,8 +106,13 @@
   let by = $state("");
   const sort = $derived(sorts.some((s) => s.id === by) ? by : sorts[0].id);
   const got = (p: FitPart) => !!p.sold?.ways.length;
-  const inShops = $derived(sortParts(all.filter(got), sort));
-  const others = $derived(sortParts(all.filter((p) => !got(p)), sort));
+  // One damage or class (decision 0.1); on a mount that hasn't it, all of them again.
+  const choices = $derived(sortsOf(all));
+  let only = $state("");
+  const sole = $derived(choices?.all.includes(only) ? only : "");
+  const some = $derived(sole ? all.filter((p) => sortOf(p) === sole) : all);
+  const inShops = $derived(sortParts(some.filter(got), sort));
+  const others = $derived(sortParts(some.filter((p) => !got(p)), sort));
   // Opened by itself where there's nothing else; from then on it's as the player leaves it.
   let unsold = $state(false);
   let looked = "";
@@ -117,6 +122,11 @@
     unsold = untrack(() => !inShops.length);
   });
   const open = $derived(all.find((p) => p.id === part) ?? null);
+  // Through the parts, as they're listed.
+  const order = $derived([...inShops, ...others]);
+  const nth = $derived(open ? order.findIndex((p) => p.id === open.id) : -1);
+  const step = (by: number) => (part = order[(nth + by + order.length) % order.length].id);
+  const fitted = $derived(open && own && !open.now ? { name: own.name, stats: own.stats } : null);
 
   let item = $state.raw<FinderItem | null>(null);
   let itemFailed = $state("");
@@ -125,14 +135,13 @@
     void spot;
     void fetched;
     const id = listed;
-    // The one that's open stays while it's looked up again.
-    untrack(() => item?.id !== id && (item = null));
     itemFailed = "";
-    if (!id) return;
+    // The one that's open stays until the next is here, so going through them doesn't blink.
+    if (!id) return void (item = null);
     const stop = new AbortController();
     finderItem(id, stop.signal).then(
       (i) => (item = i),
-      (e: Error) => e.name !== "AbortError" && (itemFailed = e.message),
+      (e: Error) => e.name !== "AbortError" && ((item = null), (itemFailed = e.message)),
     );
     return () => stop.abort();
   });
@@ -140,6 +149,16 @@
 
 {#snippet fitButton(p: FitPart, big: boolean)}
   {#if can}<button type="button" class="set-btn" class:small={!big} class:primary={big} disabled={dock.busy || !chosen.length || (p.now && chosen.length === spots.length)} aria-label="Fit {p.name}" onclick={() => fit(p.cls)}>{p.now && chosen.length === spots.length ? "Fitted" : `Fit${each}`}</button>{/if}
+{/snippet}
+
+{#snippet through()}
+  {#if order.length > 1 && nth >= 0}
+    <span class="parts" role="group" aria-label="Go through the parts">
+      <button type="button" class="set-btn small" aria-label="The part before" onclick={() => step(-1)}>‹</button>
+      <span class="sub num">{nth + 1} of {order.length}</span>
+      <button type="button" class="set-btn small" aria-label="The next part" onclick={() => step(1)}>›</button>
+    </span>
+  {/if}
 {/snippet}
 
 {#snippet which()}
@@ -156,7 +175,7 @@
   <button type="button" class="item" data-part={p.id} onclick={() => (part = p.id)}>
     <span class="what">
       <span class="name">{p.name}</span>
-      <span class="sub">{[`S${p.size}`, p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.have ? `You have ${p.have > 1 ? p.have : "one"}` : "", p.wanted ? "On a list" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[`S${p.size}`, [p.make, p.grade].filter(Boolean).join(" "), p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.have ? `You have ${p.have > 1 ? p.have : "one"}` : "", p.wanted ? "On a list" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
       <span class="figs">
         {#each figures(p, p.now ? null : own) as f (f.key)}
           <span class="fig" class:good={f.beside > 0} class:bad={f.beside < 0}
@@ -178,12 +197,12 @@
 {/snippet}
 
 {#if open?.listed}
-  <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}</div>
+  <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}{@render through()}</div>
   {@render which()}
-  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} forShip={of} way="" onclose={() => (part = "")} />
+  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} forShip={of} {fitted} way="" onclose={() => (part = "")} />
 {:else if open}
   <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
-  <div class="top acts">{@render fitButton(open, true)}</div>
+  <div class="top acts">{@render fitButton(open, true)}{@render through()}</div>
   {@render which()}
   <p class="sub">{found ? mountName(found.mount) : ""}</p>
   <h2 class="display">{open.name}</h2>
@@ -193,7 +212,7 @@
     {@const n = Math.max(1, chosen.length)}
     <div class="top acts"><button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addParts([{ cls: open.cls, n }], of, target(shopping.part, shopping.list)?.id ?? null)}>Add {n > 1 ? `${n} ` : ""}to a list</button></div>
   {/if}
-  {#if open.stats}<PartStats stats={open.stats} />{/if}
+  {#if open.stats}<PartStats stats={open.stats} {fitted} />{/if}
 {:else}
   <div class="top walk">
     <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the ship" : "Close"}</button>
@@ -227,7 +246,8 @@
     <p class="none">Starglance can't tell what goes here, so it doesn't guess.</p>
   {:else}
     <div class="sorting">
-      <span class="note" aria-live="polite">{all.length} part{all.length === 1 ? "" : "s"} fit{all.length === 1 ? "s" : ""}{inShops.length && others.length ? `, ${inShops.length} you can buy or craft` : ""}</span>
+      <span class="note" aria-live="polite">{sole ? `${some.length} of ` : ""}{all.length} part{all.length === 1 ? "" : "s"} fit{all.length === 1 ? "s" : ""}{inShops.length && others.length ? `, ${inShops.length} you can buy or craft` : ""}</span>
+      {#if choices}<select class="set-select" aria-label="Show" value={sole} onchange={(e) => (only = e.currentTarget.value)}><option value="">{choices.any}</option>{#each choices.all as c (c)}<option value={c}>{c}</option>{/each}</select>{/if}
       <label class="sort"><span class="label">Sort</span> <select class="set-select" value={sort} onchange={(e) => (by = e.currentTarget.value)}>{#each sorts as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
     </div>
     {#if !fits.prices}
@@ -297,11 +317,24 @@
     flex: 1;
     min-width: 0;
   }
+  .parts {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+  }
+  .parts .num {
+    min-width: 4.6em;
+    text-align: center;
+  }
   .near {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 10px;
+  }
+  .sorting > .note {
+    flex: 1 1 auto;
   }
   .sorting {
     display: flex;

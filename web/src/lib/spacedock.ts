@@ -4,7 +4,7 @@
 import type { Get, Offer } from "./finder.svelte";
 import type { WornPart } from "./holo/spots";
 import { ask } from "./lists.svelte";
-import { statRows, type PartStats } from "./partstats";
+import { statOrder, statRows, type PartStats } from "./partstats";
 
 export interface DockShips {
   ships: { cls: string; name: string; maker: string }[];
@@ -28,6 +28,9 @@ export interface DockPart {
   cls: string;
   name: string;
   size: number;
+  /** "A", and "Military", where the game says so (decision 0.1). */
+  grade: string;
+  make: string;
   stats: PartStats | null;
 }
 /** A mount, or several alike side by side. */
@@ -154,7 +157,7 @@ export const FACTORY = "factory";
 /** Its livery as one of its mounts, for the list; null where none are known for it. */
 export function liveryBox(ship: DockShip): DockMount | null {
   if (!ship.liveries && !ship.livery) return null;
-  const has = { id: "", cls: "", name: ship.livery?.name ?? "The paint it comes in", size: 0, stats: null };
+  const has = { id: "", cls: "", name: ship.livery?.name ?? "The paint it comes in", size: 0, grade: "", make: "", stats: null };
   return { at: LIVERY, n: 1, kind: "Livery", least: 0, most: 0, fixed: false, has, unknown: false, spots: [], changed: !!ship.livery, get: ship.wants?.parts.find((p) => p.kind === "Livery")?.get ?? 0, on: [] };
 }
 /** What the 3D ship wears: with its liveries open the one that's looked at, else its own when it's
@@ -382,6 +385,42 @@ function beside(key: string, a: PartStats, b: PartStats | null): -1 | 0 | 1 {
   const [x, y] = [a[key], b?.[key]];
   if (more === undefined || b?.kind !== a.kind || typeof x !== "number" || typeof y !== "number" || x === y) return 0;
   return x > y === more ? 1 : -1;
+}
+
+export interface Compared {
+  key: string;
+  label: string;
+  /** What this one has, and the other; "" where it has none. */
+  value: string;
+  other: string;
+  beside: -1 | 0 | 1;
+}
+/** Two parts of a kind, figure by figure (decision 0.1): what either has. */
+export function compared(stats: PartStats, other: PartStats): { does: Compared[]; ship: Compared[] } {
+  const [a, b] = [statRows(stats), statRows(other)];
+  const both = (of: "does" | "ship") => {
+    const order = statOrder(stats.kind)[of];
+    const [mine, theirs] = [new Map(a[of].map((r) => [r.key, r])), new Map(b[of].map((r) => [r.key, r]))];
+    return order.flatMap((key) => {
+      const [x, y] = [mine.get(key), theirs.get(key)];
+      return x || y ? [{ key, label: (x ?? y)!.label, value: x?.value ?? "", other: y?.value ?? "", beside: beside(key, stats, other) }] : [];
+    });
+  };
+  return { does: both("does"), ship: both("ship") };
+}
+
+/** What a list of parts can be narrowed to (decision 0.1): the kind of damage for what shoots, else
+ * the class the game gives. "" for one that doesn't say. */
+export function sortOf(p: DockPart): string {
+  const said = p.stats?.kind === "Missile" || p.stats?.kind === "WeaponGun" ? String((p.stats.kind === "Missile" ? p.stats.follows : p.stats.kinds) ?? "").split(",")[0] : p.make;
+  return ({ CrossSection: "Cross section", Electromagnetic: "EM" } as Record<string, string>)[said] ?? (said && said[0].toUpperCase() + said.slice(1));
+}
+/** The choices, and what "all of them" is called; none where there's nothing to tell apart. */
+export function sortsOf(parts: DockPart[]): { any: string; all: string[] } | null {
+  const all = [...new Set(parts.map(sortOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if (all.length < 2) return null;
+  const kind = parts[0].stats?.kind;
+  return { any: kind === "WeaponGun" ? "Any damage" : kind === "Missile" ? "Any lock" : "Any class", all };
 }
 
 /** A figure's name where there's little room: "Damage/sec". */

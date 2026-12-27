@@ -127,3 +127,5 @@ const rows = (stats: PartStats, shown: Shown[]): StatRow[] =>
 export function statRows(stats: PartStats): { does: StatRow[]; ship: StatRow[] } {
   return { does: rows(stats, DOES[stats.kind] ?? []), ship: rows(stats, ON_THE_SHIP) };
 }
+/** The order they come in, for a kind: all there can be. */
+export const statOrder = (kind: string): { does: string[]; ship: string[] } => ({ does: (DOES[kind] ?? []).map(([key]) => key), ship: ON_THE_SHIP.map(([key]) => key) });

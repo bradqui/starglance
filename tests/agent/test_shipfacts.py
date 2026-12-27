@@ -35,7 +35,7 @@ class Game(GameDbFile):
         self.said: dict[str, str] = {}
         t = self.type
         t("Part", {})
-        t("SCItemLocalization", {"Name": "key"})
+        t("SCItemLocalization", {"Name": "key", "Description": "key"})
         t("SCItemManufacturer", {"Localization": ("class", "SCItemLocalization")})
         t(
             "SItemDefinition",
@@ -93,6 +93,8 @@ class Game(GameDbFile):
         what = {"Type": kind, "Size": size, "RequiredTags": needs}
         what |= {"SubType": kw.get("sub", "UNDEFINED"), "Tags": kw.get("tags", "")}
         what["Localization"] = {"Name": self.key(name) if name else "@not_there"}
+        if "about" in kw:
+            what["Localization"]["Description"] = self.key(kw["about"])
         parts = [("SAttachableComponentParams", {"AttachDef": what})]
         name = f"EntityClassDefinition.{cls}"
         return self.record(name, "EntityClassDefinition", {"Components": parts}, rid)
@@ -375,3 +377,20 @@ def test_theyre_read_when_quarry_opens_and_there_at_the_next_start(tmp_path, mon
         assert len(reads) == 2 and len(again) == 2
 
     asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    ("about", "said"),
+    [
+        (r"Item Type: Shield\nGrade: A\nClass: Military\n\nIt hums.", ("A", "Military")),
+        (r"Size: 1\nGrade: C\n\nClass: a word in a text, and no fact.", ("C", "")),
+        ("It hums.", ("", "")),
+    ],
+)
+def test_a_parts_grade_and_class_are_what_its_description_starts_with(about, said):
+    g = Game()
+    g.part("shld", "Shield 1", "Shield", 1, about=about)
+    g.part("bare", "Shield 2", "Shield", 1)
+    facts = ShipFacts(g.read())
+    assert (facts.part("shld").grade, facts.part("shld").make) == said
+    assert (facts.part("bare").grade, facts.part("bare").make) == ("", "")
