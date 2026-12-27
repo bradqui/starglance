@@ -25,10 +25,12 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
+from .buying import Bought
 from .gamelog import Destroyed, Ended, Received
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
 from .toolblueprints import Blueprints
+from .toolbought import Purchases
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
@@ -124,6 +126,8 @@ class ToolSessions:
         """The blueprints you have (decision 400.1)."""
         self.reputation = Reputation(self)
         """What you gained with each faction (decision 401.1)."""
+        self.bought = Purchases(self)
+        """What you bought, as the game's log told it."""
         self.asked: list[dict] = []
         """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
@@ -185,6 +189,8 @@ class ToolSessions:
             self.received(payload)  # type: ignore[arg-type]
         elif kind == "over":
             self.over(payload)  # type: ignore[arg-type]
+        elif kind == "bought":
+            self.purchased(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -211,6 +217,18 @@ class ToolSessions:
             self.reputation.over(*said)
         except Exception:
             self._failed("sessions", "reputation")
+
+    def purchased(self, *said: Bought) -> None:
+        """The game's log says you bought something, just now or before this was opened."""
+        try:
+            self.bought.came(*said)
+        except Exception:
+            self._failed("sessions", "purchases")
+
+    @property
+    def place(self) -> str | None:
+        """Where you are, as the last frame in the game named it."""
+        return self._seen[1]
 
     def _destroyed(self, one: Destroyed) -> None:
         """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
@@ -387,6 +405,7 @@ class ToolSessions:
         self._name()  # one added while the game isn't running
         self.blueprints.again()
         self.reputation.again()
+        self.bought.again()
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open

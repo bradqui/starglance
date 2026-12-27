@@ -55,6 +55,17 @@ class Awaited(NamedTuple):
     n: int
 
 
+class Wanted(NamedTuple):
+    """Something still wanted that may just have been bought (``Tool.wants``)."""
+
+    kind: str
+    line: str
+    """A claim's ``for_kind`` and ``for_id``: what counts it once it's there."""
+    name: str
+    """The list's, for the page."""
+    n: float
+
+
 class Refused(RuntimeError):
     """What was asked can't be done, in words for the player, with the answer's status."""
 
@@ -154,6 +165,17 @@ class Tool:
     def awaits(self, ship: str, cls: str) -> list[Awaited]:
         """What it still wants for a ship of yours (a ``cls``)."""
         return []
+
+    def wants(self, what: tuple[str, str], unit: str) -> list[Wanted]:
+        """What it still wants of a thing that was bought (its id and name), in the order it
+        counts. By the game's id only, and nothing that wants a certain quality: a purchase
+        doesn't say one."""
+        return []
+
+    def list_of(self, kind: str, line: str) -> str | None:
+        """The name of the list a claim is for (its ``for_kind`` and ``for_id``), if it's one
+        of this tool's."""
+        return None
 
     def wears(self, ship: str) -> list[tuple[str, float]]:
         """The parts on a ship that it keeps itself, as entries of its own: each by the game's

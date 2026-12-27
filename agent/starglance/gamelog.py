@@ -50,6 +50,8 @@ from starglance_shared import (
 )
 from starglance_shared.shipid import ship_words
 
+from . import buying
+from .buying import Bought, Till
 from .direct import UNNAMED
 from .normalize import model_name
 from .places import Names
@@ -177,6 +179,7 @@ _INTERESTING = (
     "<Update Inventory Location>",
     "planet cells:",
     "Projected Start Location",
+    "<CEntityComponent",
 )
 
 
@@ -198,6 +201,9 @@ def parse_line(line: str) -> LogEvent | None:
         if timed and (at := line_ms(line)) is not None:
             ev = replace(ev, data={**ev.data, "at": at})
         return ev
+    if (shop := buying.parse(line)) is not None:
+        at = line_ms(line)  # without a time it can't be told from the same line read again
+        return LogEvent("shop", {"line": shop, "at": at}) if at is not None else None
     if m := _NOTICE_IDS.search(line):
         mission, objective = _guid(m.group(2)), m.group(3) or None
         if mission is None and objective is None:
@@ -271,7 +277,7 @@ def parse_line(line: str) -> LogEvent | None:
 def private(line: str) -> bool:
     """A line that is read and never kept, in a capture or the recent buffer: it names your
     account, or somebody else's."""
-    return bool(_PLAYER_ID.search(line) or _SHARED.search(line))
+    return bool(_PLAYER_ID.search(line) or _SHARED.search(line) or buying.parse(line))
 
 
 def line_ms(line: str) -> int | None:
@@ -637,6 +643,9 @@ class LogState:
         """A ship of yours that was just destroyed, until the pipeline has told the tools."""
         self.blueprints: list[Received] = []
         """Every one this log says you got, for tool records that are opened later."""
+        self.bought: list[Bought] = []
+        """Everything this log says you bought, for the same."""
+        self._till = Till()
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
         # Many payouts (hauling, for one) come with no notice; the balance may not be in
@@ -777,6 +786,12 @@ class LogState:
             self._notice_ids[d["n"]] = (d["mission"], d["objective"])
             while len(self._notice_ids) > 100:  # shown ones are taken; these never were
                 del self._notice_ids[next(iter(self._notice_ids))]
+            return []
+        if k == "shop":
+            if isinstance(one := self._till.take(d["line"], d["at"]), Bought):
+                landing = self._place_name(self.landing_id) if self.landing_id else None
+                here = landing or self._body_name(self.landing_id or self.body_id)
+                self.bought.append(one._replace(place=here, whose=self.handle))
             return []
         if k in ("contract_is", "shared_with_you"):
             about: dict = self._which if k == "contract_is" else self._shared

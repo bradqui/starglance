@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
+from starglance.buying import Bought
 from starglance.gamelog import Ended, Received
 from starglance.localserver import LocalServer
 from starglance.mounts import Livery
@@ -218,6 +219,30 @@ def cargo_samples(tools):
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
     tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
+    yield from bought_samples(tools, c)
+
+
+def bought_samples(tools, c):
+    """What the Ledger's page asks about the purchases in the game's log."""
+    soda, rover, odd = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abc")
+    rows = lambda: {r["item"]: r["id"] for r in c.state()["bought"]["rows"]}  # noqa: E731
+    vehicle = {"name": "Example Rover", "kind": "ships", "ship": True}
+    tools.bought.know({soda: {"name": "Example Soda", "kind": "food"}, rover: vehicle})
+    for i, item in enumerate((soda, rover, rover, odd)):
+        tools.purchased(Bought(T0 + i, item, "TEST_Rover", 1, "count", 10, True, "Area18"))
+    yield {"action": "purchases"}
+    yield {"action": "purchases", "before": rows()[odd]}
+    yield {"action": "keep", "ids": [rows()[soda]]}
+    yield {"action": "track", "item": soda, "on": True}
+    yield {"action": "track_kind", "kind": "food", "on": True}
+    yield {"action": "call", "item": odd, "name": "Example Thing"}
+    first, second = (r["id"] for r in c.state()["bought"]["rows"] if r["item"] == rover)
+    yield {"action": "mine", "id": first}
+    yield {"action": "rented", "id": second}
+    yield {"action": "not_bought", "id": rows()[soda]}
+    yield {"action": "bought", "id": c.state()["bought"]["back"][0]["id"]}
+    yield {"action": "for_lists", "how": "ask"}
+    yield {"action": "not_for_list", "id": rows()[soda]}
 
 
 def spacedock_samples(tools):
@@ -249,7 +274,7 @@ QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look", "ships", "blueprints", "recipe", "factions", "not_destroyed"},
+    "cargo": {"look", "ships", "blueprints", "recipe", "factions", "purchases", "not_destroyed"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {

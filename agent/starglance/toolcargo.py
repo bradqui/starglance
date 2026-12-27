@@ -17,7 +17,9 @@ import sqlite3
 
 from starglance_shared.prices import SHIPS, games_own
 
+from .goods import SORTS
 from .toolblueprints import plain
+from .toolbought import ASK, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import FITTED, Users, rounded
@@ -39,6 +41,8 @@ MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
 MAX_OWN = 60
 """Ships marked as yours at once: a big hangar goes in with one change."""
+MAX_KEEP = 200
+"""Purchases put in the Ledger at once."""
 MAX_TEXT = 80
 WANTED = " A list in Requisitions wants it again."
 
@@ -57,7 +61,7 @@ class Cargo(Changing):
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions"})
+    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions", "purchases"})
     about = "thing"
     tables = ("records",)
 
@@ -95,6 +99,7 @@ class Cargo(Changing):
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),
             "reputation": self.sessions.reputation.state(),
+            "bought": self.sessions.bought.state(),
             "undo": self.undo_state(),
         }
 
@@ -145,6 +150,14 @@ class Cargo(Changing):
         return {"all": self.sessions.reputation.factions(), "reads": reading is not None}
 
     # ------------------------------------------------------------ what a page sent, checked
+
+    def do_purchases(self, ask: Ask) -> dict:
+        """The purchases before one of them, where the state's end. Asking for the first ones
+        (``before`` left out) has the game's files read, once per build, for their names."""
+        before = ask.text("before")
+        if not before:
+            self.sessions.bought.read_goods()
+        return {"rows": self.sessions.bought.older(before) if before else []}
 
     def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""
@@ -409,6 +422,170 @@ class Cargo(Changing):
             return Said(said, "record", rid, data, None)
 
         return self._change("rank", work)
+
+    # ------------------------------------------------------------ what you bought
+
+    def do_keep(self, ask: Ask) -> dict:
+        """These purchases are yours to keep track of: in the Ledger, where they were bought.
+        Nothing changes for later ones."""
+        shop, ids = self.sessions.bought, list(dict.fromkeys(ask.ids("ids")))
+        if not 0 < len(ids) <= MAX_KEEP:
+            raise ValueError(f"Which ones? Up to {MAX_KEEP} at once.")
+
+        def work(db, touched, t):
+            eids = [shop.keep(db, touched, rid, t) for rid in ids]
+            first = self.ledger.entry(eids[0])
+            one = len(ids) == 1
+            said = f"{_many(first['amount'], first)}: in the Ledger" if one else ""
+            at = f", at {first['place']}" if first["place"] else ""
+            text = f"{said}{at}." if one else f"{len(ids)} purchases are in the Ledger."
+            return Said(text, "holding", eids[0], {"ids": ids}, eids[0] if one else None)
+
+        return self._change("kept", work)
+
+    def _called(self, item: str) -> str:
+        return self.sessions.bought.name(item, self.sessions.bought.said()) or "Something"
+
+    def _item(self, ask: Ask) -> str:
+        """An item that was bought, by the game's id."""
+        item = ask.text("item").lower()
+        shop = self.sessions.bought
+        if item not in shop.said().items and not shop.same(item):
+            raise ValueError("That isn't in your records any more.")
+        return item
+
+    def do_track(self, ask: Ask) -> dict:
+        """Whether the next one bought of an item goes in the Ledger: yes, no, or (null) as its
+        kind does."""
+        item, on = self._item(ask), ask.body.get("on")
+        if on is not None and not isinstance(on, bool):
+            raise ValueError("Bad request.")
+        shop = self.sessions.bought
+
+        def work(db, touched, t):
+            rid = touched("records", shop.say(db, ITEM, t, item=item, on=on), new=True)
+            how = {True: "tracked", False: "not tracked", None: "as its kind"}[on]
+            said = f"{self._called(item)}: {how} from the next one you buy."
+            return Said(said, "record", rid, {"item": item, "on": on}, None)
+
+        return self._change("tracked", work)
+
+    def do_track_kind(self, ask: Ask) -> dict:
+        """The same for a kind. An item's own choice that says the same now is dropped."""
+        kind, on, shop = ask.text("kind"), ask.body.get("on"), self.sessions.bought
+        if kind not in SORTS or not isinstance(on, bool):
+            raise ValueError("Bad request.")
+
+        def work(db, touched, t):
+            rid = touched("records", shop.say(db, KIND, t, what=kind, on=on), new=True)
+            for item, own in shop.said().items.items():
+                if own is on and shop.goods.get(item, {}).get("kind") == kind:
+                    touched("records", shop.say(db, ITEM, t, item=item, on=None), new=True)
+            said = f"{SORTS[kind].label}: {'tracked' if on else 'not tracked'} from now on."
+            return Said(said, "record", rid, {"kind": kind, "on": on}, None)
+
+        return self._change("tracked_kind", work)
+
+    def do_call(self, ask: Ask) -> dict:
+        """What something is that the game's files don't name: for every purchase of it."""
+        shop, item = self.sessions.bought, self._item(ask)
+        name = " ".join(ask.text("name").split())[:MAX_TEXT]
+        if not name:
+            raise ValueError("What is it?")
+        if item in shop.goods:
+            raise ValueError("The game's files have a name for that.")
+
+        def work(db, touched, t):
+            rid = touched("records", shop.say(db, NAME, t, item=item, what=name), new=True)
+            shop.settle(db, touched, item)
+            return Said(f"Named {name}.", "record", rid, {"item": item, "name": name}, None)
+
+        return self._change("called", work)
+
+    def _asked(self, ask: Ask) -> sqlite3.Row:
+        """A ship or vehicle that was bought, or rented."""
+        shop = self.sessions.bought
+        row = shop.one(ask.text("id"))
+        if not shop.is_ship(shop.item(row)):
+            raise ValueError("That isn't a ship or a vehicle.")
+        return row
+
+    def do_mine(self, ask: Ask) -> dict:
+        row = self._asked(ask)
+
+        def work(db, touched, t):
+            eid = self.sessions.bought.keep(db, touched, row["id"], t)
+            h = self.ledger.entry(eid)
+            at = f", at {h['place']}" if h["place"] else ""
+            return Said(f"{_title(h)} is yours{at}.", "holding", eid, {"id": row["id"]}, eid)
+
+        return self._change("mine", work)
+
+    def do_rented(self, ask: Ask) -> dict:
+        row, shop = self._asked(ask), self.sessions.bought
+        if shop.left_out(row) <= 0:
+            raise ValueError("That's in the Ledger already. Remove it there first.")
+
+        def work(db, touched, t):
+            touched("records", row["id"])
+            shop.set(db, row, answer=RENTED)
+            said = f"{self._called(shop.item(row))}: rented, so it isn't one of your ships."
+            return Said(said, "record", row["id"], {}, None)
+
+        return self._change("rented", work)
+
+    def do_not_bought(self, ask: Ask) -> dict:
+        shop = self.sessions.bought
+        row = shop.one(ask.text("id"))
+        if row["type"] != PURCHASE:
+            raise ValueError("That was taken back already.")
+
+        def work(db, touched, t):
+            shop.take_back(db, touched, row["id"], t)
+            said = f"{self._called(shop.item(row))}: taken back. It isn't yours, and cost nothing."
+            return Said(said, "record", row["id"], {}, None)
+
+        return self._change("not_bought", work)
+
+    def do_bought(self, ask: Ask) -> dict:
+        shop = self.sessions.bought
+        row = shop.one(ask.text("id"))
+        if row["type"] == PURCHASE:
+            raise ValueError("That wasn't taken back.")
+
+        def work(db, touched, t):
+            shop.put_back(db, touched, row["id"], t)
+            said = f"{self._called(shop.item(row))}: back in Bought."
+            return Said(said, "record", row["id"], {}, None)
+
+        return self._change("bought", work)
+
+    def do_not_for_list(self, ask: Ask) -> dict:
+        """What a list wants of a purchase, and it was asked about, isn't for it."""
+        shop = self.sessions.bought
+        row = shop.one(ask.text("id"))
+
+        def work(db, touched, t):
+            touched("records", row["id"])
+            shop.set(db, row, offered=None)
+            said = f"{self._called(shop.item(row))}: not for a list."
+            return Said(said, "record", row["id"], {}, None)
+
+        return self._change("not_for_list", work)
+
+    def do_for_lists(self, ask: Ask) -> dict:
+        """Whether a purchase a list wants is counted for it, or asked about."""
+        how = ask.text("how")
+        if how not in (COUNT, ASK):
+            raise ValueError("Bad request.")
+
+        def work(db, touched, t):
+            rid = self.sessions.bought.say(db, LISTS, t, what=how)
+            touched("records", rid, new=True)
+            does = "is counted" if how == COUNT else "is asked about"
+            return Said(f"What a list wants {does} from now on.", "record", rid, {}, None)
+
+        return self._change("for_lists", work)
 
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""
