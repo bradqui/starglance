@@ -2,7 +2,7 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, goneSaid, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, goneSaid, isFitted, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
@@ -94,12 +94,12 @@
       </button>
     {:else if writes && x.free && same.parts.length > 1}
       <button type="button" class="part" title={t("ledger.detail.change")} onclick={() => onpick(x)}>
-        <span class="at"><b>{whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+        <span class="at"><b>{whereSaid(x, by)}</b><span class="sub">{[isFitted(x) && !gone ? t("ledger.row.fitted") : "", around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
         <span class="n num">{amount(x, x.n)}{@render listed(x)}</span>
       </button>
     {:else}
     <div class="part">
-      <span class="at"><b>{gone ? goneSaid(x.state) : whereSaid(x, by)}</b><span class="sub">{[around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+      <span class="at"><b>{gone ? goneSaid(x.state) : whereSaid(x, by)}</b><span class="sub">{[isFitted(x) && !gone ? t("ledger.row.fitted") : "", around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
       <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if !gone}{@render listed(x)}{/if}</span>
     </div>
     {/if}
@@ -115,7 +115,7 @@
     <h3>{t("ledger.detail.inside")}</h3>
     {#each inside as x (x.id)}
       <button type="button" class="part" onclick={() => onpick(x)}>
-        <span class="at"><b>{title(x)}</b><span class="sub">{[kindSaid(x), x.quality !== null ? t("ledger.row.quality", { q: qualityLabel(x.quality) }) : ""].filter(Boolean).join(" · ")}</span></span>
+        <span class="at"><b>{title(x)}</b><span class="sub">{[kindSaid(x), isFitted(x) ? t("ledger.inside.fitted") : "", x.quality !== null ? t("ledger.row.quality", { q: qualityLabel(x.quality) }) : ""].filter(Boolean).join(" · ")}</span></span>
         <span class="n num">{x.name === null ? amount(x, x.n) : ""}</span>
       </button>
     {/each}
@@ -230,7 +230,7 @@
   .foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }

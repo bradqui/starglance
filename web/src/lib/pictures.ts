@@ -6,7 +6,7 @@
 // Never a guess: a ship part is found by the game's own id, a ship by its whole name and its
 // maker, and anything else by its exact name, when one thing has it.
 
-import { askFleetYards, failed, fileAt, FILES, FY, nameWords, paused } from "./holo/models";
+import { askFleetYards, failed, fileAt, FILES, FY, getJSON, nameWords, paused } from "./holo/models";
 import { SHIPS } from "./sections";
 
 export interface Pictured {
@@ -27,11 +27,15 @@ interface Maker {
 interface Picture {
   smallUrl?: string | null;
 }
+interface File {
+  url?: string | null;
+}
 interface Row {
+  slug?: string | null;
   name?: string | null;
   scRef?: string | null;
   manufacturer?: Maker | null;
-  media?: { storeImage?: Picture | null } | null;
+  media?: { storeImage?: Picture | null; holo?: File | null; holoLite?: File | null } | null;
   storeImage?: Picture | null;
 }
 
@@ -129,13 +133,35 @@ export function pictureIn(row: Row | null): string | null {
   return fileOf((row?.media?.storeImage ?? row?.storeImage)?.smallUrl);
 }
 
+/** Its 3D model's file, a ship's lighter one if there is one, from the same place. */
+export function modelIn(row: Row | null): string | null {
+  return fileOf((row?.media?.holoLite ?? row?.media?.holo)?.url);
+}
+
+/** Which of FleetYards' things an item with a picture turned out to be, for its model. */
+const found = new Map<string, { list: List | "models"; row: Row }>();
 async function find(item: Pictured): Promise<string | null> {
-  if (item.section === SHIPS) return pictureIn(sameShip(item, await ask("models", shipNames(item.name))));
+  const is = (list: List | "models", row: Row | null) => {
+    const url = pictureIn(row);
+    if (row && url) found.set(item.id, { list, row });
+    return url;
+  };
+  if (item.section === SHIPS) return is("models", sameShip(item, await ask("models", shipNames(item.name))));
   for (const list of listsFor(item.section)) {
     const row = sameItem(item, await ask(list, spellings(item.name)));
-    if (row) return pictureIn(row);
+    if (row) return is(list, row);
   }
   return null;
+}
+
+/** The 3D model of an item whose picture was found, or null for none (decision 389.1): the very
+ * thing the picture is of, so never a model of something else. A ship's is in the answer its
+ * picture came from; for the rest only the thing's own answer says, which is asked for once. */
+export async function modelOf(item: Pictured): Promise<string | null> {
+  const it = found.get(item.id);
+  if (!it) return null;
+  if (it.list === "models") return modelIn(it.row);
+  return it.row.slug ? modelIn(await getJSON<Row>(`${FY}/${it.list}/${encodeURIComponent(it.row.slug)}`)) : null;
 }
 
 const known = new Map<string, Promise<string | null>>();

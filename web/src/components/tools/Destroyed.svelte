@@ -76,7 +76,7 @@
   .acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .acts button {
     white-space: normal;

@@ -31,7 +31,7 @@
   } from "../../../lib/finder.svelte";
   import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { mountsWhy as whyNoMounts, FLEETYARDS_URL, lists, openLists, switchMounts, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
@@ -44,6 +44,7 @@
   import Seg from "../../settings/Seg.svelte";
   import T from "../../T.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
+  import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
@@ -100,20 +101,6 @@
 
   const mounts = $derived(s?.mounts ?? null);
   const mounted = $derived(!!mounts?.known.includes(query.fits));
-  /** Why the picked ship's mounts aren't here, in the agent's own words: it starts a sentence of the page's. */
-  const mountsWhy = $derived(whyNoMounts(mounts, query.fits));
-  let mountsFailed = $state.raw<Words | null>(null);
-  async function setMounts(on: boolean) {
-    switching = true;
-    mountsFailed = null;
-    try {
-      await switchMounts(on, query.fits);
-    } catch (e) {
-      mountsFailed = sayOf(e);
-    } finally {
-      switching = false;
-    }
-  }
 
   let switching = $state(false);
   async function set(on: boolean) {
@@ -386,15 +373,6 @@
     yes={t("market.uex.off")}
     onyes={() => set(false)}
   />
-  {#if mounts?.on}
-    <Ask
-      class="set-btn small"
-      label={t("market.mounts.off_label")}
-      question={t("market.mounts.off_ask")}
-      yes={t("market.mounts.off")}
-      onyes={() => setMounts(false)}
-    />
-  {/if}
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
@@ -523,19 +501,7 @@
                 <p class="note">
                   <T id="market.mounts.note.known">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>
                 </p>
-              {:else if mounts?.fetching === query.fits}
-                <p class="note" aria-live="polite">{t("market.mounts.note.fetching")}</p>
-              {:else}
-                <p class="note">
-                  {t("market.mounts.note.inside")}
-                  {#if mounts?.on}{#if mountsWhy}{t("market.mounts.failed", { error: mountsWhy() })}{/if}{:else if mounts}<T id="market.mounts.ask.text">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>{/if}
-                </p>
-                {#if mounts && !mounts.on}
-                  {#if view.remote}<p class="note">{t("market.uex.at_pc")}</p>
-                  {:else}<div><button type="button" class="set-btn small" disabled={switching} onclick={() => setMounts(true)}>{t("market.mounts.on")}</button></div>{/if}
-                {/if}
-              {/if}
-              {#if mountsFailed}<p class="set-alert warn">{mountsFailed()}</p>{/if}
+              {:else}<MountsNote cls={query.fits} prefs={host.prefs} {mounts} goes />{/if}
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed()}</p>{/if}
           </div>

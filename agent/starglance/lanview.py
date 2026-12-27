@@ -151,6 +151,8 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     # Requisitions' (decision 290.6): lists, what was got for them, and where to go.
     ("POST", "/api/tools/shopping", "_tool", "changed your shopping lists"),
     # The Ledger's (decision 356.5): adding, moving, and what was used, sold or lost.
+    # Your loadouts (decision 383.3).
+    ("POST", "/api/tools/spacedock", "_tool", "changed a ship's loadout"),
     ("POST", "/api/tools/cargo", "_tool", "changed your Ledger"),
     ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
     ("POST", "/api/themes", "_themes_save", "changed your themes"),
@@ -186,6 +188,7 @@ DID: dict[str, str] = {
         said("changed your Quarry records", "notice.changed_mining"),
         said("changed your Refinery records", "notice.changed_refinery"),
         said("changed your shopping lists", "notice.changed_shopping"),
+        said("changed a ship's loadout", "notice.changed_loadout"),
         said("changed your Ledger", "notice.changed_cargo"),
         said("changed your layouts", "notice.changed_layouts"),
         said("changed your themes", "notice.changed_themes"),

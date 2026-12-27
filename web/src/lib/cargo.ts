@@ -283,9 +283,12 @@ export function tileWord(x: Thing): string {
   return maybe(`ledger.tile.${x.kind}`) ?? x.kind.toUpperCase();
 }
 
+/** One of the ship's own parts, by Spacedock, and not just carried in it. */
+export const isFitted = (it: Thing): boolean => it.how === "fitted";
+
 /** What's directly in it that's the player's to say about when it moves: what another tool
- * runs goes along. */
-export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free);
+ * runs goes along, and so does what's fitted to it. */
+export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && !isFitted(x));
 
 /** Everything in it, at any depth. */
 export function inside(it: Thing, all: Thing[]): Thing[] {

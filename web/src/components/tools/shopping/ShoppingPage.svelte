@@ -9,7 +9,7 @@
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { lootPlaceSaid } from "../../../lib/loot";
-  import { byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -180,6 +180,7 @@
       <span class="name">{l.what}</span>
       <span class="sub">{l.category}</span>
       <span class="sub">{status(l)}</span>
+      {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
       {#if l.left && (l.offer || l.how)}
         {@const way = l.offer?.way ?? l.how!.t}
         <span class="tags"><span class="chip waychip {way}">{t(`req.way.${way === "buy" || way === "rent" || way === "loot" ? way : "craft"}`)}</span>{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
@@ -437,7 +438,7 @@
   .nameit {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .nameit input {
     flex: 1 1 140px;

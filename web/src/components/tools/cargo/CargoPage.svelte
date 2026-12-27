@@ -2,7 +2,7 @@
   // The Ledger tool's page (id `cargo`, decision 356.2), in the Market's frame: where things are, what's
   // there, and the picked thing, which is changed there if no other tool runs it (356.4).
   import { age } from "../../../lib/finder.svelte";
-  import { amount, byWhat, called, goneSaid, kindSaid, lookAt, nearSaid, numbered, pick, outside, scuIn, sortName, SORTS, wheres, whereSaid, type CargoState, type Known, type Same, type SortId, type Thing, type Where } from "../../../lib/cargo";
+  import { amount, byWhat, called, goneSaid, isFitted, kindSaid, lookAt, nearSaid, numbered, pick, outside, scuIn, sortName, SORTS, wheres, whereSaid, type CargoState, type Known, type Same, type SortId, type Thing, type Where } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
@@ -142,7 +142,7 @@
     <Mark thing={it} known={known[it.id]} />
     <span class="what">
       <span class="name">{called(x)}</span>
-      <span class="sub">{[it.kind === "inert" ? "" : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[it.kind === "inert" ? "" : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
     <span class="cost">

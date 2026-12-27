@@ -781,7 +781,7 @@
   }
   .btns {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
   }
   .muted {

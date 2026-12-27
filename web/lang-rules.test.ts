@@ -62,6 +62,14 @@ const KEPT: Record<string, { why: string; starts?: string[]; names?: string[] }>
   },
   "lib/holo/lean.ts": { why: "an option's name in the meshoptimizer library's own spelling", names: ["Permissive"] },
   "lib/holo/models.ts": { why: "an error for whoever reads the console: the engine catches it and draws the generic ship, and nothing shows its words", names: ["FleetYards asked for a pause"] },
+  "lib/holo/paint.ts": {
+    why: "an error for whoever reads the console: the engine catches it and says the painted ship didn't load, and nothing shows its words (the player reads spacedock.unpainted.failed and spacedock.livery.note.failed)",
+    names: ["no hull to paint"],
+  },
+  "lib/holo/spots.ts": {
+    why: "the game's own words for kinds of ship part, as the agent sends them (agent/starglance/shipfacts.py, KINDS): ids that say which parts are outside the hull, compared and never shown (the page says spacedock.kind.<it>)",
+    names: ["Turret", "Missile", "Bomb", "Container"],
+  },
   "lib/lang/languages.ts": { why: "each language's name, in its own language and in English for the project's lists", starts: ["*"] },
   "lib/loot.ts": {
     why: `what a line of a list keeps for a kind of place to loot at (spec decisions 369.3 and 379.2: the text is kept), which ${SAVED}: the page shows them by market.loot.kind.<id> and market.loot.one.<id> (lootPlaceSaid)`,
@@ -76,8 +84,8 @@ const KEPT: Record<string, { why: string; starts?: string[]; names?: string[] }>
     names: ["Ships and vehicles", "Commodities"],
   },
   "lib/spacedock.ts": {
-    why: "the game's own words for kinds of ship part, as the agent sends them (agent/starglance/shipfacts.py, KINDS): ids a mount is grouped and compared by and never shown (the page says spacedock.kind.<it>)",
-    names: ["Turret", "Missile", "Bomb", "Shield", "Cooler", "Radar", "Container", "Module"],
+    why: "the game's own words for kinds of ship part, as the agent sends them (agent/starglance/shipfacts.py, KINDS), and the one it gives a livery beside them (agent/starglance/spacedock.py): ids a mount is grouped and compared by and never shown (the page says spacedock.kind.<it>)",
+    names: ["Turret", "Missile", "Bomb", "Shield", "Cooler", "Radar", "Container", "Module", "Livery"],
   },
   "lib/themes.ts": { why: "themes' names and short names (Starglance's own and the game's ship makers'), and typefaces' names: names, alike in every language", names: named(THEMES.flatMap((th) => [th.name, th.short, ...typefaces(th.fonts)])) },
 };

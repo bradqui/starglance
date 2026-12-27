@@ -10,6 +10,13 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces the check of an older one, as it does for the
+# Docs site: the older one's jobs would only keep the machines the newer one waits for.
+# A push to main, or a run by hand, is never cancelled.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   python:
     strategy:

@@ -22,25 +22,29 @@ import itertools
 import json
 
 import pytest
-from starglance import readscreen, toolcapture, toolcargo, toolmaterials, toolships
+from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
 from starglance.errors import did, sentences, telling
 from starglance.ocr import Box
+from starglance.spacedock import Dock, Yours
 from starglance.toolledger import EPS, HAD
 from starglance.toolmaterials import INERT, ORES
 from starglance.toolregistry import TOOLS
 from starglance.toolsales import Selling
 from starglance.toolshopping import Shopping
+from starglance.toolspacedock import Spacedock
 from starglance.toolstore import ToolStore
 from starglance_shared import uex
 
 from ..said import as_a_page_would, catalog
 from .test_error_codes import scan
+from .test_fitting import Yard
+from .test_loadout import FACTS
 from .test_tool_contract import SAMPLES, THING, ask, new, refinery_samples
 from .test_tools import T0, keeper, snap
 
-RECORDLESS = ("finder", "spacedock")
+RECORDLESS = ("finder",)
 """Tools that keep no records, so have nothing to say they did."""
 GOLD, QUARTZ, IRON = ("Gold", "ore", 640), ("Quartz", "ore", None), ("Iron", "ore", 900)
 DIRT = (INERT, "inert", None)
@@ -305,6 +309,86 @@ def test_the_ledger_and_selling_say_what_they_always_said():
     assert Shopping._mine_said("Titanium", "") == "Titanium: mine it."
 
 
+def old_moves(m: fitting.Moves, at: str) -> str:
+    """``fitting.Moves.said``, as it was written."""
+
+    def parts(n: int) -> str:
+        return f"{n} part{'' if n == 1 else 's'}"
+
+    on, off = sum(x.n for x in m.on), sum(n for _, n in m.off)
+    add = sum(x.n for x in m.add)
+    out = []
+    if on:
+        more = f", {add} added to your Ledger" if add else ""
+        out.append(f"{parts(on)} moved onto it{more}.")
+    elif add:
+        out.append(f"{parts(add)} added to your Ledger.")
+    if off:
+        out.append(f"{parts(off)} taken off, now {at or 'with no place said'}.")
+    if len(m.kept) == 1:
+        out.append(f"The {m.kept[0]} you had is another ship's, and stays there.")
+    elif m.kept:
+        out.append(f"{len(m.kept)} you had are other ships', and stay there.")
+    if n := sum(k for x in (*m.on, *m.add) for _, k in x.counts):
+        out.append(f"{n} of them count{'s' if n == 1 else ''} for your list.")
+    if m.pods:
+        its = "Its pod isn't" if m.pods == 1 else f"{m.pods} of its pods aren't"
+        out.append(f"{its} in Quarry: add {'it' if m.pods == 1 else 'them'} there, as bags.")
+    return " ".join(out)
+
+
+def test_a_loadout_on_a_ship_says_what_it_always_said():
+    """What the ledger took up with a loadout on a ship: every outcome a whole sentence, one
+    part or several, wherever the ship is."""
+    wheres = (("Hauler", None, "in Hauler"), (None, "Lorville", "at Lorville"), (None, None, ""))
+    for on, add, off, kept, counted, pods in itertools.product(
+        (0, 1, 3),
+        (0, 1, 2),
+        (0, 1, 4),
+        ([], ["Gun B"], ["Gun B", "Shield B"]),
+        (0, 1, 2),
+        (0, 1, 2),
+    ):
+        counts = ((None, counted),) if counted else ()
+        moves = fitting.Moves(
+            [fitting.On(None, on, (), counts)] if on else [],
+            [(None, off)] if off else [],
+            [fitting.Added(("", "Gun B"), add, () if on else counts)] if add else [],
+            kept,
+            pods,
+        )
+        for inside, place, at in wheres:
+            said = sentences(*moves.says(inside, place))
+            assert said == old_moves(moves, at)
+            assert as_a_page_would(said.told) == said
+    for name, already in itertools.product((None, "Hunter"), (False, True)):
+        was = f"{name or 'What it comes with'} is on Kite{'' if already else ' now'}."
+        assert Spacedock._on_said(name, "Kite", already) == was
+    gun = FACTS.part("gun_b")
+    for here, done in itertools.product((None, gun), (1, 2)):
+        what = here.name if here is not None else "Nothing"
+        many = f"{done} × " if done > 1 and here is not None else ""
+        was = f"Hunter: {many}{what} fitted." if here else "Hunter: taken out."
+        assert Spacedock._fitted_said("Hunter", here, done) == was
+
+
+def test_adding_to_a_list_says_which_ship_its_for():
+    ships = (None, {"ship": None, "cls": "KITE", "name": "Test Kite"})
+    for (amount, total), ship in itertools.product(((1, 1), (3, 3), (1, 4), (3, 5)), ships):
+        if total > amount:
+            was = f"Gun B is now {total} on Bounties"
+        else:
+            was = f"{f'{amount} × ' if amount > 1 else ''}Gun B added to Bounties"
+        was += f", for {ship['name']}." if ship else "."
+        said = Shopping._added_said("Gun B", amount, total, "Bounties", ship)
+        assert said == was and as_a_page_would(said.told) == was
+    for inside, place in itertools.product((None, "Hauler"), (None, "Lorville")):
+        into = f"in {inside}" if inside else ""
+        was = ", ".join(x for x in (into, place) if x) or "place not said"
+        said = Shopping._where_said(place, inside)
+        assert said == was and as_a_page_would(said.told) == was
+
+
 def test_capture_cargo_says_why_the_key_didnt_go_as_actions_does():
     """The six ways a press of Take a screenshot can end, each a whole sentence that begins
     with Actions' own for it; any other says only that the key couldn't go."""
@@ -551,6 +635,69 @@ def test_requisitions_says_each_way_to_get_something():
     assert s.state()["undo"] is None
 
 
+def test_spacedock_says_what_was_fitted_and_what_the_ledger_took_up():
+    yard = Yard()
+    yard.have("Gun B", 3, place="Orison")
+    out = yard.fit(["left/gun", "right/gun"], "gun_b")
+    assert out["said"] == "Loadout 1: 2 × Gun B fitted."
+    assert out["said_told"] == [
+        {
+            "code": "spacedock.did_fitted_many",
+            "values": {"loadout": "Loadout 1", "count": 2, "part": "Gun B"},
+        }
+    ]
+    lid = out["loadout"]
+    out = yard.fit("left", "gimbal_s2", id=lid)
+    assert out["said"] == "Loadout 1: Small fitted. Gun B came off with what was there."
+    assert [t["code"] for t in out["said_told"]] == [
+        "spacedock.did_fitted",
+        "spacedock.did_came_off",
+    ]
+    yard.do("undo", rev=out["undo"])
+    yard.fit("spare", "shield_b", id=lid)
+    # Where the parts you have are, for what a loadout still takes: the words and their codes.
+    lists = yard.tools.tool("shopping")
+    yours = Yours(have=tuple(lists.free()))
+    (gun, shield) = Dock(yard.lists).ship("KITE", *yard.dock.parts(lid)[1:], yours)["wants"][
+        "parts"
+    ]
+    assert (gun["at"], gun["at_told"]) == (
+        ["Orison"],
+        [[{"code": "shopping.where_at", "values": {"place": "Orison"}}]],
+    )
+    assert (shield["at"], shield["at_told"]) == ([], [])
+    out = yard.do("fitted", id=lid, ship=yard.kite)
+    assert out["said"] == (
+        "Loadout 1 is on Kite now. 2 parts moved onto it, 1 added to your Ledger."
+    )
+    assert out["said_told"] == [
+        {"code": "spacedock.did_on_now", "values": {"loadout": "Loadout 1", "ship": "Kite"}},
+        {"code": "spacedock.did_moved_on_many_and_added", "values": {"count": 2, "added": 1}},
+    ]
+    assert yard.dock.state()["undo"]["said_told"] == out["said_told"]
+    (where,) = {w for _, _, w in yard.dock.recorded(yard.kite)}
+    assert (where, where.told) == (
+        "on Kite",
+        ({"code": "spacedock.where_on", "values": {"ship": "Kite"}},),
+    )
+    out = yard.do("fitted", cls="KITE", ship=yard.kite)
+    assert out["said"] == "What it comes with is on Kite now. 3 parts taken off, now at Lorville."
+    assert out["said_told"][1] == {
+        "code": "spacedock.did_taken_off_many_at",
+        "values": {"count": 3, "place": "Lorville"},
+    }
+    # What was got for a list, and for which ship a part was added.
+    need = yard.got([(yard.twin, 1)], 1)
+    got, _ = lists.listed(yard.twin, "KITE")
+    assert [(w, w.told) for _, _, w in got] == [
+        (
+            "got for Shopping list",
+            ({"code": "shopping.where_got_for", "values": {"list": "Shopping list"}},),
+        )
+    ]
+    assert need and lists.state()["lists"][0]["lines"][0]["ships"] == [{"name": "Kite 2", "n": 1}]
+
+
 def test_capture_cargos_notes_have_codes_and_an_unknown_ore_says_so():
     def row(y: int, text: str, quality: str) -> list[Box]:
         return [Box(0, y, 160, y + 16, text, 0.9), Box(180, y, 200, y + 16, quality, 0.99)]
@@ -690,6 +837,7 @@ def test_the_list_has_what_tools_say_and_no_word_is_in_a_value():
         "refinery",
         "sales",
         "shopping",
+        "spacedock",
         "tools",
     }
     # A line of two sentences is two, a space between. One whose sentences don't all have a

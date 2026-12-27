@@ -5,8 +5,9 @@
   import type { Said } from "../../../lib/actions/said";
   import { best, fitLine, groupOffers, NEAREST, noteSaid, price, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
+  import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
-  import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
+  import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -25,6 +26,8 @@
     patch,
     back,
     adds,
+    forShip,
+    fitted = null,
     way: asked,
     onclose,
   }: {
@@ -39,6 +42,10 @@
     back: boolean;
     /** It can be added to a list from here. */
     adds: boolean;
+    /** What's added is for this ship. */
+    forShip?: ForShip;
+    /** The part it would take the place of, to compare with. */
+    fitted?: { name: string; stats: Stats | null } | null;
     /** What the results are found by: crafted or looted goes before the shops (360.3). */
     way: "" | Get;
     onclose: () => void;
@@ -94,7 +101,7 @@
   {/if}
   {#if item.stats}
     {#if !item.fits}<p class="fits"><span class="label">{t("item.stat.size", { size: String(item.stats.size) })}</span></p>{/if}
-    <PartStats stats={item.stats} />
+    <PartStats stats={item.stats} {fitted} />
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: String(w.amount), met: String(w.met) }) : t("market.listed.wanted", { list: w.list, n: String(w.amount) })}</p>
@@ -103,9 +110,9 @@
   {#if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
     <div class="addbar">
       <Amount label={t("market.add.how_many")} bind:value={amount} />
-      {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.add.shop")}</button>{/if}
-      {#if item.craft}<button type="button" class="set-btn" class:primary={!item.offers.length} onclick={() => addToList({ item: item.id, amount, way: "craft" })}>{t("market.add.craft")}</button>{/if}
-      {#if item.loot}<button type="button" class="set-btn" class:primary={!item.offers.length && !item.craft} onclick={() => addToList({ item: item.id, amount, way: "loot" })}>{t("market.add.loot")}</button>{/if}
+      {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount })}>{t("market.add.shop")}</button>{/if}
+      {#if item.craft}<button type="button" class="set-btn" class:primary={!item.offers.length} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way: "craft" })}>{t("market.add.craft")}</button>{/if}
+      {#if item.loot}<button type="button" class="set-btn" class:primary={!item.offers.length && !item.craft} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way: "loot" })}>{t("market.add.loot")}</button>{/if}
     </div>
   {/if}
   {#if item.craft && asked === "craft"}<Recipe recipe={item.craft} />{/if}
@@ -128,7 +135,7 @@
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">{t("market.offer.lowest")}</span>{/if}
-                {#if adds}<button type="button" class="set-btn small add" aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
+                {#if adds}<button type="button" class="set-btn small add" aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
               </li>
             {/each}
           </ul>

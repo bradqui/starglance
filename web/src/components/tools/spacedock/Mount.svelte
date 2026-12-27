@@ -2,23 +2,24 @@
   // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
   // deep as it goes. One that's part of the ship says so, and has nothing to pick.
   import { t } from "../../../lib/lang/lang.svelte";
-  import { figureKey, figures, mountName, timesName, whereName, whereOf, type DockMount } from "../../../lib/spacedock";
-  import T from "../../T.svelte";
+  import { calledAt, figureSaid, mountName, timesName, whereName, whereOf, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
+  import Swatch from "./Swatch.svelte";
 
-  let { mount: m, picked, onpick }: { mount: DockMount; picked: string; onpick: (at: string) => void } = $props();
-  const what = $derived(m.has?.name || (m.unknown ? t("spacedock.mount.unknown") : m.kind === "MiningModifier" ? t("spacedock.mount.empty") : m.fixed ? "" : t("spacedock.mount.empty")));
-  const figure = $derived(m.has ? figures(m.has, null)[0] : undefined);
+  let { mount: m, picked, onpick, coat = "" }: { mount: DockMount; picked: string; onpick: (at: string) => void; /** The livery whose colors it shows. */ coat?: string } = $props();
+  const what = $derived(calledAt(m));
+  // (Its number and what it is, as one message: `spacedock.fig.<the figure's key>`.)
+  const figure = $derived(m.has ? figureSaid(m.has) : "");
   const where = $derived(whereOf(m));
 </script>
 
 {#snippet words()}
   <span class="what">
-    <span class="sub">{[timesName(m.n, mountName(m)), where ? whereName(where) : "", m.fixed ? t("spacedock.mount.fixed") : ""].filter(Boolean).join(" · ")}</span>
+    <span class="sub">{[timesName(m.n, mountName(m)), where ? whereName(where) : "", m.fixed ? t("spacedock.mount.fixed") : ""].filter(Boolean).join(" · ")}{#if m.changed}{" "}<span class="mine">· {m.get ? t("spacedock.mount.to_get", { n: m.get }) : t("spacedock.mount.changed")}</span>{/if}</span>
     {#if what}<span class="name">{what}</span>{/if}
   </span>
-  <!-- (Its number, then what it is, as one message: `spacedock.fig.<the figure's key>`.) -->
-  {#if figure}<span class="sub fig"><T id={figureKey(figure)} values={{ value: figure.value, label: figure.label }}>{#snippet n(number: string)}<span class="num">{number}</span>{/snippet}</T></span>{/if}
+  {#if coat}<Swatch id={coat} />{/if}
+  {#if figure}<span class="sub fig num">{figure}</span>{/if}
 {/snippet}
 
 <div class="mount" class:fixed={m.fixed}>
@@ -34,6 +35,7 @@
 
 <style>
   .mount {
+    container: mount / inline-size;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     min-width: 0;
@@ -78,6 +80,9 @@
       min-height: 44px;
     }
   }
+  .mine {
+    color: var(--accent);
+  }
   .fig {
     text-align: right;
   }
@@ -85,6 +90,13 @@
      (never in English: spec decision 343.1). */
   :global(:root:not([lang="en"])) .row {
     grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  }
+  /* Deep inside another there's no room beside the name: it goes under it. */
+  @container mount (max-width: 262px) {
+    .fig {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
   }
   .inner {
     display: flex;

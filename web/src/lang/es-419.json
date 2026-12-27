@@ -509,7 +509,6 @@
   "market.lists.none_hint_newer": "No se descargaron. Una versión más reciente puede traerlas. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
   "market.uex.off_ask": "¿Dejar de usar las listas de precios de UEX, en todas las utilidades, y eliminarlas de esta PC?",
   "market.mounts.note.inside": "Solo lo que va dentro: escudos, radiadores, generadores, motores cuánticos y aceleradores de salto.",
-  "market.mounts.off_ask": "¿Dejar de pedir a FleetYards los anclajes de las naves, y eliminarlos de esta PC?",
   "market.none.recent": "No hay nada parecido entre lo que viste.",
   "market.goes.none_picked": "Ninguna de las naves que elegiste hasta ahora",
   "market.goes.only_picked": "Solo se miran las naves que elegiste en {label}.",
@@ -550,9 +549,6 @@
   "refinery.job.early.ask": "Solo se conserva lo que volvió, y el trabajo termina.",
 
   "spacedock.wait.files": "{remote, select, yes {{tool} lee sus naves de los archivos de tu juego. Aún no se han leído: tarda unos segundos, y Star Citizen tiene que estar instalado en la PC.} other {{tool} lee sus naves de los archivos de tu juego. Aún no se han leído: tarda unos segundos, y Star Citizen tiene que estar instalado en esta PC.}}",
-  "spacedock.ship.inside": "Solo lo que lleva dentro: escudos, radiadores, generadores, motores cuánticos y aceleradores de salto.{failed, select, yes { {error}, así que no se muestran los cañones, los portamisiles ni lo demás.} other {}}",
-  "spacedock.ship.inside_ask": "Solo lo que lleva dentro: escudos, radiadores, generadores, motores cuánticos y aceleradores de salto. Para los cañones, los portamisiles y lo demás hacen falta sus anclajes, que vienen de <a>FleetYards.net</a>, un sitio de la comunidad. El sitio ve entonces tu dirección IP y qué naves eliges aquí.",
-  "spacedock.mounts.at_pc": "Puedes activarlo en la PC.",
   "spacedock.kind.jumpdrive": "{n, plural, one {Acelerador de salto} other {Aceleradores de salto}}",
   "spacedock.kind.salvagehead": "{n, plural, one {Cabezal de recuperación} other {Cabezales de recuperación}}",
   "spacedock.kind.salvagemodifier": "{n, plural, one {Módulo de recuperación} other {Módulos de recuperación}}",

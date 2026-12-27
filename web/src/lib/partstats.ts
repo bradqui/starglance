@@ -13,7 +13,7 @@ export interface StatRow {
 
 /** A number as the language writes it, with its thousands and up to so many decimals (three at
  * the most), none of them a zero at the end: "1,471", "5.7", "0.25" ("1 471", "5,7" in French). */
-function n(v: number, digits = 0): string {
+export function written(v: number, digits = 0): string {
   const size = Math.abs(v);
   const shift = 10 ** digits;
   // (Rounded as the number is written, so 5.15 is 5.2 and not the 5.1 its bits would give.)
@@ -21,6 +21,7 @@ function n(v: number, digits = 0): string {
   return whole((v < 0 ? -all : all) / shift);
 }
 /** Few enough digits to compare, and never "0" for something that isn't. */
+const n = written;
 const some = (v: number): string => n(v, Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 1 ? 1 : 3);
 const plain = (v: number) => some(v);
 const s = (v: number) => t("item.stat.value.s", { n: some(v) });
@@ -54,6 +55,10 @@ const FOLLOWS: Record<string, Key> = {
   Infrared: "item.stat.follows.infrared",
 };
 const follows = (v: string) => (Object.hasOwn(FOLLOWS, v) ? t(FOLLOWS[v]) : v);
+/** One kind of damage, or what a missile follows, by the agent's id for it ("energy",
+ * "CrossSection"): what a list of parts is narrowed to (lib/spacedock.ts). Anything else (a
+ * part's class, which is the game's own word) as it came, with a capital. */
+export const sortWord = (id: string): string => (Object.hasOwn(FOLLOWS, id) ? follows(id) : kinds(id));
 
 /** A figure: the agent's name for it, the key of what it's called, and how it's written. */
 type Shown = [key: string, label: Key, write: (v: never, all: PartStats) => string];
@@ -163,3 +168,5 @@ const rows = (stats: PartStats, shown: Shown[]): StatRow[] =>
 export function statRows(stats: PartStats): { does: StatRow[]; ship: StatRow[] } {
   return { does: rows(stats, DOES[stats.kind] ?? []), ship: rows(stats, ON_THE_SHIP) };
 }
+/** The order they come in, for a kind: all there can be. */
+export const statOrder = (kind: string): { does: string[]; ship: string[] } => ({ does: (DOES[kind] ?? []).map(([key]) => key), ship: ON_THE_SHIP.map(([key]) => key) });
