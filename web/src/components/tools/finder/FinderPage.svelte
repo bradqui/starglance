@@ -28,7 +28,7 @@
     type Shop,
     type Sort,
   } from "../../../lib/finder.svelte";
-  import { FLEETYARDS_URL, lists, openLists, switchMounts, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
@@ -39,6 +39,7 @@
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
+  import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
@@ -93,18 +94,6 @@
 
   const mounts = $derived(s?.mounts ?? null);
   const mounted = $derived(!!mounts?.known.includes(query.fits));
-  let mountsFailed = $state("");
-  async function setMounts(on: boolean) {
-    switching = true;
-    mountsFailed = "";
-    try {
-      await switchMounts(on, query.fits);
-    } catch (e) {
-      mountsFailed = (e as Error).message;
-    } finally {
-      switching = false;
-    }
-  }
 
   let switching = $state(false);
   async function set(on: boolean) {
@@ -364,15 +353,6 @@
     yes="Switch it off"
     onyes={() => set(false)}
   />
-  {#if mounts?.on}
-    <Ask
-      class="set-btn small"
-      label="Stop getting ships' mounts"
-      question="Stop asking FleetYards for ships' mounts, and delete them from this PC?"
-      yes="Stop"
-      onyes={() => setMounts(false)}
-    />
-  {/if}
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
@@ -505,19 +485,7 @@
                 <p class="note">
                   What goes on it as it comes, by its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>. Liveries aren't in it.
                 </p>
-              {:else if mounts?.fetching === query.fits}
-                <p class="note" aria-live="polite">What goes inside it. Getting its mounts from FleetYards.net, for the guns and the rest…</p>
-              {:else}
-                <p class="note">
-                  Only what goes inside it: shields, coolers, power plants, quantum and jump drives.
-                  {#if mounts?.on}{mounts.errors[query.fits] ? `${mounts.errors[query.fits]}, so guns, racks and the rest aren't shown.` : ""}{:else if mounts}Guns, racks and the rest need its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. It then sees your IP address and which ships you pick here.{/if}
-                </p>
-                {#if mounts && !mounts.on}
-                  {#if view.remote}<p class="note">You can switch this on at the PC.</p>
-                  {:else}<div><button type="button" class="set-btn small" disabled={switching} onclick={() => setMounts(true)}>Get ships' mounts</button></div>{/if}
-                {/if}
-              {/if}
-              {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
+              {:else}<MountsNote cls={query.fits} prefs={host.prefs} {mounts} goes />{/if}
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>

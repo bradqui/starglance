@@ -1,3 +1,4 @@
+import { settled, type FleetYards } from "./fleetyardsyes";
 import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
@@ -78,11 +79,12 @@ export interface Prefs {
   /** Those layouts, one tap each: in the top bar (under it when there's no room), always
    * under it, or not at all. */
   quickRow: QuickRow;
-  /** Ship holograms (decision 53): ask first; real models from FleetYards; our generic
-   * ship; or the drawn outline. */
+  /** Everything from FleetYards, or nothing (decision 394.1, fleetyardsyes.ts): asked about once. */
+  fleetyards: FleetYards;
+  /** How ships are drawn (decision 53): real models, which are FleetYards'; our generic ship; or
+   * the drawn outline. "ask": as they come, real with FleetYards on. */
   shipModels: ShipModels;
-  /** Pictures of opened items and ships from FleetYards (decision 354.1): ask first. A yes to
-   * ship models isn't one to these: they tell FleetYards what's looked up. */
+  /** Pictures of opened items and ships, FleetYards' too (decision 354.1). "ask": as they come. */
   itemPictures: ItemPictures;
   /** Which holograms stay still instead of turning. */
   still: Still;
@@ -129,6 +131,7 @@ export function defaultPrefs(): Prefs {
     layout: DEFAULT_LAYOUT,
     custom: "auto",
     quickRow: "bar",
+    fleetyards: "ask",
     shipModels: "ask",
     itemPictures: "ask",
     still: "none",
@@ -191,8 +194,7 @@ export function parsePrefs(saved: unknown): Prefs {
     layout: isLayout(raw.layout) ? raw.layout : d.layout,
     custom: typeof raw.custom === "string" && raw.custom.length <= 40 ? raw.custom : d.custom,
     quickRow: ["below", "off"].includes(raw.quickRow) ? raw.quickRow : d.quickRow,
-    shipModels: ["real", "generic", "outline"].includes(raw.shipModels) ? raw.shipModels : "ask",
-    itemPictures: ["on", "off"].includes(raw.itemPictures) ? raw.itemPictures : "ask",
+    ...settled(raw),
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),

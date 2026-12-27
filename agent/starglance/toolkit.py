@@ -11,7 +11,7 @@ from __future__ import annotations
 import inspect
 import sqlite3
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
 from .errors import Coded, Did, Invalid, Value, telling
 
@@ -33,6 +33,28 @@ class Activity:
     label: str
     operator: str | None = None
     """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
+
+
+class Meant(NamedTuple):
+    """Something you have that's for a ship (``Tool.meant``)."""
+
+    entry: str
+    line: str
+    """What counts on it (a claim's ``for_id``)."""
+    n: float
+    yours: bool
+    """For the ship that was asked about, and not another."""
+
+
+class Awaited(NamedTuple):
+    """Something still wanted for a ship (``Tool.awaits``)."""
+
+    kind: str
+    line: str
+    """A claim's ``for_kind`` and ``for_id``: what counts it once it's there."""
+    what: tuple[str, str]
+    """Its id and name (``prices.same``)."""
+    n: int
 
 
 class Refused(Coded, RuntimeError):
@@ -135,6 +157,20 @@ class Tool:
         """What its page gets. From its own details and the ledger, and it has to stand rows
         of other tools', of the same kind too."""
         raise NotImplementedError
+
+    def meant(self, ship: str, cls: str) -> list[Meant]:
+        """What it counts on that's for a ship, this one (a ``cls``) or another, and isn't
+        fitted to one: so a part got for one ship isn't put on another."""
+        return []
+
+    def awaits(self, ship: str, cls: str) -> list[Awaited]:
+        """What it still wants for a ship of yours (a ``cls``)."""
+        return []
+
+    def wears(self, ship: str) -> list[tuple[str, float]]:
+        """The parts on a ship that it keeps itself, as entries of its own: each by the game's
+        class, "" when it doesn't know, and how much it holds."""
+        return []
 
     def totals(self, sid: str) -> dict | None:
         """What one of its sessions came to, for the list of sessions."""

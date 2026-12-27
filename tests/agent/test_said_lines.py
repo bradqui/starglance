@@ -56,6 +56,9 @@ FROM = (
     "test_fits.py",
     "test_shipfacts.py",
     "test_error_codes.py",
+    "test_spacedock.py",
+    "test_loadouts.py",
+    "test_fitting.py",
     "test_said_lines.py::test_what_no_other_test_has_a_tool_say",
 )
 """The tests whose tools' lines are collected."""
@@ -245,6 +248,11 @@ def test_what_no_other_test_has_a_tool_say():
     assert said == "Test Kite is yours."
     said = did("Your list still counts it.", "cargo.did_list_still_counts")
     assert list(said.told) == [{"code": "cargo.did_list_still_counts"}]
+    # Requisitions': several parts put on a list for no ship in particular.
+    said = did(
+        "{count} parts added to {list}.", "shopping.did_parts_added", count=3, list="Hull C refit"
+    )
+    assert said == "3 parts added to Hull C refit."
 
 
 # ---------------------------------------------------------------- writing it again
