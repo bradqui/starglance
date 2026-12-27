@@ -60,7 +60,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | mining bag / crate | sacca / cassa |
 | rack (for bags, for missiles) | rastrelliera |
 | stowed / hold | in stiva / stiva |
-| bag slots / loadout | slot per sacche / dotazione |
+| bag slots / the bags a ship carries (Quarry's "loadout") | slot per sacche / dotazione |
 | carrier (a ship that carries bags) | nave da trasporto, "Trasporto" |
 | Update contents / Capture Cargo | Aggiorna contenuto / Cattura carico |
 | the game's cargo list | elenco del carico |
@@ -95,7 +95,13 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | rate of fire / range / lock (a missile's) | cadenza di tiro / portata / aggancio |
 | spool / cooldown (a quantum drive's) | a regime / recupero |
 | destroyed (a ship) / claim it again | distrutta / richiederla di nuovo all’assicurazione |
-| liveries | livree |
+| livery / the paint it comes in | livrea / la verniciatura di serie |
+| painted (the 3D ship) | verniciata |
+| loadout (the parts picked for a ship in Spacedock) | equipaggiamento |
+| fit a part / fitted / take out | montare / montato / togliere |
+| on it now (a part / a livery / a loadout on your ship) | Montato ora / Applicata ora / Sulla nave |
+| grade / class (a part's) | grado / classe |
+| salvo | salva |
 
 A tool's name goes into a sentence without an article, as a name: "Apri Mercato", "in Cava", "Aggiungi a Libro mastro". A string that writes a name out itself uses one ("nel Mercato").
 
@@ -151,6 +157,20 @@ Spacedock (Bacino spaziale), a part's figures, loot, ships' mounts from FleetYar
 37. **What a mining laser changes about a rock** (`item.stat.rock.*`) follows the game's mining screen: "Finestra di carica", "Indice di carica", "Aggregamento", "Danno da frantumazione", "Indice di sovraccarico".
 38. **Where a mount is** (`spacedock.where.*`): "muso", "mento", "punta alare", "fusoliera", "ventre", and "prua" and "poppa" for front and rear.
 39. **"elenco" for Quarry's list of ships** ("Fuori elenco", "resta nell’elenco"), since "lista" is a list in Requisizioni.
+
+Spacedock's loadouts, liveries, a loadout's totals and the one question about FleetYards were added on 2026-12-26, by a machine too:
+
+40. **"equipaggiamento" for a loadout,** the game's own word ("Equipaggiamento della nave"). Quarry's "dotazione" stays for the bags a ship carries.
+41. **"Montato" for fitted,** with "Monta" and "Togli" on the buttons, "Montato ora" for the part on a mount now and "Niente montato" for an empty one. "Di serie" stays for what the ship comes with ("Rimetti quello di serie").
+42. **Three ways to say "on it now",** by what is on the ship: "Montato ora" for a part, "Applicata ora" for a livery ("Applicala" puts it on), and "Sulla nave" for the loadout your real ship has ("Ora sulla nave c’è questo", "È sulla tua nave ora").
+43. **"livrea" for a livery and "verniciatura" for paint:** "La verniciatura di serie" for the paint a ship is sold in, "Verniciata" for the 3D ship in its colors. The game's label for the paint slot is "Verniciatura", and its descriptions say "livrea".
+44. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Un sì vale per tutto ciò che Starglance mostra da lì", "FleetYards.net vede così il tuo indirizzo IP e quali navi e oggetti apri." These ask for trust and must say exactly what the English says.
+45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Il componente {part} è venuto via con ciò che c’era lì.", "{count} componente spostato sulla nave, {added} in più nel tuo Libro mastro." where the second number may be one or several, "Su {ship} c’è ciò che ha di serie."
+46. **A loadout's totals** (`spacedock.total.*`): "Danni per salva", "Fuoco continuo", "Energia consumata al massimo", "A regime in", "Minerale che contiene".
+47. **A mining module's figures** (`spacedock.fig.*`) use the game's mining words after "di": "di finestra di carica", "di indice di carica", "di aggregamento", "di danno da frantumazione", "di indice di sovraccarico".
+48. **Views of the 3D ship:** "Angolata", "Dall’alto", "Di lato", and "Ologramma" beside "Verniciata".
+49. **A ship's size** (`spacedock.about.size.*`) is feminine, as on the Hangar page: "Piccola", "Media", "Grande". "Snub" and "Capital" stay; the game says "ausiliario" and "Vascello di punta".
+50. **Which of several mounts alike:** "Sinistra", "Destra", "In alto", "In basso", "Davanti", "Dietro", joined as "Sinistra in alto".
 
 ## Errors
 
