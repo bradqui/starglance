@@ -861,7 +861,8 @@ class Mining(Selling, Changing):
 
     def _bag_type(self, tid: str) -> dict:
         if tid.startswith("game:"):
-            return {"id": tid, **self._game_bag(tid[5:])._asdict()}
+            bag = self._game_bag(tid[5:])
+            return {"id": tid, "name": bag.name, "capacity": bag.scu, "cls": bag.cls}
         row = self.db.execute(
             "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
             "AND name = 'bag_type' AND key = ?",
