@@ -107,7 +107,7 @@ export function bagsFor(m: Pick<MiningState, "bag_types" | "bag_presets">, room:
 /** Why a bag doesn't go on a ship, "" when it does or nobody knows. */
 export function misfit(kind: BagKind | undefined, room: Room | null | undefined, ship: string): string {
   if (!kind?.cls || !room || room.bags.includes(kind.cls)) return "";
-  return room.slots ? `The game doesn't let a ${kind.name} go on ${ship}.` : `${ship} has no room for bags on a rack.`;
+  return room.slots ? `The game doesn't let a ${kind.name} go on ${ship}.` : `${ship} has no room for pods on a rack.`;
 }
 
 /** "Example Shield", or "3 items"; "" for none. */
@@ -305,12 +305,21 @@ export function bagRows(bags: MBag[]): BagRow[] {
   return rows.sort((a, b) => rank(a) - rank(b) || first(a) - first(b));
 }
 
-/** "Bags 9–12" or "Bags 3, 5 and 8". */
+/** A kind of pod with what it holds: "Kite Ore Pod · 16 SCU". One nobody has the game's name for
+ * says that itself. */
+export const podKind = (name: string, holds: number): string => (/\d SCU$/.test(name) ? name : `${name} · ${holds} SCU`);
+/** The same beside how full it is, where there's little room: " · Kite", and "" when that says no more. */
+export function podShort(name: string): string {
+  const own = name.replace(/(\s*\bore)?\s*\b(pod|bag)(, [\d.]+ SCU)?$/i, "").trim();
+  return own && ` · ${own}`;
+}
+
+/** "Pods 9–12" or "Pods 3, 5 and 8". */
 export function bagNames(bags: MBag[]): string {
   const ns = bags.map((b) => b.n).sort((a, b) => a - b);
-  if (ns.length === 1) return `Bag ${ns[0]}`;
+  if (ns.length === 1) return `Pod ${ns[0]}`;
   const run = ns.every((n, i) => i === 0 || n === ns[i - 1] + 1);
-  return run ? `Bags ${ns[0]}–${ns[ns.length - 1]}` : `Bags ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`;
+  return run ? `Pods ${ns[0]}–${ns[ns.length - 1]}` : `Pods ${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`;
 }
 
 export function sumFill(bags: MBag[]): number {
