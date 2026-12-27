@@ -168,6 +168,12 @@
     flex-wrap: wrap;
     gap: 8px;
   }
+  /* (five buttons in one row on a tablet, in the widest design) */
+  @media (pointer: coarse) {
+    .acts {
+      gap: 6px;
+    }
+  }
   .end {
     justify-content: flex-end;
   }
