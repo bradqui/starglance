@@ -92,6 +92,9 @@
     gap: 8px;
   }
   .tabs {
+    display: flex;
+    align-items: center;
+    min-height: var(--ctl, 30px); /* a button's, on a row of their own too */
     flex: 0 1 auto;
     min-width: 0;
     max-width: 100%;

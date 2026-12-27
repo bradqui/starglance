@@ -125,7 +125,8 @@ Spacedock shows any ship the way it comes, and what else goes on it.
 - **See it in 3D,** with its guns and racks, if you click **Yes, show them** when Spacedock asks. The ship stands between its mounts, with a line to where each one is. Drag to turn it, and double-click to put it back. **Angle**, **Top** and **Side** under it show it from there, and on a PC the mouse wheel brings it closer. You can also click a gun or another part on the ship itself, or tap it. When you click a mount, the ship turns to it and comes closer, and the other mounts are out of the way until you close it. On a phone, the ship is above the list. The models come from FleetYards.net, under the same setting as the ship in your cockpit.
 - **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
 - **Parts no shop sells** are in a list of their own under the ones you can buy or craft. They can go on a shopping list too.
-- **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
+- **Show one kind** with the choice beside **Sort**: a kind of damage for guns, what missiles follow, or a class such as military or stealth for shields and other systems.
+- **Click a part** for all its figures beside those of the part that's on the ship now, and every shop that sells it. **‹** and **›** go to the previous and the next part. You can add it to a shopping list from there.
 - **Guns, racks and the rest** come from FleetYards.net with the 3D ship: one yes gets both. If you'd rather not have the ship in 3D, pick **Generic** or **Outline** under **Settings → Display → Ship models**, and you still get these. Without FleetYards.net, you see what's inside the ship: shields, coolers, power plants, and quantum and jump drives.
 
 ### Loadouts

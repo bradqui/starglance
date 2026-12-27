@@ -3,6 +3,7 @@
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
   import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
+  import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
@@ -23,6 +24,7 @@
     back,
     adds,
     forShip,
+    fitted = null,
     way: asked,
     onclose,
   }: {
@@ -38,6 +40,8 @@
     adds: boolean;
     /** What's added is for this ship. */
     forShip?: ForShip;
+    /** The part it would take the place of, to compare with. */
+    fitted?: { name: string; stats: Stats | null } | null;
     /** What the results are found by: crafted or looted goes before the shops (360.3). */
     way: "" | Get;
     onclose: () => void;
@@ -95,7 +99,7 @@
   {/if}
   {#if item.stats}
     {#if !item.fits}<p class="fits"><span class="label">Size {item.stats.size}</span></p>{/if}
-    <PartStats stats={item.stats} />
+    <PartStats stats={item.stats} {fitted} />
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
     <p class="sub onlist"><span class="chip waychip listed">On list</span> {w.list}: {w.amount} wanted{w.met ? `, ${w.met} met` : ""}</p>

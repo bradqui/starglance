@@ -370,6 +370,8 @@ class Dock:
             "cls": part.cls,
             "name": part.name,
             "size": part.size,
+            "grade": part.grade,
+            "make": part.make,
             "stats": stats,
         }
 

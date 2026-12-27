@@ -28,7 +28,7 @@ from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
 from .partstats import stats
 
-VERSION = 5
+VERSION = 6
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
@@ -70,6 +70,9 @@ RSI's "Q&A: Drake Golem" says so of its laser."""
 
 _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
+_FACT = re.compile(r"([A-Z][^:.!?]{0,30}): *(\S.{0,79})")
+"""A line a part's description starts with: "Grade: A"."""
+_WORDS = re.compile(r"[A-Za-z][A-Za-z -]{0,23}")
 _MARK = re.compile(r"mk\d+")
 _NAMED = "@vehicle_name"
 """What a ship's name goes by in the text file, before its class."""
@@ -125,6 +128,9 @@ class Part(NamedTuple):
     """In lower case."""
     places: tuple[Mount, ...] = ()
     """Its own places, all empty: a rack's for missiles, a gimbal's for a gun."""
+    grade: str = ""
+    make: str = ""
+    """Its grade ("A") and class ("Military"), which only its description says (397.1)."""
 
     @property
     def place(self) -> tuple:
@@ -174,6 +180,8 @@ class ShipFacts:
                 p["stats"],
                 c.lower(),
                 tuple(_place(m) for m in p["places"]),
+                p.get("grade", ""),
+                p.get("make", ""),
             )
             for c, p in read["parts"].items()
         }
@@ -382,7 +390,22 @@ class _Reading(Look):
             "tags": _tags(what.get("Tags")),
             "stats": stats(self, what["Type"], parts),
             "places": self.places(parts),
+            **self.said_of(what),
         }
+
+    def said_of(self, what: dict[str, Any]) -> dict[str, str]:
+        """A part's grade and class: its description starts with facts, one on each line, and
+        what comes after the first line that's none is a text."""
+        text = self.text(self.go(what.get("Localization")).get("Description"))
+        facts: dict[str, str] = {}
+        for line in text.replace("\\n", "\n").replace("\xa0", " ").split("\n"):
+            if not (line := line.strip()):
+                continue
+            if (fact := _FACT.fullmatch(line)) is None:
+                break
+            if _WORDS.fullmatch(fact[2]):
+                facts.setdefault(fact[1], fact[2])
+        return {"grade": facts.get("Grade", ""), "make": facts.get("Class", "")}
 
     def places(self, parts: dict[str, Any]) -> list[dict]:
         """The places on a part for others we know kinds of."""
@@ -427,9 +450,9 @@ class _Reading(Look):
 def extract(data: bytes, ini: str) -> dict:
     """``{"ships": {class: {id, name, maker, also, tags, bags, parts}}, "bags": {class: {id,
     name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags, stats,
-    places}}, "left": ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one
-    for each it comes with, of ``INSIDE`` only; ``also``: the class its name goes by, where
-    that's another."""
+    places, grade, make}}, "left": ships that couldn't be told apart}``. A ship's ``bags`` and
+    ``parts``: one for each it comes with, of ``INSIDE`` only; ``also``: the class its name goes
+    by, where that's another."""
     reading = _Reading(GameDb(data), texts(ini))
     bags: dict[str, dict] = {}
     fits: dict[str, dict] = {}
