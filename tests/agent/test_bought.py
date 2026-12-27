@@ -26,7 +26,7 @@ from .test_buying import (
 )
 from .test_buying import shelf as off_a_shelf
 from .test_tool_contract import new
-from .test_tools import T0
+from .test_tools import T0, snap
 
 STATION = "Example Station"
 SUIT, METAL, ODD = (f"{x * 8}-0000-4000-8000-000000000001" for x in "ef1")
@@ -236,6 +236,8 @@ def test_adding_some_changes_nothing_for_later(book):
 def test_what_nobody_can_name_waits_for_one(book):
     rid = book.buy(ODD)
     assert book.read == 1, "the game's files are asked for"
+    book.shop.again()
+    assert book.read == 1, "once"
     with pytest.raises(ValueError, match="no name"):
         book.do("keep", ids=[rid])
     book.do("track", item=ODD, on=True)
@@ -245,6 +247,20 @@ def test_what_nobody_can_name_waits_for_one(book):
     assert book.things() == {"Whatsit": ("item", 1, STATION)}
     rows = {r["id"]: r for r in book.state["rows"]}
     assert rows[later]["entries"] and not rows[rid]["entries"], "only the one bought after"
+
+
+def test_the_files_arent_read_while_you_play(book):
+    book.tools.feed(snap(T0))
+    book.buy(ODD)
+    book.shop.again()
+    assert book.read == 0 and book.row["name"] is None, "it's there, without its name"
+    book.tools.clock.t += 5 * MIN
+    book.shop.again()
+    assert book.read == 1, "back at the menus, or the game is closed"
+    book.tools.feed(snap(book.tools.clock.t))
+    book.buy(ODD)
+    book.do("look")
+    assert book.read == 2, "or the Ledger is opened"
 
 
 def test_a_name_of_your_own(book):
@@ -282,6 +298,16 @@ def test_who_runs_a_material(book):
         "Example Scrap": ("commodity", 10, STATION),
         "Example Metal": ("refined", 0.5, STATION),
     }
+
+
+def test_a_commodity_is_sold_by_the_scu(book):
+    book.do("track_kind", kind="trade", on=True)
+    book.buy(ALLOY, n=10)
+    said = book.do("sold", id=book.row["entries"][0], amount=2.5, price=900)
+    assert said["said"] == "2.50 SCU of Example Scrap: sold for 900 aUEC."
+    assert book.row["left"] == 7.5
+    book.do("move", id=book.row["entries"][0], place="on me")
+    assert book.things()["Example Scrap"] == ("commodity", 7.5, "On me")
 
 
 def test_a_ship_is_asked_about(book):

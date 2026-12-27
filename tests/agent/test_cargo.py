@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from starglance.toolkit import Ask
-from starglance.toolledger import HAD
+from starglance.toolledger import COMMODITY, HAD, ME
 from starglance_shared import Location
 
 from .test_tool_contract import SHELF, THING, ask, new, refinery_samples, shopping_samples
@@ -413,3 +413,104 @@ def test_undo_never_puts_a_thing_in_a_ship_thats_gone(hold_, action, body):
     with pytest.raises(ValueError, match="changed since"):
         hold_.do("undo", rev=done["undo"])
     assert hold_.dump() == before, "refused, it changed nothing"
+
+
+# ---------------------------------------------------------------- on you, and by the SCU
+
+
+def scrap(hold_, n: float = 2.5, **where) -> str:
+    """A lot of a commodity, with what was paid for it, as a purchase leaves it."""
+    where = where or {"place": "Area18", "state": "stored"}
+    with hold_.tools.store.write() as db:
+        kept = {"t": T0, "source": "assumed", "unit": "SCU", "what_id": f"uuid:{THING}"}
+        return hold_.led.add(db, COMMODITY, "Example Scrap", amount=n, **kept, **where)
+
+
+def test_on_you_is_one_place_however_its_typed_and_never_a_ships(hold_):
+    pens = hold_.add("Medpen", amount=3, place="Area18")
+    moved = hold_.do("move", id=pens, amount=2, place=" on  ME ")
+    assert moved["said"] == "2 × Medpen: now on you."
+    assert hold_.all()[moved["thing"]]["place"] == ME
+    hold_.do("move", id=pens, place=ME)
+    assert [p["label"] for p in hold_.c.state()["places"]] == [ME]
+    with pytest.raises(ValueError, match="there already"):
+        hold_.do("move", id=pens, place="on me")
+    ship = hold_.add("Hull", kind="ship")
+    before = hold_.dump()
+    for action, body in [("move", {"id": ship}), ("add", {"name": "Hull", "kind": "ship"})]:
+        with pytest.raises(ValueError, match="can't carry a ship"):
+            hold_.do(action, **body, place="On me")
+    assert hold_.dump() == before
+
+
+def test_a_commodity_is_changed_by_the_scu_and_each_change_can_be_undone(hold_):
+    ship = hold_.add("Hull", kind="ship", place="Area18")
+    eid = scrap(hold_)
+    assert hold_.all()[eid]["free"] and hold_.all()[eid]["removable"]
+    for action, body, said in [
+        ("move", {"into": ship}, "2.50 SCU of Example Scrap: now in Hull."),
+        ("move", {"amount": 0.75, "place": ME}, "0.75 SCU of Example Scrap: now on you."),
+        ("used", {"amount": 1}, "1.00 SCU of Example Scrap: used."),
+        ("lost", {}, "2.50 SCU of Example Scrap: lost."),
+        ("sold", {"amount": 0.5, "price": 900}, "0.50 SCU of Example Scrap: sold for 900 aUEC."),
+        ("known", {}, "Example Scrap: still there."),
+        ("forget", {}, "Example Scrap is no longer recorded as yours."),
+    ]:
+        before = hold_.dump()
+        hold_.tools.clock.t += 1000
+        done = hold_.do(action, id=eid, **body)
+        assert done["said"] == said
+        hold_.do("undo", rev=done["undo"])
+        assert hold_.dump() == before, action
+    sold = hold_.do("sold", id=eid, amount=0.5, price=900)
+    assert hold_.all()[eid]["n"] == 2 and sold["thing"] == eid
+    assert [r[0] for r in hold_.rows(INCOME)] == [900]
+    for bad in (0, -1, 2.01, True, "1", float("nan"), 0.0001):
+        with pytest.raises(ValueError):
+            hold_.do("used", id=eid, amount=bad)
+    hold_.do("used", id=eid, amount=1.9999)
+    assert eid not in hold_.all(), "a rounding's crumb isn't left behind"
+
+
+def test_things_are_still_counted_in_whole_numbers(hold_):
+    pens = hold_.add("Medpen", amount=3)
+    with pytest.raises(ValueError, match="whole number"):
+        hold_.do("used", id=pens, amount=1.5)
+
+
+def test_every_lot_in_a_ship_goes_where_the_ships_things_go(hold_):
+    """Two of one commodity are two entries: neither may be missed."""
+    ship = hold_.add("Hull", kind="ship", place="Area18")
+    inside = {"inside": ship, "how": "stowed", "state": "aboard", "phase": "moving"}
+    lots = {scrap(hold_, 1, **inside), scrap(hold_, 2, **inside)}
+    with pytest.raises(ValueError, match="There's 2 things in Hull"):
+        hold_.do("move", id=ship, place="Lorville")
+    hold_.do("move", id=ship, place="Lorville", aboard="stay")
+    assert {i for i, t in hold_.all().items() if t["place"] == "Area18"} == lots
+    for eid in lots:
+        hold_.do("move", id=eid, into=ship)
+    with pytest.raises(ValueError, match="There's 3.00 SCU in Hull"):
+        hold_.do("forget", id=ship)
+    hold_.do("forget", id=ship, aboard="stay")
+    assert {i for i, t in hold_.all().items() if t["place"] == "Lorville"} == lots
+
+
+@pytest.mark.parametrize("n", [1, 2])
+def test_quarrys_remove_takes_every_lot_to_the_station(hold_, n):
+    ship = {"action": "ship_add", "name": "Mole", "type": "ARGO MOLE", "role": "carrier"}
+    ask(hold_.tools, "mining", {**ship, "rack": 0})
+    mole = next(t["id"] for t in hold_.all().values() if t["name"] == "Mole")
+    inside = {"inside": mole, "how": "stowed", "state": "aboard", "phase": "moving"}
+    lots = {scrap(hold_, 2.5, **inside) for _ in range(n)}
+    (seen,) = hold_.tools.tool("mining").state()["ships"]
+    lot = {"name": "2.50 SCU of Example Scrap", "amount": 1, "kind": COMMODITY}
+    assert seen["things"] == [lot] * n and seen["refined"] == []
+    left = {"action": "ship_remove", "id": mole, "aboard": "station", "place": "Area18"}
+    said = ask(hold_.tools, "mining", {**left, "still": False})
+    assert ("2.50 SCU of Example Scrap" if n == 1 else "2 items") in str(said)
+    assert {i for i, t in hold_.all().items() if t["place"] == "Area18"} == lots
+
+
+def test_the_price_lists_know_a_commodity(hold_):
+    eid = scrap(hold_)
+    assert hold_.do("look")["known"][eid]["id"] == THING

@@ -20,7 +20,7 @@ This page is the short version. The full policy, with every file and setting, is
 - The game's own descriptions of items and ships, also from `Data.p4k`, once per game version, when you open one in the Market, Requisitions or the Ledger. They're never sent to your fleet.
 - How things are crafted, also from `Data.p4k`, once per game version, when you open the Market or your blueprints in the Ledger.
 - What contracts are called and what reputation they give, also from `Data.p4k`, once per game version, when you open Reputation in the Ledger.
-- What shops sell: each item's name and kind, also from `Data.p4k`, once per game version, when you open Bought in the Ledger or buy something Starglance has no name for yet.
+- What shops sell: each item's name and kind, also from `Data.p4k`, once per game version, when you open Bought in the Ledger, or once you've stopped playing after buying something Starglance has no name for yet.
 - What can turn up as loot, how rare it is, and where the game singles it out for, with those places' names, from the same file at the same time.
 - What ships are called and which mining bags, shields, and other parts they come with, from the same file, when you open Quarry or the Market.
 

@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from .goods import SORTS
 from .toolblueprints import KEEPER, UUID
-from .toolledger import EPS, WRONG, Source, rounded
+from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -74,13 +74,16 @@ class Purchases:
         self.goods: dict[str, dict] = {}
         """Name and kind of everything there is, by the game's id; empty until it's read."""
         self.read_goods: Callable[[], None] = lambda: None
-        """Something was bought that has no name here: have the game's files read."""
+        """Have the game's files read: seconds of work, so never while you're playing unless
+        you opened a page that shows it."""
+        self._nameless = False
+        """Something was bought that has no name here, and the files weren't read since."""
         self._waiting: list[Bought] = []
         """Bought while the records couldn't be written."""
 
     def know(self, goods: dict[str, dict]) -> None:
         """What things are was read from the game's files."""
-        self.goods = goods
+        self.goods, self._nameless = goods, False
         self._settle()
         self.sessions.changed()
 
@@ -198,11 +201,24 @@ class Purchases:
             self._waiting = new
             return
         if any(x.item not in self.goods for x in fresh):
-            self.read_goods()
+            self._nameless = True
+            self._read_if_calm()
         self.sessions.changed()
 
+    def opened(self) -> None:
+        """A page that shows what things are is open."""
+        if self._nameless:
+            self._nameless = False
+            self.read_goods()
+
+    def _read_if_calm(self) -> None:
+        if not self.sessions.in_game():
+            self.opened()
+
     def again(self) -> None:
-        """Every half minute: what couldn't be written then."""
+        """Every half minute: what couldn't be written then, or was better left until you had
+        stopped playing."""
+        self._read_if_calm()
         if self._waiting:
             self.came()
         else:
@@ -339,7 +355,7 @@ class Purchases:
             name = self._model(own["cls"], name)
             called = self.sessions.yours.called(name)
         elif own["unit"] == "SCU":
-            kind = "refined" if good.get("refined") else "commodity"
+            kind = "refined" if good.get("refined") else COMMODITY
         eid = led.add(
             db,
             kind,
