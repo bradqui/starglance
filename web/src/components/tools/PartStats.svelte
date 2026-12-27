@@ -1,7 +1,7 @@
 <script lang="ts">
   // What a ship's part does, in figures (decision 372.1): what it's for first, then what it is on
   // the ship, which is opened when asked for. In Spacedock each figure is beside that of the part
-  // that's fitted (decision 0.1).
+  // that's fitted (decision 397.1).
   import { statRows, type PartStats } from "../../lib/partstats";
   import { compared, type Compared } from "../../lib/spacedock";
 

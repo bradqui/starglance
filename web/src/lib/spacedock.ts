@@ -28,7 +28,7 @@ export interface DockPart {
   cls: string;
   name: string;
   size: number;
-  /** "A", and "Military", where the game says so (decision 0.1). */
+  /** "A", and "Military", where the game says so (decision 397.1). */
   grade: string;
   make: string;
   stats: PartStats | null;
@@ -410,7 +410,7 @@ export interface Compared {
   other: string;
   beside: -1 | 0 | 1;
 }
-/** Two parts of a kind, figure by figure (decision 0.1): what either has. */
+/** Two parts of a kind, figure by figure (decision 397.1): what either has. */
 export function compared(stats: PartStats, other: PartStats): { does: Compared[]; ship: Compared[] } {
   const [a, b] = [statRows(stats), statRows(other)];
   const both = (of: "does" | "ship") => {
@@ -424,7 +424,7 @@ export function compared(stats: PartStats, other: PartStats): { does: Compared[]
   return { does: both("does"), ship: both("ship") };
 }
 
-/** What a list of parts can be narrowed to (decision 0.1): the kind of damage for what shoots, else
+/** What a list of parts can be narrowed to (decision 397.1): the kind of damage for what shoots, else
  * the class the game gives. "" for one that doesn't say. */
 export function sortOf(p: DockPart): string {
   const said = p.stats?.kind === "Missile" || p.stats?.kind === "WeaponGun" ? String((p.stats.kind === "Missile" ? p.stats.follows : p.stats.kinds) ?? "").split(",")[0] : p.make;

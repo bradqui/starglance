@@ -106,7 +106,7 @@
   let by = $state("");
   const sort = $derived(sorts.some((s) => s.id === by) ? by : sorts[0].id);
   const got = (p: FitPart) => !!p.sold?.ways.length;
-  // One damage or class (decision 0.1); on a mount that hasn't it, all of them again.
+  // One damage or class (decision 397.1); on a mount that hasn't it, all of them again.
   const choices = $derived(sortsOf(all));
   let only = $state("");
   const sole = $derived(choices?.all.includes(only) ? only : "");

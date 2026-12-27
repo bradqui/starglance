@@ -129,7 +129,7 @@ class Part(NamedTuple):
     """Its own places, all empty: a rack's for missiles, a gimbal's for a gun."""
     grade: str = ""
     make: str = ""
-    """Its grade ("A") and class ("Military"), which only its description says (0.1)."""
+    """Its grade ("A") and class ("Military"), which only its description says (397.1)."""
 
     @property
     def place(self) -> tuple:
