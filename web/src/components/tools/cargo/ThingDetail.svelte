@@ -7,11 +7,13 @@
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
   import Changes from "./Changes.svelte";
   import Mark from "./Mark.svelte";
+  import PutRight from "./PutRight.svelte";
 
   let {
     same,
@@ -24,10 +26,12 @@
     ships,
     places,
     here,
+    bought = [],
+    onbought,
     onpick,
     onchanged,
     onclose,
-  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
+  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; /** The purchases it came from. */ bought?: Purchase[]; onbought?: (id: string) => void; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
 
   const t = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
@@ -101,10 +105,21 @@
     </div>
     {/if}
   {/each}
+  {#if bought.length === 1 && writes && t.free && !gone && same.parts.length === 1}<div class="right"><PutRight thing={t} from={bought[0].place} {all} {ships} {places} onmoved={onchanged} /></div>{/if}
 </section>
 
 {#if writes && t.free && !gone && same.parts.length === 1}
   <Changes thing={t} {all} {ships} {places} {here} {onchanged} />
+{/if}
+
+{#if bought.length}
+  <section>
+    <h3>Bought</h3>
+    {#each bought.slice(0, 5) as p (p.id)}
+      <button type="button" class="part" title="See it in Bought" onclick={() => onbought?.(p.id)}><span class="at"><b>{dayOf(p.t, now)}, {clock(p.t)}</b>{#if p.place}<span class="sub">{p.place}</span>{/if}</span><span class="n num">{aUEC(p.paid)}</span></button>
+    {/each}
+    {#if bought.length > 5}<p class="sub">and {bought.length - 5} times before that</p>{/if}
+  </section>
 {/if}
 
 {#if inside.length}
@@ -223,6 +238,9 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 3px;
+  }
+  .right {
+    margin-top: 8px;
   }
   .foot {
     display: flex;

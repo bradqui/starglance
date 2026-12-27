@@ -4,6 +4,7 @@
   import { age, RINGS } from "../../../lib/finder.svelte";
   import { amount, byWhat, called, isFitted, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { askBlueprints, findBlueprints, latest, type Blueprint } from "../../../lib/blueprints";
+  import { every as everyBought, openBought, type Purchase } from "../../../lib/bought";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { askFactions, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
@@ -17,10 +18,13 @@
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
+  import Bought from "./Bought.svelte";
+  import BoughtDetail from "./BoughtDetail.svelte";
   import Mark from "./Mark.svelte";
   import Reputation from "./Reputation.svelte";
   import ReputationDetail from "./ReputationDetail.svelte";
   import ThingDetail from "./ThingDetail.svelte";
+  import Tracked from "./Tracked.svelte";
 
   let { state: part, host }: { state: CargoState | undefined; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -34,7 +38,7 @@
   let known = $state.raw<Record<string, Known>>({});
   const items = $derived(
     all
-      .filter((t) => t.kind === "item" || t.kind === "ship")
+      .filter((t) => ["item", "ship", "commodity"].includes(t.kind))
       .map((t) => t.id)
       .join(),
   );
@@ -68,9 +72,17 @@
   let factionsFailed = $state(false);
   let faction = $state<string | null>(null);
 
+  // What you bought (decision 0.1): everything, so most of it is in no place of yours. What's
+  // tracked is a page of its own, one press from it.
+  const shop = $derived(s?.bought ?? null);
+  const BOUGHT = "bought";
+  const TRACKED = "tracked";
+  let older = $state.raw<Purchase[]>([]);
+  let buy = $state<string | null>(null);
+
   let q = $state("");
   let sort = $state("");
-  let spot = $state(""); // a Where's key, "gone", "blueprints", "reputation", or everything
+  let spot = $state(""); // a Where's key, "gone", "blueprints", "reputation", "bought", "tracked", or everything
   let tab = $state<"where" | "what">("where");
   let chosen = $state<string | null>(null);
   let adding = $state(false);
@@ -83,7 +95,18 @@
   const prints = $derived(spot === BLUEPRINTS && !!bps);
   const stands = $derived(spot === REPUTATION && !!reps);
   /** What isn't anywhere, so it has a list of its own. */
-  const progress = $derived(prints || stands);
+  const bought = $derived(spot === BOUGHT && !!shop);
+  const tracks = $derived(spot === TRACKED && !!shop);
+  const progress = $derived(prints || stands || bought || tracks);
+  /** Its names are read from the game's files when it's looked at. */
+  const wantNames = $derived((bought || tracks) && live && asPC());
+  $effect(() => {
+    if (wantNames) openBought().catch(() => {}); // it all shows without names
+  });
+  const purchases = $derived(shop ? everyBought(shop, older) : []);
+  const bill = $derived(purchases.find((p) => p.id === buy));
+  /** One of them waits for an answer. */
+  const asked = $derived(purchases.some((p) => p.asks || p.wanted.length));
   const wanted = $derived(prints && live && asPC());
   const filesRead = $derived(bps?.read);
   $effect(() => {
@@ -167,23 +190,35 @@
     chosen = null;
     print = null;
     faction = null;
+    buy = null;
     ticking = false;
   }
-  const finds = $derived(stands ? "Find a faction" : prints ? "Find a blueprint" : "Find something you have");
+  function openThing(id: string) {
+    go("");
+    q = "";
+    sort = "";
+    chosen = id;
+  }
+  function openPurchase(id: string) {
+    go(BOUGHT);
+    q = "";
+    buy = id;
+  }
+  const finds = $derived(stands ? "Find a faction" : bought ? "Find something you bought" : prints ? "Find a blueprint" : "Find something you have");
   const near = (x: Where) => (x.ring === null ? "" : RINGS[x.ring]);
   const about = (x: Where) => (x.ship ? [x.ship.name !== x.ship.what ? x.ship.what : "", x.ship.place ?? "", scuIn(x.things) ? `${scuIn(x.things).toFixed(2)} SCU` : ""] : [near(x)]).filter(Boolean).join(" · ");
 
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const panel = $derived(stands ? !!faction : prints ? !!print : adding || !!same);
+  const panel = $derived(tracks ? false : bought ? !!buy : stands ? !!faction : prints ? !!print : adding || !!same);
   const listShown = $derived(!(single && panel));
 
   // A phone shows one or the other: a thing opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement | null>(null);
   let opened: string | null = null;
   $effect(() => {
-    const key = single && panel ? (stands ? faction : prints ? print : (same?.key ?? "add")) : null;
+    const key = single && panel ? (bought ? buy : stands ? faction : prints ? print : (same?.key ?? "add")) : null;
     if (key === opened || !root) return;
     const from = opened;
     opened = key;
@@ -215,26 +250,27 @@
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
-  {:else if !all.length && !s.gone.length && !adding && !progress && !printed.length && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length}
+  {:else if !all.length && !s.gone.length && !adding && !progress && !printed.length && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length && !shop?.rows.length && !shop?.back.length}
     <div class="wait">
       <p>Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
       {#if writes}<button type="button" class="set-btn" onclick={openAdd}>Add something you have</button>{/if}
+      {#if shop}<button type="button" class="set-btn" onclick={() => go(BOUGHT)}>Bought</button>{/if}
       {#if bps}<button type="button" class="set-btn" onclick={() => go(BLUEPRINTS)}>Blueprints</button>{/if}
       {#if reps}<button type="button" class="set-btn" onclick={() => go(REPUTATION)}>Reputation</button>{/if}
     </div>
   {:else}
     {#if listShown}
       <div class="bar">
-        <input class="set-input search" type="search" placeholder={finds} aria-label={finds} autocomplete="off" spellcheck="false" bind:value={q} />
+        {#if !tracks}<input class="set-input search" type="search" placeholder={finds} aria-label={finds} autocomplete="off" spellcheck="false" bind:value={q} />{/if}
         {#if writes}
           <span class="does">
-            {#if !(prints && ticking) && !stands}<button type="button" class="set-btn" onclick={openAdd}>{prints ? "Add blueprints" : "Add"}</button>{/if}
+            {#if !(prints && ticking) && (prints || !progress)}<button type="button" class="set-btn" onclick={openAdd}>{prints ? "Add blueprints" : "Add"}</button>{/if}
             <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? s.undo.said : "Nothing to undo"} onclick={() => s.undo && undo(s.undo.rev)}>Undo</button>
           </span>
         {/if}
         {#if !aside}
           <div class="pickers">
-            <select class="set-select" aria-label="Where" value={at || gone || progress ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
+            <select class="set-select" aria-label="Where" value={tracks ? BOUGHT : at || gone || progress ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
               <option value="">Everywhere</option>
               {#if ships.length}<optgroup label="Ships">{#each ships as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
               {#if places.length}<optgroup label="Places">{#each places as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
@@ -244,6 +280,7 @@
                   {#if reps}<option value={REPUTATION}>Reputation{reps.tracks.length ? ` (${reps.tracks.length})` : ""}</option>{/if}
                 </optgroup>
               {/if}
+              {#if shop}<option value={BOUGHT}>Bought{shop.rows.length ? ` (${shop.rows.length + shop.older})` : ""}</option>{/if}
               {#if s.gone.length}<option value="gone">Gone</option>{/if}
             </select>
             {#if sorts.length > 2 && !progress}
@@ -274,13 +311,24 @@
               {#each sorts as x (x.id)}<button type="button" class="sec" class:on={sort === x.id} aria-pressed={sort === x.id} onclick={() => (sort = x.id)}><span>{x.id ? x.label : "All kinds"}</span></button>{/each}
             </div>
           {/if}
-          {#if s.gone.length}
-            <div class="field"><button type="button" class="sec" class:on={gone} aria-current={gone} onclick={() => go("gone")}><span>Gone</span><span class="n num">{s.gone.length}</span></button></div>
+          {#if shop || s.gone.length}
+            <div class="field">
+              {#if shop}<button type="button" class="sec" class:on={bought || tracks} aria-current={bought || tracks} onclick={() => go(BOUGHT)}><span>Bought{#if asked}<span class="ask" title="One to answer a question about">?</span>{/if}</span><span class="n num">{shop.rows.length + shop.older || ""}</span></button>{/if}
+              {#if s.gone.length}<button type="button" class="sec" class:on={gone} aria-current={gone} onclick={() => go("gone")}><span>Gone</span><span class="n num">{s.gone.length}</span></button>{/if}
+            </div>
           {/if}
         </nav>
       {/if}
 
-      {#if listShown && stands}
+      {#if listShown && tracks}
+        <section class="card panel-frame results" aria-label="What's tracked">
+          <Tracked s={shop!} {writes} onclose={() => go(BOUGHT)} />
+        </section>
+      {:else if listShown && bought}
+        <section class="card panel-frame results" aria-label="Bought">
+          <Bought s={shop!} {by} {q} {now} {writes} asks={asPC()} chosen={buy} bind:older onpick={(id) => (buy = buy === id ? null : id)} ontracked={() => go(TRACKED)} />
+        </section>
+      {:else if listShown && stands}
         <section class="card panel-frame results" aria-label="Reputation">
           <Reputation s={reps!} all={factions} failed={factionsFailed} {q} {now} chosen={faction} onpick={(k) => (faction = faction === k ? null : k)} />
         </section>
@@ -331,7 +379,13 @@
         </section>
       {/if}
 
-      {#if stands}
+      {#if bought}
+        {#if buy}
+          <section class="card panel-frame detail" aria-label="The picked purchase">
+            <BoughtDetail p={bill} s={shop!} rows={purchases} {all} {now} back={single} {writes} ships={holds} places={s.places} onthing={openThing} onclose={() => (buy = null)} />
+          </section>
+        {/if}
+      {:else if stands}
         {#if faction}
           <section class="card panel-frame detail" aria-label="The picked faction">
             <ReputationDetail of={faction} s={reps!} all={factions} {now} back={single} {writes} onpick={(k) => (faction = k)} onclose={() => (faction = null)} />
@@ -349,7 +403,7 @@
         </section>
       {:else if same}
         <section class="card panel-frame detail" aria-label="The picked thing">
-          <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} onchanged={changed} onpick={(t: Thing) => (chosen = t.id)} onclose={() => (chosen = null)} />
+          <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} bought={purchases.filter((p) => same.parts.some((t) => p.entries.includes(t.id)))} onbought={openPurchase} onchanged={changed} onpick={(t: Thing) => (chosen = t.id)} onclose={() => (chosen = null)} />
         </section>
       {/if}
     </div>
