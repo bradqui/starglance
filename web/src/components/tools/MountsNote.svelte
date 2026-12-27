@@ -1,7 +1,7 @@
 <script lang="ts">
   // A picked ship whose mounts aren't here, in Spacedock and in the Market's Fits my ship: what's
   // shown without them, and how they come. They come by themselves with FleetYards on (decision
-  // 0.1), so this has no switch of its own: only the one question, or another try.
+  // 394.1), so this has no switch of its own: only the one question, or another try.
   import { untrack } from "svelte";
   import { canDraw, modelsAllowed } from "../../lib/holo/support.svelte";
   import { FLEETYARDS_URL, switchMounts, type MountsState } from "../../lib/lists.svelte";

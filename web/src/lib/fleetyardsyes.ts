@@ -1,4 +1,4 @@
-// One switch for everything that comes from FleetYards (spec decisions 387.1 and 0.1): 3D ships,
+// One switch for everything that comes from FleetYards (spec decisions 387.1 and 394.1): 3D ships,
 // pictures of items, liveries, and with the PC's page the mounts of the ships picked. It's asked
 // about once, wherever something from there would show first, and it's in Settings. How ships are
 // drawn, and whether items have pictures, are choices under it.

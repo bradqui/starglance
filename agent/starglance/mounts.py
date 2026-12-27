@@ -4,7 +4,7 @@ that's left alone (363.1), and FleetYards publishes them for everyone. What a pa
 what goes on a mount, still comes from the player's own game files (``shipfacts.py``).
 
 - **Off until the player says yes** to FleetYards on the PC, which is one to everything from there
-  (387.1 and 0.1): the page knows, and says so when a ship is picked. A no deletes them.
+  (387.1 and 394.1): the page knows, and says so when a ship is picked. A no deletes them.
 - **One ship at a time, when it's picked,** and kept: nothing is asked for ships the player has
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
 - **With them the liveries made for the ship** (386.1), by name: the game's files don't say which

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The one question about FleetYards (decisions 387.1 and 0.1), wherever something from there would
+  // The one question about FleetYards (decisions 387.1 and 394.1), wherever something from there would
   // show first. `what` is what it would show here; the rest says what a yes covers, and what
   // FleetYards sees of it. (A device answers for itself, and never for what the PC asks for.)
   import { FLEETYARDS_URL } from "../lib/fleetyards";

@@ -76,7 +76,7 @@ export interface Prefs {
   /** Those layouts, one tap each: in the top bar (under it when there's no room), always
    * under it, or not at all. */
   quickRow: QuickRow;
-  /** Everything from FleetYards, or nothing (decision 0.1, fleetyardsyes.ts): asked about once. */
+  /** Everything from FleetYards, or nothing (decision 394.1, fleetyardsyes.ts): asked about once. */
   fleetyards: FleetYards;
   /** How ships are drawn (decision 53): real models, which are FleetYards'; our generic ship; or
    * the drawn outline. "ask": as they come, real with FleetYards on. */
