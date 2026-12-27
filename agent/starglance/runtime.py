@@ -25,7 +25,7 @@ from . import client, game50, gamebuild, gamepass, gameproc
 from .direct import STATES, Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
-from .gamelog import LogState, Received, parse_line, private
+from .gamelog import Ended, LogState, Received, parse_line, private
 from .installs import Install
 from .normalize import Normalizer, raw_game_events
 from .scrub import scrub_frame
@@ -321,13 +321,15 @@ class Pipeline:
             self._record({"log": line}, t)
         self._log_active = True
         ship = self.latest.ship if self.latest else None
-        got = len(self._log.blueprints)
+        got, over = len(self._log.blueprints), len(self._log.over)
         events = self._log.on_log(
             ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
         )
         destroyed, self._log.destroyed = self._log.destroyed, None
         for one in self._log.blueprints[got:]:  # from before Starglance was opened too
             self._notify("received", one)
+        for contract in self._log.over[over:]:
+            self._notify("over", contract)
         if not quiet:
             for event in events:
                 if not self._stream_says(event.kind):
@@ -344,6 +346,11 @@ class Pipeline:
     def blueprints(self) -> list[Received]:
         """Every one the game's log so far says you got (decision 400.1)."""
         return self._log.blueprints
+
+    @property
+    def over(self) -> list[Ended]:
+        """Every contract of yours the game's log so far says is over (decision 401.1)."""
+        return self._log.over
 
     def on_new_log(self) -> None:
         """The game was relaunched (a new Game.log): session state starts over."""

@@ -14,14 +14,14 @@ blueprint. The Market shows it, and finds what no shop sells by it.
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .contracts import ContractLook
 from .gamedb import GameDb, Ref
-from .gamefacts import GameReading, Kind, Look, texts
+from .gamefacts import GameReading, Kind, texts
 
 VERSION = 1
 """Of what's kept, so a change in how it's read reads it again."""
@@ -31,11 +31,8 @@ say nine times where the others say 0.9, so those are taken for slips and left o
 MAX_JOBS = 5
 """The contracts named for each faction and rank that gives a blueprint."""
 
-_BLANK = re.compile(r"~\w+\([^)]*\)")
-"""A place in a contract's text for the game to fill in (``~mission(Ship)``)."""
 
-
-class _Reading(Look):
+class _Reading(ContractLook):
     def __init__(self, db: GameDb, said: dict[str, str]) -> None:
         super().__init__(db, said)
         self._items: dict[str, dict | None] = {}
@@ -163,9 +160,8 @@ class _Reading(Look):
             for pool in self.db.read(tier).get("blueprintPool") or ():
                 for source in of(pool):
                     source["event"] = True
-        for record in self.db.of_type("ContractGenerator"):
-            for handler in map(self.go, self.db.read(record).get("generators") or ()):
-                self._jobs(handler, of)
+        for handler, job in self.released():
+            self._job(handler, job, of)
         for source in found.values():
             ranks = sorted(source["from"].items(), key=lambda x: (x[0][2], x[0][0], x[0][1]))
             source["from"] = [
@@ -180,40 +176,20 @@ class _Reading(Look):
             ]
         return found
 
-    def _jobs(self, handler: dict, of: Callable[[Any], list[dict]]) -> None:
-        if handler.get("notForRelease") or handler.get("workInProgress"):
+    def _job(self, handler: dict, job: dict, of: Callable[[Any], list[dict]]) -> None:
+        rewards = self.go(job.get("contractResults")).get("contractResults") or ()
+        pools = [self.go(r).get("blueprintPool") for r in rewards]
+        given = [source for pool in pools if pool is not None for source in of(pool)]
+        if not given:
             return
-        by = self.text(self.go(handler.get("factionReputation")).get("displayName"))
-        usual = self._filled(handler.get("contractParams"), "Title")
-        for_whom = self._filled(handler.get("contractParams"), "Contractor")
-        jobs = [*(handler.get("contracts") or ()), *(handler.get("introContracts") or ())]
-        for job in map(self.go, jobs):
-            if job.get("notForRelease") or job.get("workInProgress"):
-                continue
-            rewards = self.go(job.get("contractResults")).get("contractResults") or ()
-            pools = [self.go(r).get("blueprintPool") for r in rewards]
-            given = [source for pool in pools if pool is not None for source in of(pool)]
-            if not given:
-                continue
-            standing = self.go(job.get("minStanding"))
-            need = int(standing.get("minReputation") or 0)
-            rank = self.text(standing.get("displayName")) if need > 0 else ""
-            own = job.get("paramOverrides")
-            title = self._filled(own, "Title") or usual
-            giver = by or self._filled(own, "Contractor") or for_whom
-            for source in given:
-                named = source["from"].setdefault((giver, rank, max(0, need)), [])
-                if title and title not in named:
-                    named.append(title)
-
-    def _filled(self, params: Any, param: str) -> str:
-        """One of a contract's texts, with "…" for what the game only fills in when it's
-        offered; "" when that's all there is."""
-        for one in map(self.go, self.go(params).get("stringParamOverrides") or ()):
-            if one.get("param") == param:
-                text = _BLANK.sub("…", self.text(one.get("value"))).replace("\\n", " ").strip()
-                return text if re.search(r"\w", text) else ""
-        return ""
+        standing = self.go(job.get("minStanding"))
+        need = int(standing.get("minReputation") or 0)
+        rank = self.text(standing.get("displayName")) if need > 0 else ""
+        title, giver = self.title(handler, job), self.giver(handler, job)
+        for source in given:
+            named = source["from"].setdefault((giver, rank, max(0, need)), [])
+            if title and title not in named:
+                named.append(title)
 
 
 def extract(data: bytes, ini: str) -> dict:

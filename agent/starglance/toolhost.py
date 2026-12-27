@@ -37,6 +37,8 @@ class ToolHost:
         """What ships are, from the game's files, for whichever records are open."""
         self.recipes: dict[str, dict] = {}
         """What can be crafted, from the same files."""
+        self.contracts: dict = {}
+        """The game's contracts and what they give, from the same files."""
         self.again = False
         """They couldn't be opened, and trying again later may work."""
         self._stop_watching: Callable[[], None] | None = None
@@ -78,8 +80,10 @@ class ToolHost:
         server.tools, server.tools_problem = tools, None
         tools.know(self.ships)
         tools.blueprints.know(self.recipes)
+        tools.reputation.know(self.contracts)
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
         tools.received(*pipeline.blueprints)  # the log is read from its start before this
+        tools.over(*pipeline.over)
         tools.changed()
 
     def know(self, read: dict) -> None:
@@ -93,6 +97,12 @@ class ToolHost:
         self.recipes = recipes
         if self.server.tools is not None:
             self.server.tools.blueprints.know(recipes)
+
+    def offer(self, read: dict) -> None:
+        """Another build's contracts were read (``contracts``)."""
+        self.contracts = read
+        if self.server.tools is not None:
+            self.server.tools.reputation.know(read)
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None

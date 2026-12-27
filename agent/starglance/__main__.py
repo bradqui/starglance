@@ -283,6 +283,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
     await lists.start()
     if playhead is None:  # from the game's own files (359.1, 360.1, 363.1 and 369.1)
+        from .contracts import Contracts
         from .itemtext import Descriptions
         from .loot import Loot
         from .mounts import Mounts
@@ -298,6 +299,8 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
 
         server.recipes = Recipes(folder, recipes_read)
         server.recipes.recall()  # which blueprint a name in the game's log is
+        server.contracts = Contracts(folder, tools.offer)
+        server.contracts.recall()  # who a contract in the game's log is for
         server.loot = Loot(folder, lambda read: lists.loot(read["items"], read["sites"]))
 
         # Ships' mounts from FleetYards (decision 370.1): off until the player says yes too.
@@ -360,7 +363,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             moving.add_done_callback(tools_moving.discard)
             tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
             tail.start()
-            for reading in (server.ships, server.recipes):
+            for reading in (server.ships, server.recipes, server.contracts):
                 if reading is not None:
                     reading.recall()
 

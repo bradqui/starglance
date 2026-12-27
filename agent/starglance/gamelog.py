@@ -86,6 +86,21 @@ class Received(NamedTuple):
     whose: str | None
 
 
+class Ended(NamedTuple):
+    """A contract of yours that's over, for the tools on this PC only (decision 401.1)."""
+
+    t: int
+    """When the game wrote it, so reading the line again is the same one."""
+    how: str
+    """"complete", "failed" or "abandoned"."""
+    title: str
+    tags: tuple[str, ...]
+    contract: str | None
+    """Which contract it is, by the id the game's files have for it."""
+    shared: bool
+    whose: str | None
+
+
 MAX_HELD = 8
 """Ship channels kept as still held: more than any carrier, the ship in its hangar and the
 vehicle in that one; a forgotten "left" never piles up past it."""
@@ -112,6 +127,15 @@ _HANDLE = re.compile(
 _PLAYER_ID = re.compile(r"<AccountLoginCharacterStatus_Character>.*? geid (\d+)\b")
 _WHOSE = re.compile(r"\(owner player \[(\d+)\], driver \[(\d+)\]\)")
 _SHARD = re.compile(r"<Join PU>.*?shard\[([^\]]+)\]|<Update Shard Id> New Shard Id: ([\w-]+)")
+# Which contract a mission is, by the game's own id for it: a marker's line has both. It's
+# usually written just before the contract's "Accepted" notice, and again for each marker.
+_MARKER = re.compile(
+    r"<CLocalMissionPhaseMarker::CreateMarker> .*?\bmissionId ?\[([^\]]*)\]"
+    r".*?\bcontractDefinitionId ?\[([^\]]*)\]"
+)
+# Somebody in your group shared a contract with you: its notice doesn't say which mission it is.
+# The line has their account's number too, so it is read and never kept.
+_SHARED = re.compile(r"<MissionShared> Received share push message: .*?\bmissionId ?\[([^\]]*)\]")
 _END_MISSION = re.compile(r"<EndMission>.*?(?:MissionId\[([^\]]*)\].*?)?CompletionType\[(\w+)\]")
 _VEHICLE = re.compile(
     r"<Vehicle Destroyed> Vehicle '([^']+)'.*?class '([^']+)'.*?destroyed: reason \[(\w+)\]"
@@ -144,6 +168,8 @@ _INTERESTING = (
     "RequestFrontEnd] Started",
     "<SystemQuit>",
     "<EndMission>",
+    "<CLocalMissionPhaseMarker::CreateMarker>",
+    "<MissionShared>",
     "<Vehicle Destroyed>",
     "<Actor Death>",
     "<Jump Drive State Changed>",
@@ -154,6 +180,12 @@ _INTERESTING = (
 )
 
 
+TIMED = ("incapacitated", "blueprint", "contract_complete", "contract_failed")
+"""Notices whose own time is kept: to know an echo, or the same line read again."""
+MAX_KNOWN = 200
+"""Missions the log has said something about before they're accepted, or after."""
+
+
 def parse_line(line: str) -> LogEvent | None:
     """One (joined) log line -> what it means, or None."""
     if not any(k in line for k in _INTERESTING):
@@ -162,9 +194,8 @@ def parse_line(line: str) -> LogEvent | None:
         ev = parse_notification(m.group(1))
         if ev is not None and ev.kind.startswith(("contract_", "objective_")):
             ev = replace(ev, n=int(m.group(2)))
-        timed = ev is not None and ev.kind in ("incapacitated", "blueprint")
+        timed = ev is not None and ev.kind in TIMED
         if timed and (at := line_ms(line)) is not None:
-            # To know its echo, or the same line read again (LogState.on_log).
             ev = replace(ev, data={**ev.data, "at": at})
         return ev
     if m := _NOTICE_IDS.search(line):
@@ -199,7 +230,15 @@ def parse_line(line: str) -> LogEvent | None:
     if "<SystemQuit>" in line:
         return LogEvent("quit")
     if m := _END_MISSION.search(line):
-        return LogEvent("end_mission", {"mission": _guid(m.group(1) or ""), "how": m.group(2)})
+        data = {"mission": _guid(m.group(1) or ""), "how": m.group(2), "at": line_ms(line)}
+        return LogEvent("end_mission", data)
+    if m := _MARKER.search(line):
+        mission, contract = _guid(m.group(1)), _guid(m.group(2))
+        if mission is None or contract is None:
+            return None
+        return LogEvent("contract_is", {"mission": mission, "contract": contract.lower()})
+    if m := _SHARED.search(line):
+        return LogEvent("shared_with_you", {"mission": m.group(1)}) if _guid(m.group(1)) else None
     if m := _VEHICLE.search(line):
         vid, cls, reason, before, after, killer = m.groups()
         whose = _WHOSE.search(line)
@@ -231,8 +270,8 @@ def parse_line(line: str) -> LogEvent | None:
 
 def private(line: str) -> bool:
     """A line that is read and never kept, in a capture or the recent buffer: it names your
-    account."""
-    return bool(_PLAYER_ID.search(line))
+    account, or somebody else's."""
+    return bool(_PLAYER_ID.search(line) or _SHARED.search(line))
 
 
 def line_ms(line: str) -> int | None:
@@ -583,8 +622,14 @@ class LogState:
         self._notice_ids: dict[int, tuple[str | None, str | None]] = {}
         """Queued notices' (mission id, objective id), by number, until they're shown."""
         self._ended: set[str] = set()
-        """Contracts counted as completed when they ended (``<EndMission>``), by id: 4.x's
-        "Contract Complete" notice comes after it and is about the same completion."""
+        """Contracts counted as completed or failed when they ended (``<EndMission>``), by id:
+        4.x's "Contract Complete" notice comes after it and is about the same completion."""
+        self._which: dict[str, str] = {}
+        """Which contract each mission is, by the game's own id for it (``_MARKER``)."""
+        self._shared: dict[str, None] = {}
+        """Missions somebody in your group shared with you."""
+        self.over: list[Ended] = []
+        """Every contract of yours this log says is over, for tool records opened later."""
         self.injuries: dict[str, Injury] = {}
         self._incaps: list[int] = []
         """When each counted Incapacitated notice came, until its echo has (on_log)."""
@@ -733,21 +778,33 @@ class LogState:
             while len(self._notice_ids) > 100:  # shown ones are taken; these never were
                 del self._notice_ids[next(iter(self._notice_ids))]
             return []
+        if k in ("contract_is", "shared_with_you"):
+            about: dict = self._which if k == "contract_is" else self._shared
+            about[d["mission"]] = d.get("contract")
+            while len(about) > MAX_KNOWN:
+                del about[next(iter(about))]
+            return []
         mid, oid = self._notice_ids.pop(ev.n, (None, None)) if ev.n is not None else (None, None)
         if k == "contract_accepted":
             # The game announces your contracts again after a relog: the same one again
-            # (by id, else by name) replaces the old copy, objectives and all.
+            # (by id, else by name) replaces the old copy, objectives and all. So does one that
+            # was shared with you, whose notice has no id.
+            offered = [m for m in self.missions if m.shared and not m.id and m.title == d["title"]]
             self.missions = [
-                m for m in self.missions if not (m.id == mid if mid else m.title == d["title"])
+                m
+                for m in self.missions
+                if m not in offered and not (m.id == mid if mid else m.title == d["title"])
             ]
-            self.missions.insert(
-                0, Mission(id=mid, title=d["title"], tags=d["tags"], state="active", since=t)
+            shared = mid in self._shared if mid else bool(offered)
+            new = Mission(
+                id=mid, title=d["title"], tags=d["tags"], state="active", since=t, shared=shared
             )
+            self.missions.insert(0, new)
             del self.missions[MAX_MISSIONS:]
             self._ended.discard(mid)
             return event(k, title=d["title"])
         if k in ("contract_complete", "contract_failed", "contract_shared"):
-            if k == "contract_complete" and mid in self._ended:
+            if k != "contract_shared" and mid in self._ended:
                 return []  # counted when it ended
             m = self._mission(d["title"], mid)
             if k == "contract_shared":
@@ -755,13 +812,18 @@ class LogState:
             elif k == "contract_complete":
                 self._complete(m, t)
                 self._count_done(m.title or d["title"], m.shared)
+                self._is_over(m, "complete", d.get("at", t), d)
                 return event(k, title=d["title"], shared=m.shared)
+            elif m.state == "failed":
+                return []  # its end said so
             else:
                 m.state, m.since = "failed", t
                 self.session.failed += 1
+                self._is_over(m, "failed", d.get("at", t), d)
             return event(k, title=d["title"])
         if k == "end_mission":
-            if d["how"].lower() == "complete":
+            at = d["at"] or t
+            if d["how"].lower() in ("complete", "fail", "failed"):
                 # 5.0's notice is the contract's title alone, without "Contract Complete:"
                 # (#305), so the end itself is what counts. By its id only: the game ends
                 # missions that were never a contract of yours too.
@@ -775,11 +837,20 @@ class LogState:
                 )
                 if m is None:
                     return []
+                if d["how"].lower() != "complete":
+                    if m.title is None:  # its notice names it, and counts it
+                        return []
+                    m.state, m.since = "failed", t
+                    self._ended.add(m.id)
+                    self.session.failed += 1
+                    self._is_over(m, "failed", at)
+                    return event("contract_failed", title=m.title)
                 self._complete(m, t)
                 if m.title is None:  # 4.x's notice names it, and counts it
                     return []
                 self._ended.add(m.id)
                 self._count_done(m.title, m.shared)
+                self._is_over(m, "complete", at)
                 return event("contract_complete", title=m.title, shared=m.shared)
             if d["how"].lower().startswith("abandon"):
                 active = [m for m in self.missions if m.state == "active"]
@@ -789,6 +860,7 @@ class LogState:
                     found = active
                 if found:
                     found[0].state, found[0].since = "abandoned", t
+                    self._is_over(found[0], "abandoned", at)
                     return event("contract_abandoned", title=found[0].title)
             return []
         if k.startswith("objective_"):
@@ -931,6 +1003,13 @@ class LogState:
         self.session.contracts += 1
         self.session.done.append(DoneContract(title=title, shared=shared))
         del self.session.done[:-MAX_DONE]
+
+    def _is_over(self, m: Mission, how: str, at: int, said: dict | None = None) -> None:
+        """``said``: the notice that says so, for one whose start the log doesn't have."""
+        title, tags = m.title or (said or {}).get("title"), m.tags or (said or {}).get("tags", ())
+        if title:
+            which = self._which.get(m.id or "")
+            self.over.append(Ended(at, how, title, tuple(tags), which, m.shared, self.handle))
 
     def _mission(self, title: str, mid: str | None = None) -> Mission:
         for m in self.missions:

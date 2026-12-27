@@ -53,11 +53,11 @@ def _many(n: float, h: sqlite3.Row) -> str:
 
 class Cargo(Changing):
     """The tool shown as Ledger. It has no sessions and no tables of its own: the blueprints you
-    have are records (``toolblueprints``)."""
+    have and the reputation you gained are records (``toolblueprints``, ``toolreputation``)."""
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look", "ships", "blueprints", "recipe"})
+    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions"})
     about = "thing"
     tables = ("records",)
 
@@ -94,6 +94,7 @@ class Cargo(Changing):
             "places": led.places(),
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),
+            "reputation": self.sessions.reputation.state(),
             "undo": self.undo_state(),
         }
 
@@ -134,6 +135,14 @@ class Cargo(Changing):
         """What crafting one takes, and who gives its blueprint."""
         known = self.sessions.blueprints
         return {"recipe": known.recipes.get(known.one(ask.text("id")))}
+
+    def do_factions(self, ask: Ask) -> dict:
+        """Every faction's kind of work the player's game files have ranks for. Asking is when
+        they're read, once per build, as for the blueprints."""
+        reading = getattr(ask.desk, "contracts", None)
+        if reading is not None:
+            reading.touch()
+        return {"all": self.sessions.reputation.factions(), "reads": reading is not None}
 
     # ------------------------------------------------------------ what a page sent, checked
 
@@ -355,6 +364,23 @@ class Cargo(Changing):
             return Said(text, "record", rid, data, None)
 
         return self._change("learned" if got else "unlearned", work)
+
+    def do_faction(self, ask: Ask) -> dict:
+        """Which faction the contracts by one title are for, where that can't be told; with
+        none said, they're left out."""
+        rep, title, track = self.sessions.reputation, ask.text("title"), ask.text("track")
+        if not any(plain(u["title"]) == plain(title) for u in rep.state()["unsure"]):
+            raise ValueError("That isn't in your records any more.")
+        if track and track not in rep.tracks:
+            raise ValueError("The game's files don't have that faction now. Open this again.")
+        by = rep.named(track)["by"] if track else ""
+
+        def work(db, touched, t):
+            rid = touched("records", rep.answer(db, title, track or None, t), new=True)
+            said = f"{title}: for {by}." if by else f"{title}: left out."
+            return Said(said, "record", rid, {"title": title, "for": by}, None)
+
+        return self._change("faction", work)
 
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""
