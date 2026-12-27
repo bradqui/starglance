@@ -19,15 +19,17 @@ are the price lists' (``publiclists.py``), and whose a ship is, the ledger's (``
 from __future__ import annotations
 
 import re
+from collections import Counter
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from starglance_shared.prices import MAX_ROWS, Thing
+from starglance_shared.prices import MAX_ROWS, Thing, games_own, same
 
 from . import loadout
 from .shipfacts import Mount, Part, Ship, ShipFacts
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterable
 
     from starglance_shared import Location
 
@@ -41,6 +43,21 @@ MODULES = "m"
 LIVERY = "livery"
 """The path of the ship's livery, and UEX's name for their section is ``LIVERIES``."""
 LIVERIES = "Liveries"
+
+
+@dataclass(frozen=True)
+class Yours:
+    """What a loadout is held against, to say what's still to get (decision 0.1)."""
+
+    fitted: loadout.Parts = field(default_factory=dict)
+    """What differs on the ship now; nothing while it's as it comes, or only planned."""
+    livery: dict | None = None
+    """The one that's on it."""
+    have: tuple[tuple[loadout.Who, int, str], ...] = ()
+    """What you have that nothing counts on, how many, and where it is."""
+    listed: tuple[tuple[loadout.Who, int, str], ...] = ()
+    """What the open lists have for this ship, how many, and on which."""
+
 
 Placed = tuple[tuple[Mount, ...], str]
 """The mounts of one part, and the path of names that leads to them ("" for the ship's own)."""
@@ -68,7 +85,11 @@ class Dock:
     # ------------------------------------------------------------ a ship and what's on it
 
     def ship(
-        self, cls: str, parts: loadout.Parts | None = None, livery: dict | None = None
+        self,
+        cls: str,
+        parts: loadout.Parts | None = None,
+        livery: dict | None = None,
+        yours: Yours | None = None,
     ) -> dict | None:
         """One ship and its mounts, as it comes or with a loadout, or None when the files don't
         know it."""
@@ -79,6 +100,7 @@ class Dock:
         parts = parts if parts and whole else {}
         self._stock = {at: m.has for at, m, _ in loadout.walk(self.facts, mounts, ship.tags)}
         self._parts = parts
+        self._where = self._standing(mounts, parts, yours)
         shown = loadout.worn(self.facts, mounts, parts)
         return {
             "cls": ship.cls,
@@ -88,7 +110,7 @@ class Dock:
             "mounts": self._places([(shown, "")], ""),
             "totals": loadout.totals(loadout.aboard(self.facts, mounts, parts)),
             "stock": loadout.totals(loadout.aboard(self.facts, mounts, {})),
-            "cost": self._cost(ship, mounts, parts, livery),
+            "wants": self._wants(ship, mounts, parts, livery, yours),
             "livery": livery,
             "liveries": len(self._made_for(ship)),
         }
@@ -145,26 +167,109 @@ class Dock:
                 out[r["id"]] = {k: r[k] for k in ("near", "low", "shops", "ways")}
         return out
 
-    def _cost(
-        self, ship: Ship, mounts: tuple[Mount, ...], parts: loadout.Parts, livery: dict | None
-    ) -> dict | None:
-        """What a loadout takes that the ship doesn't come with: how many parts, the least that
-        the ones for sale cost, and how many nobody sells. None with no price lists."""
-        catalog = self.lists.catalog
-        if catalog is None:
+    def to_get(
+        self, cls: str, parts: loadout.Parts, livery: dict | None, yours: Yours | None
+    ) -> int | None:
+        """How many parts a loadout still takes; None while the ship's mounts aren't here."""
+        ship = self.facts.ships.get(cls) if self.facts else None
+        mounts, whole = self._mounts(ship) if ship is not None else ((), False)
+        if not whole:
             return None
-        sum_, unsold, new = 0, 0, loadout.bought(self.facts, mounts, parts)
-        for c in new:
-            part = self.facts.part(c)
-            thing = catalog.find(part.id, part.name)
-            prices = [o.price for o in thing.offers if o.way == "buy"] if thing else []
-            sum_ += min(prices, default=0)
-            unsold += not prices
-        # Most liveries are RSI's to sell, so one counts only where a shop has it.
+        self._where = self._standing(mounts, parts, yours)
+        wants = self._wants(ship, mounts, parts, livery, yours)
+        return sum(p["get"] for p in wants["parts"]) if wants else 0
+
+    def _standing(
+        self, mounts: tuple[Mount, ...], parts: loadout.Parts, yours: Yours | None
+    ) -> dict[str, str]:
+        """Where each part of the loadout is, by its place; nothing for a ship as it comes."""
+        if not parts:
+            return {}
+        yours = yours or Yours()
+        have, listed = ([x[:2] for x in y] for y in (yours.have, yours.listed))
+        return loadout.standing(self.facts, mounts, parts, yours.fitted, have, listed)
+
+    def _wants(
+        self,
+        ship: Ship,
+        mounts: tuple[Mount, ...],
+        parts: loadout.Parts,
+        livery: dict | None,
+        yours: Yours | None,
+    ) -> dict | None:
+        """The parts of a loadout that aren't on the ship, each once: how many you have, are on
+        a list for it, or are still to get, their places, and the least one costs. None for a
+        ship as it comes. ``priced``: there are price lists to say."""
+        if not parts and livery is None:
+            return None
+        yours, catalog = yours or Yours(), self.lists.catalog
+        now = {
+            at: m.has
+            for at, m, _ in loadout.walk(
+                self.facts, loadout.worn(self.facts, mounts, parts), ship.tags
+            )
+        }
+        out: dict[str, dict] = {}
+        for at, word in self._where.items():
+            if word == loadout.ON:
+                continue
+            part = self.facts.part(now[at])
+            thing = catalog.find(part.id, part.name) if catalog is not None else None
+            row = out.setdefault(
+                part.cls,
+                {"cls": part.cls, "id": part.id, "name": part.name, "kind": part.kind}
+                | {"size": part.size, "have": 0, "listed": 0, "get": 0, "spots": []}
+                | {"low": self._least(thing)}
+                | self._whereabouts((part.id, part.name), yours),
+            )
+            row[word] += 1
+            row["spots"].append(at)
+        # Most liveries are RSI's to sell, and nobody enters the ones they have: only one that a
+        # shop sells is ever to get.
         thing = self._sold_as(ship)(livery["name"]) if livery else None
-        paint = [o.price for o in thing.offers if o.way == "buy"] if thing else []
-        sum_ += min(paint, default=0)
-        return {"parts": len(new) + bool(paint), "low": sum_, "unsold": unsold}
+        if thing is not None and self._least(thing) and livery != yours.livery:
+            who = (thing.id, thing.name)
+            at = self._whereabouts(who, yours)
+            word = loadout.HAVE if at["at"] else loadout.LISTED if at["lists"] else loadout.GET
+            out[LIVERY] = {"cls": "", "id": thing.id, "name": thing.name, "kind": "Livery"} | {
+                **{"size": 0, "have": 0, "listed": 0, "get": 0, word: 1, "spots": [LIVERY]},
+                **{"low": self._least(thing), **at},
+            }
+        return {"priced": catalog is not None, "parts": list(out.values())}
+
+    @staticmethod
+    def _least(thing: Thing | None) -> int | None:
+        """The least a shop sells it for."""
+        return (
+            min((o.price for o in thing.offers if o.way == "buy"), default=None) if thing else None
+        )
+
+    @staticmethod
+    def _whereabouts(who: loadout.Who, yours: Yours) -> dict:
+        """Where you have some of a thing, and the lists it's on for this ship."""
+        return {
+            "at": list(dict.fromkeys(p for w, _, p in yours.have if same(w, who))),
+            "lists": list(dict.fromkeys(p for w, _, p in yours.listed if same(w, who))),
+        }
+
+    @staticmethod
+    def _mark(rows: Iterable[dict], yours: Yours | None) -> None:
+        """How many of each part you have that nothing counts on, and how many are on a list for
+        this ship."""
+        piles = []
+        for pile in (yours.have, yours.listed) if yours is not None else ((), ()):
+            # As ``same`` has it: by the game's id where both have one, else by name.
+            by_id, no_id, named = Counter(), Counter(), Counter()
+            for (tid, name), n, _ in pile:
+                (by_id if games_own(tid) else no_id)[
+                    tid if games_own(tid) else name.casefold()
+                ] += n
+                named[name.casefold()] += n
+            piles.append((by_id, no_id, named))
+        for row in rows:
+            tid, name = row["id"], row["name"].casefold()
+            for key, (by_id, no_id, named) in zip(("have", "listed"), piles, strict=True):
+                row[key] = by_id[tid] + no_id[name] if games_own(tid) else named[name]
 
     def _changed(self, spot: str, has: str) -> bool:
         """It isn't what the ship comes with there. A place on another part than the ship's own
@@ -185,6 +290,7 @@ class Dock:
             if (row := rows.get(m.alike())) is not None:
                 row["n"] += 1
                 row["spots"] += spots
+                row["get"] += sum(self._where.get(s) == loadout.GET for s in spots)
                 on[row["at"]] += deeper
                 continue
             here = self.facts.part(m.has)
@@ -199,8 +305,10 @@ class Dock:
                 "unknown": bool(m.has) and here is None,
                 "spots": spots,
                 "changed": any(self._changed(s, m.has) for s in spots),
+                "get": 0,
                 "on": [],
             }
+            row["get"] = sum(self._where.get(s) == loadout.GET for s in spots)
             on[row["at"]] = deeper
             out.append(row)
             if self._unlisted(m, here):
@@ -223,7 +331,7 @@ class Dock:
     def _modules(at: str, laser: Part) -> dict:
         n = int(laser.stats["modules"])
         one = {"kind": "MiningModifier", "least": 0, "most": 0, "fixed": False}
-        none = {"has": None, "unknown": False, "spots": [], "changed": False, "on": []}
+        none = {"has": None, "unknown": False, "spots": [], "changed": False, "get": 0, "on": []}
         return {"at": f"{at}.{MODULES}", "n": n, **one, **none}
 
     @staticmethod
@@ -245,6 +353,7 @@ class Dock:
         at: str,
         where: Location | None = None,
         parts: loadout.Parts | None = None,
+        yours: Yours | None = None,
     ) -> dict | None:
         """What goes on one mount of a ship: what's sold or crafted with its prices, then the
         rest the files know. None: there's no such mount (any more)."""
@@ -281,6 +390,7 @@ class Dock:
                 ids[row["id"]] = row
         for tid, sold in self._sold(list(ids), where).items():
             ids[tid]["sold"] = sold
+        self._mark(rows.values(), yours)
         out = sorted(rows.values(), key=lambda r: (r["name"].casefold(), r["size"]))
         return {"at": at, "prices": catalog is not None, "parts": out}
 

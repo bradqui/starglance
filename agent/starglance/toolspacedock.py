@@ -83,6 +83,14 @@ class Spacedock(Changing):
         row = self._row(lid)
         return row["cls"], json.loads(row["parts"]), self._livery(row)
 
+    def fitted(self, ship: str, cls: str) -> tuple[loadout.Parts, dict | None]:
+        """What differs on one of your ships now, and its livery, as you said last; nothing for
+        one that's as it comes, or that you plan."""
+        for r in self._rows() if ship else ():
+            if r["fitted"] and r["ship_id"] == ship and r["cls"] == cls:
+                return json.loads(r["parts"]), self._livery(r)
+        return {}, None
+
     # ------------------------------------------------------------ what was sent, checked
 
     def _model(self, ask: Ask, cls: str) -> tuple[ShipFacts, Ship, tuple[Mount, ...]]:

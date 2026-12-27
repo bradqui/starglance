@@ -12,7 +12,10 @@ A loadout keeps only what differs: ``{place: class}``, a place by its names from
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Iterator
+
+from starglance_shared.prices import same
 
 from .shipfacts import Mount, Part, Ship, ShipFacts
 
@@ -109,6 +112,58 @@ def bought(facts: ShipFacts, mounts: tuple[Mount, ...], parts: Parts) -> list[st
             stock.remove(p.cls)
         else:
             out.append(p.cls)
+    return out
+
+
+ON, HAVE, LISTED, GET = "on", "have", "listed", "get"
+"""Where a part of a loadout is: with the ship, elsewhere among what you have, on a list for this
+ship, or still to get."""
+
+Who = tuple[str, str]
+"""A thing by the game's id for it and its name (``prices.same``)."""
+
+
+def standing(
+    facts: ShipFacts,
+    mounts: tuple[Mount, ...],
+    parts: Parts,
+    fitted: Parts,
+    have: Iterable[tuple[Who, int]],
+    listed: Iterable[tuple[Who, int]],
+) -> dict[str, str]:
+    """Where each part of a loadout is, by its place (decision 0.1). ``fitted``: what differs on
+    the ship now. What it comes with is always yours, on the ship or off it: nobody enters that.
+    A part in its place is that one; then each is taken once, in the order of the mounts."""
+    now, then, stock = (
+        {at: m.has for at, m, _ in walk(facts, worn(facts, mounts, p), frozenset()) if m.has}
+        for p in (parts, fitted, {})
+    )
+    on, came = Counter(then.values()), Counter(stock.values())
+    pool = Counter({c: max(on[c], came[c]) for c in {*on, *came}})
+    out: dict[str, str] = {}
+    for at, cls in now.items():
+        if then.get(at) == cls:
+            out[at] = ON
+            pool[cls] -= 1
+    piles = [(HAVE, [[who, n] for who, n in have]), (LISTED, [[who, n] for who, n in listed])]
+
+    def taken(part: Part) -> str:
+        for word, pile in piles:
+            for one in pile:
+                if one[1] >= 1 and same(one[0], (part.id, part.name)):
+                    one[1] -= 1
+                    return word
+        return GET
+
+    for at, cls in now.items():
+        if at in out:
+            continue
+        part = facts.part(cls)
+        if pool[cls] > 0:
+            pool[cls] -= 1
+            out[at] = ON
+        elif part is not None:
+            out[at] = taken(part)
     return out
 
 
