@@ -9,4 +9,4 @@
   const note = $derived(f.heading == null && f.alt == null ? "No heading in deep space" : "No heading");
 </script>
 
-<HeadingTape heading={f.heading} compact={ctx.compact} {note} />
+<HeadingTape heading={f.heading} {note} />

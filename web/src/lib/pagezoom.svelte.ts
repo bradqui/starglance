@@ -8,7 +8,7 @@ export const pageZoom = $state({ value: 1 });
 /** Zoom the whole page by the size preference. Call it while a component initializes; it
  * follows the window's size and lets go when that component goes. Only the component that
  * owns the page calls it (the cockpit's App, the hub's FleetApp, the showcase). */
-export function usePageZoom(get: () => { scale: Scale; compact?: boolean }): void {
+export function usePageZoom(get: () => { scale: Scale }): void {
   let w = $state(innerWidth);
   let h = $state(innerHeight);
   $effect(() => {
@@ -20,8 +20,8 @@ export function usePageZoom(get: () => { scale: Scale; compact?: boolean }): voi
     return () => removeEventListener("resize", onResize);
   });
   const zoom = $derived.by(() => {
-    const { scale, compact = false } = get();
-    return scale === "auto" ? autoScale(w, h, compact) : scale;
+    const { scale } = get();
+    return scale === "auto" ? autoScale(w, h) : scale;
   });
   $effect(() => {
     const root = document.documentElement.style;
