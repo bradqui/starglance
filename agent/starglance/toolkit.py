@@ -11,7 +11,7 @@ from __future__ import annotations
 import inspect
 import sqlite3
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
 if TYPE_CHECKING:
     from .toolledger import Key, Ledger
@@ -31,6 +31,17 @@ class Activity:
     label: str
     operator: str | None = None
     """``status.operator`` while doing it: when it's set and no session runs, Start is offered."""
+
+
+class Meant(NamedTuple):
+    """Something you have that's for a ship (``Tool.meant``)."""
+
+    entry: str
+    line: str
+    """What counts on it (a claim's ``for_id``)."""
+    n: float
+    yours: bool
+    """For the ship that was asked about, and not another."""
 
 
 class Refused(RuntimeError):
@@ -123,6 +134,11 @@ class Tool:
         """What its page gets. From its own details and the ledger, and it has to stand rows
         of other tools', of the same kind too."""
         raise NotImplementedError
+
+    def meant(self, ship: str, cls: str) -> list[Meant]:
+        """What it counts on that's for a ship, this one (a ``cls``) or another, and isn't
+        fitted to one: so a part got for one ship isn't put on another."""
+        return []
 
     def totals(self, sid: str) -> dict | None:
         """What one of its sessions came to, for the list of sessions."""

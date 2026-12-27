@@ -7,11 +7,12 @@
   let {
     cls,
     ship,
+    moves,
     loadouts,
     picked,
     writes,
     onpick,
-  }: { cls: string; ship: string; loadouts: Loadout[]; picked: string; writes: boolean; onpick: (id: string) => void } = $props();
+  }: { cls: string; ship: string; moves: number; loadouts: Loadout[]; picked: string; writes: boolean; onpick: (id: string) => void } = $props();
 
   const at = $derived(loadouts.find((l) => l.id === picked) ?? null);
   /** With none of them said to be on it, a ship is as it comes. */
@@ -30,6 +31,8 @@
   async function rename() {
     if (at && name.trim() && (name.trim() === at.name || (await changeDock({ action: "rename", id: at.id, name })) !== undefined)) naming = false;
   }
+  /** It's on the ship, and the ledger's parts move to say so. Again, when either changed since. */
+  const wear = () => void changeDock({ action: "fitted", ship, ...(at ? { id: at.id } : { cls }) });
   async function remove() {
     if (at && (await changeDock({ action: "delete", id: at.id })) !== undefined) onpick("");
   }
@@ -49,7 +52,8 @@
         <button type="button" class="set-btn" aria-expanded={naming} onclick={() => ((naming = !naming), (name = at.name))}>Rename</button>
         <button type="button" class="set-btn danger" disabled={dock.busy} onclick={remove}>Delete</button>
       {/if}
-      {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title="The game doesn't say what's fitted, so you do" onclick={() => changeDock({ action: "fitted", ship, ...(at ? { id: at.id } : { cls }) })}>This is on it now</button>{/if}
+      {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title="The game doesn't say what's fitted, so you do. The parts you have move onto the ship in your Ledger" onclick={wear}>This is on it now</button>
+      {:else if on !== null && moves}<button type="button" class="set-btn" disabled={dock.busy} title={`${moves === 1 ? "A part isn't" : `${moves} parts aren't`} where this loadout says, in your Ledger`} onclick={wear}>Update the Ledger</button>{/if}
     </span>
   {/if}
   {#if naming}

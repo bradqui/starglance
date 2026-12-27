@@ -57,6 +57,8 @@ class Yours:
     """What you have that nothing counts on, how many, and where it is."""
     listed: tuple[tuple[loadout.Who, int, str], ...] = ()
     """What the open lists have for this ship, how many, and on which."""
+    on: tuple[tuple[loadout.Who, int, str], ...] = ()
+    """What the records have as fitted to this ship: more of what you have, but not elsewhere."""
 
 
 Placed = tuple[tuple[Mount, ...], str]
@@ -140,6 +142,11 @@ class Dock:
 
         return find
 
+    def paint(self, cls: str, livery: dict) -> Thing | None:
+        """A livery as the price lists have it."""
+        ship = self.facts.ships.get(cls) if self.facts else None
+        return self._sold_as(ship)(livery["name"]) if ship is not None else None
+
     def liveries(
         self, cls: str, where: Location | None = None, now: dict | None = None
     ) -> dict | None:
@@ -186,7 +193,8 @@ class Dock:
         if not parts:
             return {}
         yours = yours or Yours()
-        have, listed = ([x[:2] for x in y] for y in (yours.have, yours.listed))
+        # What's recorded as on the ship comes first: it's that which ``standing`` takes off.
+        have, listed = ([x[:2] for x in y] for y in ((*yours.on, *yours.have), yours.listed))
         return loadout.standing(self.facts, mounts, parts, yours.fitted, have, listed)
 
     def _wants(

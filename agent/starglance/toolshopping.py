@@ -36,13 +36,13 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_own, same
 
 from .toolchanges import Changing, Said, Touched
-from .toolkit import Ask
-from .toolledger import EPS, Source, rounded
+from .toolkit import Ask, Meant
+from .toolledger import EPS, FITTED, Source, rounded
 
 MAX_AMOUNT = 9999
 MAX_LISTS = 200
@@ -482,8 +482,8 @@ class Shopping(Changing):
         db.execute("UPDATE needs SET details = ? WHERE id = ?", (json.dumps(own), nid))
 
     def free(self) -> list[tuple[tuple[str, str], int, str]]:
-        """The things you have that nothing counts on: each by its id and name, how many, and
-        where it is, in words."""
+        """The things you have that nothing counts on, and that aren't on a ship: each by its id
+        and name, how many, and where it is, in words."""
         out = []
         for h, n in self.ledger.spare("item"):
             at = self._whereabouts(h)
@@ -503,19 +503,65 @@ class Shopping(Changing):
         got, wanted = [], []
         for r in self._lists():
             for n in self._lines(r["id"]):
-                ships = self._own(n).get("ships", ())
-                counted = self.ledger.counted(FOR, n["id"]) if ships else ()
-                have = int(sum(x for h, x in counted if h["phase"] != "gone"))
-                met = int(sum(x for _, x in counted))
-                for x in ships:
+                for x, spare, left in self._shares(n):
                     mine = x["ship"] == ship if x["ship"] else x["cls"] == cls
-                    here, done = min(x["n"], have), min(x["n"], met)
-                    have, met = have - here, met - done
-                    if mine and here:
+                    if mine and (here := sum(k for _, k in spare)):
                         got.append((self._me(n), here, f"got for {r['name']}"))
-                    if mine and x["n"] > done and r["state"] == "open":
-                        wanted.append((self._me(n), x["n"] - done, r["name"]))
+                    if mine and left and r["state"] == "open":
+                        wanted.append((self._me(n), left, r["name"]))
         return got, wanted
+
+    def _shares(self, need: sqlite3.Row) -> list[tuple[dict, list[tuple[str, int]], int]]:
+        """What was got for a line, over its ships: for each, the entries you still have that
+        aren't fitted to a ship, how many of each, and how many it still wants. What's fitted to
+        one of them is that one's, whatever their order; the rest goes in their order."""
+        ships = self._own(need).get("ships", ())
+        if not ships:
+            return []
+        on, spare, gone = Counter(), [], 0
+        for h, k in self.ledger.counted(FOR, need["id"]):
+            if h["phase"] == "gone":
+                gone += int(k)
+            elif h["how"] == FITTED:
+                on[h["container_id"]] += int(k)
+            else:
+                spare.append([h["id"], int(k)])
+        worn = [min(x["n"], on[x["ship"]]) if x["ship"] else 0 for x in ships]
+        for x, n in zip(ships, worn, strict=True):
+            if x["ship"]:
+                on[x["ship"]] -= n
+        for i, x in enumerate(ships):  # for a model, before you had the ship
+            for sid in [s for s in on if not x["ship"] and self._cls(s) == x["cls"]]:
+                n = min(x["n"] - worn[i], on[sid])
+                worn[i], on[sid] = worn[i] + n, on[sid] - n
+        gone += sum(on.values())  # fitted to a ship it wasn't got for: met, and in use
+        out = []
+        for x, n in zip(ships, worn, strict=True):
+            left, mine = x["n"] - n, []
+            for one in spare:
+                if (k := min(left, one[1])) > 0:
+                    mine.append((one[0], k))
+                    one[1], left = one[1] - k, left - k
+            done = min(left, gone)
+            gone -= done
+            out.append((x, mine, left - done))
+        return out
+
+    def _cls(self, ship: str) -> str | None:
+        """The model of a ship you have."""
+        row = self.ledger.entry(ship, "ship")
+        model = self.sessions.yours.model(row) if row is not None else None
+        return model.cls if model is not None else None
+
+    def meant(self, ship: str, cls: str) -> list[Meant]:
+        """What was got for a ship on a list, a finished one too."""
+        out = []
+        for r in self._lists():
+            for n in self._lines(r["id"]):
+                for x, spare, _ in self._shares(n):
+                    mine = x["ship"] == ship if x["ship"] else x["cls"] == cls
+                    out += [Meant(eid, n["id"], k, mine) for eid, k in spare]
+        return out
 
     # -- crafting, and its materials
 

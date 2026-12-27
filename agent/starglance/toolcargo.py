@@ -19,7 +19,7 @@ from starglance_shared.prices import SHIPS, games_own
 
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import Users, rounded
+from .toolledger import FITTED, Users, rounded
 from .toolsales import price_of
 
 LEFT = ("used", "sold", "handed in", "lost")
@@ -302,7 +302,7 @@ class Cargo(Changing):
 
     def do_move(self, ask: Ask) -> dict:
         """All or some of it, into a ship or to a place. A ship takes along what other tools
-        run; the rest goes along or stays, as the player says."""
+        run and the parts fitted to it; the rest goes along or stays, as the player says."""
         h, (into, place) = self._mine(ask), self._where(ask)
         n = self._some(ask, h)
         if into is None and place is None:
@@ -310,7 +310,7 @@ class Cargo(Changing):
         there = into["id"] if into is not None else None
         if h["container_id"] == there and (there or h["place"] == place):
             raise ValueError("It's there already.")
-        own = [x for x in self.ledger.things(h["id"]) if self._changes(x)]
+        own = [x for x in self.ledger.things(h["id"]) if x["how"] != FITTED and self._changes(x)]
         stay = self._answer(ask, h, own, "Does it go along, or stay where it is?")
 
         def work(db, touched, t):

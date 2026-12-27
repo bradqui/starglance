@@ -110,7 +110,7 @@ def test_which_one_is_fitted_is_the_players_to_say(bay):
     with pytest.raises(ValueError, match="Which of your ships"):
         bay.do("fitted", id=a)
     out = bay.do("fitted", id=a, ship=ship)
-    assert out["said"] == "Loadout 1 is on Test Kite now."
+    assert out["said"] == "Loadout 1 is on Test Kite now. Not in your Ledger: Gun B."
     assert [(r["fitted"], r["ship"]) for r in bay.all()] == [(True, ship), (False, ship)]
     bay.do("fitted", id=b, ship=ship)
     assert [r["fitted"] for r in bay.all()] == [False, True], "one at a time"
@@ -258,7 +258,8 @@ def held(bay, ship: str, lid: str) -> dict[str, tuple[int, int, int]]:
     """Each part of a loadout that isn't on the ship: how many you have, are listed, are to get."""
     shopping = bay.tools.tool("shopping")
     got, listed = shopping.listed(ship, "KITE")
-    yours = Yours(bay.dock.fitted(ship, "KITE")[0], None, (*shopping.free(), *got), tuple(listed))
+    have, on = (*shopping.free(), *got), tuple(bay.dock.recorded(ship))
+    yours = Yours(bay.dock.fitted(ship, "KITE")[0], None, have, tuple(listed), on)
     wants = Dock(bay.lists).ship("KITE", *bay.dock.parts(lid)[1:], yours)["wants"]
     return {p["cls"]: (p["have"], p["listed"], p["get"]) for p in wants["parts"]}
 

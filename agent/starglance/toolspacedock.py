@@ -9,7 +9,8 @@ comes with (``loadout.py``).
 - **A loadout is for one ship of yours,** or for any of its model: one you plan has no ship, and
   is that ship's once you have it.
 - **Its livery** (386.1) is one of those FleetYards lists for the model, kept with its name.
-- **Which one is fitted** is for the player to say: the game doesn't.
+- **Which one is fitted** is for the player to say: the game doesn't. Then the ledger has its
+  parts on the ship, those it had (``fitting.py``).
 - **Every change applies at once,** and the last can be taken back (``Changing``).
 """
 
@@ -19,10 +20,12 @@ import json
 import sqlite3
 import uuid
 
-from . import loadout
+from . import fitting, loadout
 from .shipfacts import Mount, Ship, ShipFacts
+from .spacedock import Dock
 from .toolchanges import Changing, Said
 from .toolkit import Ask
+from .toolledger import FITTED, who
 
 MAX_NAME = 60
 MOST = 200
@@ -91,6 +94,44 @@ class Spacedock(Changing):
             if r["fitted"] and r["ship_id"] == ship and r["cls"] == cls:
                 return json.loads(r["parts"]), self._livery(r)
         return {}, None
+
+    def recorded(self, ship: str) -> list[tuple[loadout.Who, int, str]]:
+        """What the ledger has as fitted to one of your ships: by its id and name, how many,
+        and where."""
+        rows = self.ledger.entries("item", within=ship) if ship else ()
+        name = self.ledger.called(ship) or "" if ship else ""
+        return [(who(r), int(r["amount"]), f"on {name}") for r in rows if r["how"] == FITTED]
+
+    def behind(self, lists, ship: str, cls: str, lid: str) -> int:
+        """How many parts would move in the ledger to have what's on a ship; 0 for a loadout
+        that isn't on it, or while that can't be told."""
+        row = self.ledger.entry(ship, "ship")
+        on = next((r for r in self._rows() if r["fitted"] and r["ship_id"] == ship), None)
+        if row is None or (on["id"] if on is not None else "") != lid:
+            return 0
+        todo = self._moves(lists, row, cls, on)
+        return sum(m[1] for m in (*todo.on, *todo.off)) if todo is not None else 0
+
+    def _moves(self, lists, ship: sqlite3.Row, cls: str, row: sqlite3.Row | None):
+        """What moves in the ledger with a loadout on a ship of yours, or (no ``row``) with the
+        ship as it comes. None: the ship's mounts aren't here, so nobody can say what differs."""
+        parts, livery, what = {}, None, []
+        if row is not None:
+            parts, livery = json.loads(row["parts"]), self._livery(row)
+        if parts:
+            facts, mounts = self.sessions.ships, getattr(lists, "mounts", None)
+            known = mounts.ships.get(cls) if mounts is not None else None
+            if known is None or facts is None:
+                return None
+            every = (facts.part(c) for c in loadout.bought(facts, facts.full(known), parts))
+            what = [(p.id, p.name) for p in every if p is not None]
+        paint = Dock(lists).paint(cls, livery) if livery and lists is not None else None
+        meant = [
+            m for t in self.sessions.tools.values() for m in t.meant(ship["id"], cls)
+        ]  # every tool is asked the same: none knows another
+        return fitting.moves(
+            self.ledger, ship, what, [(paint.id, paint.name)] if paint else [], meant
+        )
 
     # ------------------------------------------------------------ what was sent, checked
 
@@ -276,7 +317,9 @@ class Spacedock(Changing):
 
     def do_fitted(self, ask: Ask) -> dict:
         """This is on the ship now; with no ``id``, it's as it comes. For the player to say: the
-        game doesn't. Nothing moves in the ledger."""
+        game doesn't. Its parts are then on the ship in the ledger, those you have there, and
+        what they took the place of is where the ship is. Said again of what's on it already, it
+        moves what was changed or got since."""
         row = self._row(ask.text("id")) if ask.text("id") else None
         cls = row["cls"] if row is not None else ask.text("cls")
         ship = self._for(ask, cls)
@@ -284,9 +327,12 @@ class Spacedock(Changing):
             raise ValueError("Which of your ships?")
         if row is not None and row["ship_id"] != ship and self._ship_of(row) is not None:
             raise ValueError("That loadout is another ship's. Copy it first.")
-        name = self.ledger.entry(ship, "ship")["name"]
+        whose = self.ledger.entry(ship, "ship")
+        name = whose["name"]
         was = [r for r in self._rows() if r["ship_id"] == ship and r["fitted"]]
-        if [r["id"] for r in was] == ([row["id"]] if row is not None else []):
+        todo = self._moves(getattr(ask.desk, "lists", None), whose, cls, row)
+        already = [r["id"] for r in was] == ([row["id"]] if row is not None else [])
+        if already and not todo:
             raise ValueError("That's what's on it already.")
 
         def work(db, touched, t):
@@ -300,8 +346,21 @@ class Spacedock(Changing):
                     (ship, touched("loadouts", row["id"])),
                 )
             what = row["name"] if row is not None else "What it comes with"
-            said = f"{what} is on {name} now."
-            lid = row["id"] if row is not None else None
-            return Said(said, "loadout", lid or ship, {"ship": ship, "loadout": lid}, lid)
+            said = f"{what} is on {name}{'' if already else ' now'}."
+            data = {"ship": ship, "loadout": row["id"] if row is not None else None}
+            if todo is None:
+                said += " Its parts aren't moved in the Ledger: the ship's mounts aren't here."
+            else:
+                fitting.move(db, touched, self.ledger, whose, todo, t)
+                said = f"{said} {todo.said(self._where(whose))}".strip()
+                data |= {"on": [[r["id"], n] for r, n, _ in todo.on]}
+                data |= {"off": [[r["id"], n] for r, n in todo.off]}
+            return Said(said, "loadout", data["loadout"] or ship, data, data["loadout"])
 
         return self._change("on", work)
+
+    def _where(self, ship: sqlite3.Row) -> str:
+        """Where a ship is, in words, "" when nobody said."""
+        if ship["container_id"] is not None:
+            return f"in {self.ledger.called(ship['container_id'])}"
+        return f"at {ship['place']}" if ship["place"] else ""

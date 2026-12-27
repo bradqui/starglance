@@ -277,7 +277,7 @@ def new(**kw) -> ToolSessions:
 
 def ask(tools, tid: str, body: dict):
     """Ask as the server does; a screenshot can't be taken here, which is an answer too."""
-    lists = type("Lists", (), {"catalog": SHELF, "mounts": MOUNTS})()
+    lists = type("Lists", (), {"catalog": SHELF, "mounts": MOUNTS, "ships": FILES})()
     desk = type("Desk", (), {"actions": None, "lists": lists})()
     try:
         return asyncio.run(tools.tool(tid).act(Ask(body, desk)))

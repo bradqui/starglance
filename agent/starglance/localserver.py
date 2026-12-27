@@ -1134,6 +1134,8 @@ class LocalServer:
         if what == "ship":
             self._want_mounts(cls)
             answer = dock.ship(cls, parts, livery, yours)
+            if answer is not None:
+                answer["moves"] = self._moves(ask.get("ship", "")[:80], cls, lid)
         elif ask.get("at") == LIVERY:
             answer = dock.liveries(cls, self._where(), livery)
         else:
@@ -1160,14 +1162,27 @@ class LocalServer:
         if self.tools is None:
             return None
         try:
-            fitted, livery = self.tools.tool("spacedock").fitted(ship, cls)
+            dock = self.tools.tool("spacedock")
+            fitted, livery = dock.fitted(ship, cls)
+            on = tuple(dock.recorded(ship))
             lists = self.tools.tool("shopping")
             got, listed = lists.listed(ship or None, cls)
             have = (*lists.free(), *got)
         except sqlite3.Error:
             log.exception("Tools: what you have can't be read")
             return None
-        return Yours(fitted, livery, have, tuple(listed))
+        return Yours(fitted, livery, have, tuple(listed), on)
+
+    def _moves(self, ship: str, cls: str, lid: str) -> int:
+        """How many parts the ledger doesn't have where they are, when this is what's on one of
+        your ships."""
+        if self.tools is None or not ship:
+            return 0
+        try:
+            return self.tools.tool("spacedock").behind(self.lists, ship, cls, lid)
+        except sqlite3.Error:
+            log.exception("Tools: what you have can't be read")
+            return 0
 
     def _to_get(self, yours: list[dict]) -> dict[str, int]:
         """How many parts each loadout that isn't on its ship still takes, by its id. Only for

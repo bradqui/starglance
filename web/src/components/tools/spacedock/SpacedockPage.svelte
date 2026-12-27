@@ -91,7 +91,7 @@
   const chosen = $derived(loadouts.find((l) => l.id === pick.loadout) ?? null);
   const onShow = $derived(chosen?.id ?? "");
   /** By value, and another with every change: a part swapped for another is as many changes. */
-  const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""} ${kept} ${lines}` : "");
+  const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""} ${kept} ${lines}` : mine ? `${part?.undo?.rev ?? ""} ${made}` : "");
   const mounted = $derived(!!mounts?.known.includes(pick.cls));
   $effect(() => {
     const [cls, loadout, whose] = [pick.cls, onShow, mine];
@@ -303,7 +303,7 @@
                 {#if have.length}<span class="chip on">{have.length > 1 ? `You have ${have.length}` : "Yours"}</span>
                 {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>I have this ship</button>{/if}
               </div>
-              {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
+              {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} moves={shown.moves} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
               <Totals ship={shown} onlist={adds && chosen ? () => onlist([]) : null} />
               {#if shown.whole}
                 <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.</p>

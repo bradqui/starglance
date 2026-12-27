@@ -58,7 +58,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
-- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
+- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`. A part fitted to a ship (`how` is `FITTED`) is in use, so it's never spare. Only Spacedock fits one (`fitting.py`), and it goes along when its ship moves.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
 - **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), or it's a ship of the player's own, the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
@@ -125,7 +125,7 @@ class Refinery(Tool):
 ```
 
 - **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
-- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them.
+- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them. **`meant(ship, cls)`** too: what it counts on that's for one ship of yours, so that isn't put on another.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.
 - **What's written as the game goes on,** many times a second, uses `write(watching=True)` and tries again later.

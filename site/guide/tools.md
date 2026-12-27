@@ -134,7 +134,8 @@ A loadout is a ship with the parts you'd put in it. You can make as many as you 
 - **When you change a mount,** what's on it stays if it fits the new one. The rest comes off, and Spacedock tells you. A gimbal or rack you add is empty, as in the game.
 - **The totals** show what it all comes to, and how that compares with the ship as it comes. **Damage per second** leaves out guns whose rate of fire isn't clear from your game files. Below them is how many parts you still have to get, and what those cost at the least. What's on the ship, what you have in your Ledger, and what's on a list for this ship don't count.
 - **Copy**, **Rename** and **Delete** are beside the loadout's name. **Undo** takes back your last change.
-- **This is on it now** says which loadout your ship has. The game doesn't tell Starglance, so you do.
+- **This is on it now** says which loadout your ship has. The game doesn't tell Starglance, so you do. Its parts then move onto the ship in your [Ledger](#ledger), if you have them there, and the ones they replace go to where the ship is. Parts that aren't in your Ledger are named, and nothing is added for them. A part that's on another ship, or that you got for one, stays there.
+- **Update the Ledger** shows when the loadout that's on your ship has changed since, or you got one of its parts later. It moves those too.
 - **Add to a list…**, below the totals, puts what's still to get on a list in [Requisitions](#requisitions). Untick what you don't want. On a mount's page, it's only that mount and what's on it. The list says which ship each part is for.
 - **Back to stock**, on a mount's page, puts back what the ship comes with there. The arrows beside **Close** go to the next mount.
 - **Planned** lists ships you've made a loadout for and don't have yet.
@@ -172,7 +173,7 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **Change any of your ships,** whichever tool added it: **Move** it, **Rename** it, or say it's **Destroyed** or **Still there**. Your name for it shows in every tool, and a ship in Quarry keeps its bags, its ore and its place on the list. **Remove** takes it out of every tool, for a ship you no longer have or entered by mistake.
 - **A destroyed ship is still yours,** since you claim it again. **Destroyed** records what was in it as lost and keeps the ship, and any ship of yours that was inside it, each empty. It works for any of your ships, Quarry's too. If you get a part back through insurance, add it again.
 - **When the game says your ship was destroyed,** Starglance asks whether what was in it is lost, at the top of whichever tool is open. Nothing is recorded until you say yes. It only asks when that ship has something in it, and when you have two of the same model, it asks which one it was.
-- **Moving or removing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise.
+- **Moving or removing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise. Parts that Spacedock put on the ship say **Fitted**, and go along when it moves.
 - **Some things are changed in their own tool:** Quarry for ore and bags, Refinery for jobs and refined material. There's a button that takes you there. If you remove a ship and still have the ore or refined material lying loose in its hold, move that to another ship with Quarry's **Remove…** instead.
 - **Undo** takes back the last change you made here, until you make another one or the thing itself changes.
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read the Ledger.
