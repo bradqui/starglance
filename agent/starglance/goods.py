@@ -117,7 +117,7 @@ PARTS = {
     ("WeaponPersonal", "Gadget"): "tools",
     ("WeaponPersonal", "Grenade"): "rest",  # mostly light sticks: see ``_GRENADE``
     ("Gadget", "Gadget"): "tools",
-    ("Container", "Cargo"): "tools",  # a mining ship's bags
+    ("Container", "Cargo"): "tools",  # a mining ship's pods
     ("Container", "Medical"): "meds",
     ("DockingCollar", "Fuel"): "parts",
     ("FPS_Consumable", "Medical"): "meds",
