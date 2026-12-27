@@ -115,6 +115,7 @@ def test_a_name_is_on_one_line(g):
     [
         ("WeaponAttachment", "IronSight", "", "guns"),
         ("WeaponAttachment", "Magazine", "", "ammo"),
+        ("WeaponAttachment", "Utility", "", "tools"),
         ("WeaponPersonal", "Medium", "", "guns"),
         ("WeaponPersonal", "Gadget", "", "tools"),
         ("WeaponPersonal", "Grenade", "acme_gren_01", "ammo"),
