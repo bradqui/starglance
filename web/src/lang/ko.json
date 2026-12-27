@@ -96,8 +96,6 @@
   "view.your_fleet": "내 함대",
   "view.cockpit.name": "조종석",
   "view.cockpit.sub": "내 함선의 계기",
-  "view.compact.name": "컴팩트",
-  "view.compact.sub": "게임 옆에 두는 좁은 한 열",
   "view.fleet.name": "함대",
   "view.fleet.sub": "함대의 모든 멤버와 작전 탭",
   "view.tools.name": "도구",
@@ -237,7 +235,7 @@
 
   "settings.title": "설정",
   "settings.saved.pc": "PC에 저장됨",
-  "settings.saved.browser": "{view, select, compact {컴팩트 보기, 이 브라우저에 저장됨} other {전체 보기, 이 브라우저에 저장됨}}",
+  "settings.saved.browser": "이 브라우저에 저장됨",
   "settings.tab.look": "모양",
   "settings.tab.layout": "레이아웃",
   "settings.tab.display": "표시",
@@ -663,10 +661,6 @@
   "preset.explorer.blurb": "비행, 주변 환경, 생체 신호",
   "preset.minimal.title": "최소",
   "preset.minimal.blurb": "비행과 함선만",
-  "preset.vr.title": "좁은 열",
-  "preset.vr.blurb": "핵심만 한 열에",
-  "preset.vr_min.title": "좁은 최소",
-  "preset.vr_min.blurb": "비행과 경고만",
 
   "span.3": "¼",
   "span.4": "⅓",
