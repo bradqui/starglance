@@ -1129,6 +1129,7 @@
     accent-color: var(--good);
   }
   .objs input[type="text"] {
+    min-height: var(--ctl);
     min-width: 0;
     padding: 2px 6px;
     border: 1px solid var(--line-2);
@@ -1172,6 +1173,7 @@
     border-radius: var(--radius);
   }
   .addteam input {
+    min-height: var(--ctl);
     flex: 1;
     min-width: 0;
     padding: 3px 7px;
