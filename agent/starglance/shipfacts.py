@@ -28,7 +28,7 @@ from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
 from .partstats import stats
 
-VERSION = 4
+VERSION = 6
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
@@ -62,12 +62,17 @@ KINDS = INSIDE | {
 """And the ones that need the ship's mounts. Liveries aren't here: their place comes empty."""
 SHAPED = frozenset({"Turret", "TurretBase", "UtilityTurret", "ToolArm", "Module", "Container"})
 """Made for some ships and not for others, so an empty place for one says nothing of which."""
+MODULES = frozenset({"MiningModifier", "SalvageModifier"})
+"""What goes on a mining laser or a salvage head."""
 FIXED = frozenset({"mining_laser_drak_golem_s1"})
 """Parts that can't be taken off, whatever the mounts say: a correction, each from its maker.
 RSI's "Q&A: Drake Golem" says so of its laser."""
 
 _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
+_FACT = re.compile(r"([A-Z][^:.!?]{0,30}): *(\S.{0,79})")
+"""A line a part's description starts with: "Grade: A"."""
+_WORDS = re.compile(r"[A-Za-z][A-Za-z -]{0,23}")
 _MARK = re.compile(r"mk\d+")
 _NAMED = "@vehicle_name"
 """What a ship's name goes by in the text file, before its class."""
@@ -77,6 +82,33 @@ class Bag(NamedTuple):
     cls: str
     name: str
     scu: float
+
+
+class Mount(NamedTuple):
+    """A place on a ship (``mounts.py``), or on a part."""
+
+    kinds: frozenset[str]
+    """What goes there; none said where it's on another part, which takes what it has."""
+    least: int
+    most: int
+    fixed: bool
+    has: str
+    """The class of what the ship comes with there, in lower case; "" for nothing."""
+    on: tuple[Mount, ...] = ()
+    """The places on that."""
+    name: str = ""
+    """What FleetYards calls the place, in lower case: its 3D ships go by the same names."""
+    told: bool = False
+    """The game's files say this one's tags: it's a part's own place, not a ship's."""
+    gives: frozenset[str] = frozenset()
+    """The tags it gives to what's in it."""
+    asks: frozenset[str] = frozenset()
+    """The tags what goes in must have."""
+
+    def alike(self) -> tuple:
+        """The same for two mounts that differ only in where they are."""
+        rest = (self.told, self.gives, self.asks)
+        return *self[:5], tuple(m.alike() for m in self.on), *rest
 
 
 class Part(NamedTuple):
@@ -92,6 +124,13 @@ class Part(NamedTuple):
     """What it gives to a place that asks, and to what's on it."""
     stats: dict[str, float | str] = {}
     """What it does, in figures (``partstats.py``)."""
+    cls: str = ""
+    """In lower case."""
+    places: tuple[Mount, ...] = ()
+    """Its own places, all empty: a rack's for missiles, a gimbal's for a gun."""
+    grade: str = ""
+    make: str = ""
+    """Its grade ("A") and class ("Military"), which only its description says (397.1)."""
 
     @property
     def place(self) -> tuple:
@@ -115,30 +154,12 @@ class Ship(NamedTuple):
     """The game's own, which the price lists have for most."""
     comes: tuple[str, ...] = ()
     """The classes of what it comes with inside (``INSIDE``), one for each."""
+    maker: str = ""
+    """As the game writes it out; "" for one that says none."""
 
     def takes(self, part: Part) -> int:
         """In how many of its places a part goes, for one of ``INSIDE``."""
         return self.places[part.place]
-
-
-class Mount(NamedTuple):
-    """A place on a ship, or on a part on it (``mounts.py``)."""
-
-    kinds: frozenset[str]
-    """What goes there; none said where it's on another part, which takes what it has."""
-    least: int
-    most: int
-    fixed: bool
-    has: str
-    """The class of what the ship comes with there, in lower case; "" for nothing."""
-    on: tuple[Mount, ...] = ()
-    """The places on that."""
-    name: str = ""
-    """What FleetYards calls the place, in lower case: its 3D ships go by the same names."""
-
-    def alike(self) -> tuple:
-        """The same for two mounts that differ only in where they are."""
-        return self[:5] + (tuple(m.alike() for m in self.on),)
 
 
 class ShipFacts:
@@ -157,6 +178,10 @@ class ShipFacts:
                 p["sub"],
                 frozenset(p["tags"]),
                 p["stats"],
+                c.lower(),
+                tuple(_place(m) for m in p["places"]),
+                p.get("grade", ""),
+                p.get("make", ""),
             )
             for c, p in read["parts"].items()
         }
@@ -179,7 +204,16 @@ class ShipFacts:
             tags = frozenset(s["tags"])
             slots, comes = len(stock), tuple(c.lower() for c in s["parts"])
             self.ships[cls] = Ship(
-                cls, s["name"], slots, tuple(bags), s["also"], tags, places, s["id"], comes
+                cls,
+                s["name"],
+                slots,
+                tuple(bags),
+                s["also"],
+                tags,
+                places,
+                s["id"],
+                comes,
+                s["maker"],
             )
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls
@@ -220,6 +254,21 @@ class ShipFacts:
         """Nothing else goes there: it's part of the ship."""
         return m.fixed or m.has in FIXED
 
+    def full(self, mounts: Iterable[Mount]) -> tuple[Mount, ...]:
+        """A ship's mounts with what the parts on them say of their own places: which are fixed,
+        which FleetYards has only for those on the hull, and the ones for modules on a laser or
+        a salvage head, which it doesn't list."""
+        out = []
+        for m in mounts:
+            here = self._parts.get(m.has)
+            own = {p.name: p for p in here.places} if here is not None else {}
+            on = tuple(
+                x._replace(fixed=x.fixed or (x.name in own and own[x.name].fixed)) for x in m.on
+            )
+            more = () if on else tuple(p for p in own.values() if p.kinds <= MODULES)
+            out.append(m._replace(on=self.full(on) or more))
+        return tuple(out)
+
     def choices(self, m: Mount, given: frozenset[str]) -> list[Part]:
         """The parts that go on one mount, in place of what's there. ``given``: the tags of the
         ship, and of each part it's on."""
@@ -248,6 +297,13 @@ class ShipFacts:
         if self.stays(m) or not m.least <= part.size <= m.most:
             return False
         here = self._parts.get(m.has)
+        if m.told and not m.has:
+            # A part's own place, and the files say what it asks for.
+            return (
+                part.kind in m.kinds
+                and part.needs <= given | m.gives
+                and m.asks <= part.tags | part.needs
+            )
         if here is None:
             # Empty: what's made for no ship in particular. Something the files don't know: no.
             return not m.has and part.kind in m.kinds - SHAPED and not part.needs
@@ -260,11 +316,25 @@ class ShipFacts:
         return part.needs <= here.needs | given and here.needs <= part.tags | part.needs
 
 
+def _place(m: dict[str, Any]) -> Mount:
+    return Mount(
+        frozenset(m["kinds"]),
+        m["least"],
+        m["most"],
+        m["fixed"],
+        "",
+        name=m["name"],
+        told=True,
+        gives=frozenset(m["gives"]),
+        asks=frozenset(m["asks"]),
+    )
+
+
 # ---------------------------------------------------------------- out of the game's files
 
 
 def _tags(text: Any) -> list[str]:
-    return sorted((text or "").lower().replace("$", "").split())
+    return sorted((text or "").lower().replace("$", "").replace(",", " ").split())
 
 
 def _needs(what: dict[str, Any]) -> list[str]:
@@ -319,7 +389,47 @@ class _Reading(Look):
             "needs": _needs(what),
             "tags": _tags(what.get("Tags")),
             "stats": stats(self, what["Type"], parts),
+            "places": self.places(parts),
+            **self.said_of(what),
         }
+
+    def said_of(self, what: dict[str, Any]) -> dict[str, str]:
+        """A part's grade and class: its description starts with facts, one on each line, and
+        what comes after the first line that's none is a text."""
+        text = self.text(self.go(what.get("Localization")).get("Description"))
+        facts: dict[str, str] = {}
+        for line in text.replace("\\n", "\n").replace("\xa0", " ").split("\n"):
+            if not (line := line.strip()):
+                continue
+            if (fact := _FACT.fullmatch(line)) is None:
+                break
+            if _WORDS.fullmatch(fact[2]):
+                facts.setdefault(fact[1], fact[2])
+        return {"grade": facts.get("Grade", ""), "make": facts.get("Class", "")}
+
+    def places(self, parts: dict[str, Any]) -> list[dict]:
+        """The places on a part for others we know kinds of."""
+        ports = self.go(parts.get("SItemPortContainerComponentParams")).get("Ports") or ()
+        out = []
+        for p in map(self.go, ports):
+            kinds = {self.go(t).get("Type") for t in p.get("Types") or ()} & KINDS
+            if not kinds or not p.get("Name"):
+                continue
+            most = p.get("MaxSize") or 0
+            # With a "$" before it's the same: FleetYards has both as fixed, on 11 ships.
+            flags = (p.get("Flags") or "").lower().replace("$", "").split()
+            out.append(
+                {
+                    "name": p["Name"].strip().lower()[:120],
+                    "kinds": sorted(kinds),
+                    "least": p.get("MinSize") or most,
+                    "most": most,
+                    "fixed": "uneditable" in flags,
+                    "gives": _tags(p.get("PortTags")),
+                    "asks": _tags(p.get("RequiredPortTags")),
+                }
+            )
+        return out
 
     def aboard(self, loadout: Any, deep: int = 0) -> Iterator[str]:
         """The classes of what a ship comes with, and of what's on those."""
@@ -339,9 +449,10 @@ class _Reading(Look):
 
 def extract(data: bytes, ini: str) -> dict:
     """``{"ships": {class: {id, name, maker, also, tags, bags, parts}}, "bags": {class: {id,
-    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags, stats}}, "left":
-    ships that couldn't be told apart}``. A ship's ``bags`` and ``parts``: one for each it comes
-    with, of ``INSIDE`` only; ``also``: the class its name goes by, where that's another."""
+    name, scu, needs}}, "parts": {class: {id, name, kind, sub, size, needs, tags, stats,
+    places, grade, make}}, "left": ships that couldn't be told apart}``. A ship's ``bags`` and
+    ``parts``: one for each it comes with, of ``INSIDE`` only; ``also``: the class its name goes
+    by, where that's another."""
     reading = _Reading(GameDb(data), texts(ini))
     bags: dict[str, dict] = {}
     fits: dict[str, dict] = {}

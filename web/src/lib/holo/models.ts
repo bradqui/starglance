@@ -210,6 +210,15 @@ export async function slugFor(cls: string | null | undefined, name?: string | nu
   return (k ? idx.cls[k] : null) ?? matchName(name, idx.names);
 }
 
+/** Whether FleetYards could show each of a ship's liveries on it, and a small picture of each, by
+ * its id for them (decision 386.1). The list is asked for with the first look at them. */
+export async function liveriesOf(cls: string, name: string): Promise<Map<string, { painted: boolean; picture: string | null }>> {
+  const slug = await slugFor(cls, name);
+  if (!slug) return new Map();
+  const { coatsOf } = await import("./paint");
+  return new Map([...(await coatsOf(slug))].map(([id, x]) => [id, { painted: !!x.coat, picture: x.picture }]));
+}
+
 let guns: Promise<{ slug?: string }[]> | null = null;
 
 /** The hologram of a fitted gun, by its telemetry name, if FleetYards has it. */
@@ -222,4 +231,24 @@ export async function gunHolo(name: string): Promise<string | null> {
   if (!hit?.slug) return null;
   const c = await getJSON<{ media?: { holo?: { url?: string } } }>(`${FY}/components/${hit.slug}`);
   return c.media?.holo?.url ?? null;
+}
+
+type Component = { scKey?: string | null; slug?: string; media?: { holo?: { url?: string } } };
+const partHolos = new Map<string, string>();
+/** A part's hologram, as a ship's own list says it (decision 385.1): not asked for again. */
+export function keepHolo(cls: string, url: string): void {
+  partHolos.set(cls.toLowerCase(), url);
+}
+/** The hologram of any part by its class, if FleetYards has it. Its list goes by name, and several
+ * parts share one ("VariPuck S3 Gimbal Mount"), so the class picks among them. */
+export async function partHolo(cls: string, name: string): Promise<string | null> {
+  const key = cls.toLowerCase();
+  const kept = partHolos.get(key);
+  if (kept) return kept;
+  const found = await getJSON<{ items?: Component[] }>(`${FY}/components?perPage=${PER_PAGE}&q[nameIn][]=${encodeURIComponent(name)}`);
+  const slug = found.items?.find((x) => x.scKey?.toLowerCase() === key)?.slug;
+  if (!slug) return null;
+  const url = (await getJSON<Component>(`${FY}/components/${slug}`)).media?.holo?.url;
+  if (url) keepHolo(key, url);
+  return url ?? null;
 }

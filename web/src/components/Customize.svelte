@@ -7,6 +7,8 @@
 </script>
 
 <script lang="ts">
+  import { answer, chooseModels, modelsShown } from "../lib/fleetyardsyes";
+  import { lists, switchMounts } from "../lib/lists.svelte";
   import { drawer, slides } from "../lib/motion";
   import { snug } from "../lib/snug.svelte";
   import { presetKey, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
@@ -35,6 +37,7 @@
   import { touch } from "../lib/touch.svelte";
   import { listed, maybe, t, type Key } from "../lib/lang/lang.svelte";
   import T from "./T.svelte";
+  import { view } from "../lib/remote.svelte";
 
   let {
     store,
@@ -115,7 +118,24 @@
   ]);
   /** A built-in theme's one line. */
   const tagline = (theme: { id: string }) => maybe(`theme.${theme.id.toLowerCase()}.tagline`) ?? "";
-  const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
+  const shipModel = $derived(modelsShown(prefs) === "ask" ? "generic" : (modelsShown(prefs) as "real" | "generic" | "outline"));
+  // On the PC it's one switch for what the PC asks for too: the mounts of the ships picked.
+  const onPc = $derived(tools && !view.remote);
+  /** Which of the switch's lines: this PC's page, a device's, or a page with no Tools. */
+  const fyHint = $derived(tools ? (onPc ? "pc" : "device") : "models");
+  // (Kept as what to say, so it follows the language.)
+  let fyFailed = $state.raw<(() => string) | null>(null);
+  async function useFleetYards(on: boolean) {
+    answer(prefs, on);
+    fyFailed = null;
+    if (on || !onPc) return;
+    try {
+      await switchMounts(false);
+    } catch (e) {
+      const error = (e as Error).message;
+      fyFailed = () => t("display.fleetyards.kept", { error });
+    }
+  }
   const layout = $derived<Layout>(prefs.full);
   const gridEditing = $derived(!layouts || prefs.layout === "grid");
 
@@ -359,14 +379,16 @@
       </Group>
 
       <Group title={t("display.ships.title")}>
+        <Toggle label={t("display.fleetyards.label")} hint={t(`display.fleetyards.hint.${fyHint}`)} checked={prefs.fleetyards === "on" || (onPc && !!lists.state?.mounts?.on)} onchange={useFleetYards} />
+        {#if fyFailed}<p class="set-alert warn">{fyFailed()}</p>{/if}
         <Row label={t("display.models.label")} hint={t(`display.models.${shipModel}.hint`)} stack>
-          <Seg label={t("display.models.label")} options={SHIP_MODELS} value={shipModel} onchange={(v) => (prefs.shipModels = v)} fill />
+          <Seg label={t("display.models.label")} options={SHIP_MODELS} value={shipModel} onchange={(v) => chooseModels(prefs, v)} fill />
         </Row>
-        {#if tools}
+        {#if tools && prefs.fleetyards === "on"}
           <Toggle
             label={t("display.pictures.label")}
             hint={t("display.pictures.hint")}
-            checked={prefs.itemPictures === "on"}
+            checked={prefs.itemPictures !== "off"}
             onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
           />
         {/if}

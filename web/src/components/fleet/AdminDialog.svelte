@@ -1152,7 +1152,7 @@
   .buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .said.said {
     margin: 0;
