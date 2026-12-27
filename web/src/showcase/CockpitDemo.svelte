@@ -10,7 +10,7 @@
   //   &pause          paused there (screenshots)
   //   &badge=0        without the Demo badge (screenshots)
   //   &live           as in a live session: no replay bar, "Live" in the top bar (screenshots)
-  // plus the app's own: ?theme=DRAK&scheme=light, ?compact=1, ?customize.
+  // plus the app's own: ?theme=DRAK&scheme=light, ?customize.
   const q = new URLSearchParams(location.search);
   const badge = q.get("badge") !== "0";
   let live = $state.raw<DemoLive | null>(null);
