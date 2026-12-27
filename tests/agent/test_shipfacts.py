@@ -35,7 +35,7 @@ class Game(GameDbFile):
         self.said: dict[str, str] = {}
         t = self.type
         t("Part", {})
-        t("SCItemLocalization", {"Name": "key"})
+        t("SCItemLocalization", {"Name": "key", "Description": "key"})
         t("SCItemManufacturer", {"Localization": ("class", "SCItemLocalization")})
         t(
             "SItemDefinition",
@@ -93,6 +93,8 @@ class Game(GameDbFile):
         what = {"Type": kind, "Size": size, "RequiredTags": needs}
         what |= {"SubType": kw.get("sub", "UNDEFINED"), "Tags": kw.get("tags", "")}
         what["Localization"] = {"Name": self.key(name) if name else "@not_there"}
+        if "about" in kw:
+            what["Localization"]["Description"] = self.key(kw["about"])
         parts = [("SAttachableComponentParams", {"AttachDef": what})]
         name = f"EntityClassDefinition.{cls}"
         return self.record(name, "EntityClassDefinition", {"Components": parts}, rid)
@@ -274,6 +276,15 @@ def test_a_ship_is_added_with_the_bags_it_came_with(quarry):
     assert len(m.state()["bag_types"]) == 1 and len(m.state()["bags"]) == 2
 
 
+def test_one_of_the_games_bags_is_added_by_itself(quarry):
+    """The first time, when it isn't among the player's own types yet."""
+    _, m = quarry
+    said = m.bags_add("game:pod_big", 1, place="Lorville")
+    assert said["lines"] == ["Bag 1: 1 × Test Yards Ore Pod, at Lorville."]
+    (bag,), (kind,) = m.state()["bags"], m.state()["bag_types"]
+    assert (bag["capacity"], kind["cls"]) == (16, "pod_big")
+
+
 def test_a_type_you_had_is_the_games_bag(quarry):
     _, m = quarry
     mine = m.bag_type_save("MOLE bag", 12)
@@ -375,3 +386,22 @@ def test_theyre_read_when_quarry_opens_and_there_at_the_next_start(tmp_path, mon
         assert len(reads) == 2 and len(again) == 2
 
     asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    ("about", "said"),
+    [
+        (r"Item Type: Shield\nGrade: A\nClass: Military\n\nIt hums.", ("A", "Military")),
+        (r"Size: 1\nGrade: C\n\nClass: a word in a text, and no fact.", ("C", "")),
+        (r"Grade: C\n\nIt hums.\nClass: Military\nGrade: A", ("C", "")),
+        (r"Class: Civilian\nClass: Military", ("", "Civilian")),
+        ("It hums.", ("", "")),
+    ],
+)
+def test_a_parts_grade_and_class_are_what_its_description_starts_with(about, said):
+    g = Game()
+    g.part("shld", "Shield 1", "Shield", 1, about=about)
+    g.part("bare", "Shield 2", "Shield", 1)
+    facts = ShipFacts(g.read())
+    assert (facts.part("shld").grade, facts.part("shld").make) == said
+    assert (facts.part("bare").grade, facts.part("bare").make) == ("", "")

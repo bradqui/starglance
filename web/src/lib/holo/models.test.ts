@@ -48,6 +48,29 @@ describe("finding FleetYards' models", () => {
   });
 });
 
+describe("a part's hologram", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is found by its name, and by its class among those that share it, and asked for once", async () => {
+    vi.resetModules();
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(decodeURIComponent(url).split("/v1/")[1]);
+      const said = url.includes("nameIn")
+        ? { items: [{ slug: "test-mount-kite", scKey: "test_mount_kite" }, { slug: "test-mount", scKey: "Test_Mount" }] }
+        : { media: { holo: { url: "https://example.test/mount.glb" } } };
+      return new Response(JSON.stringify(said));
+    });
+    const { keepHolo, partHolo } = await import("./models");
+    expect(await partHolo("TEST_mount", "Test & Mount")).toBe("https://example.test/mount.glb");
+    expect(asked).toEqual(["components?perPage=240&q[nameIn][]=Test & Mount", "components/test-mount"]);
+    expect(await partHolo("test_mount", "Test & Mount")).toBe("https://example.test/mount.glb");
+    expect(await partHolo("test_other", "Test & Mount")).toBeNull();
+    keepHolo("TEST_Gun", "https://example.test/gun.glb");
+    expect(await partHolo("test_gun", "Test Gun")).toBe("https://example.test/gun.glb");
+    expect(asked).toHaveLength(2);
+  });
+});
+
 describe("keeping to FleetYards' limits", () => {
   type Answer = { status: number; headers?: Record<string, string> } | "offline";
   let answers: Answer[] = [];
