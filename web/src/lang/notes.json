@@ -3595,7 +3595,7 @@
   "error.spacedock.did_moved_on_many_and_added": { "note": "A sentence of the line said after a loadout was put on one of the player's ships, about its parts in the Ledger ('tool.cargo.name': use your file's word). {count} is 2 or more; {added} is a number of parts, 1 or more: write it so it reads right for both." },
   "error.spacedock.did_on": { "note": "{loadout} is the name the player gave a loadout (the parts picked for a ship in Spacedock). {ship} is the name of one of the player's ships: the loadout is what that ship has fitted." },
   "error.spacedock.did_on_now": { "note": "As 'error.spacedock.did_on', when the ship had another loadout before." },
-  "error.spacedock.did_parts_not_moved": { "note": "A sentence of the line said after a loadout was put on one of the player's ships, about its parts in the Ledger ('tool.cargo.name': use your file's word). Use your file's word for a ship's mounts." },
+  "error.spacedock.did_parts_not_moved": { "note": "A sentence of the line said after a loadout was put on one of the player's ships, about its parts in the Ledger ('tool.cargo.name': use your file's word). 'Its' is the loadout's. Use your file's word for a ship's mounts." },
   "error.spacedock.did_pod_missing": { "note": "A mining ship's pod (its ore container). Quarry is a tool's name ('tool.mining.name'): use your file's word." },
   "error.spacedock.did_pods_missing": { "note": "{count} is a number of pods, 2 or more. Quarry is a tool's name ('tool.mining.name')." },
   "error.spacedock.did_renamed": { "note": "{was} and {name} are a loadout's old and new name." },
@@ -3621,5 +3621,7 @@
   "error.spacedock.part_of_ship": { "note": "Said when something that can't be taken out was to be swapped." },
   "error.spacedock.too_many": { "note": "{most} is a number, the most loadouts a ship can have." },
   "error.spacedock.where_on": { "note": "Where a part is, a few words, no capital and no full stop: fitted on a ship. {ship} is the ship's name." },
-  "error.spacedock.where_to": { "note": "Asked when a part was picked with no mount for it." }
+  "error.spacedock.where_to": { "note": "Asked when a part was picked with no mount for it." },
+  "error.spacedock.in_it_already": { "note": "Said when the part picked is the one already at that mount in this loadout: 'it' is the mount." },
+  "error.spacedock.on_already": { "note": "Said when a loadout is marked as what's on the player's ship and it already was: 'it' is the ship." }
 }
