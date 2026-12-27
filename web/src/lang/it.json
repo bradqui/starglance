@@ -96,8 +96,6 @@
   "view.your_fleet": "La tua flotta",
   "view.cockpit.name": "Cockpit",
   "view.cockpit.sub": "La strumentazione della tua nave",
-  "view.compact.name": "Compatta",
-  "view.compact.sub": "Una colonna stretta, accanto al gioco",
   "view.fleet.name": "Flotta",
   "view.fleet.sub": "Tutti i membri della tua flotta e la scheda dell’operazione",
   "view.tools.name": "Strumenti",
@@ -267,7 +265,7 @@
 
   "settings.title": "Impostazioni",
   "settings.saved.pc": "Salvato sul PC",
-  "settings.saved.browser": "{view, select, compact {Vista compatta, salvata in questo browser} other {Vista completa, salvata in questo browser}}",
+  "settings.saved.browser": "Salvato in questo browser",
   "settings.tab.look": "Aspetto",
   "settings.tab.layout": "Layout",
   "settings.tab.display": "Visualizzazione",
@@ -808,10 +806,6 @@
   "preset.explorer.blurb": "Volo, ciò che ti circonda e i tuoi segni vitali",
   "preset.minimal.title": "Minimale",
   "preset.minimal.blurb": "Solo il volo e la nave",
-  "preset.vr.title": "Stretto",
-  "preset.vr.blurb": "L’essenziale in una colonna",
-  "preset.vr_min.title": "Stretto minimale",
-  "preset.vr_min.blurb": "Solo volo e allarmi",
 
   "span.3": "¼",
   "span.4": "⅓",

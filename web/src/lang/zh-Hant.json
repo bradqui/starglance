@@ -96,8 +96,6 @@
   "view.your_fleet": "你的艦隊",
   "view.cockpit.name": "駕駛艙",
   "view.cockpit.sub": "你艦船的儀表",
-  "view.compact.name": "精簡",
-  "view.compact.sub": "窄窄一欄，放在遊戲旁邊",
   "view.fleet.name": "艦隊",
   "view.fleet.sub": "艦隊裡的每個人，以及行動的分頁",
   "view.tools.name": "工具",
@@ -267,7 +265,7 @@
 
   "settings.title": "設定",
   "settings.saved.pc": "已儲存在電腦上",
-  "settings.saved.browser": "{view, select, compact {精簡檢視，儲存在此瀏覽器中} other {完整檢視，儲存在此瀏覽器中}}",
+  "settings.saved.browser": "已儲存在此瀏覽器中",
   "settings.tab.look": "外觀",
   "settings.tab.layout": "版面",
   "settings.tab.display": "顯示",
@@ -808,10 +806,6 @@
   "preset.explorer.blurb": "飛行、周圍環境和你的生命徵象",
   "preset.minimal.title": "極簡",
   "preset.minimal.blurb": "只有飛行和你的艦船",
-  "preset.vr.title": "窄版",
-  "preset.vr.blurb": "一欄裡放下必需的內容",
-  "preset.vr_min.title": "窄版極簡",
-  "preset.vr_min.blurb": "只有飛行和警告",
 
   "span.3": "¼",
   "span.4": "⅓",
