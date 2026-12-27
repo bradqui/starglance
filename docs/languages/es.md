@@ -99,7 +99,7 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
-- "la PC" for "el PC", with every agreement. That is about 110 of the 478.
+- "la PC" for "el PC", with every agreement. That is about 110 of the 477.
 - Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 - In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
 - In Spacedock and a part's figures, again where the game's two files differ: "de recuperación" for "de reciclaje", "señal EM" and "señal IR", "cadencia de disparo", "tiempo de recuperación", "estado del escudo", "zonas en disputa".
