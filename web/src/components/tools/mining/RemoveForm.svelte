@@ -29,7 +29,7 @@
   type What = "bags" | "all" | "ship";
   const cargo = $derived(!!ship && (bags.length > 0 || ship.fill > 0.0005 || !!ship.things?.length));
   const WHATS = $derived<{ id: What; label: string }[]>([
-    ...(bags.length ? [{ id: "bags" as What, label: "Some bags" }] : []),
+    ...(bags.length ? [{ id: "bags" as What, label: "Some pods" }] : []),
     ...(ship ? [{ id: "ship" as What, label: "Off list" }] : []),
     ...(ship && cargo ? [{ id: "all" as What, label: "Destroyed" }] : []),
   ]);
@@ -60,17 +60,17 @@
   const inside = $derived((ship?.things ?? []).filter((x) => x.kind === "ship").map((x) => x.name));
   const load = $derived(ship?.fill ?? 0);
   const full = $derived(!!ship && (bags.length > 0 || !!things || load > 0.0005));
-  const all = (things: string) => andList([bags.length ? `${bags.length} bag${bags.length === 1 ? "" : "s"}` : "", things, load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
+  const all = (things: string) => andList([bags.length ? `${bags.length} pod${bags.length === 1 ? "" : "s"}` : "", things, load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
   const aboard = $derived(all(things));
   const loses = $derived(all(thingsSaid(ship?.things?.filter((x) => x.kind !== "ship"))));
   /** What a station takes: all but loose ore. */
-  const leaves = $derived(andList([bags.length ? "bags" : "", refined > 0.0005 ? "refined material" : "", things].filter(Boolean)));
+  const leaves = $derived(andList([bags.length ? "pods" : "", refined > 0.0005 ? "refined material" : "", things].filter(Boolean)));
   const upper = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
   const COUNTS = "What you mined still counts.";
   const says = $derived.by(() => {
     if (what === "bags") {
-      if (!going.length) return "Pick the bags that are gone.";
+      if (!going.length) return "Pick the pods that are gone.";
       const n = sumFill(going);
       return n > 0.0005 ? `${scu(n)} SCU in ${going.length === 1 ? "it" : "them"} is lost. ${COUNTS}` : going.length === 1 ? "It's empty." : "They're empty.";
     }
@@ -87,7 +87,7 @@
     return `${it}Moved to ${others.find((s) => s.id === fate)?.name}: ${aboard}.`;
   });
   const yes = $derived(
-    what === "bags" ? (going.length === 1 ? `Remove ${going[0].name}` : going.length ? `Remove ${going.length} bags` : "Remove") : what === "all" ? "Record it as destroyed" : still ? "Take off Quarry" : `Remove ${ship?.name}`,
+    what === "bags" ? (going.length === 1 ? `Remove ${going[0].name}` : going.length ? `Remove ${going.length} pods` : "Remove") : what === "all" ? "Record it as destroyed" : still ? "Take off Quarry" : `Remove ${ship?.name}`,
   );
   const ready = $derived(!dirty && (what === "bags" ? going.length > 0 : what === "ship" && !still && full && fate === "station" ? !!place.trim() : true));
 
@@ -112,7 +112,7 @@
   }
 </script>
 
-<div class="remove" transition:fold role="group" aria-label="Remove{ship ? `: ${ship.name}` : ' bags'}">
+<div class="remove" transition:fold role="group" aria-label="Remove{ship ? `: ${ship.name}` : ' pods'}">
   {#if WHATS.length > 1}
     <div class="set-field gone">What happened?<Seg options={WHATS} bind:value={() => what, (v) => (picked = v)} label="What happened?" /></div>
   {/if}

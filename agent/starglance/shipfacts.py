@@ -28,7 +28,7 @@ from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
 from .partstats import stats
 
-VERSION = 6
+VERSION = 7
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""
@@ -503,7 +503,7 @@ def extract(data: bytes, ini: str) -> dict:
         ship["parts"] = [c for c in ship["parts"] if c in fits and fits[c]["kind"] in INSIDE]
         ship["bags"] = [c for c in ship["bags"] if c in bags]
         for c in ship["bags"]:  # one the text file has no name for goes by its ship
-            bags[c]["name"] = bags[c]["name"] or f"{ship['name']} bag"
+            bags[c]["name"] = bags[c]["name"] or f"{ship['name']} pod"
     bags = {c: b for c, b in bags.items() if b["name"]}
     stock = {c for s in ships.values() for c in s["bags"]}
     seen = {_same(bags[c]) for c in stock}

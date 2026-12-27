@@ -166,7 +166,7 @@ def test_a_ship_is_what_the_game_calls_it_and_the_bags_it_comes_with(game):
     assert not {"MISC_Prospector_PU_AI", "AAA_AI_1"} & set(game["ships"]), "for its own pilots"
     assert "TEST_Barge_GS" in game["ships"] and "TEST_Barge_PU_AI_1" not in game["ships"]
     assert "TEST_Wreck_Derelict" not in game["ships"]
-    assert game["bags"]["pod_hyun"]["name"] == "Gatac Hyun bag", "it has no name of its own"
+    assert game["bags"]["pod_hyun"]["name"] == "Gatac Hyun pod", "it has no name of its own"
     assert game["ships"]["ARGO_MOLE"]["bags"] == [MOLE] * 8, "on what's on it, in any case"
     assert game["ships"]["TEST_Digger"]["maker"] == "Test Yards"
     assert "TEST_Nobody" not in game["ships"], "no real name"
@@ -263,7 +263,7 @@ def test_a_ship_is_added_with_the_bags_it_came_with(quarry):
     said = m.ship_add("Digger", "Test Digger", "mining", 2, "game:pod_big", with_bags=True)
     assert said["lines"] == [
         "Added Digger.",
-        "Bags 1–2: 2 × Test Yards Ore Pod, on Digger.",
+        "Pods 1–2: 2 × Test Yards Ore Pod, on Digger.",
     ]
     state = m.state()
     (ship,) = state["ships"]
@@ -280,7 +280,7 @@ def test_one_of_the_games_bags_is_added_by_itself(quarry):
     """The first time, when it isn't among the player's own types yet."""
     _, m = quarry
     said = m.bags_add("game:pod_big", 1, place="Lorville")
-    assert said["lines"] == ["Bag 1: 1 × Test Yards Ore Pod, at Lorville."]
+    assert said["lines"] == ["Pod 1: 1 × Test Yards Ore Pod, at Lorville."]
     (bag,), (kind,) = m.state()["bags"], m.state()["bag_types"]
     assert (bag["capacity"], kind["cls"]) == (16, "pod_big")
 
@@ -292,9 +292,44 @@ def test_a_type_you_had_is_the_games_bag(quarry):
     m.ship_add("MOLE", "Argo MOLE", "mining", 8, f"game:{MOLE}")
     assert m.state()["ships"][0]["bag_type"] == mine
     m.bag_type_save("Mine", 12, mine)
-    assert len(m.state()["bag_types"]) == 1
-    with pytest.raises(ValueError, match="No such bag type"):
+    (kind,) = m.state()["bag_types"]
+    assert (kind["name"], kind["cls"]) == ("Mine", MOLE), "what the player calls it stays"
+    with pytest.raises(ValueError, match="No such pod type"):
         m.bags_add("game:nothing", 1, place="ARC-L1")
+
+
+def test_a_pod_is_what_the_game_calls_it_in_every_tool(quarry):
+    """Added as "MOLE bag", and once more by the game's own name: one kind, by that name."""
+    tools, m = quarry
+    old, typed = m.bag_type_save("MOLE bag", 12), m.bag_type_save("My bag", 5)
+    m.ship_add("MOLE", "Argo MOLE", "mining", 8, old)
+    ship = m.state()["ships"][0]["id"]
+    m.bags_add(old, 1, ship=ship, how="attached")
+    real = m.sessions.ships.bags[MOLE].name
+    again = m.bag_type_save(real, 12, cls=MOLE)
+    m.bags_add(again, 1, ship=ship, how="attached")
+    m.bags_add(typed, 1, place="Lorville")
+    with tools.store.write() as db:
+        db.execute("UPDATE containers SET name = 'Bag 1' WHERE name = 'Pod 1'")
+        db.execute("UPDATE holdings SET what = 'MOLE bag' WHERE what = ?", (real,))
+    s = m.state()
+    assert [t["name"] for t in s["bag_types"]] == [real, "My bag"]
+    assert [(b["name"], b["n"], b["type_name"]) for b in s["bags"]] == [
+        ("Pod 1", 1, real),
+        ("Pod 2", 2, real),
+        ("Pod 3", 3, "My bag"),
+    ]
+    assert {b["type"] for b in s["bags"][:2]} == {old} == {s["ships"][0]["bag_type"]}
+    pods = [t for t in tools.tool("cargo").state()["things"] if t["kind"] == "bag"]
+    assert [(p["name"], p["what"]) for p in pods] == [
+        ("Pod 1", real),
+        ("Pod 2", real),
+        ("Pod 3", "My bag"),
+    ]
+    assert m.bags_add(old, 1, place="Lorville")["lines"] == [f"Pod 4: 1 × {real}, at Lorville."]
+    assert tools.yours.aboard(ship) == "2 pods"
+    kept = tools.store.db.execute("SELECT name FROM containers WHERE name GLOB 'Bag *'").fetchall()
+    assert [r["name"] for r in kept] == ["Bag 1"], "nothing in the records is changed"
 
 
 def test_a_ship_a_session_added_has_its_slots(quarry):
@@ -303,7 +338,7 @@ def test_a_ship_a_session_added_has_its_slots(quarry):
     tools.start("mining")
     (ship,) = m.state()["ships"]
     assert ship["rack"] == 4 and ship["room"]["slots"] == 4 and ship["bag_type"] is None
-    with pytest.raises(ValueError, match="has 4 bag slots"):
+    with pytest.raises(ValueError, match="has 4 pod slots"):
         m.bags_add(f"game:{PROSPECTOR}", 5, ship=ship["id"], how="attached")
     m.ship_edit(ship["id"], bag_type=f"game:{MOLE}")
     assert m.state()["ships"][0]["bag_type"] == m.state()["bag_types"][0]["id"]
@@ -323,8 +358,12 @@ def test_your_own_number_of_slots_wins(quarry):
 def test_without_the_files_the_bags_are_offered_as_before():
     tools, _, _ = keeper(ToolStore(None))
     m = tools.tool("mining")
-    assert [p["name"] for p in m.state()["bag_presets"]] == ["Prospector bag", "MOLE bag"]
+    assert [p["name"] for p in m.state()["bag_presets"]] == ["Ore pod, 8 SCU", "Ore pod, 12 SCU"]
     assert m.state()["mining_ships"] == []
+    m.bags_add(m.bag_type_save("MOLE bag", 12), 1, place="Lorville")
+    m.bags_add(m.bag_type_save("Kite bag", 7, cls="pod_kite"), 1, place="Lorville")
+    named = [b["type_name"] for b in m.state()["bags"]]
+    assert named == ["Ore pod, 12 SCU", "Ore pod, 7 SCU"], "and none by its old name"
 
 
 # ---------------------------------------------------------------- reading them
