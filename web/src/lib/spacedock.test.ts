@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, coatOf, compared, FACTORY, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -19,6 +19,18 @@ describe("a ship's mounts", () => {
       ["Systems", ["3"]],
       ["Other", ["4"]],
     ]);
+  });
+  it("are looked at where what they're on is, when nobody places them", () => {
+    expect(nearestOf(mount("0.0", "MiningModifier", { spots: ["arm/laser/a", "arm/laser/b"] }))).toEqual([["arm/laser/a", "arm/laser", "arm"], ["arm/laser/b", "arm/laser", "arm"]]);
+    expect(nearestOf(mount("1", "Shield", { spots: ["shield"] }))).toEqual([["shield"]]);
+  });
+  it("say what's on them, and aren't empty when nobody names it", () => {
+    const [has, bare] = [gun("Laser", 1), gun("", 1)];
+    expect(calledAt(mount("0", "WeaponMining", { has }))).toBe("Laser");
+    expect(calledAt(mount("0", "UtilityTurret", { has: bare, on: [mount("0.0", "WeaponMining", { has })] }))).toBe("");
+    expect(calledAt(mount("0", "UtilityTurret", { has: bare }))).toBe("Something your game files don't name");
+    expect(calledAt(mount("0", "WeaponGun", { unknown: true }))).toBe("Something your game files don't name");
+    expect([calledAt(mount("0", "WeaponGun")), calledAt(mount("0", "ToolArm", { fixed: true }))]).toEqual(["Empty", ""]);
   });
   it("are found by their path, counted all the way down", () => {
     const found = findMount(mounts, "0.0")!;
@@ -40,6 +52,8 @@ describe("two parts side by side", () => {
     const { does, ship } = compared({ kind: "WeaponGun", size: 3, dps: 120, range: 2000, power: 3 }, { kind: "WeaponGun", size: 3, dps: 100, alpha: 40, range: 2000 });
     expect(does.map((r) => [r.key, r.value, r.other, r.beside])).toEqual([["dps", "120", "100", 1], ["alpha", "", "40", 0], ["range", "2 km", "2 km", 0]]);
     expect(ship.map((r) => [r.key, r.value, r.other])).toEqual([["power", "3", ""]]);
+    const near = compared({ kind: "WeaponGun", size: 3, range: 2401 }, { kind: "WeaponGun", size: 3, range: 2399 });
+    expect([near.does[0].value === near.does[0].other, near.does[0].beside], "no arrow between two that read the same").toEqual([true, 0]);
   });
 });
 

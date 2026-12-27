@@ -7,7 +7,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, howMany, inOrder, inShort, mountName, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool } from "../../../lib/tools.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
@@ -175,7 +175,7 @@
   <button type="button" class="item" data-part={p.id} onclick={() => (part = p.id)}>
     <span class="what">
       <span class="name">{p.name}</span>
-      <span class="sub">{[`S${p.size}`, [p.make, p.grade].filter(Boolean).join(" "), p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.have ? `You have ${p.have > 1 ? p.have : "one"}` : "", p.wanted ? "On a list" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[`S${p.size}`, gradeSaid(p), p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.have ? `You have ${p.have > 1 ? p.have : "one"}` : "", p.wanted ? "On a list" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
       <span class="figs">
         {#each figures(p, p.now ? null : own) as f (f.key)}
           <span class="fig" class:good={f.beside > 0} class:bad={f.beside < 0}
@@ -201,9 +201,10 @@
   {@render which()}
   <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} forShip={of} {fitted} way="" onclose={() => (part = "")} />
 {:else if open}
-  <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
-  <div class="top acts">{@render fitButton(open, true)}{@render through()}</div>
+  <!-- As over a part that's sold, so the way to the next one stays under the mouse. -->
+  <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}{@render through()}</div>
   {@render which()}
+  <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
   <p class="sub">{found ? mountName(found.mount) : ""}</p>
   <h2 class="display">{open.name}</h2>
   <ItemText name={open.name} id={open.id} />
