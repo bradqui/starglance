@@ -162,8 +162,8 @@
   const livery = $derived(shown ? liveryBox(shown) : null);
   const coat = $derived(shown ? coatOf(shown, pick) : null);
   let coatState = $state<CoatState>("");
-  /** On the button that asks for the painted ship, so it's never pressed for nothing. */
-  const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "not on FleetYards", big: "too big for this device", failed: "didn't load" };
+  /** Beside the switch to the painted ship, so it's never pressed for nothing. */
+  const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "FleetYards can't show it painted", big: "Too big to show painted on this device", failed: "The painted ship didn't load" };
   let pageWidth = $state(0);
 
   // On a phone a mount's page opens at its top, and Back is at the row it was.
@@ -285,7 +285,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>

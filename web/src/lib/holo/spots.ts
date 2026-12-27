@@ -2,6 +2,8 @@
 // a ship by its name, on what it's on, and where it is from there. Kept apart from the engine
 // so it can be checked without three.js.
 
+import { START, type Angle } from "./angle";
+
 /** A place in FleetYards' answer for a ship's loadout. */
 export interface PortPlace {
   name: string;
@@ -34,6 +36,17 @@ export function faceOn(at: { x: number; y: number; z: number }, half: { x: numbe
 /** How close to come to a mount: a ship of `metres` is shown whole at 1. A big ship's mounts are
  * small on it, so it comes closer to those, and never so close that the ship can't be told. */
 export const closeUp = (metres: number): number => Math.max(1.45, Math.min(2.6, metres / 22));
+
+/** What Spacedock's ship can be seen from with a click (decision 392.1): from the front of one side,
+ * from above, and from the side, its nose to the right. The last two leave room to be closer. */
+export const VIEWS = {
+  angle: { ...START, close: 1 },
+  top: { yaw: Math.PI / 2, pitch: 1.5, close: 1.12 },
+  side: { yaw: Math.PI / 2, pitch: 0.06, close: 1.12 },
+} satisfies Record<string, Angle & { close: number }>;
+export type DockLook = keyof typeof VIEWS;
+/** How close after the wheel went this far: up is closer, within what's still a ship to look at. */
+export const zoomed = (close: number, wheel: number): number => Math.max(0.6, Math.min(5, close * Math.exp(-wheel * 0.0012)));
 
 type Size = { x: number; y: number; z: number };
 /** Spacedock's view: its size and how much of each side is covered, in pixels, how far down from

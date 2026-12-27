@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, dockDistance, faceOn, heldIn, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, type StockPort, type WornPart } from "./spots";
+import { closeUp, dockDistance, faceOn, heldIn, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -124,5 +124,25 @@ describe("the ship while its view gets another size", () => {
     expect(back.right).toBeCloseTo(270);
     expect(back.down).toBeCloseTo(0);
     expect(back.close).toBeCloseTo(1);
+  });
+});
+
+describe("seeing the ship from a side", () => {
+  it("shows it whole from each view, between its boxes too", () => {
+    const [w, h, fov] = [420, 480, 34];
+    const tan = Math.tan((fov * Math.PI) / 360);
+    for (const half of [{ x: 0.6, y: 0.2, z: 0.87 }, { x: 0.87, y: 0.3, z: 0.5 }])
+      for (const { pitch, close } of Object.values(VIEWS)) {
+        const far = dockDistance({ w, h, left: 0, right: 0, down: 0, half, pitch, fov }) / close + nearSide(half);
+        // From the side and from above its length lies across the view, and its width up it.
+        expect(half.z / (tan * far)).toBeLessThan(w / h);
+        expect((half.y * Math.cos(pitch) + half.x * Math.sin(pitch)) / (tan * far)).toBeLessThan(1);
+      }
+  });
+  it("comes closer with the wheel, within reason", () => {
+    expect(zoomed(1, -100)).toBeGreaterThan(1);
+    expect(zoomed(1, 100)).toBeLessThan(1);
+    expect(zoomed(zoomed(1, -240), 240)).toBeCloseTo(1);
+    expect([zoomed(1, 9999), zoomed(1, -9999)]).toEqual([0.6, 5]);
   });
 });
