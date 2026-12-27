@@ -3,7 +3,7 @@ import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
 import { DEFAULT_LAYOUT, isLayout, type LayoutMode } from "./layouts";
-import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
+import { PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
@@ -88,7 +88,6 @@ export interface Prefs {
   angle: Angle | null;
   /** Grid's arrangement. */
   full: Layout;
-  compact: Layout;
 }
 
 const KEY = "ft.prefs.v1";
@@ -126,7 +125,6 @@ export function defaultPrefs(): Prefs {
     still: "none",
     angle: null,
     full: structuredClone(PRESETS[0].layout),
-    compact: structuredClone(COMPACT_PRESETS[0].layout),
   };
 }
 
@@ -189,7 +187,6 @@ export function parsePrefs(saved: unknown): Prefs {
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),
-    compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
   };
 }
 
