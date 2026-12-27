@@ -61,11 +61,15 @@ class Cargo(Changing):
     about = "thing"
     tables = ("records",)
 
-    def _thing(self, h: sqlite3.Row, counted: dict[str, float]) -> dict:
+    def _titles(self, rows: list[sqlite3.Row]) -> dict[str, str]:
+        """What the tools that keep them call these, where that isn't what was entered."""
+        return {i: n for t in self.sessions.tools.values() for i, n in t.titles(rows).items()}
+
+    def _thing(self, h: sqlite3.Row, counted: dict[str, float], titles: dict[str, str]) -> dict:
         also = self.ledger.others(h, self.id)
         return {
             "id": h["id"],
-            "what": h["what"],
+            "what": titles.get(h["id"], h["what"]),
             "name": h["name"],
             "kind": h["kind"],
             "n": rounded(h["amount"]),
@@ -88,9 +92,11 @@ class Cargo(Changing):
     def state(self) -> dict:
         led = self.ledger
         counted = led.counts()
+        have, gone = led.everything(), led.left(LEFT, RECENT)
+        titles = self._titles([*have, *gone])
         return {
-            "things": [self._thing(h, counted) for h in led.everything()],
-            "gone": [self._thing(h, counted) for h in led.left(LEFT, RECENT)],
+            "things": [self._thing(h, counted, titles) for h in have],
+            "gone": [self._thing(h, counted, titles) for h in gone],
             "places": led.places(),
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),

@@ -20,7 +20,7 @@ This page is the short version. The full policy, with every file and setting, is
 - The game's own descriptions of items and ships, also from `Data.p4k`, once per game version, when you open one in the Market, Requisitions or the Ledger. They're never sent to your fleet.
 - How things are crafted, also from `Data.p4k`, once per game version, when you open the Market or your blueprints in the Ledger.
 - What can turn up as loot, how rare it is, and where the game singles it out for, with those places' names, from the same file at the same time.
-- What ships are called and which mining bags, shields, and other parts they come with, from the same file, when you open Quarry or the Market.
+- What ships are called and which mining pods, shields, and other parts they come with, from the same file, when you open Quarry or the Market.
 
 It never reads the game's memory or touches Easy Anti-Cheat. It only sends the game two things. One is the game's own passphrase, on Star Citizen 5.0. The other is an Actions button you use, as a key you bound yourself or, where Star Citizen 5.0 lets apps use that action directly, the action's name, and only while Star Citizen is the window in front. That button can be in the cockpit, on a phone or tablet you've allowed, or on your fleet's page when you're signed in.
 
@@ -45,7 +45,7 @@ If you never join a fleet, pair a device, switch on UEX's price lists, or say ye
 
 **Discord pictures.** If a member connected Discord, the fleet page loads their picture straight from Discord. It only asks for the picture, but Discord sees your IP address, like any website would.
 
-**What it keeps.** Starglance keeps its settings, your dashboard layout, the last 30 minutes of game data for problem reports, and your tool records (sessions such as a mining run, your ships and bags and what you entered as being in them, your shopping lists and what you got for them, what you add or change in the Ledger, the blueprints you have, and your loadouts, with a copy a day for a week) in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. Your tool records stay on your PC: they're never in a problem report and never sent to a hub. Quarry's **Capture Cargo** has the game take a screenshot and reads the corner of it where the cargo panel is, on your PC, only when you click it, and keeps nothing of it. The key that links your PC to a hub is in Windows Credential Manager.
+**What it keeps.** Starglance keeps its settings, your dashboard layout, the last 30 minutes of game data for problem reports, and your tool records (sessions such as a mining run, your ships and pods and what you entered as being in them, your shopping lists and what you got for them, what you add or change in the Ledger, the blueprints you have, and your loadouts, with a copy a day for a week) in `%LOCALAPPDATA%\Starglance`. The game data has your aUEC removed, and you can switch it off whenever you like. Your tool records stay on your PC: they're never in a problem report and never sent to a hub. Quarry's **Capture Cargo** has the game take a screenshot and reads the corner of it where the cargo panel is, on your PC, only when you click it, and keeps nothing of it. The key that links your PC to a hub is in Windows Credential Manager.
 
 ## On your org's hub
 
