@@ -108,6 +108,6 @@
   }
   .btns {
     display: inline-flex;
-    gap: 8px;
+    gap: 6px;
   }
 </style>
