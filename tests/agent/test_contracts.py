@@ -38,7 +38,7 @@ class World(GameDbFile):
         t("Results", {"contractResults": ptrs("Result")})
         t("Said", {"param": "enum", "value": "key"})
         t("Params", {"stringParamOverrides": ("list", ("class", "Said"))})
-        t("Sub", {"id": "guid"})
+        t("Sub", {"id": "guid", "stringParamOverrides": ("list", ("class", "Said"))})
         t(
             "Contract",
             {
@@ -47,8 +47,6 @@ class World(GameDbFile):
                 "workInProgress": "bool",
                 "paramOverrides": ("class", "Params"),
                 "subContracts": ptrs("Sub"),
-                "minStanding": ("ref", "SReputationStandingParams"),
-                "maxStanding": ("ref", "SReputationStandingParams"),
                 "contractResults": ("class", "Results"),
             },
         )
@@ -73,7 +71,7 @@ class World(GameDbFile):
         said = {"displayName": self.key(name), "hideInDelpihApp": hidden}
         return self.record(f"F.{name}", "FactionReputation", said)
 
-    def scope(self, name: str, *ranks: tuple[str, int]) -> tuple[str, list[str]]:
+    def scope(self, name: str, *ranks: tuple[str, int]) -> str:
         ids = [
             self.record(
                 f"R.{name}.{rank}",
@@ -83,7 +81,7 @@ class World(GameDbFile):
             for rank, least in ranks
         ]
         said = {"displayName": self.key(name), "standingMap": {"standings": ids}}
-        return self.record(f"S.{name}", "SReputationScopeParams", said), ids
+        return self.record(f"S.{name}", "SReputationScopeParams", said)
 
     def gives(self, faction: str, scope: str, n: int, result: int = 0) -> tuple:
         amount = {
@@ -114,19 +112,19 @@ def world() -> World:
 def test_what_a_contract_gives_and_with_whom(world):
     yards, guild = world.faction("Example Yards"), world.faction("Example Guild")
     secret = world.faction("Example Secret", hidden=True)
-    haul, ranks = world.scope("Hauling", ("Trusted", 900), ("Newcomer", 0), ("Hostile", -500))
-    standing, _ = world.scope("Standing", ("Member", 0), ("Officer", 100))
-    liking, _ = world.scope("Liking", ("<= PLACEHOLDER =>", 0), ("<= PLACEHOLDER =>", 50))
+    haul = world.scope("Hauling", ("Trusted", 900), ("Newcomer", 0), ("Hostile", -500))
+    standing = world.scope("Standing", ("Member", 0), ("Officer", 100))
+    liking = world.scope("Liking", ("<= PLACEHOLDER =>", 0), ("<= PLACEHOLDER =>", 50))
     job = {
         "id": cid(1),
         "paramOverrides": world.text(Title="Haul ~mission(Cargo) to ~mission(Place)"),
-        "subContracts": [{"id": cid(2)}],
-        "minStanding": ranks[0],
+        "subContracts": [{"id": cid(2)}, {"id": cid(6), **world.text(Title="Haul it all")}],
         "contractResults": {
             "contractResults": [
                 ("Pay", {"missionResults": [True], "money": 5}),
                 None,
                 world.gives(yards, haul, 150),
+                world.gives(yards, haul, 40),  # a second one, which isn't added
                 world.gives(guild, standing, 50),
                 world.gives(yards, liking, 25),
                 world.gives(secret, haul, 5),
@@ -167,11 +165,10 @@ def test_what_a_contract_gives_and_with_whom(world):
         "by": "Example Yards",
         "gives": {hauling: 150, guilds: 50},
         "costs": {hauling: -40},
-        "from": {"track": hauling, "rank": 2},
-        "to": None,
     }
     assert read["contracts"][cid(2)] == one, "a form of it"
-    assert set(read["contracts"]) == {cid(1), cid(2), cid(3)}
+    assert read["contracts"][cid(6)] == {**one, "title": "Haul it all"}
+    assert set(read["contracts"]) == {cid(1), cid(2), cid(3), cid(6)}
     assert read["contracts"][cid(3)]["title"] == "The usual"
     assert not read["contracts"][cid(3)]["gives"]
 

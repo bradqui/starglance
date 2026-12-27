@@ -30,7 +30,7 @@ def contract(title: str, costs=None, **gives: int) -> dict:
     by = {"haul": HAUL, "guard": GUARD, "bounty": BOUNTY, "guild": GUILD}
     given = {by[k]: n for k, n in gives.items()}
     lost = {by[k]: n for k, n in (costs or {}).items()}
-    return {"title": title, "by": "", "gives": given, "costs": lost, "from": None, "to": None}
+    return {"title": title, "by": "", "gives": given, "costs": lost}
 
 
 READ = {

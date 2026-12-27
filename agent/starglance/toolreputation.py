@@ -82,10 +82,13 @@ class Reputation:
         """The contracts were read from the game's files."""
         self.contracts, self.tracks = read.get("contracts", {}), read.get("tracks", {})
         self._titled, self._blanks, self._found = {}, [], {}
-        for one in {id(c): c for c in self.contracts.values()}.values():
+        seen = set()
+        for one in self.contracts.values():
             title = plain(one["title"])
-            if not one["gives"] or not title:
+            same = (title, *one["gives"].items(), None, *one["costs"].items())
+            if not one["gives"] or not title or same in seen:
                 continue
+            seen.add(same)
             if "…" not in title:
                 self._titled.setdefault(title, []).append(one)
             elif sum(map(str.isalpha, title)) >= SURE:

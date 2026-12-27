@@ -1,6 +1,6 @@
 """The contracts the game has, from its own files (spec decision 401.1): what each is called, who
-gives it, the rank it asks for, and the reputation it gives. By the contract's own id, which
-Game.log and 5.0's telemetry use too.
+gives it, and the reputation it gives. By the contract's own id, which Game.log and 5.0's
+telemetry use too.
 
 - **Reputation is with a faction for one kind of work** (a *track*), such as its hauling or its
   bounties: each has ranks of its own. A contract can give some on two.
@@ -81,8 +81,7 @@ class _Reading(ContractLook):
             for one in self.go(scope.get("standingMap")).get("standings") or ():
                 rank = self.go(one)
                 if name := self.text(rank.get("displayName")):
-                    at = one.id if isinstance(one, Ref) else ""
-                    ranks.append({"id": at, "name": name, "min": rank.get("minReputation") or 0})
+                    ranks.append({"name": name, "min": rank.get("minReputation") or 0})
             ranks.sort(key=lambda r: r["min"])
             named = {"name": self.text(scope.get("displayName")), "ranks": ranks}
             self._scopes[ref.id] = named if len(ranks) > 1 else None
@@ -104,12 +103,13 @@ class _Reading(ContractLook):
             by, work = self._faction(faction), self._scope(scope)
             if not by or work is None:
                 return None
-            ranks = [{"name": r["name"], "min": r["min"]} for r in work["ranks"]]
-            self.tracks[key] = {"by": by, "work": work["name"], "ranks": ranks}
+            self.tracks[key] = {"by": by, "work": work["name"], "ranks": work["ranks"]}
         return key
 
     def _gives(self, job: dict, result: int) -> dict[str, int]:
-        """Reputation by track when it ends that way, as the files list it."""
+        """Reputation by track when it ends that way, as the files list it. A few list a second,
+        smaller amount for the same one; whether the game gives that too isn't known, so it's
+        left out."""
         out: dict[str, int] = {}
         for node in self.go(job.get("contractResults")).get("contractResults") or ():
             if not isinstance(node, Node):
@@ -122,38 +122,24 @@ class _Reading(ContractLook):
             amount = self.go(one.get("reward")).get("reputationAmount") or 0
             key = self.track(one.get("factionReputation"), one.get("reputationScope"))
             if key is not None and amount:
-                out[key] = out.get(key, 0) + amount
+                out.setdefault(key, amount)
         return out
-
-    def _asks(self, standing: Any, tracks: dict[str, int]) -> dict | None:
-        """The rank it asks for: on which of the contract's own tracks, where that's told."""
-        if not isinstance(standing, Ref):
-            return None
-        for key in tracks:
-            scope = self._scopes.get(key.partition("/")[2])
-            for n, rank in enumerate(scope["ranks"] if scope else ()):
-                if rank["id"] == standing.id:
-                    return {"track": key, "rank": n}
-        return None
 
     def contracts(self) -> dict[str, dict]:
         out: dict[str, dict] = {}
         for handler, job in self.released():
-            gives, costs = self._gives(job, DONE), self._gives(job, FAILED)
+            costs = self._gives(job, FAILED)
             one = {
                 "title": self.title(handler, job),
                 "by": self.giver(handler, job),
-                "gives": gives,
+                "gives": self._gives(job, DONE),
                 "costs": {k: n for k, n in costs.items() if n < 0},
-                "from": self._asks(job.get("minStanding"), gives),
-                "to": self._asks(job.get("maxStanding"), gives),
             }
-            for cid in (
-                job.get("id"),
-                *(self.go(s).get("id") for s in job.get("subContracts") or ()),
-            ):
-                if isinstance(cid, str) and set(cid) - {"0", "-"}:
-                    out.setdefault(cid, one)
+            out[job.get("id")] = one
+            for form in map(self.go, job.get("subContracts") or ()):
+                own = self.filled(form, "Title")
+                out[form.get("id")] = {**one, "title": own} if own else one
+        out.pop(None, None)
         return out
 
 
