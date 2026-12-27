@@ -37,7 +37,7 @@ export function faceOn(at: { x: number; y: number; z: number }, half: { x: numbe
  * small on it, so it comes closer to those, and never so close that the ship can't be told. */
 export const closeUp = (metres: number): number => Math.max(1.45, Math.min(2.6, metres / 22));
 
-/** What Spacedock's ship can be seen from with a click (decision 0.1): from the front of one side,
+/** What Spacedock's ship can be seen from with a click (decision 392.1): from the front of one side,
  * from above, and from the side, its nose to the right. The last two leave room to be closer. */
 export const VIEWS = {
   angle: { ...START, close: 1 },

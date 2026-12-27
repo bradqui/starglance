@@ -102,7 +102,7 @@ export interface HoloOptions {
     /** The mouse is over one, and where in the view; null when it's over none. */
     onHover: (spot: string | null, at: [number, number]) => void;
     /** Which of `VIEWS` the ship is seen from now: null once it's turned by hand, and while it's
-     * turned to a mount (decision 0.1). */
+     * turned to a mount (decision 392.1). */
     onView: (view: DockLook | null) => void;
     /** What became of the livery it was to wear (decision 386.1): it's "on", or the ship is a
      * hologram since there's none for it ("none"), its file is too much for this device ("big")
