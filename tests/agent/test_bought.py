@@ -10,6 +10,7 @@ from starglance.goods import SORTS
 from starglance.runtime import Pipeline
 from starglance.toolkit import Ask, Wanted
 from starglance.toolledger import Source
+from starglance.toolsessions import ToolSessions
 from starglance.toolstore import NotNow
 
 from .test_buying import (
@@ -261,6 +262,24 @@ def test_the_files_arent_read_while_you_play(book):
     book.buy(ODD)
     book.do("look")
     assert book.read == 2, "or the Ledger is opened"
+
+
+def test_an_update_of_the_game_takes_no_names_away(book):
+    book.buy(COLA)
+    book.buy(ROVER, cls="EXMP_Rover")
+    after = ToolSessions(book.tools.store, clock=book.tools.clock)
+    rows = after.bought.state()["rows"]
+    assert [(r["name"], r["kind"], r["asks"]) for r in rows] == [
+        ("Example Rover", "ships", True),
+        ("Fernway Cola", "food", False),
+    ]
+    after.bought.came(Bought(T0, COOLER, "x", 1, "count", 9, True))
+    assert after.bought.state()["rows"][0]["name"] is None, "never bought before"
+    after.bought.came(Bought(T0 + 1, COLA, "x", 1, "count", 9, True))
+    assert after.bought.state()["rows"][0]["name"] == "Fernway Cola"
+    after.bought.know({**GOODS, COLA: {"name": "Fernway Cola Light", "kind": "food"}})
+    names = [r["name"] for r in after.bought.state()["rows"]]
+    assert names.count("Fernway Cola Light") == 2, "the files' word now"
 
 
 def test_a_name_of_your_own(book):

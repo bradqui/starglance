@@ -66,6 +66,18 @@ class Wanted(NamedTuple):
     n: float
 
 
+class Worn(NamedTuple):
+    """A part of a ship's that a tool keeps itself (``Tool.wears``)."""
+
+    cls: str
+    """The game's class for it, "" when nobody knows."""
+    holds: float
+    on: bool
+    """On the ship that was asked about."""
+    at: str
+    """Where it is, in words."""
+
+
 class Refused(RuntimeError):
     """What was asked can't be done, in words for the player, with the answer's status."""
 
@@ -177,10 +189,15 @@ class Tool:
         of this tool's."""
         return None
 
-    def wears(self, ship: str) -> list[tuple[str, float]]:
-        """The parts on a ship that it keeps itself, as entries of its own: each by the game's
-        class, "" when it doesn't know, and how much it holds."""
+    def wears(self, ship: str) -> list[Worn]:
+        """The parts it keeps itself, as entries of its own, that are on a ship or could go on
+        it: none that's on another."""
         return []
+
+    def titles(self, rows: list[sqlite3.Row]) -> dict[str, str]:
+        """What those of these entries that it keeps are called, by their id, where that isn't
+        their ``what``: a pod is what the installed game calls it."""
+        return {}
 
     def totals(self, sid: str) -> dict | None:
         """What one of its sessions came to, for the list of sessions."""

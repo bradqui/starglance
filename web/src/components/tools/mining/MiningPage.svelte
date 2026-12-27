@@ -7,6 +7,8 @@
   // history are in Settings (MiningSettings).
   import { when } from "../../../lib/tools.svelte";
   import {
+    podKind,
+    podShort,
     addUp,
     assignSlots,
     auec,
@@ -338,7 +340,7 @@
     ...m.bag_types,
     ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((t) => t.name === p.name)).map((p) => ({ ...p, id: p.id ?? `preset:${p.name}` })),
   ]);
-  const typeChoices = $derived([...bagKinds.map((t) => ({ id: t.id, label: `${t.name} · ${t.capacity} SCU` })), { id: "new", label: "Another type…" }]);
+  const typeChoices = $derived([...bagKinds.map((t) => ({ id: t.id, label: podKind(t.name, t.capacity) })), { id: "new", label: "Another type…" }]);
   /** Said, never refused: the player may know better than the files. */
   const bagMisfit = $derived.by(() => {
     const ship = m.ships.find((s) => s.id === bagWhere);
@@ -425,7 +427,7 @@
   const transit = $derived(loose.filter((b) => b.how === "transit"));
   const atStation = $derived(loose.filter((b) => b.how !== "transit"));
 
-  // Your bags, by type: "16 MOLE bags (4 empty) · 4 Prospector bags (0 empty)".
+  // Your pods, by type: "16 × Kite Ore Pod (4 empty) · 4 × Barge Ore Pod (0 empty)".
   const inventory = $derived.by(() => {
     const by = new Map<string, { n: number; empty: number }>();
     for (const b of m.bags) {
@@ -434,7 +436,7 @@
       if (b.fill < 0.0005) t.empty += 1;
       by.set(b.type_name, t);
     }
-    return [...by].map(([name, t]) => `${t.n} ${name}${t.n === 1 ? "" : "s"} (${t.empty} empty)`).join(" · ");
+    return [...by].map(([name, t]) => `${t.n} × ${name} (${t.empty} empty)`).join(" · ");
   });
 </script>
 
@@ -455,7 +457,7 @@
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
         <div class="ptop" bind:offsetHeight={topH}>
           <div class="pwhat">
-          <span class="label">{pickedBag ? `${pickedBag.name} · ${pickedBag.type_name}, ${scu(pickedBag.capacity)} SCU` : `${writes ? "Update contents" : "Contents"} · ${m.ships.find((s) => s.id === pick.id)?.name ?? ""}`}</span>
+          <span class="label">{pickedBag ? `${pickedBag.name} · ${podKind(pickedBag.type_name, pickedBag.capacity)}` : `${writes ? "Update contents" : "Contents"} · ${m.ships.find((s) => s.id === pick.id)?.name ?? ""}`}</span>
           {#if pickedShip?.updated}<span class="muted small">last saved {now - pickedShip.updated < 60000 ? "just now" : `${duration(now - pickedShip.updated)} ago`}</span>{/if}
           {#if pickedBag && writes}
             {#if moving}
@@ -501,7 +503,7 @@
       <div class="pnow">
         <span class="pbig num">{scu(nowShip.fill)}<small> / {scu(nowShip.capacity || nowShip.fill)} SCU</small></span>
         <OreBar lines={nowLines} capacity={nowShip.capacity || nowShip.fill} assumed={nowBags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-        <span class="muted small"><b class="pname">{nowShip.name}</b>{nowBags.length ? ` · ${nowBags.length} bag${nowBags.length === 1 ? "" : "s"}` : ""}{nowShip.fill > 0.0005 ? ` · inert ${inertShare(nowLines)}%` : ""}</span>
+        <span class="muted small"><b class="pname">{nowShip.name}</b>{nowBags.length ? ` · ${nowBags.length} pod${nowBags.length === 1 ? "" : "s"}` : ""}{nowShip.fill > 0.0005 ? ` · inert ${inertShare(nowLines)}%` : ""}</span>
         {#if m.session}<span class="muted small">Mined this session: {scu(m.session.ore)} SCU ≈ {auec(m.session.value)} aUEC</span>{/if}
         {#if nowShip.mined_since_ms >= 60000}<span class="pnudge">You've mined for {duration(nowShip.mined_since_ms)} since your last update.</span>{/if}
         {#if writes}
@@ -520,7 +522,7 @@
         {/if}
       </div>
       <div><span class="label">Inert</span><span class="v">{scu(inert)} <small>{aboard > 0 ? Math.round((inert / aboard) * 100) : 0}%</small></span><span class="sub">of what's aboard, no value</span></div>
-      <div><span class="label">Holding now</span><span class="v">{scu(aboard)} <small>SCU</small></span><span class="sub">{m.ships.length} ship{m.ships.length === 1 ? "" : "s"}, {m.bags.length} bag{m.bags.length === 1 ? "" : "s"}</span></div>
+      <div><span class="label">Holding now</span><span class="v">{scu(aboard)} <small>SCU</small></span><span class="sub">{m.ships.length} ship{m.ships.length === 1 ? "" : "s"}, {m.bags.length} pod{m.bags.length === 1 ? "" : "s"}</span></div>
       <div><span class="label">Worth now</span><span class="v">≈ {auec(heldValue)}</span><span class="sub">aUEC at your rates{unratedHeld ? ", some unrated" : ""} · an estimate</span></div>
     </div>
     {#if !docked && !onPhone && writes && nowShip}
@@ -533,12 +535,12 @@
        column beside the two, which only narrow for it. -->
   <div class="split" class:open={open && wide} class:tall={open && tall}>
     <div class="left" bind:offsetWidth={leftW} bind:clientWidth={leftIn} style:--bar="{leftW - leftIn}px">
-      <section class="card panel-frame have" aria-label="By ship and bag">
+      <section class="card panel-frame have" aria-label="By ship and pod">
         <div class="row">
-          <span class="label">By ship and bag</span>
+          <span class="label">By ship and pod</span>
           {#if writes}
             <span class="btns">
-              <button type="button" class="set-btn small" onclick={() => openBags()}>+ Bags</button>
+              <button type="button" class="set-btn small" onclick={() => openBags()}>+ Pods</button>
               <button type="button" class="set-btn small" onclick={openShip}>+ Ship</button>
             </span>
           {/if}
@@ -560,18 +562,18 @@
               <label class="set-field">The game's name for it<input class="set-input" bind:value={shipType} placeholder="MISC Prospector" /></label>
             {/if}
             <label class="set-field">Your name for it<input class="set-input" bind:value={shipName} placeholder="Prospector" /></label>
-            <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={shipRole} label="What it's for" /></div>
+            <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying pods" }]} bind:value={shipRole} label="What it's for" /></div>
             {#if shipRole === "mining"}
-              <label class="set-field">Bag slots<input class="set-input num" type="number" min="1" max="12" bind:value={shipRack} /></label>
+              <label class="set-field">Pod slots<input class="set-input num" type="number" min="1" max="12" bind:value={shipRack} /></label>
               <label class="set-field">
-                Bags it takes
+                Pods it takes
                 <select class="set-select" bind:value={shipBagType}>
                   <option value="">Not set</option>
-                  {#each shipKinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+                  {#each shipKinds as t (t.id)}<option value={t.id}>{podKind(t.name, t.capacity)}</option>{/each}
                 </select>
               </label>
               {#if withBags}
-                <div class="full"><Toggle label="Its bags are on it" hint="Adds {shipRack} empty one{shipRack === 1 ? '' : 's'}. Off if yours are somewhere else." bind:checked={shipBags} /></div>
+                <div class="full"><Toggle label="Its pods are on it" hint="Adds {shipRack} empty one{shipRack === 1 ? '' : 's'}. Off if yours are somewhere else." bind:checked={shipBags} /></div>
               {/if}
             {/if}
             {#if twin}
@@ -593,7 +595,7 @@
               </select>
             </label>
             {#if bagType === "new"}
-              <label class="set-field">Its name<input class="set-input" bind:value={newTypeName} placeholder="MOLE bag" /></label>
+              <label class="set-field">Its name<input class="set-input" bind:value={newTypeName} placeholder="Ore pod" /></label>
               <label class="set-field">Capacity, SCU<input class="set-input num" type="number" min="1" step="0.5" bind:value={newTypeCap} /></label>
             {/if}
             <label class="set-field">How many<input class="set-input num" type="number" min="1" max="64" bind:value={bagCount} /></label>
@@ -612,7 +614,7 @@
             {#if bagMisfit}<p class="muted small full" aria-live="polite">{bagMisfit}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingBags = false)}>Cancel</button>
-              <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add bags</button>
+              <button type="button" class="set-btn primary" disabled={busy || bagCount < 1 || (bagType === "new" && !newTypeName.trim())} onclick={saveBags}>Add pods</button>
             </span>
           </div>
         {/if}
@@ -628,7 +630,7 @@
         {#if !m.ships.length && !addingShip}
           <p class="muted small">
             {writes
-              ? "Add the ships you mine with and carry bags in."
+              ? "Add the ships you mine with and carry pods in."
               : "No ships yet. They're added on the PC, or from a device with Full control."}
           </p>
         {/if}
@@ -656,7 +658,7 @@
                   <span class="ln1">
                     <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
                     <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-                    <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} / {scu(sumCap(list))} · {first.type_name.replace(/\s*bag$/i, "")}{lines.length ? ` · ${inertShare(lines)}% inert` : ""}</span>
+                    <span class="num">{scu(list.reduce((x, b) => x + b.fill, 0))} / {scu(sumCap(list))}{podShort(first.type_name)}{lines.length ? ` · ${inertShare(lines)}% inert` : ""}</span>
                   </span>
                   <span class="muted small">
                     {[first.came_from ? `from the ${first.came_from}` : "", first.how === "transit" ? (first.place ? `last at ${first.place}` : "") : `at ${first.place ?? "a station"}`, first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || "Where it is isn't known"}

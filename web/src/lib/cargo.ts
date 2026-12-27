@@ -96,7 +96,7 @@ export const SORTS: { id: string; label: string; kinds: string[] | null }[] = [
   { id: "item", label: "Items", kinds: ["item"] },
   { id: "ship", label: "Ships", kinds: ["ship"] },
   { id: "material", label: "Material", kinds: MATERIAL },
-  { id: "box", label: "Bags and crates", kinds: ["bag", "crate"] },
+  { id: "box", label: "Pods and crates", kinds: ["bag", "crate"] },
 ];
 
 /** Somewhere things are: a ship, a place, or nowhere anyone said. */
@@ -233,14 +233,14 @@ export function outside(t: Thing, by: Map<string, Thing>): string {
   return ship ? title(ship) : ((outer[0] ?? t).place ?? "No place said");
 }
 
-/** Where it is, in words: "Bag 2, in Prospector", "Area18". */
+/** Where it is, in words: "Pod 2, in Prospector", "Area18". */
 export function whereSaid(t: Thing, by: Map<string, Thing>): string {
   const outer = around(t, by);
   if (outer.length) return outer.map(title).reverse().join(", in ");
   return t.place ?? "No place said";
 }
 
-const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "Inert", item: "Item", ship: "Ship", bag: "Bag", crate: "Crate", job: "Being refined" };
+const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "Inert", item: "Item", ship: "Ship", bag: "Pod", crate: "Crate", job: "Being refined" };
 export function kindSaid(t: Thing): string {
   return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind[0].toUpperCase() + t.kind.slice(1));
 }
@@ -257,10 +257,10 @@ export function inside(t: Thing, all: Thing[]): Thing[] {
   const by = new Map(all.map((x) => [x.id, x]));
   return all.filter((x) => around(x, by).some((o) => o.id === t.id));
 }
-/** "4 bags, Medpen and 6.00 SCU", "" for nothing: as the agent says it (`toolships.aboard_said`). */
+/** "4 pods, Medpen and 6.00 SCU", "" for nothing: as the agent says it (`toolships.aboard_said`). */
 export function holds(things: Thing[]): string {
   const bags = things.filter((x) => x.kind === "bag").length;
   const load = things.reduce((n, x) => n + (x.unit === "SCU" ? x.n : 0), 0);
   const rest = things.filter((x) => x.unit !== "SCU" && x.kind !== "bag").map((x) => ({ name: title(x), amount: x.n }));
-  return andList([bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "", thingsSaid(rest), load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
+  return andList([bags ? `${bags} pod${bags === 1 ? "" : "s"}` : "", thingsSaid(rest), load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
 }
