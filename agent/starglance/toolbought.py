@@ -20,6 +20,7 @@ standing, so the Ledger's Undo has them.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import sqlite3
@@ -73,6 +74,8 @@ class Purchases:
         self.sessions = sessions
         self.goods: dict[str, dict] = {}
         """Name and kind of everything there is, by the game's id; empty until it's read."""
+        self._told: dict[str, dict] | None = None
+        """The same for what you bought, as it was last read: see ``good``."""
         self.read_goods: Callable[[], None] = lambda: None
         """Have the game's files read: seconds of work, so never while you're playing unless
         you opened a page that shows it."""
@@ -84,8 +87,33 @@ class Purchases:
     def know(self, goods: dict[str, dict]) -> None:
         """What things are was read from the game's files."""
         self.goods, self._nameless = goods, False
+        self._remember()
         self._settle()
         self.sessions.changed()
+
+    def good(self, item: str) -> dict | None:
+        """What something is: as the game's files say, else as they did when it was bought, for
+        an update of the game has them to be read again."""
+        if self._told is None:
+            rows = reversed(self._rows(PURCHASE, BACK))
+            self._told = {self.item(r): own["is"] for r in rows if "is" in (own := self.own(r))}
+        return self.goods.get(item) or self._told.get(item)
+
+    def _remember(self) -> None:
+        """What the files say of each thing you bought is kept with it."""
+        store = self.sessions.store
+        stale = [
+            (r, good)
+            for r in self._rows(PURCHASE, BACK)
+            if (good := self.goods.get(self.item(r))) and self.own(r).get("is") != good
+        ]
+        if not stale or store.newer:
+            return
+        # Refused for now, the next reading has them too.
+        with contextlib.suppress(NotNow), store.write(watching=True) as db:
+            for r, good in stale:
+                self.set(db, r, **{"is": good})
+        self._told = None
 
     # ------------------------------------------------------------ the records
 
@@ -175,11 +203,11 @@ class Purchases:
         said of the item."""
         if item in said.items:
             return said.items[item]
-        good = self.goods.get(item)
+        good = self.good(item)
         return self.kind_on(good["kind"], said) if good is not None else None
 
     def name(self, item: str, said: Said) -> str | None:
-        good = self.goods.get(item)
+        good = self.good(item)
         return good["name"] if good is not None else said.names.get(item)
 
     # ------------------------------------------------------------ what the log said
@@ -200,7 +228,7 @@ class Purchases:
         except NotNow:
             self._waiting = new
             return
-        if any(x.item not in self.goods for x in fresh):
+        if any(self.good(x.item) is None for x in fresh):
             self._nameless = True
             self._read_if_calm()
         self.sessions.changed()
@@ -244,7 +272,13 @@ class Purchases:
             key=(x.cls, "bought", None),
             what_id=f"{UUID}{x.item}",
             source="seen" if x.sure else "assumed",
-            details={"cls": x.cls, "n": x.n, "unit": x.unit, "place": self._place(x)},
+            details={
+                "cls": x.cls,
+                "n": x.n,
+                "unit": x.unit,
+                "place": self._place(x),
+                **({"is": good} if (good := self.good(x.item)) else {}),
+            },
         )
         self.sessions.store.event(
             db,
@@ -320,7 +354,7 @@ class Purchases:
 
     def is_ship(self, item: str) -> bool:
         """Asked about before it's yours: a ship, a vehicle or a power suit."""
-        return self.goods.get(item, {}).get("kind") == SHIPS
+        return (self.good(item) or {}).get("kind") == SHIPS
 
     def wanted(self, row: sqlite3.Row, said: Said) -> list[Wanted]:
         """The lists that want what was bought, in the order they count."""
@@ -348,7 +382,7 @@ class Purchases:
             raise ValueError("It has no name yet. Say what it is first.")
         if row["type"] != PURCHASE or n <= EPS:
             raise ValueError("That's in the Ledger already.")
-        good = self.goods.get(item, {})
+        good = self.good(item) or {}
         kind, what_id, called = "item", f"{UUID}{item}", None
         if good.get("ship"):
             kind, what_id = "ship", f"class:{own['cls']}"
@@ -435,7 +469,7 @@ class Purchases:
         out = []
         for r in rows:
             own, item, back = self.own(r), self.item(r), r["type"] == BACK
-            good, name = self.goods.get(item), self.name(item, said)
+            good, name = self.good(item), self.name(item, said)
             live = [w for w in went.get(r["id"], []) if w.phase != "gone"]
             gone = [w.state for w in went.get(r["id"], []) if w.phase == "gone"]
             counts = []
@@ -484,7 +518,7 @@ class Purchases:
             {
                 "item": item,
                 "name": self.name(item, said),
-                "kind": self.goods[item]["kind"] if item in self.goods else None,
+                "kind": (self.good(item) or {}).get("kind"),
                 "on": on,
             }
             for item, on in said.items.items()

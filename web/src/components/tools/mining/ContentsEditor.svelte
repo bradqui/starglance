@@ -165,7 +165,7 @@
     if (!ship || ship.role !== "mining") return "";
     const inShip = m.bags.filter((b) => b.in === ship.id);
     const cap = inShip.reduce((x, b) => x + b.capacity, 0);
-    return inShip.length && total > cap + 0.005 ? `More than its bags hold (${scu(cap)} SCU): check the numbers.` : "";
+    return inShip.length && total > cap + 0.005 ? `More than its pods hold (${scu(cap)} SCU): check the numbers.` : "";
   });
 
   /** Ore added here that a save won't count as mined, and why: beside the change, only then. */
