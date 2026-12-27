@@ -1,19 +1,21 @@
 <script lang="ts">
   // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
   // deep as it goes. One that's part of the ship says so, and has nothing to pick.
-  import { figures, mountName, whereOf, type DockMount } from "../../../lib/spacedock";
+  import { calledAt, figures, mountName, whereOf, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
+  import Swatch from "./Swatch.svelte";
 
-  let { mount: m, picked, onpick }: { mount: DockMount; picked: string; onpick: (at: string) => void } = $props();
-  const what = $derived(m.has?.name || (m.unknown ? "Something your game files don't name" : m.kind === "MiningModifier" ? "Empty" : m.fixed ? "" : "Empty"));
+  let { mount: m, picked, onpick, coat = "" }: { mount: DockMount; picked: string; onpick: (at: string) => void; /** The livery whose colors it shows. */ coat?: string } = $props();
+  const what = $derived(calledAt(m));
   const figure = $derived(m.has ? figures(m.has, null)[0] : undefined);
 </script>
 
 {#snippet words()}
   <span class="what">
-    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}{#if m.changed}{" "}<span class="mine">· Changed</span>{/if}</span>
+    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}{#if m.changed}{" "}<span class="mine">· {m.get ? `${m.get} to get` : "Changed"}</span>{/if}</span>
     {#if what}<span class="name">{what}</span>{/if}
   </span>
+  {#if coat}<Swatch id={coat} />{/if}
   {#if figure}<span class="sub fig"><span class="num">{figure.value}</span> {figure.label.toLowerCase()}</span>{/if}
 {/snippet}
 

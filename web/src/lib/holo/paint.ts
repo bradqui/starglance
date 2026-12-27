@@ -121,6 +121,11 @@ export class PaintedShip {
     return ship;
   }
 
+  /** The picture of the paint it's in now. */
+  get paint(): unknown {
+    return this.atlas?.map?.source.data;
+  }
+
   /** In a livery; null: its own paint. False when it was let go, or another came, meanwhile. */
   async wear(id: string, coat: Coat | null, still: () => boolean): Promise<boolean> {
     const { atlas, marks, own } = this;

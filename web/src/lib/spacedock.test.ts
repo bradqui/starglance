@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { coatOf, costSaid, FACTORY, figures, findMount, howMany, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, coatOf, FACTORY, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
-const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, on: [], ...o });
-const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, listed: false, sold: null, ...o });
+const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
+const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
 const sold = (price: number, ring: number) => ({ near: { price, ring } as never, low: price, shops: 1, ways: ["buy" as const] });
 
 describe("a ship's mounts", () => {
@@ -20,10 +20,30 @@ describe("a ship's mounts", () => {
       ["Other", ["4"]],
     ]);
   });
+  it("are looked at where what they're on is, when nobody places them", () => {
+    expect(nearestOf(mount("0.0", "MiningModifier", { spots: ["arm/laser/a", "arm/laser/b"] }))).toEqual([["arm/laser/a", "arm/laser", "arm"], ["arm/laser/b", "arm/laser", "arm"]]);
+    expect(nearestOf(mount("1", "Shield", { spots: ["shield"] }))).toEqual([["shield"]]);
+  });
+  it("say what's on them, and aren't empty when nobody names it", () => {
+    const [has, bare] = [gun("Laser", 1), gun("", 1)];
+    expect(calledAt(mount("0", "WeaponMining", { has }))).toBe("Laser");
+    expect(calledAt(mount("0", "UtilityTurret", { has: bare, on: [mount("0.0", "WeaponMining", { has })] }))).toBe("");
+    expect(calledAt(mount("0", "UtilityTurret", { has: bare }))).toBe("Something your game files don't name");
+    expect(calledAt(mount("0", "WeaponGun", { unknown: true }))).toBe("Something your game files don't name");
+    expect([calledAt(mount("0", "WeaponGun")), calledAt(mount("0", "ToolArm", { fixed: true }))]).toEqual(["Empty", ""]);
+  });
   it("are found by their path, counted all the way down", () => {
     const found = findMount(mounts, "0.0")!;
     expect([found.mount.kind, found.around.map((m) => m.at), howMany(found)]).toEqual(["WeaponGun", ["0"], 2]);
     expect(findMount(mounts, "9.9")).toBeNull();
+  });
+});
+
+describe("a ship in a line", () => {
+  const price = (v: number) => v.toLocaleString("en-US");
+  it("says its maker, size, length, cargo and price, and leaves out what nobody says", () => {
+    expect(aboutSaid({ maker: "Test Yards", size: "small", length: 21.3, cargo: 46, price: 1234567 }, price)).toEqual(["Test Yards", "Small", "21.3 m", "46 SCU", "from 1,234,567 aUEC"]);
+    expect(aboutSaid({ maker: "", price: null }, price)).toEqual([]);
   });
 });
 
@@ -82,7 +102,7 @@ expect([left.map((m) => m.at), right.map((m) => m.at)], "4 has no place, so it's
 });
 
 describe("loadouts", () => {
-  const load = (id: string, cls: string, ship: string | null): Loadout => ({ id, cls, model: `Test ${cls}`, ship, name: id, fitted: false, changes: 1 });
+  const load = (id: string, cls: string, ship: string | null): Loadout => ({ id, cls, model: `Test ${cls}`, ship, name: id, fitted: false, changes: 1, t: 0 });
   const all = [load("a", "Kite", "k1"), load("b", "Kite", null), load("c", "Barge", null), load("d", "Kite", "k2"), load("e", "Barge", null)];
   it("are a ship's own and its model's, and the models you don't have are planned", () => {
     expect([loadoutsOf(all, "Kite", "k1"), loadoutsOf(all, "Kite", ""), loadoutsOf(all, "Heron", "")].map((x) => x.map((l) => l.id).join(""))).toEqual(["ab", "abd", ""]);
@@ -119,11 +139,33 @@ describe("loadouts", () => {
       ["QuantumDrive.speed", "161 Mm/s", "", 0],
     ]);
   });
-  it("say what they take", () => {
-    const said = (parts: number, low: number, unsold: number) => costSaid({ parts, low, unsold }, String);
-    expect([costSaid(null, String), said(0, 0, 0)]).toEqual(["", ""]);
-    expect(said(3, 1800, 1)).toBe("3 parts it doesn't come with: 1800 aUEC at the least, and 1 sold in no shop UEX knows");
-    expect(said(1, 0, 1)).toBe("1 part it doesn't come with, sold in no shop UEX knows");
+  it("say what they still take", () => {
+    const want = (name: string, o: Partial<Wanted>): Wanted => ({ cls: name, id: name, name, kind: "WeaponGun", size: 3, have: 0, listed: 0, get: 0, spots: [name], low: 100, at: [], lists: [], ...o });
+    const said = (parts: Wanted[], priced = true) => wantsSaid({ priced, parts }, String);
+    expect([wantsSaid(null, String), said([])]).toEqual(["", ""]);
+    expect(said([want("a", { get: 2 }), want("b", { get: 1, low: null })])).toBe("3 parts to get, 200 aUEC at the least, and 1 of them sold in no shop UEX knows");
+    expect(said([want("a", { get: 1, have: 1 }), want("b", { listed: 2 })])).toBe("1 part to get, 100 aUEC at the least. 1 you have already, 2 on a list");
+    expect(said([want("a", { get: 1, low: null })])).toBe("1 part to get, sold in no shop UEX knows");
+    expect(said([want("a", { get: 1, low: null })], false)).toBe("1 part to get");
+    expect(said([want("a", { listed: 1 })])).toBe("Nothing left to get: 1 on a list");
+  });
+  it("go on a list whole, or one mount with what's on it", () => {
+    const at = (cls: string, ...spots: string[]) => ({ cls, spots }) as Wanted;
+    const wants = { priced: true, parts: [at("gimbal", "left"), at("gun", "left/gun", "right/gun"), at("other", "left_two")] };
+    expect(wantedAt(wants, []).map((p) => p.cls)).toEqual(["gimbal", "gun", "other"]);
+    expect(wantedAt(wants, ["left"]).map((p) => p.cls)).toEqual(["gimbal", "gun"]);
+    expect(wantedAt(null, ["left"])).toEqual([]);
+  });
+  it("say which one a ship is on its way to: the last changed that isn't on it", () => {
+    const l = (id: string, t: number, o: Partial<Loadout> = {}): Loadout => ({ id, cls: "kite", model: "Kite", ship: null, name: id, fitted: false, changes: 1, t, ...o });
+    const all = [l("a", 1), l("b", 5, { fitted: true, ship: "s1" }), l("c", 3, { ship: "s1" }), l("d", 9, { changes: 0, t: 0 }), l("e", 8, { ship: "s2" })];
+    expect(aimedFor(all, "kite", "s1")?.id).toBe("c");
+    expect(aimedFor(all, "barge", "")).toBeNull();
+  });
+  it("are gone through mount by mount, but for the ship's own parts", () => {
+    const inner = mount("1.0", "WeaponGun");
+    const all = [mount("3", "Shield"), mount("1", "TurretBase", { fixed: true, on: [inner] }), mount("0", "Turret", { on: [mount("0.0", "WeaponGun")] })];
+    expect(inOrder(all).map((x) => [x.mount.at, x.deep])).toEqual([["0", 0], ["0.0", 1], ["1.0", 0], ["3", 0]]);
   });
 });
 

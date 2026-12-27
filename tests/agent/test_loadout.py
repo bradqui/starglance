@@ -227,3 +227,49 @@ def test_the_games_flags_and_tags_for_a_place():
     assert (left["name"], left["fixed"], left["gives"]) == ("gun_left", True, ["own"])
     assert (right["fixed"], right["asks"]) == (False, ["a", "b"])
     assert (right["least"], right["most"], right["kinds"]) == (1, 3, ["WeaponGun"])
+
+
+# ---------------------------------------------------------------- what's still to get (393.1)
+
+
+def where(parts: dict, fitted=None, have=(), listed=()) -> dict[str, str]:
+    """Where each part is, but for those that are on the ship."""
+    out = loadout.standing(FACTS, STOCK, parts, fitted or {}, have, listed)
+    return {at: word for at, word in out.items() if word != loadout.ON}
+
+
+GUN_B, SHIELD_B = ("Gun B", "Gun B"), ("Shield B", "Shield B")
+
+
+def test_each_part_is_on_the_ship_had_listed_or_to_get():
+    parts = {"left/gun": "gun_b", "right/gun": "gun_b", "spare": "shield_b"}
+    assert where({}) == {}, "a ship as it comes takes nothing"
+    assert where(parts) == dict.fromkeys(parts, "get")
+    assert where(parts, have=[(GUN_B, 1)], listed=[(GUN_B, 5), (SHIELD_B, 1)]) == {
+        "left/gun": "have",
+        "right/gun": "listed",
+        "spare": "listed",
+    }
+    assert where(parts, fitted={"right/gun": "gun_b"}) == {"left/gun": "get", "spare": "get"}
+    assert where(parts, fitted=parts) == {}
+
+
+def test_what_a_ship_came_with_is_yours_wherever_it_is():
+    """Its own guns came off for others: another loadout has them for nothing."""
+    fitted = {"left/gun": "gun_b", "right/gun": "gun_b"}
+    assert where({"spare": "shield"}, fitted=fitted) == {"spare": "get"}, "a second one isn't"
+    assert where({"left/gun": "zap"}, fitted=fitted) == {"left/gun": "get"}
+    # One gun moved to another place is the same gun.
+    moved = {"left": "gun_b", "right": "gimbal_s2"}
+    assert where(moved, fitted={"right/gun": "gun_b"}) == {"right": "get"}
+
+
+def test_a_part_on_the_ship_and_in_the_records_is_one():
+    """The two guns that are on it were entered when they were bought."""
+    fitted = {"left/gun": "gun_b", "right/gun": "gun_b"}
+    more = {**fitted, "left": "gimbal_b", "left/class_2": "gun_b", "spare": "shield_b"}
+    assert where(more, fitted=fitted, have=[(GUN_B, 2)]) == {"left": "get", "spare": "get"}
+    third = {"left": "gun_b", "right": "gimbal", "right/gun": "gun_b", "spare": "shield_b"}
+    one = {"left/gun": "gun_b"}
+    assert where(third, fitted=one, have=[(GUN_B, 1)])["right/gun"] == "get", "not twice"
+    assert where(third, fitted=one, have=[(GUN_B, 2)])["right/gun"] == "have", "a spare one is"

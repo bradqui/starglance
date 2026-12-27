@@ -171,6 +171,9 @@ def shopping_samples(tools):
     yield {"action": "quality", "need": metal()["id"], "quality": 500}
     yield {"action": "crafted", "need": need, "amount": 1}
     yield {"action": "remove", "need": need}
+    tools.know(FILES)
+    parts = [{"cls": "gun_b", "n": 2}]
+    yield {"action": "add_parts", "list": lid, "parts": parts, "for": {"cls": "TEST_Kite"}}
     yield {"action": "list_rename", "list": lid, "name": "Else"}
     yield {"action": "list_done", "list": lid, "done": True}
     yield {"action": "list_remove", "list": lid}

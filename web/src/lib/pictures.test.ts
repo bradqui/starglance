@@ -3,7 +3,8 @@ import { render } from "svelte/server";
 import { createRawSnippet } from "svelte";
 import { listsFor, modelIn, pictureIn, sameItem, sameShip, shipNames, type Pictured } from "./pictures";
 import { SECTIONS } from "./sections";
-import { defaultPrefs, parsePrefs, type ItemPictures } from "./prefs.svelte";
+import type { FleetYards } from "./fleetyardsyes";
+import { defaultPrefs } from "./prefs.svelte";
 import ItemPicture from "../components/tools/ItemPicture.svelte";
 import PictureFrame from "../components/tools/PictureFrame.svelte";
 
@@ -227,16 +228,9 @@ describe("asking FleetYards", () => {
 
 describe("on the page", () => {
   const words = createRawSnippet(() => ({ render: () => "<h2>Its name</h2>" }));
-  const page = (itemPictures: ItemPictures) => render(ItemPicture, { props: { item: item(), prefs: { ...defaultPrefs(), itemPictures }, children: words } }).body;
+  const page = (fleetyards: FleetYards) => render(ItemPicture, { props: { item: item(), prefs: { ...defaultPrefs(), fleetyards }, children: words } }).body;
   const frame = (url: string | null, here: boolean) => render(PictureFrame, { props: { section: "Systems", name: "It", url, here } }).body;
 
-  it("is off until this browser says yes, and a yes to 3D ships is one", () => {
-    expect(defaultPrefs().itemPictures).toBe("ask");
-    expect(parsePrefs({ shipModels: "real" }).itemPictures).toBe("on");
-    expect(parsePrefs({ shipModels: "real", itemPictures: "off" }).itemPictures).toBe("off");
-    expect(parsePrefs({ itemPictures: "yes" }).itemPictures).toBe("ask");
-    for (const v of ["on", "off"]) expect(parsePrefs({ itemPictures: v }).itemPictures).toBe(v);
-  });
   it("asks once, and keeps the tile beside the name when it's off", () => {
     expect(page("ask")).toContain("Show a picture?");
     for (const v of ["on", "off"] as const) expect(page(v)).not.toContain("Show a picture?");

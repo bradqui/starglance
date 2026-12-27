@@ -64,7 +64,7 @@ from starglance_shared.webfiles import page_file
 from . import __version__, kept, localcall, looks, paths, winenv
 from .report import Reports
 from .runtime import Pipeline
-from .spacedock import LIVERY, Dock
+from .spacedock import LIVERY, Dock, Yours
 from .toolregistry import TOOLS
 
 if TYPE_CHECKING:
@@ -1064,12 +1064,12 @@ class LocalServer:
         fits = self.lists.goes_on(tid, self._your_ships())
         return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
 
-    def _want_mounts(self, cls: str) -> None:
+    def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for
         its mounts, once the player said yes (decision 370.1)."""
         facts, mounts = self.lists.ships, self.lists.mounts
         if facts is not None and mounts is not None and cls in facts.ships:
-            mounts.want(facts.ships[cls])
+            (mounts.again if again else mounts.want)(facts.ships[cls])
 
     async def _finder_mounts(self, request: web.Request) -> web.Response:
         """Ships' mounts from FleetYards, on or off: whom this PC contacts, so never from a
@@ -1087,7 +1087,7 @@ class LocalServer:
             await self.lists.mounts.set_on(on)
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
-        self._want_mounts(str(body.get("ship") or ""))
+        self._want_mounts(str(body.get("ship") or ""), again=body.get("again") is True)
         return web.json_response(self.lists.state())
 
     def _your_ships(self) -> set[str]:
@@ -1124,17 +1124,20 @@ class LocalServer:
         what, ask = request.match_info["what"], request.query
         if what == "ships":
             ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold())
-            named = [{"cls": s.cls, "name": s.name} for s in ships]
-            return web.json_response({"ships": named, "yours": self._own_ships()})
+            named = [{"cls": s.cls, "name": s.name, "maker": s.maker} for s in ships]
+            yours = self._own_ships()
+            return web.json_response({"ships": named, "yours": yours, "get": self._to_get(yours)})
         dock, cls = Dock(self.lists), ask.get("cls", "")[:100]
-        parts, livery = self._loadout(ask.get("loadout", "")[:40], cls)
+        lid = ask.get("loadout", "")[:40]
+        parts, livery = self._loadout(lid, cls)
+        yours = self._standing(cls, ask.get("ship", "")[:80])
         if what == "ship":
             self._want_mounts(cls)
-            answer = dock.ship(cls, parts, livery)
+            answer = dock.ship(cls, parts, livery, yours)
         elif ask.get("at") == LIVERY:
             answer = dock.liveries(cls, self._where(), livery)
         else:
-            answer = dock.fits(cls, ask.get("at", "")[:60], self._where(), parts)
+            answer = dock.fits(cls, ask.get("at", "")[:60], self._where(), parts, yours)
         if answer is None:
             return web.json_response({"error": "Your game files don't have that."}, status=404)
         return web.json_response(answer)
@@ -1150,6 +1153,44 @@ class LocalServer:
         except (ValueError, sqlite3.Error):
             return {}, None
         return (parts, livery) if of == cls else ({}, None)
+
+    def _standing(self, cls: str, ship: str) -> Yours | None:
+        """What's on one of your ships, what you have, and what's listed for it, to hold its
+        loadouts against (decision 393.1). ``ship``: none is one you plan."""
+        if self.tools is None:
+            return None
+        try:
+            fitted, livery = self.tools.tool("spacedock").fitted(ship, cls)
+            lists = self.tools.tool("shopping")
+            got, listed = lists.listed(ship or None, cls)
+            have = (*lists.free(), *got)
+        except sqlite3.Error:
+            log.exception("Tools: what you have can't be read")
+            return None
+        return Yours(fitted, livery, have, tuple(listed))
+
+    def _to_get(self, yours: list[dict]) -> dict[str, int]:
+        """How many parts each loadout that isn't on its ship still takes, by its id. Only for
+        ships whose mounts are here: nothing is asked for just to count."""
+        if self.tools is None:
+            return {}
+        out: dict[str, int] = {}
+        dock, held = Dock(self.lists), {}
+        try:
+            for one in self.tools.tool("spacedock").state()["loadouts"]:
+                cls, own = one["cls"], [y["id"] for y in yours if y["cls"] == one["cls"]]
+                if one["fitted"] or not one["changes"]:
+                    continue
+                # One for any of a model is for the one you have, when there's only one.
+                ship = one["ship"] or (own[0] if len(own) == 1 else "")
+                if (cls, ship) not in held:
+                    held[cls, ship] = self._standing(cls, ship)
+                parts, livery = self._loadout(one["id"], cls)
+                if (n := dock.to_get(cls, parts, livery, held[cls, ship])) is not None:
+                    out[one["id"]] = n
+        except sqlite3.Error:
+            log.exception("Tools: your loadouts can't be read")
+        return out
 
     def _own_ships(self) -> list[dict]:
         """Each ship you own whose model the files know, the one you're in first."""

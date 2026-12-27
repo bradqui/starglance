@@ -1,6 +1,8 @@
 // Whether this page may and can show ship holograms (spec decision 53), without loading
 // three.js to find out.
 
+import { modelsShown, type FleetYards } from "../fleetyardsyes";
+
 let webgl: boolean | null = null;
 
 /** Can this browser draw them? (Checked once.) */
@@ -32,8 +34,8 @@ const forced: Choice | null = (() => {
  * saved). The address can only choose what contacts nobody: `?models=real` shows FleetYards'
  * models only where the person already said yes to them, because any page can link here
  * with an address of its choosing, and the question is theirs to answer. */
-export function modelsChoice(prefs: { shipModels: Choice }): Choice {
-  return choiceFor(forced, prefs.shipModels);
+export function modelsChoice(prefs: { fleetyards: FleetYards; shipModels: Choice }): Choice {
+  return choiceFor(forced, modelsShown(prefs));
 }
 
 export function choiceFor(asked: Choice | null, answer: Choice): Choice {

@@ -7,8 +7,10 @@ import { ask } from "./lists.svelte";
 import { statRows, type PartStats } from "./partstats";
 
 export interface DockShips {
-  ships: { cls: string; name: string }[];
+  ships: { cls: string; name: string; maker: string }[];
   yours: OwnShip[];
+  /** How many parts each loadout still takes, by its id (decision 393.1). */
+  get: Record<string, number>;
 }
 /** One of your ships: two of a model are two. */
 export interface OwnShip {
@@ -46,12 +48,26 @@ export interface DockMount {
   spots: string[];
   /** It isn't what the ship comes with there. */
   changed: boolean;
+  /** How many of them are still to get for it. */
+  get: number;
   on: DockMount[];
+}
+/** What tells a ship from others at a glance (decision 396.1), each only where something says so. */
+export interface ShipAbout {
+  maker: string;
+  /** In a word: "small". */
+  size?: string;
+  /** In metres, and SCU. */
+  length?: number;
+  cargo?: number;
+  /** The least a shop sells one for. */
+  price: number | null;
 }
 export interface DockShip {
   cls: string;
   name: string;
   id: string;
+  about: ShipAbout;
   /** All its mounts are here; else only what's inside it. */
   whole: boolean;
   mounts: DockMount[];
@@ -62,8 +78,28 @@ export interface DockShip {
   livery: { id: string; name: string } | null;
   /** How many are made for it. */
   liveries: number;
-  /** What a loadout takes that the ship doesn't come with; null with no price lists. */
-  cost: { parts: number; low: number; unsold: number } | null;
+  /** What the loadout takes that isn't on the ship; null for a ship as it comes. */
+  wants: { priced: boolean; parts: Wanted[] } | null;
+}
+/** A part of a loadout that isn't on the ship: how many you have, are on a list for this ship, and
+ * are still to get. */
+export interface Wanted {
+  /** The game's class for it, "" for a livery, which goes by the price lists' id. */
+  cls: string;
+  id: string;
+  name: string;
+  kind: string;
+  size: number;
+  have: number;
+  listed: number;
+  get: number;
+  /** Its places on the ship. */
+  spots: string[];
+  /** The least a shop sells it for. */
+  low: number | null;
+  /** Where you have some, and the lists it's on. */
+  at: string[];
+  lists: string[];
 }
 export type Totals = Record<string, number>;
 /** One of your loadouts (decision 383.2), as the live feed has it. */
@@ -76,6 +112,8 @@ export interface Loadout {
   name: string;
   fitted: boolean;
   changes: number;
+  /** When it was last changed. */
+  t: number;
 }
 export interface DockState {
   loadouts: Loadout[];
@@ -88,6 +126,9 @@ export interface FitPart extends DockPart {
   stock: boolean;
   /** The price lists know it: it has a page of its own in the Market. */
   listed: boolean;
+  /** How many you have that nothing counts on, and how many are on a list for this ship. */
+  have: number;
+  wanted: number;
   sold: { near: Offer | null; low: number | null; shops: number; ways: Get[] } | null;
 }
 export interface Fitting {
@@ -114,7 +155,7 @@ export const FACTORY = "factory";
 export function liveryBox(ship: DockShip): DockMount | null {
   if (!ship.liveries && !ship.livery) return null;
   const has = { id: "", cls: "", name: ship.livery?.name ?? "The paint it comes in", size: 0, stats: null };
-  return { at: LIVERY, n: 1, kind: "Livery", least: 0, most: 0, fixed: false, has, unknown: false, spots: [], changed: !!ship.livery, on: [] };
+  return { at: LIVERY, n: 1, kind: "Livery", least: 0, most: 0, fixed: false, has, unknown: false, spots: [], changed: !!ship.livery, get: ship.wants?.parts.find((p) => p.kind === "Livery")?.get ?? 0, on: [] };
 }
 /** What the 3D ship wears: with its liveries open the one that's looked at, else its own when it's
  * shown painted, and null for the hologram. */
@@ -127,9 +168,12 @@ export function coatOf(ship: DockShip, pick: Pick<DockPick, "at" | "part" | "pai
 const get = <T>(path: string, signal: AbortSignal) => ask<T>(`/api/spacedock/${path}`, { signal, cache: "no-store" });
 export const dockShips = (signal: AbortSignal) => get<DockShips>("ships", signal);
 /** Picks a ship: the PC may then ask FleetYards for its mounts, if that's switched on. */
-export const dockShip = (cls: string, loadout: string, signal: AbortSignal) => get<DockShip>(`ship?${new URLSearchParams({ cls, loadout })}`, signal);
-export const dockFits = (cls: string, at: string, loadout: string, signal: AbortSignal) => get<Fitting>(`fits?${new URLSearchParams({ cls, at, loadout })}`, signal);
+export const dockShip = (cls: string, loadout: string, ship: string, signal: AbortSignal) => get<DockShip>(`ship?${new URLSearchParams({ cls, loadout, ship })}`, signal);
+export const dockFits = (cls: string, at: string, loadout: string, ship: string, signal: AbortSignal) => get<Fitting>(`fits?${new URLSearchParams({ cls, at, loadout, ship })}`, signal);
 export const dockLiveries = (cls: string, loadout: string, signal: AbortSignal) => get<{ prices: boolean; liveries: Livery[] }>(`fits?${new URLSearchParams({ cls, at: LIVERY, loadout })}`, signal);
+
+/** What a loadout still takes is open, where a mount's path goes. */
+export const TOGET = "get";
 
 /** What's open: kept while the page is, whichever tool is picked. */
 export interface DockPick {
@@ -209,6 +253,13 @@ export function findMount(mounts: DockMount[], at: string): { mount: DockMount; 
   }
   return null;
 }
+/** What's on a mount, by its name. One nobody names (a mining arm's turret) isn't empty: what's on
+ * it says enough, and with nothing on it that's what's said. */
+export function calledAt(m: DockMount): string {
+  if (m.has?.name) return m.has.name;
+  if (m.has || m.unknown) return m.on.some((x) => x.has || x.unknown) ? "" : "Something your game files don't name";
+  return m.fixed && m.kind !== "MiningModifier" ? "" : "Empty";
+}
 /** The row a place is in now. */
 export function rowOf(mounts: DockMount[], spot: string): string {
   for (const m of mounts) {
@@ -253,6 +304,14 @@ export function placesOf(m: DockMount): string[][] {
   const deeper = under(m);
   return m.spots.map((s) => [s, ...deeper.filter((d) => d.startsWith(`${s}/`))]);
 }
+
+/** The same for the mount that's open, and then what it's on: nobody says where a laser's modules
+ * are, and they're on the laser. */
+export const nearestOf = (m: DockMount): string[][] =>
+  placesOf(m).map((p) => {
+    const steps = p[0].split("/");
+    return [...p, ...steps.slice(1).map((_, i) => steps.slice(0, steps.length - 1 - i).join("/"))];
+  });
 
 /** The places that can be picked on the 3D ship, as ``placesOf``: all but the ship's own. */
 export const pickable = (mounts: DockMount[]): string[][] => mounts.flatMap((m) => [...(m.fixed ? [] : placesOf(m)), ...pickable(m.on)]);
@@ -399,11 +458,40 @@ export function totalRows(now: Totals, stock: Totals): TotalRow[] {
     return { key, label, value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
   });
 }
-/** What a loadout takes, in words. */
-export function costSaid(cost: DockShip["cost"], price: (v: number) => string): string {
-  if (!cost?.parts) return "";
-  const parts = `${cost.parts} part${cost.parts === 1 ? "" : "s"} it doesn't come with`;
-  const sold = cost.parts - cost.unsold;
-  if (!sold) return `${parts}, sold in no shop UEX knows`;
-  return `${parts}: ${price(cost.low)} aUEC at the least${cost.unsold ? `, and ${cost.unsold} sold in no shop UEX knows` : ""}`;
+/** A ship in a line, the maker first. */
+export function aboutSaid(a: ShipAbout, price: (v: number) => string): string[] {
+  const size = a.size ? a.size[0].toUpperCase() + a.size.slice(1) : "";
+  return [a.maker, size, a.length ? `${n(a.length)} m` : "", a.cargo ? `${n(a.cargo)} SCU` : "", a.price ? `from ${price(a.price)} aUEC` : ""].filter(Boolean);
+}
+/** How many loadouts a ship has, for its card. */
+export const loadoutsSaid = (many: number): string => (many ? `${many} loadout${many === 1 ? "" : "s"}` : "");
+
+/** What a loadout still takes, in words: "4 parts to get, 120,000 aUEC at the least". */
+export function wantsSaid(wants: DockShip["wants"], price: (v: number) => string): string {
+  if (!wants) return "";
+  const sum = (of: (p: Wanted) => number) => wants.parts.reduce((n, p) => n + of(p), 0);
+  const [get, have, listed] = [sum((p) => p.get), sum((p) => p.have), sum((p) => p.listed)];
+  const rest = [have ? `${have} you have already` : "", listed ? `${listed} on a list` : ""].filter(Boolean).join(", ");
+  if (!get) return rest ? `Nothing left to get: ${rest}` : "";
+  const unsold = wants.priced ? sum((p) => (p.low === null ? p.get : 0)) : 0;
+  const cost = !wants.priced || unsold === get ? "" : `, ${price(sum((p) => (p.low ?? 0) * p.get))} aUEC at the least`;
+  const nobody = unsold ? (unsold === get ? ", sold in no shop UEX knows" : `, and ${unsold} of them sold in no shop UEX knows`) : "";
+  return `${get} part${get === 1 ? "" : "s"} to get${cost}${nobody}${rest ? `. ${rest[0].toUpperCase()}${rest.slice(1)}` : ""}`;
+}
+
+/** The parts of a loadout at some places and on what's there; all of them for none. */
+export const wantedAt = (wants: DockShip["wants"], spots: string[]): Wanted[] =>
+  (wants?.parts ?? []).filter((p) => !spots.length || p.spots.some((s) => spots.some((x) => s === x || s.startsWith(`${x}/`))));
+
+/** The loadout a ship is on its way to: the last one that was changed and isn't on it. */
+export function aimedFor(loadouts: Loadout[], cls: string, ship: string): Loadout | null {
+  return loadoutsOf(loadouts, cls, ship)
+    .filter((l) => !l.fitted && l.changes)
+    .reduce<Loadout | null>((a, b) => (a && a.t >= b.t ? a : b), null);
+}
+
+/** Every mount that can be opened, in the page's order, each with how deep it is. */
+export function inOrder(mounts: DockMount[]): { mount: DockMount; deep: number }[] {
+  const walk = (m: DockMount, deep: number): { mount: DockMount; deep: number }[] => [...(m.fixed ? [] : [{ mount: m, deep }]), ...m.on.flatMap((x) => walk(x, m.fixed ? deep : deep + 1))];
+  return mountGroups(mounts).flatMap((g) => g.mounts.flatMap((m) => walk(m, 0)));
 }

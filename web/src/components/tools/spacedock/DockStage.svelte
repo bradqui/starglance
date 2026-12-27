@@ -3,6 +3,7 @@
 
   // The next ship is seen from where the last one was.
   let last: DockLook = "angle";
+  const WAIT_MS = 5000;
 </script>
 
 <script lang="ts">
@@ -13,13 +14,15 @@
   import { onMount, untrack, type Snippet } from "svelte";
   import { useDesign } from "../../../lib/designs";
   import type { CoatState, HoloView } from "../../../lib/holo/engine";
+  import { keepPainted, ownPaint } from "../../../lib/holo/swatch.svelte";
   import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
-  import { findMount, meant, mountName, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
+  import { calledAt, findMount, meant, mountName, nearestOf, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
   let {
     ship,
+    waiting,
     picked,
     flank,
     focus,
@@ -37,6 +40,8 @@
     list,
   }: {
     ship: DockShip;
+    /** Its mounts are on their way: these aren't all of them. */
+    waiting: boolean;
     picked: string;
     /** There's room for the boxes on both sides. */
     flank: boolean;
@@ -149,6 +154,8 @@
           dock: {
             onMarks: (at) => {
               marks = at;
+              // The first after the ship came count too, for one whose mounts nobody places.
+              placed ||= sort || Object.values(at).some((spots) => spots.some((p) => p !== null));
               if (sort) {
                 sort = false;
                 sides = sidesOf(ship.mounts, at);
@@ -156,6 +163,7 @@
             },
             onSettled: () => (sort = true),
             onCoat: (state) => oncoat(state),
+            onPainted: (coat, picture) => keepPainted(coat || ownPaint(ship.cls), picture),
             onPick: (spot) => onplace(meant(ship.mounts, spot)),
             onView: (v) => {
               view = v;
@@ -177,6 +185,18 @@
     };
   });
 
+  /** The boxes come once, where they stay: when it's known where each mount is on the screen. A
+   * ship that takes long isn't waited for. */
+  let placed = $state(false);
+  let late = $state(false);
+  const shy = $derived((!placed || waiting) && !late);
+  $effect(() => {
+    void cls;
+    placed = late = false;
+    const t = setTimeout(() => (late = true), WAIT_MS);
+    return () => clearTimeout(t);
+  });
+
   const cls = $derived(ship.cls);
   const name = $derived(ship.name);
   $effect(() => {
@@ -194,14 +214,14 @@
   $effect(() => holo?.setPlaces(painted === null ? [] : pickable(ship.mounts)));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;
-    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [], [UNDER]: under && hovered ? placesOf(under).filter((p) => p[0] === hovered!.spot) : [] });
+    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? nearestOf(on) : [], [UNDER]: under && hovered ? placesOf(under).filter((p) => p[0] === hovered!.spot) : [] });
   });
   // The picked mount lights up on the ship, which turns to it, and back when it's closed.
   $effect(() => {
     if (!holo || !here) return;
     const mount = picked ? findMount(ship.mounts, picked)?.mount : null;
     holo.light(mount?.spots ?? []);
-    if (mount) holo.turnTo(placesOf(mount).flat());
+    if (mount) holo.turnTo(nearestOf(mount).flat());
     else untrack(() => turned && holo?.turnTo(null));
     turned = !!mount;
   });
@@ -223,7 +243,7 @@
   {/each}
 {/snippet}
 
-<div class="stage" class:flank class:focus class:stay bind:clientWidth={width}>
+<div class="stage" class:flank class:focus class:stay class:shy bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
     <svg bind:this={svg}>
@@ -232,7 +252,7 @@
       <g data-at={UNDER} class="ring under"><path /></g>
     </svg>
     {#if under && hovered}
-      <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {under.has?.name || "Empty"}</div>
+      <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {calledAt(under)}</div>
     {/if}
   </div>
   <div class="views">
@@ -250,7 +270,7 @@
   {#if flank}
     <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
       {@render boxes(sides.left)}
-      {#if livery}<div><Mount mount={livery} {picked} {onpick} /></div>{/if}
+      {#if livery}<div><Mount mount={livery} {picked} {onpick} coat={ship.livery?.id ?? ownPaint(ship.cls)} /></div>{/if}
     </div>
     <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
   {:else if !focus}
@@ -382,6 +402,11 @@
   }
   /* Gone at once, for what they were beside is another place now; they come back softly. */
   .focus > .col {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+  .shy.flank > .col {
     opacity: 0;
     visibility: hidden;
     transition: none;

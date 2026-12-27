@@ -28,7 +28,7 @@
     type Shop,
     type Sort,
   } from "../../../lib/finder.svelte";
-  import { FLEETYARDS_URL, lists, openLists, switchMounts, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
@@ -94,18 +94,6 @@
 
   const mounts = $derived(s?.mounts ?? null);
   const mounted = $derived(!!mounts?.known.includes(query.fits));
-  let mountsFailed = $state("");
-  async function stopMounts() {
-    switching = true;
-    mountsFailed = "";
-    try {
-      await switchMounts(false);
-    } catch (e) {
-      mountsFailed = (e as Error).message;
-    } finally {
-      switching = false;
-    }
-  }
 
   let switching = $state(false);
   async function set(on: boolean) {
@@ -365,15 +353,6 @@
     yes="Switch it off"
     onyes={() => set(false)}
   />
-  {#if mounts?.on}
-    <Ask
-      class="set-btn small"
-      label="Stop getting ships' mounts"
-      question="Stop asking FleetYards for ships' mounts, and delete them from this PC?"
-      yes="Stop"
-      onyes={() => stopMounts()}
-    />
-  {/if}
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
@@ -507,7 +486,6 @@
                   What goes on it as it comes, by its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>. Liveries aren't in it.
                 </p>
               {:else}<MountsNote cls={query.fits} prefs={host.prefs} {mounts} goes />{/if}
-              {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
             {/if}
             {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
           </div>

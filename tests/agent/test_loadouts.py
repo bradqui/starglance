@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from starglance.mounts import Livery, Mounts
 from starglance.publiclists import PublicLists
-from starglance.spacedock import Dock
+from starglance.spacedock import Dock, Yours
 from starglance.toolkit import Ask
 from starglance.toolstore import ToolStore
 from starglance_shared.prices import Catalog, Price, Thing
@@ -188,13 +188,107 @@ def test_what_fits_says_whats_in_and_what_it_comes_with(bay):
     assert marks("0.0") == {}, "empty, and not what the ship's own gimbal had"
 
 
-def test_what_it_costs(bay):
-    assert bay.shown()["cost"] is None, "no price lists"
-    price = lambda n, p: Thing(n, n, "Guns", "Guns", offers=[Price(1, p, 1, "buy", "test")])  # noqa: E731
-    bay.lists.catalog = Catalog([SHOP], [price("Gun B", 900)])
+def test_what_it_still_takes(bay):
     lid = bay.fit(["left/gun", "right/gun"], "gun_b")["loadout"]
     bay.fit("spare", "shield_b", id=lid)
-    assert bay.shown(lid)["cost"] == {"parts": 3, "low": 1800, "unsold": 1}
+    assert bay.shown()["wants"] is None, "a ship as it comes"
+    assert bay.shown(lid)["wants"]["priced"] is False
+    price = lambda n, p: Thing(n, n, "Guns", "Guns", offers=[Price(1, p, 1, "buy", "test")])  # noqa: E731
+    bay.lists.catalog = Catalog([SHOP], [price("Gun B", 900)])
+    yours = Yours(have=((("Gun B", "Gun B"), 1, "Lorville"),))
+    ship = Dock(bay.lists).ship("KITE", *bay.dock.parts(lid)[1:], yours)
+    gun, shield = ship["wants"]["parts"]
+    assert (gun["name"], gun["have"], gun["get"], gun["low"]) == ("Gun B", 1, 1, 900)
+    assert (gun["at"], gun["spots"]) == (["Lorville"], ["left/gun", "right/gun"])
+    assert (shield["get"], shield["low"]) == (1, None), "sold in no shop"
+    assert [m["on"][0]["get"] for m in ship["mounts"][:1]] == [1], "one of the pair"
+    assert Dock(bay.lists).to_get("KITE", *bay.dock.parts(lid)[1:], yours) == 2
+    bay.lists.mounts.ships.clear()
+    assert Dock(bay.lists).to_get("KITE", *bay.dock.parts(lid)[1:], yours) is None
+
+
+def test_the_parts_that_fit_say_what_you_have(bay):
+    yours = Yours(
+        have=((("Gun B", "Gun B"), 2, "Lorville"),), listed=((("Gun 2", "Gun 2"), 1, "Mine"),)
+    )
+    rows = Dock(bay.lists).fits("KITE", "0.0", yours=yours)["parts"]
+    marks = {r["name"]: (r["have"], r["wanted"]) for r in rows}
+    assert marks["Gun B"] == (2, 0) and marks["Gun"] == (0, 0)
+
+
+def test_a_loadout_goes_on_a_list_for_its_ship(bay):
+    """Several parts at once, one Undo; what's listed for the ship isn't to get any more."""
+    lid = bay.fit(["left/gun", "right/gun"], "gun_b")["loadout"]
+    shopping = bay.tools.tool("shopping")
+    ship = owned(bay.tools, "Test Kite", "class:KITE")
+    parts = [{"cls": "gun_b", "n": 2}, {"cls": "shield_b", "n": 1}]
+    add = lambda **kw: shopping.do_add_parts(  # noqa: E731
+        Ask({"action": "x", "list": None, "parts": parts, **kw}, SimpleNamespace(lists=bay.lists))
+    )
+    out = add(name="Kite, Bounties", **{"for": {"ship": ship, "cls": "KITE"}})
+    assert out["said"].startswith("3 parts added to Kite, Bounties, for ")
+    (one,) = shopping.state()["lists"]
+    assert [(x["what"], x["amount"], x["ships"][0]["n"]) for x in one["lines"]] == [
+        ("Gun B", 2, 2),
+        ("Shield B", 1, 1),
+    ]
+    assert one["lines"][0]["section"] == "Vehicle Weapons"
+    assert held(bay, ship, lid) == {"gun_b": (0, 2, 0)}
+    assert shopping.listed("another", "KITE") == ([], []), "for this ship, not all of its model"
+    # The same part for a ship you plan is on the same line.
+    add(list=one["id"], **{"for": {"cls": "KITE"}})
+    line = shopping.state()["lists"][0]["lines"][0]
+    assert (line["amount"], [x["n"] for x in line["ships"]]) == (4, [2, 2])
+    assert [n for _, n, _ in shopping.listed(None, "KITE")[1]] == [2, 1]
+    shopping.do_amount(Ask({"action": "x", "need": line["id"], "amount": 3}, None))
+    assert [x["n"] for x in shopping.state()["lists"][0]["lines"][0]["ships"]] == [2, 1]
+    for body, why in (
+        ({"parts": []}, "Which parts"),
+        ({"parts": [{"cls": "gone", "n": 1}]}, "don't have one"),
+        ({"parts": [{"cls": "gun_b", "n": True}]}, "How many"),
+        ({"for": {"ship": "x", "cls": "KITE"}}, "isn't a ship of yours"),
+        ({"for": {"cls": "NOPE"}}, "don't have that ship"),
+    ):
+        with pytest.raises(ValueError, match=why):
+            add(**body)
+    assert len(shopping.state()["lists"]) == 1, "nothing of those was added"
+
+
+def held(bay, ship: str, lid: str) -> dict[str, tuple[int, int, int]]:
+    """Each part of a loadout that isn't on the ship: how many you have, are listed, are to get."""
+    shopping = bay.tools.tool("shopping")
+    got, listed = shopping.listed(ship, "KITE")
+    yours = Yours(bay.dock.fitted(ship, "KITE")[0], None, (*shopping.free(), *got), tuple(listed))
+    wants = Dock(bay.lists).ship("KITE", *bay.dock.parts(lid)[1:], yours)["wants"]
+    return {p["cls"]: (p["have"], p["listed"], p["get"]) for p in wants["parts"]}
+
+
+def test_what_was_got_stays_got_when_its_list_is_finished(bay):
+    lid = bay.fit(["left/gun", "right/gun"], "gun_b")["loadout"]
+    shopping, ship = bay.tools.tool("shopping"), owned(bay.tools, "Test Kite", "class:KITE")
+    ask = lambda **kw: Ask({"action": "x", **kw}, SimpleNamespace(lists=bay.lists))  # noqa: E731
+    parts, whose = [{"cls": "gun_b", "n": 2}], {"ship": ship, "cls": "KITE"}
+    shopping.do_add_parts(ask(list=None, parts=parts, **{"for": whose}))
+    (one,) = shopping.state()["lists"]
+    need = one["lines"][0]["id"]
+    shopping.do_got(ask(need=need, amount=1))
+    assert held(bay, ship, lid) == {"gun_b": (1, 1, 0)}, "one in hand, one still wanted"
+    shopping.do_list_done(ask(list=one["id"], done=True))
+    assert held(bay, ship, lid) == {"gun_b": (1, 0, 1)}, "what was never got is to get again"
+    (eid,) = [h["id"] for h in shopping.state()["lists"][0]["lines"][0]["got"]]
+    with bay.tools.store.write() as db:
+        bay.tools.ledger.gone(db, eid, "sold", 1)
+    assert held(bay, ship, lid) == {"gun_b": (0, 0, 2)}, "sold since: met, and no longer yours"
+
+
+def test_what_a_ship_wears_now_isnt_to_get(bay):
+    ship = owned(bay.tools, "Test Kite", "class:KITE")
+    lid = bay.do("new", cls="KITE", ship=ship)["loadout"]
+    bay.fit("left/gun", "gun_b", id=lid)
+    assert bay.dock.fitted(ship, "KITE") == ({}, None)
+    bay.do("fitted", id=lid, ship=ship)
+    assert bay.dock.fitted(ship, "KITE") == ({"left/gun": "gun_b"}, None)
+    assert bay.dock.fitted("", "KITE") == ({}, None), "one you plan wears nothing"
 
 
 # ---------------------------------------------------------------- liveries (386.1)
@@ -243,6 +337,7 @@ def test_a_liverys_price_is_found_by_its_name(bay):
         ("Solar Winds", False, None),  # another ship's, and a hat
     ]
     assert rows[0]["sold"]["low"] == 700
-    assert bay.shown(lid)["cost"] == {"parts": 1, "low": 700, "unsold": 0}
+    (paint,) = bay.shown(lid)["wants"]["parts"]
+    assert (paint["name"], paint["get"], paint["low"]) == ("Kite Dawn Livery", 1, 700)
     bay.do("livery", id=lid, livery="p2")
-    assert bay.shown(lid)["cost"] == {"parts": 0, "low": 0, "unsold": 0}, "not known to be sold"
+    assert bay.shown(lid)["wants"]["parts"] == [], "not known to be sold, so not to get"

@@ -4,7 +4,7 @@
   // rest (decision 287.6), and what they come down to at the top (287.8).
   import { best, fitLine, groupOffers, NEAREST, price, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
-  import { addToList, shopping, wantedOn } from "../../../lib/shopping.svelte";
+  import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -22,6 +22,7 @@
     patch,
     back,
     adds,
+    forShip,
     way: asked,
     onclose,
   }: {
@@ -35,6 +36,8 @@
     back: boolean;
     /** It can be added to a list from here. */
     adds: boolean;
+    /** What's added is for this ship. */
+    forShip?: ForShip;
     /** What the results are found by: crafted or looted goes before the shops (360.3). */
     way: "" | Get;
     onclose: () => void;
@@ -101,9 +104,9 @@
   {#if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
     <div class="addbar">
       <Amount label="How many" bind:value={amount} />
-      {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>Add, from any shop</button>{/if}
-      {#if item.craft}<button type="button" class="set-btn" class:primary={!item.offers.length} onclick={() => addToList({ item: item.id, amount, way: "craft" })}>Add, to craft</button>{/if}
-      {#if item.loot}<button type="button" class="set-btn" class:primary={!item.offers.length && !item.craft} onclick={() => addToList({ item: item.id, amount, way: "loot" })}>Add, to loot</button>{/if}
+      {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount })}>Add, from any shop</button>{/if}
+      {#if item.craft}<button type="button" class="set-btn" class:primary={!item.offers.length} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way: "craft" })}>Add, to craft</button>{/if}
+      {#if item.loot}<button type="button" class="set-btn" class:primary={!item.offers.length && !item.craft} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way: "loot" })}>Add, to loot</button>{/if}
     </div>
   {/if}
   {#if item.craft && asked === "craft"}<Recipe recipe={item.craft} />{/if}
@@ -126,7 +129,7 @@
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">Lowest</span>{/if}
-                {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, amount, way, shop: o.at })}>+ Add</button>{/if}
+                {#if adds}<button type="button" class="set-btn small add" aria-label="Add it from {o.shop}, {o.place}" onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way, shop: o.at })}>+ Add</button>{/if}
               </li>
             {/each}
           </ul>

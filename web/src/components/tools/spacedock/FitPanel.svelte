@@ -5,8 +5,9 @@
   import { age, finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
+  import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, howMany, inShort, mountName, sidesSaid, sortParts, sortsFor, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, howMany, inOrder, inShort, mountName, sidesSaid, sortParts, sortsFor, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool } from "../../../lib/tools.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
@@ -26,6 +27,8 @@
     prefs,
     back,
     adds,
+    of,
+    onlist,
     onmount,
     onfit,
     onclose,
@@ -39,6 +42,10 @@
     fitting: boolean;
     /** Another with every change to what's on show. */
     rev: string;
+    /** Which ship what's added to a list is for. */
+    of: ForShip;
+    /** What's still to get at these places, to put on a list. */
+    onlist: (spots: string[]) => void;
     /** A part went in: into which loadout, and one of its places, to keep open. */
     onfit: (loadout: string, spot: string) => void;
     part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
@@ -53,10 +60,10 @@
     void spot;
     void fetched;
     void rev;
-    const [to, on] = [at, loadout];
+    const [to, on, whose] = [at, loadout, mine];
     const stop = new AbortController();
     untrack(() => fits?.at !== to && (fits = null)); // watched, its own answer would ask again
-    dockFits(cls, to, on, stop.signal).then(
+    dockFits(cls, to, on, whose, stop.signal).then(
       (f) => ((fits = f), (failed = "")),
       (e: Error) => e.name !== "AbortError" && (failed = e.message),
     );
@@ -85,6 +92,13 @@
     const made = await changeDock({ action: "fit", at: chosen, part: to, ...(loadout ? { id: loadout } : { cls, ...(mine ? { ship: mine } : {}) }) });
     if (made) onfit(made, first);
   }
+  /** Back to what the ship comes with there: a part it has, or nothing. */
+  const stock = $derived(fits?.at === at ? (fits.parts.find((p) => p.stock)?.cls ?? null) : null);
+  const wants = $derived(loadout ? wantedAt(ship.wants, spots) : []);
+  /** All of its mounts, to go through. */
+  const every = $derived(inOrder(ship.mounts));
+  const here = $derived(every.findIndex((x) => x.mount.at === at));
+  const go = (by: number) => onmount(every[(here + by + every.length) % every.length].mount.at);
   const each = $derived(chosen.length > 1 ? ` ${chosen.length}` : "");
 
   const all = $derived(fits?.parts ?? []);
@@ -142,7 +156,7 @@
   <button type="button" class="item" data-part={p.id} onclick={() => (part = p.id)}>
     <span class="what">
       <span class="name">{p.name}</span>
-      <span class="sub">{[`S${p.size}`, p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[`S${p.size}`, p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.have ? `You have ${p.have > 1 ? p.have : "one"}` : "", p.wanted ? "On a list" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
       <span class="figs">
         {#each figures(p, p.now ? null : own) as f (f.key)}
           <span class="fig" class:good={f.beside > 0} class:bad={f.beside < 0}
@@ -166,7 +180,7 @@
 {#if open?.listed}
   <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}</div>
   {@render which()}
-  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (part = "")} />
+  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} forShip={of} way="" onclose={() => (part = "")} />
 {:else if open}
   <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
   <div class="top acts">{@render fitButton(open, true)}</div>
@@ -175,13 +189,29 @@
   <h2 class="display">{open.name}</h2>
   <ItemText name={open.name} id={open.id} />
   <p class="sub">{fits?.prices ? "Not sold in any shop UEX knows." : "Switch on the Market's price lists to see whether a shop sells it."}</p>
+  {#if adds}
+    {@const n = Math.max(1, chosen.length)}
+    <div class="top acts"><button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addParts([{ cls: open.cls, n }], of, target(shopping.part, shopping.list)?.id ?? null)}>Add {n > 1 ? `${n} ` : ""}to a list</button></div>
+  {/if}
   {#if open.stats}<PartStats stats={open.stats} />{/if}
 {:else}
-  <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the ship" : "Close"}</button></div>
+  <div class="top walk">
+    <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the ship" : "Close"}</button>
+    {#if every.length > 1 && here >= 0}
+      <span class="through">
+        <button type="button" class="set-btn small" aria-label="The mount before" onclick={() => go(-1)}>‹</button>
+        <select class="set-select" aria-label="Mount" value={at} onchange={(e) => onmount(e.currentTarget.value)}>
+          {#each every as x (x.mount.at)}<option value={x.mount.at}>{"\u00a0\u00a0".repeat(x.deep)}{x.mount.n > 1 ? `${x.mount.n} × ` : ""}{mountName(x.mount)}{x.mount.has?.name ? `: ${x.mount.has.name}` : ""}</option>{/each}
+        </select>
+        <button type="button" class="set-btn small" aria-label="The next mount" onclick={() => go(1)}>›</button>
+      </span>
+    {/if}
+  </div>
   {#if found}
     <p class="sub">{ship.name}</p>
     <h2 class="display">{n > 1 ? `${n} × ` : ""}{mountName(found.mount)}</h2>
-    <p class="sub now">{own ? `${ship.whole && loadout ? "On it now:" : "Comes with"} ${own.name || "a part your game files don't name"}` : found.mount.unknown ? "Something your game files don't name is there" : loadout ? "Nothing on it" : "Comes empty"}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>Take{each} out</button>{/if}</p>
+    <p class="sub now">{own ? `${ship.whole && loadout ? "On it now:" : "Comes with"} ${own.name || "a part your game files don't name"}` : found.mount.unknown ? "Something your game files don't name is there" : loadout ? "Nothing on it" : "Comes empty"}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>Take{each} out</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} title="What the ship comes with there" onclick={() => fit(stock!)}>Back to stock</button>{/if}</p>
+    {#if adds && wants.length}<p><button type="button" class="set-btn small" onclick={() => onlist(spots)}>Add to a list…</button></p>{/if}
     {@render which()}
   {/if}
   {#if near.length}
@@ -248,6 +278,24 @@
   }
   .nofit {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .walk,
+  .through {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .walk {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .through {
+    flex: 0 1 320px;
+  }
+  .through select {
+    flex: 1;
+    min-width: 0;
   }
   .near {
     display: flex;
