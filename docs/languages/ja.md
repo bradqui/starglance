@@ -85,6 +85,15 @@ One word for one thing. If you change a term, change it everywhere.
 | mining laser / laser module / salvage head / salvage module | 採掘レーザー / 採掘モジュール / サルベージヘッド / サルベージモジュール |
 | pod / module / tool arm / flight blade / interdiction device | ポッド / モジュール / ツールアーム / フライトブレード / 量子実行装置 |
 | livery | ペイント (the game's) |
+| loadout | ロードアウト (the game's) |
+| fit / fitted / on it, on it now / take out | 装着 / 装着済み / 装着中 / 取り外す |
+| a livery: put it on / on it now | 適用する / 適用中 |
+| painted (the 3D ship in its colors) / the paint it comes in | 塗装 / 標準の塗装 |
+| back to stock | 標準に戻す |
+| grade / class (a part's) | グレード / 分類 |
+| to get (parts a loadout still takes) | 未入手 |
+| salvo | 斉射 |
+| a ship's size | ビークル / スナブ / 小型 / 中型 / 大型 / 主力艦 |
 | damage / a second / a shot / range / rate of fire | ダメージ / 毎秒 / 1発 / 射程 / 発射速度 |
 | shield health / regen / power made / power used / cooling | シールドヘルス / 再生 / 発電量 / 消費電力 / 冷却 |
 | spool / cooldown / EM, IR signature / mass | スプール / クールダウン / EM、IRシグネチャー / 質量 |
@@ -110,6 +119,8 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 - Interdiction device: the game's part is the Quantum Enforcement Device, 量子実行装置 in its Japanese. This file uses that, though 実行 isn't what "enforcement" means there.
 - Gun: the game has 銃, 銃器 and 砲. This file uses 銃, the game's name for the kind of part.
 - Laser power: the game has レーザー電力 and パワー. This file uses レーザー電力.
+- Grade and class: the game's Japanese has no text for a ship part's grade. This file says グレード. 分類 is the game's label for a weapon's class, used here for a part's class too. The class itself (Military, Civilian) comes from the game's files as it is.
+- Salvo, snub and capital: the game has スナブ for a snub ship, and nothing for the other two. This file says 斉射 and 主力艦.
 - What a mining laser changes about a rock: 抵抗力, 不安定度, チャージウィンドウ, チャージ率, クラスター, 破砕ダメージ and オーバーチャージ率 are the game's. Inert material stays 不活性素材 there too, this file's word.
 
 ## What to read first
@@ -124,12 +135,15 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 8. Tools' words a miner would know better: 荷降ろし (unload), 格納 (stowed), ラックに装着 (on the rack), 運搬船 (carrier), 収量 (yield), 精製方式 (process), 拾得 (looted), 確保済み (met), 立ち寄り先 (stop).
 9. What can't be undone in Tools: removing a ship or bags with what's aboard (the sentences that end 採掘した分は、引き続き採掘量に数えられます), starting new records, and switching UEX's price lists on and off.
 10. Ages and times: 3日前, 2か月前 beside a price, and 1時間31分 for how long.
-11. The switches that let the PC ask FleetYards.net (`market.mounts.*`, `spacedock.ship.inside_ask`, `spacedock.model.*`): they are locked, and say what FleetYards sees as あなたのIPアドレスと、あなたがここでどの船を選んだかが伝わります.
+11. The one switch and the one question for everything from FleetYards.net (`display.fleetyards.*`, `fleetyards.ask.*`, `holo.ask.question`, `spacedock.model.show_title`): they are locked. A yes is 「はい」は、Starglanceがそこから表示するものすべて…に適用されます, and what FleetYards sees is あなたのIPアドレスと、あなたがどの船やアイテムを開いたかが伝わります.
 12. 宇宙ドック (Spacedock) and マウント (mount), and the parts' names against the game's own: 銃, 銃マウント, 量子実行装置, シールドジェネレーター.
 13. A destroyed ship (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 破壊された, 再請求, and 空の状態で引き続きあなたのものです for "stays yours, empty".
 14. 拾得 for loot, now a way to get a line too (拾得する, 残り3を拾得), and the ten places under `market.loot.kind.*`. Players may say ルート or the English names.
 15. A part's figures (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (毎秒ダメージ 350), units stay as they are (s, m, km, kN), and a rate of fire is 毎分750発. The short ones a pilot would know better: 持続時 (sustained), 復帰まで (back after), 安全解除まで (arms after), 全力が届く距離 (full force to), ディストーション耐久 (distortion it takes).
 16. Where a mount is (`spacedock.where.*`): 機首, 機首下 (chin), 翼, 翼端, 胴体, 尾部, 腹部.
+17. Loadouts (`spacedock.loadouts.*`, `spacedock.fit.*`, `error.spacedock.*`): ロードアウト, and 装着中 for all of "On it", "On it now" and "This is on it now" (今これを装着している), whether it's a part on a mount or a loadout on your ship. A livery is 適用中 instead, because a paint isn't 装着. 装着済み is "Fitted", on the button and in the Ledger.
+18. 未入手 for what a loadout still takes (未入手3個, 未入手のパーツ4個), where Requisitions says 残り3を入手 for a line.
+19. 塗装 for the 3D ship shown in its colors (the button beside ホログラム) and 標準の塗装 for the paint a ship comes in, beside ペイント for a livery.
 
 ## Errors
 
@@ -181,6 +195,8 @@ How they're written:
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}：{did}`, and each string is a ました sentence without 。: レイアのタブレット：あなたのレイアウトを変更しました.
 - **Capture Cargo** is 貨物キャプチャ, the tool's name on Quarry's page, here too.
 - **What a tool did** (`error.<tool>.did_*`) is a ました sentence with its 。: {ship}を削除しました。 A line on the page is one or more of them with a space between. One that says what something is now, after its name, has a full-width colon: {name}：現在は{place}にあります。
+- **What Spacedock did** (`error.spacedock.did_*`) starts with the loadout's name and a full-width colon where the English does ({loadout}：{part}を装着しました。). The sentences about the Ledger that follow say パーツ{count}個 for one and for many, and "it" is この船. A loadout that's on a ship is a state, not something done: {ship}は{loadout}を装着しています。
+- **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`) is a few words with no 。, listed after 持っています：: {ship}に装着, {holder}の中（{place}）, {list}用に入手, 場所未指定. "For a ship" after a sentence is in brackets: （{ship}用）。
 - **A list of names** ({bags}, {materials}, {lines}) comes joined as バッグ1、バッグ2、バッグ3 and takes a particle that fits one name or several: {bags}を削除しました。 After it, "plus" is と、.
 - **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Japanese says both the same way, with a counter after the number: バッグ{count}個, アイテム{count}個, スクリーンショット{count}枚, {most}隻.
 - **A clause the next one continues** (the four `error.mining.did_*_and` strings, which end in a semicolon in English) ends in the verb's し and a 、: {bags}を{ship}に格納し、 The last clause of the line is the same sentence with its ました。
