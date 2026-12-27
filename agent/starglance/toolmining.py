@@ -1287,6 +1287,12 @@ class Mining(Selling, Changing):
                         db, sid, key, amount, t=t, details={"ship": about}, lost=True, about=about
                     )
 
+    def wears(self, ship: str) -> list[tuple[str, float]]:
+        """Its bags, which are the ship's pods."""
+        cls = {t["id"]: t["cls"] for t in self.bag_types()}
+        bags = self._bags_in(ship)
+        return [(cls.get(self.details(b).get("type")) or "", b["capacity"] or 0) for b in bags]
+
     def ship_remove(
         self,
         cid: str,
@@ -1579,7 +1585,8 @@ class Mining(Selling, Changing):
 
     def _bag_type(self, tid: str) -> dict:
         if tid.startswith("game:"):
-            return {"id": tid, **self._game_bag(tid[5:])._asdict()}
+            bag = self._game_bag(tid[5:])
+            return {"id": tid, "name": bag.name, "capacity": bag.scu, "cls": bag.cls}
         row = self.db.execute(
             "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
             "AND name = 'bag_type' AND key = ?",

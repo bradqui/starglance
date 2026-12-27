@@ -229,9 +229,12 @@ export function kindSaid(t: Thing): string {
   return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind);
 }
 
+/** One of the ship's own parts, by Spacedock, and not just carried in it. */
+export const isFitted = (t: Thing): boolean => t.how === "fitted";
+
 /** What's directly in it that's the player's to say about when it moves: what another tool
- * runs goes along. */
-export const aboard = (t: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === t.id && x.free);
+ * runs goes along, and so does what's fitted to it. */
+export const aboard = (t: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === t.id && x.free && !isFitted(x));
 
 /** Everything in it, at any depth. */
 export function inside(t: Thing, all: Thing[]): Thing[] {

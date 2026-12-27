@@ -3,9 +3,13 @@ and the rest, which are fixed, and what sizes go in. The game keeps them in an e
 that's left alone (363.1), and FleetYards publishes them for everyone. What a part is, and so
 what goes on a mount, still comes from the player's own game files (``shipfacts.py``).
 
-- **Off until the player says yes** in the Market, on the PC. Switching it off deletes them.
+- **Off until the player says yes** to FleetYards on the PC, which is one to everything from there
+  (387.1 and 394.1): the page knows, and says so when a ship is picked. A no deletes them.
 - **One ship at a time, when it's picked,** and kept: nothing is asked for ships the player has
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
+- **With them the liveries made for the ship** (386.1), by name: the game's files don't say which
+  ship one is for. Without them the mounts are kept all the same.
+- **And its size, length and cargo** (396.1), which the game's files that can be read don't say.
 - **Within FleetYards' limits**, which everyone behind one address shares: it's left alone when
   it says so, before its hour runs out, and longer each time it fails.
 - **The last good copy stays** when a newer one can't be had.
@@ -26,7 +30,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlencode
 
 import aiohttp
@@ -39,8 +43,11 @@ log = logging.getLogger(__name__)
 
 SOURCE = "fleetyards"
 API = "https://api.fleetyards.net/v1"
-FORMAT = 2
-"""Of what's kept: 2 has the mounts' names (decision 381.1). An older copy is asked for again."""
+FORMAT = 4
+"""Of what's kept: 2 has the mounts' names (decision 381.1), 3 the liveries (386.1), 4 the ship's
+size, length and cargo (396.1)."""
+OLDER = {2, 3}
+"""Still good to go by, and asked for again when the ship is picked."""
 DAY = 86400
 WEEK = 7 * DAY
 """A copy is asked for again after this, when its ship is picked: patches change ships."""
@@ -53,6 +60,14 @@ RETRY_S = 5 * 60
 MAX_RETRY_S = 6 * 3600
 HOUR = 3600
 _SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
+_ID = re.compile(r"[A-Za-z0-9-]{1,40}")
+
+
+class Livery(NamedTuple):
+    id: str
+    """FleetYards' own."""
+    name: str
+    """Without the ship's: "Solar Winds"."""
 
 
 class NotThere(RuntimeError):
@@ -118,6 +133,34 @@ def mounts(kept: list[dict]) -> tuple[Mount, ...]:
     )
 
 
+def liveries(raw: Any) -> list[dict]:
+    """What's kept of FleetYards' liveries for a ship."""
+    if not isinstance(raw, list):
+        raise ValueError("not a list of liveries")
+    out = {}
+    for p in raw:
+        tid, name = (p.get("id"), p.get("name")) if isinstance(p, dict) else (None, None)
+        if isinstance(tid, str) and isinstance(name, str) and _ID.fullmatch(tid) and name.strip():
+            out[tid] = {"id": tid, "name": " ".join(name.split())[:120]}
+    return sorted(out.values(), key=lambda p: (p["name"].casefold(), p["id"]))
+
+
+def figures(raw: Any) -> dict:
+    """What's kept of FleetYards' answer about a ship itself: ``size`` in a word, ``length`` in
+    metres and ``cargo`` in SCU, each only where it says."""
+    said = raw.get("metrics") if isinstance(raw, dict) else None
+    if not isinstance(said, dict):
+        raise ValueError("not a ship")
+    out: dict = {}
+    if isinstance(size := said.get("size"), str) and re.fullmatch(r"[a-z]{1,20}", size):
+        out["size"] = size
+    for key, most in (("length", 5000), ("cargo", 1_000_000)):
+        n = said.get(key)
+        if isinstance(n, int | float) and not isinstance(n, bool) and 0 < n < most:
+            out[key] = round(n, 1)
+    return out
+
+
 def _write(name: str, what: Any, t: float) -> None:
     folder().mkdir(parents=True, exist_ok=True)
     body = json.dumps({"v": FORMAT, "t": int(t), "what": what}, separators=(",", ":"))
@@ -129,6 +172,8 @@ def _write(name: str, what: Any, t: float) -> None:
 def _read(path: Path) -> tuple[int, Any] | None:
     try:
         data = json.loads(gzip.decompress(path.read_bytes()))
+        if data["v"] in OLDER:
+            return 0, data["what"]
         return (int(data["t"]), data["what"]) if data["v"] == FORMAT else None
     except (OSError, EOFError, ValueError, KeyError, TypeError):
         return None
@@ -152,6 +197,10 @@ class Mounts:
         self.on = False
         self.ships: dict[str, tuple[Mount, ...]] = {}
         """By the ship's class."""
+        self.liveries: dict[str, tuple[Livery, ...]] = {}
+        """Made for it, by name."""
+        self.about: dict[str, dict] = {}
+        """Its size, length and cargo (``figures``)."""
         self._t: dict[str, int] = {}
         self._index: tuple[int, dict[str, str]] = (0, {})
         """FleetYards' names for ships, by their class in lower case, and since when."""
@@ -169,6 +218,9 @@ class Mounts:
         self._none: dict[str, float] = {}
         """Ships it hasn't, and until when that's taken for granted."""
         self._wait_until = 0.0
+        """Left alone after a failure, by our own choice."""
+        self._told_until = 0.0
+        """And as long as FleetYards said."""
         self._fails = 0
         self._files = threading.Lock()
 
@@ -200,6 +252,7 @@ class Mounts:
                         self._index = t, dict(what)
                     else:
                         self.ships[what["cls"]] = mounts(what["mounts"])
+                        self._paint(what)
                         self._t[what["cls"]] = t
                 except (KeyError, TypeError, ValueError):  # changed by hand, or damaged
                     log.info("Mounts: a copy can't be used, so it's asked for again")
@@ -214,6 +267,7 @@ class Mounts:
         if not on:
             await self.stop()
             self.ships, self._t, self._index = {}, {}, (0, {})
+            self.liveries, self.about = {}, {}
             self._why, self._none = {}, {}
 
             def forget() -> None:
@@ -241,7 +295,10 @@ class Mounts:
         if self._fresh(self._t.get(ship.cls, 0), WEEK) or ship.cls == self._busy:
             return
         now = self._clock()
-        if now < max(self._wait_until, self._none.get(ship.cls, 0)):
+        if now < max(self._wait_until, self._told_until, self._none.get(ship.cls, 0)):
+            if ship.cls not in self.ships and ship.cls not in self._why:
+                self._why[ship.cls] = self._unreached()  # picked meanwhile: it's said there too
+                self._notify()
             return
         if self._task is not None:
             self._next = ship  # the last one picked, after the one on its way
@@ -249,6 +306,17 @@ class Mounts:
         self._busy = ship.cls
         self._task = asyncio.get_running_loop().create_task(self._fetch(ship))
         self._notify()
+
+    def _unreached(self) -> dict:
+        if self._clock() < self._told_until:
+            return said("FleetYards asked for a break", "mounts.asked_for_break")
+        return said("FleetYards can't be reached", "mounts.unreachable")
+
+    def again(self, ship: Ship) -> None:
+        """Try again, as somebody asked: now, but for a wait that FleetYards asked for."""
+        self._wait_until = 0.0
+        self._none.pop(ship.cls, None)
+        self.want(ship)
 
     async def _fetch(self, ship: Ship) -> None:
         me = asyncio.current_task()
@@ -259,12 +327,22 @@ class Mounts:
             async with aiohttp.ClientSession(timeout=timeout, headers=headers) as http:
                 slug = await self._slug(http, ship)
                 raw = await self._get(http, f"/models/{slug}/hardpoints/")
-            kept = await asyncio.to_thread(trim, raw)
-            if not kept:
-                raise NotThere
+                kept = await asyncio.to_thread(trim, raw)
+                if not kept:
+                    raise NotThere
+                paints = await self._liveries(http, slug)
+                about = await self._about(http, slug)
             t = self._clock()
-            await asyncio.to_thread(self._keep, cls, {"cls": cls, "mounts": kept}, t)
+            if paints is None or about is None:  # asked for again in an hour
+                t = t - WEEK + HOUR
+            if paints is None:  # what there was
+                paints = [p._asdict() for p in self.liveries.get(cls, ())]
+            if about is None:
+                about = self.about.get(cls, {})
+            what = {"cls": cls, "mounts": kept, "liveries": paints, "about": about}
+            await asyncio.to_thread(self._keep, cls, what, t)
             self.ships[cls], self._t[cls] = mounts(kept), int(t)
+            self._paint(what)
             self._why.pop(cls, None)
             self._fails = 0
         except NotThere:
@@ -275,7 +353,7 @@ class Mounts:
         except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
             # The last three: an answer in another shape, or none that can be read.
             log.warning("Mounts: FleetYards: %s", exc.__class__.__name__)
-            self._why[cls] = said("FleetYards can't be reached", "mounts.unreachable")
+            self._why[cls] = self._unreached()
             wait = min(RETRY_S * 2**self._fails, MAX_RETRY_S)
             self._fails = min(self._fails + 1, 10)
             self._wait_until = max(self._wait_until, self._clock() + wait)
@@ -290,6 +368,32 @@ class Mounts:
                 if after is not None:
                     self.want(after)
                 self._notify()
+
+    def _paint(self, what: dict) -> None:
+        self.liveries[what["cls"]] = tuple(
+            Livery(p["id"], p["name"]) for p in what.get("liveries", ())
+        )
+        self.about[what["cls"]] = dict(what.get("about", {}))
+
+    async def _about(self, http: aiohttp.ClientSession, slug: str) -> dict | None:
+        """The ship's own figures; None when they can't be had now."""
+        try:
+            return figures(await self._get(http, f"/models/{slug}/"))
+        except NotThere:
+            return {}
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+            log.warning("Ship figures: FleetYards: %s", exc.__class__.__name__)
+            return None
+
+    async def _liveries(self, http: aiohttp.ClientSession, slug: str) -> list[dict] | None:
+        """The ones made for a ship; None when they can't be had now."""
+        try:
+            return liveries(await self._get(http, f"/models/{slug}/paints?perPage={PER_PAGE}"))
+        except NotThere:
+            return []
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+            log.warning("Liveries: FleetYards: %s", exc.__class__.__name__)
+            return None
 
     def _keep(self, name: str, what: Any, t: float) -> None:
         with self._files:
@@ -359,7 +463,7 @@ class Mounts:
         async with http.get(self.api + path, allow_redirects=False) as r:
             left = r.headers.get("X-RateLimit-Remaining", "")
             if r.status == 429 or (left.isdecimal() and int(left) < LOW):
-                self._wait_until = max(self._wait_until, self._hour_ends(r))
+                self._told_until = max(self._told_until, self._hour_ends(r))
             if r.status == 404:
                 raise NotThere
             if r.status != 200:

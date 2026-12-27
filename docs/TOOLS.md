@@ -58,7 +58,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
-- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`.
+- **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`. A part fitted to a ship (`how` is `FITTED`) is in use, so it's never spare. Only Spacedock fits one (`fitting.py`), and it goes along when its ship moves.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
 - **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), or it's a ship of the player's own, the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
@@ -72,6 +72,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
 - **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, quantum and jump drives. Say nothing about any other kind from that: the files don't tell which mounts are fixed.
 - **`ships.goes(part, ship, mounts)`** is the same for every kind, with the ship's mounts from FleetYards (`mounts.py`, 370.1), which are only here for ships the player picked in the Market or Spacedock after saying yes. Never ask for the mounts of a ship just because the player has it.
+- **`part.places`** are a part's own places, empty: a rack's, a gimbal's (383.1). **`ships.full(mounts)`** is a ship's mounts with what its parts say of theirs, such as which are fixed: use that, not the mounts as they come.
 - **`part.stats`** is what a part does, in figures (372.1): plain numbers by key, only the ones the files have. Show them with `PartStats.svelte`, so they're called the same everywhere.
 - **It fills in, it doesn't decide.** What the player entered stays, and what the files wouldn't allow is said, not refused.
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
@@ -101,7 +102,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 ## The file
 
-- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 5.
+- **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 6.
 - **Changes only add.** An older app shows a newer file read-only, so nothing is renamed or dropped after change 3.
 - **Never edit one that's in a release,** and never use a name again.
 - **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record or details.
@@ -127,7 +128,7 @@ class Refinery(Tool):
 - **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`.
 - **Say what it did with `did`** (`errors.py`, decision 336.1): each line of `self.done([...])`, and a change's `Said`, is a literal sentence with named values and a literal code, so the English goes out as it is and the code beside it (`lines_told`, `said_told`). One whole sentence for each outcome (one bag or several, with a price or without), never one put together from pieces; a line of several is `sentences(a, b)`. A count is a number; an amount is `scu(x)` under a name that ends in `scu`, money `auec(x)` under one that ends in `auec`; several names are `Names([...])`. Never one of the app's own words as a value.
 - **Say what's wrong with `Invalid`** (`errors.py`, decision 336.1): a whole sentence for the player, with named values, and a code beside it that a page in another language says it by: `raise Invalid("{ship} has {count} bags on its rack: stow or move some first.", "mining.rack_too_full", ship=name, count=n)`. One sentence for each outcome, never one put together from pieces; a limit is `{most}`; an amount in SCU is `scu(x)` under a name that ends in `scu`. Then write the list again: `uv run python -m tests.agent.test_error_codes`.
-- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them.
+- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them. So are three about a ship of the player's: **`meant(ship, cls)`**, what it counts on that's for one ship, so that isn't put on another; **`awaits(ship, cls)`**, what it still wants for this one, which then counts; and **`wears(ship)`**, the parts it keeps itself as entries of its own.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.
 - **What's written as the game goes on,** many times a second, uses `write(watching=True)` and tries again later.
