@@ -39,12 +39,12 @@ def things_said(things: list[sqlite3.Row]) -> str:
 
 
 def aboard_said(rows: Iterable[sqlite3.Row]) -> str:
-    """Entries, in a few words: ``"4 bags, Example Shield and 6.00 SCU"``, "" for none."""
+    """Entries, in a few words: ``"4 pods, Example Shield and 6.00 SCU"``, "" for none."""
     rows = list(rows)
     bags = sum(r["kind"] == "bag" for r in rows)
     things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
     scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
-    out = [f"{bags} bag{'' if bags == 1 else 's'}"] if bags else []
+    out = [f"{bags} pod{'' if bags == 1 else 's'}"] if bags else []
     out += [things_said(things)] if things else []
     return andlist([*out, *([f"{scu:.2f} SCU"] if scu > EPS else [])])
 
@@ -66,7 +66,7 @@ class Destroyed(NamedTuple):
         }
 
     def said(self) -> str:
-        """``"4 bags and 6.00 SCU lost. What you mined still counts."``, "" for nothing."""
+        """``"4 pods and 6.00 SCU lost. What you mined still counts."``, "" for nothing."""
         what = aboard_said(self.lost)
         ore = any(r["kind"] in ("ore", "inert") for r in self.lost)
         return (f"{what} lost." + (" What you mined still counts." if ore else "")) if what else ""
