@@ -268,7 +268,7 @@ class Dock:
             piles.append((by_id, no_id, named))
         for row in rows:
             tid, name = row["id"], row["name"].casefold()
-            for key, (by_id, no_id, named) in zip(("have", "listed"), piles, strict=True):
+            for key, (by_id, no_id, named) in zip(("have", "wanted"), piles, strict=True):
                 row[key] = by_id[tid] + no_id[name] if games_own(tid) else named[name]
 
     def _changed(self, spot: str, has: str) -> bool:

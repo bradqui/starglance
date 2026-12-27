@@ -17,8 +17,8 @@
   import { asksBoth } from "../../../lib/mountsyes";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
+  import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { aimedFor, coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
@@ -30,6 +30,7 @@
   import LiveryPanel from "./LiveryPanel.svelte";
   import LoadoutBar from "./LoadoutBar.svelte";
   import Mount from "./Mount.svelte";
+  import ToGet from "./ToGet.svelte";
   import Totals from "./Totals.svelte";
 
   // Its state is your loadouts; without the records it shows ships all the same.
@@ -53,10 +54,15 @@
   let fleet = $state.raw<DockShips | null>(null);
   /** The ships in the records: when they change, yours are asked for again. */
   const kept = $derived(JSON.stringify(((host.part("cargo") as { things?: { kind: string; id: string; name: string | null; place: string | null }[] } | undefined)?.things ?? []).filter((t) => t.kind === "ship").map((t) => [t.id, t.name, t.place])));
+  /** What's on the open lists, and the loadouts: what's still to get goes by them. */
+  const lines = $derived(JSON.stringify(((host.part("shopping") as ShoppingPart | undefined)?.lists ?? []).filter((l) => !l.done).map((l) => [l.id, l.lines.map((x) => [x.id, x.amount, x.left, x.ships])])));
+  const made = $derived(JSON.stringify(part?.loadouts ?? []));
   const known = $derived(s?.ships ?? 0);
   const ready = $derived(!!s);
   $effect(() => {
     void kept;
+    void lines;
+    void made;
     void known;
     if (!ready || socket !== "open") return;
     const stop = new AbortController();
@@ -85,19 +91,20 @@
   const chosen = $derived(loadouts.find((l) => l.id === pick.loadout) ?? null);
   const onShow = $derived(chosen?.id ?? "");
   /** By value, and another with every change: a part swapped for another is as many changes. */
-  const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""}` : "");
+  const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""} ${kept} ${lines}` : "");
   const mounted = $derived(!!mounts?.known.includes(pick.cls));
   $effect(() => {
-    const [cls, loadout] = [pick.cls, onShow];
+    const [cls, loadout, whose] = [pick.cls, onShow, mine];
     void rev;
     void mounted;
     void known;
     if (!cls || !listed || socket !== "open") return;
     const stop = new AbortController();
-    dockShip(cls, loadout, stop.signal).then(
+    dockShip(cls, loadout, whose, stop.signal).then(
       (x) => {
         // Its mounts came: a path from before them means another place.
         if (ship?.cls === x.cls && ship.whole !== x.whole) Object.assign(pick, { at: "", spot: "", part: "" });
+        else if (pick.at === TOGET) void 0;
         // Rows part and join as parts change: what's open is the place, wherever that is now.
         else if (pick.spot) pick.at = rowOf(x.mounts, pick.spot);
         ship = x;
@@ -128,6 +135,15 @@
     Object.assign(pick, { loadout, part: "" });
   }
   const writes = $derived(host.writes && !!part);
+  /** What a loadout still takes, to put on a list: all of it, or what's at some places. */
+  const onlist = (spots: string[]) => Object.assign(pick, { at: TOGET, spot: "", part: spots.join("|") });
+  const of = $derived<ForShip>({ cls: pick.cls, ...(mine ? { ship: mine } : {}) });
+  /** How many parts are to get for a ship's next loadout, on its row. */
+  function toGet(cls: string, ship: string): { n: number; name: string } | null {
+    const l = aimedFor(part?.loadouts ?? [], cls, ship);
+    const n = l ? (fleet?.get[l.id] ?? 0) : 0;
+    return l && n ? { n, name: l.name } : null;
+  }
 
   /** The ledger is the Ledger's to change, and lists are Requisitions'. */
   const owns = $derived(host.may("cargo") && !!host.part("cargo"));
@@ -135,6 +151,12 @@
   $effect(() => {
     shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
   });
+
+  // One line says what the last change did, whichever tool it was.
+  let latest = $state("");
+  $effect(() => void (dock.said && (latest = "dock")));
+  $effect(() => void (cargo.said && (latest = "cargo")));
+  $effect(() => void (shopping.said && (latest = "shopping")));
 
   function onkeydown(e: KeyboardEvent) {
     if (e.key !== "Escape" || !pick.at || e.defaultPrevented) return;
@@ -181,8 +203,19 @@
 
 <svelte:window {onkeydown} />
 
+{#snippet count(cls: string, ship: string)}
+  {@const g = toGet(cls, ship)}
+  {#if g}<span class="n num" title="For {g.name}">{g.n} to get</span>{/if}
+{/snippet}
+
 {#snippet fits(ship: DockShip)}
-  <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+  {#if pick.at === TOGET}
+    <ToGet {ship} loadout={chosen?.name ?? ""} name={have.find((x) => x.id === mine)?.name ?? ship.name} {of} at={pick.part ? pick.part.split("|") : []} back={single} onall={() => (pick.part = "")} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+  {:else}{@render fitting(ship)}{/if}
+{/snippet}
+
+{#snippet fitting(ship: DockShip)}
+  <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} {of} {onlist} now={host.now} {where} prefs={host.prefs} back={single} {adds} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
 {/snippet}
 
 {#snippet liveries(ship: DockShip)}
@@ -239,7 +272,7 @@
               <span class="label">Yours</span>
               {#each yours as x (x.id)}
                 <button type="button" class="sec" class:on={mine === x.id} aria-current={mine === x.id} onclick={() => open(x.cls, x.id)}
-                  ><span>{x.name}{#if x.in || (x.name !== x.model && !x.model.endsWith(x.name))}<span class="sub">{x.in ? "You're in it" : x.model}</span>{/if}</span></button
+                  ><span>{x.name}{#if x.in || (x.name !== x.model && !x.model.endsWith(x.name))}<span class="sub">{x.in ? "You're in it" : x.model}</span>{/if}</span>{@render count(x.cls, x.id)}</button
                 >
               {/each}
             </div>
@@ -247,7 +280,7 @@
           {#if plans.length}
             <div class="field">
               <span class="label">Planned</span>
-              {#each plans as x (x.cls)}<button type="button" class="sec" class:on={pick.cls === x.cls} aria-current={pick.cls === x.cls} onclick={() => open(x.cls)}><span>{x.name}</span></button>{/each}
+              {#each plans as x (x.cls)}<button type="button" class="sec" class:on={pick.cls === x.cls} aria-current={pick.cls === x.cls} onclick={() => open(x.cls)}><span>{x.name}</span>{@render count(x.cls, "")}</button>{/each}
             </div>
           {/if}
           <div class="field">
@@ -271,7 +304,7 @@
                 {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>I have this ship</button>{/if}
               </div>
               {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
-              <Totals ship={shown} />
+              <Totals ship={shown} onlist={adds && chosen ? () => onlist([]) : null} />
               {#if shown.whole}
                 <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.</p>
               {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} />{/if}
@@ -315,8 +348,8 @@
         {/if}
       {/if}
     </div>
-    {#if dock.said}<Said tool={dock} onundo={(rev) => void changeDock({ action: "undo", rev })} />
-    {:else if cargo.said}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
+    {#if latest === "dock"}<Said tool={dock} onundo={(rev) => void changeDock({ action: "undo", rev })} />
+    {:else if latest === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
     {:else if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}
 </div>

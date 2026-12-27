@@ -69,6 +69,7 @@ class Spacedock(Changing):
                     # One whose ship is gone isn't on anything.
                     "fitted": bool(r["fitted"]) and ship is not None,
                     "changes": len(json.loads(r["parts"])) + bool(self._livery(r)),
+                    "t": r["changed"],
                 }
             )
         return {"loadouts": out, "undo": self.undo_state()}

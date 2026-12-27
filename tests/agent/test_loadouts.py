@@ -212,7 +212,7 @@ def test_the_parts_that_fit_say_what_you_have(bay):
         have=((("Gun B", "Gun B"), 2, "Lorville"),), listed=((("Gun 2", "Gun 2"), 1, "Mine"),)
     )
     rows = Dock(bay.lists).fits("KITE", "0.0", yours=yours)["parts"]
-    marks = {r["name"]: (r["have"], r["listed"]) for r in rows}
+    marks = {r["name"]: (r["have"], r["wanted"]) for r in rows}
     assert marks["Gun B"] == (2, 0) and marks["Gun"] == (0, 0)
 
 

@@ -2,12 +2,12 @@
   // What a ship's parts come to, beside what it comes with (decision 383.1): sums, never a
   // calculator. What can't be added is said.
   import { price } from "../../../lib/finder.svelte";
-  import { costSaid, totalRows, type DockShip } from "../../../lib/spacedock";
+  import { totalRows, wantsSaid, type DockShip } from "../../../lib/spacedock";
 
-  let { ship }: { ship: DockShip } = $props();
+  let { ship, onlist }: { ship: DockShip; /** Opens what it takes, to put on a list; null where lists can't be changed. */ onlist: (() => void) | null } = $props();
   const rows = $derived(totalRows(ship.totals, ship.stock));
   const uncounted = $derived(ship.totals.uncounted ?? 0);
-  const cost = $derived(costSaid(ship.cost, price));
+  const wants = $derived(wantsSaid(ship.wants, price));
 </script>
 
 <div class="totals">
@@ -20,7 +20,7 @@
     {/each}
   </dl>
   {#if uncounted}<p class="note">{uncounted === 1 ? "One gun isn't" : `${uncounted} guns aren't`} in the damage per second: your game files don't settle how fast {uncounted === 1 ? "it fires" : "they fire"}.</p>{/if}
-  {#if cost}<p class="note">{cost}.</p>{/if}
+  {#if wants}<p class="note takes">{wants}.{#if onlist && ship.wants?.parts.length}<button type="button" class="set-btn small" onclick={onlist}>Add to a list…</button>{/if}</p>{/if}
 </div>
 
 <style>
@@ -53,5 +53,11 @@
   }
   .note {
     margin-top: 4px;
+  }
+  .takes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
   }
 </style>

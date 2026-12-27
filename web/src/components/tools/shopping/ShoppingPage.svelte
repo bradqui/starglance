@@ -5,7 +5,7 @@
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -163,6 +163,7 @@
       <span class="name">{l.what}</span>
       <span class="sub">{l.category}</span>
       <span class="sub">{status(l)}</span>
+      {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
       {#if l.left && (l.offer || l.how)}
         {@const way = l.offer?.way ?? l.how!.t}
         <span class="tags"><span class="chip waychip {way}">{way === "buy" ? "Buy" : way === "rent" ? "Rent" : way === "loot" ? "Loot" : "Craft"}</span>{#if l.how?.at != null}<span class="chip waychip" title="You picked where to get it">Your pick</span>{/if}</span>

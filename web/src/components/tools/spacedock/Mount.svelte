@@ -11,7 +11,7 @@
 
 {#snippet words()}
   <span class="what">
-    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}{#if m.changed}{" "}<span class="mine">· Changed</span>{/if}</span>
+    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}{#if m.changed}{" "}<span class="mine">· {m.get ? `${m.get} to get` : "Changed"}</span>{/if}</span>
     {#if what}<span class="name">{what}</span>{/if}
   </span>
   {#if figure}<span class="sub fig"><span class="num">{figure.value}</span> {figure.label.toLowerCase()}</span>{/if}
