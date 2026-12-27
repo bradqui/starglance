@@ -7,7 +7,8 @@
 </script>
 
 <script lang="ts">
-  import { chooseModels, choosePictures } from "../lib/fleetyardsyes";
+  import { answer, chooseModels, modelsShown } from "../lib/fleetyardsyes";
+  import { lists, switchMounts } from "../lib/lists.svelte";
   import { drawer, slides } from "../lib/motion";
   import { PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
@@ -33,6 +34,7 @@
   import Toggle from "./settings/Toggle.svelte";
   import WhatsNewRow from "./WhatsNewRow.svelte";
   import { touch } from "../lib/touch.svelte";
+  import { view } from "../lib/remote.svelte";
 
   let {
     store,
@@ -120,7 +122,7 @@
     {
       id: "real",
       label: "Real",
-      hint: "Shows each ship's real model. This browser loads them from FleetYards (fleetyards.net), a community site, and only tells it which model it needs. On your PC, Starglance also gets the mounts of the ships you pick in Spacedock and the Market from there.",
+      hint: "Shows each ship's real model, with FleetYards on.",
     },
     {
       id: "generic",
@@ -149,7 +151,25 @@
     { id: "auto" as const, label: "Auto" },
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
   ]);
-  const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
+  const shipModel = $derived(modelsShown(prefs) === "ask" ? "generic" : (modelsShown(prefs) as "real" | "generic" | "outline"));
+  // On the PC it's one switch for what the PC asks for too: the mounts of the ships picked.
+  const onPc = $derived(tools && !view.remote);
+  const FLEETYARDS_HINT = $derived(
+    tools
+      ? `Shows 3D ships, pictures of items${onPc ? ", and what fits the ships you pick" : ""}. FleetYards (fleetyards.net), a community site, then sees your IP address and which ships and items you open.${onPc ? " Off also deletes what this PC kept of it. Your loadouts stay." : ""}`
+      : "Shows each ship's real 3D model. FleetYards (fleetyards.net), a community site, then sees your IP address and which ships are shown.",
+  );
+  let fyFailed = $state("");
+  async function useFleetYards(on: boolean) {
+    answer(prefs, on);
+    fyFailed = "";
+    if (on || !onPc) return;
+    try {
+      await switchMounts(false);
+    } catch (e) {
+      fyFailed = `What fits your ships is still kept on this PC: ${(e as Error).message}`;
+    }
+  }
   const layout = $derived<Layout>(prefs.full);
   const gridEditing = $derived(!layouts || prefs.layout === "grid");
 
@@ -401,16 +421,18 @@
         </Row>
       </Group>
 
-      <Group title="Ships">
+      <Group title="Ships and pictures">
+        <Toggle label="Use FleetYards" hint={FLEETYARDS_HINT} checked={prefs.fleetyards === "on" || (onPc && !!lists.state?.mounts?.on)} onchange={useFleetYards} />
+        {#if fyFailed}<p class="set-alert warn">{fyFailed}</p>{/if}
         <Row label="Ship models" hint={SHIP_MODELS.find((o) => o.id === shipModel)?.hint} stack>
           <Seg label="Ship models" options={SHIP_MODELS} value={shipModel} onchange={(v) => chooseModels(prefs, v)} fill />
         </Row>
-        {#if tools}
+        {#if tools && prefs.fleetyards === "on"}
           <Toggle
-            label="Show pictures from FleetYards"
-            hint="Shows a picture of each item or ship you open in the Market, on a list in Requisitions or in the Ledger. This browser loads it from FleetYards, a community site, which sees your IP address and which one you open."
-            checked={prefs.itemPictures === "on"}
-            onchange={(on) => choosePictures(prefs, on)}
+            label="Pictures of items and ships"
+            hint="Shows a picture of each item or ship you open in the Market, on a list in Requisitions or in the Ledger, and of a ship's liveries."
+            checked={prefs.itemPictures !== "off"}
+            onchange={(on) => (prefs.itemPictures = on ? "on" : "off")}
           />
         {/if}
         <Toggle

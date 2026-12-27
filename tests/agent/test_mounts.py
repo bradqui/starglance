@@ -303,7 +303,7 @@ def test_it_waits_as_long_as_its_told_and_keeps_the_old_copy(facts):
         site.status, site.headers = 429, {"Retry-After": "900"}
         m.want(kite)
         await settled(m)
-        assert m.state()["errors"]["TEST_Kite"] == "FleetYards can't be reached"
+        assert m.state()["errors"]["TEST_Kite"] == "FleetYards asked for a break"
         assert "TEST_Kite" in m.ships, "the last good copy stays"
         site.status, site.headers = 200, {"X-RateLimit-Remaining": "3"}
         n = len(site.asked)
@@ -313,7 +313,7 @@ def test_it_waits_as_long_as_its_told_and_keeps_the_old_copy(facts):
         now[0] += 2
         m.want(kite)
         await settled(m)
-        assert len(site.asked) > n and m.state()["errors"] == {}
+        assert len(site.asked) > n and "TEST_Kite" not in m.state()["errors"]
         m.want(barge)
         assert m._task is None, "its hour is nearly used up"
         now[0] += mounts.HOUR + 1
@@ -375,18 +375,34 @@ def test_a_copy_from_before_liveries_is_used_until_theres_a_newer_one(facts, hom
     run(work)
 
 
-def test_an_answer_is_told_from_none_yet(home):
-    """A yes to 3D ships is one to this too, but never over a switch the player threw (387.1)."""
+def test_trying_again_is_now_but_for_a_break_it_asked_for(facts):
+    kite, barge = facts.ships["TEST_Kite"], facts.ships["TEST_Barge"]
 
-    async def work(site, m, _now):
-        await m.start()
-        assert (m.state()["on"], m.state()["said"]) == (False, False)
+    async def work(site, m, now):
         await m.set_on(True)
-        assert (m.state()["on"], m.state()["said"]) == (True, True)
-        await m.set_on(False)
-        again = Mounts(api=site.url)
-        await again.start()
-        assert (again.state()["on"], again.state()["said"]) == (False, True), "it stays off"
+        site.status = 500
+        m.want(kite)
+        await settled(m)
+        assert m.state()["errors"] == {"TEST_Kite": "FleetYards can't be reached"}
+        m.want(barge)
+        assert m._task is None, "nothing is asked for by itself for a while"
+        assert "TEST_Barge" in m.state()["errors"], "and a ship picked meanwhile says why"
+        site.status = 200
+        m.again(kite)
+        await settled(m)
+        assert "TEST_Kite" in m.ships and "TEST_Kite" not in m.state()["errors"]
+        now[0] += mounts.WEEK + 1
+        site.status, site.headers = 429, {"Retry-After": "900"}
+        m.want(kite)
+        await settled(m)
+        site.status, site.headers = 200, {}
+        n = len(site.asked)
+        m.again(kite)
+        assert m._task is None and len(site.asked) == n
+        now[0] += 901
+        m.again(kite)
+        await settled(m)
+        assert len(site.asked) > n and "TEST_Kite" not in m.state()["errors"]
 
     run(work)
 

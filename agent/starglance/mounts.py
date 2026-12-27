@@ -3,8 +3,8 @@ and the rest, which are fixed, and what sizes go in. The game keeps them in an e
 that's left alone (363.1), and FleetYards publishes them for everyone. What a part is, and so
 what goes on a mount, still comes from the player's own game files (``shipfacts.py``).
 
-- **Off until the player says yes** on the PC: to FleetYards' 3D ships, which is one to this too
-  (387.1, and the page's to know), or to this alone. Switching it off deletes them, and stays.
+- **Off until the player says yes** to FleetYards on the PC, which is one to everything from there
+  (387.1 and 0.1): the page knows, and says so when a ship is picked. A no deletes them.
 - **One ship at a time, when it's picked,** and kept: nothing is asked for ships the player has
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
 - **With them the liveries made for the ship** (386.1), by name: the game's files don't say which
@@ -176,8 +176,6 @@ class Mounts:
     ) -> None:
         self.api = (api or os.environ.get("STARGLANCE_FLEETYARDS_API") or API).rstrip("/")
         self.on = False
-        self.said = False
-        """The player switched it on or off, or said yes to 3D ships."""
         self.ships: dict[str, tuple[Mount, ...]] = {}
         """By the ship's class."""
         self.liveries: dict[str, tuple[Livery, ...]] = {}
@@ -198,13 +196,15 @@ class Mounts:
         self._none: dict[str, float] = {}
         """Ships it hasn't, and until when that's taken for granted."""
         self._wait_until = 0.0
+        """Left alone after a failure, by our own choice."""
+        self._told_until = 0.0
+        """And as long as FleetYards said."""
         self._fails = 0
         self._files = threading.Lock()
 
     def state(self) -> dict:
         return {
             "on": self.on,
-            "said": self.said,
             "fetching": self._busy or None,
             "known": sorted(self.ships),
             "errors": dict(self._why),
@@ -212,8 +212,7 @@ class Mounts:
 
     async def start(self) -> None:
         """What was kept. Asks FleetYards nothing."""
-        said = await asyncio.to_thread(publiclists.load, SOURCE)
-        self.on, self.said = said is True, said is not None
+        self.on = await asyncio.to_thread(publiclists.load_on, SOURCE)
         if not self.on:
             return
 
@@ -236,10 +235,10 @@ class Mounts:
         await asyncio.to_thread(read)
 
     async def set_on(self, on: bool) -> None:
-        if on == self.on and self.said:
+        if on == self.on:
             return
         await asyncio.to_thread(publiclists.save_on, on, SOURCE)
-        self.on, self.said = on, True
+        self.on = on
         if not on:
             await self.stop()
             self.ships, self._t, self._index = {}, {}, (0, {})
@@ -271,7 +270,10 @@ class Mounts:
         if self._fresh(self._t.get(ship.cls, 0), WEEK) or ship.cls == self._busy:
             return
         now = self._clock()
-        if now < max(self._wait_until, self._none.get(ship.cls, 0)):
+        if now < max(self._wait_until, self._told_until, self._none.get(ship.cls, 0)):
+            if ship.cls not in self.ships and ship.cls not in self._why:
+                self._why[ship.cls] = self._unreached()  # picked meanwhile: it's said there too
+                self._notify()
             return
         if self._task is not None:
             self._next = ship  # the last one picked, after the one on its way
@@ -279,6 +281,16 @@ class Mounts:
         self._busy = ship.cls
         self._task = asyncio.get_running_loop().create_task(self._fetch(ship))
         self._notify()
+
+    def _unreached(self) -> str:
+        told = self._clock() < self._told_until
+        return "FleetYards asked for a break" if told else "FleetYards can't be reached"
+
+    def again(self, ship: Ship) -> None:
+        """Try again, as somebody asked: now, but for a wait that FleetYards asked for."""
+        self._wait_until = 0.0
+        self._none.pop(ship.cls, None)
+        self.want(ship)
 
     async def _fetch(self, ship: Ship) -> None:
         me = asyncio.current_task()
@@ -308,7 +320,7 @@ class Mounts:
         except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
             # The last three: an answer in another shape, or none that can be read.
             log.warning("Mounts: FleetYards: %s", exc.__class__.__name__)
-            self._why[cls] = "FleetYards can't be reached"
+            self._why[cls] = self._unreached()
             wait = min(RETRY_S * 2**self._fails, MAX_RETRY_S)
             self._fails = min(self._fails + 1, 10)
             self._wait_until = max(self._wait_until, self._clock() + wait)
@@ -407,7 +419,7 @@ class Mounts:
         async with http.get(self.api + path, allow_redirects=False) as r:
             left = r.headers.get("X-RateLimit-Remaining", "")
             if r.status == 429 or (left.isdecimal() and int(left) < LOW):
-                self._wait_until = max(self._wait_until, self._hour_ends(r))
+                self._told_until = max(self._told_until, self._hour_ends(r))
             if r.status == 404:
                 raise NotThere
             if r.status != 200:

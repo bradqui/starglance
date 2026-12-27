@@ -10,6 +10,7 @@
   // question is under them. For every tool that opens an item.
   import { untrack, type Snippet } from "svelte";
   import { fold } from "../../lib/motion";
+  import { picturesShown } from "../../lib/fleetyardsyes";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import { didntLoad, lookUp, modelOf, noneNow, SHIPS, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
@@ -28,14 +29,14 @@
     children: Snippet;
   } = $props();
 
-  const on = $derived(prefs.itemPictures === "on");
+  const on = $derived(picturesShown(prefs) === "on");
   const id = $derived(item.id);
   /** What was found and for which item, so an answer for one is never shown on another. */
   let found = $state.raw<{ id: string; url: string } | null>(null);
   let here = $state(false);
   /** The item there turned out to be no picture for. */
   let without = $state.raw<string | null>(null);
-  const url = $derived(found?.id === id ? found.url : null);
+  const url = $derived(found && found.id === id ? found.url : null);
   /** Known before it's asked, so an item opened again doesn't fold a second time. */
   const known = $derived.by(() => {
     void id;
@@ -75,6 +76,8 @@
       open = false;
     };
   });
+  // (Not `model?.id === id ? model.url`: as an item goes away its id is gone a moment earlier.)
+  const solid3d = $derived(model && model.id === id ? model.url : null);
   function unloaded() {
     broken = id;
     model = null;
@@ -97,7 +100,7 @@
         {here}
         onload={() => (here = true)}
         onerror={lost}
-        model={model?.id === id ? model.url : null}
+        model={solid3d}
         ship={item.section === SHIPS}
         solid={last.solid}
         onsolid={(v) => (last.solid = v)}
@@ -111,7 +114,7 @@
   {#if !framed}<SectionTile section={item.section} big />{/if}
   <div>{@render children()}</div>
 </header>
-{#if prefs.itemPictures === "ask"}
+{#if prefs.fleetyards === "ask"}
   <div class="ask" transition:fold><FleetYardsAsk what="Show a picture?" {prefs} /></div>
 {/if}
 
