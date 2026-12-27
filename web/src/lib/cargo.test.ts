@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, findShips, holds, inside, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, holds, inside, isFitted, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -81,6 +81,9 @@ describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
     const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
     expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+  });
+  it("isn't asked about when it's fitted to the ship", () => {
+    expect([isFitted(thing("gun", { how: "fitted" })), isFitted(thing("pen", { how: "stowed" }))]).toEqual([true, false]);
   });
   it("is all of it when the ship goes, at any depth", () => {
     const scu = { unit: "SCU", free: false };
