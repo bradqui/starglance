@@ -213,7 +213,7 @@
   {#if shown}<div class="waits"><MountsNote cls={shown.cls} prefs={host.prefs} {mounts} kept={loadouts.length} /></div>{/if}
 {/snippet}
 
-<!-- One of yours, or one you plan (decision 0.1): two lines, whatever is known of it. -->
+<!-- One of yours, or one you plan (decision 396.1): two lines, whatever is known of it. -->
 {#snippet card(x: { cls: string; id: string; name: string; model: string; in: boolean }, on: boolean)}
   {@const g = toGet(x.cls, x.id)}
   {@const many = loadoutsSaid(loadoutsOf(part?.loadouts ?? [], x.cls, x.id).length)}

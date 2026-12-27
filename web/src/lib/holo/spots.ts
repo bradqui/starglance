@@ -38,7 +38,7 @@ export function faceOn(at: { x: number; y: number; z: number }, half: { x: numbe
 export const closeUp = (metres: number): number => Math.max(1.45, Math.min(2.6, metres / 22));
 
 /** What Spacedock's ship can be seen from with a click (decision 392.1): its nose toward you and to
- * the right (0.1), from above, and from the side. They leave room to be closer. */
+ * the right (396.1), from above, and from the side. They leave room to be closer. */
 export const VIEWS = {
   angle: { yaw: 2.45, pitch: 0.44, close: 1.08 },
   top: { yaw: Math.PI / 2, pitch: 1.5, close: 1.12 },

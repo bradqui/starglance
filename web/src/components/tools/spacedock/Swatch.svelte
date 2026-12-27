@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A livery's colors (decision 0.1), in a place of their own that's there before they are.
+  // A livery's colors (decision 396.1), in a place of their own that's there before they are.
   import { known } from "../../../lib/holo/swatch.svelte";
 
   let { id, fill = false }: { id: string; /** In place of a picture there is none of. */ fill?: boolean } = $props();

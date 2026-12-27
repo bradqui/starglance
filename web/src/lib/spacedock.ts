@@ -52,7 +52,7 @@ export interface DockMount {
   get: number;
   on: DockMount[];
 }
-/** What tells a ship from others at a glance (decision 0.1), each only where something says so. */
+/** What tells a ship from others at a glance (decision 396.1), each only where something says so. */
 export interface ShipAbout {
   maker: string;
   /** In a word: "small". */

@@ -1,4 +1,4 @@
-// A livery's colors, as a few dots (spec decision 0.1): taken from the picture FleetYards paints
+// A livery's colors, as a few dots (spec decision 396.1): taken from the picture FleetYards paints
 // the 3D ship with, the first time a ship's liveries are opened, and kept, so it's loaded for
 // this once. Colors only: nothing else of the picture stays.
 import { fileAt, slugFor } from "./models";

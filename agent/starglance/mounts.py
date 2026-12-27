@@ -9,7 +9,7 @@ what goes on a mount, still comes from the player's own game files (``shipfacts.
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
 - **With them the liveries made for the ship** (386.1), by name: the game's files don't say which
   ship one is for. Without them the mounts are kept all the same.
-- **And its size, length and cargo** (0.1), which the game's files that can be read don't say.
+- **And its size, length and cargo** (396.1), which the game's files that can be read don't say.
 - **Within FleetYards' limits**, which everyone behind one address shares: it's left alone when
   it says so, before its hour runs out, and longer each time it fails.
 - **The last good copy stays** when a newer one can't be had.
@@ -44,7 +44,7 @@ SOURCE = "fleetyards"
 API = "https://api.fleetyards.net/v1"
 FORMAT = 4
 """Of what's kept: 2 has the mounts' names (decision 381.1), 3 the liveries (386.1), 4 the ship's
-size, length and cargo (0.1)."""
+size, length and cargo (396.1)."""
 OLDER = {2, 3}
 """Still good to go by, and asked for again when the ship is picked."""
 DAY = 86400

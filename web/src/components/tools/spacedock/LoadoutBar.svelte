@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The picked ship's loadouts (decision 383.2), a tab for each (0.1): as it comes, or one of yours. A new one starts from
+  // The picked ship's loadouts (decision 383.2), a tab for each (396.1): as it comes, or one of yours. A new one starts from
   // what's on show, so the first change to a ship as it comes starts one by itself.
   import { slides } from "../../../lib/motion";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
