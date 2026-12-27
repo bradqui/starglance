@@ -148,6 +148,8 @@ class Ship(NamedTuple):
     """The game's own, which the price lists have for most."""
     comes: tuple[str, ...] = ()
     """The classes of what it comes with inside (``INSIDE``), one for each."""
+    maker: str = ""
+    """As the game writes it out; "" for one that says none."""
 
     def takes(self, part: Part) -> int:
         """In how many of its places a part goes, for one of ``INSIDE``."""
@@ -194,7 +196,16 @@ class ShipFacts:
             tags = frozenset(s["tags"])
             slots, comes = len(stock), tuple(c.lower() for c in s["parts"])
             self.ships[cls] = Ship(
-                cls, s["name"], slots, tuple(bags), s["also"], tags, places, s["id"], comes
+                cls,
+                s["name"],
+                slots,
+                tuple(bags),
+                s["also"],
+                tags,
+                places,
+                s["id"],
+                comes,
+                s["maker"],
             )
             self._ids[s["id"]] = cls
             self._classes[cls.lower()] = cls

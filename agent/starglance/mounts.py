@@ -9,6 +9,7 @@ what goes on a mount, still comes from the player's own game files (``shipfacts.
   and didn't pick, so FleetYards never gets that list. It learns the PC's address and the ship.
 - **With them the liveries made for the ship** (386.1), by name: the game's files don't say which
   ship one is for. Without them the mounts are kept all the same.
+- **And its size, length and cargo** (0.1), which the game's files that can be read don't say.
 - **Within FleetYards' limits**, which everyone behind one address shares: it's left alone when
   it says so, before its hour runs out, and longer each time it fails.
 - **The last good copy stays** when a newer one can't be had.
@@ -41,9 +42,10 @@ log = logging.getLogger(__name__)
 
 SOURCE = "fleetyards"
 API = "https://api.fleetyards.net/v1"
-FORMAT = 3
-"""Of what's kept: 2 has the mounts' names (decision 381.1), 3 the liveries (386.1)."""
-OLDER = {2}
+FORMAT = 4
+"""Of what's kept: 2 has the mounts' names (decision 381.1), 3 the liveries (386.1), 4 the ship's
+size, length and cargo (0.1)."""
+OLDER = {2, 3}
 """Still good to go by, and asked for again when the ship is picked."""
 DAY = 86400
 WEEK = 7 * DAY
@@ -142,6 +144,22 @@ def liveries(raw: Any) -> list[dict]:
     return sorted(out.values(), key=lambda p: (p["name"].casefold(), p["id"]))
 
 
+def figures(raw: Any) -> dict:
+    """What's kept of FleetYards' answer about a ship itself: ``size`` in a word, ``length`` in
+    metres and ``cargo`` in SCU, each only where it says."""
+    said = raw.get("metrics") if isinstance(raw, dict) else None
+    if not isinstance(said, dict):
+        raise ValueError("not a ship")
+    out: dict = {}
+    if isinstance(size := said.get("size"), str) and re.fullmatch(r"[a-z]{1,20}", size):
+        out["size"] = size
+    for key, most in (("length", 5000), ("cargo", 1_000_000)):
+        n = said.get(key)
+        if isinstance(n, int | float) and not isinstance(n, bool) and 0 < n < most:
+            out[key] = round(n, 1)
+    return out
+
+
 def _write(name: str, what: Any, t: float) -> None:
     folder().mkdir(parents=True, exist_ok=True)
     body = json.dumps({"v": FORMAT, "t": int(t), "what": what}, separators=(",", ":"))
@@ -182,6 +200,8 @@ class Mounts:
         """By the ship's class."""
         self.liveries: dict[str, tuple[Livery, ...]] = {}
         """Made for it, by name."""
+        self.about: dict[str, dict] = {}
+        """Its size, length and cargo (``figures``)."""
         self._t: dict[str, int] = {}
         self._index: tuple[int, dict[str, str]] = (0, {})
         """FleetYards' names for ships, by their class in lower case, and since when."""
@@ -243,7 +263,7 @@ class Mounts:
         if not on:
             await self.stop()
             self.ships, self._t, self._index = {}, {}, (0, {})
-            self.liveries = {}
+            self.liveries, self.about = {}, {}
             self._why, self._none = {}, {}
 
             def forget() -> None:
@@ -293,10 +313,15 @@ class Mounts:
                 if not kept:
                     raise NotThere
                 paints = await self._liveries(http, slug)
+                about = await self._about(http, slug)
             t = self._clock()
-            if paints is None:  # what there was, and asked for again in an hour
-                paints, t = [p._asdict() for p in self.liveries.get(cls, ())], t - WEEK + HOUR
-            what = {"cls": cls, "mounts": kept, "liveries": paints}
+            if paints is None or about is None:  # asked for again in an hour
+                t = t - WEEK + HOUR
+            if paints is None:  # what there was
+                paints = [p._asdict() for p in self.liveries.get(cls, ())]
+            if about is None:
+                about = self.about.get(cls, {})
+            what = {"cls": cls, "mounts": kept, "liveries": paints, "about": about}
             await asyncio.to_thread(self._keep, cls, what, t)
             self.ships[cls], self._t[cls] = mounts(kept), int(t)
             self._paint(what)
@@ -328,6 +353,17 @@ class Mounts:
         self.liveries[what["cls"]] = tuple(
             Livery(p["id"], p["name"]) for p in what.get("liveries", ())
         )
+        self.about[what["cls"]] = dict(what.get("about", {}))
+
+    async def _about(self, http: aiohttp.ClientSession, slug: str) -> dict | None:
+        """The ship's own figures; None when they can't be had now."""
+        try:
+            return figures(await self._get(http, f"/models/{slug}/"))
+        except NotThere:
+            return {}
+        except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
+            log.warning("Ship figures: FleetYards: %s", exc.__class__.__name__)
+            return None
 
     async def _liveries(self, http: aiohttp.ClientSession, slug: str) -> list[dict] | None:
         """The ones made for a ship; None when they can't be had now."""

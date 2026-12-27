@@ -1124,7 +1124,7 @@ class LocalServer:
         what, ask = request.match_info["what"], request.query
         if what == "ships":
             ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold())
-            named = [{"cls": s.cls, "name": s.name} for s in ships]
+            named = [{"cls": s.cls, "name": s.name, "maker": s.maker} for s in ships]
             yours = self._own_ships()
             return web.json_response({"ships": named, "yours": yours, "get": self._to_get(yours)})
         dock, cls = Dock(self.lists), ask.get("cls", "")[:100]
