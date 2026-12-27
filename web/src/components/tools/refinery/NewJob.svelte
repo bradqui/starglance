@@ -257,7 +257,7 @@
   }
   .btns {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
   .muted {
     color: var(--text-3);

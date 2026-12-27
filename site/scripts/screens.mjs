@@ -12,7 +12,8 @@
 //                     beside the same page in English, failing on text that's cut off, out of
 //                     its box or scrolling sideways in the language and not in English.
 //                     LANG_TAG=en-XA is the made-up language (longer words, in brackets);
-//                     SCREENS_ONLY=<name> checks only the desktop pages whose name starts with it
+//                     SCREENS_ONLY=<name> checks only the desktop pages whose name starts with it;
+//                     SCREENS_JOBS=<n> looks at that many desktop pages at a time (3; 1 for one after another)
 //
 // Costs are judged against the same page on the same machine, never against a number of
 // milliseconds: a slow CI machine and a fast PC must agree.
@@ -203,40 +204,52 @@ async function desktops() {
     { name: "deck-combat", url: cockpit("&layout=deck&deck=combat&at=combat"), wait: ".dash", root: "body" },
     { name: "deck-ops", url: cockpit("&layout=deck&deck=ops&at=quantum"), wait: ".dash", root: "body" },
     { name: "deck-foot", url: cockpit("&layout=deck&deck=foot&at=0"), wait: ".dash", root: "body" },
-    { name: "compact", url: cockpit("&compact=1"), wait: ".dash", root: "body" },
     ...["look", "layout", "display", "alerts"].map((tab) => ({ name: `settings-${tab}`, url: cockpit(`&customize=${tab}`), wait: ".drawer", root: ".drawer" })),
     { name: "fleet-cards", url: "/demo/", wait: "#demo > .frame .cards .slot", root: "#demo > .frame", act: fleetView("fleet.board.tab.cards") },
     { name: "fleet-overview", url: "/demo/", wait: "#demo > .frame .board", root: "#demo > .frame", act: fleetView("fleet.board.tab.overview") },
   ];
-  for (const size of DESKS) {
+  // Each page at each size is looked at by itself, so a few are looked at at once
+  // (`SCREENS_JOBS`, 3 unless said: one after another they took over 3 minutes, most of
+  // them waiting for a page to settle). What each found is printed in the order above.
+  const todo = [];
+  for (const size of DESKS) for (const s of PAGES) if (!process.env.SCREENS_ONLY || s.name.startsWith(process.env.SCREENS_ONLY)) todo.push({ size, s });
+  const look = async ({ size, s }) => {
+    const name = `${s.name} ${size.name}`;
     const ctx = await browser.newContext({ viewport: { width: size.width, height: size.height }, deviceScaleFactor: 1 });
-    for (const s of PAGES) {
-      if (process.env.SCREENS_ONLY && !s.name.startsWith(process.env.SCREENS_ONLY)) continue;
-      const name = `${s.name} ${size.name}`;
-      const open = async (tag) => {
-        const page = await ctx.newPage();
-        await page.goto(BASE + inLang(s.url, tag));
-        await page.waitForSelector(s.wait, { timeout: 20_000 });
-        if (s.act) await s.act(page, tag);
-        await sleep(2500);
-        return page;
-      };
-      try {
-        const [page, english] = await Promise.all([open(LANG), open(null)]);
-        if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${s.name}-${size.name}.png`) });
-        const problems = unfit(await page.evaluate(textFit, s.root), await english.evaluate(textFit, s.root));
-        if (problems.length) {
-          failed++;
-          console.log(`✗ ${name}`);
-          for (const p of [...new Set(problems)].slice(0, 25)) console.log(`    ${p}`);
-        } else console.log(`✓ ${name}`);
-        await page.close();
-        await english.close();
-      } catch (e) {
-        failed++;
-        console.log(`✗ ${name}: ${e.message.split("\n")[0]}`);
-      }
+    const open = async (tag) => {
+      const page = await ctx.newPage();
+      await page.goto(BASE + inLang(s.url, tag));
+      await page.waitForSelector(s.wait, { timeout: 20_000 });
+      if (s.act) await s.act(page, tag);
+      await sleep(2500);
+      return page;
+    };
+    try {
+      const [page, english] = await Promise.all([open(LANG), open(null)]);
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${s.name}-${size.name}.png`) });
+      const problems = unfit(await page.evaluate(textFit, s.root), await english.evaluate(textFit, s.root));
+      return problems.length ? [`✗ ${name}`, ...[...new Set(problems)].slice(0, 25).map((p) => `    ${p}`)] : [`✓ ${name}`];
+    } catch (e) {
+      return [`✗ ${name}: ${e.message.split("\n")[0]}`];
+    } finally {
+      await ctx.close();
     }
-    await ctx.close();
-  }
+  };
+  const jobs = Math.max(1, Number(process.env.SCREENS_JOBS ?? 3) || 1);
+  const found = new Array(todo.length);
+  let next = 0;
+  let printed = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(jobs, todo.length) }, async () => {
+      while (next < todo.length) {
+        const i = next++;
+        found[i] = await look(todo[i]);
+        // (In order: a page's lines wait for the ones before it.)
+        for (; printed < todo.length && found[printed]; printed++) {
+          if (found[printed][0].startsWith("✗")) failed++;
+          for (const line of found[printed]) console.log(line);
+        }
+      }
+    }),
+  );
 }

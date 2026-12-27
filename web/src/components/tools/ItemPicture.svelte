@@ -1,12 +1,20 @@
+<script lang="ts" module>
+  /** The last pick of Picture or 3D, for the next item too, until the page closes. */
+  const last = $state({ solid: false });
+</script>
+
 <script lang="ts">
   // The top of an opened item or ship (decision 354.1): its words with its section's tile
   // beside them or, once this browser said yes, its picture from FleetYards over them. With no
-  // picture it folds back to the tile. Until it's answered, a line under them asks. For every
-  // tool that opens an item.
+  // picture it folds back to the tile. One with a 3D model there can be turned around (389.1). Until FleetYards is answered for anywhere (387.1), the
+  // question is under them. For every tool that opens an item.
   import { untrack, type Snippet } from "svelte";
   import { fold } from "../../lib/motion";
-  import { didntLoad, lookUp, noneNow, type Pictured } from "../../lib/pictures";
+  import { picturesShown } from "../../lib/fleetyardsyes";
+  import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
+  import { didntLoad, lookUp, modelOf, noneNow, SHIPS, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import FleetYardsAsk from "../FleetYardsAsk.svelte";
   import PictureFrame from "./PictureFrame.svelte";
   import SectionTile from "./SectionTile.svelte";
 
@@ -21,14 +29,14 @@
     children: Snippet;
   } = $props();
 
-  const on = $derived(prefs.itemPictures === "on");
+  const on = $derived(picturesShown(prefs) === "on");
   const id = $derived(item.id);
   /** What was found and for which item, so an answer for one is never shown on another. */
   let found = $state.raw<{ id: string; url: string } | null>(null);
   let here = $state(false);
   /** The item there turned out to be no picture for. */
   let without = $state.raw<string | null>(null);
-  const url = $derived(found?.id === id ? found.url : null);
+  const url = $derived(found && found.id === id ? found.url : null);
   /** Known before it's asked, so an item opened again doesn't fold a second time. */
   const known = $derived.by(() => {
     void id;
@@ -48,6 +56,33 @@
       () => (without = asked),
     );
   });
+  // Its 3D model, once its picture is here: whether there is one is all that's asked until 3D
+  // is picked. The switch for 3D ships is for these too.
+  const solids = $derived(on && modelsChoice(prefs) === "real" && modelsAllowed.fleetyards);
+  let model = $state.raw<{ id: string; url: string } | null>(null);
+  /** The item whose model didn't load. */
+  let broken = $state.raw<string | null>(null);
+  $effect(() => {
+    const asked = id;
+    model = null;
+    broken = null;
+    if (!solids || !here || !canDraw()) return;
+    let open = true;
+    modelOf(untrack(() => item)).then(
+      (at) => void (open && at && (model = { id: asked, url: at })),
+      () => {}, // not now: it's asked for again another time
+    );
+    return () => {
+      open = false;
+    };
+  });
+  // (Not `model?.id === id ? model.url`: as an item goes away its id is gone a moment earlier.)
+  const solid3d = $derived(model && model.id === id ? model.url : null);
+  function unloaded() {
+    broken = id;
+    model = null;
+    didntLoad();
+  }
   function lost() {
     found = null;
     without = id;
@@ -58,7 +93,20 @@
 {#if framed}
   <div class="picture" transition:fold>
     {#key id}
-      <PictureFrame section={item.section} name={item.name} {url} {here} onload={() => (here = true)} onerror={lost} />
+      <PictureFrame
+        section={item.section}
+        name={item.name}
+        {url}
+        {here}
+        onload={() => (here = true)}
+        onerror={lost}
+        model={solid3d}
+        ship={item.section === SHIPS}
+        solid={last.solid}
+        onsolid={(v) => (last.solid = v)}
+        onunloaded={unloaded}
+        broken={broken === id}
+      />
     {/key}
   </div>
 {/if}
@@ -66,14 +114,8 @@
   {#if !framed}<SectionTile section={item.section} big />{/if}
   <div>{@render children()}</div>
 </header>
-{#if prefs.itemPictures === "ask"}
-  <div class="ask" role="group" aria-label="Pictures from FleetYards" transition:fold>
-    <span class="q"><b>Show a picture?</b> It comes from FleetYards.net, which then sees which items you open.</span>
-    <span class="btns">
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show pictures</button>
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>Not now</button>
-    </span>
-  </div>
+{#if prefs.fleetyards === "ask"}
+  <div class="ask" transition:fold><FleetYardsAsk what="Show a picture?" {prefs} /></div>
 {/if}
 
 <style>
@@ -90,24 +132,6 @@
     min-width: 0;
   }
   .ask {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 12px;
     margin: 0 0 12px;
-    color: var(--text-2);
-    font-size: 0.76rem;
-  }
-  .q {
-    flex: 1 1 220px;
-  }
-  .q b {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .btns {
-    display: inline-flex;
-    gap: 6px;
   }
 </style>
