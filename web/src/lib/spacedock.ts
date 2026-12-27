@@ -80,6 +80,8 @@ export interface DockShip {
   liveries: number;
   /** What the loadout takes that isn't on the ship; null for a ship as it comes. */
   wants: { priced: boolean; parts: Wanted[] } | null;
+  /** When this is what's on a ship of yours: how many parts the Ledger hasn't got where they are. */
+  moves: number;
 }
 /** A part of a loadout that isn't on the ship: how many you have, are on a list for this ship, and
  * are still to get. */

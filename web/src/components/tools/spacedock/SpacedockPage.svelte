@@ -94,7 +94,7 @@
   const chosen = $derived(loadouts.find((l) => l.id === pick.loadout) ?? null);
   const onShow = $derived(chosen?.id ?? "");
   /** By value, and another with every change: a part swapped for another is as many changes. */
-  const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""} ${kept} ${lines}` : "");
+  const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""} ${kept} ${lines}` : mine ? `${part?.undo?.rev ?? ""} ${made}` : "");
   const mounted = $derived(!!mounts?.known.includes(pick.cls));
   /** FleetYards is being asked for it: what's here may be about to change. */
   const waiting = $derived(!!mounts?.fetching && mounts.fetching === pick.cls);
@@ -316,7 +316,7 @@
                 {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>I have this ship</button>{/if}
               </div>
               <p class="about">{#each aboutSaid(shown.about, price) as x (x)}<span class="num">{x}</span>{/each}</p>
-              {#if part && (shown.whole || waiting)}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} writes={writes && shown.whole} onpick={wear} />{/if}
+              {#if part && (shown.whole || waiting)}<LoadoutBar cls={shown.cls} ship={mine} moves={shown.moves} {loadouts} picked={onShow} writes={writes && shown.whole} onpick={wear} />{/if}
               <Totals ship={shown} waits={shown.whole ? null : waits} onlist={adds && chosen ? () => onlist([]) : null} />
               {#if !shown.whole && !view.remote && mounts && !mounts.on}<!-- what's above asks for both -->
               {:else if drawable && host.prefs.fleetyards !== "on"}

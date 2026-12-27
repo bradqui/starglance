@@ -274,6 +274,15 @@ def test_a_ship_is_added_with_the_bags_it_came_with(quarry):
     assert len(m.state()["bag_types"]) == 1 and len(m.state()["bags"]) == 2
 
 
+def test_one_of_the_games_bags_is_added_by_itself(quarry):
+    """The first time, when it isn't among the player's own types yet."""
+    _, m = quarry
+    said = m.bags_add("game:pod_big", 1, place="Lorville")
+    assert said["lines"] == ["Bag 1: 1 × Test Yards Ore Pod, at Lorville."]
+    (bag,), (kind,) = m.state()["bags"], m.state()["bag_types"]
+    assert (bag["capacity"], kind["cls"]) == (16, "pod_big")
+
+
 def test_a_type_you_had_is_the_games_bag(quarry):
     _, m = quarry
     mine = m.bag_type_save("MOLE bag", 12)
