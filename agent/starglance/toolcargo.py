@@ -29,9 +29,10 @@ RECENT = 50
 """How many of those the page gets, the last first."""
 IN_LISTS = ("item", "ship")
 """Kinds the public price lists can know, and the ones that can be changed here."""
-KEEPERS = {"shopping"}
+KEEPERS = {"shopping", "spacedock"}
 """Whose details on an entry, besides this tool's, leave it free to change here: Requisitions'
-only say it was got for a list. Any other tool runs what it keeps."""
+only say it was got for a list, and Spacedock's that it was on a ship when it was added (395.1).
+Any other tool runs what it keeps."""
 MAX_AMOUNT = 9999
 MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
@@ -133,10 +134,10 @@ class Cargo(Changing):
         return self._yours(h) or self._free(h, also)
 
     def _removable(self, h: sqlite3.Row, also: Users) -> bool:
-        """As a mistake, here: what was entered here, or what no list counts on, which would
-        have nowhere else to go once its list is deleted. A list that does count on it has a
-        Remove of its own."""
-        return bool(self.details(h)) or not also.claims
+        """As a mistake, here: what was entered here or in Spacedock, or what no list counts on,
+        which would have nowhere else to go once its list is deleted. A list that does count on
+        it has a Remove of its own."""
+        return bool(self.details(h)) or "spacedock" in also.tools or not also.claims
 
     def _mine(self, ask: Ask) -> sqlite3.Row:
         row = self.ledger.entry(ask.text("id"))

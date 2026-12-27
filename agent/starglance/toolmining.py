@@ -655,6 +655,12 @@ class Mining(Selling, Changing):
                         db, sid, key, amount, t=t, details={"ship": about}, lost=True, about=about
                     )
 
+    def wears(self, ship: str) -> list[tuple[str, float]]:
+        """Its bags, which are the ship's pods."""
+        cls = {t["id"]: t["cls"] for t in self.bag_types()}
+        bags = self._bags_in(ship)
+        return [(cls.get(self.details(b).get("type")) or "", b["capacity"] or 0) for b in bags]
+
     def ship_remove(
         self,
         cid: str,

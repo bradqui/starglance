@@ -72,8 +72,8 @@
     {:else}
       <button type="button" class="set-btn" disabled={dock.busy} title={at ? `Start another from ${at.name}` : "Start one from what it comes with"} onclick={make}>{at ? "Copy" : "New loadout"}</button>
       <span class="does">
-        {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title="The game doesn't say what's fitted, so you do. The parts you have move onto the ship in your Ledger" onclick={wear}>This is on it now</button>
-        {:else if on !== null && moves}<button type="button" class="set-btn" disabled={dock.busy} title={`${moves === 1 ? "A part isn't" : `${moves} parts aren't`} where this loadout says, in your Ledger`} onclick={wear}>Update the Ledger</button>{/if}
+        {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title="The game doesn't say what's fitted, so you do. Its parts are then on the ship in your Ledger" onclick={wear}>This is on it now</button>
+        {:else if on !== null && moves}<button type="button" class="set-btn" disabled={dock.busy} title={`Your Ledger doesn't have ${moves === 1 ? "one of its parts" : `${moves} of its parts`} where they are`} onclick={wear}>Update the Ledger</button>{/if}
         {#if at}
           <button type="button" class="set-btn" onclick={() => ((naming = true), (name = at.name))}>Rename</button>
           <button type="button" class="set-btn danger" disabled={dock.busy} onclick={remove}>Delete</button>

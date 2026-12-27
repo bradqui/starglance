@@ -10,7 +10,7 @@ comes with (``loadout.py``).
   is that ship's once you have it.
 - **Its livery** (386.1) is one of those FleetYards lists for the model, kept with its name.
 - **Which one is fitted** is for the player to say: the game doesn't. Then the ledger has its
-  parts on the ship, those it had (``fitting.py``).
+  parts on the ship: moved there, or added (``fitting.py``).
 - **Every change applies at once,** and the last can be taken back (``Changing``).
 """
 
@@ -21,7 +21,7 @@ import sqlite3
 import uuid
 
 from . import fitting, loadout
-from .shipfacts import Mount, Ship, ShipFacts
+from .shipfacts import Mount, Part, Ship, ShipFacts
 from .spacedock import Dock
 from .toolchanges import Changing, Said
 from .toolkit import Ask
@@ -103,19 +103,21 @@ class Spacedock(Changing):
         return [(who(r), int(r["amount"]), f"on {name}") for r in rows if r["how"] == FITTED]
 
     def behind(self, lists, ship: str, cls: str, lid: str) -> int:
-        """How many parts would move in the ledger to have what's on a ship; 0 for a loadout
-        that isn't on it, or while that can't be told."""
+        """How many parts the ledger doesn't have where they are, of what's on a ship; 0 for a
+        loadout that isn't on it, or while that can't be told."""
         row = self.ledger.entry(ship, "ship")
         on = next((r for r in self._rows() if r["fitted"] and r["ship_id"] == ship), None)
         if row is None or (on["id"] if on is not None else "") != lid:
             return 0
         todo = self._moves(lists, row, cls, on)
-        return sum(m[1] for m in (*todo.on, *todo.off)) if todo is not None else 0
+        return todo.parts() if todo is not None else 0
 
-    def _moves(self, lists, ship: sqlite3.Row, cls: str, row: sqlite3.Row | None):
-        """What moves in the ledger with a loadout on a ship of yours, or (no ``row``) with the
+    def _moves(
+        self, lists, ship: sqlite3.Row, cls: str, row: sqlite3.Row | None
+    ) -> fitting.Moves | None:
+        """What the ledger takes up with a loadout on a ship of yours, or (no ``row``) with the
         ship as it comes. None: the ship's mounts aren't here, so nobody can say what differs."""
-        parts, livery, what = {}, None, []
+        parts, livery, new = {}, None, []
         if row is not None:
             parts, livery = json.loads(row["parts"]), self._livery(row)
         if parts:
@@ -124,14 +126,45 @@ class Spacedock(Changing):
             if known is None or facts is None:
                 return None
             every = (facts.part(c) for c in loadout.bought(facts, facts.full(known), parts))
-            what = [(p.id, p.name) for p in every if p is not None]
+            new = [p for p in every if p is not None]
         paint = Dock(lists).paint(cls, livery) if livery and lists is not None else None
-        meant = [
-            m for t in self.sessions.tools.values() for m in t.meant(ship["id"], cls)
-        ]  # every tool is asked the same: none knows another
+        # Every tool is asked the same: none knows another.
+        sid, tools = ship["id"], self.sessions.tools.values()
+        new, pods = self._pods(new, [w for t in tools for w in t.wears(sid)])
+        catalog = getattr(lists, "catalog", None)
+
+        def named(p: Part) -> loadout.Who:
+            """As the price lists call it, where they're here: one name in every tool."""
+            sold = catalog.find(p.id, p.name) if catalog is not None else None
+            return p.id, sold.name if sold is not None else p.name
+
         return fitting.moves(
-            self.ledger, ship, what, [(paint.id, paint.name)] if paint else [], meant
+            self.ledger,
+            ship,
+            [named(p) for p in new],
+            [(paint.id, paint.name)] if paint else [],
+            [m for t in tools for m in t.meant(sid, cls)],
+            [a for t in tools for a in t.awaits(sid, cls)],
+            [named(p) for p in pods],
         )
+
+    def _pods(self, new: list[Part], worn: list[tuple[str, float]]) -> tuple[list, list]:
+        """A loadout's parts but its pods, and of those the ones that aren't among what another
+        tool keeps on the ship (``worn``): by the game's class, or for one of the player's own
+        kind by how much it holds."""
+        bags = {c.lower(): b.scu for c, b in self.sessions.ships.bags.items()} if new else {}
+        left, rest, out = list(worn), [], []
+        for p in new:
+            if p.cls not in bags:
+                rest.append(p)
+                continue
+            has = next((w for w in left if w[0].lower() == p.cls), None)
+            has = has or next((w for w in left if not w[0] and w[1] == bags[p.cls]), None)
+            if has is None:
+                out.append(p)
+            else:
+                left.remove(has)
+        return rest, out
 
     # ------------------------------------------------------------ what was sent, checked
 
@@ -317,9 +350,9 @@ class Spacedock(Changing):
 
     def do_fitted(self, ask: Ask) -> dict:
         """This is on the ship now; with no ``id``, it's as it comes. For the player to say: the
-        game doesn't. Its parts are then on the ship in the ledger, those you have there, and
-        what they took the place of is where the ship is. Said again of what's on it already, it
-        moves what was changed or got since."""
+        game doesn't. Its parts are then on the ship in the ledger, added where it hadn't got
+        them, and what they took the place of is where the ship is. Said again of what's on it
+        already, it does that for what was changed since, or never was."""
         row = self._row(ask.text("id")) if ask.text("id") else None
         cls = row["cls"] if row is not None else ask.text("cls")
         ship = self._for(ask, cls)
@@ -351,9 +384,10 @@ class Spacedock(Changing):
             if todo is None:
                 said += " Its parts aren't moved in the Ledger: the ship's mounts aren't here."
             else:
-                fitting.move(db, touched, self.ledger, whose, todo, t)
+                mine = {"tool": self.id, "whose": self.sessions.handle}
+                new = fitting.move(db, touched, self.ledger, whose, todo, t, **mine)
                 said = f"{said} {todo.said(self._where(whose))}".strip()
-                data |= {"on": [[r["id"], n] for r, n, _ in todo.on]}
+                data |= {"on": [[x.row["id"], x.n] for x in todo.on], "added": new}
                 data |= {"off": [[r["id"], n] for r, n in todo.off]}
             return Said(said, "loadout", data["loadout"] or ship, data, data["loadout"])
 

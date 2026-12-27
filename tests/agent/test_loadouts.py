@@ -110,7 +110,7 @@ def test_which_one_is_fitted_is_the_players_to_say(bay):
     with pytest.raises(ValueError, match="Which of your ships"):
         bay.do("fitted", id=a)
     out = bay.do("fitted", id=a, ship=ship)
-    assert out["said"] == "Loadout 1 is on Test Kite now. Not in your Ledger: Gun B."
+    assert out["said"] == "Loadout 1 is on Test Kite now. 1 part added to your Ledger."
     assert [(r["fitted"], r["ship"]) for r in bay.all()] == [(True, ship), (False, ship)]
     bay.do("fitted", id=b, ship=ship)
     assert [r["fitted"] for r in bay.all()] == [False, True], "one at a time"

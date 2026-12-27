@@ -41,7 +41,7 @@ from collections import Counter, defaultdict
 from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_own, same
 
 from .toolchanges import Changing, Said, Touched
-from .toolkit import Ask, Meant
+from .toolkit import Ask, Awaited, Meant
 from .toolledger import EPS, FITTED, Source, rounded
 
 MAX_AMOUNT = 9999
@@ -552,6 +552,17 @@ class Shopping(Changing):
         row = self.ledger.entry(ship, "ship")
         model = self.sessions.yours.model(row) if row is not None else None
         return model.cls if model is not None else None
+
+    def awaits(self, ship: str, cls: str) -> list[Awaited]:
+        """What the open lists still want for a ship."""
+        return [
+            Awaited(FOR, n["id"], self._me(n), left)
+            for r in self._lists()
+            if r["state"] == "open"
+            for n in self._lines(r["id"])
+            for x, _, left in self._shares(n)
+            if left and (x["ship"] == ship if x["ship"] else x["cls"] == cls)
+        ]
 
     def meant(self, ship: str, cls: str) -> list[Meant]:
         """What was got for a ship on a list, a finished one too."""

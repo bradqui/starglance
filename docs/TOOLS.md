@@ -125,7 +125,7 @@ class Refinery(Tool):
 ```
 
 - **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
-- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them. **`meant(ship, cls)`** too: what it counts on that's for one ship of yours, so that isn't put on another.
+- **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them. So are three about a ship of the player's: **`meant(ship, cls)`**, what it counts on that's for one ship, so that isn't put on another; **`awaits(ship, cls)`**, what it still wants for this one, which then counts; and **`wears(ship)`**, the parts it keeps itself as entries of its own.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.
 - **What's written as the game goes on,** many times a second, uses `write(watching=True)` and tries again later.
