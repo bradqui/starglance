@@ -45,9 +45,11 @@
 .shop .late {
   color: var(--warn);
 }
-/* (The search is a little bigger than other fields, and what's beside it as high.) */
-.shop .bar {
+/* The search is a little bigger than other fields, and what's beside it as high. */
+.shop .bar:has(> .search) {
   --ctl: 36px;
+}
+.shop .bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
