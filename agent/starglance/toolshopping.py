@@ -8,6 +8,10 @@ spaceport ``product/tools.md``, "Needs").
   added that. "Got it" enters what the player got, with what was paid as an Expense, and
   claims it. A claim may take part of an entry, and never changes the entry itself. What was
   used or sold since still counts: only what was lost, or entered wrong, doesn't.
+- **A line can say which ship it's for** (decision 393.1): one line an item still, with how many
+  of it are for each ship of yours, or for a model you plan. Spacedock adds a loadout's parts so,
+  and asks what's listed for a ship (``listed``). They're parts the game's files know, so a list
+  also takes one that no shop sells.
 - **Lines stand on their own.** Each keeps the item's name, the game's own id for it where
   UEX gives one, and the shop picked by name, so lists read the same with the public price
   lists gone; only the plan (which shop, what it costs) needs them (``prices.Catalog.plan``).
@@ -32,17 +36,19 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_own, same
 
 from .toolchanges import Changing, Said, Touched
-from .toolkit import Ask
-from .toolledger import EPS, Source, rounded
+from .toolkit import Ask, Awaited, Meant
+from .toolledger import EPS, FITTED, Source, rounded
 
 MAX_AMOUNT = 9999
 MAX_LISTS = 200
 MAX_LINES = 300
+MAX_PARTS = 200
+"""Of one loadout, added at once."""
 MAX_NAME = 60
 MAX_SHIPS = 20
 """Got at once: each ship is an entry of its own, because it can hold things."""
@@ -63,6 +69,32 @@ CAME_BY = ("bought", "looted", "mined")
 MAX_LOOSE = 50
 ANY_QUALITY = 1
 """A recipe's least quality up to this asks for nothing: any material has it."""
+
+
+GUNS, SYSTEMS, UTILITY = "Vehicle Weapons", "Systems", "Utility"
+SHELVES = {
+    "WeaponGun": (GUNS, "Guns"),
+    "Turret": (GUNS, "Turrets"),
+    "TurretBase": (GUNS, "Turrets"),
+    "MissileLauncher": (GUNS, "Missile Racks"),
+    "BombLauncher": (GUNS, "Missile Racks"),
+    "Missile": (GUNS, "Missiles"),
+    "Bomb": (GUNS, "Bombs"),
+    "Shield": (SYSTEMS, "Shield Generators"),
+    "Cooler": (SYSTEMS, "Coolers"),
+    "PowerPlant": (SYSTEMS, "Power Plants"),
+    "QuantumDrive": (SYSTEMS, "Quantum Drives"),
+    "WeaponMining": (UTILITY, "Mining Laser Heads"),
+    "MiningModifier": (UTILITY, "Mining Modules"),
+    "TractorBeam": (UTILITY, "Tractor Beams"),
+}
+"""Where the price lists have a kind of ship part, for one they haven't: the game's word for it."""
+OTHERS = (SYSTEMS, "Ship parts")
+
+
+def _of(ship: dict) -> tuple[str | None, str]:
+    """Which ship: two lines for one are one."""
+    return ship["ship"], ship["cls"]
 
 
 def takes(recipe: dict) -> dict:
@@ -297,62 +329,250 @@ class Shopping(Changing):
         if thing is None:
             raise ValueError("The Market doesn't list that any more.")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
-        if how is None and not thing.offers:
-            how = {"t": CRAFT if thing.id in catalog.recipes else LOOT}  # nobody sells it
-        recipe = self._recipe(how, thing, catalog)
-        row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
-        if row is not None and row["state"] != "open":
-            raise ValueError(f"{row['name']} is finished. Open it again to add to it.")
+        row, ship = self._onto(ask), self._ship_for(ask)
         name = row["name"] if row is not None else FIRST_LIST
+        what = self._listed_as(thing, catalog)
 
         def work(db, touched, t):
             lid = row["id"] if row is not None else self._new_list(db, touched, name, t)
-            lines = self._lines(lid)
-            me = (thing.id, thing.name)
-            line = next((n for n in lines if same(self._me(n), me)), None)
-            if line is not None:
-                total = int(line["amount"]) + amount
-                if total > MAX_AMOUNT:
-                    raise ValueError(f"{MAX_AMOUNT} of one thing is the most.")
-                nid = touched("needs", line["id"])
-                # A way picked now replaces the line's; none leaves it.
-                db.execute(
-                    "UPDATE needs SET amount = ?, how = COALESCE(?, how) WHERE id = ?",
-                    (total, json.dumps(how) if how else None, nid),
-                )
-                if how:
-                    self._keep_recipe(db, touched, line, recipe, t)
-                said = f"{thing.name} is now {total} on {name}."
+            nid, total = self._put(db, touched, t, lid, what, amount, how, catalog, ship)
+            if total > amount:
+                said = f"{thing.name} is now {total} on {name}"
             else:
-                if len(lines) >= MAX_LINES:
-                    raise ValueError(f"{MAX_LINES} lines is the most for a list.")
-                nid = touched("needs", uuid.uuid4().hex, new=True)
-                own = games_own(thing.id)
-                details = {"section": thing.section, "category": thing.category}
-                db.execute(
-                    "INSERT INTO needs (id, list_id, what, what_id, kind, amount, unit, how, "
-                    "created, details) VALUES (?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        nid,
-                        lid,
-                        thing.name,
-                        f"uuid:{thing.id}" if own else None,
-                        "ship" if thing.section == SHIPS else "item",
-                        amount,
-                        "count",
-                        json.dumps(how) if how else None,
-                        t,
-                        json.dumps(details if own else {**details, "id": thing.id}),
-                    ),
-                )
-                if recipe:
-                    line = db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
-                    self._keep_recipe(db, touched, line, recipe, t)
                 many = f"{amount} × " if amount > 1 else ""
-                said = f"{many}{thing.name} added to {name}."
+                said = f"{many}{thing.name} added to {name}"
+            said += f", for {ship['name']}." if ship else "."
             return Said(said, "need", nid, {"list": lid, "amount": amount, "how": how}, lid)
 
         return self._change("added", work)
+
+    def do_add_parts(self, ask: Ask) -> dict:
+        """What a loadout still takes, in one go (decision 393.1): ``parts``, each by the class the
+        game's files have it by, or a livery's by the price lists' id (``item``), with how many
+        (``n``). ``list``: none is a new one called ``name``. They're for the ship ``for`` says."""
+        catalog, facts = self._catalog(ask), self.sessions.ships
+        row, ship = self._onto(ask), self._ship_for(ask)
+        name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
+        asked = ask.body.get("parts")
+        if not isinstance(asked, list) or not 1 <= len(asked) <= MAX_PARTS:
+            raise ValueError("Which parts?")
+        whats: list[tuple[dict, int]] = []
+        for one in asked:
+            n = one.get("n") if isinstance(one, dict) else None
+            if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MAX_AMOUNT:
+                raise ValueError(f"How many? A whole number from 1 to {MAX_AMOUNT}.")
+            cls, item = str(one.get("cls") or "")[:120], str(one.get("item") or "")[:80]
+            part = facts.part(cls) if facts is not None and cls else None
+            if part is not None and part.name:
+                thing = catalog.find(part.id, part.name) if catalog is not None else None
+                shelf = SHELVES.get(part.kind, OTHERS)
+                what = {"id": part.id, "name": part.name, "section": shelf[0], "category": shelf[1]}
+            elif item and catalog is not None and (thing := catalog.get(item)) is not None:
+                what = {}
+            else:
+                raise ValueError("Your game files don't have one of those parts any more.")
+            whats.append((what if thing is None else self._listed_as(thing, catalog), n))
+
+        def work(db, touched, t):
+            lid = row["id"] if row is not None else self._new_list(db, touched, name, t)
+            for what, n in whats:
+                self._put(db, touched, t, lid, what, n, None, catalog, ship)
+            many = sum(n for _, n in whats)
+            one = f"{whats[0][0]['name']}" if many == 1 else f"{many} parts"
+            whom = f", for {ship['name']}" if ship else ""
+            said = f"{one} added to {name}{whom}."
+            data = {"list": lid, "parts": [[w["name"], n] for w, n in whats]}
+            return Said(said, "list", lid, data, lid)
+
+        return self._change("added_parts", work)
+
+    def _onto(self, ask: Ask) -> sqlite3.Row | None:
+        """The list that's added to; None for a new one."""
+        row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
+        if row is not None and row["state"] != "open":
+            raise ValueError(f"{row['name']} is finished. Open it again to add to it.")
+        return row
+
+    def _ship_for(self, ask: Ask) -> dict | None:
+        """The ship something is for: one of yours, or a model you plan (``cls``)."""
+        said = ask.body.get("for")
+        if not isinstance(said, dict):
+            return None
+        sid, cls = str(said.get("ship") or "")[:80], str(said.get("cls") or "")[:100]
+        facts, yours = self.sessions.ships, self.sessions.yours
+        if sid:
+            row = next((r for r in yours.ships() if r["id"] == sid), None)
+            model = yours.model(row) if row is not None else None
+            if row is None or (cls and (model is None or model.cls != cls)):
+                raise ValueError("That isn't a ship of yours any more.")
+            return {"ship": sid, "cls": cls, "name": row["name"] or row["what"]}
+        model = facts.ships.get(cls) if facts is not None else None
+        if model is None:
+            raise ValueError("Your game files don't have that ship.")
+        return {"ship": None, "cls": cls, "name": model.name}
+
+    @staticmethod
+    def _listed_as(thing: Thing, catalog: Catalog) -> dict:
+        """What a line keeps of something in the price lists, and how it's to be had where
+        nobody sells it."""
+        out = {k: getattr(thing, k) for k in ("id", "name", "section", "category")}
+        if not thing.offers:
+            out["how"] = {"t": CRAFT if thing.id in catalog.recipes else LOOT}
+        return out
+
+    def _put(
+        self, db, touched: Touched, t: int, lid: str, what: dict, amount: int, how, catalog, ship
+    ) -> tuple[str, int]:
+        """So many of something onto a list, on its line if it has one: the line, and how many
+        that makes."""
+        thing = catalog.get(what["id"]) if catalog is not None else None
+        how = how or what.get("how")
+        recipe = self._recipe(how, thing, catalog)
+        lines = self._lines(lid)
+        line = next((n for n in lines if same(self._me(n), (what["id"], what["name"]))), None)
+        total = amount + (int(line["amount"]) if line is not None else 0)
+        if total > MAX_AMOUNT:
+            raise ValueError(f"{MAX_AMOUNT} of one thing is the most.")
+        if line is not None:
+            nid = touched("needs", line["id"])
+            # A way picked now replaces the line's; none leaves it.
+            db.execute(
+                "UPDATE needs SET amount = ?, how = COALESCE(?, how) WHERE id = ?",
+                (total, json.dumps(how) if how else None, nid),
+            )
+        else:
+            if len(lines) >= MAX_LINES:
+                raise ValueError(f"{MAX_LINES} lines is the most for a list.")
+            nid = touched("needs", uuid.uuid4().hex, new=True)
+            own = games_own(what["id"])
+            details = {k: what[k] for k in ("section", "category")}
+            db.execute(
+                "INSERT INTO needs (id, list_id, what, what_id, kind, amount, unit, how, "
+                "created, details) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (
+                    nid,
+                    lid,
+                    what["name"],
+                    f"uuid:{what['id']}" if own else None,
+                    "ship" if what["section"] == SHIPS else "item",
+                    amount,
+                    "count",
+                    json.dumps(how) if how else None,
+                    t,
+                    json.dumps(details if own else {**details, "id": what["id"]}),
+                ),
+            )
+        if how and (line is not None or recipe):
+            now = db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
+            self._keep_recipe(db, touched, now, recipe, t)
+        if ship is not None:
+            need = self._need_of(nid)
+            ships = [dict(x) for x in self._own(need).get("ships", [])]
+            mine = next((x for x in ships if (x["ship"], x["cls"]) == _of(ship)), None)
+            if mine is None:
+                ships.append({**ship, "n": amount})
+            else:
+                mine |= {"n": mine["n"] + amount, "name": ship["name"]}
+            self._set_ships(db, nid, need, ships)
+        return nid, total
+
+    def _set_ships(self, db, nid: str, need: sqlite3.Row, ships: list[dict]) -> None:
+        own = {k: v for k, v in self._own(need).items() if k != "ships"}
+        own |= {"ships": ships} if ships else {}
+        db.execute("UPDATE needs SET details = ? WHERE id = ?", (json.dumps(own), nid))
+
+    def free(self) -> list[tuple[tuple[str, str], int, str]]:
+        """The things you have that nothing counts on, and that aren't on a ship: each by its id
+        and name, how many, and where it is, in words."""
+        out = []
+        for h, n in self.ledger.spare("item"):
+            at = self._whereabouts(h)
+            into = f"in {at['inside']}" if at["inside"] else ""
+            where = ", ".join(x for x in (into, at["place"]) if x) or "place not said"
+            if n >= 1:
+                out.append((self._what(h), int(n), where))
+        return out
+
+    def listed(
+        self, ship: str | None, cls: str
+    ) -> tuple[list[tuple[tuple[str, str], int, str]], list[tuple[tuple[str, str], int, str]]]:
+        """What the lists have for a ship: what was got for it, on a finished list too, which
+        you have while it isn't gone; and what the open ones still want. Each by its id and name,
+        how many, and which list. What was got goes to a line's ships in their order. One of yours
+        also counts what was listed for its model before you had it."""
+        got, wanted = [], []
+        for r in self._lists():
+            for n in self._lines(r["id"]):
+                for x, spare, left in self._shares(n):
+                    mine = x["ship"] == ship if x["ship"] else x["cls"] == cls
+                    if mine and (here := sum(k for _, k in spare)):
+                        got.append((self._me(n), here, f"got for {r['name']}"))
+                    if mine and left and r["state"] == "open":
+                        wanted.append((self._me(n), left, r["name"]))
+        return got, wanted
+
+    def _shares(self, need: sqlite3.Row) -> list[tuple[dict, list[tuple[str, int]], int]]:
+        """What was got for a line, over its ships: for each, the entries you still have that
+        aren't fitted to a ship, how many of each, and how many it still wants. What's fitted to
+        one of them is that one's, whatever their order; the rest goes in their order."""
+        ships = self._own(need).get("ships", ())
+        if not ships:
+            return []
+        on, spare, gone = Counter(), [], 0
+        for h, k in self.ledger.counted(FOR, need["id"]):
+            if h["phase"] == "gone":
+                gone += int(k)
+            elif h["how"] == FITTED:
+                on[h["container_id"]] += int(k)
+            else:
+                spare.append([h["id"], int(k)])
+        worn = [min(x["n"], on[x["ship"]]) if x["ship"] else 0 for x in ships]
+        for x, n in zip(ships, worn, strict=True):
+            if x["ship"]:
+                on[x["ship"]] -= n
+        for i, x in enumerate(ships):  # for a model, before you had the ship
+            for sid in [s for s in on if not x["ship"] and self._cls(s) == x["cls"]]:
+                n = min(x["n"] - worn[i], on[sid])
+                worn[i], on[sid] = worn[i] + n, on[sid] - n
+        gone += sum(on.values())  # fitted to a ship it wasn't got for: met, and in use
+        out = []
+        for x, n in zip(ships, worn, strict=True):
+            left, mine = x["n"] - n, []
+            for one in spare:
+                if (k := min(left, one[1])) > 0:
+                    mine.append((one[0], k))
+                    one[1], left = one[1] - k, left - k
+            done = min(left, gone)
+            gone -= done
+            out.append((x, mine, left - done))
+        return out
+
+    def _cls(self, ship: str) -> str | None:
+        """The model of a ship you have."""
+        row = self.ledger.entry(ship, "ship")
+        model = self.sessions.yours.model(row) if row is not None else None
+        return model.cls if model is not None else None
+
+    def awaits(self, ship: str, cls: str) -> list[Awaited]:
+        """What the open lists still want for a ship."""
+        return [
+            Awaited(FOR, n["id"], self._me(n), left)
+            for r in self._lists()
+            if r["state"] == "open"
+            for n in self._lines(r["id"])
+            for x, _, left in self._shares(n)
+            if left and (x["ship"] == ship if x["ship"] else x["cls"] == cls)
+        ]
+
+    def meant(self, ship: str, cls: str) -> list[Meant]:
+        """What was got for a ship on a list, a finished one too."""
+        out = []
+        for r in self._lists():
+            for n in self._lines(r["id"]):
+                for x, spare, _ in self._shares(n):
+                    mine = x["ship"] == ship if x["ship"] else x["cls"] == cls
+                    out += [Meant(eid, n["id"], k, mine) for eid, k in spare]
+        return out
 
     # -- crafting, and its materials
 
@@ -607,6 +827,12 @@ class Shopping(Changing):
         def work(db, touched, t):
             nid = touched("needs", need["id"])
             db.execute("UPDATE needs SET amount = ? WHERE id = ?", (amount, nid))
+            ships, left = [], amount
+            for x in self._own(need).get("ships", ()):  # fewer: the last one it was for first
+                if (n := min(x["n"], left)) > 0:
+                    ships.append({**x, "n": int(n)})
+                    left -= n
+            self._set_ships(db, nid, need, ships)
             unit = "" if need["unit"] == "count" else f" {need['unit']}"
             said = f"{need['what']}: {amount:g}{unit} wanted."
             return Said(said, "need", nid, {"amount": amount}, need["list_id"])
@@ -974,8 +1200,18 @@ class Shopping(Changing):
             "got": [self._held(h, n) for h, n in got],
             "have": [self._held(h, n) for h, n in self._spare(need, spare, asked)],
             **self._crafting(need),
+            **self._ships(need),
             **({"for": use["for"], "asked": asked} if use is not None else {}),
         }
+
+    def _ships(self, need: sqlite3.Row) -> dict:
+        """Which ships it's for, by the name each has now."""
+        out = []
+        for x in self._own(need).get("ships", ()):
+            row = self.ledger.entry(x["ship"], "ship") if x["ship"] else None
+            name = (row["name"] or row["what"]) if row is not None else x["name"]
+            out.append({"name": name, "n": x["n"]})
+        return {"ships": out} if out else {}
 
     def _crafting(self, need: sqlite3.Row) -> dict:
         recipe = self._own(need).get("recipe")

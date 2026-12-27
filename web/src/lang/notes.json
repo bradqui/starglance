@@ -330,5 +330,9 @@
   "holo.ask.question": { "note": "Asked once over the ship's hologram. The page draws FleetYards' own logo and name, linked, where the site tag is, whatever is written inside it: keep the tag, and put it where the site's name belongs in the sentence." },
   "dock.show.what": { "note": "On a dock that's folded away. {what} is the dock's name as the page gives it: the roster, Actions." },
   "dock.hide.what": { "note": "On the button that folds a dock away. {what} as above." },
-  "dock.hide.word": { "note": "The same button's word, left out when there's no room for it." }
+  "dock.hide.word": { "note": "The same button's word, left out when there's no room for it." },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
 }
