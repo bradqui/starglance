@@ -38,6 +38,9 @@ NEVER_MET = ("lost", "entered wrong")
 """How something left that means it did nothing for what counted on it. One that was used,
 sold or installed did what it was got for, so it still counts."""
 
+FITTED = "fitted"
+"""How a part is in a ship when it's one of the ship's (``how``): in use, so never spare."""
+
 ENTRY = (
     "SELECT h.*, c.name, c.capacity, p.label AS place FROM holdings h "
     "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
@@ -81,6 +84,12 @@ def rounded(x: float) -> float:
 
 def merge(a: Came, b: Came) -> Came:
     return {s: a.get(s, 0.0) + b.get(s, 0.0) for s in a | b}
+
+
+def who(row: sqlite3.Row) -> tuple[str, str]:
+    """What an entry is, for ``prices.same``: the game's id for it, if it has one, and its name."""
+    what_id = row["what_id"] or ""
+    return what_id[5:] if what_id.startswith("uuid:") else "", row["what"]
 
 
 def session(sid: str | None) -> Source:
@@ -385,6 +394,14 @@ class Ledger:
             (into, how, self.place(db, place), state, phase, t, eid),
         )
 
+    def beside(self, db: sqlite3.Connection, eid: str, ship: sqlite3.Row, t: int) -> None:
+        """Out of a ship, to where the ship is: what that's in, or its place."""
+        if ship["container_id"] is not None:
+            self.move(db, eid, into=ship["container_id"], how="stowed", t=t)
+        else:
+            place = ship["place"]
+            self.move(db, eid, place=place, state="stored", phase="available", t=t)
+
     def gone(self, db: sqlite3.Connection, eid: str, why: str, t: int) -> None:
         """It left your hands, and everything in it with it: kept, as ``why``."""
         for i in [eid, *self.inside(eid)]:
@@ -393,9 +410,12 @@ class Ledger:
                 (why, t, i),
             )
 
-    def split(self, db: sqlite3.Connection, eid: str, amount: float) -> str:
+    def split(
+        self, db: sqlite3.Connection, eid: str, amount: float, first: Iterable[str] = ()
+    ) -> str:
         """Take ``amount`` of an entry of several as an entry of its own, with its share of
-        where they came from and of what counts on them."""
+        where they came from and of what counts on them. What counts stays with what's left
+        while that's enough, but for what's counted for ``first`` (``for_id``): that goes."""
         row = self.entry(eid)
         if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
             raise ValueError("That can't be split.")
@@ -413,7 +433,7 @@ class Ledger:
         part = {s: x * amount / row["amount"] for s, x in came.items()}
         self.set_came(db, new, part)
         self.set_came(db, eid, {s: x - part[s] for s, x in came.items()})
-        self._carry_claims(db, eid, new, amount)
+        self._carry_claims(db, eid, new, amount, {*first})
         return new
 
     def hold_things(self, db, eid: str, name: str, capacity: float | None = None) -> str:
@@ -806,7 +826,7 @@ class Ledger:
 
     def spare(self, *kinds: str) -> list[tuple[sqlite3.Row, float]]:
         """The ones of these kinds you can use that nothing counts on yet, and how much of
-        each is free, oldest first."""
+        each is free, oldest first. A part fitted to a ship is in use."""
         counted = dict(
             self.db.execute("SELECT holding_id, SUM(amount) FROM claims GROUP BY holding_id")
         )
@@ -814,6 +834,7 @@ class Ledger:
             (r, free)
             for r in self.entries(*kinds)
             if r["phase"] in ("available", "moving")
+            and r["how"] != FITTED
             and (free := rounded(r["amount"] - counted.get(r["id"], 0.0))) > EPS
         ]
 
@@ -829,9 +850,23 @@ class Ledger:
             elif keep < c["amount"]:
                 db.execute("UPDATE claims SET amount = ? WHERE rowid = ?", (keep, c["rowid"]))
 
-    def _carry_claims(self, db: sqlite3.Connection, eid: str, new: str, amount: float) -> None:
-        """``amount`` split off to ``new``: what's counted on it stays with what's left while
-        that's enough, and the rest goes along."""
+    def _carry_claims(
+        self, db: sqlite3.Connection, eid: str, new: str, amount: float, first: set[str]
+    ) -> None:
+        """``amount`` split off to ``new``: what's counted on it for ``first`` goes along, the
+        rest stays with what's left while that's enough."""
+        for c in db.execute(
+            "SELECT rowid, * FROM claims WHERE holding_id = ? ORDER BY created, rowid", (eid,)
+        ).fetchall():
+            n = rounded(min(c["amount"], amount)) if c["for_id"] in first else 0.0
+            if n <= EPS:
+                continue
+            amount -= n
+            self.claim(db, c["for_kind"], c["for_id"], new, n, c["created"])
+            if (left := rounded(c["amount"] - n)) > EPS:
+                db.execute("UPDATE claims SET amount = ? WHERE rowid = ?", (left, c["rowid"]))
+            else:
+                db.execute("DELETE FROM claims WHERE rowid = ?", (c["rowid"],))
         before = db.execute(
             "SELECT * FROM claims WHERE holding_id = ? ORDER BY created, rowid", (eid,)
         ).fetchall()

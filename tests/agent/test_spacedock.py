@@ -13,6 +13,7 @@ from starglance.publiclists import PublicLists
 from starglance.runtime import Pipeline
 from starglance.spacedock import Dock
 from starglance.toolstore import ToolStore
+from starglance_shared.prices import SHIPS, Price, Thing
 
 from .test_finder import NOW, catalog  # noqa: F401
 from .test_mounts import KITE, facts, place  # noqa: F401
@@ -58,6 +59,38 @@ def test_a_ship_has_its_mounts_as_it_comes(lists):
         ("WeaponGun", True),  # something the files don't know is there
         ("ToolArm", True),
     ]
+
+
+def test_what_tells_a_ship_from_others(lists, facts):  # noqa: F811
+    dock = mount(lists)
+    assert dock.ship("TEST_Kite")["about"] == {"maker": "", "price": None}, "only what's said"
+    lists.mounts.about["TEST_Kite"] = {"size": "small", "length": 21.3}
+    kite = facts.ships["TEST_Kite"]
+    facts.ships["TEST_Kite"] = kite._replace(maker="Test Yards")
+    try:
+        assert dock.ship("TEST_Kite")["about"] == {
+            "maker": "Test Yards",
+            "price": None,
+            "size": "small",
+            "length": 21.3,
+        }
+    finally:
+        facts.ships["TEST_Kite"] = kite
+
+
+def test_a_ships_price_is_the_least_a_shop_asks_for_that_model(lists, facts):  # noqa: F811
+    def sold(tid: str, name: str, *prices: int, section=SHIPS, way="buy") -> Thing:
+        offers = [Price(1, p, NOW * 1000, way, "uex") for p in prices]
+        return Thing(tid, name, section, "", offers=offers)
+
+    things = [
+        sold("1", "Test Kite", 900, 700),
+        sold("2", "Test Barge", 100),
+        sold("3", "Test Kite", 5, way="rent"),
+        sold("4", "Test Kite", 50, section="Liveries"),
+    ]
+    lists.catalog.things.update({f"own:{t.id}": t for t in things})
+    assert mount(lists).ship("TEST_Kite")["about"]["price"] == 700
 
 
 def test_each_mount_says_where_it_is_on_the_3d_ship(lists):

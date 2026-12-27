@@ -378,6 +378,25 @@ MIGRATIONS: list[Change] = [
     CREATE INDEX needs_list ON needs(list_id);
         """,
     ),
+    # 5 (decision 383.2): loadouts: a ship's model, the parts that differ from what it comes with,
+    # and which ship of yours it's for (none: any of that model, or one that's planned).
+    Change(
+        "loadouts",
+        """
+    CREATE TABLE loadouts (
+        id TEXT PRIMARY KEY,
+        cls TEXT NOT NULL,
+        ship_id TEXT REFERENCES holdings(id) ON DELETE SET NULL,
+        name TEXT NOT NULL,
+        fitted INTEGER NOT NULL DEFAULT 0,
+        parts TEXT NOT NULL DEFAULT '{}',
+        created INTEGER NOT NULL,
+        changed INTEGER NOT NULL,
+        details TEXT NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX loadouts_cls ON loadouts(cls);
+        """,
+    ),
 ]
 
 
