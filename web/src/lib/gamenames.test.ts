@@ -92,7 +92,7 @@ describe("where a name is drawn", () => {
   const LOCATION = { landing: "Lorville", body: "Hurston", system: "Stanton", jurisdiction: "Hurston Dynamics", route: { destination: "Everus Harbor", state: "plotted", since: 0 } };
   function ctx(more: Partial<PanelCtx> = {}): PanelCtx {
     const snap = { type: "snapshot", v: 1, t: NOW, status: { locomotion: "on_foot" }, ship: SHIP, weapons: null, vitals: null, uec: null, location: LOCATION } as unknown as Snapshot;
-    return { snap, ship: SHIP, events: [], trends: { samples: [], peakSpeed: 0 } as unknown as Trends, prefs: defaultPrefs(), compact: false, now: NOW, ...more };
+    return { snap, ship: SHIP, events: [], trends: { samples: [], peakSpeed: 0 } as unknown as Trends, prefs: defaultPrefs(), now: NOW, ...more };
   }
   const read = (id: keyof typeof READINGS, c: PanelCtx) => READINGS[id].read(c).text;
 
