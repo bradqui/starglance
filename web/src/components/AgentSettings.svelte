@@ -767,7 +767,7 @@
   .buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .new {
     color: var(--accent);

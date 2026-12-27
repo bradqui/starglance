@@ -18,11 +18,6 @@
   ``/leave``, ``/telemetry``, ``/game-passphrase``, ``/game-folder``: the
   cockpit's Agent settings (``control.AgentControl``);
   the fleet ones name a fleet by its ``hub``
-- ``/api/agent/language`` GET, and POST ``{"language": "fr"}``: the language of the Windows
-  app's own menus (``words``, decision 344.4); never on *Show on other devices*
-- ``/api/layouts``, ``/api/themes``, ``/api/languages`` GET and POST: what the player made
-  and this PC keeps (``kept``); a paired device reads all three, changes the first two with
-  Full control, and never changes the languages (decision 345.3)
 - ``/api/agent/lan``, ``/lan/code``, ``/lan/same``, ``/lan/forget`` POST: Show on other devices
   (``lanview``: a second, view-only server on your network, opt-in, paired devices only)
 - ``/api/app/show`` POST: the Windows app brings its window forward (a second launch)
@@ -66,11 +61,11 @@ from starglance_shared.pagepolicy import page_policy
 from starglance_shared.prices import MAX_ROWS
 from starglance_shared.webfiles import page_file
 
-from . import __version__, kept, localcall, looks, paths, winenv, words
+from . import __version__, kept, localcall, looks, paths, winenv
 from .errors import Invalid, answer, back, beside, failed, refusal, said, wrong
 from .report import Reports
 from .runtime import Pipeline
-from .spacedock import Dock
+from .spacedock import LIVERY, Dock, Yours
 from .toolregistry import TOOLS
 
 if TYPE_CHECKING:
@@ -146,8 +141,6 @@ class _Client:
             self.messages.append(json.dumps({"type": "actions"}))
         elif kind in ("layouts", "themes"):  # your own: every page that shows the cockpit
             self.messages.append(json.dumps({"type": kind, kind: payload}))
-        elif kind == "languages":  # your own changed: a page that uses them asks (345.2)
-            self.messages.append(json.dumps({"type": "languages"}))
         elif kind in ("crew", "crew_notice"):
             if self.remote and not self.full:  # crew is decided on this PC (decision 65)
                 return
@@ -325,8 +318,6 @@ class LocalServer:
                 web.post("/api/agent/telemetry", self._agent_telemetry),
                 web.post("/api/agent/game-passphrase", self._agent_game_passphrase),
                 web.post("/api/agent/game-folder", self._agent_game_folder),
-                web.get("/api/agent/language", self._agent_language),
-                web.post("/api/agent/language", self._agent_language),
                 web.post("/api/agent/lan", self._agent_lan),
                 web.post("/api/agent/lan/code", self._agent_lan_code),
                 web.post("/api/agent/lan/forget", self._agent_lan_forget),
@@ -378,8 +369,6 @@ class LocalServer:
                 web.post("/api/layouts", self._layouts_save),
                 web.get("/api/themes", self._themes),
                 web.post("/api/themes", self._themes_save),
-                web.get("/api/languages", self._languages),
-                web.post("/api/languages", self._languages_save),
                 web.get("/{tail:.*}", self.static),
             ]
         )
@@ -396,8 +385,6 @@ class LocalServer:
         """async (hub URL | None, action, wing id | None) -> the hub's answer: your own wings."""
         self.on_show = None
         """The Windows app: () -> bring its window forward (starting it again does this)."""
-        self.on_language = None
-        """The Windows app: () -> its menus take the language just chosen (decision 344.4)."""
         self.control = None
         """The running agent's settings (control.AgentControl); None in tests."""
         self.actions = None
@@ -747,21 +734,6 @@ class LocalServer:
             request, lambda b: self.control.set_game_folder(str(b.get("path", "")))
         )
 
-    async def _agent_language(self, request: web.Request) -> web.Response:
-        """The language of the Windows app's own menus (decision 344.4): what this PC's page
-        chose in Settings, Look. "" is none, which is English. This server only: a paired
-        device chooses its own page's language and never the PC's menus, whatever its
-        switches (not in ``lanview.FULL_ROUTES``), and no hub is told or can ask."""
-
-        def choice(body: dict) -> dict:
-            if request.method == "POST":
-                words.choose(body.get("language"))
-                if self.on_language is not None:
-                    self.on_language()
-            return {"language": words.chosen(), "languages": words.supplied()}
-
-        return await self._agent_call(request, choice, needs_control=False)
-
     async def _agent_lan(self, request: web.Request) -> web.Response:
         return await self._agent_call(request, lambda b: self.control.set_lan(bool(b.get("on"))))
 
@@ -1109,12 +1081,12 @@ class LocalServer:
         fits = self.lists.goes_on(tid, self._your_ships())
         return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
 
-    def _want_mounts(self, cls: str) -> None:
+    def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for
         its mounts, once the player said yes (decision 370.1)."""
         facts, mounts = self.lists.ships, self.lists.mounts
         if facts is not None and mounts is not None and cls in facts.ships:
-            mounts.want(facts.ships[cls])
+            (mounts.again if again else mounts.want)(facts.ships[cls])
 
     async def _finder_mounts(self, request: web.Request) -> web.Response:
         """Ships' mounts from FleetYards, on or off: whom this PC contacts, so never from a
@@ -1132,7 +1104,7 @@ class LocalServer:
             await self.lists.mounts.set_on(on)
         except OSError:
             return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
-        self._want_mounts(str(body.get("ship") or ""))
+        self._want_mounts(str(body.get("ship") or ""), again=body.get("again") is True)
         return web.json_response(self.lists.state())
 
     def _your_ships(self) -> set[str]:
@@ -1169,17 +1141,88 @@ class LocalServer:
         what, ask = request.match_info["what"], request.query
         if what == "ships":
             ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold())
-            named = [{"cls": s.cls, "name": s.name} for s in ships]
-            return web.json_response({"ships": named, "yours": self._own_ships()})
+            named = [{"cls": s.cls, "name": s.name, "maker": s.maker} for s in ships]
+            yours = self._own_ships()
+            return web.json_response({"ships": named, "yours": yours, "get": self._to_get(yours)})
         dock, cls = Dock(self.lists), ask.get("cls", "")[:100]
+        lid = ask.get("loadout", "")[:40]
+        parts, livery = self._loadout(lid, cls)
+        yours = self._standing(cls, ask.get("ship", "")[:80])
         if what == "ship":
             self._want_mounts(cls)
-            answer = dock.ship(cls)
+            answer = dock.ship(cls, parts, livery, yours)
+            if answer is not None:
+                answer["moves"] = self._moves(ask.get("ship", "")[:80], cls, lid)
+        elif ask.get("at") == LIVERY:
+            answer = dock.liveries(cls, self._where(), livery)
         else:
-            answer = dock.fits(cls, ask.get("at", "")[:60], self._where())
+            answer = dock.fits(cls, ask.get("at", "")[:60], self._where(), parts, yours)
         if answer is None:
             return refusal(404, "Your game files don't have that.", "game.not_in_files")
         return web.json_response(answer)
+
+    def _loadout(self, lid: str, cls: str) -> tuple[dict[str, str], dict | None]:
+        """What differs on a ship with one of its loadouts (decision 383.2), and its livery;
+        nothing for one that isn't there, or when the records can't be read: then it's as it
+        comes."""
+        if not lid or self.tools is None:
+            return {}, None
+        try:
+            of, parts, livery = self.tools.tool("spacedock").parts(lid)
+        except (ValueError, sqlite3.Error):
+            return {}, None
+        return (parts, livery) if of == cls else ({}, None)
+
+    def _standing(self, cls: str, ship: str) -> Yours | None:
+        """What's on one of your ships, what you have, and what's listed for it, to hold its
+        loadouts against (decision 393.1). ``ship``: none is one you plan."""
+        if self.tools is None:
+            return None
+        try:
+            dock = self.tools.tool("spacedock")
+            fitted, livery = dock.fitted(ship, cls)
+            on = tuple(dock.recorded(ship))
+            lists = self.tools.tool("shopping")
+            got, listed = lists.listed(ship or None, cls)
+            have = (*lists.free(), *got)
+        except sqlite3.Error:
+            log.exception("Tools: what you have can't be read")
+            return None
+        return Yours(fitted, livery, have, tuple(listed), on)
+
+    def _moves(self, ship: str, cls: str, lid: str) -> int:
+        """How many parts the ledger doesn't have where they are, when this is what's on one of
+        your ships."""
+        if self.tools is None or not ship:
+            return 0
+        try:
+            return self.tools.tool("spacedock").behind(self.lists, ship, cls, lid)
+        except sqlite3.Error:
+            log.exception("Tools: what you have can't be read")
+            return 0
+
+    def _to_get(self, yours: list[dict]) -> dict[str, int]:
+        """How many parts each loadout that isn't on its ship still takes, by its id. Only for
+        ships whose mounts are here: nothing is asked for just to count."""
+        if self.tools is None:
+            return {}
+        out: dict[str, int] = {}
+        dock, held = Dock(self.lists), {}
+        try:
+            for one in self.tools.tool("spacedock").state()["loadouts"]:
+                cls, own = one["cls"], [y["id"] for y in yours if y["cls"] == one["cls"]]
+                if one["fitted"] or not one["changes"]:
+                    continue
+                # One for any of a model is for the one you have, when there's only one.
+                ship = one["ship"] or (own[0] if len(own) == 1 else "")
+                if (cls, ship) not in held:
+                    held[cls, ship] = self._standing(cls, ship)
+                parts, livery = self._loadout(one["id"], cls)
+                if (n := dock.to_get(cls, parts, livery, held[cls, ship])) is not None:
+                    out[one["id"]] = n
+        except sqlite3.Error:
+            log.exception("Tools: your loadouts can't be read")
+        return out
 
     def _own_ships(self) -> list[dict]:
         """Each ship you own whose model the files know, the one you're in first."""
@@ -1350,16 +1393,6 @@ class LocalServer:
     async def _themes_save(self, request: web.Request) -> web.Response:
         return await self._kept_save(kept.themes, request)
 
-    async def _languages(self, _request: web.Request) -> web.Response:
-        """The player's own languages (decision 345.2), for every page that shows the cockpit."""
-        return await self._kept_read(kept.languages)
-
-    async def _languages_save(self, request: web.Request) -> web.Response:
-        """This server only: what the PC's pages say is closer to what a person trusts than
-        how they look, so no device changes it, whatever its switches (decision 345.3; never
-        in ``lanview.FULL_ROUTES``). No hub is told and none can ask."""
-        return await self._kept_save(kept.languages, request)
-
     async def _kept_read(self, what: kept.Kept) -> web.Response:
         try:
             return web.json_response({what.key: await asyncio.to_thread(what.load)})
@@ -1372,8 +1405,7 @@ class LocalServer:
             saved = what.save(body.get(what.key) if isinstance(body, dict) else None)
         except (ValueError, kept.KeptError) as exc:
             return answer(400, wrong(exc))
-        # (Languages are big, and few pages use one: they're told to ask, not sent them.)
-        self.pipeline._notify(what.key, None if what is kept.languages else saved)
+        self.pipeline._notify(what.key, saved)
         return web.json_response({"ok": True})
 
     async def _api_mode(self, request: web.Request) -> web.Response:

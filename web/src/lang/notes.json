@@ -2724,5 +2724,11 @@
   "error.tools.did_ship_still_yours": { "note": "{ship} is the name of a ship that was inside the one destroyed." },
   "error.tools.did_ships_still_yours": { "note": "{ships} is a list of ships' names already joined, two or more: write it so it reads right whatever their number." },
   "error.tools.did_stays_on_list": { "note": "Said of a ship that isn't the player's own, after it was destroyed: the list is Quarry's." },
-  "error.tools.still_have_it": { "note": "{name} is a ship's name. ('error.tools.still_have' is the same question with a sentence after it.)" }
+  "error.tools.still_have_it": { "note": "{name} is a ship's name. ('error.tools.still_have' is the same question with a sentence after it.)" },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." },
+  "holo.load.paint_loading": { "note": "Under the loading bar of a 3D ship in Spacedock, when a livery (a paint) was picked: the ship's model with its paint is being downloaded. Then come 'holo.load.paint_preparing' and 'holo.load.painting'." },
+  "holo.load.painting": { "note": "The livery picked is being put on the ship." }
 }
