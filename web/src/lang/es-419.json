@@ -47,6 +47,8 @@
   "display.buttons.mouse.label": "Mouse",
   "display.effects.hint": "Brillos, el fondo de Holo y el desenfoque de Cristal. Desactívalos en una PC antigua.",
   "display.awake.refused": "El navegador dijo que no, quizá por el modo de bajo consumo. Toca la página para intentarlo de nuevo.",
+  "display.fleetyards.hint.pc": "Muestra naves en 3D, imágenes de objetos y lo que encaja en las naves que elijas. FleetYards (fleetyards.net), un sitio de la comunidad, ve entonces tu dirección IP y qué naves y objetos abres. Desactivarlo también elimina lo que esta PC guardaba de él. Tus equipamientos se conservan.",
+  "display.fleetyards.kept": "Lo que encaja en tus naves sigue guardado en esta PC: {error}",
   "display.models.outline.hint": "Dibuja todas las naves como el White Ghost visto desde arriba, que es lo más ligero para una PC antigua.",
 
   "strip.label.shields": "Escudos",
@@ -495,6 +497,7 @@
   "tools.foot.kept": "Se guarda en esta PC, con una copia al día. Nada de lo que hay aquí va a ninguna flota.",
   "tools.foot.full": "Introducir o eliminar una sesión se hace en la PC.",
   "tools.foot.device": "Inicia y termina sesiones aquí; los demás cambios se hacen en la PC, o desde un dispositivo con Control total.",
+  "item.model.failed": "Su modelo 3D no se cargó.",
   "tools.destroyed.label": "Una de tus naves fue destruida",
   "tools.destroyed.one": "<b>Tu {ship} fue destruida</b> ({when}). ¿Se perdió lo que llevaba dentro? {aboard}. La nave sigue siendo tuya.",
   "tools.destroyed.yes": "Sí, se perdió",
@@ -549,14 +552,22 @@
   "refinery.job.early.ask": "Solo se conserva lo que volvió, y el trabajo termina.",
 
   "spacedock.wait.files": "{remote, select, yes {{tool} lee sus naves de los archivos de tu juego. Aún no se han leído: tarda unos segundos, y Star Citizen tiene que estar instalado en la PC.} other {{tool} lee sus naves de los archivos de tu juego. Aún no se han leído: tarda unos segundos, y Star Citizen tiene que estar instalado en esta PC.}}",
+  "spacedock.about.size.snub": "Auxiliar",
+  "spacedock.unpainted.failed": "La nave pintada no se cargó",
   "spacedock.kind.jumpdrive": "{n, plural, one {Acelerador de salto} other {Aceleradores de salto}}",
   "spacedock.kind.salvagehead": "{n, plural, one {Cabezal de recuperación} other {Cabezales de recuperación}}",
   "spacedock.kind.salvagemodifier": "{n, plural, one {Módulo de recuperación} other {Módulos de recuperación}}",
   "spacedock.fig.shield": "estado del escudo: <n>{value}</n>",
+  "spacedock.part.make_grade": "{make}, grado {grade}",
+  "spacedock.part.grade": "Grado {grade}",
 
   "item.stat.gun.rate": "Cadencia de disparo",
   "item.stat.shield.shield": "Estado del escudo",
   "item.stat.quantum.cooldown": "Tiempo de recuperación",
   "item.stat.ship.em": "Señal EM",
-  "item.stat.ship.ir": "Señal IR"
+  "item.stat.ship.ir": "Señal IR",
+  "fleetyards.mounts.only": "Solo lo que lleva dentro: escudos, radiadores, generadores, motores cuánticos y aceleradores de salto.",
+  "fleetyards.mounts.at_pc": "Puedes activarlo en la PC, en {settings}, en {display}.",
+  "spacedock.total.shield": "Estado del escudo",
+  "spacedock.livery.note.failed": "La nave pintada no se cargó desde FleetYards."
 }
