@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figureSaid, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -54,6 +54,32 @@ describe("two parts side by side", () => {
     expect(ship.map((r) => [r.key, r.value, r.other])).toEqual([["power", "3", ""]]);
     const near = compared({ kind: "WeaponGun", size: 3, range: 2401 }, { kind: "WeaponGun", size: 3, range: 2399 });
     expect([near.does[0].value === near.does[0].other, near.does[0].beside], "no arrow between two that read the same").toEqual([true, 0]);
+  });
+});
+
+describe("a mount's figure in a few words", () => {
+  const said = (kind: string, o: Record<string, number | string>) => figureSaid(gun("x", 1, { stats: { kind, size: 1, ...o } }));
+  it("reads as one would say it, for every kind", () => {
+    expect(said("WeaponGun", { dps: 589 })).toBe("589 damage per second");
+    expect(said("WeaponGun", { alpha: 40 })).toBe("40 damage per shot");
+    expect(said("Missile", { damage: 900, lock: 2 })).toBe("900 damage");
+    expect(said("Missile", { lock: 2 })).toBe("Locks in 2 s");
+    expect(said("Shield", { shield: 2527 })).toBe("2,527 shield health");
+    expect(said("PowerPlant", { made: 24 })).toBe("24 power made");
+    expect(said("Cooler", { cooling: 41 })).toBe("41 cooling");
+    expect(said("QuantumDrive", { speed: 219e6 })).toBe("219 Mm/s");
+    expect(said("Radar", { aim: 978 })).toBe("Aim assist to 978 m");
+    expect(said("WeaponMining", { power_most: 1890 })).toBe("1,890 laser power");
+    expect(said("TractorBeam", { force: 5000 })).toBe("5 kN force");
+    expect(said("Container", { scu: 12 })).toBe("Holds 12 SCU");
+    expect(said("MissileLauncher", { holds: 4, holds_size: 2 })).toBe("Holds 4 × S2");
+  });
+  it("is what a module changes, before how it works", () => {
+    expect(said("MiningModifier", { works: "passive", laser: 20, resistance: -15 })).toBe("+20% laser power");
+    expect(said("MiningModifier", { works: "active", lasts: 15, instability: -35 })).toBe("−35% instability");
+    expect(said("MiningModifier", { works: "passive" })).toBe("Works all the time");
+    expect(said("MiningModifier", { works: "active", uses: 3 })).toBe("Works when you use it, 3 times");
+    expect(said("ToolArm", {})).toBe("");
   });
 });
 

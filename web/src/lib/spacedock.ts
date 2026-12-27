@@ -441,6 +441,19 @@ export function sortsOf(parts: DockPart[]): { any: string; all: string[] } | nul
   return { any: kind === "WeaponGun" ? "Any damage" : kind === "Missile" ? "Any lock" : "Any class", all };
 }
 
+/** A label that's said before its figure, not after it: "Aim assist to 978 m". */
+const LEADS = /(?: to| from| in| for| after)$|^(?:Holds|Works|Lasts|Follows)$/;
+/** What a part is best told by, in a few words for its mount's box: "589 damage per second". Of a
+ * laser's module that's what it changes first, and how it works only when that's all there is. */
+export function figureSaid(part: DockPart): string {
+  if (!part.stats) return "";
+  const rows: { key: string; label: string; value: string }[] = part.stats.kind === "MiningModifier" ? statRows(part.stats).does : figures(part, null);
+  const f = rows.find((r) => r.key !== "works" && r.key !== "lasts") ?? rows[0];
+  if (!f) return "";
+  if (f.key === "kinds" || f.value.includes("Mm/s")) return f.value;
+  return LEADS.test(f.label) ? `${f.label} ${f.key === "works" ? f.value[0].toLowerCase() + f.value.slice(1) : f.value}` : `${f.value} ${f.label[0].toLowerCase()}${f.label.slice(1)}`;
+}
+
 /** A figure's name where there's little room: "Damage/sec". */
 export const inShort = (label: string): string => label.replace(/ per second$/, "/sec").replace(/ per /, "/");
 
