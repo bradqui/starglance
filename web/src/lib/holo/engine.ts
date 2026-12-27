@@ -946,6 +946,7 @@ export class HoloView {
         const pitch = this.pitch + (e.clientY - this.drag.y) * 0.006;
         // A mount can be under the ship.
         this.pitch = this.opts.dock ? Math.max(-1.2, Math.min(1.5, pitch)) : clampPitch(pitch);
+        this.relevel();
         this.drag = { x: e.clientX, y: e.clientY };
       });
       const letGo = () => {
@@ -983,6 +984,7 @@ export class HoloView {
           this.going = null;
           this.close = zoomed(this.close, e.deltaMode ? e.deltaY * 16 : e.deltaY);
           if (!this.mount) this.left = { ...this.left, close: this.close };
+          this.relevel();
           this.stale = true;
         },
         { passive: false },
@@ -1878,6 +1880,13 @@ export class HoloView {
     return middled({ w: this.cssW, h: this.cssH, half: this.fit.half, fov: this.persp.fov, left, right, pitch }, close);
   }
 
+  /** Turned or brought closer by hand: it stays in the middle. Close to a mount, or on the way
+   * from one, what's looked at is there already. */
+  private relevel() {
+    const { x, y, z } = this.eye;
+    if (this.opts.dock && !x && !y && !z) this.room.down = this.level(this.now);
+  }
+
   private step(dt: number) {
     const g = this.going;
     if (!g) return;
@@ -1959,7 +1968,7 @@ export class HoloView {
     this.cssW = w;
     this.cssH = h;
     if (this.going) this.going.to.down = this.level(this.going.to);
-    else if (this.opts.dock) this.room.down = this.level(this.now);
+    else this.relevel();
     this.stale = true;
     let hw = 0;
     let hh = 0;

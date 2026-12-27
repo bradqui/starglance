@@ -141,6 +141,7 @@
     min-width: 0;
   }
   form .set-input {
+    align-self: stretch; /* as tall as the buttons */
     flex: 0 1 260px;
     min-width: 0;
   }

@@ -75,7 +75,8 @@ export const nearSide = (half: Size): number => reach(half) * 0.35;
 /** How far down the view the ship is drawn so that it's in the middle of it: from above, what's
  * nearer is larger and lower, and it would sit low. By its reach, so turning it moves nothing. */
 export function middled(v: Omit<DockView, "down">, close: number): number {
-  const d = dockDistance({ ...v, down: 0 }) / close + nearSide(v.half);
+  // Closer than this only a part of it is in view, and which part is up to who looks.
+  const d = dockDistance({ ...v, down: 0 }) / Math.min(close, 1.5) + nearSide(v.half);
   const [r, y] = [reach(v.half) * 0.8, v.half.y * 0.5];
   const [sin, cos] = [Math.sin(v.pitch), Math.cos(v.pitch)];
   const at = [-r, r].flatMap((z) => [-y, y].map((up) => (up * cos - z * sin) / (d - z * cos - up * sin)));
