@@ -4,6 +4,8 @@ Starglance comes in English and the ten other languages Star Citizen itself has.
 
 Every language but English was first translated by a machine. It stays marked that way in the app until somebody who speaks the language and plays the game has read it through. If that could be you, this folder has a page for your language with the terms it uses and what to read first.
 
+Changing the app itself? [LANGUAGES.md](../LANGUAGES.md) is the checklist for keeping every language whole in your pull request.
+
 ## How to help
 
 - **Fix a string:** open a pull request that changes it in your language's file. Say in a line what was wrong.
@@ -33,7 +35,7 @@ The strings marked `locked` in `notes.json` are never taken from a file of your 
 
 `web/lang-files.test.ts` checks them, and `npm test` in `web/` runs it.
 
-- Only keys the English file has. A key you leave out is shown in English.
+- Only keys the English file has, and every one of them: a language the project supplies is whole (a string it lacked would show in English, which is the net under a mistake and not a way to leave it). A file of your own may leave any out.
 - The same `{values}` and `<tags>` as the English. You can move them to where your language needs them.
 - Plurals your language has: `{n, plural, one {# ship} other {# ships}}`. Always give `other`.
 - A choice keeps its case names: `{kind, select, mine {…} other {…}}`. Translate the text inside.

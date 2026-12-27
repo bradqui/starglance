@@ -114,6 +114,15 @@ describe("every other language's file", () => {
         expect(Object.keys(words).filter((k) => !(k in english))).toEqual([]);
       });
 
+      it("has every string English has", () => {
+        // A pull request that adds words adds them in every language (decision 375.2;
+        // docs/LANGUAGES.md). A language that starts from another holds only what it says
+        // differently, so the two together are whole.
+        const base = language(tag)?.base;
+        const lacks = base ? [] : Object.keys(english).filter((k) => !(k in words));
+        expect(lacks, "translate these: uv run python tools/words.py missing " + tag).toEqual([]);
+      });
+
       it("has messages that fit the English ones", () => {
         const wrong: string[] = [];
         for (const [k, text] of Object.entries(words)) {
