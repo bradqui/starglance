@@ -237,3 +237,16 @@ def test_a_commodity_added_by_name_is_the_same_material(book):
         book.led.add(db, COMMODITY, "example scrap", amount=3, **kept)
     book.sell()
     assert book.asked[0]["have"] == 3
+
+
+def test_an_update_of_the_game_doesnt_take_the_name_away(book):
+    """The files are read again only later: what was bought is still known."""
+    book.buy(METAL, n=4)
+    with book.tools.store.write() as db:
+        kept = {"source": "entered", "t": T0 - 9 * MIN}
+        book.led.put_at(db, STATION, ("Example Metal", "refined", 640), 6, {HAD: 6}, **kept)
+    book.shop.know({})
+    book.shop._told = None  # opened again after the update
+    book.sell(item=METAL)
+    (seen,) = book.refinery.state()["sold"]
+    assert (seen["name"], seen["have"]) == ("Example Metal", 10)

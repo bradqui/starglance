@@ -74,8 +74,8 @@ def test_a_job_takes_ore_out_of_the_ship_and_keeps_its_runs(two_runs):
     assert j["ready_at"] - j["started"] == 90 * MIN
     assert [(ln["amount"], ln["expected"]) for ln in j["lines"]] == [(5, 2.2)]
     assert [(r["id"], r["amount"]) for r in j["runs"]] == [(a, 2.0), (b, 3.0)]
-    assert amount(bag(m, "Bag 1")) == pytest.approx(1.25)  # half of each bag
-    assert amount(bag(m, "Bag 1"), "Inert material", None) == pytest.approx(0.75)  # stays
+    assert amount(bag(m, "Pod 1")) == pytest.approx(1.25)  # half of each bag
+    assert amount(bag(m, "Pod 1"), "Inert material", None) == pytest.approx(0.75)  # stays
     assert {s: mined(m, s) for s in (a, b)} == before  # refining is never mining
 
 
@@ -130,9 +130,9 @@ def test_a_job_entered_wrong_goes_back(two_runs):
     tools, ships, _, a, b = two_runs
     m = tools.tool("mining")
     j = job(tools, ships["Prospector"], [line(Q7, 10)])
-    assert amount(bag(m, "Bag 1")) == 0
+    assert amount(bag(m, "Pod 1")) == 0
     tools.tool("refinery").cancel(j["id"])
-    assert amount(bag(m, "Bag 1")) == pytest.approx(2.5)
+    assert amount(bag(m, "Pod 1")) == pytest.approx(2.5)
     assert came(tools) == {a: 4, b: 6}
     s = tools.tool("refinery").state()
     assert s["jobs"] == [] and s["done"] == []
@@ -142,9 +142,9 @@ def test_a_job_goes_back_to_the_ship_when_its_bag_moved_on(two_runs):
     tools, ships, _, a, b = two_runs
     m = tools.tool("mining")
     j = job(tools, ships["Prospector"], [line(Q7, 10)])
-    m.bags_move([bag(m, "Bag 1")["id"]], to=None, how="station", place="HUR-L1")
+    m.bags_move([bag(m, "Pod 1")["id"]], to=None, how="station", place="HUR-L1")
     tools.tool("refinery").cancel(j["id"])
-    assert amount(bag(m, "Bag 1")) == 0
+    assert amount(bag(m, "Pod 1")) == 0
     assert came(tools) == {a: 4, b: 6}
     m.ship_remove(ships["Prospector"], "lost", still=False)
 
@@ -308,7 +308,7 @@ def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
     clock.t += HOUR
     tools.start("mining")
     said = m.ship_remove(p, "station", place="HUR-L1", still=False)["lines"][0]
-    assert said.endswith("Bag 4, plus 2.50 SCU of refined material left at HUR-L1.")
+    assert said.endswith("Pod 4, plus 2.50 SCU of refined material left at HUR-L1.")
     (stock,) = r.state()["stock"]
     assert (stock["amount"], stock["place"], stock["ship"]) == (4.5, "HUR-L1", None)
     assert m.totals(tools.running)["lost"] == 0

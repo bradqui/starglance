@@ -115,7 +115,7 @@
 {:else if stock}
   <p class="big num">{scu(stock.amount)} <small>SCU refined</small></p>
   <p class="meta small">
-    {[stock.ship ? `in ${stock.ship_name}'s hold` : `at ${stock.place}`, cameSaid(stock, when(stock.since, now)), stock.bought ? "" : runsLabel(stock.runs)].filter(Boolean).join(" · ")}
+    {[stock.ship ? `in ${stock.ship_name}'s hold` : stock.place ? `at ${stock.place}` : "Somewhere", cameSaid(stock, when(stock.since, now)), stock.bought ? "" : runsLabel(stock.runs)].filter(Boolean).join(" · ")}
   </p>
   {#if writes}
     <div class="fields" role="group" aria-label="Sell it">

@@ -108,7 +108,7 @@ class SalesSeen:
         """It can be something of yours: you have it, or bought it, or nobody can say yet."""
         shop = self.sessions.bought
         return bool(
-            item not in shop.goods or self._lots(item, COMMODITY, REFINED) or shop.same(item)
+            shop.good(item) is None or self._lots(item, COMMODITY, REFINED) or shop.same(item)
         )
 
     # ------------------------------------------------------------ what's asked
@@ -136,7 +136,7 @@ class SalesSeen:
     ) -> list[Lot]:
         """What you have of it, and had ``by`` then, in the order it was most likely sold: first
         what no list counts on, then what's where the sale was, then the oldest."""
-        led, good = self.sessions.ledger, self.sessions.bought.goods.get(item)
+        led, good = self.sessions.ledger, self.sessions.bought.good(item)
         me, counted = (item, good["name"] if good is not None else ""), led.counts()
         out = [
             Lot(h, h["id"] in counted, bool(place) and self._where(h) == place)
@@ -172,7 +172,7 @@ class SalesSeen:
                 continue
             last = rows[0]
             lots = self._lots(item, kind, by=last["t"])
-            good = self.sessions.bought.goods.get(item)
+            good = self.sessions.bought.good(item)
             out.append(
                 {
                     "id": last["id"],

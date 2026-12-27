@@ -321,7 +321,7 @@ def others_rows(tools) -> None:
         led.add(db, "crate", "8 SCU crate", t=T0, source="entered", amount=3)
         job = led.add(db, "job", "A job", t=T0, source="entered", name="Job", state="crafting")
         led.put(db, job, ("Gold", "ore", 640), 1, {HAD: 1}, source="entered", t=T0)
-        bag = led.add(db, "bag", "MOLE bag", t=T0, source="entered", name="Bag 77", inside=hull)
+        bag = led.add(db, "bag", "MOLE bag", t=T0, source="entered", name="Pod 77", inside=hull)
         led.put(db, bag, ("Gold", "ore", 640), 2, {HAD: 2}, source="entered", t=T0)
 
 
@@ -345,7 +345,7 @@ def ask(tools, tid: str, body: dict):
 def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
     ids = [t.id for t in TOOLS]
     assert len(set(ids)) == len(ids) and all(re.fullmatch(r"[a-z]+", i) for i in ids)
-    assert not {"session", "records", "sessions"} & set(ids), "those are the sessions' own"
+    assert not {"session", "records", "sessions", "sales"} & set(ids), "those are the sessions' own"
     assert all(t.activity is None or t.activity.id == t.id for t in TOOLS)
     page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
     listed = page[page.index("export const TOOLS") :]
@@ -381,10 +381,11 @@ def test_every_action_is_sampled_and_leaves_an_event(tool):
         assert all(r["tool"] == tool.id and r["kind"].startswith(f"{tool.id}.") for r in fresh)
     assert done == set(tool.actions())
     kept = db.execute("SELECT details FROM holdings").fetchall()
-    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}, "its own only"
-    kept = db.execute("SELECT details FROM records").fetchall()
-    # A sale the game's log told of is no tool's: the one that runs the material answers.
-    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id, "sales"}
+    # What the shared Bought part puts in the ledger says which purchase it was (406.1).
+    mine = [d for r in kept if set((d := json.loads(r["details"])).get("cargo", ())) != {"bought"}]
+    assert {k for d in mine for k in d} <= {tool.id}, "its own only"
+    kept = db.execute("SELECT details FROM records WHERE tool = ?", (tool.id,)).fetchall()
+    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}
 
 
 @pytest.mark.parametrize("tool", TOOLS, ids=lambda t: t.id)

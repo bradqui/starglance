@@ -125,7 +125,7 @@ class Selling(Tool):
         if astray:
             ship = self.ledger.entry(d["ship"])
             said.append(
-                f"{astray:.2f} SCU of it is in {ship['name']}'s own hold: a bag it was in is gone."
+                f"{astray:.2f} SCU of it is in {ship['name']}'s own hold: a pod it was in is gone."
             )
         return self.done(said)
 
