@@ -129,7 +129,7 @@
     if (el) applyTheme(el, pane.theme, forced.scheme ?? prefs.scheme, pane.design);
   });
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events, trends, prefs, compact: false, now, who: isMe ? undefined : member.name, shares: member.shares, wing: isMe ? wing : null } : null,
+    snap ? { snap, ship, events, trends, prefs, now, who: isMe ? undefined : member.name, shares: member.shares, wing: isMe ? wing : null } : null,
   );
   const loc = $derived(snap?.location ?? null);
   const place = $derived(

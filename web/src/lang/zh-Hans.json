@@ -96,8 +96,6 @@
   "view.your_fleet": "你的舰队",
   "view.cockpit.name": "驾驶舱",
   "view.cockpit.sub": "你飞船的仪表",
-  "view.compact.name": "紧凑",
-  "view.compact.sub": "窄窄一列，放在游戏旁边",
   "view.fleet.name": "舰队",
   "view.fleet.sub": "舰队里的每个人，以及行动的标签页",
   "view.tools.name": "工具",
@@ -280,7 +278,7 @@
 
   "settings.title": "设置",
   "settings.saved.pc": "已保存在电脑上",
-  "settings.saved.browser": "{view, select, compact {紧凑视图，保存在此浏览器中} other {完整视图，保存在此浏览器中}}",
+  "settings.saved.browser": "已保存在此浏览器中",
   "settings.tab.look": "外观",
   "settings.tab.layout": "布局",
   "settings.tab.display": "显示",
@@ -840,10 +838,6 @@
   "preset.explorer.blurb": "飞行、周围环境和你的生命体征",
   "preset.minimal.title": "极简",
   "preset.minimal.blurb": "只有飞行和你的飞船",
-  "preset.vr.title": "窄版",
-  "preset.vr.blurb": "一列里放下必需的内容",
-  "preset.vr_min.title": "窄版极简",
-  "preset.vr_min.blurb": "只有飞行和警告",
 
   "span.3": "¼",
   "span.4": "⅓",

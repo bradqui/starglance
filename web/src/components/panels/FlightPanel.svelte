@@ -25,8 +25,7 @@
   // The compass and the history live here when their own panels aren't on screen (the
   // built-in layouts since 0.10): the compass along the top, each history under its gauge.
   const compass = $derived(!onScreen(ctx, "heading"));
-  // Not in Compact: a narrow column has no room for three strips (add Trends there).
-  const history = $derived(!ctx.compact && !onScreen(ctx, "trends"));
+  const history = $derived(!onScreen(ctx, "trends"));
   const fmtAlt = (v: number) => (Math.abs(v) >= 10_000 ? t("gauge.thousands", { n: fixed(v / 1000, 1) }) : whole(Math.round(v)));
 
   // Quantum route from Game.log, if the agent has one.

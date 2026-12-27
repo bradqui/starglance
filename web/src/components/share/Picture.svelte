@@ -15,7 +15,7 @@
   const which = $derived<SampleId>(layout?.when === "foot" ? "foot" : layout?.when === "combat" ? "combat" : "flight");
   const started = Date.now();
   const made = $derived(madeUp(which, started));
-  const ctx = $derived<PanelCtx>({ ...made, prefs, compact: false, now: started, wing: null });
+  const ctx = $derived<PanelCtx>({ ...made, prefs, now: started, wing: null });
   const upright = $derived(!!layout && SCREENS[layout.screen].h > SCREENS[layout.screen].w);
 
   let box: HTMLElement;
