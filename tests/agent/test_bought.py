@@ -282,6 +282,12 @@ def test_an_update_of_the_game_takes_no_names_away(book):
     assert names.count("Fernway Cola Light") == 2, "the files' word now"
 
 
+def test_nor_does_one_while_starglance_is_open(book):
+    book.buy(COOLER)
+    book.shop.know({})
+    assert (book.row["name"], book.row["kind"]) == ("Brightwater Cooler", "parts")
+
+
 def test_a_name_of_your_own(book):
     book.do("track", item=book.buy(ODD) and ODD, on=True)
     book.buy(ODD)
