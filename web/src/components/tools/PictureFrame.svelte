@@ -119,6 +119,15 @@
     top: 8px;
     right: 8px;
   }
+  /* A finger's switch is big: the model goes under it, and the frame has room for both. */
+  @media (pointer: coarse) {
+    figure {
+      height: 288px;
+    }
+    .turning > :global(.view) {
+      top: 48px;
+    }
+  }
   figcaption {
     display: flex;
     flex-wrap: wrap;
