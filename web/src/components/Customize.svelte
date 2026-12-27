@@ -39,6 +39,7 @@
   import { listed, maybe, t, type Key } from "../lib/lang/lang.svelte";
   import T from "./T.svelte";
   import { view } from "../lib/remote.svelte";
+  import { sayOf } from "../lib/actions/said";
 
   let {
     store,
@@ -133,8 +134,9 @@
     try {
       await switchMounts(false);
     } catch (e) {
-      const error = (e as Error).message;
-      fyFailed = () => t("display.fleetyards.kept", { error });
+      // (Why, by its code where the PC gave one: decision 341.1.)
+      const why = sayOf(e);
+      fyFailed = () => t("display.fleetyards.kept", { error: why() });
     }
   }
   const layout = $derived<Layout>(prefs.full);
