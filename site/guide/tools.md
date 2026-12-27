@@ -121,7 +121,8 @@ Spacedock shows any ship the way it comes, and what else goes on it.
 
 - **Pick a ship.** Yours are listed first, with the one you're in at the top, then every ship in your game's files. **I have this ship** adds it to your Ledger.
 - **Its mounts** are in groups: weapons, missiles and bombs, systems, utility and flight. What sits on another mount is inside it, like a gun on its gimbal. A mount marked **Part of the ship** can't be changed.
-- **See it in 3D,** with its guns and racks, if you click **Show it** when Spacedock asks. The ship stands between its mounts, with a line to where each one is. Drag to turn it, and double-click to put it back. **Angle**, **Top** and **Side** under it show it from there, and on a PC the mouse wheel brings it closer. You can also click a gun or another part on the ship itself, or tap it. When you click a mount, the ship turns to it and comes closer, and the other mounts are out of the way until you close it. On a phone, the ship is above the list. The models come from FleetYards.net, under the same setting as the ship in your cockpit.
+- **At the top** you see who makes it, its size, length, and cargo, and the lowest price a shop asks for one. Size, length, and cargo come from FleetYards.net and the price from UEX, so without those they aren't there.
+- **See it in 3D,** with its guns and racks, if you click **Yes, show them** when Spacedock asks. The ship stands between its mounts, with a line to where each one is. Drag to turn it, and double-click to put it back. **Angle**, **Top** and **Side** under it show it from there, and on a PC the mouse wheel brings it closer. You can also click a gun or another part on the ship itself, or tap it. When you click a mount, the ship turns to it and comes closer, and the other mounts are out of the way until you close it. On a phone, the ship is above the list. The models come from FleetYards.net, under the same setting as the ship in your cockpit.
 - **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
 - **Parts no shop sells** are in a list of their own under the ones you can buy or craft. They can go on a shopping list too.
 - **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
@@ -131,14 +132,15 @@ Spacedock shows any ship the way it comes, and what else goes on it.
 
 A loadout is a ship with the parts you'd put in it. You can make as many as you like, for ships you have and for ones you're planning.
 
+- **Each loadout has a tab** over the ship, beside **As it comes**. **On it** marks the one your ship has now.
 - **Fit a part** from the list on a mount. The first one starts a loadout. What the ship comes with is always there to go back to. If a mount has several of the same, pick which ones to change.
 - **When you change a mount,** what's on it stays if it fits the new one. The rest comes off, and Spacedock tells you. A gimbal or rack you add is empty, as in the game.
 - **The totals** show what it all comes to, and how that compares with the ship as it comes. **Damage per second** leaves out guns whose rate of fire isn't clear from your game files. Below them is how many parts you still have to get, and what those cost at the least. What's on the ship, what you have in your Ledger, and what's on a list for this ship don't count.
-- **Copy**, **Rename** and **Delete** are beside the loadout's name. **Undo** takes back your last change.
+- **Copy**, **Rename** and **Delete** are in the same row as the tabs, for the one you picked. **Undo** takes back your last change.
 - **This is on it now** says which loadout your ship has. The game doesn't tell Starglance, so you do.
 - **Add to a list…**, below the totals, puts what's still to get on a list in [Requisitions](#requisitions). Untick what you don't want. On a mount's page, it's only that mount and what's on it. The list says which ship each part is for.
 - **Back to stock**, on a mount's page, puts back what the ship comes with there. The arrows beside **Close** go to the next mount.
-- **Planned** lists ships you've made a loadout for and don't have yet.
+- **Yours** and **Planned** are at the top of the list of ships, with how many loadouts each has and how many parts are still to get. **Planned** has the ships you've made a loadout for and don't have yet.
 - **On a phone or tablet** with **Full control**, you can change loadouts too. Without it, you can look at them.
 
 Loadouts need the ship's mounts from FleetYards.net.
@@ -147,6 +149,7 @@ Loadouts need the ship's mounts from FleetYards.net.
 
 A loadout can have a livery too. Click **Livery**, under the ship's mounts.
 
+- **Its colors** are beside its name when the ship is in 3D. The first time you open a ship's liveries, they show up one by one.
 - **Click one** to see it on the 3D ship. That's only a look: **Put it on** keeps it in the loadout. The guns and other parts on the ship are plain metal while it's painted.
 - **Not in 3D** marks those FleetYards.net can't show on the ship. With pictures switched on, you see most of them anyway.
 - **Painted**, under the ship, shows it in its livery all the time, or in the paint it comes in. **Hologram** goes back. If FleetYards.net has no painted model of a ship, it says so there.

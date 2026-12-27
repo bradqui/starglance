@@ -11,14 +11,16 @@
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { chooseModels } from "../../../lib/fleetyardsyes";
-  import { FLEETYARDS_URL, lists, openLists } from "../../../lib/lists.svelte";
+  import { price } from "../../../lib/finder.svelte";
+  import { lists, openLists } from "../../../lib/lists.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
+  import { ownPaint } from "../../../lib/holo/swatch.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { aimedFor, coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
+  import { aboutSaid, aimedFor, coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, loadoutsSaid, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
@@ -76,6 +78,7 @@
   const words = $derived(q.trim().toLowerCase().split(/\s+/).filter(Boolean));
   const like = (...names: string[]) => words.every((w) => names.some((n) => n.toLowerCase().includes(w)));
   const yours = $derived((fleet?.yours ?? []).filter((x) => like(x.name, x.model)));
+  const makers = $derived(new Map((fleet?.ships ?? []).map((x) => [x.cls, x.maker])));
   const plans = $derived(planned(part?.loadouts ?? [], fleet?.yours ?? []).filter((x) => like(x.name)));
   const all = $derived((fleet?.ships ?? []).filter((x) => like(x.name)));
 
@@ -93,10 +96,13 @@
   /** By value, and another with every change: a part swapped for another is as many changes. */
   const rev = $derived(chosen ? `${JSON.stringify(chosen)} ${part?.undo?.rev ?? ""} ${kept} ${lines}` : "");
   const mounted = $derived(!!mounts?.known.includes(pick.cls));
+  /** FleetYards is being asked for it: what's here may be about to change. */
+  const waiting = $derived(!!mounts?.fetching && mounts.fetching === pick.cls);
   $effect(() => {
     const [cls, loadout, whose] = [pick.cls, onShow, mine];
     void rev;
     void mounted;
+    void waiting;
     void known;
     if (!cls || !listed || socket !== "open") return;
     const stop = new AbortController();
@@ -203,9 +209,19 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet count(cls: string, ship: string)}
-  {@const g = toGet(cls, ship)}
-  {#if g}<span class="n num" title="For {g.name}">{g.n} to get</span>{/if}
+{#snippet waits()}
+  {#if shown}<div class="waits"><MountsNote cls={shown.cls} prefs={host.prefs} {mounts} kept={loadouts.length} /></div>{/if}
+{/snippet}
+
+<!-- One of yours, or one you plan (decision 0.1): two lines, whatever is known of it. -->
+{#snippet card(x: { cls: string; id: string; name: string; model: string; in: boolean }, on: boolean)}
+  {@const g = toGet(x.cls, x.id)}
+  {@const many = loadoutsSaid(loadoutsOf(part?.loadouts ?? [], x.cls, x.id).length)}
+  <button type="button" class="ship" class:on aria-current={on} onclick={() => open(x.cls, x.id)}>
+    <span class="name">{x.name}</span>
+    {#if x.in}<span class="tag in" title="You're in it now">In it</span>{:else if g}<span class="tag num" title="For {g.name}">{g.n} to get</span>{/if}
+    <span class="sub">{[x.name !== x.model && !x.model.endsWith(x.name) ? x.model : makers.get(x.cls), many].filter(Boolean).join(" · ")}</span>
+  </button>
 {/snippet}
 
 {#snippet fits(ship: DockShip)}
@@ -241,7 +257,7 @@
     {#if livery}
       <section class="group" aria-label="Livery">
         <h3 class="label">Livery</h3>
-        <Mount mount={livery} picked={pick.at} onpick={mount} />
+        <Mount mount={livery} picked={pick.at} onpick={mount} coat={three && shown ? (shown.livery?.id ?? ownPaint(shown.cls)) : ""} />
       </section>
     {/if}
   </div>
@@ -270,17 +286,13 @@
           {#if yours.length}
             <div class="field">
               <span class="label">Yours</span>
-              {#each yours as x (x.id)}
-                <button type="button" class="sec" class:on={mine === x.id} aria-current={mine === x.id} onclick={() => open(x.cls, x.id)}
-                  ><span>{x.name}{#if x.in || (x.name !== x.model && !x.model.endsWith(x.name))}<span class="sub">{x.in ? "You're in it" : x.model}</span>{/if}</span>{@render count(x.cls, x.id)}</button
-                >
-              {/each}
+              {#each yours as x (x.id)}{@render card(x, mine === x.id)}{/each}
             </div>
           {/if}
           {#if plans.length}
             <div class="field">
               <span class="label">Planned</span>
-              {#each plans as x (x.cls)}<button type="button" class="sec" class:on={pick.cls === x.cls} aria-current={pick.cls === x.cls} onclick={() => open(x.cls)}><span>{x.name}</span>{@render count(x.cls, "")}</button>{/each}
+              {#each plans as x (x.cls)}{@render card({ ...x, id: "", model: x.name, in: false }, pick.cls === x.cls)}{/each}
             </div>
           {/if}
           <div class="field">
@@ -299,15 +311,13 @@
           {:else if shown}
             <div class="head">
               <div class="row">
-                <h2 class="title">{shown.name}</h2>
+                <h2 class="display">{shown.name}</h2>
                 {#if have.length}<span class="chip on">{have.length > 1 ? `You have ${have.length}` : "Yours"}</span>
                 {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>I have this ship</button>{/if}
               </div>
-              {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
-              <Totals ship={shown} onlist={adds && chosen ? () => onlist([]) : null} />
-              {#if shown.whole}
-                <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.</p>
-              {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} kept={loadouts.length} />{/if}
+              <p class="about">{#each aboutSaid(shown.about, price) as x (x)}<span class="num">{x}</span>{/each}</p>
+              {#if part && (shown.whole || waiting)}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} writes={writes && shown.whole} onpick={wear} />{/if}
+              <Totals ship={shown} waits={shown.whole ? null : waits} onlist={adds && chosen ? () => onlist([]) : null} />
               {#if !shown.whole && !view.remote && mounts && !mounts.on}<!-- what's above asks for both -->
               {:else if drawable && host.prefs.fleetyards !== "on"}
                 <FleetYardsAsk what="Show the ship in 3D, with where each mount is?" prefs={host.prefs} />
@@ -318,7 +328,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>
@@ -386,8 +396,77 @@
     content-visibility: auto;
     contain-intrinsic-size: auto 28px;
   }
-  .sec .sub {
-    display: block;
+  h2 {
+    margin: 0;
+    font-size: 1.3rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .about {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    margin: -6px 0 0;
+    min-height: 1.3em;
+    color: var(--text-2);
+    font-size: 0.82rem;
+  }
+  .about span:not(:last-child)::after {
+    content: "·";
+    margin-left: 8px;
+    color: var(--text-3);
+  }
+  .waits {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 28px;
+    margin-top: 4px;
+  }
+  .ship {
+    all: unset;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 1px 8px;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .ship + .ship {
+    margin-top: 3px;
+  }
+  .ship .name {
+    font-size: 0.86rem;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  .ship .sub {
+    grid-column: 1 / -1;
+    min-height: 1.25em;
+  }
+  .ship.on {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .ship:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .tag {
+    color: var(--accent);
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+  .tag.in {
+    color: var(--good);
+  }
+  @media (hover: hover) {
+    .ship:not(.on):hover {
+      background: var(--panel-2);
+    }
   }
   .mounts {
     flex: 1;

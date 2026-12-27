@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aimedFor, coatOf, FACTORY, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, coatOf, FACTORY, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -24,6 +24,14 @@ describe("a ship's mounts", () => {
     const found = findMount(mounts, "0.0")!;
     expect([found.mount.kind, found.around.map((m) => m.at), howMany(found)]).toEqual(["WeaponGun", ["0"], 2]);
     expect(findMount(mounts, "9.9")).toBeNull();
+  });
+});
+
+describe("a ship in a line", () => {
+  const price = (v: number) => v.toLocaleString("en-US");
+  it("says its maker, size, length, cargo and price, and leaves out what nobody says", () => {
+    expect(aboutSaid({ maker: "Test Yards", size: "small", length: 21.3, cargo: 46, price: 1234567 }, price)).toEqual(["Test Yards", "Small", "21.3 m", "46 SCU", "from 1,234,567 aUEC"]);
+    expect(aboutSaid({ maker: "", price: null }, price)).toEqual([]);
   });
 });
 
