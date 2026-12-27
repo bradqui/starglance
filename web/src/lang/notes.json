@@ -30,5 +30,9 @@
   "display.models.generic.hint": { "note": "The model's name and its license are credits. Leave them as they are." },
   "display.size.option_auto": { "max": 6 },
   "unit.ms": { "max": 5, "note": "Meters a second." },
-  "unit.kmh": { "max": 5 }
+  "unit.kmh": { "max": 5 },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
 }
