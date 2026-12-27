@@ -2,7 +2,7 @@
 // screen less the window's edges); on a bigger one (1440p, 4K at 100 or 150% Windows
 // scaling) Auto zooms the whole page evenly so it fills the screen the same way: every
 // proportion the same, just larger. It never shrinks below 100% (smaller windows reflow
-// instead), and Compact stays at 100% (a narrow column, sized by its own window).
+// instead).
 
 export type Scale = "auto" | number;
 
@@ -14,8 +14,8 @@ const DESIGN_H = 1000;
 const MAX = 3;
 
 /** The zoom Auto picks for a window of this size, in 5% steps (so it doesn't twitch). */
-export function autoScale(width: number, height: number, compact: boolean): number {
-  if (compact || width <= 0 || height <= 0) return 1;
+export function autoScale(width: number, height: number): number {
+  if (width <= 0 || height <= 0) return 1;
   const fit = Math.min(width / DESIGN_W, height / DESIGN_H);
   return fit < 1.05 ? 1 : Math.min(Math.floor(fit * 20) / 20, MAX);
 }

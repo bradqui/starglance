@@ -119,9 +119,8 @@
     <ViewSwitch
       view="fleet"
       onPick={(v) => {
-        // Compact: back to the cockpit, in Compact; Tools: the Tools view (App listens).
+        // Tools: the Tools view (App listens).
         if (v === "tools") return void dispatchEvent(new Event("sg:tools"));
-        if (v === "compact") dispatchEvent(new Event("sg:compact"));
         onBack?.();
       }}
       fleet={socket === "open" ? "connected" : "connecting"}

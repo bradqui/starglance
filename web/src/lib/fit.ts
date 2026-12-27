@@ -1,4 +1,4 @@
-// Panels that fill the screen (every layout but Compact and the stacked phone view) never
+// Panels that fill the screen (every layout but the stacked view) never
 // scroll: each lays out to its box, lists show what fits, and when a panel's contents
 // still don't fit (a short window, a long contract) they're drawn smaller until they do.
 //
