@@ -1199,5 +1199,9 @@
   "welcome.text.first": { "locked": true },
   "welcome.text.again": { "locked": true },
   "welcome.skip": { "note": "A quiet button: goes to the fleet's page without linking a PC." },
-  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." }
+  "fleet.board.live.mark": { "max": 14, "note": "A small mark on a phone's Fleet button while an op is live." },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
 }

@@ -6,7 +6,7 @@
   import { lists } from "../../../lib/lists.svelte";
   import { lootPicks, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
-  import { canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
+  import { forShips, canCraft, changeShopping, much, parsePrice, progress, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Best from "../finder/Best.svelte";
@@ -127,6 +127,7 @@
 {#snippet words()}
   <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
   <h2 class="display">{line.what}</h2>
+  {#if line.ships}<p class="sub">{forShips(line)}</p>{/if}
 {/snippet}
 <!-- A picture needs what the price lists know of it (its id and its maker): without that, the tile. -->
 {#if item}
@@ -366,7 +367,7 @@
   .foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .foot {
     justify-content: space-between;
