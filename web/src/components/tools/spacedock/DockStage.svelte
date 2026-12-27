@@ -15,7 +15,6 @@
     picked,
     flank,
     focus,
-    covered,
     coat,
     oncoat,
     livery,
@@ -34,8 +33,6 @@
     flank: boolean;
     /** A mount is open beside or over the ship: only the ship is shown, close to it. */
     focus: boolean;
-    /** How much of the right a mount's page covers, in the page's pixels. */
-    covered: number;
     /** The livery it's shown in, "" for the paint it comes in, null for the hologram. */
     coat: string | null;
     oncoat: (state: CoatState) => void;
@@ -84,7 +81,7 @@
     ends = {};
     const root = picked.split(".")[0];
     // Its page points at it, in place of its box.
-    if (focus && covered && host) ends[root] = [host.clientWidth - covered, 40];
+    if (focus && flank && host) ends[root] = [host.clientWidth, 40];
     for (const [col, inner] of [[left, true], [right, false]] as const) {
       if (!col || focus) continue;
       for (const box of col.children as HTMLCollectionOf<HTMLElement>) {
@@ -188,10 +185,10 @@
 
   let width = $state(0);
   const column = $derived(Math.round(Math.max(210, Math.min(280, width * 0.25))));
-  $effect(() => holo?.setRoom(flank && !focus ? column : 0, flank ? covered || column : 0));
+  $effect(() => holo?.setRoom(flank && !focus ? column : 0, flank && !focus ? column : 0));
   // After the boxes are where they go.
   $effect(() => {
-    void [sides, flank, focus, covered, picked, column, svg, left, right];
+    void [sides, flank, focus, picked, column, svg, left, right];
     measure();
   });
 </script>
@@ -215,7 +212,7 @@
     {/if}
   </div>
   {#if painted !== null}
-    <button type="button" class="set-btn small coat" class:on={painted} style:left="calc(50% - {flank ? covered / 2 : 0}px)" aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>{unpainted ? `Painted: ${unpainted}` : "Painted"}</button>
+    <button type="button" class="set-btn small coat" class:on={painted} aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>{unpainted ? `Painted: ${unpainted}` : "Painted"}</button>
   {/if}
   {#if flank}
     <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
@@ -273,6 +270,7 @@
   .coat {
     position: absolute;
     z-index: 1;
+    left: 50%;
     top: clamp(170px, 30vh, 300px);
     transform: translate(-50%, calc(-100% - 8px));
   }
@@ -343,9 +341,11 @@
       opacity var(--quick) var(--come),
       visibility var(--quick);
   }
+  /* Gone at once, for what they were beside is another place now; they come back softly. */
   .focus > .col {
     opacity: 0;
     visibility: hidden;
+    transition: none;
   }
   .col.end {
     left: auto;
