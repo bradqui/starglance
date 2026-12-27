@@ -359,6 +359,11 @@
   .spot {
     margin-top: 10px;
   }
+  /* On a phone the field's hint is longer than half the row in another language: the field takes
+     the row, and its button the next (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) .spot {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  }
   .form .set-btn {
     justify-content: center;
   }

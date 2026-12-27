@@ -38,6 +38,11 @@
 .shop .note a {
   color: var(--accent);
 }
+/* A word longer than the line breaks before it runs out of the card: the made-up language ends a
+   long sentence in a run of dots wider than a phone (never in English: spec decision 343.1). */
+:root:not([lang="en"]) .shop .note {
+  overflow-wrap: break-word;
+}
 .shop .muted {
   color: var(--text-3);
   font-weight: 400;
@@ -141,6 +146,13 @@
   align-items: flex-start;
   gap: 6px;
   margin-top: auto;
+}
+/* A switch whose words are longer than the side's narrow column takes a second line before it
+   runs out of the column (never in English: spec decision 343.1). */
+:root:not([lang="en"]) .shop .off > .set-btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
 }
 .shop .sec {
   all: unset;
