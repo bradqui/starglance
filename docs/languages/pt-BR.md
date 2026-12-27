@@ -98,7 +98,14 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | rate of fire / range / lock (a missile's) | taxa de disparo / alcance / trava |
 | spool / cooldown (a quantum drive's) | preparação / resfriamento |
 | destroyed (a ship) / claim it again | destruída / solicitá-la de novo ao seguro |
-| liveries | pinturas |
+| livery / the paint it comes in | pintura / a pintura de fábrica |
+| painted (the 3D ship) | pintada |
+| loadout (the parts picked for a ship in Spacedock) | equipamento |
+| fit a part / fitted / take out | instalar / instalada / tirar |
+| on it now (a part, a livery) / on it (a loadout on your ship) | Na nave agora / Na nave |
+| grade / class (a part's) | categoria / classe |
+| to get (a part a loadout still takes) | a conseguir |
+| salvo | salva |
 
 A tool's name goes into a sentence without an article, as a name: "Abrir Mercado", "em Pedreira", "Adicionar a Livro-razão". A string that writes a name out itself uses one ("no Mercado"). UEX takes "o", as FleetYards does ("do UEX").
 
@@ -154,6 +161,23 @@ Spacedock (Doca espacial), a part's figures, loot, ships' mounts from FleetYards
 37. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Sustentado" for Sustained, "Dano por disparo", "Volta após", "Guiado por" for what a missile follows, "Seção transversal" for cross section, "Trava em" for a missile's lock, "Preparação" for a quantum drive's spool, "Sinal EM" and "Sinal IR" as the game's scanner says, "Saúde própria" for a part's own health.
 38. **"Dispersando" for a rock's Cluster figure** (`item.stat.rock.cluster`). It is what the game's mining screen says for Clustering, though it reads as the opposite. "Aglomeração" was the other choice. The rest of `item.stat.rock.*` follows that screen too: "Janela de carga", "Taxa de carga", "Dano de fragmentação", "Taxa de sobrecarga".
 39. **Where a mount is** (`spacedock.where.*`): "nariz", "queixo", "ponta da asa", "fuselagem", "barriga", "em cima" and "embaixo".
+
+Spacedock's loadouts, liveries, a loadout's totals and the one question about FleetYards were added on 2026-12-26, by a machine too:
+
+40. **"equipamento" for a loadout,** the game's own word ("Equipamento da nave", "Novo equipamento"). It also means gear in general, and "configuração" was the other choice. Quarry's "equipada com" stays for the bags a ship carries.
+41. **"Instalar" for fitting a part,** with "Instalada" on the button of the part that's there and "Tirar" for taking one out. "De fábrica" stays for what the ship comes with ("Voltar à peça de fábrica").
+42. **"Na nave agora" for "On it now",** the same for a part and a livery, since it needs no gender, and "Na nave" on the tab of the loadout your real ship has ("Este está na nave agora", "Está na sua nave agora").
+43. **"Instalado" in the Ledger** (`ledger.row.fitted`, `ledger.inside.fitted`) is masculine, like the other words there that agree with a thing nobody named, while Spacedock's "Instalada" agrees with "peça".
+44. **"pintura" for a livery and for paint alike,** as the game says: "A pintura de fábrica" for the paint a ship is sold in, "Pintada" for the 3D ship in its colors, "Colocar na nave" to put one on.
+45. **"categoria" for a part's grade and "classe" for its class,** as the game's part descriptions say. The game's one "Grade" label says "Classe".
+46. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Um sim vale para tudo o que o Starglance mostra de lá", "O FleetYards.net então vê o seu endereço IP e quais naves e itens você abre." These ask for trust and must say exactly what the English says.
+47. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: instalada a peça {part}.", "A peça {part} saiu junto com o que estava ali.", "{count} peça movida para a nave, mais {added} no seu Livro-razão." where the second number may be one or several, "O que vem de fábrica está em {ship}."
+48. **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`): "em {holder}", "instalada em {ship}", "conseguida para {list}", "local não informado".
+49. **"a conseguir" for what's still to get** ("3 peças a conseguir", "{n} a conseguir" on a ship's small tag), where "para conseguir" didn't fit the tag.
+50. **A loadout's totals** (`spacedock.total.*`): "Dano por salva", "Sustentado", "Energia consumida no máximo", "Preparação", "Minério que comporta", and "Dano deles" and "Dano delas" under missiles and bombs.
+51. **A mining module's figures** (`spacedock.fig.*`) use the game's mining words after "de": "de janela de carga", "de taxa de carga", "de dano de fragmentação", "de taxa de sobrecarga". The Cluster figure reads "Dispersando +35%", the game's word first, since "de dispersando" can't be said.
+52. **Views of the 3D ship:** "Em ângulo", "De cima", "De lado", and "Holograma" beside "Pintada".
+53. **Which of several mounts alike:** "Esquerda", "Direita", "Em cima", "Embaixo", "Na frente", "Atrás", joined as "Esquerda em cima".
 
 ## Errors
 
