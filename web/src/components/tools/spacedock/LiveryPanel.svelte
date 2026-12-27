@@ -2,6 +2,7 @@
   // The ship's livery (decision 386.1): every one FleetYards lists for it. Picking one is only a
   // look, on the 3D ship where there is one; putting it on keeps it in the loadout.
   import { FLEETYARDS_URL } from "../../../lib/fleetyards";
+  import { picturesShown } from "../../../lib/fleetyardsyes";
   import { finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { liveriesOf } from "../../../lib/holo/models";
@@ -65,7 +66,7 @@
 
   // What FleetYards can show of them: under the yes for its 3D ships, or the one for its pictures.
   let shown = $state.raw<Map<string, { painted: boolean; picture: string | null }> | null>(null);
-  const pictures = $derived(prefs.itemPictures === "on");
+  const pictures = $derived(picturesShown(prefs) === "on");
   const may = $derived(drawn || pictures);
   $effect(() => {
     const of = cls;
@@ -124,7 +125,7 @@
   <h2 class="display">Livery</h2>
   <p class="sub">On it now: {ship.livery?.name ?? "the paint it comes in"}{gone ? ". FleetYards doesn't list it any more." : ""}</p>
   <p class="note said" aria-live="polite">{drawn ? NOTE[coat] || "Pick one to see it on the ship." : "With the ship in 3D, you can see them on it."}</p>
-  {#if prefs.itemPictures === "ask" && made?.liveries.length}
+  {#if prefs.fleetyards === "ask" && made?.liveries.length}
     <div class="ask"><FleetYardsAsk what="Show pictures of them?" {prefs} /></div>
   {/if}
   {#if failed}<p class="set-alert warn">{failed}</p>{/if}

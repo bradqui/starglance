@@ -10,11 +10,11 @@
   // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { chooseModels } from "../../../lib/fleetyardsyes";
   import { FLEETYARDS_URL, lists, openLists } from "../../../lib/lists.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
-  import { asksBoth } from "../../../lib/mountsyes";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -307,12 +307,12 @@
               <Totals ship={shown} onlist={adds && chosen ? () => onlist([]) : null} />
               {#if shown.whole}
                 <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.</p>
-              {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} />{/if}
-              {#if asksBoth(mounts, choice, !view.remote, drawable) && !shown.whole}<!-- one question, above -->
-              {:else if drawable && choice === "ask"}
+              {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} kept={loadouts.length} />{/if}
+              {#if !shown.whole && !view.remote && mounts && !mounts.on}<!-- what's above asks for both -->
+              {:else if drawable && host.prefs.fleetyards !== "on"}
                 <FleetYardsAsk what="Show the ship in 3D, with where each mount is?" prefs={host.prefs} />
-              {:else if drawable && choice === "generic"}
-                <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => (host.prefs.shipModels = "real")}>Show it in 3D</button></div>
+              {:else if drawable && choice !== "real"}
+                <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => chooseModels(host.prefs, "real")}>Show it in 3D</button></div>
               {:else if missing.includes(shown.cls)}
                 <p class="note">FleetYards' 3D ship can't be shown right now.</p>
               {/if}

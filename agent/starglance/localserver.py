@@ -1064,12 +1064,12 @@ class LocalServer:
         fits = self.lists.goes_on(tid, self._your_ships())
         return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
 
-    def _want_mounts(self, cls: str) -> None:
+    def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for
         its mounts, once the player said yes (decision 370.1)."""
         facts, mounts = self.lists.ships, self.lists.mounts
         if facts is not None and mounts is not None and cls in facts.ships:
-            mounts.want(facts.ships[cls])
+            (mounts.again if again else mounts.want)(facts.ships[cls])
 
     async def _finder_mounts(self, request: web.Request) -> web.Response:
         """Ships' mounts from FleetYards, on or off: whom this PC contacts, so never from a
@@ -1087,7 +1087,7 @@ class LocalServer:
             await self.lists.mounts.set_on(on)
         except OSError:
             return web.json_response({"error": "That can't be saved on this PC."}, status=500)
-        self._want_mounts(str(body.get("ship") or ""))
+        self._want_mounts(str(body.get("ship") or ""), again=body.get("again") is True)
         return web.json_response(self.lists.state())
 
     def _your_ships(self) -> set[str]:

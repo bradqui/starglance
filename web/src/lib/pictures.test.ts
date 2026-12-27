@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "svelte/server";
 import { createRawSnippet } from "svelte";
-import { listsFor, pictureIn, sameItem, sameShip, shipNames, type Pictured } from "./pictures";
+import { listsFor, modelIn, pictureIn, sameItem, sameShip, shipNames, type Pictured } from "./pictures";
 import { SECTIONS } from "./sections";
-import { defaultPrefs, parsePrefs, type ItemPictures } from "./prefs.svelte";
+import type { FleetYards } from "./fleetyardsyes";
+import { defaultPrefs } from "./prefs.svelte";
 import ItemPicture from "../components/tools/ItemPicture.svelte";
 import PictureFrame from "../components/tools/PictureFrame.svelte";
 
@@ -88,9 +89,15 @@ it("takes a picture at FleetYards' other address too, from where the page may lo
   for (const no of ["https://fleetyards.net/other/c.webp", "http://fleetyards.net/files/c.webp", "https://www.fleetyards.net/files/c.webp", "https://fleetyards.net.example.org/files/c.webp"])
     expect(at(no), no).toBeNull();
 });
+it("takes a ship's lighter model, and a model from FleetYards' own files only", () => {
+  expect(modelIn({ media: { holo: { url: `${AT}a.glb` }, holoLite: { url: `${AT}lite.glb` } } })).toBe(`${AT}lite.glb`);
+  expect(modelIn({ media: { holo: { url: "https://fleetyards.net/files/made-up/c.glb" } } })).toBe(`${AT}c.glb`);
+  expect(modelIn({ media: { holo: { url: "https://example.org/a.glb" } } })).toBeNull();
+  for (const row of [null, {}, { media: {} }, { media: { holo: null } }]) expect(modelIn(row)).toBeNull();
+});
 
 describe("asking FleetYards", () => {
-  type Answer = { rows?: unknown; status?: number; headers?: Record<string, string> } | "offline";
+  type Answer = { rows?: unknown; one?: unknown; status?: number; headers?: Record<string, string> } | "offline";
   let answers: Answer[] = [];
   let calls: { url: URL; init: RequestInit }[] = [];
 
@@ -100,6 +107,7 @@ describe("asking FleetYards", () => {
       calls.push({ url: new URL(url), init });
       const a = answers.shift() ?? { rows: [] };
       if (a === "offline") throw new TypeError("Failed to fetch");
+      if (a.one) return new Response(JSON.stringify(a.one));
       return new Response(JSON.stringify({ items: a.rows ?? [] }), { status: a.status ?? 200, headers: a.headers });
     });
     return import("./pictures");
@@ -137,6 +145,25 @@ describe("asking FleetYards", () => {
     answers = [{ rows: [] }, { rows: [gear("Example Tool")] }];
     expect(await pictureOf(item({ name: "Example Tool", section: "Utility" }))).toBe(`${AT}a.webp`);
     expect(calls.map((c) => c.url.pathname)).toEqual(["/v1/components", "/v1/equipment"]);
+  });
+  it("asks for a model only of what the picture is of, once", async () => {
+    const { modelOf, pictureOf } = await fresh();
+    expect(await modelOf(item())).toBeNull(); // no picture yet
+    expect(calls).toHaveLength(0);
+    answers = [{ rows: [{ ...part("Bastion Shield Generator", GAME), slug: "made-up-bastion" }] }, { one: { media: { holo: { url: `${AT}a.glb` } } } }];
+    await pictureOf(item());
+    expect(await modelOf(item())).toBe(`${AT}a.glb`);
+    expect(await modelOf(item())).toBe(`${AT}a.glb`);
+    expect(calls.map((c) => c.url.pathname)).toEqual(["/v1/components", "/v1/components/made-up-bastion"]);
+    expect(calls[1].init).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
+  });
+  it("knows a ship's model from the answer its picture came in", async () => {
+    const { modelOf, pictureOf } = await fresh();
+    const heronRow = ship("Heron");
+    answers = [{ rows: [{ ...heronRow, media: { ...heronRow.media, holoLite: { url: `${AT}h.glb` } } }] }];
+    await pictureOf(heron("Example Heron"));
+    expect(await modelOf(heron("Example Heron"))).toBe(`${AT}h.glb`);
+    expect(calls).toHaveLength(1);
   });
   it("remembers that there's none", async () => {
     const { pictureOf } = await fresh();
@@ -201,16 +228,9 @@ describe("asking FleetYards", () => {
 
 describe("on the page", () => {
   const words = createRawSnippet(() => ({ render: () => "<h2>Its name</h2>" }));
-  const page = (itemPictures: ItemPictures) => render(ItemPicture, { props: { item: item(), prefs: { ...defaultPrefs(), itemPictures }, children: words } }).body;
+  const page = (fleetyards: FleetYards) => render(ItemPicture, { props: { item: item(), prefs: { ...defaultPrefs(), fleetyards }, children: words } }).body;
   const frame = (url: string | null, here: boolean) => render(PictureFrame, { props: { section: "Systems", name: "It", url, here } }).body;
 
-  it("is off until this browser says yes, and a yes to 3D ships is one", () => {
-    expect(defaultPrefs().itemPictures).toBe("ask");
-    expect(parsePrefs({ shipModels: "real" }).itemPictures).toBe("on");
-    expect(parsePrefs({ shipModels: "real", itemPictures: "off" }).itemPictures).toBe("off");
-    expect(parsePrefs({ itemPictures: "yes" }).itemPictures).toBe("ask");
-    for (const v of ["on", "off"]) expect(parsePrefs({ itemPictures: v }).itemPictures).toBe(v);
-  });
   it("asks once, and keeps the tile beside the name when it's off", () => {
     expect(page("ask")).toContain("Show a picture?");
     for (const v of ["on", "off"] as const) expect(page(v)).not.toContain("Show a picture?");
@@ -229,6 +249,14 @@ describe("on the page", () => {
       for (const c of credit) expect(body).not.toContain(c);
       expect(body).toContain("SYS");
     }
+  });
+  it("has the switch to 3D only for a picture that's here and has a model", () => {
+    const at = (here: boolean, model: string | null, solid = false) => render(PictureFrame, { props: { section: "Systems", name: "It", url: `${AT}a.webp`, here, model, solid } }).body;
+    expect(at(true, `${AT}a.glb`)).toContain("radiogroup");
+    for (const body of [at(true, null), at(false, `${AT}a.glb`), at(true, null, true)]) expect(body).not.toContain("radiogroup");
+    expect(at(true, `${AT}a.glb`)).not.toContain("drag to turn it");
+    const turning = at(true, `${AT}a.glb`, true);
+    for (const has of ["drag to turn it", "3D model:", "© Cloud Imperium"]) expect(turning).toContain(has);
   });
   it("sends no referrer with a picture, and loads it lazily", () => {
     expect(frame(`${AT}a.webp`, false)).toMatch(/<img[^>]+loading="lazy"[^>]+referrerpolicy="no-referrer"/);
