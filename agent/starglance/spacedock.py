@@ -9,8 +9,8 @@ are the price lists' (``publiclists.py``), and whose a ship is, the ledger's (``
   side are one, with how many. A mining laser's own places are ``"3.m"``: no source lists them.
 - **Where it is** on the 3D ship is its ``spots``: the names FleetYards has for each of them, from
   the hull in (``"left_wing/gun"``), which the page finds in the model's own list (381.1).
-- **What's said of the ship itself** (396.1): its maker is the files', its size, length and cargo are
-  FleetYards' with the mounts, and the price is the least a shop asks for one.
+- **What's said of the ship itself** (396.1): its maker is the files', its size, length and cargo
+  are FleetYards' with the mounts, and the price is the least a shop asks for one.
 - **A livery** (386.1) has no mount of its own: its path is ``"livery"``. FleetYards says which are
   made for the ship, and a price is found by its name.
 - **With a loadout** (383.2) they're the same mounts with other parts in them (``loadout.py``).
