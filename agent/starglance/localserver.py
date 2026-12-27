@@ -1167,7 +1167,7 @@ class LocalServer:
             on = tuple(dock.recorded(ship))
             lists = self.tools.tool("shopping")
             got, listed = lists.listed(ship or None, cls)
-            have = (*lists.free(), *got)
+            have = (*lists.free(), *got, *dock.pods(self.lists, ship, cls))
         except sqlite3.Error:
             log.exception("Tools: what you have can't be read")
             return None

@@ -246,7 +246,7 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
             db, "ship", "Mole", t=T0, source="entered", name="Mole", tool="mining", details={"a": 1}
         )
         led.put(db, ship, ("Gold", "refined", 640), 3, {HAD: 3}, source="entered", t=T0)
-        bag = led.add(db, "bag", "Bag", t=T0, source="entered", name="Bag 1", inside=quarrys)
+        bag = led.add(db, "bag", "Bag", t=T0, source="entered", name="Pod 1", inside=quarrys)
     gold = next(t["id"] for t in hold_.all().values() if t["what"] == "Gold")
     assert not any(hold_.all()[i]["free"] for i in (gold, bag))
     before = hold_.dump()

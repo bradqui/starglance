@@ -267,7 +267,7 @@ def others_rows(tools) -> None:
         led.add(db, "crate", "8 SCU crate", t=T0, source="entered", amount=3)
         job = led.add(db, "job", "A job", t=T0, source="entered", name="Job", state="crafting")
         led.put(db, job, ("Gold", "ore", 640), 1, {HAD: 1}, source="entered", t=T0)
-        bag = led.add(db, "bag", "MOLE bag", t=T0, source="entered", name="Bag 77", inside=hull)
+        bag = led.add(db, "bag", "MOLE bag", t=T0, source="entered", name="Pod 77", inside=hull)
         led.put(db, bag, ("Gold", "ore", 640), 2, {HAD: 2}, source="entered", t=T0)
 
 
