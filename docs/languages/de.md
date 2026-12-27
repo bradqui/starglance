@@ -81,7 +81,16 @@ The form of address is "du", as the game's German uses.
 | gun / gun mount / turret | Kanone / Waffenhalterung / Geschütz, as the game says them |
 | missile rack / bomb rack | Raketenständer / Bombenhalter, as the game says them |
 | pod (on a ship's mount) / module place (on a mining laser) | Kapsel / Modulplatz |
-| liveries | Lackierungen |
+| loadout | Ausrüstung, as the game says it |
+| livery / the paint a ship comes in | Lackierung / Lackierung ab Werk |
+| painted (the 3D ship) | lackiert |
+| fit / fitted / take out | montieren / montiert / herausnehmen |
+| on it / on it now (a part, a livery, a loadout) | am Schiff / jetzt am Schiff |
+| back to stock / as it comes (the first tab) | Wieder wie ab Werk / Ab Werk |
+| to get (parts of a loadout) | zu beschaffen |
+| grade / class (a part's) | Stufe / Klasse, as the game says them |
+| salvo | Salve |
+| a ship's size | Fahrzeug, Snub, Klein, Mittel, Groß, Großkampfschiff |
 | get ships' mounts (from FleetYards) | Steckplätze der Schiffe abrufen |
 | destroyed / claim again | zerstört / bei der Versicherung wieder einfordern |
 | stays yours, empty | bleibt deins, leer |
@@ -129,6 +138,14 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 25. **The places loot turns up,** which the game's German doesn't name yet: Umkämpfte Zonen, Verteilzentren, Onyx-Anlagen, Orbitale Laserplattformen, Farro-Rechenzentren, Lazarus-Komplexe, QV-Breaker-Stationen, QV-Abbaustationen, QV-Logistikstationen, Belagerung von Orison. Would players keep "Contested Zones"?
 26. **"Energie" for a part's power,** as the cockpit says it, where the game's engineering screen says "Leistung"; and "Tempo" for a missile's and a quantum drive's speed beside "Mündungsgeschwindigkeit" for a shot's.
 27. **Where a mount is** (`spacedock.where.*`): nouns keep their capital (Bug, Kinn, Flügel, Heck, Bauch), the others are small (vorn, hinten, oben, unten, seitlich, mittig).
+28. **The one question about FleetYards.net** (`fleetyards.ask.*`, `fleetyards.mounts.ask.*`, `fleetyards.mounts.coming.*`, `fleetyards.mounts.from`, `holo.ask.question`, `display.fleetyards.hint.*`, `item.picture.ask.what`, `spacedock.model.what`, `spacedock.livery.ask`): "Ein Ja gilt für alles, was Starglance von dort zeigt" and "FleetYards.net sieht dann deine IP-Adresse und welche Schiffe und Gegenstände du öffnest" must say exactly what the English says, no softer and no stronger.
+29. **"Ausrüstung" for a loadout,** the game's own word, which is also the everyday word for gear. Would players keep "Loadout"?
+30. **"Montieren" and "montiert" for fit and fitted,** for a shield or a drive as for a gun. The game says "Ausrüsten" and "Ausgerüstet" for a person's gear, which is too long for the button and too close to "Ausrüstung". "Herausnehmen" is take out.
+31. **"Am Schiff" and "Jetzt am Schiff"** for what's on it: a part on its mount, a livery, and the loadout that's on your ship ("Das ist jetzt am Schiff"). The agent says "{loadout} ist an {ship}." and "an {ship}" for where a part is.
+32. **"Snub" for a snub,** where the game's German says "Annexjäger" for a snub fighter, and "Großkampfschiff" for the size Capital.
+33. **"Lackierung ab Werk" for the paint a ship comes in,** "Auftragen" for the button that puts a livery on, and "Lackiert" beside "Hologramm" under the 3D ship.
+34. **Short ones made to fit:** "{n} zu holen" on a ship's tag where the page says "zu beschaffen", "Schaden/s", "Schaden/Schuss" and "Regen./s" as column heads on a phone.
+35. **A mining module's figures** (`spacedock.fig.laser` to `overcharge`) are the game's own words, as `item.stat.rock.*` has them. "Wirkt bei Verwendung", "Wirkt ständig" and "Wirkt {n} lang" are this file's.
 
 ## Errors
 
@@ -184,3 +201,6 @@ Read these first:
 12. **`error.shopping.did_not_all_counted`,** "Nicht das ganze Material dafür ({materials}) wurde hier gezählt.", and **`error.shopping.did_had_counted`,** "{amount} aus deinem Bestand gezählt."
 13. **What a device did to a tool** (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "hat dein Hauptbuch geändert", "hat deine Steinbruch-Aufzeichnungen geändert", "hat deine Listen in der Beschaffung geändert".
 14. **The screenshots Capture Cargo deletes** (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says.
+15. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: {part} montiert.", "{loadout} ist jetzt an {ship}.", "An {ship} ist, was ab Werk kommt.", "{count} Teil ans Schiff verschoben, {added} zu deinem Hauptbuch hinzugefügt.", "{count} Teile abgenommen, jetzt ohne Ortsangabe." They stand with a participle, so one and many read alike, and "{part} aus deinem Bestand gehört zu einem anderen Schiff und bleibt dort." needs no article for the part.
+16. **Where a part is, in a few words** (`error.shopping.where_*`, `error.spacedock.where_on`): "in {holder}", "an {ship}", "für {list} erhalten", "ohne Ortsangabe". They follow "Du hast es, " on the page.
+17. **`error.spacedock.needs_blade`** says "Flugadapter", this file's word for a flight blade, and **`error.notice.changed_loadout`** "hat die Ausrüstung eines Schiffs geändert".
