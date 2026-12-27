@@ -77,10 +77,7 @@
     );
   });
   let lost = $state<string[]>([]);
-  const pictured = (id: string) => {
-    const url = pictures && !lost.includes(id) ? shown?.get(id)?.picture : null;
-    return fileOf(url);
-  };
+  const pictured = (id: string) => (pictures && !lost.includes(id) ? fileOf(shown?.get(id)?.picture) : null);
 
   const on = $derived(ship.livery?.id ?? FACTORY);
   const at = $derived(look || on);

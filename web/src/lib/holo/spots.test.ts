@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, faceOn, placeKey, portPaths, refits, shortWay, type StockPort, type WornPart } from "./spots";
+import { closeUp, faceOn, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -78,5 +78,30 @@ describe("other parts on the ship", () => {
     expect(said(worn)).toEqual([["rack", null, 1, true], ["rack/a", "rack", 0, false], ["rack/b", "rack", 0, false]]);
     const learned = new Map([[placeKey("TEST_Rack_2", "A"), { position: [0.5, 0, 0], rotation: [0, 0, 0, 1] }]]);
     expect(said(worn, learned)[1]).toEqual(["rack/a", "rack", 0.5, true]);
+  });
+});
+
+describe("picking a part on the ship", () => {
+  const none = () => null;
+  it("takes the part that's there, and one that's part of the ship for what it's on", () => {
+    const gun = (x: number, y: number) => (x || y ? null : "wing/gun");
+    expect(nearest(gun, [{ spot: "nose", away: 8 }], 26)).toBe("wing/gun");
+    expect(nearest(gun, [{ spot: "shield", away: 2 }], 26)).toBe("shield"); // its dot, over a gun behind it
+    const can = new Set(["wing", "wing/gun"]);
+    expect(pickableOf("wing/gun/barrel", can)).toBe("wing/gun");
+    expect(pickableOf("wing", can)).toBe("wing");
+    expect(pickableOf("turret/seat", can)).toBeNull();
+  });
+  it("is generous around it, a mark that's very near first", () => {
+    const beside = (x: number) => (x > 8 ? "wing/gun" : null);
+    expect(nearest(beside, [], 26)).toBe("wing/gun");
+    expect(nearest(beside, [{ spot: "shield", away: 7 }], 26)).toBe("shield");
+    expect(nearest(beside, [{ spot: "shield", away: 20 }], 26)).toBe("wing/gun");
+    expect(nearest(none, [{ spot: "shield", away: 20 }], 26)).toBe("shield");
+    expect(nearest(none, [{ spot: "shield", away: 40 }], 26)).toBeNull();
+  });
+  it("takes the gun of a gun and its gimbal, which are in one place", () => {
+    const marks = [{ spot: "wing", away: 6 }, { spot: "wing/gun", away: 8 }, { spot: "nose", away: 25 }];
+    expect(nearest(none, marks, 26)).toBe("wing/gun");
   });
 });

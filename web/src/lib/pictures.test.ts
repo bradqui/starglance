@@ -82,14 +82,15 @@ it("takes a picture from FleetYards' own files only, in the small size", () => {
   }
   expect(pictureIn(null)).toBeNull();
 });
-it("takes a file at either of FleetYards' two addresses, and asks for it at the one the page allows", () => {
-  const smallUrl = "https://fleetyards.net/files/made-up/c.webp";
-  expect(pictureIn({ storeImage: { smallUrl } })).toBe(`${AT}c.webp`);
-  expect(modelIn({ media: { holo: { url: "https://fleetyards.net/files/made-up/c.glb" } } })).toBe(`${AT}c.glb`);
-  expect(pictureIn({ storeImage: { smallUrl: "https://fleetyards.net/other/c.webp" } })).toBeNull();
+it("takes a picture at FleetYards' other address too, from where the page may load it", () => {
+  const at = (smallUrl: string) => pictureIn({ storeImage: { smallUrl } });
+  expect(at("https://fleetyards.net/files/made-up/c.webp")).toBe(`${AT}c.webp`);
+  for (const no of ["https://fleetyards.net/other/c.webp", "http://fleetyards.net/files/c.webp", "https://www.fleetyards.net/files/c.webp", "https://fleetyards.net.example.org/files/c.webp"])
+    expect(at(no), no).toBeNull();
 });
 it("takes a ship's lighter model, and a model from FleetYards' own files only", () => {
   expect(modelIn({ media: { holo: { url: `${AT}a.glb` }, holoLite: { url: `${AT}lite.glb` } } })).toBe(`${AT}lite.glb`);
+  expect(modelIn({ media: { holo: { url: "https://fleetyards.net/files/made-up/c.glb" } } })).toBe(`${AT}c.glb`);
   expect(modelIn({ media: { holo: { url: "https://example.org/a.glb" } } })).toBeNull();
   for (const row of [null, {}, { media: {} }, { media: { holo: null } }]) expect(modelIn(row)).toBeNull();
 });

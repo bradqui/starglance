@@ -7,7 +7,7 @@
   import { useDesign } from "../../../lib/designs";
   import type { CoatState, HoloView } from "../../../lib/holo/engine";
   import { STYLE, tints } from "../../../lib/holo/tints";
-  import { findMount, placesOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
+  import { findMount, meant, mountName, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
   let {
@@ -24,6 +24,7 @@
     unpainted,
     onpainted,
     onpick,
+    onplace,
     onmissing,
     list,
   }: {
@@ -48,6 +49,8 @@
     unpainted: string;
     onpainted: (on: boolean) => void;
     onpick: (at: string) => void;
+    /** A place was picked on the ship itself. */
+    onplace: (spot: string) => void;
     /** FleetYards has no 3D ship of it, or it can't be loaded or drawn. */
     onmissing: () => void;
     /** The mounts, where they're a list. */
@@ -63,6 +66,9 @@
   let here = $state(false);
   let sides = $state.raw<{ left: DockMount[]; right: DockMount[] }>({ left: [], right: [] });
   let marks: Marks = {};
+  /** The place under the mouse, and where the mouse came upon it. */
+  let hovered = $state.raw<{ spot: string; at: [number, number] } | null>(null);
+  const under = $derived(hovered ? (findMount(ship.mounts, rowOf(ship.mounts, hovered.spot))?.mount ?? null) : null);
   let sort = false;
 
   // Before the ship is here, and for another one: a side for each, by nothing yet.
@@ -91,6 +97,8 @@
   }
   /** The mark for just the picked mount: a ring around each of its places. */
   const PICKED = "picked";
+  /** And for the place under the mouse. */
+  const UNDER = "under";
   const px = (n: number) => n.toFixed(1);
   const ring = ([x, y]: [number, number]) => `M${px(x - 9)} ${px(y)}a9 9 0 1 0 18 0a9 9 0 1 0-18 0`;
   function draw() {
@@ -98,7 +106,7 @@
       const at = (g as SVGGElement).dataset.at!;
       const spots = (marks[at] ?? []).filter((p) => p !== null);
       const [path, dots] = g.children;
-      if (at === PICKED) {
+      if (at === PICKED || at === UNDER) {
         path.setAttribute("d", spots.map(ring).join(""));
         continue;
       }
@@ -133,6 +141,8 @@
             },
             onSettled: () => (sort = true),
             onCoat: (state) => oncoat(state),
+            onPick: (spot) => onplace(meant(ship.mounts, spot)),
+            onHover: (spot, at) => (hovered = spot === null ? null : { spot: meant(ship.mounts, spot), at }),
           },
         });
         mo = new MutationObserver(() => holo?.setStyle(STYLE[design()], tints(host, design())));
@@ -159,9 +169,11 @@
   // Other parts than it comes with, once they're fitted (decision 385.1).
   $effect(() => holo?.setParts(wornOf(ship.mounts)));
   $effect(() => holo?.setCoat(coat));
+  // Nothing on it is picked while its liveries are looked at.
+  $effect(() => holo?.setPlaces(painted === null ? [] : pickable(ship.mounts)));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;
-    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [] });
+    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [], [UNDER]: under && hovered ? placesOf(under).filter((p) => p[0] === hovered!.spot) : [] });
   });
   // The picked mount lights up on the ship, which turns to it, and back when it's closed.
   $effect(() => {
@@ -196,7 +208,11 @@
     <svg bind:this={svg}>
       {#each ship.mounts as m (m.at)}<g data-at={m.at} class:on={picked.split(".")[0] === m.at}><path /><path class="dot" /></g>{/each}
       <g data-at={PICKED} class="ring"><path /></g>
+      <g data-at={UNDER} class="ring under"><path /></g>
     </svg>
+    {#if under && hovered}
+      <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {under.has?.name || "Empty"}</div>
+    {/if}
   </div>
   {#if painted !== null}
     <button type="button" class="set-btn small coat" class:on={painted} style:left="calc(50% - {flank ? covered / 2 : 0}px)" aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>{unpainted ? `Painted: ${unpainted}` : "Painted"}</button>
@@ -292,6 +308,24 @@
   }
   g.ring {
     stroke-width: 2;
+  }
+  g.under {
+    opacity: 0.6;
+  }
+  /* What's under the mouse, beside it and toward the middle, where there's room. */
+  .tip {
+    position: absolute;
+    transform: translate(16px, -50%);
+    max-width: 240px;
+    padding: 3px 8px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    font-size: 0.78rem;
+    pointer-events: none;
+  }
+  .tip.left {
+    transform: translate(calc(-100% - 16px), -50%);
   }
   .col {
     position: absolute;

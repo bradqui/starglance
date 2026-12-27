@@ -17,12 +17,6 @@ export interface Pictured {
   maker: string;
 }
 
-/** An address of FleetYards' for one of its files, or null for anything else. */
-export function fileOf(url: unknown): string | null {
-  const at = typeof url === "string" ? fileAt(url) : "";
-  return at.startsWith(FILES) ? at : null;
-}
-
 interface Maker {
   name?: string | null;
   longName?: string | null;
@@ -125,6 +119,12 @@ async function ask(list: List | "models", names: string[]): Promise<Row[]> {
   const said = await askFleetYards<{ items?: Row[] } | Row[]>(`${FY}/${list}?${q}`);
   const rows = Array.isArray(said) ? said : said?.items;
   return Array.isArray(rows) ? rows : [];
+}
+
+/** One of FleetYards' files, at the address the page may load it from; null for anything else. */
+export function fileOf(url: unknown): string | null {
+  const at = typeof url === "string" ? fileAt(url) : "";
+  return at.startsWith(FILES) ? at : null;
 }
 
 /** Its small picture's address (500 px at most), if that's where pictures come from. */

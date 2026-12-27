@@ -36,7 +36,7 @@
           colors: tints(host, design()),
           spin: false,
           onShown: (here) => here || onfail(),
-          dock: { onMarks: none, onSettled: none, onCoat: none },
+          dock: { onMarks: none, onSettled: none, onPick: none, onHover: none, onCoat: none },
         });
         mo = new MutationObserver(() => holo?.setStyle(STYLE[design()], tints(host, design())));
         mo.observe(host.closest<HTMLElement>("[data-design]") ?? document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-design", "data-look"] });
