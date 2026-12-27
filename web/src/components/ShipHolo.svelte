@@ -253,7 +253,7 @@
   }
   .btns {
     display: inline-flex;
-    gap: 6px;
+    gap: 8px;
   }
   /* Touch screens (spec decision 85): a finger's size on the screen even when the panel is
      drawn smaller to fit (--fit-s, lib/fit.ts); the question sits over the ship. */

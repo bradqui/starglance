@@ -415,7 +415,7 @@
   .nameit {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .nameit input {
     flex: 1 1 140px;

@@ -178,7 +178,7 @@
   .near {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     margin-bottom: 10px;
   }
   .sorting {

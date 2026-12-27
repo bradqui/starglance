@@ -45,7 +45,9 @@
 .shop .late {
   color: var(--warn);
 }
+/* (The search is a little bigger than other fields, and what's beside it as high.) */
 .shop .bar {
+  --ctl: 36px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -54,7 +56,7 @@
 .shop .search {
   flex: 1 1 260px;
   max-width: 520px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   font-size: 0.9rem;
 }
 .shop.single .search {
@@ -62,6 +64,10 @@
 }
 .shop .source {
   flex: 1 1 240px;
+}
+/* (as high as the buttons beside it) */
+.shop .view-tabs.small {
+  min-height: var(--ctl);
 }
 
 /* The columns: a frame as tall as the page leaves, each part scrolling on its own. */
