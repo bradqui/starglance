@@ -8,7 +8,7 @@ spaceport ``product/tools.md``, "Needs").
   added that. "Got it" enters what the player got, with what was paid as an Expense, and
   claims it. A claim may take part of an entry, and never changes the entry itself. What was
   used or sold since still counts: only what was lost, or entered wrong, doesn't.
-- **A line can say which ship it's for** (decision 0.1): one line an item still, with how many
+- **A line can say which ship it's for** (decision 393.1): one line an item still, with how many
   of it are for each ship of yours, or for a model you plan. Spacedock adds a loadout's parts so,
   and asks what's listed for a ship (``listed``). They're parts the game's files know, so a list
   also takes one that no shop sells.
@@ -347,7 +347,7 @@ class Shopping(Changing):
         return self._change("added", work)
 
     def do_add_parts(self, ask: Ask) -> dict:
-        """What a loadout still takes, in one go (decision 0.1): ``parts``, each by the class the
+        """What a loadout still takes, in one go (decision 393.1): ``parts``, each by the class the
         game's files have it by, or a livery's by the price lists' id (``item``), with how many
         (``n``). ``list``: none is a new one called ``name``. They're for the ship ``for`` says."""
         catalog, facts = self._catalog(ask), self.sessions.ships

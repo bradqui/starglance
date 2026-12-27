@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What a loadout still takes, onto a list (decision 0.1): all of it, or what's at one mount and on
+  // What a loadout still takes, onto a list (decision 393.1): all of it, or what's at one mount and on
   // that. What's still to get is ticked; what you have, or have listed for this ship, is there too
   // and isn't.
   import { price } from "../../../lib/finder.svelte";

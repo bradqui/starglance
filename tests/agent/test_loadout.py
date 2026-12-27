@@ -229,7 +229,7 @@ def test_the_games_flags_and_tags_for_a_place():
     assert (right["least"], right["most"], right["kinds"]) == (1, 3, ["WeaponGun"])
 
 
-# ---------------------------------------------------------------- what's still to get (0.1)
+# ---------------------------------------------------------------- what's still to get (393.1)
 
 
 def where(parts: dict, fitted=None, have=(), listed=()) -> dict[str, str]:

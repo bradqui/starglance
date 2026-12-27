@@ -47,7 +47,7 @@ LIVERIES = "Liveries"
 
 @dataclass(frozen=True)
 class Yours:
-    """What a loadout is held against, to say what's still to get (decision 0.1)."""
+    """What a loadout is held against, to say what's still to get (decision 393.1)."""
 
     fitted: loadout.Parts = field(default_factory=dict)
     """What differs on the ship now; nothing while it's as it comes, or only planned."""

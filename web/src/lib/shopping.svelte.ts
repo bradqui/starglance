@@ -86,7 +86,7 @@ export interface Line {
   how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
   /** What crafting one takes, while that's its way. */
   craft?: Crafting;
-  /** How many of them are for which ship (decision 0.1). */
+  /** How many of them are for which ship (decision 393.1). */
   ships?: { name: string; n: number }[];
   got: Held[];
   /** Yours, and not counted for any list. */
@@ -402,7 +402,7 @@ export function forShips(l: Line): string {
   return `For ${s.map((x) => (s.length > 1 || all < l.amount ? `${x.name} (${x.n})` : x.name)).join(" and ")}`;
 }
 
-/** Several ship parts at once, onto a list or a new one by this name (decision 0.1). */
+/** Several ship parts at once, onto a list or a new one by this name (decision 393.1). */
 export async function addParts(parts: { cls?: string; item?: string; n: number }[], ship: ForShip, list: string | null, name = ""): Promise<boolean> {
   const out = await changeShopping({ action: "add_parts", parts, for: ship, list, ...(list ? {} : { name }) });
   if (out?.list) workOn(out.list);

@@ -1156,7 +1156,7 @@ class LocalServer:
 
     def _standing(self, cls: str, ship: str) -> Yours | None:
         """What's on one of your ships, what you have, and what's listed for it, to hold its
-        loadouts against (decision 0.1). ``ship``: none is one you plan."""
+        loadouts against (decision 393.1). ``ship``: none is one you plan."""
         if self.tools is None:
             return None
         try:

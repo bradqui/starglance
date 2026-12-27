@@ -9,7 +9,7 @@ import { statRows, type PartStats } from "./partstats";
 export interface DockShips {
   ships: { cls: string; name: string }[];
   yours: OwnShip[];
-  /** How many parts each loadout still takes, by its id (decision 0.1). */
+  /** How many parts each loadout still takes, by its id (decision 393.1). */
   get: Record<string, number>;
 }
 /** One of your ships: two of a model are two. */

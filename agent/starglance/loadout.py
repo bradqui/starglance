@@ -131,7 +131,7 @@ def standing(
     have: Iterable[tuple[Who, int]],
     listed: Iterable[tuple[Who, int]],
 ) -> dict[str, str]:
-    """Where each part of a loadout is, by its place (decision 0.1). ``fitted``: what differs on
+    """Where each part of a loadout is, by its place (decision 393.1). ``fitted``: what differs on
     the ship now. What it comes with is always yours, on the ship or off it: nobody enters that.
     A part in its place is that one; then each is taken once, in the order of the mounts."""
     now, then, stock = (
