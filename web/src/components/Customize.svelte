@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import { drawer, slides } from "../lib/motion";
-  import { COMPACT_PRESETS, PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
+  import { PANELS, PRESETS, SPANS, type Layout, type Span } from "../lib/panels";
   import type { PrefsStore } from "../lib/prefs.svelte";
   import { DESIGNS } from "../lib/designs";
   import { LAYOUT_MODES } from "../lib/layouts";
@@ -35,7 +35,6 @@
 
   let {
     store,
-    compact,
     onClose,
     agent = false,
     uplinks = {},
@@ -53,7 +52,6 @@
     onWhatsNew,
   }: {
     store: PrefsStore;
-    compact: boolean;
     onClose: () => void;
     /** The cockpit page: also the Agent tab (this PC's fleet link, sharing, telemetry). */
     agent?: boolean;
@@ -151,13 +149,11 @@
     ...SCALES.map((z) => ({ id: z, label: String(Math.round(z * 100)) })),
   ]);
   const shipModel = $derived(prefs.shipModels === "ask" ? "generic" : prefs.shipModels);
-  const layout = $derived<Layout>(compact ? prefs.compact : prefs.full);
-  const presets = $derived(compact ? COMPACT_PRESETS : PRESETS);
-  const gridEditing = $derived(!layouts || compact || prefs.layout === "grid");
+  const layout = $derived<Layout>(prefs.full);
+  const gridEditing = $derived(!layouts || prefs.layout === "grid");
 
   function applyPreset(l: Layout) {
-    if (compact) prefs.compact = structuredClone(l);
-    else prefs.full = structuredClone(l);
+    prefs.full = structuredClone(l);
   }
   function move(i: number, dir: -1 | 1) {
     const j = i + dir;
@@ -186,7 +182,7 @@
       <div>
         <h2>Settings</h2>
         <p>
-          {tab === "agent" ? "Saved on the PC" : `${compact ? "Compact" : "Full"} view, saved in this browser`}
+          {tab === "agent" ? "Saved on the PC" : "Saved in this browser"}
         </p>
       </div>
       <button class="done tap" onclick={onClose}>Done</button>
@@ -280,7 +276,7 @@
         </Group>
       {/if}
     {:else if tab === "layout"}
-      {#if layouts && !compact}
+      {#if layouts}
         {@const mode = LAYOUT_MODES.find((m) => m.id === prefs.layout)}
         <Group title="Layout" bare>
           <div class="modes" role="radiogroup" aria-label="Layout">
@@ -319,9 +315,9 @@
       {/if}
 
       {#if gridEditing}
-        <Group title={layouts && !compact ? "Grid presets" : "Layouts"} bare>
+        <Group title={layouts ? "Grid presets" : "Layouts"} bare>
           <div class="presets">
-            {#each presets as p (p.id)}
+            {#each PRESETS as p (p.id)}
               <button class="preset" onclick={() => applyPreset(p.layout)}>
                 <b>{p.title}</b><span>{p.blurb}</span>
               </button>
