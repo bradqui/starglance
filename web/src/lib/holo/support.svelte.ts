@@ -21,7 +21,7 @@ export function canDraw(): boolean {
 export const modelsAllowed = $state({ fleetyards: true });
 
 const CHOICES = ["ask", "real", "generic", "outline"] as const;
-type Choice = (typeof CHOICES)[number];
+export type Choice = (typeof CHOICES)[number];
 const forced: Choice | null = (() => {
   if (typeof location === "undefined") return null;
   const v = new URLSearchParams(location.search).get("models");

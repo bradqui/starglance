@@ -1,12 +1,13 @@
 <script lang="ts">
   // The top of an opened item or ship (decision 354.1): its words with its section's tile
   // beside them or, once this browser said yes, its picture from FleetYards over them. With no
-  // picture it folds back to the tile. Until it's answered, a line under them asks. For every
-  // tool that opens an item.
+  // picture it folds back to the tile. Until FleetYards is answered for anywhere (387.1), the
+  // question is under them. For every tool that opens an item.
   import { untrack, type Snippet } from "svelte";
   import { fold } from "../../lib/motion";
   import { didntLoad, lookUp, noneNow, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import FleetYardsAsk from "../FleetYardsAsk.svelte";
   import PictureFrame from "./PictureFrame.svelte";
   import SectionTile from "./SectionTile.svelte";
 
@@ -67,13 +68,7 @@
   <div>{@render children()}</div>
 </header>
 {#if prefs.itemPictures === "ask"}
-  <div class="ask" role="group" aria-label="Pictures from FleetYards" transition:fold>
-    <span class="q"><b>Show a picture?</b> It comes from FleetYards.net, which then sees which items you open.</span>
-    <span class="btns">
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "on")}>Show pictures</button>
-      <button type="button" class="set-btn small" onclick={() => (prefs.itemPictures = "off")}>Not now</button>
-    </span>
-  </div>
+  <div class="ask" transition:fold><FleetYardsAsk what="Show a picture?" {prefs} /></div>
 {/if}
 
 <style>
@@ -90,24 +85,6 @@
     min-width: 0;
   }
   .ask {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 12px;
     margin: 0 0 12px;
-    color: var(--text-2);
-    font-size: 0.76rem;
-  }
-  .q {
-    flex: 1 1 220px;
-  }
-  .q b {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .btns {
-    display: inline-flex;
-    gap: 6px;
   }
 </style>

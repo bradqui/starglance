@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costSaid, figures, findMount, howMany, inShort, loadoutsOf, mountGroups, mountName, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type FitPart, type Loadout } from "./spacedock";
+import { coatOf, costSaid, FACTORY, figures, findMount, howMany, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortParts, sortsFor, totalRows, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, listed: false, sold: null, ...o });
@@ -59,6 +59,18 @@ describe("where mounts are on the 3D ship", () => {
   it("goes by what's on it, on its own side, when a place isn't known", () => {
     expect(placesOf(wings)).toEqual([["left_wing_gun", "left_wing_gun/g"], ["right_wing_gun", "right_wing_gun/g"]]);
   });
+  it("can be picked there, but for what's part of the ship", () => {
+    const turret = mount("1", "TurretBase", { fixed: true, spots: ["top"], on: [mount("1.0", "WeaponGun", { spots: ["top/gun"] })] });
+    expect(pickable([wings, turret])).toEqual([["left_wing_gun", "left_wing_gun/g"], ["right_wing_gun", "right_wing_gun/g"], ["left_wing_gun/g"], ["right_wing_gun/g"], ["top/gun"]]);
+  });
+  it("means the gun by its gimbal, and the gimbal while it's empty", () => {
+    const has = { id: "g", cls: "g", name: "G", size: 3, stats: null };
+    const inner = gun;
+    const on = (gun: DockMount["has"]) => [{ ...wings, on: [{ ...inner, has: gun }] }];
+    expect(meant(on(has), "right_wing_gun")).toBe("right_wing_gun/g");
+    expect(meant(on(null), "right_wing_gun")).toBe("right_wing_gun");
+    expect(meant(on(has), "left_wing_gun/g")).toBe("left_wing_gun/g");
+  });
   it("puts about as much on each side, by where they are, from the top down", () => {
     const one = (at: string) => mount(at, "Shield");
     const all = [one("1"), one("2"), one("3"), one("4"), one("5"), wings];
@@ -112,5 +124,25 @@ describe("loadouts", () => {
     expect([costSaid(null, String), said(0, 0, 0)]).toEqual(["", ""]);
     expect(said(3, 1800, 1)).toBe("3 parts it doesn't come with: 1800 aUEC at the least, and 1 sold in no shop UEX knows");
     expect(said(1, 0, 1)).toBe("1 part it doesn't come with, sold in no shop UEX knows");
+  });
+});
+
+describe("a ship's livery", () => {
+  const ship = (livery: DockShip["livery"], liveries = 2) => ({ livery, liveries }) as DockShip;
+  const dawn = { id: "p1", name: "Dawn" };
+  it("is a box of its own, while any are known for it", () => {
+    expect(liveryBox(ship(null, 0))).toBeNull();
+    expect(liveryBox(ship(null))).toMatchObject({ at: LIVERY, changed: false, has: { name: "The paint it comes in" } });
+    expect(liveryBox(ship(dawn, 0))).toMatchObject({ changed: true, has: { name: "Dawn" } });
+  });
+  it("shows on the ship when it's looked at, or when the ship is shown painted", () => {
+    const at = (o: object) => ({ at: "", part: "", painted: false, ...o });
+    expect(coatOf(ship(dawn), at({}))).toBeNull();
+    expect(coatOf(ship(dawn), at({ painted: true }))).toBe("p1");
+    expect(coatOf(ship(null), at({ painted: true, at: "3.0", part: "gun" }))).toBe("");
+    expect(coatOf(ship(null, 0), at({ painted: true }))).toBe(""); // no liveries, but its own paint
+    expect(coatOf(ship(dawn), at({ at: LIVERY }))).toBe("p1");
+    expect(coatOf(ship(dawn), at({ at: LIVERY, part: FACTORY }))).toBe("");
+    expect(coatOf(ship(dawn), at({ at: LIVERY, part: "p2" }))).toBe("p2");
   });
 });

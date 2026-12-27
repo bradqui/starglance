@@ -114,8 +114,14 @@ def _load() -> dict:
     return data if isinstance(data, dict) else {}
 
 
+def load(source: str) -> bool | None:
+    """The player's answer; None when there's none yet."""
+    said = _load().get(source)
+    return said if isinstance(said, bool) else None
+
+
 def load_on(source: str = uex.SOURCE) -> bool:
-    return _load().get(source) is True
+    return load(source) is True
 
 
 def save_on(on: bool, source: str = uex.SOURCE) -> None:

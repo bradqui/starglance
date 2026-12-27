@@ -2,7 +2,7 @@
   import type { DockPick } from "../../../lib/spacedock";
 
   // What's open stays while another tool is looked at.
-  const pick = $state<DockPick>({ cls: "", ship: "", loadout: "", at: "", spot: "", part: "" });
+  const pick = $state<DockPick>({ cls: "", ship: "", loadout: "", at: "", spot: "", part: "", painted: false });
 </script>
 
 <script lang="ts">
@@ -10,19 +10,24 @@
   // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { FLEETYARDS_URL, lists, openLists, switchMounts } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists } from "../../../lib/lists.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
+  import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
+  import { asksBoth } from "../../../lib/mountsyes";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { dockShip, dockShips, findMount, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
+  import { coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, mountGroups, planned, rowOf, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import FleetYardsAsk from "../../FleetYardsAsk.svelte";
+  import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
   import "../shop.css";
   import DockStage from "./DockStage.svelte";
   import FitPanel from "./FitPanel.svelte";
+  import LiveryPanel from "./LiveryPanel.svelte";
   import LoadoutBar from "./LoadoutBar.svelte";
   import Mount from "./Mount.svelte";
   import Totals from "./Totals.svelte";
@@ -114,23 +119,15 @@
     const to = pick.at === at ? "" : at;
     Object.assign(pick, { at: to, spot: (to && shown && findMount(shown.mounts, to)?.mount.spots[0]) || "", part: "" });
   }
+  /** Picked on the ship itself: its mount opens, and one that's open stays so. */
+  function place(spot: string) {
+    const at = shown ? rowOf(shown.mounts, spot) : "";
+    if (at && at !== pick.at) Object.assign(pick, { at, spot, part: "" });
+  }
   function wear(loadout: string) {
     Object.assign(pick, { loadout, part: "" });
   }
   const writes = $derived(host.writes && !!part);
-  let busy = $state(false);
-  let mountsFailed = $state("");
-  async function getMounts() {
-    busy = true;
-    mountsFailed = "";
-    try {
-      await switchMounts(true, pick.cls);
-    } catch (e) {
-      mountsFailed = (e as Error).message;
-    } finally {
-      busy = false;
-    }
-  }
 
   /** The ledger is the Ledger's to change, and lists are Requisitions'. */
   const owns = $derived(host.may("cargo") && !!host.part("cargo"));
@@ -149,7 +146,8 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const panel = $derived(!!shown && !!pick.at);
+  /** Its liveries are open: beside the ship where there's room, else under it, never instead. */
+  const coats = $derived(!!shown && pick.at === LIVERY);
 
   // ---------------------------------------------------------------- the ship in 3D
   // Under the one answer about FleetYards' models (decision 53), asked here where it wasn't yet.
@@ -158,20 +156,25 @@
   /** The ships it couldn't be shown for: their mounts are a list. */
   let missing = $state<string[]>([]);
   const three = $derived(!!shown && drawable && choice === "real" && !missing.includes(shown.cls));
-  /** Boxes on both sides of the ship, and a mount's page over its right side. */
+  /** Boxes on both sides of the ship, and with a mount open its page in a column beside it. */
   const flank = $derived(three && aside && width >= 1100);
-  let stageWidth = $state(0);
-  const over = $derived(Math.round(Math.min(540, stageWidth * 0.46)));
+  const panel = $derived(!!shown && !!pick.at && (!coats || flank));
+  const livery = $derived(shown ? liveryBox(shown) : null);
+  const coat = $derived(shown ? coatOf(shown, pick) : null);
+  let coatState = $state<CoatState>("");
+  /** On the button that asks for the painted ship, so it's never pressed for nothing. */
+  const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "not on FleetYards", big: "too big for this device", failed: "didn't load" };
+  let pageWidth = $state(0);
 
   // On a phone a mount's page opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement>();
   let last = "";
   $effect(() => {
-    const key = single && panel ? `${pick.at} ${pick.part}` : "";
+    const key = single && coats ? LIVERY : single && panel ? `${pick.at} ${pick.part}` : "";
     if (key === last || !root) return;
     const from = last.split(" ")[0];
     last = key;
-    if (key) root.scrollIntoView({ block: "start" });
+    if (key) (key === LIVERY ? (root.querySelector(".stage") ?? root) : root).scrollIntoView({ block: "start" });
     else root.querySelector(`[data-at="${CSS.escape(from)}"]`)?.scrollIntoView({ block: "center" });
   });
 </script>
@@ -182,7 +185,17 @@
   <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} now={host.now} {where} prefs={host.prefs} back={single} {adds} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
 {/snippet}
 
+{#snippet liveries(ship: DockShip)}
+  <LiveryPanel {ship} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} bind:look={pick.part} drawn={three} state={coatState} now={host.now} {where} prefs={host.prefs} back={!flank} {adds} onfit={(loadout) => Object.assign(pick, { loadout })} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+{/snippet}
+
 {#snippet list()}
+  {#if coats && shown}
+    <div class="under">{@render liveries(shown)}</div>
+  {:else}{@render allMounts()}{/if}
+{/snippet}
+
+{#snippet allMounts()}
   <div class="mounts">
     {#each groups as g (g.name)}
       <section class="group" aria-label={g.name}>
@@ -192,6 +205,12 @@
     {:else}
       <p class="none">Your game files don't say what's inside this one.</p>
     {/each}
+    {#if livery}
+      <section class="group" aria-label="Livery">
+        <h3 class="label">Livery</h3>
+        <Mount mount={livery} picked={pick.at} onpick={mount} />
+      </section>
+    {/if}
   </div>
 {/snippet}
 
@@ -211,7 +230,7 @@
         <optgroup label="All ships">{#each fleet.ships as x (x.cls)}{#if !plans.some((y) => y.cls === x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}</optgroup>
       </select>
     {/if}
-    <div class="cols" class:aside class:open={panel && !single && !flank}>
+    <div class="cols" class:aside class:open={panel && !single && !flank} class:beside={panel && flank}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Ships">
           <input class="set-input" type="search" placeholder="Find a ship" aria-label="Find a ship" autocomplete="off" spellcheck="false" bind:value={q} />
@@ -239,7 +258,7 @@
       {/if}
 
       {#if !(single && panel)}
-        <section class="card panel-frame results" bind:clientWidth={stageWidth} aria-label={shown?.name ?? "The picked ship"}>
+        <section class="card panel-frame results" aria-label={shown?.name ?? "The picked ship"}>
           {#if !pick.cls}
             <p class="none">Pick a ship to see what's on it, and what else fits.</p>
           {:else if shipFailed}
@@ -254,34 +273,19 @@
               {#if shown.whole && part}<LoadoutBar cls={shown.cls} ship={mine} {loadouts} picked={onShow} {writes} onpick={wear} />{/if}
               <Totals ship={shown} />
               {#if shown.whole}
-                <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files. Liveries aren't in it.</p>
-              {:else if mounts?.fetching === shown.cls}
-                <p class="note" aria-live="polite">What's inside it. Getting its mounts from FleetYards.net, for the guns and the rest…</p>
-              {:else}
-                <p class="note">
-                  Only what's inside it: shields, coolers, power plants, quantum and jump drives.
-                  {#if mounts?.on}{mounts.errors[shown.cls] ? `${mounts.errors[shown.cls]}, so guns, racks and the rest aren't shown.` : ""}{:else if mounts}Guns, racks and the rest need its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, a community site. It then sees your IP address and which ships you pick here.{/if}
-                </p>
-                {#if mounts && !mounts.on}
-                  {#if view.remote}<p class="note">You can switch this on at the PC.</p>
-                  {:else}<div><button type="button" class="set-btn small" disabled={busy} onclick={getMounts}>Get ships' mounts</button></div>{/if}
-                {/if}
-              {/if}
-              {#if drawable && choice === "ask"}
-                <p class="note">Show the ship in 3D, with where each mount is? The model comes from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, which then sees your IP address and which ships you open.</p>
-                <div class="yes">
-                  <button type="button" class="set-btn small primary" onclick={() => (host.prefs.shipModels = "real")}>Show it</button>
-                  <button type="button" class="set-btn small" onclick={() => (host.prefs.shipModels = "generic")}>Not now</button>
-                </div>
+                <p class="note">Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.</p>
+              {:else}<MountsNote cls={shown.cls} prefs={host.prefs} {mounts} />{/if}
+              {#if asksBoth(mounts, choice, !view.remote, drawable) && !shown.whole}<!-- one question, above -->
+              {:else if drawable && choice === "ask"}
+                <FleetYardsAsk what="Show the ship in 3D, with where each mount is?" prefs={host.prefs} />
               {:else if drawable && choice === "generic"}
                 <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => (host.prefs.shipModels = "real")}>Show it in 3D</button></div>
               {:else if missing.includes(shown.cls)}
                 <p class="note">FleetYards' 3D ship can't be shown right now.</p>
               {/if}
-              {#if mountsFailed}<p class="set-alert warn">{mountsFailed}</p>{/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} onpick={mount} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>
@@ -290,8 +294,21 @@
       {/if}
       {#if panel && shown}
         {#if flank}
-          <div class="over" style:width="{over}px" transition:drawer={{ from: "right" }}>
-            <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
+          <!-- A column while it's open. As it leaves it's over the ship, which has the room already. -->
+          <div
+            class="over"
+            bind:offsetWidth={pageWidth}
+            transition:drawer={{ from: "right" }}
+            onoutrostart={(e) => {
+              e.currentTarget.style.width = `${pageWidth}px`;
+              e.currentTarget.classList.add("leaving");
+            }}
+            onintrostart={(e) => {
+              e.currentTarget.style.width = "";
+              e.currentTarget.classList.remove("leaving");
+            }}
+          >
+            <section class="card panel-frame detail" aria-label={coats ? "Its livery" : "What fits there"}>{#if coats}{@render liveries(shown)}{:else}{@render fits(shown)}{/if}</section>
           </div>
         {:else}
           <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
@@ -310,22 +327,24 @@
   }
   .cols {
     position: relative;
-    overflow: hidden; /* what slides in over the ship comes from the edge */
+    overflow: clip; /* a mount's page slides in from the edge; clipped, not scrolled, so the ship can stay in view */
+  }
+  .cols.aside.beside {
+    grid-template-columns: 230px minmax(0, 1fr) clamp(360px, 37%, 540px);
   }
   .over {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+  .over:global(.leaving) {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
-    display: grid;
     /* Every design draws its own panels, some see-through: nothing under this one shows. */
     background: var(--bg);
     border-radius: var(--radius);
-    box-shadow: 0 0 0 1px var(--line); /* its edge, where a design's panels have none */
-  }
-  .yes {
-    display: flex;
-    gap: 6px;
   }
   .dock:not(.page) :global(.stage.flank) {
     min-height: 520px;
@@ -351,6 +370,16 @@
     border-top: 1px solid var(--line);
   }
   .dock:not(.page) .mounts {
+    overflow: visible;
+  }
+  .under {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 0 12px;
+    border-top: 1px solid var(--line);
+  }
+  .dock:not(.page) .under {
     overflow: visible;
   }
   .group {

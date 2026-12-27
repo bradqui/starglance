@@ -41,6 +41,8 @@ export interface ListsState {
 
 export interface MountsState {
   on: boolean;
+  /** The player switched it on or off; until then it goes by the answer about 3D ships. */
+  said: boolean;
   /** The class of the ship being asked for. */
   fetching: string | null;
   /** The classes of the ships whose mounts are here. */

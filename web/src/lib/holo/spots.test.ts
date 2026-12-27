@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, faceOn, placeKey, portPaths, refits, shortWay, type StockPort, type WornPart } from "./spots";
+import { closeUp, dockDistance, faceOn, heldIn, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -78,5 +78,51 @@ describe("other parts on the ship", () => {
     expect(said(worn)).toEqual([["rack", null, 1, true], ["rack/a", "rack", 0, false], ["rack/b", "rack", 0, false]]);
     const learned = new Map([[placeKey("TEST_Rack_2", "A"), { position: [0.5, 0, 0], rotation: [0, 0, 0, 1] }]]);
     expect(said(worn, learned)[1]).toEqual(["rack/a", "rack", 0.5, true]);
+  });
+});
+
+describe("picking a part on the ship", () => {
+  const none = () => null;
+  it("takes the part that's there, and one that's part of the ship for what it's on", () => {
+    const gun = (x: number, y: number) => (x || y ? null : "wing/gun");
+    expect(nearest(gun, [{ spot: "nose", away: 8 }], 26)).toBe("wing/gun");
+    expect(nearest(gun, [{ spot: "shield", away: 2 }], 26)).toBe("shield"); // its dot, over a gun behind it
+    const can = new Set(["wing", "wing/gun"]);
+    expect(pickableOf("wing/gun/barrel", can)).toBe("wing/gun");
+    expect(pickableOf("wing", can)).toBe("wing");
+    expect(pickableOf("turret/seat", can)).toBeNull();
+  });
+  it("is generous around it, a mark that's very near first", () => {
+    const beside = (x: number) => (x > 8 ? "wing/gun" : null);
+    expect(nearest(beside, [], 26)).toBe("wing/gun");
+    expect(nearest(beside, [{ spot: "shield", away: 7 }], 26)).toBe("shield");
+    expect(nearest(beside, [{ spot: "shield", away: 20 }], 26)).toBe("wing/gun");
+    expect(nearest(none, [{ spot: "shield", away: 20 }], 26)).toBe("shield");
+    expect(nearest(none, [{ spot: "shield", away: 40 }], 26)).toBeNull();
+  });
+  it("takes the gun of a gun and its gimbal, which are in one place", () => {
+    const marks = [{ spot: "wing", away: 6 }, { spot: "wing/gun", away: 8 }, { spot: "nose", away: 25 }];
+    expect(nearest(none, marks, 26)).toBe("wing/gun");
+  });
+});
+
+describe("the ship while its view gets another size", () => {
+  const half = { x: 0.6, y: 0.2, z: 0.87 };
+  const was = { w: 1100, h: 500, left: 270, right: 270, down: 0, half, pitch: 0.42, fov: 34 };
+  /** Where its middle is from the left and the bottom edge, and pixels for as much of it. */
+  const seen = (v: typeof was, close: number) => [(v.left + v.w - v.right) / 2, v.h / 2 - v.down, v.h / (dockDistance(v) / close + nearSide(half))].map((n) => Math.round(n * 1000) / 1000);
+  it("stays where it was and as large, whatever opens beside it or wraps over it", () => {
+    for (const to of [{ w: 620, h: 500 }, { w: 450, h: 390 }, { w: 1100, h: 560 }])
+      for (const close of [1, 1.7]) {
+        const { close: now, ...room } = heldIn(was, close, to);
+        expect(seen({ ...was, ...to, ...room }, now)).toEqual(seen(was, close));
+      }
+  });
+  it("is the same again when it's as it was", () => {
+    const away = heldIn(was, 1, { w: 450, h: 390 });
+    const back = heldIn({ ...was, w: 450, h: 390, left: away.left, right: away.right, down: away.down }, away.close, was);
+    expect(back.right).toBeCloseTo(270);
+    expect(back.down).toBeCloseTo(0);
+    expect(back.close).toBeCloseTo(1);
   });
 });

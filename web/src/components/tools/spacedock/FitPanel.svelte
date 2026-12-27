@@ -238,7 +238,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
   .which {
     margin-bottom: 10px;
@@ -252,7 +252,7 @@
   .near {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     margin-bottom: 10px;
   }
   .sorting {
