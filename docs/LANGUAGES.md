@@ -20,7 +20,7 @@ Find your change in the left column. Every row ends with the translations (the n
 | You changed | Do this | What fails if you don't |
 |---|---|---|
 | **Added words to a page** (a label, a hint, a title, an `aria-label`, a placeholder) | A key in `en.json`, named by where it is and what it is (`spacedock.loadout.copy`). Show it with `t()`, or `<T id>` for a bold word or a link. A count is a plural, a sentence is one message with values. | `web/lang-rules.test.ts` names the file and the words |
-| **Changed a string's English** | Same meaning: keep the key, change `en.json`, then `tools/words.py again <key>` and translate it again. New meaning: a new key, and `drop` the old one. A key is never renamed. | `tools/words.py changed` lists languages that still say the old English |
+| **Changed a string's English** | Same meaning: keep the key, change `en.json`, then `tools/words.py again <key>` and translate it again. New meaning: a new key, and `drop` the old one. A key is never renamed. | Nothing fails. `tools/words.py changed` lists the languages that kept their old words |
 | **Removed a string** | `tools/words.py drop <key>`: out of every language and the notes. | `lang-rules` ("uses every key") and `lang-files` |
 | **A new page or tool** | Its keys under a prefix of its own, and that prefix in `AREAS` in `web/src/lib/lang/edit.ts`, so the editor for a language of your own lists them under the right part. | They show under Other in the editor |
 | **An error, a refusal or a status sentence from the agent or a hub** | Make it with `said`, `refusal` or a `Coded` exception: a literal English template with named values and a literal code. Write the catalog again (`uv run python -m tests.agent.test_error_codes`, or `tests.hub.test_error_codes`). Add `error.<code>` to `en.json`, word for word as the template. The page says it through `told` or `sayOf`, never `.error` or `.message`. | `tests/agent/test_error_codes.py`, `tests/test_error_words.py`, `web/lang-errors.test.ts` |
@@ -60,7 +60,7 @@ Working with a coding agent, hand it this page and the language's page, and give
 ## Before you ask for review
 
 - [ ] `uv run python tools/words.py check` says every language is whole.
-- [ ] `uv run python tools/words.py changed` lists nothing.
+- [ ] You looked at every string `uv run python tools/words.py changed` lists: its English changed and a language kept its words. Words that still say it may stand.
 - [ ] `npm run check` and `npm test` in `web/`, `uv run pytest -q` and `uv run ruff check .` pass.
 - [ ] New codes are in the catalogs, and their `error.<code>` words match the templates.
 - [ ] Anything about trust is `locked`. Anything with a set room has a `max`.

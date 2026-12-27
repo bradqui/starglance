@@ -353,7 +353,7 @@ The pages were drawn for English, and **English looks exactly as it did**: whate
 - [ ] Looked at in all five designs, dark and light: `?design=holo&scheme=light` (and `?theme=DRAK` for a maker).
 - [ ] Desktop: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, with no scrollbar and nothing cut off. Fleet cards also at 2560×1440.
 - [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 and 1180×820, with touch on (`?phone=1` previews the phone layout in a desktop browser; a tablet needs a touch emulation, as `site/scripts/phone.mjs` does). With a mouse, nothing should have grown.
-- [ ] New, changed and removed words are in every language ([LANGUAGES.md](LANGUAGES.md); `uv run python tools/words.py check` and `changed`).
+- [ ] New, changed and removed words are in every language ([LANGUAGES.md](LANGUAGES.md); `uv run python tools/words.py check`, and a look at what `changed` lists).
 - [ ] New words are keys in `web/src/lang/en.json`, and the change reads right with `?lang=en-XA`: nothing in plain English, nothing cut off. `LANG_TAG=en-XA npm run phone` and `LANG_TAG=en-XA npm run screens` in `site/` say the same for every page they visit; run them with `de` and `ja` too after changing a row of tabs, a small label or anything with a set width.
 - [ ] English looks as it did: what makes room for longer words is `use:snug`, a `max`, wrapping, or a rule under `:root:not([lang="en"])`, never a new size for everybody.
 - [ ] Nothing jumps while readings change (play a recording: `uv run python -m starglance run --replay --open`).

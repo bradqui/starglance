@@ -225,10 +225,12 @@ def main(argv: list[str] | None = None, folder: Path = WORDS) -> int:
             old_words = stale(was_english, english, before(ref, tag, folder), read(folder, tag))
             wrong += len(old_words)
             if old_words:
-                print(f"{tag}: {len(old_words)} still say the old English: {', '.join(old_words)}")
-        if not wrong:
-            print("No language still says what English used to.")
-        return 1 if wrong else 0
+                print(f"{tag}: {len(old_words)} kept their words: {', '.join(old_words)}")
+        if wrong:
+            print("Their English changed. Look at each: words that still say it may stand.")
+        else:
+            print("No language kept its words where English changed.")
+        return 0
 
     if args.what == "fill":
         put: dict[str, str] = {}
