@@ -133,7 +133,8 @@ def standing(
 ) -> dict[str, str]:
     """Where each part of a loadout is, by its place (decision 393.1). ``fitted``: what differs on
     the ship now. What it comes with is always yours, on the ship or off it: nobody enters that.
-    A part in its place is that one; then each is taken once, in the order of the mounts."""
+    What you put on it since is the same part as in your records, not another. A part in its
+    place is that one; then each is taken once, in the order of the mounts."""
     now, then, stock = (
         {at: m.has for at, m, _ in walk(facts, worn(facts, mounts, p), frozenset()) if m.has}
         for p in (parts, fitted, {})
@@ -145,6 +146,15 @@ def standing(
         if then.get(at) == cls:
             out[at] = ON
             pool[cls] -= 1
+    # What you put on the ship is likely in your records too, and is one part, not two.
+    extra = {c: n for c in on if (n := on[c] - came[c]) > 0 and facts.part(c) is not None}
+    have = [[who, n] for who, n in have]
+    for cls, n in extra.items():
+        part = facts.part(cls)
+        for one in have:
+            if same(one[0], (part.id, part.name)):
+                less = min(one[1], n)
+                one[1], n = one[1] - less, n - less
     piles = [(HAVE, [[who, n] for who, n in have]), (LISTED, [[who, n] for who, n in listed])]
 
     def taken(part: Part) -> str:

@@ -1162,11 +1162,12 @@ class LocalServer:
         try:
             fitted, livery = self.tools.tool("spacedock").fitted(ship, cls)
             lists = self.tools.tool("shopping")
-            have, listed = tuple(lists.free()), tuple(lists.listed(ship or None, cls))
+            got, listed = lists.listed(ship or None, cls)
+            have = (*lists.free(), *got)
         except sqlite3.Error:
             log.exception("Tools: what you have can't be read")
             return None
-        return Yours(fitted, livery, have, listed)
+        return Yours(fitted, livery, have, tuple(listed))
 
     def _to_get(self, yours: list[dict]) -> dict[str, int]:
         """How many parts each loadout that isn't on its ship still takes, by its id. Only for

@@ -262,3 +262,14 @@ def test_what_a_ship_came_with_is_yours_wherever_it_is():
     # One gun moved to another place is the same gun.
     moved = {"left": "gun_b", "right": "gimbal_s2"}
     assert where(moved, fitted={"right/gun": "gun_b"}) == {"right": "get"}
+
+
+def test_a_part_on_the_ship_and_in_the_records_is_one():
+    """The two guns that are on it were entered when they were bought."""
+    fitted = {"left/gun": "gun_b", "right/gun": "gun_b"}
+    more = {**fitted, "left": "gimbal_b", "left/class_2": "gun_b", "spare": "shield_b"}
+    assert where(more, fitted=fitted, have=[(GUN_B, 2)]) == {"left": "get", "spare": "get"}
+    third = {"left": "gun_b", "right": "gimbal", "right/gun": "gun_b", "spare": "shield_b"}
+    one = {"left/gun": "gun_b"}
+    assert where(third, fitted=one, have=[(GUN_B, 1)])["right/gun"] == "get", "not twice"
+    assert where(third, fitted=one, have=[(GUN_B, 2)])["right/gun"] == "have", "a spare one is"

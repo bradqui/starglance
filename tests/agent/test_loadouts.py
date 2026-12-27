@@ -233,15 +233,13 @@ def test_a_loadout_goes_on_a_list_for_its_ship(bay):
         ("Shield B", 1, 1),
     ]
     assert one["lines"][0]["section"] == "Vehicle Weapons"
-    have, listed = tuple(shopping.free()), tuple(shopping.listed(ship, "KITE"))
-    yours = Yours(have=have, listed=listed)
-    assert Dock(bay.lists).to_get("KITE", *bay.dock.parts(lid)[1:], yours) == 0
-    assert shopping.listed("another", "KITE") == [], "for this ship, not for every one of its model"
+    assert held(bay, ship, lid) == {"gun_b": (0, 2, 0)}
+    assert shopping.listed("another", "KITE") == ([], []), "for this ship, not all of its model"
     # The same part for a ship you plan is on the same line.
     add(list=one["id"], **{"for": {"cls": "KITE"}})
     line = shopping.state()["lists"][0]["lines"][0]
     assert (line["amount"], [x["n"] for x in line["ships"]]) == (4, [2, 2])
-    assert [n for _, n, _ in shopping.listed(None, "KITE")] == [2, 1]
+    assert [n for _, n, _ in shopping.listed(None, "KITE")[1]] == [2, 1]
     shopping.do_amount(Ask({"action": "x", "need": line["id"], "amount": 3}, None))
     assert [x["n"] for x in shopping.state()["lists"][0]["lines"][0]["ships"]] == [2, 1]
     for body, why in (
@@ -254,6 +252,33 @@ def test_a_loadout_goes_on_a_list_for_its_ship(bay):
         with pytest.raises(ValueError, match=why):
             add(**body)
     assert len(shopping.state()["lists"]) == 1, "nothing of those was added"
+
+
+def held(bay, ship: str, lid: str) -> dict[str, tuple[int, int, int]]:
+    """Each part of a loadout that isn't on the ship: how many you have, are listed, are to get."""
+    shopping = bay.tools.tool("shopping")
+    got, listed = shopping.listed(ship, "KITE")
+    yours = Yours(bay.dock.fitted(ship, "KITE")[0], None, (*shopping.free(), *got), tuple(listed))
+    wants = Dock(bay.lists).ship("KITE", *bay.dock.parts(lid)[1:], yours)["wants"]
+    return {p["cls"]: (p["have"], p["listed"], p["get"]) for p in wants["parts"]}
+
+
+def test_what_was_got_stays_got_when_its_list_is_finished(bay):
+    lid = bay.fit(["left/gun", "right/gun"], "gun_b")["loadout"]
+    shopping, ship = bay.tools.tool("shopping"), owned(bay.tools, "Test Kite", "class:KITE")
+    ask = lambda **kw: Ask({"action": "x", **kw}, SimpleNamespace(lists=bay.lists))  # noqa: E731
+    parts, whose = [{"cls": "gun_b", "n": 2}], {"ship": ship, "cls": "KITE"}
+    shopping.do_add_parts(ask(list=None, parts=parts, **{"for": whose}))
+    (one,) = shopping.state()["lists"]
+    need = one["lines"][0]["id"]
+    shopping.do_got(ask(need=need, amount=1))
+    assert held(bay, ship, lid) == {"gun_b": (1, 1, 0)}, "one in hand, one still wanted"
+    shopping.do_list_done(ask(list=one["id"], done=True))
+    assert held(bay, ship, lid) == {"gun_b": (1, 0, 1)}, "what was never got is to get again"
+    (eid,) = [h["id"] for h in shopping.state()["lists"][0]["lines"][0]["got"]]
+    with bay.tools.store.write() as db:
+        bay.tools.ledger.gone(db, eid, "sold", 1)
+    assert held(bay, ship, lid) == {"gun_b": (0, 0, 2)}, "sold since: met, and no longer yours"
 
 
 def test_what_a_ship_wears_now_isnt_to_get(bay):

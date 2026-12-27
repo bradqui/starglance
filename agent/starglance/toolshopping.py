@@ -493,16 +493,29 @@ class Shopping(Changing):
                 out.append((self._what(h), int(n), where))
         return out
 
-    def listed(self, ship: str | None, cls: str) -> list[tuple[tuple[str, str], int, str]]:
-        """What the open lists have for a ship: each thing by its id and name, how many, and on
-        which list. One of yours also counts what was listed for its model before you had it."""
-        out = []
+    def listed(
+        self, ship: str | None, cls: str
+    ) -> tuple[list[tuple[tuple[str, str], int, str]], list[tuple[tuple[str, str], int, str]]]:
+        """What the lists have for a ship: what was got for it, on a finished list too, which
+        you have while it isn't gone; and what the open ones still want. Each by its id and name,
+        how many, and which list. What was got goes to a line's ships in their order. One of yours
+        also counts what was listed for its model before you had it."""
+        got, wanted = [], []
         for r in self._lists():
-            for n in self._lines(r["id"]) if r["state"] == "open" else ():
-                for x in self._own(n).get("ships", ()):
-                    if x["ship"] == ship if x["ship"] else x["cls"] == cls:
-                        out.append((self._me(n), x["n"], r["name"]))
-        return out
+            for n in self._lines(r["id"]):
+                ships = self._own(n).get("ships", ())
+                counted = self.ledger.counted(FOR, n["id"]) if ships else ()
+                have = int(sum(x for h, x in counted if h["phase"] != "gone"))
+                met = int(sum(x for _, x in counted))
+                for x in ships:
+                    mine = x["ship"] == ship if x["ship"] else x["cls"] == cls
+                    here, done = min(x["n"], have), min(x["n"], met)
+                    have, met = have - here, met - done
+                    if mine and here:
+                        got.append((self._me(n), here, f"got for {r['name']}"))
+                    if mine and x["n"] > done and r["state"] == "open":
+                        wanted.append((self._me(n), x["n"] - done, r["name"]))
+        return got, wanted
 
     # -- crafting, and its materials
 

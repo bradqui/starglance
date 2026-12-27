@@ -399,7 +399,8 @@ export function forShips(l: Line): string {
   const s = l.ships ?? [];
   if (!s.length) return "";
   const all = s.reduce((n, x) => n + x.n, 0);
-  return `For ${s.map((x) => (s.length > 1 || all < l.amount ? `${x.name} (${x.n})` : x.name)).join(" and ")}`;
+  const said = s.map((x) => (s.length > 1 || all < l.amount ? `${x.name} (${x.n})` : x.name));
+  return `For ${[said.slice(0, -1).join(", "), said.at(-1)].filter(Boolean).join(" and ")}`;
 }
 
 /** Several ship parts at once, onto a list or a new one by this name (decision 393.1). */
