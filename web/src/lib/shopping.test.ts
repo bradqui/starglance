@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byPlace, canCraft, heldAt, lineCost, listedIds, materialsOf, much, oreComing, parsePrice, parseQuality, parseScu, progress, shown, stopCost, stops, toMine, towards, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
+import { forShips, byPlace, canCraft, heldAt, lineCost, listedIds, materialsOf, much, oreComing, parsePrice, parseQuality, parseScu, progress, shown, stopCost, stops, toMine, towards, target, waitsFor, wantedOn, withPlan, type Line, type List, type Material, type ShoppingPart, type Where } from "./shopping.svelte";
 
 const line = (what: string, place: string, ring: number | null, extra: Partial<Line> = {}, shop = "Example Outfitters", price = 10): Line => ({
   id: what,
@@ -187,4 +187,12 @@ describe("crafting", () => {
       expect(towards(dig)).toEqual({ ore: 1.7, refining: 2, refined: 0.4, best: 700, good: 2.5 });
     });
   });
+});
+
+it("says which ships a line is for", () => {
+  const line = (amount: number, ...ships: [string, number][]) => ({ amount, ships: ships.map(([name, n]) => ({ name, n })) }) as never;
+  expect(forShips(line(2))).toBe("");
+  expect(forShips(line(2, ["Kite", 2]))).toBe("For Kite");
+  expect(forShips(line(3, ["Kite", 2]))).toBe("For Kite (2)");
+  expect(forShips(line(3, ["Kite", 1], ["Barge", 1], ["Heron", 1]))).toBe("For Kite (1), Barge (1) and Heron (1)");
 });

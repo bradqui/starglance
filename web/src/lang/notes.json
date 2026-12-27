@@ -852,5 +852,9 @@
   "share.send.layout.none": { "note": "In a list of your layouts: no layout." },
   "share.send.layout.option": { "note": "A layout's name and the screen it's made for." },
   "share.send.by.hint": { "locked": true },
-  "share.send.failed": { "note": "{why} is a sentence that says what went wrong." }
+  "share.send.failed": { "note": "{why} is a sentence that says what went wrong." },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
 }
