@@ -373,8 +373,10 @@ def test_every_action_is_sampled_and_leaves_an_event(tool):
         assert all(r["tool"] == tool.id and r["kind"].startswith(f"{tool.id}.") for r in fresh)
     assert done == set(tool.actions())
     kept = db.execute("SELECT details FROM holdings").fetchall()
-    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}, "its own only"
-    kept = db.execute("SELECT details FROM records").fetchall()
+    # What the shared Bought part puts in the ledger says which purchase it was (406.1).
+    mine = [d for r in kept if set((d := json.loads(r["details"])).get("cargo", ())) != {"bought"}]
+    assert {k for d in mine for k in d} <= {tool.id}, "its own only"
+    kept = db.execute("SELECT details FROM records WHERE tool = ?", (tool.id,)).fetchall()
     assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}
 
 

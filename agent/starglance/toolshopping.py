@@ -43,7 +43,7 @@ from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_o
 from .toolbought import PURCHASE, RENTED
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask, Awaited, Meant, Wanted
-from .toolledger import EPS, FITTED, Source, rounded
+from .toolledger import COMMODITY, EPS, FITTED, Source, rounded
 
 MAX_AMOUNT = 9999
 MAX_LISTS = 200
@@ -62,7 +62,7 @@ FOR = "need"
 
 MATERIAL = "refined"
 """The ledger's kind for material that's weighed."""
-WEIGHED = (MATERIAL, "commodity")
+WEIGHED = (MATERIAL, COMMODITY)
 """And all it can be: one a shop sells that no refinery makes is a commodity."""
 ORE = "ore"
 """What becomes it once it's refined, by the same name; until then it counts for nothing."""

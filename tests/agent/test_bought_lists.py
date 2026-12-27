@@ -200,9 +200,8 @@ def test_a_yes_puts_it_in_the_ledger_if_it_isnt(shop):
 
 def test_what_cant_be_counted_says_why(shop):
     ledger(shop, "for_lists", how="ask")
-    new_list(shop, "Refit")
+    new_list(shop, "Refit", 2)
     need, pid = shop.line(SHIELD)["id"], buy(shop)
-    shop.add(SHIELD, 1)
     ledger(shop, "not_bought", id=pid)
     with pytest.raises(ValueError, match="isn't yours"):
         shop.do("count", need=need, purchase=pid)
