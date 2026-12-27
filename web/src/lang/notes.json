@@ -1953,5 +1953,7 @@
   "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
   "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
   "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
-  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." },
+  "holo.load.paint_loading": { "note": "Under the loading bar of a 3D ship in Spacedock, when a livery (a paint) was picked: the ship's model with its paint is being downloaded. Then come 'holo.load.paint_preparing' and 'holo.load.painting'." },
+  "holo.load.painting": { "note": "The livery picked is being put on the ship." }
 }

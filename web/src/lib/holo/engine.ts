@@ -1447,10 +1447,10 @@ export class HoloView {
     const bag: Bag = { lease: new Lease(), mats: [] };
     const mine: Progress = (got, total, done) => {
       if (token !== this.token) return;
-      if (done) this.progress(`Preparing ${name}`);
-      else this.progress(`Loading ${name}`, got, total);
+      if (done) this.progress(t("holo.load.preparing", { name }));
+      else this.progress(t("holo.load.loading", { name }), got, total);
     };
-    this.progress(`Loading ${name}`);
+    this.progress(t("holo.load.loading", { name }));
     try {
       const got = await bag.lease.take(glb(url, ship ? BUDGET.ship : BUDGET.item, mine));
       if (token !== this.token) return this.discard(bag);
@@ -1686,7 +1686,7 @@ export class HoloView {
         }
         if (!still()) return;
       }
-      if (bag.painted!.now !== coat) this.progress("Painting it");
+      if (bag.painted!.now !== coat) this.progress(t("holo.load.painting"));
       if ((await bag.painted!.wear(coat, has ?? null, still)) && still()) {
         this.opts.dock?.onPainted?.(coat, bag.painted!.paint);
         say("on");
@@ -1698,7 +1698,7 @@ export class HoloView {
   /** Its painted hull, on the ship and out of sight, unless the ship went meanwhile. */
   private async paintable(url: string, ship: Root): Promise<void> {
     const here = () => this.active === ship;
-    const buf = await download(url, (got, total, done) => here() && this.coat !== null && this.progress(done ? "Preparing the painted ship" : "Loading the painted ship", got, total));
+    const buf = await download(url, (got, total, done) => here() && this.coat !== null && this.progress(t(done ? "holo.load.paint_preparing" : "holo.load.paint_loading"), got, total));
     const painted = await inTurn(async () => {
       if (!here()) throw new Error("another ship");
       return PaintedShip.of(await parseGlb(coarse ? withoutDecals(buf) : buf));
