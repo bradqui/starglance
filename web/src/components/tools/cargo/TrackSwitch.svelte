@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One switch for what's tracked: a kind's or an item's (decision 0.2). It goes back when the
+  // One switch for what's tracked: a kind's or an item's (decision 408.2). It goes back when the
   // change couldn't be made.
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
 

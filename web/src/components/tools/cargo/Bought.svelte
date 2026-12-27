@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Everything you bought, by day, the newest first (decision 0.1): tracked or not, named or not.
+  // Everything you bought, by day, the newest first (decision 408.1): tracked or not, named or not.
   // Nothing filters one out but a search. What was taken back is at the foot, to put back.
   import { askOlder, aUEC, byDay, clock, eachOf, findBought, mark, muchOf, nameOf, sectionOf, every, type BoughtState, type Purchase } from "../../../lib/bought";
   import { onMe, whereSaid, type Thing } from "../../../lib/cargo";

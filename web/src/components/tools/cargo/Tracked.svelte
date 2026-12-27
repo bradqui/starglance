@@ -1,5 +1,5 @@
 <script lang="ts">
-  // What goes in the Ledger by itself when you buy it (decision 0.2): a switch for each kind,
+  // What goes in the Ledger by itself when you buy it (decision 408.2): a switch for each kind,
   // with the items that aren't as their kind is. It's about later purchases only.
   import { aboutKind, exceptions, nameOf, type BoughtState, type Own } from "../../../lib/bought";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";

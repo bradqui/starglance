@@ -1,4 +1,4 @@
-// What you bought, by the game's log, in the Ledger (spec decisions 0.1, 0.2 and 406.1 to 406.3). It comes in
+// What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
 // the live feed with the rest of the Ledger; older purchases are asked for.
 import { ME, title, type Thing } from "./cargo";
 import { toolCall } from "./tools.svelte";

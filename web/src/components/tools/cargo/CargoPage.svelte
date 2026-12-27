@@ -72,7 +72,7 @@
   let factionsFailed = $state(false);
   let faction = $state<string | null>(null);
 
-  // What you bought (decision 0.1): everything, so most of it is in no place of yours. What's
+  // What you bought (decision 408.1): everything, so most of it is in no place of yours. What's
   // tracked is a page of its own, one press from it.
   const shop = $derived(s?.bought ?? null);
   const BOUGHT = "bought";

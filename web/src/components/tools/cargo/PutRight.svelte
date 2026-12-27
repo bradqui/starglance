@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Where something you bought is, put right with one press (decision 0.1): the game's log doesn't
+  // Where something you bought is, put right with one press (decision 408.1): the game's log doesn't
   // say where it went, so it's where it was bought until you say.
   import { likely, type Place } from "../../../lib/bought";
   import { whereSaid, type Spot, type Thing } from "../../../lib/cargo";

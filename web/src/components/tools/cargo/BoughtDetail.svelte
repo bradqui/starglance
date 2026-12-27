@@ -1,6 +1,6 @@
 <script lang="ts">
-  // One purchase (decision 0.1): what it is and where it went, put right with one press. What's
-  // about this one and what's about later ones are two headings, never mixed (0.2).
+  // One purchase (decision 408.1): what it is and where it went, put right with one press. What's
+  // about this one and what's about later ones are two headings, never mixed (408.2).
   import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, kindOf, muchOf, nameOf, sectionOf, trackedBy, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
   import { amount, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
