@@ -120,7 +120,7 @@ Spacedock shows any ship the way it comes, and what else goes on it.
 
 - **Pick a ship.** Yours are listed first, with the one you're in at the top, then every ship in your game's files. **I have this ship** adds it to your Ledger.
 - **Its mounts** are in groups: weapons, missiles and bombs, systems, utility and flight. What sits on another mount is inside it, like a gun on its gimbal. A mount marked **Part of the ship** can't be changed.
-- **See it in 3D,** with its guns and racks, if you click **Show it** when Spacedock asks. The ship stands between its mounts, with a line to where each one is. Drag to turn it, and double-click to put it back. You can also click a gun or another part on the ship itself, or tap it. When you click a mount, the ship turns to it and comes closer, and the other mounts are out of the way until you close it. On a phone, the ship is above the list. The models come from FleetYards.net, under the same setting as the ship in your cockpit.
+- **See it in 3D,** with its guns and racks, if you click **Show it** when Spacedock asks. The ship stands between its mounts, with a line to where each one is. Drag to turn it, and double-click to put it back. **Angle**, **Top** and **Side** under it show it from there, and on a PC the mouse wheel brings it closer. You can also click a gun or another part on the ship itself, or tap it. When you click a mount, the ship turns to it and comes closer, and the other mounts are out of the way until you close it. On a phone, the ship is above the list. The models come from FleetYards.net, under the same setting as the ship in your cockpit.
 - **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
 - **Parts no shop sells** are in a list of their own under the ones you can buy or craft.
 - **Click a part** for all its figures and every shop that sells it. You can add it to a shopping list from there.
@@ -146,7 +146,7 @@ A loadout can have a livery too. Click **Livery**, under the ship's mounts.
 
 - **Click one** to see it on the 3D ship. That's only a look: **Put it on** keeps it in the loadout. The guns and other parts on the ship are plain metal while it's painted.
 - **Not in 3D** marks those FleetYards.net can't show on the ship. With pictures switched on, you see most of them anyway.
-- **Painted**, under the ship, shows it in its livery all the time, or in the paint it comes in. Click it again for the hologram. Every ship has this button, and it says so when FleetYards.net has no painted model.
+- **Painted**, under the ship, shows it in its livery all the time, or in the paint it comes in. **Hologram** goes back. If FleetYards.net has no painted model of a ship, it says so there.
 - **A price** shows for the few that shops in the game sell, with **Where to buy it**.
 
 A painted ship is a bigger download, about 5 to 40 MB for each ship, and takes a few seconds. Some big ships are too much for a phone or tablet.

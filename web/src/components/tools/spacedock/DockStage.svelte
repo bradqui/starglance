@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  import type { DockLook } from "../../../lib/holo/spots";
+
+  // The next ship is seen from where the last one was.
+  let last: DockLook = "angle";
+</script>
+
 <script lang="ts">
   // The picked ship in 3D with its mounts around it, a line from each box to where it is
   // (decision 381.1). With a mount open the boxes go, and the ship has the room. With less room the ship is over the list of mounts. Boxes stay where they are
@@ -6,6 +13,7 @@
   import { onMount, untrack, type Snippet } from "svelte";
   import { useDesign } from "../../../lib/designs";
   import type { CoatState, HoloView } from "../../../lib/holo/engine";
+  import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
   import { findMount, meant, mountName, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
@@ -19,6 +27,7 @@
     oncoat,
     livery,
     stay,
+    wheel,
     painted,
     unpainted,
     onpainted,
@@ -40,6 +49,8 @@
     livery: DockMount | null;
     /** The ship stays in view while the page scrolls under it. */
     stay: boolean;
+    /** The page has nothing to scroll here, so the wheel brings the ship closer. */
+    wheel: boolean;
     /** Shown painted for good, and how to change that; null while its liveries are open. */
     painted: boolean | null;
     /** Why it's a hologram all the same, in a few words; "" when it isn't. */
@@ -63,6 +74,13 @@
   let here = $state(false);
   let sides = $state.raw<{ left: DockMount[]; right: DockMount[] }>({ left: [], right: [] });
   let marks: Marks = {};
+  /** Which view the ship is seen from, null for none of them. */
+  let view = $state<DockLook | null>(null);
+  const LOOKS: { id: DockLook; label: string }[] = [
+    { id: "angle", label: "Angle" },
+    { id: "top", label: "Top" },
+    { id: "side", label: "Side" },
+  ];
   /** The place under the mouse, and where the mouse came upon it. */
   let hovered = $state.raw<{ spot: string; at: [number, number] } | null>(null);
   const under = $derived(hovered ? (findMount(ship.mounts, rowOf(ship.mounts, hovered.spot))?.mount ?? null) : null);
@@ -139,9 +157,14 @@
             onSettled: () => (sort = true),
             onCoat: (state) => oncoat(state),
             onPick: (spot) => onplace(meant(ship.mounts, spot)),
+            onView: (v) => {
+              view = v;
+              if (v) last = v;
+            },
             onHover: (spot, at) => (hovered = spot === null ? null : { spot: meant(ship.mounts, spot), at }),
           },
         });
+        holo.look(last);
         mo = new MutationObserver(() => holo?.setStyle(STYLE[design()], tints(host, design())));
         mo.observe(host.closest<HTMLElement>("[data-design]") ?? document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-design", "data-look"] });
       })
@@ -166,6 +189,7 @@
   // Other parts than it comes with, once they're fitted (decision 385.1).
   $effect(() => holo?.setParts(wornOf(ship.mounts)));
   $effect(() => holo?.setCoat(coat));
+  $effect(() => holo?.setWheel(wheel));
   // Nothing on it is picked while its liveries are looked at.
   $effect(() => holo?.setPlaces(painted === null ? [] : pickable(ship.mounts)));
   $effect(() => {
@@ -211,9 +235,18 @@
       <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {under.has?.name || "Empty"}</div>
     {/if}
   </div>
-  {#if painted !== null}
-    <button type="button" class="set-btn small coat" class:on={painted} aria-pressed={painted} title="The ship in its livery, or as a hologram" onclick={() => onpainted(!painted)}>{unpainted ? `Painted: ${unpainted}` : "Painted"}</button>
-  {/if}
+  <div class="views">
+    <div class="view-tabs small" use:slides={view} role="group" aria-label="See the ship from">
+      {#each LOOKS as l (l.id)}<button type="button" class:on={view === l.id} aria-pressed={view === l.id} onclick={() => holo?.look(l.id)}>{l.label}</button>{/each}
+    </div>
+    {#if painted !== null}
+      <div class="view-tabs small" use:slides={painted} role="group" aria-label="How the ship is shown">
+        <button type="button" class:on={!painted} aria-pressed={!painted} onclick={() => onpainted(false)}>Hologram</button>
+        <button type="button" class:on={painted} aria-pressed={painted} title="In its livery, or the paint it comes in" onclick={() => onpainted(true)}>Painted</button>
+      </div>
+    {/if}
+    {#if unpainted}<span class="note" role="status">{unpainted}</span>{/if}
+  </div>
   {#if flank}
     <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
       {@render boxes(sides.left)}
@@ -266,17 +299,23 @@
     inset: 0;
     height: auto;
   }
-  /* In the ship's middle, clear of the boxes, at the foot of the picture. */
-  .coat {
+  /* Under the ship; between its boxes they're at the foot of the picture. */
+  .views {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 8px;
+    padding: 6px 0;
+  }
+  .flank > .views {
     position: absolute;
     z-index: 1;
     left: 50%;
-    top: clamp(170px, 30vh, 300px);
-    transform: translate(-50%, calc(-100% - 8px));
-  }
-  .flank > .coat,
-  .focus > .coat {
-    top: 100%;
+    bottom: 0;
+    max-width: 100%;
+    transform: translateX(-50%);
   }
   .view {
     position: absolute;
