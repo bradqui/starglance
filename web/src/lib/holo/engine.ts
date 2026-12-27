@@ -14,19 +14,23 @@
 import * as THREE from "three";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { START, clampPitch, tidyAngle, type Angle } from "./angle";
+import { FRONT, START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
-import { FY, fileAt, getJSON, gunHolo, sizeOf, slugFor } from "./models";
-import { closeUp, faceOn, portPaths, shortWay } from "./spots";
+import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
+import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
+import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, middled, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
 export type GunState = "ready" | "notready" | "off";
+/** What became of a livery that was asked for; "" for the hologram. */
+export type CoatState = "" | "on" | "none" | "big" | "failed";
 export type Face = "front" | "right" | "rear" | "left";
 
 export interface HoloColors {
@@ -85,7 +89,8 @@ export interface HoloOptions {
   /** The big view, held still: the angle it was dragged to, or none after a double-click
    * put it back at the start. */
   onAngle?: (angle: Angle | null) => void;
-  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are. Nothing
+  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are; and an
+   * opened item's (389.1), which has none. Nothing
    * in it moves by itself, so it's drawn only when something changed. */
   dock?: {
     /** Where each mark is, in the page's own pixels, after a frame that may have moved them:
@@ -93,11 +98,28 @@ export interface HoloOptions {
     onMarks: (at: Record<string, ([number, number] | null)[]>) => void;
     /** The ship is here, or was turned by hand and let go: the marks come right after. */
     onSettled: () => void;
+    /** A place that can be picked was clicked or tapped, on its part or close to it (decision 388.1). */
+    onPick: (spot: string) => void;
+    /** The mouse is over one, and where in the view; null when it's over none. */
+    onHover: (spot: string | null, at: [number, number]) => void;
+    /** Which of `VIEWS` the ship is seen from now: null once it's turned by hand, and while it's
+     * turned to a mount (decision 392.1). */
+    onView: (view: DockLook | null) => void;
+    /** What became of the livery it was to wear (decision 386.1): it's "on", or the ship is a
+     * hologram since there's none for it ("none"), its file is too much for this device ("big")
+     * or it didn't load ("failed"). */
+    onCoat: (state: CoatState) => void;
+    /** It's painted: in which livery, "" for its own paint, and the picture that is of. */
+    onPainted?: (coat: string, picture: unknown) => void;
   };
 }
 
 // ---------------------------------------------------------------- loading files
 
+/** Where parts have their own places, learned from every ship shown that comes with them. */
+const learned = new Map<string, Offset>();
+/** What's drawn as the hull is and not over it: the guns are what to see, and pods are big. */
+const FAINT = /^(Missile|Bomb|Container)/;
 const WEAPON_TYPES = ["WeaponGun", "Turret", "MissileLauncher", "Missile", "TractorBeam", "WeaponMining", "UtilityTurret"];
 // The decoder works in threads of its own, which keep what they grew to (some 150 MB after
 // one small ship, 1.3 GB after four big ones): once nothing has been loading for a moment
@@ -123,7 +145,7 @@ function parseGlb(buf: ArrayBuffer): Promise<THREE.Object3D> {
     // given and keeps that, and what takes the time is the thinning after it, not this
     // (four ships were ready as soon with one thread as with four, at 1 GB less).
     const draco = new DRACOLoader().setWorkerLimit(1).setDecoderPath(`${import.meta.env.BASE_URL}draco/`);
-    loader = { gltf: new GLTFLoader().setDRACOLoader(draco), draco };
+    loader = { gltf: new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder), draco };
   }
   const { gltf } = loader;
   clearTimeout(closing);
@@ -151,6 +173,11 @@ const models = new Keep<THREE.Object3D>((coarse ? 128 : 384) * 1048576, (scene, 
   }),
 );
 type Model = Kept<THREE.Object3D>;
+/** A painted hull's file at most where there's little memory: about what a medium ship's is. */
+const PAINTED_MAX = coarse ? 16 * 1048576 : Infinity;
+/** How far a press may go and still be a tap. */
+const TAP_PX = 6;
+const PAINT_IDLE_MS = 30_000;
 const UNUSED = new THREE.MeshBasicMaterial();
 const pause = () => new Promise<void>((r) => setTimeout(r));
 
@@ -643,6 +670,7 @@ function shared(): THREE.WebGLRenderer | null {
     });
     canvas.addEventListener("webglcontextrestored", () => {
       lost = false;
+      dark();
       for (const v of views) v.wake();
     });
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
@@ -679,11 +707,11 @@ type Fit = { k: number; c: THREE.Vector3; half: THREE.Vector3; floor: number };
 /** `gun`: which of the fitted guns this draws (its state sets the colour). */
 type ShaderMat = THREE.ShaderMaterial & { userData: { role: string; gun?: number; spot?: string; lit?: boolean } };
 type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boolean; gun?: number; spot?: string; lit?: boolean } };
-/** Where Spacedock's view is seen from, how close, how much of each side is covered, and the
- * point it looks at. */
-type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; x: number; y: number; z: number };
+/** Where Spacedock's view is seen from, how close, how much of each side is covered, how far down
+ * from the middle it's drawn, and the point it looks at. */
+type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; down: number; x: number; y: number; z: number };
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
-type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[] };
+type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[]; /** Of the parts put on it since. */ worn?: Bag; /** Its painted hull. */ painted?: PaintedShip };
 /** One shield face's piece of the ring: its faint track (full strength), its bar and the
  * bar's halo. */
 type Arc = {
@@ -808,11 +836,37 @@ export class HoloView {
   /** What's asked about, by its id: for each of its places, the paths to look for in turn. */
   private marks: Record<string, string[][]> = {};
   private lit: string[] = [];
+  private worn: WornPart[] = [];
+  /** The parts on the ship now that it doesn't come with, and what they took the place of. */
+  private dressed: { key: string; hidden: THREE.Object3D[]; tops: THREE.Object3D[]; spots: Map<string, THREE.Object3D> } | null = null;
+  private dressing = 0;
+  /** Where the whole ship is seen from, and by which of the views, null by hand. */
+  private view_: DockLook | null = null;
+  /** The whole ship is looked at, though a mount is open. */
+  private whole = false;
+  private wheels = false;
+  private places: string[][] = [];
+  private ray = new THREE.Raycaster();
+  /** What's pressed hasn't gone anywhere yet. */
+  private tap = false;
+  private pointer: [number, number] | null = null;
+  private hovered: string | null = null;
+  private looking = 0;
+  private sun: THREE.DirectionalLight | null = null;
+  private coat: string | null = null;
+  private painting = 0;
+  private washing = 0;
+  /** The painted hull on its way, and of which ship. */
+  private hull: { ship: Root; ready: Promise<void> } | null = null;
+  /** The ship on show is painted, not a hologram. */
+  private solid = false;
   /** How much of each side is covered, in the page's pixels: the ship keeps to the rest. */
-  private room = { left: 0, right: 0 };
+  private room = { left: 0, right: 0, down: 0 };
   private close = 1;
   /** Where the player left it, to go back to from a mount. */
-  private left: Angle = START;
+  private left = VIEWS.angle;
+  /** An item's: where it's first seen from, and again after a double-click. A ship has `VIEWS`. */
+  private start: typeof VIEWS.angle | null = null;
   private settling = false;
   /** The mount it's turned to, by its places; null: the whole ship. */
   private mount: string[] | null = null;
@@ -848,6 +902,11 @@ export class HoloView {
     this.barI = this.barEl.querySelector("i")!;
     this.loadTxt = this.loadEl.querySelector("span")!;
     this.scene.add(this.world, this.base);
+    if (opts.dock) {
+      this.sun = new THREE.DirectionalLight("#fff4e6", 2.2);
+      this.sun.position.set(3, 6, 4);
+      this.scene.add(this.sun);
+    }
 
     if (!opts.mini) {
       this.canvas.addEventListener("pointerdown", (e) => {
@@ -860,40 +919,76 @@ export class HoloView {
           this.drag = null;
           if (this.opts.dock) {
             if (this.mount) return this.turnTo(this.mount);
-            this.left = START;
             this.settling = true;
-            return this.turnTo(null);
+            if (!this.start) return this.look("angle");
+            this.left = this.start;
+            return this.goBack();
           }
           ({ yaw: this.yaw, pitch: this.pitch } = START);
           this.opts.onAngle?.(null);
           return;
         }
         this.drag = { x: e.clientX, y: e.clientY };
+        this.tap = !again;
+        this.hover(null);
         this.canvas.setPointerCapture(e.pointerId);
       });
       this.canvas.addEventListener("pointermove", (e) => {
-        if (!this.drag) return;
+        if (!this.drag) {
+          if (this.opts.dock && e.pointerType === "mouse") this.hover([e.offsetX, e.offsetY]);
+          return;
+        }
+        // A finger shakes: until it has gone somewhere it's a tap, and nothing turns.
+        if (this.tap && this.opts.dock && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) < TAP_PX) return;
+        this.tap = false;
         this.going = null;
         this.yaw -= (e.clientX - this.drag.x) * 0.008;
         const pitch = this.pitch + (e.clientY - this.drag.y) * 0.006;
         // A mount can be under the ship.
         this.pitch = this.opts.dock ? Math.max(-1.2, Math.min(1.5, pitch)) : clampPitch(pitch);
+        this.relevel();
         this.drag = { x: e.clientX, y: e.clientY };
       });
       const letGo = () => {
         if (!this.drag) return;
         this.drag = null;
         if (this.opts.dock) {
-          // Turned while it's close to a mount: that's for looking, and the whole ship is as it was.
-          if (this.mount) return;
-          this.left = { yaw: this.yaw, pitch: this.pitch };
+          // Turned while a mount is open: that's for looking, and the whole ship is as it was.
+          if (this.mount) {
+            this.whole = false;
+            return this.sayView();
+          }
+          this.left = { yaw: this.yaw, pitch: this.pitch, close: this.close };
+          this.view_ = null;
+          this.sayView();
           this.stale = true;
           return this.opts.dock.onSettled();
         }
         // Held still, where it was left is the angle every still ship shows.
         if (!this.spinning) this.opts.onAngle?.(tidyAngle({ yaw: this.yaw, pitch: this.pitch }));
       };
-      this.canvas.addEventListener("pointerup", letGo);
+      this.canvas.addEventListener("pointerup", (e) => {
+        const tapped = this.opts.dock && this.drag && this.tap;
+        if (!tapped) return letGo();
+        this.drag = null;
+        const spot = this.placeAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? 10 : 26);
+        if (spot) this.opts.dock!.onPick(spot);
+      });
+      this.canvas.addEventListener("pointerleave", () => this.hover(null));
+      this.canvas.addEventListener(
+        "wheel",
+        (e) => {
+          // Only where the page has nothing to scroll; with Ctrl it's the browser's own zoom.
+          if (!this.opts.dock || !this.wheels || e.ctrlKey || !this.active) return;
+          e.preventDefault();
+          this.going = null;
+          this.close = zoomed(this.close, e.deltaMode ? e.deltaY * 16 : e.deltaY);
+          if (!this.mount) this.left = { ...this.left, close: this.close };
+          this.relevel();
+          this.stale = true;
+        },
+        { passive: false },
+      );
       this.canvas.addEventListener("pointercancel", letGo);
     }
     this.ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resize()) : null;
@@ -961,6 +1056,10 @@ export class HoloView {
   /** A ship's materials and its hold on the models, given back. */
   private discard(bag: Bag | undefined) {
     if (!bag) return;
+    bag.painted?.dispose();
+    bag.painted = undefined;
+    this.discard(bag.worn);
+    bag.worn = undefined;
     bag.lease.release();
     for (const m of bag.mats) {
       m.dispose();
@@ -987,6 +1086,7 @@ export class HoloView {
       e.depthTest = false;
     }
     for (const me of meshes) {
+      if (role !== "hull") me.userData.holo = m;
       if (!me.geometry.attributes.normal) me.geometry.computeVertexNormals();
       if (!over) {
         const occ = new THREE.Mesh(me.geometry, OCCLUDE);
@@ -1175,6 +1275,7 @@ export class HoloView {
       if (token !== this.token) return null;
       const root = new THREE.Group();
       root.add(this.holo(hull, "hull", bag));
+      root.userData.slug = slug;
       // The ports: position and rotation in the model's frame (metres), nested ones relative
       // to their parent. The guns are the ones fitted (from the telemetry), placed on mounts
       // of their size, since the telemetry doesn't say which mount.
@@ -1184,6 +1285,10 @@ export class HoloView {
       const mounts: { node: THREE.Object3D; url: Promise<string | null | undefined> | string | undefined; role: string; gun?: number; spot: string }[] = [];
       const paths = portPaths(lp.ports ?? []);
       const spots = (root.userData.spots = new Map<string, THREE.Object3D>());
+      const stock = (root.userData.stock = new Map<string, StockPort & { node: THREE.Object3D }>());
+      const outside = this.opts.dock ? OUTSIDE : WEAPON_TYPES;
+      const holds = new Map<string, string>();
+      for (const [cls, url] of items) if (url) keepHolo(cls, url);
       for (const [i, p] of (lp.ports ?? []).entries()) {
         const n = new THREE.Object3D();
         n.position.fromArray(p.position ?? [0, 0, 0]);
@@ -1192,9 +1297,14 @@ export class HoloView {
         nodes.set(p.name, n);
         const { path: spot, known } = paths[i];
         if (known && !spots.has(spot)) spots.set(spot, n);
+        const offset = { position: p.position ?? [0, 0, 0], rotation: p.rotation ?? [0, 0, 0, 1] };
+        const carrier = p.parent ? holds.get(p.parent) : undefined;
+        if (carrier && p.position) learned.set(placeKey(carrier, p.name), offset);
+        holds.set(p.name, p.defaultItem ?? "");
+        if (!stock.has(spot)) stock.set(spot, { cls: p.defaultItem ?? "", offset, known, inHull: !!p.defaultItem && !p.stripped, hidden: p.geometry === false, node: n });
         const types = (p.types ?? []).map((t) => t.type);
-        if (!p.defaultItem || !p.stripped || p.inParentHolo || p.geometry === false || !types.some((t) => WEAPON_TYPES.includes(t))) continue;
-        const missile = types.includes("Missile") || types.includes("MissileLauncher");
+        if (!p.defaultItem || !p.stripped || p.inParentHolo || p.geometry === false || !types.some((t) => outside.includes(t))) continue;
+        const missile = types.some((t) => FAINT.test(t));
         const gunSlot = !missile && types.includes("WeaponGun") && !/^mount_/.test(p.defaultItem);
         let url: Promise<string | null> | string | undefined = items.get(p.defaultItem);
         let state: GunState = "ready";
@@ -1305,15 +1415,56 @@ export class HoloView {
     this.settle();
     if (this.opts.dock) {
       this.light(this.lit);
+      void this.dress();
+      void this.paint();
       this.going = null;
-      this.close = 1;
       this.eye = { x: 0, y: 0, z: 0 };
       this.mount = null;
-      this.left = START;
-      ({ yaw: this.yaw, pitch: this.pitch } = START);
+      this.whole = false;
+      this.view_ ??= "angle"; // the next ship is seen from where the last one was
+      this.left = VIEWS[this.view_];
+      ({ yaw: this.yaw, pitch: this.pitch, close: this.close } = this.left);
+      this.room.down = this.level(this.now);
+      this.sayView();
       this.stale = true;
       this.opts.dock.onSettled();
     }
+    this.opts.onShown?.(true);
+  }
+
+  /** Show an item from its model's file (decision 389.1), in a `dock` view. */
+  async showItem(url: string, name: string, ship: boolean): Promise<void> {
+    if (this.key === url) return;
+    this.key = url;
+    this.dropRoots();
+    this.fit = null;
+    const token = ++this.token;
+    const bag: Bag = { lease: new Lease(), mats: [] };
+    const mine: Progress = (got, total, done) => {
+      if (token !== this.token) return;
+      if (done) this.progress(`Preparing ${name}`);
+      else this.progress(`Loading ${name}`, got, total);
+    };
+    this.progress(`Loading ${name}`);
+    try {
+      const got = await bag.lease.take(glb(url, ship ? BUDGET.ship : BUDGET.item, mine));
+      if (token !== this.token) return this.discard(bag);
+      const root = new THREE.Group();
+      root.add(this.holo(got, "hull", bag));
+      this.fit = this.fitOf(root);
+      this.roots.flight = this.place(root, this.fit, bag);
+    } catch {
+      this.discard(bag);
+      if (token !== this.token) return;
+      this.key = "";
+      this.empty();
+      return this.opts.onShown?.(false);
+    }
+    this.loaded();
+    ({ yaw: this.yaw, pitch: this.pitch, close: this.close } = this.left = this.start = { ...FRONT, close: 1 });
+    this.room.down = this.level(this.now);
+    this.swapTo(this.roots.flight);
+    this.stale = true;
     this.opts.onShown?.(true);
   }
 
@@ -1337,8 +1488,10 @@ export class HoloView {
   /** The ships kept for this model aren't wanted any more. One still on show is let go when
    * it has faded out (unshow). */
   private dropRoots() {
+    this.lay(false); // a hologram fades, a painted hull can't
     for (const r of Object.values(this.roots)) if (r && r.parent !== this.world) this.discard(r.userData.bag as Bag);
     this.roots = {};
+    this.dressed = null;
   }
   /** Off the stage; and let go, unless it's kept for a change of pose. */
   private unshow(obj: Root) {
@@ -1424,16 +1577,240 @@ export class HoloView {
     this.stale = true;
   }
 
+  /** What's on the ship that it doesn't come with (decision 385.1). */
+  setParts(worn: WornPart[]) {
+    this.worn = worn;
+    void this.dress();
+  }
+
+  /** The parts that are wanted onto the ship that's here. What's there stays until all of them
+   * are ready, so nothing blinks out; a change that comes meanwhile goes instead. */
+  private async dress() {
+    const ship = this.active;
+    const root = ship?.children[0];
+    const stock = root?.userData.stock as Map<string, StockPort & { node: THREE.Object3D }> | undefined;
+    // (One that's fading out keeps what it had: the next one is on its way.)
+    if (!ship || !stock || !Object.values(this.roots).includes(ship)) return;
+    const want = refits(stock, this.worn, learned);
+    const key = want.map((w) => `${w.spot}=${w.part.cls}`).join("|");
+    const turn = ++this.dressing;
+    if (key === (this.dressed?.key ?? "")) return;
+    const bag: Bag = { lease: new Lease(), mats: [] };
+    const made = new Map<string, THREE.Object3D>();
+    await Promise.all(
+      want.map(async (w) => {
+        const n = new THREE.Object3D();
+        n.position.fromArray(w.offset.position);
+        n.quaternion.fromArray(w.offset.rotation);
+        made.set(w.spot, n);
+        if (!w.drawn) return;
+        try {
+          const url = await partHolo(w.part.cls, w.part.name);
+          if (!url || turn !== this.dressing) return;
+          const model = await bag.lease.take(glb(url, BUDGET.part));
+          if (turn === this.dressing) n.add(this.holo(model, FAINT.test(w.part.kind) ? "missile" : "weapon", bag, undefined, w.spot));
+        } catch {
+          /* a part we can't find just isn't drawn */
+        }
+      }),
+    );
+    if (turn !== this.dressing || this.active !== ship) return this.discard(bag);
+    this.undress();
+    (ship.userData.bag as Bag).worn = bag; // let go with the ship
+    const hidden: THREE.Object3D[] = [];
+    for (const w of want) {
+      const n = made.get(w.spot)!;
+      if (w.on !== null) made.get(w.on)!.add(n);
+      else {
+        const { node } = stock.get(w.spot)!;
+        node.visible = false;
+        hidden.push(node);
+        node.parent!.add(n);
+      }
+    }
+    this.dressed = { key, hidden, spots: new Map(want.filter((w) => w.known).map((w) => [w.spot, made.get(w.spot)!])), tops: want.filter((w) => w.on === null).map((w) => made.get(w.spot)!) };
+    this.light(this.lit);
+    if (this.mount && !this.whole) this.turnTo(this.mount);
+  }
+
+  /** In a livery, by FleetYards' id for it, "" for the paint it comes in, or as the hologram:
+   * null (decision 386.1). */
+  setCoat(coat: string | null) {
+    if (coat === this.coat) return;
+    this.coat = coat;
+    void this.paint();
+  }
+  private async paint() {
+    const ship = this.active;
+    if (!ship || !Object.values(this.roots).includes(ship)) return;
+    const turn = ++this.painting;
+    const coat = this.coat;
+    const still = () => turn === this.painting && this.active === ship;
+    const say = (state: CoatState) => {
+      this.loaded();
+      this.lay(state === "on");
+      this.opts.dock?.onCoat(state);
+    };
+    const bag = ship.userData.bag as Bag;
+    clearTimeout(this.washing);
+    if (coat === null) {
+      // Beside a game its memory is the game's, unless it's only a moment.
+      this.washing = window.setTimeout(() => {
+        bag.painted?.dispose();
+        bag.painted = undefined;
+        this.hull = null;
+      }, PAINT_IDLE_MS);
+      return say("");
+    }
+    const slug = ship.children[0].userData.slug as string | undefined;
+    try {
+      const file = slug ? await hullOf(slug) : null;
+      const has = slug && coat ? (await coatsOf(slug)).get(coat)?.coat : null;
+      if (!still()) return;
+      if (!file || (coat && !has)) return say("none");
+      if (file.bytes > PAINTED_MAX) return say("big");
+      if (!bag.painted) {
+        // Once, however many liveries are tried while it loads.
+        if (this.hull?.ship !== ship) this.hull = { ship, ready: this.paintable(file.url, ship) };
+        const { hull } = this;
+        try {
+          await hull.ready;
+        } catch (e) {
+          if (this.hull === hull) this.hull = null;
+          throw e;
+        }
+        if (!still()) return;
+      }
+      if (bag.painted!.now !== coat) this.progress("Painting it");
+      if ((await bag.painted!.wear(coat, has ?? null, still)) && still()) {
+        this.opts.dock?.onPainted?.(coat, bag.painted!.paint);
+        say("on");
+      }
+    } catch {
+      if (still()) say("failed");
+    }
+  }
+  /** Its painted hull, on the ship and out of sight, unless the ship went meanwhile. */
+  private async paintable(url: string, ship: Root): Promise<void> {
+    const here = () => this.active === ship;
+    const buf = await download(url, (got, total, done) => here() && this.coat !== null && this.progress(done ? "Preparing the painted ship" : "Loading the painted ship", got, total));
+    const painted = await inTurn(async () => {
+      if (!here()) throw new Error("another ship");
+      return PaintedShip.of(await parseGlb(coarse ? withoutDecals(buf) : buf));
+    });
+    if (!here()) {
+      painted.dispose();
+      throw new Error("another ship");
+    }
+    painted.root.visible = false;
+    (ship.userData.bag as Bag).painted = painted;
+    ship.children[0].add(painted.root);
+  }
+  /** The ship painted, with its parts in metal; or the hologram again. */
+  private lay(on: boolean) {
+    const ship = this.active;
+    const painted = (ship?.userData.bag as Bag | undefined)?.painted;
+    if (!ship || (on && !painted)) return;
+    this.solid = on;
+    const root = ship.children[0];
+    if (root.userData.slug) root.children[0].visible = !on;
+    if (painted) painted.root.visible = on;
+    PICKED.emissive.set(this.colors.lit ?? "#8a5a12").multiplyScalar(0.45);
+    root.traverse((o) => {
+      const own = o.userData.holo as ShaderMat | undefined;
+      if (!own) return;
+      (o as THREE.Mesh).material = on ? (own.userData.lit ? PICKED : METAL) : own;
+      for (const c of o.children) if (c instanceof THREE.LineSegments || (c as THREE.Mesh).material === OCCLUDE) c.visible = !on;
+    });
+    this.stale = true;
+  }
+  /** As it comes again. */
+  private undress() {
+    const was = this.dressed;
+    this.dressed = null;
+    if (!was) return;
+    for (const n of was.tops) n.removeFromParent();
+    for (const n of was.hidden) n.visible = true;
+    const own = this.active?.userData.bag as Bag | undefined;
+    this.discard(own?.worn);
+    if (own) own.worn = undefined;
+  }
+
   /** These places' parts, and what's on them, stand out. */
   light(spots: string[]) {
     this.lit = spots;
     for (const m of this.mats) {
       const at = m.userData.spot;
       if (at === undefined) continue;
-      m.userData.lit = spots.some((s) => at === s || at.startsWith(`${s}/`));
+      m.userData.lit = [...spots, ...(this.hovered === null ? [] : [this.hovered])].some((s) => at === s || at.startsWith(`${s}/`));
+      // Over the hull while it's picked: some racks are stowed in it.
+      m.depthTest = !m.userData.lit && !["weapon", "warn", "off"].includes(m.userData.role);
       this.tint(m);
     }
+    if (this.solid) this.lay(true);
     this.stale = true;
+  }
+
+  /** The places that can be picked, each with others to go by when nobody says where it is. */
+  setPlaces(places: string[][]) {
+    this.places = places;
+    this.hover(null);
+  }
+
+  /** What's drawn of the ship's parts now, each with its place. */
+  private partsShown(): { mesh: THREE.Mesh; spot: string }[] {
+    const out: { mesh: THREE.Mesh; spot: string }[] = [];
+    const walk = (o: THREE.Object3D) => {
+      if (!o.visible) return;
+      const spot = (o.userData.holo as ShaderMat | undefined)?.userData.spot;
+      if (spot !== undefined) out.push({ mesh: o as THREE.Mesh, spot });
+      o.children.forEach(walk);
+    };
+    if (this.active) walk(this.active);
+    return out;
+  }
+
+  /** The place at a point of the view, by `nearest`: a part there, or one within `reach` pixels. */
+  private placeAt(x: number, y: number, reach: number): string | null {
+    if (!this.active || !this.places.length) return null;
+    const can = new Set(this.places.map((p) => p[0]));
+    const parts = this.partsShown();
+    const on = (dx: number, dy: number): string | null => {
+      this.ray.setFromCamera(new THREE.Vector2(((x + dx) / this.cssW) * 2 - 1, 1 - ((y + dy) / this.cssH) * 2), this.persp);
+      let best: { spot: string; far: number } | null = null;
+      for (const { mesh, spot } of parts) {
+        const hit = this.ray.intersectObject(mesh, false)[0];
+        if (hit && (!best || hit.distance < best.far)) best = { spot, far: hit.distance };
+      }
+      return best && pickableOf(best.spot, can);
+    };
+    const marks = this.places.flatMap((paths) => {
+      const node = paths.map((p) => this.spot(p)).find((n) => n);
+      if (!node) return [];
+      const v = node.getWorldPosition(this.v3).project(this.persp);
+      return [{ spot: paths[0], away: Math.hypot(((v.x + 1) / 2) * this.cssW - x, ((1 - v.y) / 2) * this.cssH - y) }];
+    });
+    return nearest(on, marks, reach);
+  }
+
+  /** The mouse is at a point, or gone: what's under it lights up, and the page hears of it. Looked
+   * for once a frame at most. */
+  private hover(at: [number, number] | null) {
+    this.pointer = at;
+    if (!at) return this.over(null);
+    if (this.looking) return;
+    this.looking = requestAnimationFrame(() => {
+      this.looking = 0;
+      const p = this.pointer;
+      if (p && !this.drag) this.over(this.placeAt(p[0], p[1], 10));
+    });
+  }
+  private over(spot: string | null) {
+    if (spot === this.hovered) return;
+    this.hovered = spot;
+    this.canvas.style.cursor = spot ? "pointer" : "";
+    this.light(this.lit);
+    this.opts.dock?.onHover(spot, this.pointer ?? [0, 0]);
   }
 
   /** How much of the left and the right is covered. */
@@ -1446,29 +1823,68 @@ export class HoloView {
   turnTo(spots: string[] | null) {
     const node = spots?.map((s) => this.spot(s)).find((n) => n);
     this.mount = node ? spots : null;
+    this.whole = false;
+    this.sayView();
     // Nobody says where it is: the whole ship, which is as near as it gets.
-    if (!node || !this.fit) return this.go({ yaw: shortWay(this.yaw, this.left.yaw), pitch: this.left.pitch, close: 1, x: 0, y: 0, z: 0 });
+    if (!node || !this.fit) return this.goBack();
     const at = node.getWorldPosition(this.v3);
     const { yaw, pitch } = faceOn(at, this.fit.half);
     const near = 0.8; // of the way to it, so it's seen on the ship and not in the very middle
     this.go({ yaw: shortWay(this.yaw, yaw), pitch, close: closeUp(1.75 / this.fit.k), x: at.x * near, y: at.y * near, z: at.z * near });
   }
 
+  /** The whole ship from one side. With a mount open that stays so, its part still lit. */
+  look(view: DockLook) {
+    this.view_ = view;
+    this.left = VIEWS[view];
+    this.whole = !!this.mount;
+    this.sayView();
+    this.goBack();
+  }
+  private goBack() {
+    this.go({ yaw: shortWay(this.yaw, this.left.yaw), pitch: this.left.pitch, close: this.left.close, x: 0, y: 0, z: 0 });
+  }
+  private sayView() {
+    this.opts.dock?.onView(this.mount && !this.whole ? null : this.view_);
+  }
+  /** The mouse's wheel brings the ship closer: only where that takes no scrolling away. */
+  setWheel(on: boolean) {
+    this.wheels = on;
+  }
+
   private spot(path: string): THREE.Object3D | undefined {
     // (The holder's only child is the ship.)
-    return (this.active?.children[0]?.userData.spots as Map<string, THREE.Object3D> | undefined)?.get(path);
+    return this.dressed?.spots.get(path) ?? (this.active?.children[0]?.userData.spots as Map<string, THREE.Object3D> | undefined)?.get(path);
   }
 
   /** Where the view is, or where it's on its way to. */
   private get aim(): Aim {
-    return this.going?.to ?? { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
+    return this.going?.to ?? this.now;
+  }
+
+  private get now(): Aim {
+    return { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
   }
 
   /** On to somewhere else, from wherever it is now: what isn't said stays as it was wanted. */
   private go(change: Partial<Aim>) {
-    const from = { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
-    this.going = { from, to: { ...this.aim, ...change }, t: calm() || !this.active ? 1 : 0 };
+    const to = { ...this.aim, ...change };
+    this.going = { from: this.now, to: { ...to, down: this.level(to) }, t: calm() || !this.active ? 1 : 0 };
+    this.lastDraw = performance.now(); // it was still until now: the way there starts here
     this.stale = true;
+  }
+
+  /** How far down it's drawn: the whole ship in the middle, a mount where it's looked at. */
+  private level({ x, y, z, left, right, pitch, close }: Aim): number {
+    if (!this.fit || x || y || z) return 0;
+    return middled({ w: this.cssW, h: this.cssH, half: this.fit.half, fov: this.persp.fov, left, right, pitch }, close);
+  }
+
+  /** Turned or brought closer by hand: it stays in the middle. Close to a mount, or on the way
+   * from one, what's looked at is there already. */
+  private relevel() {
+    const { x, y, z } = this.eye;
+    if (this.opts.dock && !x && !y && !z) this.room.down = this.level(this.now);
   }
 
   private step(dt: number) {
@@ -1478,7 +1894,7 @@ export class HoloView {
     const e = 1 - (1 - g.t) ** 3;
     const at = (k: keyof Aim) => g.from[k] + (g.to[k] - g.from[k]) * e;
     [this.yaw, this.pitch, this.close] = [at("yaw"), at("pitch"), at("close")];
-    this.room = { left: at("left"), right: at("right") };
+    this.room = { left: at("left"), right: at("right"), down: at("down") };
     this.eye = { x: at("x"), y: at("y"), z: at("z") };
     if (g.t < 1) return;
     this.going = null;
@@ -1490,18 +1906,13 @@ export class HoloView {
   /** Where the camera is for a ship alone, in the part of the view nothing covers. */
   private aimDock() {
     const [w, h] = [this.cssW, this.cssH];
-    const free = Math.max(120, w - this.room.left - this.room.right);
     const half = this.fit?.half ?? this.v3.set(0.8, 0.3, 0.8);
-    const tan = Math.tan((this.persp.fov * Math.PI) / 360);
-    // Far enough for the ship at any turn, so turning it never changes its size.
-    const across = Math.hypot(half.x, half.z) * 0.98;
-    const up = half.y * Math.cos(this.pitch) + across * Math.abs(Math.sin(this.pitch));
-    const d = Math.max((h * across) / (free * tan), up / (0.92 * tan)) / this.close + across * 0.35;
+    const d = dockDistance({ w, h, half, pitch: this.pitch, fov: this.persp.fov, ...this.room }) / this.close + nearSide(half);
     const { x, y, z } = this.eye;
     this.persp.position.set(x + Math.sin(this.yaw) * Math.cos(this.pitch) * d, y + Math.sin(this.pitch) * d, z + Math.cos(this.yaw) * Math.cos(this.pitch) * d);
     this.persp.up.set(0, 1, 0);
     this.persp.lookAt(x, y, z);
-    this.persp.setViewOffset(w, h, -(this.room.left - this.room.right) / 2, 0, w, h);
+    this.persp.setViewOffset(w, h, -(this.room.left - this.room.right) / 2, -this.room.down, w, h);
     this.persp.updateMatrixWorld();
   }
 
@@ -1544,8 +1955,20 @@ export class HoloView {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
     if (!w || !h) return;
+    // Spacedock gave the ship more room or less as it opened or closed a mount: it's on its way
+    // to where it goes in that, and starts from where it was on the screen.
+    if (this.going && this.going.t < 1 && this.fit && this.cssW && (w !== this.cssW || h !== this.cssH)) {
+      const was = { w: this.cssW, h: this.cssH, half: this.fit.half, pitch: this.pitch, fov: this.persp.fov, ...this.room };
+      const held = heldIn(was, this.close, { w, h });
+      this.room = { left: held.left, right: held.right, down: held.down };
+      this.close = held.close;
+      this.going = { ...this.going, from: this.now, t: 0 };
+      this.lastDraw = performance.now();
+    }
     this.cssW = w;
     this.cssH = h;
+    if (this.going) this.going.to.down = this.level(this.going.to);
+    else this.relevel();
     this.stale = true;
     let hw = 0;
     let hh = 0;
@@ -1570,6 +1993,8 @@ export class HoloView {
     if (a >= 1) Object.assign(this.ortho, { left: -s * a, right: s * a, top: s, bottom: -s });
     else Object.assign(this.ortho, { left: -s, right: s, top: s / a, bottom: -s / a });
     this.ortho.updateProjectionMatrix();
+    // A canvas of another size is empty until it's drawn, which would be a blink.
+    if (this.opts.dock && this.active) this.frame(performance.now(), true, true);
   }
 
   /** One frame, through the shared renderer, copied into this view's canvas. */
@@ -1631,6 +2056,10 @@ export class HoloView {
     if (size.x < this.w || size.y < this.h) r.setSize(Math.max(size.x, this.w), Math.max(size.y, this.h), false);
     const full = r.getSize(new THREE.Vector2());
     r.setViewport(0, 0, this.w, this.h);
+    // Only a painted ship has light on it: every view shares the renderer, not the scene.
+    this.scene.environment = this.solid ? studio(r) : null;
+    if (this.sun) this.sun.visible = this.solid;
+    r.toneMapping = this.solid ? THREE.NeutralToneMapping : THREE.NoToneMapping;
     r.render(this.scene, cam);
     this.ctx2d.clearRect(0, 0, this.w, this.h);
     this.ctx2d.drawImage(r.domElement, 0, full.y - this.h, this.w, this.h, 0, 0, this.w, this.h);
@@ -1669,6 +2098,8 @@ export class HoloView {
     views.delete(this);
     this.token++;
     clearTimeout(this.loadTimer);
+    clearTimeout(this.washing);
+    cancelAnimationFrame(this.looking);
     this.ro?.disconnect();
     this.io?.disconnect();
     for (const r of new Set([...Object.values(this.roots), ...this.world.children])) this.discard(r?.userData.bag as Bag | undefined);

@@ -275,5 +275,9 @@
   "gauge.dial.label": { "note": "Read out by screen readers: a dial's name, its number and its unit." },
   "gauge.dial.boost": { "note": "{percent} comes with its percent sign." },
   "gauge.spark.label": { "note": "Read out by screen readers: a small chart's name." },
-  "gauge.spark.tip": { "note": "Beside the pointer on a small chart: the reading there, and how many seconds ago it was." }
+  "gauge.spark.tip": { "note": "Beside the pointer on a small chart: the reading there, and how many seconds ago it was." },
+  "display.fleetyards.hint.pc": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.device": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.hint.models": { "locked": true, "note": "Under the switch Use FleetYards: what turning it on shows, and what FleetYards then sees. FleetYards is a name." },
+  "display.fleetyards.kept": { "note": "{error} is why the PC couldn't delete what it kept from FleetYards." }
 }

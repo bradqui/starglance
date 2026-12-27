@@ -1,3 +1,11 @@
+<script lang="ts" module>
+  import type { DockLook } from "../../../lib/holo/spots";
+
+  // The next ship is seen from where the last one was.
+  let last: DockLook = "angle";
+  const WAIT_MS = 5000;
+</script>
+
 <script lang="ts">
   // The picked ship in 3D with its mounts around it, a line from each box to where it is
   // (decision 381.1). With a mount open the boxes go, and the ship has the room. With less room the ship is over the list of mounts. Boxes stay where they are
@@ -5,30 +13,57 @@
   // by the engine's own frames, which come only when something changed.
   import { onMount, untrack, type Snippet } from "svelte";
   import { useDesign } from "../../../lib/designs";
-  import type { HoloView } from "../../../lib/holo/engine";
+  import type { CoatState, HoloView } from "../../../lib/holo/engine";
+  import { keepPainted, ownPaint } from "../../../lib/holo/swatch.svelte";
+  import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
-  import { findMount, placesOf, sidesOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
+  import { calledAt, findMount, meant, mountName, nearestOf, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
   let {
     ship,
+    waiting,
     picked,
     flank,
     focus,
-    covered,
+    coat,
+    oncoat,
+    livery,
+    stay,
+    wheel,
+    painted,
+    unpainted,
+    onpainted,
     onpick,
+    onplace,
     onmissing,
     list,
   }: {
     ship: DockShip;
+    /** Its mounts are on their way: these aren't all of them. */
+    waiting: boolean;
     picked: string;
     /** There's room for the boxes on both sides. */
     flank: boolean;
     /** A mount is open beside or over the ship: only the ship is shown, close to it. */
     focus: boolean;
-    /** How much of the right a mount's page covers, in the page's pixels. */
-    covered: number;
+    /** The livery it's shown in, "" for the paint it comes in, null for the hologram. */
+    coat: string | null;
+    oncoat: (state: CoatState) => void;
+    /** The ship's livery, as a box of its own; null where none are known. */
+    livery: DockMount | null;
+    /** The ship stays in view while the page scrolls under it. */
+    stay: boolean;
+    /** The page has nothing to scroll here, so the wheel brings the ship closer. */
+    wheel: boolean;
+    /** Shown painted for good, and how to change that; null while its liveries are open. */
+    painted: boolean | null;
+    /** Why it's a hologram all the same, in a few words; "" when it isn't. */
+    unpainted: string;
+    onpainted: (on: boolean) => void;
     onpick: (at: string) => void;
+    /** A place was picked on the ship itself. */
+    onplace: (spot: string) => void;
     /** FleetYards has no 3D ship of it, or it can't be loaded or drawn. */
     onmissing: () => void;
     /** The mounts, where they're a list. */
@@ -44,6 +79,16 @@
   let here = $state(false);
   let sides = $state.raw<{ left: DockMount[]; right: DockMount[] }>({ left: [], right: [] });
   let marks: Marks = {};
+  /** Which view the ship is seen from, null for none of them. */
+  let view = $state<DockLook | null>(null);
+  const LOOKS: { id: DockLook; label: string }[] = [
+    { id: "angle", label: "Angle" },
+    { id: "top", label: "Top" },
+    { id: "side", label: "Side" },
+  ];
+  /** The place under the mouse, and where the mouse came upon it. */
+  let hovered = $state.raw<{ spot: string; at: [number, number] } | null>(null);
+  const under = $derived(hovered ? (findMount(ship.mounts, rowOf(ship.mounts, hovered.spot))?.mount ?? null) : null);
   let sort = false;
 
   // Before the ship is here, and for another one: a side for each, by nothing yet.
@@ -59,7 +104,7 @@
     ends = {};
     const root = picked.split(".")[0];
     // Its page points at it, in place of its box.
-    if (focus && covered && host) ends[root] = [host.clientWidth - covered, 40];
+    if (focus && flank && host) ends[root] = [host.clientWidth, 40];
     for (const [col, inner] of [[left, true], [right, false]] as const) {
       if (!col || focus) continue;
       for (const box of col.children as HTMLCollectionOf<HTMLElement>) {
@@ -72,6 +117,8 @@
   }
   /** The mark for just the picked mount: a ring around each of its places. */
   const PICKED = "picked";
+  /** And for the place under the mouse. */
+  const UNDER = "under";
   const px = (n: number) => n.toFixed(1);
   const ring = ([x, y]: [number, number]) => `M${px(x - 9)} ${px(y)}a9 9 0 1 0 18 0a9 9 0 1 0-18 0`;
   function draw() {
@@ -79,7 +126,7 @@
       const at = (g as SVGGElement).dataset.at!;
       const spots = (marks[at] ?? []).filter((p) => p !== null);
       const [path, dots] = g.children;
-      if (at === PICKED) {
+      if (at === PICKED || at === UNDER) {
         path.setAttribute("d", spots.map(ring).join(""));
         continue;
       }
@@ -107,14 +154,25 @@
           dock: {
             onMarks: (at) => {
               marks = at;
+              // The first after the ship came count too, for one whose mounts nobody places.
+              placed ||= sort || Object.values(at).some((spots) => spots.some((p) => p !== null));
               if (sort) {
                 sort = false;
                 sides = sidesOf(ship.mounts, at);
               } else draw();
             },
             onSettled: () => (sort = true),
+            onCoat: (state) => oncoat(state),
+            onPainted: (coat, picture) => keepPainted(coat || ownPaint(ship.cls), picture),
+            onPick: (spot) => onplace(meant(ship.mounts, spot)),
+            onView: (v) => {
+              view = v;
+              if (v) last = v;
+            },
+            onHover: (spot, at) => (hovered = spot === null ? null : { spot: meant(ship.mounts, spot), at }),
           },
         });
+        holo.look(last);
         mo = new MutationObserver(() => holo?.setStyle(STYLE[design()], tints(host, design())));
         mo.observe(host.closest<HTMLElement>("[data-design]") ?? document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-scheme", "data-design", "data-look"] });
       })
@@ -127,6 +185,18 @@
     };
   });
 
+  /** The boxes come once, where they stay: when it's known where each mount is on the screen. A
+   * ship that takes long isn't waited for. */
+  let placed = $state(false);
+  let late = $state(false);
+  const shy = $derived((!placed || waiting) && !late);
+  $effect(() => {
+    void cls;
+    placed = late = false;
+    const t = setTimeout(() => (late = true), WAIT_MS);
+    return () => clearTimeout(t);
+  });
+
   const cls = $derived(ship.cls);
   const name = $derived(ship.name);
   $effect(() => {
@@ -136,16 +206,22 @@
     draw();
     void holo.show({ source: "fleetyards", cls, name, weapons: true });
   });
+  // Other parts than it comes with, once they're fitted (decision 385.1).
+  $effect(() => holo?.setParts(wornOf(ship.mounts)));
+  $effect(() => holo?.setCoat(coat));
+  $effect(() => holo?.setWheel(wheel));
+  // Nothing on it is picked while its liveries are looked at.
+  $effect(() => holo?.setPlaces(painted === null ? [] : pickable(ship.mounts)));
   $effect(() => {
     const on = picked ? findMount(ship.mounts, picked)?.mount : null;
-    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? placesOf(on) : [] });
+    holo?.setMarks({ ...Object.fromEntries(ship.mounts.map((m) => [m.at, placesOf(m)])), [PICKED]: on ? nearestOf(on) : [], [UNDER]: under && hovered ? placesOf(under).filter((p) => p[0] === hovered!.spot) : [] });
   });
   // The picked mount lights up on the ship, which turns to it, and back when it's closed.
   $effect(() => {
     if (!holo || !here) return;
     const mount = picked ? findMount(ship.mounts, picked)?.mount : null;
     holo.light(mount?.spots ?? []);
-    if (mount) holo.turnTo(placesOf(mount).flat());
+    if (mount) holo.turnTo(nearestOf(mount).flat());
     else untrack(() => turned && holo?.turnTo(null));
     turned = !!mount;
   });
@@ -153,10 +229,10 @@
 
   let width = $state(0);
   const column = $derived(Math.round(Math.max(210, Math.min(280, width * 0.25))));
-  $effect(() => holo?.setRoom(flank && !focus ? column : 0, flank ? covered || column : 0));
+  $effect(() => holo?.setRoom(flank && !focus ? column : 0, flank && !focus ? column : 0));
   // After the boxes are where they go.
   $effect(() => {
-    void [sides, flank, focus, covered, picked, column, svg, left, right];
+    void [sides, flank, focus, picked, column, svg, left, right];
     measure();
   });
 </script>
@@ -167,16 +243,35 @@
   {/each}
 {/snippet}
 
-<div class="stage" class:flank class:focus bind:clientWidth={width}>
+<div class="stage" class:flank class:focus class:stay class:shy bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
     <svg bind:this={svg}>
       {#each ship.mounts as m (m.at)}<g data-at={m.at} class:on={picked.split(".")[0] === m.at}><path /><path class="dot" /></g>{/each}
       <g data-at={PICKED} class="ring"><path /></g>
+      <g data-at={UNDER} class="ring under"><path /></g>
     </svg>
+    {#if under && hovered}
+      <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {calledAt(under)}</div>
+    {/if}
+  </div>
+  <div class="views">
+    <div class="view-tabs small" use:slides={view} role="group" aria-label="See the ship from">
+      {#each LOOKS as l (l.id)}<button type="button" class:on={view === l.id} aria-pressed={view === l.id} onclick={() => holo?.look(l.id)}>{l.label}</button>{/each}
+    </div>
+    {#if painted !== null}
+      <div class="view-tabs small" use:slides={painted} role="group" aria-label="How the ship is shown">
+        <button type="button" class:on={!painted} aria-pressed={!painted} onclick={() => onpainted(false)}>Hologram</button>
+        <button type="button" class:on={painted} aria-pressed={painted} title="In its livery, or the paint it comes in" onclick={() => onpainted(true)}>Painted</button>
+      </div>
+    {/if}
+    {#if unpainted}<span class="note" role="status">{unpainted}</span>{/if}
   </div>
   {#if flank}
-    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">{@render boxes(sides.left)}</div>
+    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
+      {@render boxes(sides.left)}
+      {#if livery}<div><Mount mount={livery} {picked} {onpick} coat={ship.livery?.id ?? ownPaint(ship.cls)} /></div>{/if}
+    </div>
     <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
   {:else if !focus}
     {@render list()}
@@ -191,6 +286,7 @@
     display: flex;
     flex-direction: column;
     border-top: 1px solid var(--line);
+    scroll-margin-top: 64px;
   }
   .sight {
     position: relative;
@@ -206,10 +302,40 @@
     min-height: 240px;
     height: auto;
   }
+  .stay {
+    overflow-anchor: none; /* the list under it comes and goes: the page keeps its place by the ship */
+  }
+  /* A livery is picked by looking at the ship, so it stays while the list goes by under it. */
+  .stay > .sight {
+    position: sticky;
+    top: 64px;
+    z-index: 1;
+    background: var(--bg);
+    box-shadow: 0 -14px 0 var(--bg); /* up to the top bar */
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  }
   .flank > .sight {
     position: absolute;
     inset: 0;
     height: auto;
+  }
+  /* Under the ship; between its boxes they're at the foot of the picture. */
+  .views {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px 8px;
+    padding: 6px 0;
+  }
+  .flank > .views {
+    position: absolute;
+    z-index: 1;
+    left: 50%;
+    bottom: 0;
+    max-width: 100%;
+    transform: translateX(-50%);
   }
   .view {
     position: absolute;
@@ -240,6 +366,24 @@
   g.ring {
     stroke-width: 2;
   }
+  g.under {
+    opacity: 0.6;
+  }
+  /* What's under the mouse, beside it and toward the middle, where there's room. */
+  .tip {
+    position: absolute;
+    transform: translate(16px, -50%);
+    max-width: 240px;
+    padding: 3px 8px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    font-size: 0.78rem;
+    pointer-events: none;
+  }
+  .tip.left {
+    transform: translate(calc(-100% - 16px), -50%);
+  }
   .col {
     position: absolute;
     left: 0;
@@ -256,9 +400,16 @@
       opacity var(--quick) var(--come),
       visibility var(--quick);
   }
+  /* Gone at once, for what they were beside is another place now; they come back softly. */
   .focus > .col {
     opacity: 0;
     visibility: hidden;
+    transition: none;
+  }
+  .shy.flank > .col {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
   }
   .col.end {
     left: auto;

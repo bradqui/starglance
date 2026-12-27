@@ -21,7 +21,7 @@
     layout: given = null,
   }: { theme: Theme; scheme: Scheme; which: SampleId; ctx: PanelCtx; effects: boolean; layout?: CustomLayout | null } = $props();
   // (Nothing in it can be answered, so it doesn't ask about real ship models.)
-  const shown = $derived<PanelCtx>(ctx.prefs.shipModels === "ask" ? { ...ctx, prefs: { ...ctx.prefs, shipModels: "generic" } } : ctx);
+  const shown = $derived<PanelCtx>(ctx.prefs.fleetyards === "ask" ? { ...ctx, prefs: { ...ctx.prefs, fleetyards: "off" } } : ctx);
   provideDesign(() => theme.design, () => gaugesOf(theme, theme.design));
 
   const tall = $derived(phone.on && !given);
