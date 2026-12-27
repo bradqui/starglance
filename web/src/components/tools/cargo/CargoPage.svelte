@@ -2,7 +2,7 @@
   // The Ledger tool's page (id `cargo`, decision 356.2), in the Market's frame: where things are, what's
   // there, and the picked thing, which is changed there if no other tool runs it (356.4).
   import { age, RINGS } from "../../../lib/finder.svelte";
-  import { amount, byWhat, called, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
+  import { amount, byWhat, called, isFitted, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
@@ -135,7 +135,7 @@
     <Mark thing={t} known={known[t.id]} />
     <span class="what">
       <span class="name">{called(x)}</span>
-      <span class="sub">{[t.kind === "inert" ? "" : (known[t.id]?.category ?? kindSaid(t)), t.quality !== null ? `quality ${qualityLabel(t.quality)}` : "", gone && t.t ? age(t.t, now) : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{[t.kind === "inert" ? "" : (known[t.id]?.category ?? kindSaid(t)), t.quality !== null ? `quality ${qualityLabel(t.quality)}` : "", !gone && x.parts.every(isFitted) ? "Fitted" : "", gone && t.t ? age(t.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
     <span class="cost">
