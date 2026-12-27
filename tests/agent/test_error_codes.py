@@ -158,6 +158,7 @@ ASKED = (
     "actions.py",
     "control.py",
     "crew.py",
+    "fitting.py",
     "fleetlink.py",
     "gamecfg.py",
     "gamedb.py",
@@ -167,6 +168,7 @@ ASKED = (
     "itemtext.py",
     "kept.py",
     "lanview.py",
+    "loadout.py",
     "localserver.py",
     "looks.py",
     "loot.py",
@@ -1009,6 +1011,83 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
     }
     told = refused(lists, "shopping", {"action": "quality", "need": "nope", "quality": 5})
     assert told == {"error": "That line is gone.", "code": "shopping.line_gone"}
+
+
+def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
+    """A loadout's own mistakes, the rules of what goes where (``loadout.fit``), and a list
+    asked for a ship that isn't there: each a sentence with its code, a name or a limit as a
+    value."""
+    from types import SimpleNamespace
+
+    from starglance.toolkit import Ask
+
+    from .test_loadouts import Bay
+
+    bay = Bay()
+
+    def refused(action: str, **body) -> dict:
+        with pytest.raises(errors.Invalid) as exc:
+            bay.do(action, **body)
+        return exc.value.said
+
+    lid = bay.fit("left/gun", "gun_b")["loadout"]
+    assert refused("fit", cls="KITE", at=["left/gun"], part="shield_b", id=lid) == {
+        "error": "Shield B doesn't go there.",
+        "code": "spacedock.part_doesnt_go_there",
+        "values": {"part": "Shield B"},
+    }
+    assert refused("fit", cls="KITE", at=["left/gun"], part="no_such_part", id=lid) == {
+        "error": "That doesn't go there.",
+        "code": "spacedock.doesnt_go_there",
+    }
+    assert refused("fit", cls="KITE", at=["nowhere"], part="gun_b")["code"] == (
+        "spacedock.no_such_place"
+    )
+    assert refused("fit", cls="KITE", at=[], part="gun_b")["code"] == "spacedock.where_to"
+    assert refused("rename", id=lid, name="Loadout 1") == {
+        "error": "Nothing is changed.",
+        "code": "mining.nothing_changed",
+    }
+    bay.do("new", cls="KITE")
+    assert refused("rename", id=lid, name="loadout 2") == {
+        "error": "There's another loadout called loadout 2.",
+        "code": "spacedock.name_taken",
+        "values": {"name": "loadout 2"},
+    }
+    assert refused("fitted", id=lid)["code"] == "spacedock.which_ship"
+    assert refused("delete", id="nope") == {
+        "error": "That loadout isn't there any more.",
+        "code": "spacedock.loadout_gone",
+    }
+    assert refused("new", cls="NOPE") == {
+        "error": "Your game files don't have that ship.",
+        "code": "game.ship_not_in_files",
+    }
+    bay.lists.mounts.ships.clear()
+    assert refused("fit", cls="KITE", at=["left/gun"], part="gun", id=lid)["code"] == (
+        "spacedock.no_mounts"
+    )
+
+    shopping = bay.tools.tool("shopping")
+
+    def add(**body) -> dict:
+        ask = Ask({"action": "add_parts", "list": None, **body}, SimpleNamespace(lists=bay.lists))
+        with pytest.raises(errors.Invalid) as exc:
+            shopping.do_add_parts(ask)
+        return exc.value.said
+
+    parts = [{"cls": "gun_b", "n": 1}]
+    assert add(parts=[]) == {"error": "Which parts?", "code": "shopping.which_parts"}
+    assert add(parts=[{"cls": "gun_b", "n": 0}]) == {
+        "error": "How many? A whole number from 1 to 9999.",
+        "code": "tools.bad_count",
+        "values": {"most": 9999},
+    }
+    assert add(parts=[{"cls": "gone", "n": 1}])["code"] == "shopping.part_not_in_files"
+    assert add(parts=parts, **{"for": {"ship": "x", "cls": "KITE"}})["code"] == (
+        "shopping.not_your_ship_any_more"
+    )
+    assert add(parts=parts, **{"for": {"cls": "NOPE"}})["code"] == "game.ship_not_in_files"
 
 
 def test_the_public_lists_say_why_with_a_code():

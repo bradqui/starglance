@@ -184,6 +184,7 @@ DID: dict[str, str] = {
         said("changed your Quarry records", "notice.changed_mining"),
         said("changed your Refinery records", "notice.changed_refinery"),
         said("changed your shopping lists", "notice.changed_shopping"),
+        said("changed a ship's loadout", "notice.changed_loadout"),
         said("changed your Ledger", "notice.changed_cargo"),
         said("changed your layouts", "notice.changed_layouts"),
         said("changed your themes", "notice.changed_themes"),

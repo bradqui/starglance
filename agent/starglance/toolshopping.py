@@ -419,12 +419,14 @@ class Shopping(Changing):
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         asked = ask.body.get("parts")
         if not isinstance(asked, list) or not 1 <= len(asked) <= MAX_PARTS:
-            raise ValueError("Which parts?")
+            raise Invalid("Which parts?", "shopping.which_parts")
         whats: list[tuple[dict, int]] = []
         for one in asked:
             n = one.get("n") if isinstance(one, dict) else None
             if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= MAX_AMOUNT:
-                raise ValueError(f"How many? A whole number from 1 to {MAX_AMOUNT}.")
+                raise Invalid(
+                    "How many? A whole number from 1 to {most}.", "tools.bad_count", most=MAX_AMOUNT
+                )
             cls, item = str(one.get("cls") or "")[:120], str(one.get("item") or "")[:80]
             part = facts.part(cls) if facts is not None and cls else None
             if part is not None and part.name:
@@ -434,7 +436,10 @@ class Shopping(Changing):
             elif item and catalog is not None and (thing := catalog.get(item)) is not None:
                 what = {}
             else:
-                raise ValueError("Your game files don't have one of those parts any more.")
+                raise Invalid(
+                    "Your game files don't have one of those parts any more.",
+                    "shopping.part_not_in_files",
+                )
             whats.append((what if thing is None else self._listed_as(thing, catalog), n))
 
         def work(db, touched, t):
@@ -442,9 +447,23 @@ class Shopping(Changing):
             for what, n in whats:
                 self._put(db, touched, t, lid, what, n, None, catalog, ship)
             many = sum(n for _, n in whats)
-            one = f"{whats[0][0]['name']}" if many == 1 else f"{many} parts"
-            whom = f", for {ship['name']}" if ship else ""
-            said = f"{one} added to {name}{whom}."
+            if many == 1:  # the one part, as a line added by itself says it
+                said = self._added_said(whats[0][0]["name"], 1, 1, name, ship)
+            elif ship is not None:
+                said = did(
+                    "{count} parts added to {list}, for {ship}.",
+                    "shopping.did_parts_added_for",
+                    count=many,
+                    list=name,
+                    ship=ship["name"],
+                )
+            else:
+                said = did(
+                    "{count} parts added to {list}.",
+                    "shopping.did_parts_added",
+                    count=many,
+                    list=name,
+                )
             data = {"list": lid, "parts": [[w["name"], n] for w, n in whats]}
             return Said(said, "list", lid, data, lid)
 
@@ -454,7 +473,11 @@ class Shopping(Changing):
         """The list that's added to; None for a new one."""
         row = self._list(ask.text("list")) if ask.body.get("list") is not None else None
         if row is not None and row["state"] != "open":
-            raise ValueError(f"{row['name']} is finished. Open it again to add to it.")
+            raise Invalid(
+                "{list} is finished. Open it again to add to it.",
+                "shopping.list_finished",
+                list=row["name"],
+            )
         return row
 
     def _ship_for(self, ask: Ask) -> dict | None:
@@ -468,11 +491,13 @@ class Shopping(Changing):
             row = next((r for r in yours.ships() if r["id"] == sid), None)
             model = yours.model(row) if row is not None else None
             if row is None or (cls and (model is None or model.cls != cls)):
-                raise ValueError("That isn't a ship of yours any more.")
+                raise Invalid(
+                    "That isn't a ship of yours any more.", "shopping.not_your_ship_any_more"
+                )
             return {"ship": sid, "cls": cls, "name": row["name"] or row["what"]}
         model = facts.ships.get(cls) if facts is not None else None
         if model is None:
-            raise ValueError("Your game files don't have that ship.")
+            raise Invalid("Your game files don't have that ship.", "game.ship_not_in_files")
         return {"ship": None, "cls": cls, "name": model.name}
 
     @staticmethod
@@ -496,7 +521,9 @@ class Shopping(Changing):
         line = next((n for n in lines if same(self._me(n), (what["id"], what["name"]))), None)
         total = amount + (int(line["amount"]) if line is not None else 0)
         if total > MAX_AMOUNT:
-            raise ValueError(f"{MAX_AMOUNT} of one thing is the most.")
+            raise Invalid(
+                "{most} of one thing is the most.", "shopping.too_many_of_one", most=MAX_AMOUNT
+            )
         if line is not None:
             nid = touched("needs", line["id"])
             # A way picked now replaces the line's; none leaves it.
@@ -506,7 +533,11 @@ class Shopping(Changing):
             )
         else:
             if len(lines) >= MAX_LINES:
-                raise ValueError(f"{MAX_LINES} lines is the most for a list.")
+                raise Invalid(
+                    "{most} lines is the most for a list.",
+                    "shopping.too_many_lines",
+                    most=MAX_LINES,
+                )
             nid = touched("needs", uuid.uuid4().hex, new=True)
             own = games_own(what["id"])
             details = {k: what[k] for k in ("section", "category")}
@@ -545,32 +576,43 @@ class Shopping(Changing):
         own |= {"ships": ships} if ships else {}
         db.execute("UPDATE needs SET details = ? WHERE id = ?", (json.dumps(own), nid))
 
-    def free(self) -> list[tuple[tuple[str, str], int, str]]:
+    def free(self) -> list[tuple[tuple[str, str], int, Did]]:
         """The things you have that nothing counts on, and that aren't on a ship: each by its id
-        and name, how many, and where it is, in words."""
+        and name, how many, and where it is, in words (with their code, as a line's have:
+        ``errors.did``)."""
         out = []
         for h, n in self.ledger.spare("item"):
-            at = self._whereabouts(h)
-            into = f"in {at['inside']}" if at["inside"] else ""
-            where = ", ".join(x for x in (into, at["place"]) if x) or "place not said"
             if n >= 1:
-                out.append((self._what(h), int(n), where))
+                out.append((self._what(h), int(n), self._where_said(**self._whereabouts(h))))
         return out
+
+    @staticmethod
+    def _where_said(place: str | None, inside: str | None) -> Did:
+        """Where something you have is, in a few words: what it's in, the place, or both."""
+        if inside and place:
+            return did("in {holder}, {place}", "shopping.where_in_at", holder=inside, place=place)
+        if inside:
+            return did("in {holder}", "shopping.where_in", holder=inside)
+        if place:
+            return did("{place}", "shopping.where_at", place=place)
+        return did("place not said", "shopping.where_not_said")
 
     def listed(
         self, ship: str | None, cls: str
-    ) -> tuple[list[tuple[tuple[str, str], int, str]], list[tuple[tuple[str, str], int, str]]]:
+    ) -> tuple[list[tuple[tuple[str, str], int, Did]], list[tuple[tuple[str, str], int, str]]]:
         """What the lists have for a ship: what was got for it, on a finished list too, which
         you have while it isn't gone; and what the open ones still want. Each by its id and name,
-        how many, and which list. What was got goes to a line's ships in their order. One of yours
-        also counts what was listed for its model before you had it."""
+        how many, and which list (for what was got, in words with their code). What was got goes
+        to a line's ships in their order. One of yours also counts what was listed for its model
+        before you had it."""
         got, wanted = [], []
         for r in self._lists():
             for n in self._lines(r["id"]):
                 for x, spare, left in self._shares(n):
                     mine = x["ship"] == ship if x["ship"] else x["cls"] == cls
                     if mine and (here := sum(k for _, k in spare)):
-                        got.append((self._me(n), here, f"got for {r['name']}"))
+                        where = did("got for {list}", "shopping.where_got_for", list=r["name"])
+                        got.append((self._me(n), here, where))
                     if mine and left and r["state"] == "open":
                         wanted.append((self._me(n), left, r["name"]))
         return got, wanted
