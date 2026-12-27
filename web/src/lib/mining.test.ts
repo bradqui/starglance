@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, podKind, podShort, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -31,7 +31,7 @@ describe("bagRows", () => {
       bag(5, 0, { how: "stowed" }),
     ]);
     expect(rows.map((r) => r.kind)).toEqual(["group", "empty"]);
-    expect(rows[0].kind === "group" && bagNames(rows[0].bags)).toBe("Bags 1–3");
+    expect(rows[0].kind === "group" && bagNames(rows[0].bags)).toBe("Pods 1–3");
   });
   it("puts a bag entered exactly on its own", () => {
     const rows = bagRows([bag(1, 3, { mates: ["b2"], entered: 1 }), bag(2, 3, { mates: ["b1"] })]);
@@ -58,7 +58,7 @@ describe("numbers", () => {
   it("formats", () => {
     expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);
     expect([auec(940), auec(160_400), auec(1_240_000)]).toEqual(["940", "160k", "1.24M"]);
-    expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Bags 3, 5 and 8");
+    expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Pods 3, 5 and 8");
   });
 });
 
@@ -150,7 +150,12 @@ describe("what the game's files say of a ship", () => {
   });
   it("says when a bag doesn't go on it, and nothing when nobody knows", () => {
     expect(misfit(m.bag_types[0], room, "Digger")).toBe("The game doesn't let a MOLE bag go on Digger.");
-    expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for bags on a rack.");
+    expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for pods on a rack.");
     expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
   });
+});
+
+it("names a kind of pod with its size once, and shortly", () => {
+  expect([podKind("Kite Ore Pod", 16), podKind("Ore pod, 12 SCU", 12)]).toEqual(["Kite Ore Pod · 16 SCU", "Ore pod, 12 SCU"]);
+  expect(["Kite Ore Pod", "Kite pod", "My bag", "Ore pod, 12 SCU", "Mine"].map(podShort)).toEqual([" · Kite", " · Kite", " · My", "", " · Mine"]);
 });

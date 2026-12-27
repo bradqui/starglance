@@ -10,7 +10,7 @@ const s: CargoState = {
   models: 0, undo: null,
   things: [
     thing("ship", { what: "MISC Prospector", name: "Digger", kind: "ship", place: "Area18", also: { tools: ["mining"], claims: [] } }),
-    thing("bag", { name: "Bag 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
+    thing("bag", { name: "Pod 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
     thing("gold", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 1.1, in: "bag" }),
     thing("gold2", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 2.2, in: "ship" }),
     thing("pens", { what: "MedPen", n: 4, place: "area18 " }),
@@ -32,7 +32,7 @@ describe("where things are", () => {
       ["No place said", null, ["loose"]],
     ]);
     expect(scuIn(w[0].things)).toBe(3.3);
-    expect(whereSaid(by.get("gold")!, by)).toBe("Bag 1, in Digger");
+    expect(whereSaid(by.get("gold")!, by)).toBe("Pod 1, in Digger");
   });
   it("isn't guessed when nobody said it", () => {
     expect(ringOf("Area18", s.places, "||")).toBeNull();
@@ -75,9 +75,9 @@ describe("by what", () => {
     const w = byWhat(s.things);
     expect(w.find((x) => x.first.what === "MedPen")).toMatchObject({ n: 6, parts: [{ id: "pens" }, { id: "pens2" }] });
     expect(w.find((x) => x.first.what === "Gold")?.n).toBe(3.3);
-    const two = (kind: string) => byWhat([thing("a", { kind, what: "MOLE bag", name: "Bag 1" }), thing("b", { kind, what: "MOLE bag", name: "Bag 2" })]);
+    const two = (kind: string) => byWhat([thing("a", { kind, what: "MOLE bag", name: "Pod 1" }), thing("b", { kind, what: "MOLE bag", name: "Pod 2" })]);
     expect(two("bag").map((x) => [called(x), x.n])).toEqual([["MOLE bag", 2]]);
-    expect(two("ship").map(called)).toEqual(["Bag 1", "Bag 2"]);
+    expect(two("ship").map(called)).toEqual(["Pod 1", "Pod 2"]);
     expect(w.map((x) => x.first.kind)).toEqual(["ship", "item", "item", "ore", "bag"]);
     expect(byWhat([thing("a", { what: "Gold", unit: "SCU", quality: 1 }), thing("b", { what: "Gold", unit: "SCU", quality: 2 })])).toHaveLength(2);
   });
@@ -111,7 +111,7 @@ describe("what's in a ship that moves or goes", () => {
     const all = [thing("hull", { kind: "ship" }), thing("bag", { kind: "bag", in: "hull", free: false }), thing("ore", { kind: "ore", in: "bag", n: 6, ...scu }), thing("pen", { in: "hull", name: null, what: "Medpen" }), thing("away")];
     const load = inside(all[0], all);
     expect(load.map((t) => t.id)).toEqual(["bag", "ore", "pen"]);
-    expect(holds(load)).toBe("1 bag, Medpen and 6.00 SCU");
+    expect(holds(load)).toBe("1 pod, Medpen and 6.00 SCU");
     expect(holds([])).toBe("");
   });
 });

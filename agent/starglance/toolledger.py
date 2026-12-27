@@ -50,8 +50,15 @@ sold or installed did what it was got for, so it still counts."""
 FITTED = "fitted"
 """How a part is in a ship when it's one of the ship's (``how``): in use, so never spare."""
 
+NAME = (
+    "CASE WHEN h.kind = 'bag' AND c.name GLOB 'Bag [0-9]*' AND substr(c.name, 5) NOT GLOB "
+    "'*[^0-9]*' THEN 'Pod' || substr(c.name, 4) ELSE c.name END"
+)
+"""What one that holds things is called, as shown. A mining pod was "Bag 7" when it got its name
+from Starglance before decision 398.1, and is kept so."""
+
 ENTRY = (
-    "SELECT h.*, c.name, c.capacity, p.label AS place FROM holdings h "
+    f"SELECT h.*, {NAME} AS name, c.capacity, p.label AS place FROM holdings h "
     "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
 )
 """An entry with what it has as a container, and its place as shown."""
