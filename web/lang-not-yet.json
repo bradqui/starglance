@@ -1,4 +1,5 @@
 [
+  "components/FleetYardsAsk.svelte",
   "components/custom/Library.svelte",
   "components/fleet/AccountDialog.svelte",
   "components/fleet/AdminDialog.svelte",
@@ -29,6 +30,8 @@
   "lib/holo/engine.ts",
   "lib/holo/lean.ts",
   "lib/holo/models.ts",
+  "lib/holo/paint.ts",
+  "lib/holo/spots.ts",
   "lib/lists.svelte.ts",
   "lib/look/fonts.ts",
   "lib/look/levels.ts",

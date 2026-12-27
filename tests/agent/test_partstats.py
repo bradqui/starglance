@@ -150,7 +150,9 @@ class Bench(Game):
             "Part",
         )
         t("PortType", {"Type": "enum"})
-        t("Port", {"MaxSize": "int32", "Types": ("list", cls("PortType"))})
+        port = dict.fromkeys(("Name", "Flags", "PortTags", "RequiredPortTags"), "text")
+        port |= {"MinSize": "int32", "MaxSize": "int32"}
+        t("Port", {**port, "Types": ("list", cls("PortType"))})
         t("SItemPortContainerComponentParams", {"Ports": ("list", cls("Port"))}, "Part")
 
     def make(self, kind: str, *components: tuple, size: int = 1, **kw) -> dict:
