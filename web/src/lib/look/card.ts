@@ -182,7 +182,7 @@ export function cardCtx(m: MemberSummary, prefs: Prefs, now: number): PanelCtx {
     health: v.health, oxygen: v.oxygen, hunger: v.hunger, thirst: v.thirst, body_temp: v.body_temp, heart_rate: v.heart_rate,
     gravity: null, pressure: null, intoxication: null, environment: v.environment ?? { temperature: null, breathable: null, radiation: null },
   };
-  return { snap: { type: "snapshot", v: 1, t: now, status: null, ship, weapons: null, vitals, uec: null }, ship, events: [], trends: s?.master_mode === "NAV" ? NAV_TOP : SCM_TOP, prefs, compact: false, now, who: m.name };
+  return { snap: { type: "snapshot", v: 1, t: now, status: null, ship, weapons: null, vitals, uec: null }, ship, events: [], trends: s?.master_mode === "NAV" ? NAV_TOP : SCM_TOP, prefs, now, who: m.name };
 }
 
 // -- fitting one of their instruments into a card's

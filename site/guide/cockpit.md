@@ -16,7 +16,7 @@ The cockpit view is your own dashboard. It shows what the game sends about your 
 
 Here's what's on it, from left to right:
 
-- **The View list** says which view you're in and switches between **Cockpit**, **Compact** (one narrow column), and, once you're in a fleet, **Fleet** ([the fleet page](/fleet/fleet-page)). The dot on it is your fleet link: green when you're connected, amber while it's connecting, and red if the hub refused you.
+- **The View list** says which view you're in and switches between **Cockpit**, **Tools**, and, once you're in a fleet, **Fleet** ([the fleet page](/fleet/fleet-page)). The dot on it is your fleet link: green when you're connected, amber while it's connecting, and red if the hub refused you.
 - **Your ship** comes next, with its **mode** (**NAV**, **SCM**, **QT** in quantum travel, or **OFF** when it's powered down), its maker, and your **seat**, such as Pilot, Co-pilot, or Turret. When you're out of your seat it says *On foot* or *EVA*, and it names the ship you're aboard if you're in someone else's.
 - **Where you are** is written out in words, like "Landed at Lorville" or "Flying at Daymar," with the star system beside it. Then come any armistice zone, your CrimeStat if you have one, restricted or unmonitored space, and the jurisdiction (whose laws apply). The names come from the game itself, so they keep up with patches. When you're out in space or in the middle of a jump, there's no place to show. The place and those zone labels are never cut off: on a narrow window, the star system makes room first, then the jurisdiction.
 - **The master warning** takes over that spot whenever a warning light is on, so nothing else in the bar moves when it fires. It says *Warning* for the red lights and *Caution* for the amber ones, and it names them. An amber **Weapons** light doesn't count, because it only means your guns have less than full power.
@@ -72,7 +72,7 @@ Every layout fills the window without scrolling. Lists show the newest items tha
   <figure><img src="/shots/cockpit-deck.jpg" alt="The Context deck in combat"><figcaption>Context deck in a fight</figcaption></figure>
 </div>
 
-**Compact**, in the top bar's View list, switches to a single narrow column for a thin window or a side screen. It has its own layouts, called **Narrow** and **Narrow minimal**, and you can read more in [Second screens, tablets and phones](/guide/other-devices).
+In a thin window, the panels go into a single column by themselves, and you scroll to see the rest. You can read more in [Second screens, tablets and phones](/guide/other-devices).
 
 ## What it can't show
 

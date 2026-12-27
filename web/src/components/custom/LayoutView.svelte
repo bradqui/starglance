@@ -37,7 +37,7 @@
   // layouts; the same set until the panels change.
   const panels = $derived(layout.parts.flatMap((p) => (p.kind === "panel" ? [p.panel] : [])).join(" "));
   const shown = $derived(new Set(panels.split(" ") as PanelId[]));
-  const pctx = $derived<PanelCtx>({ ...ctx, compact: false, shown, fill: true });
+  const pctx = $derived<PanelCtx>({ ...ctx, shown, fill: true });
   // Groups first: what's in one is drawn over it.
   const parts = $derived([...layout.parts].sort((a, b) => Number(b.kind === "group") - Number(a.kind === "group")));
 

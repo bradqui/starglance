@@ -194,7 +194,7 @@
       <ul>
         <li>You get a live dashboard with your flight data, ship, warnings, fuel, power, weapons, vitals, and contract.</li>
         <li>There are three layouts, and in one of them you can show, hide, resize, and drag the panels yourself.</li>
-        <li>A compact layout puts everything in one narrow column for a thin window or a side screen.</li>
+        <li>In a thin window or on a side screen, everything goes into one narrow column.</li>
         <li>You can replay recorded sessions, with a timeline of every event, to try things out without the game.</li>
         <li>The master warning is in the top bar, so nothing on the screen moves when it fires.</li>
       </ul>
