@@ -24,7 +24,9 @@ class Game(GameDbFile):
         t("SAttachableComponentParams", {"AttachDef": ("class", "Named")}, "Part")
         t("VehicleComponentParams", {"vehicleName": "key"}, "Part")
         t("Other", {}, "Part")
-        t("EntityClassDefinition", {"Components": ("list", ("pointer", "Part"))})
+        t("Tag", {"tagName": "text"})
+        entity = {"Components": ("list", ("pointer", "Part")), "tags": ("list", ("ref", "Tag"))}
+        t("EntityClassDefinition", entity)
         t("ResourceType", {"displayName": "key", "refinedVersion": ("ref", "ResourceType")})
 
     def key(self, name: str | None) -> str:
@@ -34,8 +36,17 @@ class Game(GameDbFile):
         self.said[key] = name
         return f"@{key}"
 
+    def tag(self, name: str) -> str:
+        return self.record(f"Tag.{len(self.records)}", "Tag", {"tagName": name})
+
     def item(
-        self, name: str | None, type_: str, sub: str = "", cls: str = "", flies: bool = False
+        self,
+        name: str | None,
+        type_: str,
+        sub: str = "",
+        cls: str = "",
+        flies: bool = False,
+        tags: tuple[str, ...] = (),
     ) -> str:
         what = {"Type": type_, "SubType": sub, "Localization": {"Name": self.key(name)}}
         parts = [None, ("Other", {}), ("SAttachableComponentParams", {"AttachDef": what})]
@@ -43,7 +54,7 @@ class Game(GameDbFile):
             parts.append(("VehicleComponentParams", {}))
         cls = cls or f"thing_{len(self.records)}"
         kind = "EntityClassDefinition"
-        return self.record(f"{kind}.{cls}", kind, {"Components": parts})
+        return self.record(f"{kind}.{cls}", kind, {"Components": parts, "tags": list(tags)})
 
     def material(self, name: str | None, refined: str | None = None) -> str:
         values = {"displayName": self.key(name), "refinedVersion": refined}
@@ -79,6 +90,25 @@ def test_only_whats_a_vehicle_itself_is_a_ship(g):
     assert read[ship] == {"name": "Dart", "kind": "ships", "ship": True}
     assert read[suit] == {"name": "Big Boots", "kind": "ships"}
     assert "ship" not in read[chair]
+
+
+def test_a_medical_gun_and_its_refill_go_by_their_tag(g):
+    heals, small = g.tag("Healing"), g.tag("Small")
+    gun = g.item("Patcher", "WeaponPersonal", "Small", tags=(small, heals))
+    refill = g.item("Patcher Refill", "WeaponAttachment", "Magazine", tags=(heals,))
+    pistol = g.item("Popper", "WeaponPersonal", "Small", tags=(small,))
+    clip = g.item("Popper Clip", "WeaponAttachment", "Magazine")
+    tool = g.item("Fixer", "WeaponPersonal", "Gadget", tags=(heals,))
+    add_on = g.item("Fixer Add-on", "WeaponAttachment", "Utility", tags=(heals,))
+    read = g.read()
+    assert {i: read[i]["kind"] for i in (gun, refill, pistol, clip, tool, add_on)} == {
+        gun: "meds",
+        refill: "meds",
+        pistol: "guns",
+        clip: "ammo",
+        tool: "tools",
+        add_on: "tools",
+    }
 
 
 def test_a_material_a_refinery_makes_is_marked(g):

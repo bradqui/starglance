@@ -135,6 +135,11 @@ PARTS = {
 }
 """Where a part of a type is another kind than the rest of it, by (type, subtype)."""
 
+HEALS = (("WeaponPersonal", "guns"), ("WeaponAttachment", "ammo"))
+"""Of these, by type and the kind it would be, what has the tag ``HEALING`` is medical: a medical
+gun is a weapon to the game, and its refill a magazine."""
+HEALING = "Healing"
+
 _GRENADE = re.compile(r"(^|_)gren(ade)?(_|$)", re.IGNORECASE)
 """In the class of a real one: the game has light sticks under the same type."""
 _HOLDER = re.compile(r"\[?PH\b")
@@ -158,7 +163,8 @@ class _Reading(Look):
     def item(self, record: Record) -> dict | None:
         """None for what isn't a thing at all; a ``name`` of "" for one nobody can name."""
         parts: dict[str, Any] = {}
-        for part in self.db.read(record).get("Components") or ():
+        own = self.db.read(record)
+        for part in own.get("Components") or ():
             if part is not None:
                 parts.setdefault(self.db.kind(part), part)
         what = self.go(self.go(parts.get("SAttachableComponentParams")).get("AttachDef"))
@@ -166,6 +172,10 @@ class _Reading(Look):
             return None
         cls = record.name.rpartition(".")[2]
         kind = sort_of(what.get("Type") or "", what.get("SubType") or "", cls)
+        if (what.get("Type"), kind) in HEALS and any(
+            self.go(tag).get("tagName") == HEALING for tag in own.get("tags") or ()
+        ):
+            kind = "meds"
         out = {"name": self.called(self.go(what.get("Localization")).get("Name")), "kind": kind}
         if kind == "ships" and "VehicleComponentParams" in parts:
             out["ship"] = True
