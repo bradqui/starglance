@@ -1116,7 +1116,8 @@ class Ledger:
         Not what was got in one of the ways of ``never``."""
         out = []
         for r in self.db.execute(
-            "SELECT id, details FROM holdings WHERE source = 'entered' AND created >= ? AND unit = ? "
+            "SELECT id, details FROM holdings "
+            "WHERE source = 'entered' AND created >= ? AND unit = ? "
             f"AND LOWER(what_id) IN ({', '.join('?' * len(ids))}) AND state != ? "
             "AND EXISTS (SELECT 1 FROM origins o LEFT JOIN records r ON r.id = o.source_id "
             "WHERE o.holding_id = holdings.id AND o.kind IN ('had', 'purchase') "
