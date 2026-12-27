@@ -46,7 +46,7 @@ from .toolkit import Activity, Ask
 from .toolledger import EPS, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id
 from .toolsales import Sale, Selling, portions, price_of
-from .toolships import things_said
+from .toolships import as_thing, things_said
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -1710,8 +1710,9 @@ class Mining(Selling, Changing):
                         {k: h[k] for k in ("what", "kind", "quality", "amount")} for h in refined
                     ],
                     "things": [
-                        {"name": h["name"] or h["what"], "amount": h["amount"], "kind": h["kind"]}
+                        {"name": name, "amount": n, "kind": h["kind"]}
                         for h in self._things(r["id"])
+                        for name, n in [as_thing(h)]
                     ],
                     "also": self.ledger.others(r, self.id)._asdict(),
                     "updated": updated,

@@ -32,10 +32,20 @@ def andlist(parts: list[str]) -> str:
     return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x) if parts else ""
 
 
+def as_thing(row: sqlite3.Row) -> tuple[str, float]:
+    """What one of a ship's things is called, and how many it is: a lot of a commodity is one,
+    however much."""
+    name = row["name"] or row["what"]
+    if row["unit"] == "SCU":
+        return f"{row['amount']:.2f} SCU of {name}", 1
+    return name, row["amount"]
+
+
 def things_said(things: list[sqlite3.Row]) -> str:
     """``"Example Shield"``, or how many there are: ``"3 items"``."""
-    n = round(sum(r["amount"] for r in things))
-    return (things[0]["name"] or things[0]["what"]) if n == 1 else f"{n} items"
+    every = [as_thing(r) for r in things]
+    n = round(sum(n for _, n in every))
+    return every[0][0] if n == 1 else f"{n} items"
 
 
 def aboard_said(rows: Iterable[sqlite3.Row]) -> str:

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, findShips, holds, inside, isFitted, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, holds, inside, isFitted, kindSaid, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -40,12 +40,33 @@ describe("where things are", () => {
     expect(ringOf("Ruin Station", s.places, "Lorville|Hurston|Stanton")).toBe(3);
     expect(ringOf("Area18", s.places, "|ArcCorp|Stanton")).toBe(1);
   });
+  it("is with you when it's on you, wherever that is", () => {
+    expect(ringOf("On me", s.places, "Lorville|Hurston|Stanton")).toBe(0);
+    expect(ringOf("on me", s.places, "||")).toBe(0);
+    const w = wheres({ ...s, things: [...s.things, thing("mine", { place: "On me" })] }, "||");
+    expect(w.filter((x) => x.kind === "place").map((x) => x.name)).toEqual(["On me", "Area18", "Ruin Station"]);
+  });
   it("shows a ship with no place as a row of what has none", () => {
     const w = wheres({ ...s, things: [thing("x", { kind: "ship", name: "Empty" })] }, "||");
     expect(w.map((x) => [x.kind, x.things.map((t) => t.id)])).toEqual([["ship", []], ["unsaid", ["x"]]]);
   });
   it("ends with a loop, which can't be", () => {
     expect(wheres({ ...s, things: [thing("a", { in: "b" }), thing("b", { in: "a" })] }, "||")).toHaveLength(1);
+  });
+});
+
+describe("a commodity", () => {
+  const lots = [thing("a", { kind: "commodity", what: "Example Scrap", unit: "SCU", n: 2.5, in: "ship" }), thing("b", { kind: "commodity", what: "Example Scrap", unit: "SCU", n: 1, place: "Area18" })];
+  it("is material by the SCU, one row however many lots", () => {
+    const [row] = byWhat(lots);
+    expect([row.n, row.parts.length, kindSaid(row.first), amount(row.first, row.n)]).toEqual([3.5, 2, "Commodity", "3.50 SCU"]);
+    expect(pick(lots, "", "material", lots)).toHaveLength(2);
+    expect(runs(lots[0])).toBeNull();
+  });
+  it("is asked about when its ship moves, and told by the SCU", () => {
+    const ship = s.things[0];
+    expect(aboard(ship, [ship, ...lots]).map((t) => t.id)).toEqual(["a"]);
+    expect(holds([lots[0]])).toBe("2.50 SCU");
   });
 });
 

@@ -22,7 +22,7 @@ from .toolblueprints import plain
 from .toolbought import ASK, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import FITTED, Users, rounded
+from .toolledger import COMMODITY, EPS, FITTED, ME, Users, placed, rounded
 from .toolsales import price_of
 
 LEFT = ("used", "sold", "handed in", "lost")
@@ -31,6 +31,8 @@ something else, a job that's done, an entry made by mistake."""
 RECENT = 50
 """How many of those the page gets, the last first."""
 IN_LISTS = ("item", "ship")
+"""Kinds that can be added here."""
+OWN = (*IN_LISTS, COMMODITY)
 """Kinds the public price lists can know, and the ones that can be changed here."""
 KEEPERS = {"shopping", "spacedock"}
 """Whose details on an entry, besides this tool's, leave it free to change here: Requisitions'
@@ -52,6 +54,8 @@ def _title(h: sqlite3.Row) -> str:
 
 
 def _many(n: float, h: sqlite3.Row) -> str:
+    if h["unit"] == "SCU":
+        return f"{n:.2f} SCU of {_title(h)}"
     return f"{n:g} × {_title(h)}" if n > 1 else _title(h)
 
 
@@ -109,7 +113,7 @@ class Cargo(Changing):
         self.sessions.bought.opened()
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         known = {}
-        for h in self.ledger.entries(*IN_LISTS) if catalog is not None else ():
+        for h in self.ledger.entries(*OWN) if catalog is not None else ():
             what_id = h["what_id"] or ""
             tid = what_id[5:] if what_id.startswith("uuid:") else self.sessions.yours.game_id(h)
             thing = catalog.find(tid, h["what"])
@@ -163,7 +167,7 @@ class Cargo(Changing):
     def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""
         also = self.ledger.others(h, self.id) if also is None else also
-        return h["kind"] in IN_LISTS and KEEPERS.issuperset(also.tools)
+        return h["kind"] in OWN and KEEPERS.issuperset(also.tools)
 
     def _yours(self, h: sqlite3.Row) -> bool:
         return h["kind"] == "ship" and self.sessions.yours.mine(h)
@@ -188,9 +192,16 @@ class Cargo(Changing):
         return row
 
     @staticmethod
-    def _some(ask: Ask, h: sqlite3.Row) -> int:
-        """How many of it; all, when it isn't said."""
-        n, have = ask.body.get("amount"), int(h["amount"])
+    def _some(ask: Ask, h: sqlite3.Row) -> float:
+        """How many of it, or how much by the SCU; all, when it isn't said."""
+        n = ask.body.get("amount")
+        if h["unit"] == "SCU":
+            have = h["amount"]
+            n = have if n is None else rounded(ask.number("amount"))
+            if not EPS < n <= have + EPS:
+                raise ValueError(f"How much? You have {have:.2f} SCU.")
+            return have if n >= have - EPS else n
+        have = int(h["amount"])
         if n is None:
             return have
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
@@ -199,10 +210,13 @@ class Cargo(Changing):
             raise ValueError(f"You have only {have}.")
         return n
 
-    def _where(self, ask: Ask) -> tuple[sqlite3.Row | None, str | None]:
+    def _where(self, ask: Ask, kind: str) -> tuple[sqlite3.Row | None, str | None]:
         """The ship to put it in, or the place; neither when it isn't said."""
         if ask.body.get("into") is None:
-            return None, " ".join(ask.text("place").split())[:MAX_TEXT] or None
+            place = placed(" ".join(ask.text("place").split())[:MAX_TEXT])
+            if place == ME and kind == "ship":
+                raise ValueError("You can't carry a ship. Where is it?")
+            return None, place or None
         ship = self.ledger.entry(ask.text("into"), "ship")
         if ship is None:
             raise ValueError("That ship isn't in your records any more.")
@@ -253,7 +267,7 @@ class Cargo(Changing):
         most = MAX_SHIPS if kind == "ship" else MAX_AMOUNT
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
             raise ValueError(f"How many? A whole number from 1 to {most}.")
-        into, place = self._where(ask)
+        into, place = self._where(ask, kind)
         own = thing is not None and games_own(thing.id)
 
         def work(db, touched, t):
@@ -615,7 +629,8 @@ class Cargo(Changing):
     def do_move(self, ask: Ask) -> dict:
         """All or some of it, into a ship or to a place. A ship takes along what other tools
         run and the parts fitted to it; the rest goes along or stays, as the player says."""
-        h, (into, place) = self._mine(ask), self._where(ask)
+        h = self._mine(ask)
+        into, place = self._where(ask, h["kind"])
         n = self._some(ask, h)
         if into is None and place is None:
             raise ValueError("Where is it now?")
@@ -632,7 +647,8 @@ class Cargo(Changing):
             if stay:
                 self._stay(db, touched, h, own, t)
             self._put(db, eid, h["kind"], there, place, t)
-            where = f"in {_title(into)}" if into is not None else f"at {place}"
+            at = "on you" if place == ME else f"at {place}"
+            where = f"in {_title(into)}" if into is not None else at
             data = {"what": h["what"], "amount": n, "stay": stay, **self._to(into, place)}
             return Said(f"{_many(n, h)}: now {where}.", "holding", eid, data, eid)
 
@@ -681,7 +697,7 @@ class Cargo(Changing):
         return self._leave(ask, h, "sold", 0 if price is None else price_of(price, h["what"]))
 
     def _leave(self, ask: Ask, h: sqlite3.Row, why: str, price: int = 0) -> dict:
-        """All or some of an item leaves your hands."""
+        """All or some of an item or a commodity leaves your hands."""
         n = self._some(ask, h)
 
         def work(db, touched, t):
