@@ -166,7 +166,7 @@ def test_a_ship_is_what_the_game_calls_it_and_the_bags_it_comes_with(game):
     assert not {"MISC_Prospector_PU_AI", "AAA_AI_1"} & set(game["ships"]), "for its own pilots"
     assert "TEST_Barge_GS" in game["ships"] and "TEST_Barge_PU_AI_1" not in game["ships"]
     assert "TEST_Wreck_Derelict" not in game["ships"]
-    assert game["bags"]["pod_hyun"]["name"] == "Gatac Hyun pod", "it has no name of its own"
+    assert game["bags"]["pod_hyun"]["name"] == "Gatac Hyun Ore Pod", "it has no name of its own"
     assert game["ships"]["ARGO_MOLE"]["bags"] == [MOLE] * 8, "on what's on it, in any case"
     assert game["ships"]["TEST_Digger"]["maker"] == "Test Yards"
     assert "TEST_Nobody" not in game["ships"], "no real name"
@@ -330,6 +330,21 @@ def test_a_pod_is_what_the_game_calls_it_in_every_tool(quarry):
     assert tools.yours.aboard(ship) == "2 pods"
     kept = tools.store.db.execute("SELECT name FROM containers WHERE name GLOB 'Bag *'").fetchall()
     assert [r["name"] for r in kept] == ["Bag 1"], "nothing in the records is changed"
+
+
+@pytest.mark.parametrize(("was", "cls"), [("Prospector bag", PROSPECTOR), ("MOLE bag", MOLE)])
+def test_both_pods_from_before_have_the_name_spacedock_has(quarry, was, cls):
+    tools, m = quarry
+    m.bags_add(m.bag_type_save(was, 8 if cls == PROSPECTOR else 12), 1, place="Lorville")
+    (pod,) = [t for t in tools.tool("cargo").state()["things"] if t["kind"] == "bag"]
+    part = tools.ships.part(cls)
+    assert part.name and pod["what"] == part.name == m.state()["bags"][0]["type_name"]
+    assert was not in str(m.state()) + str(tools.tool("cargo").state())
+
+
+def test_a_pod_the_files_dont_name_is_called_the_same_everywhere(quarry):
+    tools, _ = quarry
+    assert tools.ships.part("pod_hyun").name == tools.ships.bags["pod_hyun"].name != ""
 
 
 def test_a_ship_a_session_added_has_its_slots(quarry):

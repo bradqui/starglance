@@ -171,7 +171,8 @@ class ShipFacts:
         parts = {
             c: Part(
                 p["id"],
-                p["name"],
+                # A pod the files don't name is called the same in Quarry and in Spacedock.
+                p["name"] or (self.bags[c].name if c in self.bags else ""),
                 p["kind"],
                 p["size"],
                 frozenset(p["needs"]),
@@ -503,7 +504,7 @@ def extract(data: bytes, ini: str) -> dict:
         ship["parts"] = [c for c in ship["parts"] if c in fits and fits[c]["kind"] in INSIDE]
         ship["bags"] = [c for c in ship["bags"] if c in bags]
         for c in ship["bags"]:  # one the text file has no name for goes by its ship
-            bags[c]["name"] = bags[c]["name"] or f"{ship['name']} pod"
+            bags[c]["name"] = bags[c]["name"] or f"{ship['name']} Ore Pod"
     bags = {c: b for c, b in bags.items() if b["name"]}
     stock = {c for s in ships.values() for c in s["bags"]}
     seen = {_same(bags[c]) for c in stock}
