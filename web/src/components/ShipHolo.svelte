@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { useDesign } from "../lib/designs";
   import type { Face, GunState, HoloNote, HoloView } from "../lib/holo/engine";
+  import { answer } from "../lib/fleetyardsyes";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
   import { t } from "../lib/lang/lang.svelte";
   import { STYLE, tints } from "../lib/holo/tints";
@@ -150,8 +151,8 @@
       <!-- (The site's own mark, linked, stands where the sentence names it.) -->
       <span class="q"><T id="holo.ask.question">{#snippet site()}<FleetYardsMark size={16} />{/snippet}</T></span>
       <span class="btns">
-        <button type="button" class="set-btn small primary tap" onclick={() => (prefs.shipModels = "real")}>{t("holo.ask.yes")}</button>
-        <button type="button" class="set-btn small tap" onclick={() => (prefs.shipModels = "generic")}>{t("holo.ask.no")}</button>
+        <button type="button" class="set-btn small primary tap" onclick={() => answer(prefs, true)}>{t("holo.ask.yes")}</button>
+        <button type="button" class="set-btn small tap" onclick={() => answer(prefs, false)}>{t("holo.ask.no")}</button>
       </span>
     </div>
   {/if}
@@ -256,7 +257,7 @@
   }
   .btns {
     display: inline-flex;
-    gap: 6px;
+    gap: 8px;
   }
   /* Touch screens (spec decision 85): a finger's size on the screen even when the panel is
      drawn smaller to fit (--fit-s, lib/fit.ts); the question sits over the ship. */

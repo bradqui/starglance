@@ -1074,6 +1074,9 @@
     gap: 6px 8px;
     flex-wrap: wrap;
   }
+  .controls > .view-tabs {
+    min-height: var(--ctl); /* as high as the buttons beside them */
+  }
   /* The op's buttons: one row. With room, every one is in it; without, the less used go
      under More (the widest themes need about 560px for the most there can be) and the
      buttons take less padding, and Your team's picker and List | Cards take a line of their
@@ -1182,6 +1185,7 @@
     accent-color: var(--good);
   }
   .objs input[type="text"] {
+    min-height: var(--ctl);
     min-width: 0;
     padding: 2px 6px;
     border: 1px solid var(--line-2);
@@ -1225,6 +1229,7 @@
     border-radius: var(--radius);
   }
   .addteam input {
+    min-height: var(--ctl);
     flex: 1;
     min-width: 0;
     padding: 3px 7px;

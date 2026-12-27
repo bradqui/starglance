@@ -44,7 +44,8 @@
     background: var(--panel-2);
     color: var(--text-2);
     border-radius: 999px;
-    padding: 2px 10px;
+    min-height: var(--ctl);
+    padding: 2px 12px;
     font: inherit;
     font-size: 0.78rem;
     cursor: pointer;

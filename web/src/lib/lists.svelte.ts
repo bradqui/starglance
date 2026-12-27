@@ -29,7 +29,7 @@ export interface ListsState {
   loot: number;
   /** How many ships it's known of what goes inside them (decision 368.1). */
   ships: number;
-  /** The mounts of the ships picked, from FleetYards, with a switch of its own (decision 370.1);
+  /** The mounts of the ships picked, from FleetYards, once the PC's page has a yes to it (394.1);
    * null in a replay. */
   mounts: MountsState | null;
   sections: ListsSection[];
@@ -79,11 +79,13 @@ export async function switchUex(on: boolean, tool: ToolId): Promise<void> {
   });
 }
 
-/** Ships' mounts from FleetYards, on or off: the PC's own page only, too. `ship`: the one picked. */
-export async function switchMounts(on: boolean, ship = ""): Promise<void> {
+/** Ships' mounts from FleetYards, with the rest from there (decision 394.1): the PC's own page only,
+ * too, since whom the PC contacts is the PC's to say. `ship`: the one picked. `again`: ask for its
+ * mounts now, though the last try failed a moment ago. */
+export async function switchMounts(on: boolean, ship = "", again = false): Promise<void> {
   lists.state = await ask<ListsState>("/api/finder/mounts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ on, ship }),
+    body: JSON.stringify({ on, ship, again }),
   });
 }

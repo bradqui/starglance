@@ -1,8 +1,11 @@
 [
+  "components/FleetYardsAsk.svelte",
   "components/header/ToolPick.svelte",
   "components/tools/",
   "lib/cargo.ts",
   "lib/finder.svelte.ts",
+  "lib/holo/paint.ts",
+  "lib/holo/spots.ts",
   "lib/lists.svelte.ts",
   "lib/loot.ts",
   "lib/mining.ts",
