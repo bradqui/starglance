@@ -156,7 +156,7 @@
   /** The ships it couldn't be shown for: their mounts are a list. */
   let missing = $state<string[]>([]);
   const three = $derived(!!shown && drawable && choice === "real" && !missing.includes(shown.cls));
-  /** Boxes on both sides of the ship, and a mount's page over its right side. */
+  /** Boxes on both sides of the ship, and with a mount open its page in a column beside it. */
   const flank = $derived(three && aside && width >= 1100);
   const panel = $derived(!!shown && !!pick.at && (!coats || flank));
   const livery = $derived(shown ? liveryBox(shown) : null);
@@ -164,8 +164,7 @@
   let coatState = $state<CoatState>("");
   /** On the button that asks for the painted ship, so it's never pressed for nothing. */
   const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "not on FleetYards", big: "too big for this device", failed: "didn't load" };
-  let stageWidth = $state(0);
-  const over = $derived(Math.round(Math.min(540, stageWidth * 0.46)));
+  let pageWidth = $state(0);
 
   // On a phone a mount's page opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement>();
@@ -231,7 +230,7 @@
         <optgroup label="All ships">{#each fleet.ships as x (x.cls)}{#if !plans.some((y) => y.cls === x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}</optgroup>
       </select>
     {/if}
-    <div class="cols" class:aside class:open={panel && !single && !flank}>
+    <div class="cols" class:aside class:open={panel && !single && !flank} class:beside={panel && flank}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Ships">
           <input class="set-input" type="search" placeholder="Find a ship" aria-label="Find a ship" autocomplete="off" spellcheck="false" bind:value={q} />
@@ -259,7 +258,7 @@
       {/if}
 
       {#if !(single && panel)}
-        <section class="card panel-frame results" bind:clientWidth={stageWidth} aria-label={shown?.name ?? "The picked ship"}>
+        <section class="card panel-frame results" aria-label={shown?.name ?? "The picked ship"}>
           {#if !pick.cls}
             <p class="none">Pick a ship to see what's on it, and what else fits.</p>
           {:else if shipFailed}
@@ -286,7 +285,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} covered={flank && panel ? over : 0} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">Looking it up…</p>
@@ -295,7 +294,20 @@
       {/if}
       {#if panel && shown}
         {#if flank}
-          <div class="over" style:width="{over}px" transition:drawer={{ from: "right" }}>
+          <!-- A column while it's open. As it leaves it's over the ship, which has the room already. -->
+          <div
+            class="over"
+            bind:offsetWidth={pageWidth}
+            transition:drawer={{ from: "right" }}
+            onoutrostart={(e) => {
+              e.currentTarget.style.width = `${pageWidth}px`;
+              e.currentTarget.classList.add("leaving");
+            }}
+            onintrostart={(e) => {
+              e.currentTarget.style.width = "";
+              e.currentTarget.classList.remove("leaving");
+            }}
+          >
             <section class="card panel-frame detail" aria-label={coats ? "Its livery" : "What fits there"}>{#if coats}{@render liveries(shown)}{:else}{@render fits(shown)}{/if}</section>
           </div>
         {:else}
@@ -315,18 +327,24 @@
   }
   .cols {
     position: relative;
-    overflow: clip; /* what slides in over the ship comes from the edge; clipped, not scrolled, so the ship can stay in view */
+    overflow: clip; /* a mount's page slides in from the edge; clipped, not scrolled, so the ship can stay in view */
+  }
+  .cols.aside.beside {
+    grid-template-columns: 230px minmax(0, 1fr) clamp(360px, 37%, 540px);
   }
   .over {
+    display: grid;
+    min-width: 0;
+    min-height: 0;
+  }
+  .over:global(.leaving) {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
-    display: grid;
     /* Every design draws its own panels, some see-through: nothing under this one shows. */
     background: var(--bg);
     border-radius: var(--radius);
-    box-shadow: 0 0 0 1px var(--line); /* its edge, where a design's panels have none */
   }
   .dock:not(.page) :global(.stage.flank) {
     min-height: 520px;

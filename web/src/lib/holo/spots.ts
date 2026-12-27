@@ -35,6 +35,41 @@ export function faceOn(at: { x: number; y: number; z: number }, half: { x: numbe
  * small on it, so it comes closer to those, and never so close that the ship can't be told. */
 export const closeUp = (metres: number): number => Math.max(1.45, Math.min(2.6, metres / 22));
 
+type Size = { x: number; y: number; z: number };
+/** Spacedock's view: its size and how much of each side is covered, in pixels, how far down from
+ * the middle the ship is drawn, and the ship's own size with how it's looked at. */
+export interface DockView {
+  w: number;
+  h: number;
+  left: number;
+  right: number;
+  down: number;
+  half: Size;
+  pitch: number;
+  fov: number;
+}
+/** The ship's reach around its middle: far enough for it at any turn, so turning it never changes
+ * its size. */
+const reach = (half: Size): number => Math.hypot(half.x, half.z) * 0.98;
+/** How far away the whole ship fits what isn't covered, from the side of it that's nearest. */
+export function dockDistance({ w, h, left, right, half, pitch, fov }: DockView): number {
+  const tan = Math.tan((fov * Math.PI) / 360);
+  const free = Math.max(120, w - left - right);
+  const up = half.y * Math.cos(pitch) + reach(half) * Math.abs(Math.sin(pitch));
+  return Math.max((h * reach(half)) / (free * tan), up / (0.92 * tan));
+}
+export const nearSide = (half: Size): number => reach(half) * 0.35;
+/** What keeps the ship as large and where it was on the screen when the view gets another size,
+ * its left and its bottom edge staying put (what's over it wraps, what's beside it opens). */
+export function heldIn(was: DockView, close: number, to: { w: number; h: number }): { left: number; right: number; down: number; close: number } {
+  const right = was.right + to.w - was.w;
+  const down = was.down + (to.h - was.h) / 2;
+  const far = dockDistance(was) / close + nearSide(was.half);
+  // As many pixels for as much of the ship: a view that's half as tall is seen from half as far.
+  const near = Math.max(0.05, (far * to.h) / was.h - nearSide(was.half));
+  return { left: was.left, right, down, close: dockDistance({ ...was, ...to, right }) / near };
+}
+
 /** The same turn, the short way round from `from`. */
 export function shortWay(from: number, to: number): number {
   const turn = 2 * Math.PI;

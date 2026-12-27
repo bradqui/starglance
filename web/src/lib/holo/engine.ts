@@ -24,7 +24,7 @@ import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut
 import type { LeanAnswer } from "./lean.worker";
 import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
-import { OUTSIDE, closeUp, faceOn, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
+import { OUTSIDE, closeUp, dockDistance, faceOn, heldIn, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type Offset, type StockPort, type WornPart } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -702,9 +702,9 @@ type Fit = { k: number; c: THREE.Vector3; half: THREE.Vector3; floor: number };
 /** `gun`: which of the fitted guns this draws (its state sets the colour). */
 type ShaderMat = THREE.ShaderMaterial & { userData: { role: string; gun?: number; spot?: string; lit?: boolean } };
 type LineMat = THREE.LineBasicMaterial & { userData: { role: string; edge: boolean; gun?: number; spot?: string; lit?: boolean } };
-/** Where Spacedock's view is seen from, how close, how much of each side is covered, and the
- * point it looks at. */
-type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; x: number; y: number; z: number };
+/** Where Spacedock's view is seen from, how close, how much of each side is covered, how far down
+ * from the middle it's drawn, and the point it looks at. */
+type Aim = { yaw: number; pitch: number; close: number; left: number; right: number; down: number; x: number; y: number; z: number };
 /** What one loaded ship owns in a view: its hold on the models and its materials. */
 type Bag = { lease: Lease; mats: (ShaderMat | LineMat)[]; /** Of the parts put on it since. */ worn?: Bag; /** Its painted hull. */ painted?: PaintedShip };
 /** One shield face's piece of the ring: its faint track (full strength), its bar and the
@@ -851,7 +851,7 @@ export class HoloView {
   /** The ship on show is painted, not a hologram. */
   private solid = false;
   /** How much of each side is covered, in the page's pixels: the ship keeps to the rest. */
-  private room = { left: 0, right: 0 };
+  private room = { left: 0, right: 0, down: 0 };
   private close = 1;
   /** Where the player left it, to go back to from a mount. */
   private left: Angle = START;
@@ -1800,13 +1800,17 @@ export class HoloView {
 
   /** Where the view is, or where it's on its way to. */
   private get aim(): Aim {
-    return this.going?.to ?? { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
+    return this.going?.to ?? this.now;
+  }
+
+  private get now(): Aim {
+    return { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
   }
 
   /** On to somewhere else, from wherever it is now: what isn't said stays as it was wanted. */
   private go(change: Partial<Aim>) {
-    const from = { yaw: this.yaw, pitch: this.pitch, close: this.close, ...this.room, ...this.eye };
-    this.going = { from, to: { ...this.aim, ...change }, t: calm() || !this.active ? 1 : 0 };
+    this.going = { from: this.now, to: { ...this.aim, down: 0, ...change }, t: calm() || !this.active ? 1 : 0 };
+    this.lastDraw = performance.now(); // it was still until now: the way there starts here
     this.stale = true;
   }
 
@@ -1817,7 +1821,7 @@ export class HoloView {
     const e = 1 - (1 - g.t) ** 3;
     const at = (k: keyof Aim) => g.from[k] + (g.to[k] - g.from[k]) * e;
     [this.yaw, this.pitch, this.close] = [at("yaw"), at("pitch"), at("close")];
-    this.room = { left: at("left"), right: at("right") };
+    this.room = { left: at("left"), right: at("right"), down: at("down") };
     this.eye = { x: at("x"), y: at("y"), z: at("z") };
     if (g.t < 1) return;
     this.going = null;
@@ -1829,18 +1833,13 @@ export class HoloView {
   /** Where the camera is for a ship alone, in the part of the view nothing covers. */
   private aimDock() {
     const [w, h] = [this.cssW, this.cssH];
-    const free = Math.max(120, w - this.room.left - this.room.right);
     const half = this.fit?.half ?? this.v3.set(0.8, 0.3, 0.8);
-    const tan = Math.tan((this.persp.fov * Math.PI) / 360);
-    // Far enough for the ship at any turn, so turning it never changes its size.
-    const across = Math.hypot(half.x, half.z) * 0.98;
-    const up = half.y * Math.cos(this.pitch) + across * Math.abs(Math.sin(this.pitch));
-    const d = Math.max((h * across) / (free * tan), up / (0.92 * tan)) / this.close + across * 0.35;
+    const d = dockDistance({ w, h, half, pitch: this.pitch, fov: this.persp.fov, ...this.room }) / this.close + nearSide(half);
     const { x, y, z } = this.eye;
     this.persp.position.set(x + Math.sin(this.yaw) * Math.cos(this.pitch) * d, y + Math.sin(this.pitch) * d, z + Math.cos(this.yaw) * Math.cos(this.pitch) * d);
     this.persp.up.set(0, 1, 0);
     this.persp.lookAt(x, y, z);
-    this.persp.setViewOffset(w, h, -(this.room.left - this.room.right) / 2, 0, w, h);
+    this.persp.setViewOffset(w, h, -(this.room.left - this.room.right) / 2, -this.room.down, w, h);
     this.persp.updateMatrixWorld();
   }
 
@@ -1883,6 +1882,16 @@ export class HoloView {
     const w = this.host.clientWidth;
     const h = this.host.clientHeight;
     if (!w || !h) return;
+    // Spacedock gave the ship more room or less as it opened or closed a mount: it's on its way
+    // to where it goes in that, and starts from where it was on the screen.
+    if (this.going && this.going.t < 1 && this.fit && this.cssW && (w !== this.cssW || h !== this.cssH)) {
+      const was = { w: this.cssW, h: this.cssH, half: this.fit.half, pitch: this.pitch, fov: this.persp.fov, ...this.room };
+      const held = heldIn(was, this.close, { w, h });
+      this.room = { left: held.left, right: held.right, down: held.down };
+      this.close = held.close;
+      this.going = { ...this.going, from: this.now, t: 0 };
+      this.lastDraw = performance.now();
+    }
     this.cssW = w;
     this.cssH = h;
     this.stale = true;
@@ -1909,6 +1918,8 @@ export class HoloView {
     if (a >= 1) Object.assign(this.ortho, { left: -s * a, right: s * a, top: s, bottom: -s });
     else Object.assign(this.ortho, { left: -s, right: s, top: s / a, bottom: -s / a });
     this.ortho.updateProjectionMatrix();
+    // A canvas of another size is empty until it's drawn, which would be a blink.
+    if (this.opts.dock && this.active) this.frame(performance.now(), true, true);
   }
 
   /** One frame, through the shared renderer, copied into this view's canvas. */
