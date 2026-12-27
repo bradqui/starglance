@@ -280,6 +280,7 @@ class Purchases:
                 **({"is": good} if (good := self.good(x.item)) else {}),
             },
         )
+        self._told = None  # this one is among them now
         self.sessions.store.event(
             db,
             tool=KEEPER,
