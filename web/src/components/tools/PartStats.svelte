@@ -19,6 +19,7 @@
 
 {#snippet table(rows: Compared[], head: boolean)}
   <table>
+    <colgroup><col class="named" /><col /><col /></colgroup>
     <thead class:quiet={!head}><tr><th></th><th scope="col">This one</th><th scope="col">{other?.name}<span class="sub">On it now</span></th></tr></thead>
     <tbody>
       {#each rows as r (r.key)}
@@ -88,6 +89,7 @@
     text-align: right;
   }
   table {
+    position: relative;
     width: 100%;
     table-layout: fixed; /* the same columns for every part that's gone through */
     border-collapse: collapse;
@@ -101,8 +103,10 @@
     text-align: right;
     vertical-align: baseline;
   }
-  th:first-child {
+  .named {
     width: 38%;
+  }
+  th:first-child {
     padding-left: 0;
     color: var(--text-3);
     text-align: left;
@@ -115,8 +119,14 @@
   thead .sub {
     display: block;
   }
+  /* The same columns as over the first table: said, not shown. */
   .quiet {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
   }
   td {
     color: var(--text);

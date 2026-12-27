@@ -384,6 +384,8 @@ def test_theyre_read_when_quarry_opens_and_there_at_the_next_start(tmp_path, mon
     [
         (r"Item Type: Shield\nGrade: A\nClass: Military\n\nIt hums.", ("A", "Military")),
         (r"Size: 1\nGrade: C\n\nClass: a word in a text, and no fact.", ("C", "")),
+        (r"Grade: C\n\nIt hums.\nClass: Military\nGrade: A", ("C", "")),
+        (r"Class: Civilian\nClass: Military", ("", "Civilian")),
         ("It hums.", ("", "")),
     ],
 )

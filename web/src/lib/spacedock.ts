@@ -436,7 +436,8 @@ export const gradeSaid = (p: DockPart): string => [p.make, p.grade && `${p.make 
 export function sortsOf(parts: DockPart[]): { any: string; all: string[] } | null {
   const all = [...new Set(parts.map(sortOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   if (all.length < 2) return null;
-  const kind = parts[0].stats?.kind;
+  // (A place that takes a gimbal or a gun lists both.)
+  const kind = parts.find((p) => sortOf(p))?.stats?.kind;
   return { any: kind === "WeaponGun" ? "Any damage" : kind === "Missile" ? "Any lock" : "Any class", all };
 }
 

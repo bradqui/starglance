@@ -70,8 +70,9 @@ RSI's "Q&A: Drake Golem" says so of its laser."""
 
 _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
-_FACT = re.compile(r"^(Grade|Class): *([A-Za-z][A-Za-z -]{0,23}?) *$", re.MULTILINE)
-"""A line of a part's description that says one of the two, and nothing else."""
+_FACT = re.compile(r"([A-Z][^:.!?]{0,30}): *(\S.{0,79})")
+"""A line a part's description starts with: "Grade: A"."""
+_WORDS = re.compile(r"[A-Za-z][A-Za-z -]{0,23}")
 _MARK = re.compile(r"mk\d+")
 _NAMED = "@vehicle_name"
 """What a ship's name goes by in the text file, before its class."""
@@ -393,9 +394,17 @@ class _Reading(Look):
         }
 
     def said_of(self, what: dict[str, Any]) -> dict[str, str]:
-        """A part's grade and class: the first lines of its description, a fact on each."""
+        """A part's grade and class: its description starts with facts, one on each line, and
+        what comes after the first line that's none is a text."""
         text = self.text(self.go(what.get("Localization")).get("Description"))
-        facts = dict(_FACT.findall(text.replace("\\n", "\n").replace("\xa0", " ")))
+        facts: dict[str, str] = {}
+        for line in text.replace("\\n", "\n").replace("\xa0", " ").split("\n"):
+            if not (line := line.strip()):
+                continue
+            if (fact := _FACT.fullmatch(line)) is None:
+                break
+            if _WORDS.fullmatch(fact[2]):
+                facts.setdefault(fact[1], fact[2])
         return {"grade": facts.get("Grade", ""), "make": facts.get("Class", "")}
 
     def places(self, parts: dict[str, Any]) -> list[dict]:

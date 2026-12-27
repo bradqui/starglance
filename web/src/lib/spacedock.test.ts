@@ -63,6 +63,8 @@ describe("what a list is narrowed to", () => {
   it("is a gun's damage, the most first, and a system's class", () => {
     expect(sortsOf([does("energy"), does("distortion, energy"), does("energy")])).toEqual({ any: "Any damage", all: ["Distortion", "Energy"] });
     expect(sortsOf([made("a", "Military"), made("b", "Civilian"), made("c", "")])).toEqual({ any: "Any class", all: ["Civilian", "Military"] });
+    const gimbal = gun("gimbal", 1, { stats: { kind: "Turret", size: 3 } });
+    expect(sortsOf([gimbal, does("energy"), does("physical")])?.any, "a gimbal goes there too").toBe("Any damage");
     expect(sortOf(gun("m", 1, { stats: { kind: "Missile", size: 1, follows: "CrossSection" } }))).toBe("Cross section");
   });
   it("isn't there when it tells nothing apart", () => {
