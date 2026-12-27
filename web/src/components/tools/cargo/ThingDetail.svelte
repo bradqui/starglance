@@ -227,7 +227,7 @@
   .foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }

@@ -91,6 +91,14 @@ def test_what_you_have_goes_onto_the_ship_and_undo_takes_all_of_it_back(yard):
     assert yard.where() == before and not any(r["fitted"] for r in yard.all())
 
 
+def test_what_isnt_there_is_said_beside_what_is(yard):
+    lid = yard.loadout(GUNS)
+    assert yard.on(lid, yard.kite).endswith("now. Not in your Ledger: 2 × Gun B.")
+    yard.have("Gun B")
+    said = yard.on(lid, yard.kite)
+    assert said.endswith("1 part moved onto it. Not in your Ledger: another Gun B.")
+
+
 def test_what_comes_off_is_where_the_ship_is(yard):
     yard.have("Gun B", 2, place="Orison")
     yard.have("Zap", 1, place="Orison")

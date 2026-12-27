@@ -3,6 +3,7 @@
 
   // The next ship is seen from where the last one was.
   let last: DockLook = "angle";
+  const WAIT_MS = 5000;
 </script>
 
 <script lang="ts">
@@ -13,6 +14,7 @@
   import { onMount, untrack, type Snippet } from "svelte";
   import { useDesign } from "../../../lib/designs";
   import type { CoatState, HoloView } from "../../../lib/holo/engine";
+  import { keepPainted, ownPaint } from "../../../lib/holo/swatch.svelte";
   import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
   import { findMount, meant, mountName, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
@@ -20,6 +22,7 @@
 
   let {
     ship,
+    waiting,
     picked,
     flank,
     focus,
@@ -37,6 +40,8 @@
     list,
   }: {
     ship: DockShip;
+    /** Its mounts are on their way: these aren't all of them. */
+    waiting: boolean;
     picked: string;
     /** There's room for the boxes on both sides. */
     flank: boolean;
@@ -149,6 +154,7 @@
           dock: {
             onMarks: (at) => {
               marks = at;
+              placed ||= Object.values(at).some((spots) => spots.some((p) => p !== null));
               if (sort) {
                 sort = false;
                 sides = sidesOf(ship.mounts, at);
@@ -156,6 +162,7 @@
             },
             onSettled: () => (sort = true),
             onCoat: (state) => oncoat(state),
+            onPainted: (coat, picture) => keepPainted(coat || ownPaint(ship.cls), picture),
             onPick: (spot) => onplace(meant(ship.mounts, spot)),
             onView: (v) => {
               view = v;
@@ -175,6 +182,18 @@
       mo?.disconnect();
       holo?.dispose();
     };
+  });
+
+  /** The boxes come once, where they stay: when it's known where each mount is on the screen. A
+   * ship that takes long isn't waited for. */
+  let placed = $state(false);
+  let late = $state(false);
+  const shy = $derived((!placed || waiting) && !late);
+  $effect(() => {
+    void cls;
+    placed = late = false;
+    const t = setTimeout(() => (late = true), WAIT_MS);
+    return () => clearTimeout(t);
   });
 
   const cls = $derived(ship.cls);
@@ -223,7 +242,7 @@
   {/each}
 {/snippet}
 
-<div class="stage" class:flank class:focus class:stay bind:clientWidth={width}>
+<div class="stage" class:flank class:focus class:stay class:shy bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
     <svg bind:this={svg}>
@@ -250,7 +269,7 @@
   {#if flank}
     <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
       {@render boxes(sides.left)}
-      {#if livery}<div><Mount mount={livery} {picked} {onpick} /></div>{/if}
+      {#if livery}<div><Mount mount={livery} {picked} {onpick} coat={ship.livery?.id ?? ownPaint(ship.cls)} /></div>{/if}
     </div>
     <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
   {:else if !focus}
@@ -382,6 +401,11 @@
   }
   /* Gone at once, for what they were beside is another place now; they come back softly. */
   .focus > .col {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
+  .shy.flank > .col {
     opacity: 0;
     visibility: hidden;
     transition: none;

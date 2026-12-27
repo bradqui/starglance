@@ -7,7 +7,7 @@ import { ask } from "./lists.svelte";
 import { statRows, type PartStats } from "./partstats";
 
 export interface DockShips {
-  ships: { cls: string; name: string }[];
+  ships: { cls: string; name: string; maker: string }[];
   yours: OwnShip[];
   /** How many parts each loadout still takes, by its id (decision 393.1). */
   get: Record<string, number>;
@@ -52,10 +52,22 @@ export interface DockMount {
   get: number;
   on: DockMount[];
 }
+/** What tells a ship from others at a glance (decision 396.1), each only where something says so. */
+export interface ShipAbout {
+  maker: string;
+  /** In a word: "small". */
+  size?: string;
+  /** In metres, and SCU. */
+  length?: number;
+  cargo?: number;
+  /** The least a shop sells one for. */
+  price: number | null;
+}
 export interface DockShip {
   cls: string;
   name: string;
   id: string;
+  about: ShipAbout;
   /** All its mounts are here; else only what's inside it. */
   whole: boolean;
   mounts: DockMount[];
@@ -433,6 +445,14 @@ export function totalRows(now: Totals, stock: Totals): TotalRow[] {
     return { key, label, value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
   });
 }
+/** A ship in a line, the maker first. */
+export function aboutSaid(a: ShipAbout, price: (v: number) => string): string[] {
+  const size = a.size ? a.size[0].toUpperCase() + a.size.slice(1) : "";
+  return [a.maker, size, a.length ? `${n(a.length)} m` : "", a.cargo ? `${n(a.cargo)} SCU` : "", a.price ? `from ${price(a.price)} aUEC` : ""].filter(Boolean);
+}
+/** How many loadouts a ship has, for its card. */
+export const loadoutsSaid = (many: number): string => (many ? `${many} loadout${many === 1 ? "" : "s"}` : "");
+
 /** What a loadout still takes, in words: "4 parts to get, 120,000 aUEC at the least". */
 export function wantsSaid(wants: DockShip["wants"], price: (v: number) => string): string {
   if (!wants) return "";

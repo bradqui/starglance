@@ -32,6 +32,8 @@ class Moves(NamedTuple):
     """The names of the parts there's none of to move, one for each."""
     kept: int
     """How many more you do have, that are another ship's: on it, or got for it."""
+    some: bool
+    """There is one of what's first ``missing``, on the ship or on its way there."""
 
     def __bool__(self) -> bool:
         return bool(self.on or self.off)
@@ -47,9 +49,13 @@ class Moves(NamedTuple):
         if self.kept:
             out.append(f"{_parts(self.kept)} you have {_are(self.kept)} another ship's.")
         if self.missing:
-            n = len(self.missing)
-            what = self.missing[0] if len({*self.missing}) == 1 else f"{n} of its parts"
-            what = f"{n} × {what}" if n > 1 and what == self.missing[0] else what
+            n, what = len(self.missing), self.missing[0]
+            if len({*self.missing}) > 1:
+                what = f"{n} of its parts"
+            elif self.some:  # one is there: what's missing is the next
+                what = f"another {what}" if n == 1 else f"{n} more {what}"
+            elif n > 1:
+                what = f"{n} × {what}"
             out.append(f"Not in your Ledger: {what}.")
         return " ".join(out)
 
@@ -95,14 +101,17 @@ def moves(
         if r["how"] != FITTED
     ]
     taken: dict[str, int] = {}
+    met: list[sqlite3.Row] = []
     missing: list[Who] = []
     for wanted, missed in ((parts, True), (maybe, False)):
         for part in wanted:
             if (x := _first(here, part)) is not None:
                 x[1] -= 1
+                met.append(x[0])
             elif (x := _first(free, part)) is not None:
                 x[1] -= 1
                 taken[x[0]["id"]] = taken.get(x[0]["id"], 0) + 1
+                met.append(x[0])
             elif missed:
                 missing.append(part)
     # What you do have of those is another ship's: on it, or got for it.
@@ -124,6 +133,7 @@ def moves(
         [(r, n) for r, n in here if n],
         none,
         kept,
+        bool(none) and any(who(r)[1].casefold() == none[0].casefold() for r in met),
     )
 
 

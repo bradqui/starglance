@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, dockDistance, faceOn, heldIn, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
+import { closeUp, dockDistance, faceOn, heldIn, middled, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -138,6 +138,16 @@ describe("seeing the ship from a side", () => {
         expect(half.z / (tan * far)).toBeLessThan(w / h);
         expect((half.y * Math.cos(pitch) + half.x * Math.sin(pitch)) / (tan * far)).toBeLessThan(1);
       }
+  });
+  it("keeps it in the middle, however it's seen", () => {
+    const v = { w: 1000, h: 600, left: 0, right: 0, half: { x: 0.7, y: 0.25, z: 0.87 }, fov: 34 };
+    expect(middled({ ...v, pitch: 0 }, 1)).toBeCloseTo(0);
+    expect(middled({ ...v, pitch: 0.44 }, 1), "from above it would sit low").toBeLessThan(-20);
+    expect(Math.abs(middled({ ...v, pitch: 1.5 }, 1))).toBeLessThan(10);
+    expect(middled({ ...v, pitch: 0.44, h: 300, w: 500 }, 1)).toBeCloseTo(middled({ ...v, pitch: 0.44 }, 1) / 2);
+  });
+  it("has its nose toward you from the first", () => {
+    expect(Math.cos(VIEWS.angle.yaw)).toBeLessThan(0);
   });
   it("comes closer with the wheel, within reason", () => {
     expect(zoomed(1, -100)).toBeGreaterThan(1);

@@ -141,6 +141,7 @@ class Site:
             {"id": "../x", "name": "No id"},
             {"id": "p3", "name": None},
         ]
+        self.about: dict = {"metrics": {"size": "small", "length": 21.34, "cargo": 46.0}}
 
     async def __aenter__(self) -> "Site":
         app = web.Application()
@@ -176,6 +177,8 @@ class Site:
             if self.paints is None:
                 return web.Response(status=500)
             return web.json_response(self.paints, headers=self.headers)
+        if r.match_info["path"] == "models/test-kite/":
+            return web.json_response(self.about, headers=self.headers)
         if "test-kite" in r.match_info["path"]:
             return web.json_response(KITE, headers=self.headers)
         return web.Response(status=404)
@@ -203,6 +206,7 @@ def run(work) -> None:
 
 MODELS, SLUGS, HARD = "models", "models/slugs", "models/test-kite/hardpoints/"
 PAINTS = "models/test-kite/paints"
+ABOUT = "models/test-kite/"
 
 
 def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, home):
@@ -217,7 +221,7 @@ def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, hom
         m.want(kite)
         assert m.state()["fetching"] == "TEST_Kite"
         await settled(m)
-        assert site.asked == [SLUGS, HARD, PAINTS], "the class says which"
+        assert site.asked == [SLUGS, HARD, PAINTS, ABOUT], "the class says which"
         assert set(m.ships) == {"TEST_Kite"} and m.state()["errors"] == {}
         assert {h["User-Agent"].split("/")[0] for h in site.seen} == {"Starglance"}
         assert not any("Referer" in h or "Cookie" in h for h in site.seen)
@@ -229,7 +233,7 @@ def test_nothing_is_asked_until_yes_and_then_once_for_the_ship_picked(facts, hom
         now[0] += mounts.WEEK + 1
         again.want(kite)
         await settled(again)
-        assert site.asked[3:] == [SLUGS, HARD, PAINTS]
+        assert site.asked[4:] == [SLUGS, HARD, PAINTS, ABOUT]
         await again.set_on(False)
         assert again.ships == {} and not (home / "mounts").exists()
         assert publiclists.load_on(mounts.SOURCE) is False
@@ -247,7 +251,7 @@ def test_a_ship_it_calls_something_else(facts):
         await m.set_on(True)
         m.want(kite)
         await settled(m)
-        assert site.asked == [SLUGS, MODELS, HARD, PAINTS] and "TEST_Kite" in m.ships
+        assert site.asked == [SLUGS, MODELS, HARD, PAINTS, ABOUT] and "TEST_Kite" in m.ships
         assert site.names == ["Test", "Test Kite", "Kite"], "it leaves the maker out"
 
     async def by_the_whole_list(site, m, _now):
@@ -255,7 +259,7 @@ def test_a_ship_it_calls_something_else(facts):
         await m.set_on(True)
         m.want(kite)
         await settled(m)
-        assert site.asked == [SLUGS, MODELS, MODELS, MODELS, HARD, PAINTS]
+        assert site.asked == [SLUGS, MODELS, MODELS, MODELS, HARD, PAINTS, ABOUT]
         assert "TEST_Kite" in m.ships
 
     run(by_name)
@@ -303,7 +307,7 @@ def test_it_waits_as_long_as_its_told_and_keeps_the_old_copy(facts):
         site.status, site.headers = 429, {"Retry-After": "900"}
         m.want(kite)
         await settled(m)
-        assert m.state()["errors"]["TEST_Kite"] == "FleetYards can't be reached"
+        assert m.state()["errors"]["TEST_Kite"] == "FleetYards asked for a break"
         assert "TEST_Kite" in m.ships, "the last good copy stays"
         site.status, site.headers = 200, {"X-RateLimit-Remaining": "3"}
         n = len(site.asked)
@@ -313,7 +317,7 @@ def test_it_waits_as_long_as_its_told_and_keeps_the_old_copy(facts):
         now[0] += 2
         m.want(kite)
         await settled(m)
-        assert len(site.asked) > n and m.state()["errors"] == {}
+        assert len(site.asked) > n and "TEST_Kite" not in m.state()["errors"]
         m.want(barge)
         assert m._task is None, "its hour is nearly used up"
         now[0] += mounts.HOUR + 1
@@ -330,7 +334,7 @@ def test_the_last_one_picked_comes_after_the_one_on_its_way(facts):
         m.want(facts.ships["TEST_Barge"])
         m.want(facts.ships["TEST_Kite"])
         await settled(m)
-        assert site.asked[-1] == PAINTS and "TEST_Kite" in m.ships
+        assert site.asked[-1] == ABOUT and "TEST_Kite" in m.ships
 
     run(work)
 
@@ -359,6 +363,38 @@ def test_the_liveries_made_for_a_ship_come_with_its_mounts(facts, home):
     run(work)
 
 
+def test_a_ships_size_length_and_cargo_come_too(facts, home):
+    kite = facts.ships["TEST_Kite"]
+    said = {"TEST_Kite": {"size": "small", "length": 21.3, "cargo": 46.0}}
+
+    async def work(site, m, now):
+        await m.set_on(True)
+        m.want(kite)
+        await settled(m)
+        assert m.about == said
+        again = Mounts(api=site.url, clock=lambda: now[0])
+        await again.start()
+        assert again.about == said, "kept with its mounts"
+        now[0] += mounts.WEEK + 1
+        site.about = {"metrics": "none"}
+        m.want(kite)
+        await settled(m)
+        assert m.about == said and m.state()["errors"] == {}, "as they were"
+        await m.set_on(False)
+        assert m.about == {}
+
+    run(work)
+
+
+def test_only_figures_are_kept_of_a_ship():
+    odd = {"size": "<b>", "length": "9", "cargo": 0.0, "beam": 4}
+    assert mounts.figures({"metrics": odd}) == {}
+    assert mounts.figures({"metrics": {"length": 5.04, "cargo": True}}) == {"length": 5.0}
+    for raw in ([], {}, {"metrics": None}):
+        with pytest.raises(ValueError, match="not a ship"):
+            mounts.figures(raw)
+
+
 def test_a_copy_from_before_liveries_is_used_until_theres_a_newer_one(facts, home):
     (home / "mounts").mkdir()
     old = {"v": 2, "t": NOW, "what": {"cls": "TEST_Kite", "mounts": trim(KITE)}}
@@ -375,18 +411,34 @@ def test_a_copy_from_before_liveries_is_used_until_theres_a_newer_one(facts, hom
     run(work)
 
 
-def test_an_answer_is_told_from_none_yet(home):
-    """A yes to 3D ships is one to this too, but never over a switch the player threw (387.1)."""
+def test_trying_again_is_now_but_for_a_break_it_asked_for(facts):
+    kite, barge = facts.ships["TEST_Kite"], facts.ships["TEST_Barge"]
 
-    async def work(site, m, _now):
-        await m.start()
-        assert (m.state()["on"], m.state()["said"]) == (False, False)
+    async def work(site, m, now):
         await m.set_on(True)
-        assert (m.state()["on"], m.state()["said"]) == (True, True)
-        await m.set_on(False)
-        again = Mounts(api=site.url)
-        await again.start()
-        assert (again.state()["on"], again.state()["said"]) == (False, True), "it stays off"
+        site.status = 500
+        m.want(kite)
+        await settled(m)
+        assert m.state()["errors"] == {"TEST_Kite": "FleetYards can't be reached"}
+        m.want(barge)
+        assert m._task is None, "nothing is asked for by itself for a while"
+        assert "TEST_Barge" in m.state()["errors"], "and a ship picked meanwhile says why"
+        site.status = 200
+        m.again(kite)
+        await settled(m)
+        assert "TEST_Kite" in m.ships and "TEST_Kite" not in m.state()["errors"]
+        now[0] += mounts.WEEK + 1
+        site.status, site.headers = 429, {"Retry-After": "900"}
+        m.want(kite)
+        await settled(m)
+        site.status, site.headers = 200, {}
+        n = len(site.asked)
+        m.again(kite)
+        assert m._task is None and len(site.asked) == n
+        now[0] += 901
+        m.again(kite)
+        await settled(m)
+        assert len(site.asked) > n and "TEST_Kite" not in m.state()["errors"]
 
     run(work)
 

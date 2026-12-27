@@ -114,14 +114,8 @@ def _load() -> dict:
     return data if isinstance(data, dict) else {}
 
 
-def load(source: str) -> bool | None:
-    """The player's answer; None when there's none yet."""
-    said = _load().get(source)
-    return said if isinstance(said, bool) else None
-
-
 def load_on(source: str = uex.SOURCE) -> bool:
-    return load(source) is True
+    return _load().get(source) is True
 
 
 def save_on(on: bool, source: str = uex.SOURCE) -> None:
@@ -190,7 +184,7 @@ class PublicLists:
         """Ships' mounts with what the files add to them (``ShipFacts.full``), by class, with the
         ones they were made of."""
         self.mounts: Mounts | None = None
-        """The mounts of the ships picked (mounts.py), with a switch of their own."""
+        """The mounts of the ships picked (mounts.py), once there's a yes to FleetYards."""
         self._notify = notify
         self._clock = clock
         self._lists: dict[str, list[dict]] = {}

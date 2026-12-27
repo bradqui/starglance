@@ -2,9 +2,11 @@
   // The ship's livery (decision 386.1): every one FleetYards lists for it. Picking one is only a
   // look, on the 3D ship where there is one; putting it on keeps it in the loadout.
   import { FLEETYARDS_URL } from "../../../lib/fleetyards";
+  import { picturesShown } from "../../../lib/fleetyardsyes";
   import { finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { liveriesOf } from "../../../lib/holo/models";
+  import { findSwatches, ownPaint } from "../../../lib/holo/swatch.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { didntLoad, fileOf } from "../../../lib/pictures";
   import type { Prefs } from "../../../lib/prefs.svelte";
@@ -13,6 +15,7 @@
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
+  import Swatch from "./Swatch.svelte";
 
   let {
     ship,
@@ -65,7 +68,7 @@
 
   // What FleetYards can show of them: under the yes for its 3D ships, or the one for its pictures.
   let shown = $state.raw<Map<string, { painted: boolean; picture: string | null }> | null>(null);
-  const pictures = $derived(prefs.itemPictures === "on");
+  const pictures = $derived(picturesShown(prefs) === "on");
   const may = $derived(drawn || pictures);
   $effect(() => {
     const of = cls;
@@ -76,7 +79,17 @@
       () => {}, // names will do
     );
   });
+  // Their colors, once the ship itself is painted: that's what is waited for.
+  const settled = $derived(drawn && coat !== "");
+  const ids = $derived((made?.liveries ?? []).map((l) => l.id).join());
+  $effect(() => {
+    if (!settled || !ids) return;
+    let open = true;
+    void findSwatches(cls, name, ids.split(","), () => open).catch(() => {}); // names will do
+    return () => (open = false);
+  });
   let lost = $state<string[]>([]);
+  const paint = (id: string) => (id === FACTORY ? ownPaint(cls) : id);
   const pictured = (id: string) => (pictures && !lost.includes(id) ? fileOf(shown?.get(id)?.picture) : null);
 
   const on = $derived(ship.livery?.id ?? FACTORY);
@@ -124,7 +137,7 @@
   <h2 class="display">Livery</h2>
   <p class="sub">On it now: {ship.livery?.name ?? "the paint it comes in"}{gone ? ". FleetYards doesn't list it any more." : ""}</p>
   <p class="note said" aria-live="polite">{drawn ? NOTE[coat] || "Pick one to see it on the ship." : "With the ship in 3D, you can see them on it."}</p>
-  {#if prefs.itemPictures === "ask" && made?.liveries.length}
+  {#if prefs.fleetyards === "ask" && made?.liveries.length}
     <div class="ask"><FleetYardsAsk what="Show pictures of them?" {prefs} /></div>
   {/if}
   {#if failed}<p class="set-alert warn">{failed}</p>{/if}
@@ -137,9 +150,9 @@
         <div class="coat" class:on={r.id === at}>
           <button type="button" class="see" aria-pressed={r.id === at} onclick={() => (look = r.id)}>
             {#if pictures}
-              <span class="pic">{#if url}<img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror={() => ((lost = [...lost, r.id]), didntLoad())} />{/if}</span>
+              <span class="pic">{#if url}<img src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onerror={() => ((lost = [...lost, r.id]), didntLoad())} />{:else if drawn && shown}<Swatch id={paint(r.id)} fill />{/if}</span>
             {/if}
-            <span class="name">{r.name}</span>
+            <span class="name"><span>{r.name}</span>{#if drawn && !(pictures && !url)}<Swatch id={paint(r.id)} />{/if}</span>
             {#if r.now || r.sold?.near || (drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted)}
               <span class="sub">{[r.now ? "On it now" : "", drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted ? "Not in 3D" : "", r.sold?.near ? `${price(r.sold.near.price)} aUEC, ${r.sold.near.shop}, ${whereabouts(r.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
             {/if}
@@ -217,6 +230,12 @@
   }
   .pictures .see > :not(.pic) {
     padding: 0 10px;
+  }
+  .see .name {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
   }
   .see:focus-visible {
     outline: 2px solid var(--accent);

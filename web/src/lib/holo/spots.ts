@@ -2,7 +2,7 @@
 // a ship by its name, on what it's on, and where it is from there. Kept apart from the engine
 // so it can be checked without three.js.
 
-import { START, type Angle } from "./angle";
+import type { Angle } from "./angle";
 
 /** A place in FleetYards' answer for a ship's loadout. */
 export interface PortPlace {
@@ -37,10 +37,10 @@ export function faceOn(at: { x: number; y: number; z: number }, half: { x: numbe
  * small on it, so it comes closer to those, and never so close that the ship can't be told. */
 export const closeUp = (metres: number): number => Math.max(1.45, Math.min(2.6, metres / 22));
 
-/** What Spacedock's ship can be seen from with a click (decision 392.1): from the front of one side,
- * from above, and from the side, its nose to the right. The last two leave room to be closer. */
+/** What Spacedock's ship can be seen from with a click (decision 392.1): its nose toward you and to
+ * the right (396.1), from above, and from the side. They leave room to be closer. */
 export const VIEWS = {
-  angle: { ...START, close: 1 },
+  angle: { yaw: 2.45, pitch: 0.44, close: 1.08 },
   top: { yaw: Math.PI / 2, pitch: 1.5, close: 1.12 },
   side: { yaw: Math.PI / 2, pitch: 0.06, close: 1.12 },
 } satisfies Record<string, Angle & { close: number }>;
@@ -72,6 +72,15 @@ export function dockDistance({ w, h, left, right, half, pitch, fov }: DockView):
   return Math.max((h * reach(half)) / (free * tan), up / (0.92 * tan));
 }
 export const nearSide = (half: Size): number => reach(half) * 0.35;
+/** How far down the view the ship is drawn so that it's in the middle of it: from above, what's
+ * nearer is larger and lower, and it would sit low. By its reach, so turning it moves nothing. */
+export function middled(v: Omit<DockView, "down">, close: number): number {
+  const d = dockDistance({ ...v, down: 0 }) / close + nearSide(v.half);
+  const [r, y] = [reach(v.half) * 0.8, v.half.y * 0.5];
+  const [sin, cos] = [Math.sin(v.pitch), Math.cos(v.pitch)];
+  const at = [-r, r].flatMap((z) => [-y, y].map((up) => (up * cos - z * sin) / (d - z * cos - up * sin)));
+  return (((Math.max(...at) + Math.min(...at)) / 2) * v.h) / 2 / Math.tan((v.fov * Math.PI) / 360);
+}
 /** What keeps the ship as large and where it was on the screen when the view gets another size,
  * its left and its bottom edge staying put (what's over it wraps, what's beside it opens). */
 export function heldIn(was: DockView, close: number, to: { w: number; h: number }): { left: number; right: number; down: number; close: number } {

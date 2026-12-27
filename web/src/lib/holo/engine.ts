@@ -16,7 +16,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { START, clampPitch, tidyAngle, type Angle } from "./angle";
+import { FRONT, START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
@@ -24,7 +24,7 @@ import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut
 import type { LeanAnswer } from "./lean.worker";
 import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
-import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
+import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, middled, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -89,7 +89,8 @@ export interface HoloOptions {
   /** The big view, held still: the angle it was dragged to, or none after a double-click
    * put it back at the start. */
   onAngle?: (angle: Angle | null) => void;
-  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are. Nothing
+  /** Spacedock's view (decision 381.1): the ship alone, still, with where its mounts are; and an
+   * opened item's (389.1), which has none. Nothing
    * in it moves by itself, so it's drawn only when something changed. */
   dock?: {
     /** Where each mark is, in the page's own pixels, after a frame that may have moved them:
@@ -108,6 +109,8 @@ export interface HoloOptions {
      * hologram since there's none for it ("none"), its file is too much for this device ("big")
      * or it didn't load ("failed"). */
     onCoat: (state: CoatState) => void;
+    /** It's painted: in which livery, "" for its own paint, and the picture that is of. */
+    onPainted?: (coat: string, picture: unknown) => void;
   };
 }
 
@@ -862,6 +865,8 @@ export class HoloView {
   private close = 1;
   /** Where the player left it, to go back to from a mount. */
   private left = VIEWS.angle;
+  /** An item's: where it's first seen from, and again after a double-click. A ship has `VIEWS`. */
+  private start: typeof VIEWS.angle | null = null;
   private settling = false;
   /** The mount it's turned to, by its places; null: the whole ship. */
   private mount: string[] | null = null;
@@ -915,7 +920,9 @@ export class HoloView {
           if (this.opts.dock) {
             if (this.mount) return this.turnTo(this.mount);
             this.settling = true;
-            return this.look("angle");
+            if (!this.start) return this.look("angle");
+            this.left = this.start;
+            return this.goBack();
           }
           ({ yaw: this.yaw, pitch: this.pitch } = START);
           this.opts.onAngle?.(null);
@@ -1415,10 +1422,47 @@ export class HoloView {
       this.view_ ??= "angle"; // the next ship is seen from where the last one was
       this.left = VIEWS[this.view_];
       ({ yaw: this.yaw, pitch: this.pitch, close: this.close } = this.left);
+      this.room.down = this.level(this.now);
       this.sayView();
       this.stale = true;
       this.opts.dock.onSettled();
     }
+    this.opts.onShown?.(true);
+  }
+
+  /** Show an item from its model's file (decision 389.1), in a `dock` view. */
+  async showItem(url: string, name: string, ship: boolean): Promise<void> {
+    if (this.key === url) return;
+    this.key = url;
+    this.dropRoots();
+    this.fit = null;
+    const token = ++this.token;
+    const bag: Bag = { lease: new Lease(), mats: [] };
+    const mine: Progress = (got, total, done) => {
+      if (token !== this.token) return;
+      if (done) this.progress(`Preparing ${name}`);
+      else this.progress(`Loading ${name}`, got, total);
+    };
+    this.progress(`Loading ${name}`);
+    try {
+      const got = await bag.lease.take(glb(url, ship ? BUDGET.ship : BUDGET.item, mine));
+      if (token !== this.token) return this.discard(bag);
+      const root = new THREE.Group();
+      root.add(this.holo(got, "hull", bag));
+      this.fit = this.fitOf(root);
+      this.roots.flight = this.place(root, this.fit, bag);
+    } catch {
+      this.discard(bag);
+      if (token !== this.token) return;
+      this.key = "";
+      this.empty();
+      return this.opts.onShown?.(false);
+    }
+    this.loaded();
+    ({ yaw: this.yaw, pitch: this.pitch, close: this.close } = this.left = this.start = { ...FRONT, close: 1 });
+    this.room.down = this.level(this.now);
+    this.swapTo(this.roots.flight);
+    this.stale = true;
     this.opts.onShown?.(true);
   }
 
@@ -1636,7 +1680,10 @@ export class HoloView {
         if (!still()) return;
       }
       if (bag.painted!.now !== coat) this.progress("Painting it");
-      if ((await bag.painted!.wear(coat, has ?? null, still)) && still()) say("on");
+      if ((await bag.painted!.wear(coat, has ?? null, still)) && still()) {
+        this.opts.dock?.onPainted?.(coat, bag.painted!.paint);
+        say("on");
+      }
     } catch {
       if (still()) say("failed");
     }
@@ -1819,9 +1866,16 @@ export class HoloView {
 
   /** On to somewhere else, from wherever it is now: what isn't said stays as it was wanted. */
   private go(change: Partial<Aim>) {
-    this.going = { from: this.now, to: { ...this.aim, down: 0, ...change }, t: calm() || !this.active ? 1 : 0 };
+    const to = { ...this.aim, ...change };
+    this.going = { from: this.now, to: { ...to, down: this.level(to) }, t: calm() || !this.active ? 1 : 0 };
     this.lastDraw = performance.now(); // it was still until now: the way there starts here
     this.stale = true;
+  }
+
+  /** How far down it's drawn: the whole ship in the middle, a mount where it's looked at. */
+  private level({ x, y, z, left, right, pitch, close }: Aim): number {
+    if (!this.fit || x || y || z) return 0;
+    return middled({ w: this.cssW, h: this.cssH, half: this.fit.half, fov: this.persp.fov, left, right, pitch }, close);
   }
 
   private step(dt: number) {
@@ -1904,6 +1958,8 @@ export class HoloView {
     }
     this.cssW = w;
     this.cssH = h;
+    if (this.going) this.going.to.down = this.level(this.going.to);
+    else if (this.opts.dock) this.room.down = this.level(this.now);
     this.stale = true;
     let hw = 0;
     let hh = 0;

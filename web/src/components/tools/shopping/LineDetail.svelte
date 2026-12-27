@@ -367,7 +367,7 @@
   .foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .foot {
     justify-content: space-between;
