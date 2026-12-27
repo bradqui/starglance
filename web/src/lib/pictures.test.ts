@@ -82,6 +82,12 @@ it("takes a picture from FleetYards' own files only, in the small size", () => {
   }
   expect(pictureIn(null)).toBeNull();
 });
+it("takes a picture at FleetYards' other address too, from where the page may load it", () => {
+  const at = (smallUrl: string) => pictureIn({ storeImage: { smallUrl } });
+  expect(at("https://fleetyards.net/files/made-up/c.webp")).toBe(`${AT}c.webp`);
+  for (const no of ["https://fleetyards.net/other/c.webp", "http://fleetyards.net/files/c.webp", "https://www.fleetyards.net/files/c.webp", "https://fleetyards.net.example.org/files/c.webp"])
+    expect(at(no), no).toBeNull();
+});
 
 describe("asking FleetYards", () => {
   type Answer = { rows?: unknown; status?: number; headers?: Record<string, string> } | "offline";
