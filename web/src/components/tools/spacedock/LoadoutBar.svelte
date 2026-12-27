@@ -80,13 +80,21 @@
     min-width: 0;
   }
   .pick select {
+    align-self: stretch;
     min-width: 0;
     max-width: 260px;
   }
   .does,
   form {
     display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+  }
+  .does {
+    flex-wrap: wrap;
+  }
+  /* The name and its button stay on one line: on two, everything beside them would be as tall. */
+  form {
+    flex: 0 1 320px;
+    min-width: 0;
   }
 </style>
