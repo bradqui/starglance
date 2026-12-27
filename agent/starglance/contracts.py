@@ -26,7 +26,8 @@ from .gamefacts import GameReading, Kind, Look, texts
 VERSION = 1
 """Of what's kept, so a change in how it's read reads it again."""
 DONE, FAILED = 0, 2
-"""Which of a reward's ``missionResults`` is a contract done, and which one failed."""
+"""Which of a reward's ``missionResults`` is a contract done, and which one failed: the game's
+own order is completed, in progress, failed, abandoned, withdrawn."""
 
 _BLANK = re.compile(r"~\w+\([^)]*\)")
 """A place in a contract's text for the game to fill in (``~mission(Ship)``)."""
@@ -117,11 +118,11 @@ class _Reading(ContractLook):
             when = reward.get("missionResults") or ()
             if len(when) <= result or not when[result]:
                 continue
-            for row in map(self.go, reward.get("contractResultReputationAmounts") or ()):
-                amount = self.go(row.get("reward")).get("reputationAmount") or 0
-                key = self.track(row.get("factionReputation"), row.get("reputationScope"))
-                if key is not None and amount:
-                    out[key] = out.get(key, 0) + amount
+            one = self.go(reward.get("contractResultReputationAmounts"))  # one, for all its name
+            amount = self.go(one.get("reward")).get("reputationAmount") or 0
+            key = self.track(one.get("factionReputation"), one.get("reputationScope"))
+            if key is not None and amount:
+                out[key] = out.get(key, 0) + amount
         return out
 
     def _asks(self, standing: Any, tracks: dict[str, int]) -> dict | None:

@@ -32,7 +32,7 @@ class World(GameDbFile):
         t("Pay", {"missionResults": ("list", "bool"), "money": "int32"}, "Result")
         fields = {
             "missionResults": ("list", "bool"),
-            "contractResultReputationAmounts": ptrs("Amounts"),
+            "contractResultReputationAmounts": ("class", "Amounts"),
         }
         t("Reputation", fields, "Result")
         t("Results", {"contractResults": ptrs("Result")})
@@ -85,17 +85,14 @@ class World(GameDbFile):
         said = {"displayName": self.key(name), "standingMap": {"standings": ids}}
         return self.record(f"S.{name}", "SReputationScopeParams", said), ids
 
-    def gives(self, *rows: tuple[str, str, int], result: int = 0) -> tuple:
-        amounts = [
-            {
-                "factionReputation": faction,
-                "reputationScope": scope,
-                "reward": self.record("A", "SReputationRewardAmount", {"reputationAmount": n}),
-            }
-            for faction, scope, n in rows
-        ]
+    def gives(self, faction: str, scope: str, n: int, result: int = 0) -> tuple:
+        amount = {
+            "factionReputation": faction,
+            "reputationScope": scope,
+            "reward": self.record("A", "SReputationRewardAmount", {"reputationAmount": n}),
+        }
         when = [i == result for i in range(5)]
-        return "Reputation", {"missionResults": when, "contractResultReputationAmounts": amounts}
+        return "Reputation", {"missionResults": when, "contractResultReputationAmounts": amount}
 
     def text(self, **said: str) -> dict:
         rows = [{"param": k, "value": self.key(v)} for k, v in said.items()]
@@ -120,9 +117,6 @@ def test_what_a_contract_gives_and_with_whom(world):
     haul, ranks = world.scope("Hauling", ("Trusted", 900), ("Newcomer", 0), ("Hostile", -500))
     standing, _ = world.scope("Standing", ("Member", 0), ("Officer", 100))
     liking, _ = world.scope("Liking", ("<= PLACEHOLDER =>", 0), ("<= PLACEHOLDER =>", 50))
-    done = world.gives(
-        (yards, haul, 150), (guild, standing, 50), (yards, liking, 25), (secret, haul, 5)
-    )
     job = {
         "id": cid(1),
         "paramOverrides": world.text(Title="Haul ~mission(Cargo) to ~mission(Place)"),
@@ -132,8 +126,11 @@ def test_what_a_contract_gives_and_with_whom(world):
             "contractResults": [
                 ("Pay", {"missionResults": [True], "money": 5}),
                 None,
-                done,
-                world.gives((yards, haul, -40), result=2),
+                world.gives(yards, haul, 150),
+                world.gives(guild, standing, 50),
+                world.gives(yards, liking, 25),
+                world.gives(secret, haul, 5),
+                world.gives(yards, haul, -40, result=2),
             ]
         },
     }

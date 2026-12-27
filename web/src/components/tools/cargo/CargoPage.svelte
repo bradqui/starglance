@@ -5,6 +5,7 @@
   import { amount, byWhat, called, isFitted, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { askBlueprints, findBlueprints, latest, type Blueprint } from "../../../lib/blueprints";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { askFactions, type Track } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { phone } from "../../../lib/phone.svelte";
@@ -17,6 +18,8 @@
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
   import Mark from "./Mark.svelte";
+  import Reputation from "./Reputation.svelte";
+  import ReputationDetail from "./ReputationDetail.svelte";
   import ThingDetail from "./ThingDetail.svelte";
 
   let { state: part, host }: { state: CargoState | undefined; host: ToolHostInfo } = $props();
@@ -58,9 +61,16 @@
   let ticking = $state(false);
   let print = $state<string | null>(null);
 
+  // Reputation (decision 401.3): beside the blueprints, and never among your things.
+  const reps = $derived(s?.reputation ?? null);
+  const REPUTATION = "reputation";
+  let factions = $state.raw<Track[] | null>(null);
+  let factionsFailed = $state(false);
+  let faction = $state<string | null>(null);
+
   let q = $state("");
   let sort = $state("");
-  let spot = $state(""); // a Where's key, "gone", "blueprints", or everything
+  let spot = $state(""); // a Where's key, "gone", "blueprints", "reputation", or everything
   let tab = $state<"where" | "what">("where");
   let chosen = $state<string | null>(null);
   let adding = $state(false);
@@ -71,6 +81,9 @@
   const at = $derived(spots.find((x) => x.key === spot) ?? null);
   const gone = $derived(spot === "gone");
   const prints = $derived(spot === BLUEPRINTS && !!bps);
+  const stands = $derived(spot === REPUTATION && !!reps);
+  /** What isn't anywhere, so it has a list of its own. */
+  const progress = $derived(prints || stands);
   const wanted = $derived(prints && live && asPC());
   const filesRead = $derived(bps?.read);
   $effect(() => {
@@ -83,9 +96,21 @@
     );
     return () => (left = true);
   });
+  const wantFactions = $derived(stands && live && asPC());
+  const contractsRead = $derived(reps?.read);
+  $effect(() => {
+    void contractsRead; // the files were read, which asking starts
+    if (!wantFactions) return;
+    let left = false;
+    askFactions().then(
+      (r) => !left && ((factions = r.all), (factionsFailed = !r.reads && !r.all.length)),
+      () => !left && (factionsFailed = true),
+    );
+    return () => (left = true);
+  });
   /** Under everything else: the last few you got, or the ones a search finds. */
   const FEW = 5;
-  const printed = $derived(!bps || at || gone || prints || sort ? [] : findBlueprints(bps.have.filter((b) => q.trim() || b.by !== "start"), q));
+  const printed = $derived(!bps || at || gone || progress || sort ? [] : findBlueprints(bps.have.filter((b) => q.trim() || b.by !== "start"), q));
   const sorts = $derived(SORTS.filter((x) => !x.kinds || all.some((t) => x.kinds!.includes(t.kind))));
 
   const shown = $derived(
@@ -141,22 +166,24 @@
     spot = key;
     chosen = null;
     print = null;
+    faction = null;
     ticking = false;
   }
+  const finds = $derived(stands ? "Find a faction" : prints ? "Find a blueprint" : "Find something you have");
   const near = (x: Where) => (x.ring === null ? "" : RINGS[x.ring]);
   const about = (x: Where) => (x.ship ? [x.ship.name !== x.ship.what ? x.ship.what : "", x.ship.place ?? "", scuIn(x.things) ? `${scuIn(x.things).toFixed(2)} SCU` : ""] : [near(x)]).filter(Boolean).join(" · ");
 
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const panel = $derived(prints ? !!print : adding || !!same);
+  const panel = $derived(stands ? !!faction : prints ? !!print : adding || !!same);
   const listShown = $derived(!(single && panel));
 
   // A phone shows one or the other: a thing opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement | null>(null);
   let opened: string | null = null;
   $effect(() => {
-    const key = single && panel ? (prints ? print : (same?.key ?? "add")) : null;
+    const key = single && panel ? (stands ? faction : prints ? print : (same?.key ?? "add")) : null;
     if (key === opened || !root) return;
     const from = opened;
     opened = key;
@@ -188,32 +215,38 @@
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
-  {:else if !all.length && !s.gone.length && !adding && !prints && !printed.length && !bps?.unsure.length}
+  {:else if !all.length && !s.gone.length && !adding && !progress && !printed.length && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length}
     <div class="wait">
       <p>Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
       {#if writes}<button type="button" class="set-btn" onclick={openAdd}>Add something you have</button>{/if}
       {#if bps}<button type="button" class="set-btn" onclick={() => go(BLUEPRINTS)}>Blueprints</button>{/if}
+      {#if reps}<button type="button" class="set-btn" onclick={() => go(REPUTATION)}>Reputation</button>{/if}
     </div>
   {:else}
     {#if listShown}
       <div class="bar">
-        <input class="set-input search" type="search" placeholder={prints ? "Find a blueprint" : "Find something you have"} aria-label={prints ? "Find a blueprint" : "Find something you have"} autocomplete="off" spellcheck="false" bind:value={q} />
+        <input class="set-input search" type="search" placeholder={finds} aria-label={finds} autocomplete="off" spellcheck="false" bind:value={q} />
         {#if writes}
           <span class="does">
-            {#if !(prints && ticking)}<button type="button" class="set-btn" onclick={openAdd}>{prints ? "Add blueprints" : "Add"}</button>{/if}
+            {#if !(prints && ticking) && !stands}<button type="button" class="set-btn" onclick={openAdd}>{prints ? "Add blueprints" : "Add"}</button>{/if}
             <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? s.undo.said : "Nothing to undo"} onclick={() => s.undo && undo(s.undo.rev)}>Undo</button>
           </span>
         {/if}
         {#if !aside}
           <div class="pickers">
-            <select class="set-select" aria-label="Where" value={at || gone || prints ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
+            <select class="set-select" aria-label="Where" value={at || gone || progress ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
               <option value="">Everywhere</option>
               {#if ships.length}<optgroup label="Ships">{#each ships as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
               {#if places.length}<optgroup label="Places">{#each places as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
-              {#if bps}<optgroup label="Know-how"><option value={BLUEPRINTS}>Blueprints ({bps.have.length})</option></optgroup>{/if}
+              {#if bps || reps}
+                <optgroup label="Progress">
+                  {#if bps}<option value={BLUEPRINTS}>Blueprints ({bps.have.length})</option>{/if}
+                  {#if reps}<option value={REPUTATION}>Reputation{reps.tracks.length ? ` (${reps.tracks.length})` : ""}</option>{/if}
+                </optgroup>
+              {/if}
               {#if s.gone.length}<option value="gone">Gone</option>{/if}
             </select>
-            {#if sorts.length > 2 && !prints}
+            {#if sorts.length > 2 && !progress}
               <select class="set-select" aria-label="Kind" bind:value={sort}>{#each sorts as x (x.id)}<option value={x.id}>{x.id ? x.label : "All kinds"}</option>{/each}</select>
             {/if}
           </div>
@@ -224,12 +257,18 @@
       {#if aside}
         <nav class="card panel-frame side" aria-label="Where things are">
           <div class="field">
-            <button type="button" class="sec" class:on={!at && !gone && !prints} aria-current={!at && !gone && !prints} onclick={() => go("")}><span>Everything</span><span class="n num">{byWhat(all).length}</span></button>
+            <button type="button" class="sec" class:on={!at && !gone && !progress} aria-current={!at && !gone && !progress} onclick={() => go("")}><span>Everything</span><span class="n num">{byWhat(all).length}</span></button>
           </div>
           {#if ships.length}<div class="field"><span class="label">Ships</span>{#each ships as x (x.key)}{@render way(x)}{/each}</div>{/if}
           {#if places.length}<div class="field"><span class="label">Places</span>{#each places as x (x.key)}{@render way(x)}{/each}</div>{/if}
-          {#if bps}<div class="field"><span class="label">Know-how</span><button type="button" class="sec" class:on={prints} aria-current={prints} onclick={() => go(BLUEPRINTS)}><span>Blueprints{#if bps.unsure.length}<span class="ask" title="One to say which it was">?</span>{/if}</span><span class="n num">{bps.have.length || ""}</span></button></div>{/if}
-          {#if sorts.length > 2 && !prints}
+          {#if bps || reps}
+            <div class="field">
+              <span class="label">Progress</span>
+              {#if bps}<button type="button" class="sec" class:on={prints} aria-current={prints} onclick={() => go(BLUEPRINTS)}><span>Blueprints{#if bps.unsure.length}<span class="ask" title="One to say which it was">?</span>{/if}</span><span class="n num">{bps.have.length || ""}</span></button>{/if}
+              {#if reps}<button type="button" class="sec" class:on={stands} aria-current={stands} onclick={() => go(REPUTATION)}><span>Reputation{#if reps.unsure.length}<span class="ask" title="One to say who it was for">?</span>{/if}</span><span class="n num">{reps.tracks.length || ""}</span></button>{/if}
+            </div>
+          {/if}
+          {#if sorts.length > 2 && !progress}
             <div class="field">
               <span class="label">Kind</span>
               {#each sorts as x (x.id)}<button type="button" class="sec" class:on={sort === x.id} aria-pressed={sort === x.id} onclick={() => (sort = x.id)}><span>{x.id ? x.label : "All kinds"}</span></button>{/each}
@@ -241,7 +280,11 @@
         </nav>
       {/if}
 
-      {#if listShown && prints}
+      {#if listShown && stands}
+        <section class="card panel-frame results" aria-label="Reputation">
+          <Reputation s={reps!} failed={factionsFailed} {q} {now} chosen={faction} onpick={(k) => (faction = faction === k ? null : k)} />
+        </section>
+      {:else if listShown && prints}
         <section class="card panel-frame results" aria-label="Blueprints">
           <Blueprints s={bps!} all={every} failed={everyFailed} {q} {now} {writes} lists={asPC()} chosen={print} bind:ticking onpick={(k) => (print = print === k ? null : k)} />
         </section>
@@ -288,7 +331,13 @@
         </section>
       {/if}
 
-      {#if prints}
+      {#if stands}
+        {#if faction}
+          <section class="card panel-frame detail" aria-label="The picked faction">
+            <ReputationDetail of={faction} s={reps!} all={factions} {now} back={single} {writes} onpick={(k) => (faction = k)} onclose={() => (faction = null)} />
+          </section>
+        {/if}
+      {:else if prints}
         {#if print}
           <section class="card panel-frame detail" aria-label="The picked blueprint">
             <BlueprintDetail of={print} s={bps!} all={every} {now} prefs={host.prefs} back={single} {writes} onpick={(k) => (print = k)} onclose={() => (print = null)} />

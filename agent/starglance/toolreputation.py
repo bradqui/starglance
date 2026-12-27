@@ -212,7 +212,7 @@ class Reputation:
         def came(rep: dict[str, int] | None, which=()) -> Came:
             return Came(row, title, how, bool(own.get("shared")), rep, tuple(which))
 
-        if known is not None and (known["gives"] or known["costs"]):
+        if known is not None and (known["gives"] or known["costs"] or tag is None):
             return came(self._worth([known], how, tag))
         found = self._by_title(title, tag) if title else []
         said = answers.get(plain(title))

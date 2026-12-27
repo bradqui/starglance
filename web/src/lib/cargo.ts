@@ -2,6 +2,7 @@
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
 import type { BlueprintsState } from "./blueprints";
+import type { ReputationState } from "./reputation";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId } from "./tools.svelte";
 
@@ -49,6 +50,8 @@ export interface CargoState {
   models: number;
   /** The blueprints you have (decision 400.1); an older agent has none. */
   blueprints?: BlueprintsState;
+  /** The reputation you gained (decision 401.1); an older agent has none. */
+  reputation?: ReputationState;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;
 }

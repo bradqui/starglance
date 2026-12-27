@@ -14,6 +14,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
+| Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -87,6 +88,13 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`blueprints.has(id)`** goes by the game's own id for the item. The ones everybody starts with count.
 - **`blueprints.recipes`** is every item that can be crafted, empty until the game's files are read. Work without it.
 - **`blueprints.known()`** is all you have, and the names in the game's log that could be more than one.
+
+## The reputation you gained
+
+`self.sessions.reputation` adds up what the player's contracts gave (401.1). They're records too, never holdings.
+
+- **`reputation.contracts`** is every contract by the game's own id, and **`reputation.tracks`** every faction's kind of work with its ranks. Both are empty until the game's files are read. Work without them.
+- **It isn't how the player stands.** The game doesn't say that, so no page may.
 
 ## The ships you own
 
