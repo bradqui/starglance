@@ -150,4 +150,9 @@
     flex: 0 1 260px;
     min-width: 0;
   }
+  /* Another language's Rename and Cancel can be wider than a phone's column beside the name:
+     they go under it before a word leaves its button (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) form {
+    flex-wrap: wrap;
+  }
 </style>

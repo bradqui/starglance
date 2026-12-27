@@ -117,6 +117,11 @@
     overflow-wrap: anywhere;
     vertical-align: bottom;
   }
+  /* A figure's name in another language can be one word wider than its column: it breaks
+     before it runs under the numbers (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) tbody th {
+    overflow-wrap: anywhere;
+  }
   thead .sub {
     display: block;
   }

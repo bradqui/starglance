@@ -300,6 +300,12 @@
     min-height: 240px;
     height: auto;
   }
+  /* Another language's longer words make what's over the ship taller: the ship gives up some
+     of its room before the buttons under it leave the card (never in English: spec decision
+     343.1). */
+  :global(:root:not([lang="en"])) .focus > .sight {
+    min-height: 100px;
+  }
   .stay {
     overflow-anchor: none; /* the list under it comes and goes: the page keeps its place by the ship */
   }

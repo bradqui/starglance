@@ -250,7 +250,7 @@
     {#if every.length > 1 && here >= 0}
       <span class="through">
         <button type="button" class="set-btn small" aria-label={t("spacedock.mounts.before")} onclick={() => go(-1)}>‹</button>
-        <select class="set-select" aria-label={t("spacedock.mounts.pick")} value={at} onchange={(e) => onmount(e.currentTarget.value)}>
+        <select class="set-select" data-fit="cut" aria-label={t("spacedock.mounts.pick")} value={at} onchange={(e) => onmount(e.currentTarget.value)}>
           {#each every as x (x.mount.at)}{@const called = timesName(x.mount.n, mountName(x.mount))}<option value={x.mount.at}>{"\u00a0\u00a0".repeat(x.deep)}{x.mount.has?.name ? t("spacedock.mounts.with", { mount: called, name: x.mount.has.name }) : called}</option>{/each}
         </select>
         <button type="button" class="set-btn small" aria-label={t("spacedock.mounts.next")} onclick={() => go(1)}>›</button>
@@ -409,5 +409,24 @@
     cursor: pointer;
     font-size: 0.84rem;
     color: var(--text-2);
+  }
+  /* On a phone, in a language whose words are longer than English's, a part's figures get the
+     row's whole width, under the price too: beside the price and a long word on the button, the
+     column its name has is narrower than one figure (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item {
+    row-gap: 2px;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .what {
+    display: contents;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .what > * {
+    grid-column: 1;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .what > .figs {
+    grid-column: 1 / -1;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .cost {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 </style>

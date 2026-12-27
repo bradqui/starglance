@@ -58,4 +58,10 @@
   :global(:root:not([lang="en"])) .btns {
     flex-wrap: wrap;
   }
+  /* And a word longer than a narrow column breaks, where it would push the question out of
+     its box (never in English). */
+  :global(:root:not([lang="en"])) .q {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 </style>

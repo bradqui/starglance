@@ -5212,7 +5212,7 @@
   "item.text.credit": "Description © Cloud Imperium. <fan>Projet de fans non officiel.</fan>",
   "ledger.empty": "Rien ici pour l’instant. Ce que vous saisissez dans la {mining}, la {refinery} ou les {shopping} apparaît ici.",
   "ledger.add.title": "Ajouter quelque chose que vous avez",
-  "ledger.find": "Chercher quelque chose que vous avez",
+  "ledger.find": "Chercher dans ce que vous avez",
   "ledger.add.button": "Ajouter",
   "ledger.undo.button": "Annuler",
   "ledger.undo.none": "Rien à annuler",
