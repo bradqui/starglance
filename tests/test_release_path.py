@@ -219,7 +219,7 @@ def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
         assert "persist-credentials: false" in job, name
         assert "npm ci --ignore-scripts" in job, name
     # Both checks build the demos they look at, and only when there's something to check.
-    for name, check in (("phones", "npm run phone\n"), ("screens", "npm run screens\n")):
+    for name, check in (("phones", "npm run phone ||"), ("screens", "npm run screens ||")):
         job = all_jobs[name] + "\n"
         assert "if: needs.what.outputs.demos == 'true'\n" in job, name
         assert job.index("npm run demo\n") < job.index(check), name
@@ -242,19 +242,24 @@ def test_the_phone_legs_are_every_size_the_phone_check_has():
         r'(?m)^  "(\d+x\d+)": \{', script.split("const SIZES = {", 1)[1].split("};", 1)[0]
     )
     assert len(sizes) >= 5 and sorted(legs) == sorted(sizes)
-    assert "PHONE_SIZE: ${{ matrix.size }}" in phones and "run: npm run phone\n" in phones + "\n"
-    # Each size again in the made-up language (decision 343.1), English first and whole.
-    assert re.search(r'(?m)^        lang: \["", en-XA\]$', phones), "the legs' languages"
-    assert "LANG_TAG: ${{ matrix.lang }}" in phones
+    assert "PHONE_SIZE: ${{ matrix.size }}" in phones
+    # Each size again in the made-up language (decision 343.1), in the same leg: English
+    # first and whole, then the language whether or not English passed, and the leg fails
+    # when either did. A language is never a leg of its own (a job more for every size).
+    assert "lang:" not in PAGES and "matrix.lang" not in PAGES
+    both = "npm run phone || failed=1\n"
+    made_up = "LANG_TAG=en-XA PHONE_OPS=0 npm run phone || failed=1\n"
+    assert phones.count(both) == 2 and phones.count(made_up) == 1
+    assert phones.index(both) < phones.index(made_up) < phones.index("exit $failed")
     screens = lines(jobs(PAGES)["screens"])
-    assert re.search(r'(?m)^        lang: \["", en-XA\]$', screens)
-    assert "LANG_TAG: ${{ matrix.lang }}" in screens and "fail-fast: false" in screens
-    # Nothing else narrows a leg: every page and the ops, at its size. Only a language's
-    # legs leave the ops out (they're run in a language by hand), never English's.
+    first, again = "npm run screens || failed=1\n", "LANG_TAG=en-XA npm run screens || failed=1\n"
+    assert screens.count(first) == 2 and screens.count(again) == 1
+    assert screens.index(first) < screens.index(again) < screens.index("exit $failed")
+    # Nothing else narrows a leg: every page and the ops, at its size. Only the language's
+    # run leaves the ops out (they're run in a language by hand), never English's.
     for never in ("PHONE_ONLY", "SCREENS_ONLY", "continue-on-error"):
         assert never not in PAGES, never
     assert PAGES.count("PHONE_OPS") == 1
-    assert "PHONE_OPS: ${{ matrix.lang && '0' || '' }}" in phones
     assert "fail-fast: false" in phones  # one size's failure doesn't hide another's
     assert "process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]" in script
     ops = script.split("async function opsCheck()", 1)[1]

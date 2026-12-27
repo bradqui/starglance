@@ -33,7 +33,9 @@ describe("the English file", () => {
     expect(keys.length).toBeGreaterThan(150);
     expect(keys.filter((k) => !KEY.test(k))).toEqual([]);
     // (So the file can always be turned into a nested one for a translation site.)
-    expect(keys.filter((k) => keys.some((o) => o.startsWith(`${k}.`)))).toEqual([]);
+    const starts = new Set<string>();
+    for (const k of keys) for (let dot = k.indexOf("."); dot > 0; dot = k.indexOf(".", dot + 1)) starts.add(k.slice(0, dot));
+    expect(keys.filter((k) => starts.has(k))).toEqual([]);
   });
 
   it("has only messages the reader takes, within the room they're given", () => {
