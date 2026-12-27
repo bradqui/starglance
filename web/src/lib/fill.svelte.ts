@@ -1,4 +1,4 @@
-// Whether the dashboard fills the window (spec decision 52): every layout but Compact does,
+// Whether the dashboard fills the window (spec decision 52): every layout does,
 // unless the page is too small for panels side by side (a phone, a small tablet). Then the
 // panels stack and the page scrolls, the one place it does.
 import { pageZoom } from "./pagezoom.svelte";
