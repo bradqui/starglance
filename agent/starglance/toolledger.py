@@ -1110,19 +1110,19 @@ class Ledger:
             out.setdefault(r["source_id"], []).append(went)
         return out
 
-    def by_hand(self, ids: list[str], since: int, never: Iterable[str]) -> list[str]:
+    def by_hand(self, ids: list[str], unit: str, since: int, never: Iterable[str]) -> list[str]:
         """What was entered by hand since then as one of these (by the game's ids for it), the
         oldest first, gone ones too, while a purchase in the log doesn't stand behind all of it.
         Not what was got in one of the ways of ``never``."""
         out = []
         for r in self.db.execute(
-            "SELECT id, details FROM holdings WHERE source = 'entered' AND created >= ? "
+            "SELECT id, details FROM holdings WHERE source = 'entered' AND created >= ? AND unit = ? "
             f"AND LOWER(what_id) IN ({', '.join('?' * len(ids))}) AND state != ? "
             "AND EXISTS (SELECT 1 FROM origins o LEFT JOIN records r ON r.id = o.source_id "
             "WHERE o.holding_id = holdings.id AND o.kind IN ('had', 'purchase') "
             "AND COALESCE(r.source, 'entered') = 'entered') "
             "ORDER BY created, rowid",
-            (since, *(x.lower() for x in ids), WRONG),
+            (since, unit, *(x.lower() for x in ids), WRONG),
         ):
             own = [d for d in json.loads(r["details"] or "{}").values() if isinstance(d, dict)]
             if not any(d.get("by") in never for d in own):

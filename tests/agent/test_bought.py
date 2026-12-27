@@ -405,6 +405,13 @@ def test_what_wasnt_bought_then_is_another_one(book, how):
     assert sum(t["n"] for t in book.c.state()["things"]) == 2
 
 
+def test_pieces_arent_scu(book):
+    book.do("track_kind", kind="trade", on=True)
+    book.got("Example Scrap", ALLOY, n=10)
+    book.buy(ALLOY, n=10)
+    assert [t["n"] for t in book.c.state()["things"]] == [10, 10]
+
+
 # ---------------------------------------------------------------- lists
 
 

@@ -242,7 +242,7 @@ class Purchases:
         )
         ids = [f"{UUID}{x.item}", *([f"class:{x.cls}"] if x.cls else [])]
         left = x.n
-        for eid in led.by_hand(ids, x.t - BY_HAND_MS, NOT_BOUGHT):
+        for eid in led.by_hand(ids, x.unit, x.t - BY_HAND_MS, NOT_BOUGHT):
             if left > EPS:
                 left -= led.confirm(db, eid, rid, left, x.paid / x.n)
         if left > EPS:
