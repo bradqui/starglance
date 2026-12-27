@@ -40,7 +40,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
 | `whose` | The game account that holds it |
 | `container_id`, `how` | What it's in, and how: `attached`, `stowed`, `fitted`, `worn` |
-| `place_id` | Where it is, when it's in nothing |
+| `place_id` | Where it is, when it's in nothing. `ME` ("On me") is what the player carries: a place by that name, never a ship's, and never moved by itself (0.1) |
 | `state`, `phase` | The state is the tool's own word; the phase is one of four everybody understands |
 | `ready_at` | When a pending thing is ready, once, on the thing itself (`add(…, ready_at=…)`) |
 | `source` | How it's known: `seen`, `entered`, `assumed` |
@@ -55,6 +55,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
+- **A commodity is the exception** (kind `COMMODITY`, unit SCU, 0.2): goods no refinery makes. Each lot is an entry of its own, made with `add` and moved with `move`, never `put` or `pour`, and in a ship it's one of its `things`, not of its `lines`. The Ledger runs it.
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.

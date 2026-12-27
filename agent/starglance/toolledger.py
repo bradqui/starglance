@@ -31,6 +31,14 @@ from .toolstore import ToolStore
 EPS = 0.0005
 """Amounts are SCU to three places; anything smaller is nothing."""
 
+COMMODITY = "commodity"
+"""Goods to haul or sell, by the SCU, that no refinery makes. A ship holds a lot of them as it
+does a thing: an entry of its own, never joined with another and never in ``lines``, so each
+keeps what it cost (decision 0.2)."""
+
+ME = "On me"
+"""What the player carries (decision 0.1): a place by this name, which counts as where they are."""
+
 Key = tuple[str, str, int | None]
 """A line of material: (what, kind, quality), quality as the game shows it."""
 
@@ -82,6 +90,12 @@ def rounded(x: float) -> float:
     return round(x + 0.0, 3)
 
 
+def placed(label: str | None) -> str:
+    """A place as it's kept: what's on you is ``ME``, however it was typed."""
+    label = (label or "").strip()
+    return ME if label.casefold() == ME.casefold() else label
+
+
 def merge(a: Came, b: Came) -> Came:
     return {s: a.get(s, 0.0) + b.get(s, 0.0) for s in a | b}
 
@@ -131,7 +145,7 @@ class Ledger:
     def place(self, db: sqlite3.Connection, label: str | None, at: Location | None = None):
         """The place shown as ``label``, new or known (typed twice, it's one). ``at``: where
         the game says you are, kept with it when that's the place it names."""
-        label = (label or "").strip()
+        label = placed(label)
         if not label:
             return None
         db.execute("INSERT INTO places (label) VALUES (?) ON CONFLICT (label) DO NOTHING", (label,))
@@ -365,12 +379,12 @@ class Ledger:
         ]
 
     def things(self, cid: str) -> list[sqlite3.Row]:
-        """The counted things directly in a container, of any kind, oldest first: never the
-        material in it (``lines``), nor what's in those things."""
+        """The things directly in a container, of any kind, oldest first, a lot of a commodity
+        too: never the material in it (``lines``), nor what's in those things."""
         return self.db.execute(
-            ENTRY + "WHERE h.container_id = ? AND h.phase != 'gone' AND h.unit = 'count' "
-            "ORDER BY h.created, h.rowid",
-            (cid,),
+            ENTRY + "WHERE h.container_id = ? AND h.phase != 'gone' "
+            "AND (h.unit = 'count' OR h.kind = ?) ORDER BY h.created, h.rowid",
+            (cid, COMMODITY),
         ).fetchall()
 
     def move(
@@ -448,11 +462,13 @@ class Ledger:
     # ------------------------------------------------------------ material
 
     def lines(self, cid: str, *kinds: str) -> dict[Key, sqlite3.Row]:
-        """The material directly in a container; ``kinds``: only these."""
+        """The material directly in a container, but no commodity, which is one of its ``things``;
+        ``kinds``: only these."""
         sql = ENTRY + (
-            "WHERE h.container_id = ? AND h.phase = 'moving' AND h.unit = 'SCU' AND h.amount > ?"
+            "WHERE h.container_id = ? AND h.phase = 'moving' AND h.unit = 'SCU' AND h.amount > ? "
+            "AND h.kind != ?"
         )
-        rows = self.db.execute(sql, (cid, EPS))
+        rows = self.db.execute(sql, (cid, EPS, COMMODITY))
         return {
             (r["what"], r["kind"], r["quality"]): r for r in rows if not kinds or r["kind"] in kinds
         }
