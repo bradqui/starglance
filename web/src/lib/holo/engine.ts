@@ -21,7 +21,7 @@ import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
 import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut } from "./lean";
 import type { LeanAnswer } from "./lean.worker";
-import { FY, getJSON, gunHolo, sizeOf, slugFor } from "./models";
+import { FY, fileAt, getJSON, gunHolo, sizeOf, slugFor } from "./models";
 import { closeUp, faceOn, portPaths, shortWay } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
@@ -348,7 +348,7 @@ type Progress = (got: number, total: number, done?: boolean) => void;
 
 /** A model file, downloaded with progress (the file host sends its size). */
 async function download(url: string, onProgress?: Progress): Promise<ArrayBuffer> {
-  const r = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+  const r = await fetch(fileAt(url), { credentials: "omit", referrerPolicy: "no-referrer" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const total = Number(r.headers.get("content-length")) || 0;
   let buf: ArrayBuffer;

@@ -17,7 +17,7 @@ const SHIP = {
 const snap = (x: object) => ({ type: "snapshot", v: 1, t: NOW, status: null, ship: null, weapons: null, vitals: null, uec: null, ...x }) as Snapshot;
 function ctx(s: object = {}, more: Partial<PanelCtx> = {}): PanelCtx {
   const v = snap(s);
-  return { snap: v, ship: v.ship, events: [], trends: { samples: [], peakSpeed: 0 } as unknown as Trends, prefs: defaultPrefs(), compact: false, now: NOW, ...more };
+  return { snap: v, ship: v.ship, events: [], trends: { samples: [], peakSpeed: 0 } as unknown as Trends, prefs: defaultPrefs(), now: NOW, ...more };
 }
 const read = (id: ReadingId, s: object, more: Partial<PanelCtx> = {}) => READINGS[id].read(ctx(s, more));
 const inShip = (x: object) => ({ ship: { ...SHIP, ...x } });
