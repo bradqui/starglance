@@ -16,7 +16,7 @@ import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { START, clampPitch, tidyAngle, type Angle } from "./angle";
+import { FRONT, START, clampPitch, tidyAngle, type Angle } from "./angle";
 import { Keep, type Kept } from "./cache";
 import { SLOW_EVERY, beatOf } from "../beat";
 import { calm } from "../motion";
@@ -842,6 +842,8 @@ export class HoloView {
   private close = 1;
   /** Where the player left it, to go back to from a mount. */
   private left: Angle = START;
+  /** Where it's first seen from, and again after a double-click. */
+  private start: Angle = START;
   private settling = false;
   /** The mount it's turned to, by its places; null: the whole ship. */
   private mount: string[] | null = null;
@@ -894,7 +896,7 @@ export class HoloView {
           this.drag = null;
           if (this.opts.dock) {
             if (this.mount) return this.turnTo(this.mount);
-            this.left = START;
+            this.left = this.start;
             this.settling = true;
             return this.turnTo(null);
           }
@@ -1397,7 +1399,7 @@ export class HoloView {
       return this.opts.onShown?.(false);
     }
     this.loaded();
-    ({ yaw: this.yaw, pitch: this.pitch } = this.left = START);
+    ({ yaw: this.yaw, pitch: this.pitch } = this.left = this.start = FRONT);
     this.swapTo(this.roots.flight);
     this.stale = true;
     this.opts.onShown?.(true);
