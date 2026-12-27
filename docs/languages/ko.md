@@ -83,6 +83,15 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | mining laser / laser module / salvage head / salvage module | 채광 레이저 / 채광 모듈 / 인양 헤드 / 인양 모듈 |
 | pod / module / tool arm / flight blade / interdiction device | 포드 / 모듈 / 도구 암 / 비행 블레이드 / 퀀텀 저지 장치 |
 | livery | 페인트 (the game's) |
+| loadout | 무장 (the game's) |
+| fit / fitted / on it, on it now / take out | 장착 / 장착됨 / 장착 중 / 장착 해제 (the game's words for equipped) |
+| a livery: put it on / on it now | 적용 / 적용 중 |
+| painted (the 3D ship in its colors) / the paint it comes in | 도색 / 기본 도색 |
+| back to stock | 기본으로 되돌리기 |
+| grade / class (a part's) | 등급 / 분류 (the game's) |
+| to get (parts a loadout still takes) | 구할 것, 구할 부품 |
+| salvo | 일제 사격 |
+| a ship's size | 탑승물 / 초소형 / 소형 / 중형 / 대형 / 주력함 |
 | damage / a second / a shot / range / rate of fire | 피해량 / 초당 / 1발당 / 사거리 / 발사 속도 |
 | shield health / regen / power made / power used / cooling | 방어막 내구도 / 재생 / 동력 생산량 / 동력 소비량 / 냉각 |
 | spool / cooldown / EM, IR signature / mass | 스풀링 / 쿨다운 / 전자기 흔적, 적외선 흔적 / 질량 |
@@ -112,7 +121,7 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 반영 (counted for a list), 경유지 (stop), 내 단가 (your rates).
 13. **What can't be undone in Tools:** removing a ship or bags with what's aboard (the sentences that end 채광한 양은 그대로 집계됩니다), starting new records, and switching UEX's price lists on and off.
 14. **내역 for History inside Tools,** because 기록 there is your records. Elsewhere history is still 기록.
-15. **The switches that let the PC ask FleetYards.net** (`market.mounts.*`, `spacedock.ship.inside_ask`, `spacedock.model.*`): they are locked, and say what FleetYards sees as 내 IP 주소와 내가 여기서 어떤 함선을 고르는지 알게 됩니다.
+15. **The one switch and the one question for everything from FleetYards.net** (`display.fleetyards.*`, `fleetyards.ask.*`, `holo.ask.question`, `spacedock.model.show_title`): they are locked. A yes is “예”는 Starglance가 거기서 가져와 표시하는 모든 것에 해당합니다, and what FleetYards sees is 내 IP 주소와 내가 어떤 함선과 아이템을 여는지 알게 됩니다.
 16. **우주 도크 (Spacedock) and 마운트 (mount).** The game writes 마운트 for a fixed or gimbal mount and 거치대 for a rack, so a mount is never 거치대 here.
 17. **The parts' names against the game's own.** 기총 (gun), 포탑 (turret), 방어막 생성 장치, 동력 장치, 인양 헤드 and 퀀텀 저지 장치 are the game's. 폭탄 거치대 (bomb rack) is not: the game says 대포 거치대, which reads as a cannon's. 도구 암, 유틸리티 포탑 and 인양 모듈 have no name in the game's Korean.
 18. **A destroyed ship** (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 파괴됨, 다시 청구, and what's lost after a label (잃는 것: 가방 4개, …), because the list can be one thing or several.
@@ -120,6 +129,11 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 20. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (초당 피해량 350), units stay as they are (s, m, km, kN), and a rate of fire is 분당 750발. 락온 for a missile's lock isn't the game's word. The short ones a pilot would know better: 지속 시 (sustained), 재발사까지 (back after), 기폭 준비까지 (arms after), 최대 견인력 거리 (full force to), 견디는 디스토션 (distortion it takes), 탄 퍼짐 (spread).
 21. **What a mining laser changes about a rock:** 저항, 불안정도, 충전 윈도우, 충전율, 응집도, 분쇄 피해 and 과충전율, as the game's mining screen has them.
 22. **Where a mount is** (`spacedock.where.*`): 기수, 기수 아래 (chin), 날개, 날개 끝, 동체, 꼬리, 동체 아래 (belly).
+23. **무장 for a loadout.** It's the game's word (함선 무장), but it also reads as "armament", and a loadout here has shields, coolers and a paint too. Players may say 로드아웃 or 세팅. If you change it, change it in `spacedock.*`, `fleetyards.mounts.kept`, `display.fleetyards.hint.pc` and `error.spacedock.*` alike.
+24. **장착 중 for all of "On it", "On it now" and "This is on it now"** (지금 이것을 장착 중), whether it's a part on a mount or a loadout on your ship, and 장착됨 for "Fitted", on the button and in the Ledger. A livery is 적용 중 instead. Taking a part out is 장착 해제, the game's word, where a mining bag is 분리.
+25. **구할 것 3개 and 구할 부품 4개** for what a loadout still takes, where Requisitions says 3개 구할 예정 for a line.
+26. **도색 for the 3D ship shown in its colors** (the button beside 홀로그램) and 기본 도색 for the paint a ship comes in, beside 페인트 for a livery.
+27. **초소형 for a snub** and 소형 for small. The game writes a snub fighter both ways.
 
 ## Errors
 
@@ -174,6 +188,8 @@ How they're written:
 - **Capture Cargo** is 화물 캡처, the tool's name on Quarry's page, here too.
 - **What a tool did** (`error.<tool>.did_*`) is a 합니다체 sentence in the past with its full stop: {ship} 함선을 제거했습니다. A line on the page is one or more of them with a space between.
 - **A name the page fills in** takes no particle that has to guess. A ship or a list has its noun after it ({ship} 함선을, {list} 목록에) or a particle that doesn't change ({ship}의, {place}에). A thing's, an ore's or a bag's name stands first with a colon: {name}: 판매했습니다. {what}: {list} 목록에 추가했습니다.
+- **What Spacedock did** (`error.spacedock.did_*`) starts with the loadout's name and a colon where the English does, and a part's name has 부품 after it: {loadout}: {part} 부품을 장착했습니다. A loadout's name elsewhere has 무장 after it ({name} 무장을 삭제했습니다.). The sentences about the Ledger that follow say 부품 {count}개 for one and for many, and "it" is 이 함선. A loadout that's on a ship is a state: {ship} 함선에 {loadout} 무장이 장착되어 있습니다.
+- **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`) is a few words with no full stop, listed after 가지고 있음 and a colon: {ship}에 장착, {holder} 안, {place}, {list} 목록용으로 구함, 장소 미지정. "For a ship" is {ship}용으로, before the list.
 - **A list of names** ({bags}, {materials}, {lines}) comes joined as 가방 1, 가방 2 및 가방 3 and can be one name or several, so it stands before a colon ({bags}: 제거했습니다.) or after one ({place}에 남긴 것: {bags}, 그리고 아이템 {count}개.). After such a list, "plus" is 그리고.
 - **What a ship lost** (`error.mining.did_ship_lost_*`) is a label and the things with commas: 잃은 것: 가방 {count}개, {thing}, {scu} SCU.
 - **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Korean says both the same way, with a counter after the number: 가방 {count}개, 스크린샷 {count}장, {most}척.
