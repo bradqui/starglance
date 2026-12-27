@@ -1,7 +1,5 @@
 <script lang="ts" module>
-  export type ViewPick = "cockpit" | "compact" | "fleet" | "tools";
-  /** Compact's icon: one narrow column. */
-  export const COMPACT_ICON = "M5.5 1.5h5v13h-5z M7 12.5h2";
+  export type ViewPick = "cockpit" | "fleet" | "tools";
   /** Tools' icon: a wrench. */
   export const TOOLS_ICON = ICONS.tools;
   /** A window of its own: the pop-out arrow Actions has. */
@@ -16,7 +14,7 @@
   import PickList from "./PickList.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   // The View pick list (decision 261.1, in place of decision 74's Cockpit | Fleet switch and
-  // the Compact button): Cockpit, Compact and, in a fleet, Fleet, in the same place in both
+  // the Compact button, whose view is gone: 384.1): Cockpit and, in a fleet, Fleet, in the same place in both
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
   // The fleet link's dot stays on the button. Tools (decision 271.3): your own work over
   // hours and days, in this page only (not the hub's). Fleet and Tools have a button at the
@@ -27,7 +25,6 @@
     withFleet = true,
     fleet = "connected",
     fleetTitle,
-    icons = false,
     withTools = true,
   }: {
     view: ViewPick;
@@ -37,19 +34,16 @@
     /** The link to the fleet: green when connected, amber while connecting, red if refused. */
     fleet?: "connected" | "connecting" | "rejected";
     fleetTitle?: string;
-    /** Icon only (Compact's narrow bar); the words are still read out. */
-    icons?: boolean;
     /** Tools is in the list (the cockpit page, not the hub's). */
     withTools?: boolean;
   } = $props();
 
   const side = (id: "fleet" | "tools") => (withTools && !page.remote ? { name: t(`view.${id}.window`), icon: WINDOW_ICON } : undefined);
-  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, compact: COMPACT_ICON, fleet: ICONS.fleet, tools: TOOLS_ICON };
+  const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, fleet: ICONS.fleet, tools: TOOLS_ICON };
   const groups = $derived([
     {
       options: [
         { id: "cockpit", name: t("view.cockpit.name"), sub: t("view.cockpit.sub"), icon: ICONS.ship, on: view === "cockpit" },
-        { id: "compact", name: t("view.compact.name"), sub: t("view.compact.sub"), icon: COMPACT_ICON, on: view === "compact" },
         ...(withFleet
           ? [{ id: "fleet", name: t("view.fleet.name"), sub: t("view.fleet.sub"), icon: ICONS.fleet, on: view === "fleet", dot: fleet, side: side("fleet") }]
           : []),
@@ -74,7 +68,6 @@
 <PickList
   label={t("view.label")}
   icon={ICON[view]}
-  {icons}
   title={view === "fleet" ? (fleetTitle ?? t("view.your_fleet")) : t("view.title")}
   {groups}
   footer={view === "fleet" ? t("view.footer") : undefined}
