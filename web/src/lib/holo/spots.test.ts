@@ -144,6 +144,7 @@ describe("seeing the ship from a side", () => {
     expect(middled({ ...v, pitch: 0 }, 1)).toBeCloseTo(0);
     expect(middled({ ...v, pitch: 0.44 }, 1), "from above it would sit low").toBeLessThan(-20);
     expect(Math.abs(middled({ ...v, pitch: 1.5 }, 1))).toBeLessThan(10);
+    expect(middled({ ...v, pitch: 0.44 }, 5), "never off the view, however close").toBeGreaterThan(-150);
     expect(middled({ ...v, pitch: 0.44, h: 300, w: 500 }, 1)).toBeCloseTo(middled({ ...v, pitch: 0.44 }, 1) / 2);
   });
   it("has its nose toward you from the first", () => {

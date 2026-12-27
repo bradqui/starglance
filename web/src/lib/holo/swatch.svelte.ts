@@ -92,8 +92,12 @@ function colorsOf(pic: ImageBitmap): Swatch {
 /** From a ship that's painted already. `id`: the livery's, or `ownPaint`. */
 export function keepPainted(id: string, pic: unknown): void {
   if (known[id] || typeof ImageBitmap === "undefined" || !(pic instanceof ImageBitmap)) return;
-  const colors = colorsOf(pic);
-  if (colors.length) keep(id, colors);
+  try {
+    const colors = colorsOf(pic);
+    if (colors.length) keep(id, colors);
+  } catch {
+    // the ship is painted all the same
+  }
 }
 
 /** Finds the colors of a ship's liveries, one after another. Stops when nobody looks any more. */
@@ -106,15 +110,22 @@ export async function findSwatches(cls: string, name: string, ids: string[], sti
     const coat = coats.get(id)?.coat;
     if (!coat || known[id]) continue;
     if (!still()) return;
+    let file: Blob;
     try {
       const r = await fetch(fileAt(coat.map), { credentials: "omit", referrerPolicy: "no-referrer" });
-      if (!r.ok) return; // not now: asked again another time
-      const pic = await createImageBitmap(await r.blob());
+      if (r.status === 429 || r.status >= 500) return; // not now: asked again another time
+      if (!r.ok) continue;
+      file = await r.blob();
+    } catch {
+      return;
+    }
+    try {
+      const pic = await createImageBitmap(file);
       const colors = colorsOf(pic);
       pic.close();
       if (colors.length) keep(id, colors);
     } catch {
-      return;
+      // not a picture: the others are still
     }
   }
 }
