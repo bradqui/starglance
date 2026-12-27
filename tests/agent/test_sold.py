@@ -246,7 +246,6 @@ def test_an_update_of_the_game_doesnt_take_the_name_away(book):
         kept = {"source": "entered", "t": T0 - 9 * MIN}
         book.led.put_at(db, STATION, ("Example Metal", "refined", 640), 6, {HAD: 6}, **kept)
     book.shop.know({})
-    book.shop._told = None  # opened again after the update
     book.sell(item=METAL)
     (seen,) = book.refinery.state()["sold"]
     assert (seen["name"], seen["have"]) == ("Example Metal", 10)
