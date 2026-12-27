@@ -2,7 +2,7 @@ import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
 import { DEFAULT_LAYOUT, isLayout, type LayoutMode } from "./layouts";
-import { COMPACT_PRESETS, PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
+import { PRESETS, repairLayout, upgradeLayout, type Layout } from "./panels";
 import { readScale, type Scale } from "./scale";
 import { DEFAULT_DESIGN, isDesign, type DesignId } from "./designs";
 import { DEFAULT_THEME, THEME_BY_ID, type Scheme } from "./themes";
@@ -90,7 +90,6 @@ export interface Prefs {
   angle: Angle | null;
   /** Grid's arrangement. */
   full: Layout;
-  compact: Layout;
   /** The language chosen in this browser (decision 344.1): a tag Starglance comes in,
    * `mine:<id>` for one of the player's own that the PC keeps (decision 345.4), or "" while
    * nobody has chosen. "" is English as the page always was, numbers and dates the
@@ -135,7 +134,6 @@ export function defaultPrefs(): Prefs {
     still: "none",
     angle: null,
     full: structuredClone(PRESETS[0].layout),
-    compact: structuredClone(COMPACT_PRESETS[0].layout),
     lang: "",
     langAsked: false,
   };
@@ -198,7 +196,6 @@ export function parsePrefs(saved: unknown): Prefs {
     still: ["ship", "all"].includes(raw.still) ? raw.still : "none",
     angle: readAngle(raw.angle),
     full: upgradeLayout(repairLayout(raw.full, d.full)),
-    compact: upgradeLayout(repairLayout(raw.compact, d.compact)),
     lang: readChoice(raw.lang),
     langAsked: raw.langAsked === true,
   };
