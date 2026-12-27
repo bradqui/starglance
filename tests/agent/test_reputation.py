@@ -221,6 +221,71 @@ def test_every_faction_can_be_asked_for_which_reads_the_files(book):
     ]
 
 
+def standing(book: Book, key: str = HAUL) -> dict | None:
+    return next((t["standing"] for t in book.state["tracks"] if t["id"] == key), None)
+
+
+def test_what_you_gain_since_you_said_your_rank_counts_to_the_next(book):
+    book.over("Big haul", "c-big")
+    assert standing(book) is None
+    out = book.do("rank", track=HAUL, rank=1)
+    assert out["said"] == "Example Yards: you're Regular."
+    at = standing(book)
+    assert (at["rank"], at["gained"], at["n"], at["left"]) == (1, 0, 0, 1500)
+    later = book.tools.clock()
+    book.over("Big haul", "c-big", t=later + 1)
+    book.over("Big haul", "c-big", t=later + 2, shared=True)
+    book.over("Big haul", "c-big", t=later + 3, how="failed")
+    at = standing(book)
+    assert (at["gained"], at["n"], at["left"], at["should"]) == (360, 1, 1140, None)
+    assert book.gained()[HAUL] == 760, "all there is, whatever the rank"
+    book.do("undo", rev=out["undo"])
+    assert standing(book) is None
+
+
+def test_enough_for_the_next_rank_is_asked_about_and_never_set(book):
+    book.do("rank", track=HAUL, rank=0)
+    later = book.tools.clock()
+    for n in range(2):
+        book.over("Big haul", "c-big", t=later + n + 1)
+    at = standing(book)
+    assert (at["rank"], at["left"], at["should"]) == (0, 0, 1)
+    for n in range(3):
+        book.over("Big haul", "c-big", t=later + n + 5)
+    assert standing(book)["should"] == 2, "past one of them"
+    book.tools.clock.t += 60_000
+    out = book.do("rank", track=HAUL, rank=0)
+    assert out["said"] == "Example Yards: still Newcomer. Counting from here."
+    at = standing(book)
+    assert (at["gained"], at["left"], at["should"]) == (0, 500, None)
+
+
+def test_the_highest_rank_and_one_below_nothing_have_no_distance(book):
+    book.do("rank", track=HAUL, rank=2)
+    assert standing(book)["left"] is None and standing(book)["should"] is None
+    ranks = [{"name": "Hostile", "min": -500}, *READ["tracks"][HAUL]["ranks"]]
+    tracks = {**READ["tracks"], HAUL: {**READ["tracks"][HAUL], "ranks": ranks}}
+    book.tools.reputation.know({**READ, "tracks": tracks})
+    assert standing(book)["rank"] == 3, "by its name, once the files have another below it"
+    book.do("rank", track=HAUL, rank=0)
+    book.over("Big haul", "c-big", t=book.tools.clock() + 1)
+    assert standing(book)["left"] is None and standing(book)["should"] is None
+
+
+def test_a_rank_counts_with_no_contract_and_can_be_taken_back(book):
+    book.do("rank", track=GUILD, rank=1)
+    (guild,) = book.state["tracks"]
+    assert (guild["id"], guild["n"], guild["contracts"]) == (GUILD, 0, [])
+    assert [r["name"] for r in guild["ranks"]] == ["Newcomer", "Regular", "Trusted"]
+    assert book.do("rank", track=GUILD)["said"] == "Example Guild: rank not set."
+    assert not book.state["tracks"]
+    for body in ({"track": GUILD}, {"track": "gone", "rank": 1}, {"track": GUILD, "rank": 9}):
+        with pytest.raises(ValueError):
+            book.do("rank", **body)
+    with pytest.raises(ValueError, match="Which rank"):
+        book.do("rank", track=GUILD, rank=True)
+
+
 def test_what_couldnt_be_written_is_written_later(book, monkeypatch):
     write = ToolStore.write
 

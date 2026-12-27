@@ -1,20 +1,30 @@
 <script lang="ts">
-  // The reputation you gained, by faction and kind of work, the last played first (decision
-  // 401.3). First the contracts whose faction can't be told, which wait for an answer.
+  // Your reputation by faction and kind of work, the last played first (decisions 401.3 and
+  // 402.1). First the contracts whose faction can't be told, which wait for an answer.
   import { age } from "../../../lib/finder.svelte";
-  import { contracts, count, findTracks, signed, type ReputationState } from "../../../lib/reputation";
+  import { contracts, count, findTracks, nothing, signed, toNext, way, type Faction, type ReputationState } from "../../../lib/reputation";
 
-  let { s, failed, q, now, chosen, onpick }: { s: ReputationState; failed: boolean; q: string; now: number; chosen: string | null; onpick: (key: string) => void } = $props();
+  let { s, all, failed, q, now, chosen, onpick }: { s: ReputationState; all: Faction[] | null; failed: boolean; q: string; now: number; chosen: string | null; onpick: (key: string) => void } = $props();
 
-  const shown = $derived(findTracks(s.tracks, q));
+  let tab = $state<"yours" | "all">("yours");
+  const every = $derived(tab === "all" && !!all);
+  const mine = $derived(new Map(s.tracks.map((x) => [x.id, x])));
+  const shown = $derived(findTracks(every ? all!.map((f) => mine.get(f.id) ?? nothing(f)) : s.tracks, q));
   const ago = (t: number) => (age(t, now) === "today" ? "today" : `${age(t, now)} ago`);
 </script>
 
 <div class="head">
-  <div class="row"><h2 class="title">Reputation<span class="muted about" title="By the game's log and files. The game doesn't say how you stand.">What your contracts gave</span></h2></div>
+  <div class="row"><h2 class="title">Reputation<span class="muted about" title="By the game's log and files. The game doesn't say how you stand.">What your contracts gave</span></h2>
+    {#if all?.length}
+      <span class="view-tabs small" role="radiogroup" aria-label="Show">
+        <button type="button" role="radio" class="tap" class:on={!every} aria-checked={!every} onclick={() => (tab = "yours")}>Yours</button>
+        <button type="button" role="radio" class="tap" class:on={every} aria-checked={every} onclick={() => (tab = "all")}>All {all.length}</button>
+      </span>
+    {/if}
+  </div>
 </div>
 <div class="list">
-  {#if s.unsure.length && !q.trim()}
+  {#if s.unsure.length && !q.trim() && !every}
     <h3 class="group">Which faction was it for?</h3>
     {#each s.unsure as u (u.title)}
       <button type="button" class="item" data-row={`?${u.title}`} class:on={chosen === `?${u.title}`} aria-pressed={chosen === `?${u.title}`} onclick={() => onpick(`?${u.title}`)}>
@@ -25,9 +35,18 @@
     {#if shown.length}<h3 class="group">Factions</h3>{/if}
   {/if}
   {#each shown as x (x.id)}
+    {@const at = x.standing}
+    {@const part = at && x.ranks ? way(x.ranks, at) : null}
     <button type="button" class="item" data-row={x.id} class:on={chosen === x.id} aria-pressed={chosen === x.id} onclick={() => onpick(x.id)}>
-      <span class="what"><span class="name">{x.by}</span><span class="sub">{[x.work, ago(x.t)].filter(Boolean).join(" · ")}</span></span>
-      <span class="cost"><span class="price num">{signed(x.gained)}</span>{#if x.shared}<span class="sub num">{count(x.shared)} shared</span>{/if}</span>
+      <span class="what"><span class="name">{x.by}</span><span class="sub">{[x.work, x.contracts.length ? ago(x.contracts[0].t) : ""].filter(Boolean).join(" · ")}</span></span>
+      <span class="cost">
+        {#if at && x.ranks}
+          <span class="name">{x.ranks[at.rank].name}</span><span class="sub num" class:late={at.should !== null}>{toNext(x.ranks, at)}</span>
+        {:else if x.contracts.length}
+          <span class="price num">{signed(x.gained)}</span><span class="sub num">{x.shared ? `${count(x.shared)} shared` : "Rank not set"}</span>
+        {/if}
+      </span>
+      {#if part !== null}<span class="way" aria-hidden="true"><i style:width="{part * 100}%"></i></span>{/if}
     </button>
   {/each}
   {#if s.waiting}
@@ -42,6 +61,18 @@
     grid-column: 1 / -1;
     margin: 14px 8px 2px;
     font-size: 0.9rem;
+  }
+  .way {
+    grid-column: 1 / -1;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .way i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
   }
   .about {
     margin-left: 10px;

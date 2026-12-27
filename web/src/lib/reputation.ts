@@ -7,6 +7,26 @@ export interface Track {
   by: string;
   work: string;
 }
+export interface Rank {
+  name: string;
+  /** The reputation it starts at. */
+  min: number;
+}
+/** With its ranks, the lowest first. */
+export interface Faction extends Track {
+  ranks: Rank[];
+}
+/** Your rank as you said it, and what you gained since (decision 402.1). */
+export interface Standing {
+  rank: number;
+  t: number;
+  gained: number;
+  n: number;
+  /** About how much there is to the next; null when that can't be said. */
+  left: number | null;
+  /** What you gained since is enough for this one. */
+  should: number | null;
+}
 /** A contract that's over, for one of them. */
 export interface Over {
   id: string;
@@ -17,10 +37,13 @@ export interface Over {
   shared: boolean;
 }
 export interface Gained extends Track {
+  ranks?: Rank[];
+  standing?: Standing | null;
   /** What the contracts you did gave, without those shared with you. */
   gained: number;
   n: number;
   shared: number;
+  /** The last one, or when you said your rank. */
   t: number;
   /** The last ones, the last first. */
   contracts: Over[];
@@ -42,7 +65,7 @@ export interface ReputationState {
   unsure: Untold[];
 }
 
-export const askFactions = () => toolCall<{ all: Track[]; reads: boolean }>("cargo", { action: "factions" });
+export const askFactions = () => toolCall<{ all: Faction[]; reads: boolean }>("cargo", { action: "factions" });
 
 /** The ones with every word of a search in the faction or its work. */
 export function findTracks<T extends Track>(all: T[], q: string): T[] {
@@ -59,4 +82,19 @@ export function cameTo(x: Over): string {
   const how = x.how === "failed" ? "Failed" : "Abandoned";
   return x.rep ? `${how}, ${signed(x.rep)}` : how;
 }
+/** "~350 to Trusted", "Should be Trusted by now", "The highest rank"; "" when there's nothing to say. */
+export function toNext(ranks: Rank[], at: Standing): string {
+  if (at.should !== null) return `Should be ${ranks[at.should].name} by now`;
+  if (at.rank === ranks.length - 1) return "The highest rank";
+  return at.left === null ? "" : `~${count(at.left)} to ${ranks[at.rank + 1].name}`;
+}
+/** How much of the way to the next rank is done, from 0 to 1; null when that can't be said. */
+export function way(ranks: Rank[], at: Standing): number | null {
+  if (at.left === null) return null;
+  const whole = ranks[at.rank + 1].min - ranks[at.rank].min;
+  return whole > 0 ? Math.min(1, Math.max(0, 1 - at.left / whole)) : 1;
+}
+/** One you have nothing of yet, to say your rank on. */
+export const nothing = (f: Faction): Gained => ({ ...f, standing: null, gained: 0, n: 0, shared: 0, t: 0, contracts: [] });
+
 export const contracts = (n: number) => `${count(n)} contract${n === 1 ? "" : "s"}`;

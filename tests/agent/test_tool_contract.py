@@ -214,6 +214,10 @@ def cargo_samples(tools):
     yield {"action": "factions"}
     tools.over(Ended(T0, "complete", "Example Errand", ("50 Rep",), None, False, None))
     yield {"action": "faction", "title": "Example Errand"}
+    ranks = [{"name": "Example Novice", "min": 0}, {"name": "Example Expert", "min": 900}]
+    track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
+    tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
+    yield {"action": "rank", "track": "yards/haul", "rank": 1}
 
 
 def spacedock_samples(tools):

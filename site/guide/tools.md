@@ -185,6 +185,7 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **Add blueprints** is for the ones you have already, such as those you earned while Starglance was closed. Search or pick a kind, then tick them. **I don't have this** takes one off again.
 - **Which one was it?** shows up when the game's log has a name that more than one blueprint shares, or that your game's files don't have. Pick the right one, and it counts.
 - **Your reputation** is under **Reputation**: what your contracts gave with each faction, and for which kind of work. It fills in by itself as you play. The game doesn't tell Starglance how you stand, so this is what you gained since it started counting, not the number in your mobiGlas.
+- **Your rank in the game:** open a faction and pick the rank your mobiGlas shows. From then on the Ledger says about how much there is to the next one, such as **~350 to Trusted**. When you should have reached it, Starglance asks you to look. **All** lists the factions you haven't worked for yet.
 - **Which faction was it for?** shows up when two factions have a contract by the same name. Pick one, and it counts for every contract called that.
 - **Contracts shared with you** are listed apart, because it isn't known how much of their reputation the game gives you.
 - **Undo** takes back the last change you made here, until you make another one or the thing itself changes.

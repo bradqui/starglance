@@ -14,7 +14,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
-| Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work |
+| Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the ranks the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -94,6 +94,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 `self.sessions.reputation` adds up what the player's contracts gave (401.1). They're records too, never holdings.
 
 - **`reputation.contracts`** is every contract by the game's own id, and **`reputation.tracks`** every faction's kind of work with its ranks. Both are empty until the game's files are read. Work without them.
+- **`reputation.standing(track)`** is the rank the player says they have, about how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1).
 - **It isn't how the player stands.** The game doesn't say that, so no page may.
 
 ## The ships you own

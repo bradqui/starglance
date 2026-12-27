@@ -5,7 +5,7 @@
   import { amount, byWhat, called, isFitted, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { askBlueprints, findBlueprints, latest, type Blueprint } from "../../../lib/blueprints";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { askFactions, type Track } from "../../../lib/reputation";
+  import { askFactions, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { phone } from "../../../lib/phone.svelte";
@@ -64,7 +64,7 @@
   // Reputation (decision 401.3): beside the blueprints, and never among your things.
   const reps = $derived(s?.reputation ?? null);
   const REPUTATION = "reputation";
-  let factions = $state.raw<Track[] | null>(null);
+  let factions = $state.raw<Faction[] | null>(null);
   let factionsFailed = $state(false);
   let faction = $state<string | null>(null);
 
@@ -282,7 +282,7 @@
 
       {#if listShown && stands}
         <section class="card panel-frame results" aria-label="Reputation">
-          <Reputation s={reps!} failed={factionsFailed} {q} {now} chosen={faction} onpick={(k) => (faction = faction === k ? null : k)} />
+          <Reputation s={reps!} all={factions} failed={factionsFailed} {q} {now} chosen={faction} onpick={(k) => (faction = faction === k ? null : k)} />
         </section>
       {:else if listShown && prints}
         <section class="card panel-frame results" aria-label="Blueprints">

@@ -1,14 +1,19 @@
 <script lang="ts">
-  // One faction's kind of work: what your contracts gave there. Or a title whose faction the
-  // player has to say (decisions 401.2 and 401.3).
+  // One faction's kind of work: your rank as you say it, about how far the next one is, and what
+  // your contracts gave (402.1). Or a title whose faction the player has to say (401.2).
   import { age } from "../../../lib/finder.svelte";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { cameTo, contracts, count, findTracks, signed, type ReputationState, type Track } from "../../../lib/reputation";
+  import { cameTo, contracts, count, findTracks, nothing, signed, toNext, way, type Faction, type ReputationState } from "../../../lib/reputation";
 
-  let { of, s, all, now, back, writes, onpick, onclose }: { of: string; s: ReputationState; all: Track[] | null; now: number; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
+  let { of, s, all, now, back, writes, onpick, onclose }: { of: string; s: ReputationState; all: Faction[] | null; now: number; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
 
   const untold = $derived(of.startsWith("?") ? s.unsure.find((u) => u.title === of.slice(1)) : undefined);
-  const x = $derived(s.tracks.find((t) => t.id === of));
+  const other = $derived(all?.find((f) => f.id === of));
+  const x = $derived(s.tracks.find((t) => t.id === of) ?? (other ? nothing(other) : undefined));
+  const at = $derived(x?.standing);
+  const ranks = $derived(x?.ranks ?? []);
+  const part = $derived(at ? way(ranks, at) : null);
+  const setRank = (rank: number | null) => void changeCargo({ action: "rank", track: of, rank });
   const ago = (t: number) => (age(t, now) === "today" ? "today" : `${age(t, now)} ago`);
 
   let q = $state("");
@@ -43,14 +48,42 @@
 {:else if x}
   <p class="sub">{x.work}</p>
   <h2 class="display">{x.by}</h2>
-  <p class="much num">{signed(x.gained)}<span class="sub">from {contracts(x.n)}</span></p>
+  {#if at && at.should !== null}
+    <div class="ask">
+      <b>You should be {ranks[at.should].name} by now.</b>
+      <p>Look in the game: is it so?</p>
+      {#if writes}
+        <div class="does">
+          <button type="button" class="set-btn primary" disabled={cargo.busy} onclick={() => setRank(at!.should)}>Yes, I'm {ranks[at.should].name}</button>
+          <button type="button" class="set-btn" disabled={cargo.busy} onclick={() => setRank(at!.rank)}>Not yet</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
+  {#if ranks.length}
+    <label class="field">
+      <span class="label">Your rank in the game</span>
+      <select class="set-select" disabled={!writes || cargo.busy} value={at ? String(at.rank) : ""} onchange={(e) => setRank(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+        <option value="">Not set</option>
+        {#each ranks as r, i (i)}<option value={String(i)}>{r.name}</option>{/each}
+      </select>
+    </label>
+  {/if}
+  {#if at}
+    {#if part !== null}<div class="way" aria-hidden="true"><i style:width="{part * 100}%"></i></div>{/if}
+    {#if at.should === null && toNext(ranks, at)}<p class="next"><b>{toNext(ranks, at)}</b></p>{/if}
+    <p class="sub">{at.n || at.gained ? `${signed(at.gained)} from ${contracts(at.n)} since you set it, ${ago(at.t)}.` : `You set it ${ago(at.t)}.`}</p>
+  {:else if ranks.length}
+    <p class="sub">Set it once, and what you gain shows how far the next one is.</p>
+  {/if}
+  {#if x.contracts.length}<p class="much num">{signed(x.gained)}<span class="sub">from {contracts(x.n)}{at ? " in all" : ""}</span></p>{/if}
   {#if x.shared}<p class="sub">Up to {signed(x.shared)} more from contracts shared with you: how much of those counts isn't known.</p>{/if}
-  <section>
+  {#if x.contracts.length}<section>
     <h3>Contracts</h3>
     {#each x.contracts as c (c.id)}
       <div class="part"><span class="at"><b>{c.title || "A contract"}</b><span class="sub">{ago(c.t)}</span></span><span class="n num">{cameTo(c)}</span></div>
     {/each}
-  </section>
+  </section>{/if}
 {:else}
   <p class="sub">That isn't in your records any more.</p>
 {/if}
@@ -71,6 +104,36 @@
   p {
     margin: 6px 0;
     font-size: 0.86rem;
+  }
+  .ask {
+    margin: 10px 0;
+    padding: 10px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+  }
+  .ask .does {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 0;
+  }
+  .way {
+    height: 8px;
+    margin: 10px 0 6px;
+    border-radius: 4px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .way i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+  }
+  .next {
+    font-size: 0.98rem;
+  }
+  .field {
+    margin-top: 10px;
   }
   .much {
     display: flex;

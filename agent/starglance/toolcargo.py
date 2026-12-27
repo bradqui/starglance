@@ -382,6 +382,34 @@ class Cargo(Changing):
 
         return self._change("faction", work)
 
+    def do_rank(self, ask: Ask) -> dict:
+        """The rank you have with a faction now, by its place among its ranks; none said, you
+        don't say. The same one again counts what you gain anew."""
+        rep, key, n = self.sessions.reputation, ask.text("track"), ask.body.get("rank")
+        if key not in rep.tracks:
+            raise ValueError("The game's files don't have that faction now. Open this again.")
+        ranks = rep.tracks[key]["ranks"]
+        if n is not None and (isinstance(n, bool) or not isinstance(n, int)):
+            raise ValueError("Which rank?")
+        if n is not None and not 0 <= n < len(ranks):
+            raise ValueError("The game's files don't have that rank now. Open this again.")
+        was, by = rep.said().get(key), rep.named(key)["by"]
+        if n is None and was is None:
+            raise ValueError("Nothing is changed.")
+
+        def work(db, touched, t):
+            rid = touched("records", rep.set_rank(db, key, n, t), new=True)
+            if n is None:
+                said = f"{by}: rank not set."
+            elif was is not None and was[0] == n:
+                said = f"{by}: still {ranks[n]['name']}. Counting from here."
+            else:
+                said = f"{by}: you're {ranks[n]['name']}."
+            data = {"with": by, "rank": ranks[n]["name"] if n is not None else None}
+            return Said(said, "record", rid, data, None)
+
+        return self._change("rank", work)
+
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""
         h, name = self._mine(ask), " ".join(ask.text("name").split())[:MAX_TEXT]
