@@ -154,7 +154,8 @@
           dock: {
             onMarks: (at) => {
               marks = at;
-              placed ||= Object.values(at).some((spots) => spots.some((p) => p !== null));
+              // The first after the ship came count too, for one whose mounts nobody places.
+              placed ||= sort || Object.values(at).some((spots) => spots.some((p) => p !== null));
               if (sort) {
                 sort = false;
                 sides = sidesOf(ship.mounts, at);
