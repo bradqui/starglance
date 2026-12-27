@@ -25,9 +25,10 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
-from .gamelog import Destroyed
+from .gamelog import Destroyed, Received
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
+from .toolblueprints import Blueprints
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
@@ -118,6 +119,8 @@ class ToolSessions:
         self.ledger = Ledger(store)
         self.yours = YourShips(self)
         """The ships you own, whichever tool added each (decision 377.1)."""
+        self.blueprints = Blueprints(self)
+        """The blueprints you have (decision 400.1)."""
         self.asked: list[dict] = []
         """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
@@ -175,6 +178,8 @@ class ToolSessions:
             self.feed(payload)  # type: ignore[arg-type]
         elif kind == "destroyed":
             self._destroyed(payload)  # type: ignore[arg-type]
+        elif kind == "received":
+            self.received(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -187,6 +192,13 @@ class ToolSessions:
                 self._close_all(self._last_t)
             self._last_t = None
             self._set_offer(None)
+
+    def received(self, *said: Received) -> None:
+        """The game's log says you got a blueprint, just now or before this was opened."""
+        try:
+            self.blueprints.received(*said)
+        except Exception:
+            self._failed("sessions", "blueprints")
 
     def _destroyed(self, one: Destroyed) -> None:
         """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
@@ -361,6 +373,7 @@ class ToolSessions:
         forgotten session, and make today's copy of the file."""
         now = self.clock() if now is None else now
         self._name()  # one added while the game isn't running
+        self.blueprints.again()
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open

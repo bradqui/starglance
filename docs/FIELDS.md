@@ -296,7 +296,7 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 | Incapacitated | `Incapacitated: ...` | The game shows it twice for one downing, the second 120 to 129 s after the first, even after a respawn (its other help tips come in pairs too: Medication, Regeneration - Location, Hospitals & Clinics). One event per pair, timed by the lines' own stamps. |
 | Medical bed | `Medical Bed: The bed has restored your health ...` | The game shows it twice, two minutes apart, with or without anything to heal: `healed` only when it cleared injuries. |
 | Hangar | `Hangar Request Completed`, `Joined hangar queue.` | |
-| Blueprints | `Received Blueprint: <name>` | |
+| Blueprints | `Received Blueprint: <name>` | The item's name, no id. Kept in the tool records (400.1), by the line's own time. On one PC, 39 of 40 came within a minute of a completed contract. |
 | Player deaths (old) | `<Actor Death> CActor::Kill: '<victim>' ... killed by '<killer>' using '<weapon>' ... damage type '<type>'` | Parsed in case it returns. |
 | Jump drive (old) | `<Jump Drive State Changed> Now <State> \| ... \| <system> \|` | Through a jump point to another star system (not quantum travel). States: Idle, Tuning, EntryChecks, RequestingJump, WaitingForOpen, Entering, Transiting, Exiting. Parsed in case it returns. |
 

@@ -157,7 +157,11 @@ END_ABANDON = (
         ),
         (note("Medical Bed: The bed has restored your health and reset your BDL."), "healed", {}),
         (note("Hangar Request Completed: "), "hangar_ready", {}),
-        (note("Received Blueprint: Monde Helmet: "), "blueprint", {"name": "Monde Helmet"}),
+        (
+            note("Received Blueprint: Monde Helmet: "),
+            "blueprint",
+            {"name": "Monde Helmet", "at": 1795459517407},
+        ),
         (
             note("Quantum Travel Calibration Started By Wingmate: "),
             "qt_calibration",

@@ -17,6 +17,7 @@ import sqlite3
 
 from starglance_shared.prices import SHIPS, games_own
 
+from .toolblueprints import plain
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import FITTED, Users, rounded
@@ -51,12 +52,14 @@ def _many(n: float, h: sqlite3.Row) -> str:
 
 
 class Cargo(Changing):
-    """The tool shown as Ledger. It has no sessions and no tables of its own."""
+    """The tool shown as Ledger. It has no sessions and no tables of its own: the blueprints you
+    have are records (``toolblueprints``)."""
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look", "ships"})
+    asks = frozenset({"look", "ships", "blueprints", "recipe"})
     about = "thing"
+    tables = ("records",)
 
     def _thing(self, h: sqlite3.Row, counted: dict[str, float]) -> dict:
         also = self.ledger.others(h, self.id)
@@ -90,6 +93,7 @@ class Cargo(Changing):
             "gone": [self._thing(h, counted) for h in led.left(LEFT, RECENT)],
             "places": led.places(),
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
+            "blueprints": self.sessions.blueprints.state(),
             "undo": self.undo_state(),
         }
 
@@ -117,6 +121,19 @@ class Cargo(Changing):
         facts, yours = self.sessions.ships, self.sessions.yours.models()
         ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold()) if facts else []
         return {"ships": [{"cls": s.cls, "name": s.name, "have": yours[s.cls]} for s in ships]}
+
+    def do_blueprints(self, ask: Ask) -> dict:
+        """Every blueprint the player's game files have. Asking is when they're read, once per
+        build; what came of it is in the state (``read``)."""
+        reading = getattr(ask.desk, "recipes", None)
+        if reading is not None:
+            reading.touch()
+        return {"all": self.sessions.blueprints.everything(), "reads": reading is not None}
+
+    def do_recipe(self, ask: Ask) -> dict:
+        """What crafting one takes, and who gives its blueprint."""
+        known = self.sessions.blueprints
+        return {"recipe": known.recipes.get(known.one(ask.text("id")))}
 
     # ------------------------------------------------------------ what a page sent, checked
 
@@ -276,6 +293,68 @@ class Cargo(Changing):
             return Said(said, "holding", eid, data, eid if one else None)
 
         return self._change("owned", work)
+
+    def do_learned(self, ask: Ask) -> dict:
+        """Blueprints you have, said by hand: any number at once."""
+        known = self.sessions.blueprints
+        ids = list(dict.fromkeys(map(known.one, ask.ids("ids"))))
+        if not ids:
+            raise ValueError("Which blueprints?")
+        if any(tid not in known.recipes for tid in ids):
+            raise ValueError("The game's files don't have that blueprint now. Open this again.")
+        have = known.known().have
+        new = [tid for tid in ids if tid not in have and not known.from_start(tid)]
+        if not new:
+            raise ValueError("You have that already.")
+        return self._know(new, True)
+
+    def do_unlearned(self, ask: Ask) -> dict:
+        """You haven't got these, whoever said so. The game's log has to say it anew."""
+        known = self.sessions.blueprints
+        have, unsure = known.known()
+        if name := ask.text("name"):
+            row = unsure.get(plain(name))
+            if row is None:
+                raise ValueError("That isn't in your records any more.")
+            return self._know([], False, row["what"])
+        ids = [tid for tid in dict.fromkeys(map(known.one, ask.ids("ids"))) if tid in have]
+        if not ids:
+            raise ValueError("That isn't in your records any more.")
+        return self._know(ids, False)
+
+    def do_which(self, ask: Ask) -> dict:
+        """Which one a name in the game's log was, where that can't be told."""
+        known = self.sessions.blueprints
+        row, tid = known.known().unsure.get(plain(ask.text("name"))), known.one(ask.text("id"))
+        if row is None:
+            raise ValueError("That isn't in your records any more.")
+        if tid not in known.recipes:
+            raise ValueError("The game's files don't have that blueprint now. Open this again.")
+        return self._know([tid], True, row["what"])
+
+    def _know(self, ids: list[str], got: bool, said: str = "") -> dict:
+        """``said``: the name in the game's log this is about."""
+        known = self.sessions.blueprints
+        have = known.known().have
+        names = [
+            known.recipes[tid]["name"] if tid in known.recipes else have[tid]["what"] for tid in ids
+        ]
+
+        def work(db, touched, t):
+            rid = ""
+            for tid, name in zip(ids, names, strict=True):
+                rid = known.record(db, name, tid, got, t, **({"said": said} if said else {}))
+                touched("records", rid, new=True)
+            if not ids:
+                rid = touched("records", known.record(db, said, None, got, t), new=True)
+            what = f"{len(ids)} blueprints" if len(ids) > 1 else f"{(names or [said])[0]} blueprint"
+            text = f"You have {what}." if len(ids) > 1 else f"You have the {what}."
+            if not got:
+                text = f"{what[0].upper()}{what[1:]}: no longer recorded as yours."
+            data = {"names": names[:50] or [said], "n": max(1, len(ids))}
+            return Said(text, "record", rid, data, None)
+
+        return self._change("learned" if got else "unlearned", work)
 
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""

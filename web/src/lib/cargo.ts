@@ -1,6 +1,7 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import type { BlueprintsState } from "./blueprints";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId } from "./tools.svelte";
 
@@ -46,6 +47,8 @@ export interface CargoState {
   places: Spot[];
   /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
   models: number;
+  /** The blueprints you have (decision 400.1); an older agent has none. */
+  blueprints?: BlueprintsState;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;
 }

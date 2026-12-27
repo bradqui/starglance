@@ -25,7 +25,7 @@ from . import client, game50, gamebuild, gamepass, gameproc
 from .direct import STATES, Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
-from .gamelog import LogState, parse_line, private
+from .gamelog import LogState, Received, parse_line, private
 from .installs import Install
 from .normalize import Normalizer, raw_game_events
 from .scrub import scrub_frame
@@ -321,10 +321,13 @@ class Pipeline:
             self._record({"log": line}, t)
         self._log_active = True
         ship = self.latest.ship if self.latest else None
+        got = len(self._log.blueprints)
         events = self._log.on_log(
             ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
         )
         destroyed, self._log.destroyed = self._log.destroyed, None
+        for one in self._log.blueprints[got:]:  # from before Starglance was opened too
+            self._notify("received", one)
         if not quiet:
             for event in events:
                 if not self._stream_says(event.kind):
@@ -336,6 +339,11 @@ class Pipeline:
         """The stream raises this kind of event now: it has stated what the log's line is
         about this session (``direct.STATES``), so the log's would be a second copy."""
         return any(kind in kinds and what in self._overlay.stated for what, kinds in STATES.items())
+
+    @property
+    def blueprints(self) -> list[Received]:
+        """Every one the game's log so far says you got (decision 400.1)."""
+        return self._log.blueprints
 
     def on_new_log(self) -> None:
         """The game was relaunched (a new Game.log): session state starts over."""

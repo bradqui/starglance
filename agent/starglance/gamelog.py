@@ -77,6 +77,15 @@ class Destroyed(NamedTuple):
     """The log says you own it; None: it was the one you were in, and whose isn't said."""
 
 
+class Received(NamedTuple):
+    """A blueprint you got, for the tools on this PC only (decision 400.1)."""
+
+    t: int
+    """When the game wrote it, so reading the line again is the same one."""
+    name: str
+    whose: str | None
+
+
 MAX_HELD = 8
 """Ship channels kept as still held: more than any carrier, the ship in its hangar and the
 vehicle in that one; a forgotten "left" never piles up past it."""
@@ -153,8 +162,10 @@ def parse_line(line: str) -> LogEvent | None:
         ev = parse_notification(m.group(1))
         if ev is not None and ev.kind.startswith(("contract_", "objective_")):
             ev = replace(ev, n=int(m.group(2)))
-        if ev is not None and ev.kind == "incapacitated" and (at := line_ms(line)) is not None:
-            ev = replace(ev, data={"at": at})  # to know its echo (LogState.on_log)
+        timed = ev is not None and ev.kind in ("incapacitated", "blueprint")
+        if timed and (at := line_ms(line)) is not None:
+            # To know its echo, or the same line read again (LogState.on_log).
+            ev = replace(ev, data={**ev.data, "at": at})
         return ev
     if m := _NOTICE_IDS.search(line):
         mission, objective = _guid(m.group(2)), m.group(3) or None
@@ -579,6 +590,8 @@ class LogState:
         """When each counted Incapacitated notice came, until its echo has (on_log)."""
         self.destroyed: Destroyed | None = None
         """A ship of yours that was just destroyed, until the pipeline has told the tools."""
+        self.blueprints: list[Received] = []
+        """Every one this log says you got, for tool records that are opened later."""
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
         # Many payouts (hauling, for one) come with no notice; the balance may not be in
@@ -903,6 +916,7 @@ class LogState:
         if k in ("hangar_ready", "hangar_queue"):
             return event(k)
         if k == "blueprint":
+            self.blueprints.append(Received(d.get("at", t), d["name"], self.handle))
             return event("blueprint", name=d["name"])
         return []
 

@@ -35,6 +35,8 @@ class ToolHost:
         self.in_memory = in_memory
         self.ships: ShipFacts | None = None
         """What ships are, from the game's files, for whichever records are open."""
+        self.recipes: dict[str, dict] = {}
+        """What can be crafted, from the same files."""
         self.again = False
         """They couldn't be opened, and trying again later may work."""
         self._stop_watching: Callable[[], None] | None = None
@@ -75,7 +77,9 @@ class ToolHost:
         self.again = False
         server.tools, server.tools_problem = tools, None
         tools.know(self.ships)
+        tools.blueprints.know(self.recipes)
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
+        tools.received(*pipeline.blueprints)  # the log is read from its start before this
         tools.changed()
 
     def know(self, read: dict) -> None:
@@ -83,6 +87,12 @@ class ToolHost:
         self.ships = ShipFacts(read)
         if self.server.tools is not None:
             self.server.tools.know(self.ships)
+
+    def craft(self, recipes: dict[str, dict]) -> None:
+        """Another build's recipes were read (``recipes``)."""
+        self.recipes = recipes
+        if self.server.tools is not None:
+            self.server.tools.blueprints.know(recipes)
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None
