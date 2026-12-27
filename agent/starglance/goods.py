@@ -114,10 +114,11 @@ FAMILIES = {
 """And for all the types that start the same."""
 PARTS = {
     ("WeaponAttachment", "Magazine"): "ammo",
+    ("WeaponAttachment", "Utility"): "tools",  # for a multitool
     ("WeaponPersonal", "Gadget"): "tools",
     ("WeaponPersonal", "Grenade"): "rest",  # mostly light sticks: see ``_GRENADE``
     ("Gadget", "Gadget"): "tools",
-    ("Container", "Cargo"): "tools",  # a mining ship's bags
+    ("Container", "Cargo"): "tools",  # a mining ship's pods
     ("Container", "Medical"): "meds",
     ("DockingCollar", "Fuel"): "parts",
     ("FPS_Consumable", "Medical"): "meds",

@@ -106,6 +106,7 @@ class Cargo(Changing):
     def do_look(self, ask: Ask) -> dict:
         """What the public price lists this PC has know of your items and ships: their section,
         and what finds a picture. Asking changes nothing and fetches nothing."""
+        self.sessions.bought.opened()
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         known = {}
         for h in self.ledger.entries(*IN_LISTS) if catalog is not None else ():
