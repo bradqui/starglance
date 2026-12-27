@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { NO_CAUTION } from "./src/lib/alerts";
 import { DESIGNS } from "./src/lib/designs";
 import { CATEGORIES } from "./src/lib/format";
-import { COMPACT_PRESETS, PANEL_IDS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
+import { PANEL_IDS, presetKey, PRESETS, SPANS } from "./src/lib/panels";
 import { CLOCKWISE } from "./src/lib/shields";
 import { THEMES } from "./src/lib/themes";
 import { LIGHT_KEYS } from "./src/lib/types";
@@ -65,7 +65,7 @@ describe("the English file", () => {
     for (const id of PANEL_IDS) for (const part of ["title", "blurb"]) need(`panel.${id}.${part}`);
     for (const face of [...CLOCKWISE, "all"]) need(`shield.face.${face}`);
     for (const light of Object.keys(NO_CAUTION)) need(`warn.no_caution.${light}`);
-    for (const p of [...PRESETS, ...COMPACT_PRESETS]) for (const part of ["title", "blurb"]) need(`preset.${presetKey(p.id)}.${part}`);
+    for (const p of PRESETS) for (const part of ["title", "blurb"]) need(`preset.${presetKey(p.id)}.${part}`);
     for (const s of SPANS) need(`span.${s.span}`);
     for (const light of LIGHT_KEYS) for (const part of ["code", "name"]) need(`warn.${part}.${light}`);
     for (const light of LIGHT_KEYS) need(`light.${light}`);
