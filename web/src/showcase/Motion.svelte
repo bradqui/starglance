@@ -119,7 +119,7 @@
       <p>A menu grows out of its button. {USUAL} ms, or {QUICK} for a small one.</p>
       <p class="where">The View and Style lists, the connection's panel, Actions docked to an edge</p>
       <button class="set-btn" onclick={() => flip("menu")}>Play</button>
-      <div class="stage">{#if open.menu}<div class="box" transition:pop={{ from: "top" }}>Cockpit<br />Compact<br />Fleet</div>{/if}</div>
+      <div class="stage">{#if open.menu}<div class="box" transition:pop={{ from: "top" }}>Cockpit<br />Fleet<br />Tools</div>{/if}</div>
     </section>
     <section>
       <h3>Pop, from its middle</h3>

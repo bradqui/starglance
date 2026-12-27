@@ -155,7 +155,6 @@
   "panel.mission.title": { "note": "Contracts are the game's missions." },
   "panel.performance.blurb": { "note": "Game Telemetry Debug Info is an option's name in the game's Options, as the game writes it." },
   "preset.pilot.title": { "note": "A ready-made arrangement of Grid's panels." },
-  "preset.vr.title": { "note": "An arrangement for the Compact view: one narrow column beside the game." },
   "span.3": { "note": "A panel's width: a quarter of the row. The others are a third, a half, two thirds and the whole row." },
   "span.12": { "max": 8, "note": "A panel's width: the whole row. One short word." },
   "flight.vsi.short": { "max": 12, "note": "Vertical speed, over its dial. Short." },
