@@ -4,6 +4,12 @@
    short line under it on the left and its control on the right (or under it, for wide
    ones). Tokens only, so every design and theme draws them its own way. */
 
+/* One height for the kit's buttons (small ones too), choices, fields and lists, so they line
+   up in a row. A touch screen has 44px instead (app.css). */
+:root {
+  --ctl: 30px;
+}
+
 .set-page {
   display: grid;
   gap: 20px;
@@ -96,7 +102,7 @@ label.set-row {
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .set-row.stack > .set-control {
@@ -196,6 +202,7 @@ label.set-row {
 .set-seg {
   display: inline-flex;
   max-width: 100%;
+  min-height: var(--ctl);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
   background: var(--bg-2);
@@ -273,9 +280,11 @@ label.set-row {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  box-sizing: border-box; /* (a link too) */
+  min-height: var(--ctl);
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
-  padding: 5px 12px;
+  padding: 4px 12px;
   background: var(--bg-2);
   color: var(--text);
   font: inherit;
@@ -311,10 +320,10 @@ label.set-row {
 .set-btn.danger {
   color: var(--bad);
 }
-/* In a tight row (a list's item, a sign-up): smaller. */
+/* In a tight row (a list's item, a sign-up): narrower, never lower. */
 .set-btn.small {
-  padding: 1px 8px;
-  font-size: 0.74rem;
+  padding-inline: 10px;
+  font-size: 0.78rem;
 }
 /* Done, and can be undone by clicking again (You're ready ✓): the good color. */
 .set-btn.on {
@@ -328,7 +337,8 @@ label.set-row {
 .set-input,
 .set-select {
   min-width: 0;
-  padding: 5px 8px;
+  min-height: var(--ctl);
+  padding: 4px 8px;
   border: 1px solid var(--line-2);
   border-radius: var(--radius-sm);
   background: var(--bg-2);
@@ -453,7 +463,7 @@ label.set-row {
 /* A field and its button on one line */
 .set-inline {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 .set-inline > .set-input {
@@ -573,7 +583,7 @@ label.set-row {
 .set-ask-btns {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 /* Something to know: an error, or a warning */

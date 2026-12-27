@@ -170,7 +170,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: 6px;
+    gap: 8px;
   }
   /* A phone: the name has a line of its own, over its numbers. */
   @container (max-width: 320px) {

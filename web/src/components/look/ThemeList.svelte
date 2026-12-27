@@ -147,7 +147,7 @@
   .do {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     margin-left: auto;
   }
   .naming {

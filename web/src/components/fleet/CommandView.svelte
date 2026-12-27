@@ -1018,6 +1018,9 @@
     gap: 6px 8px;
     flex-wrap: wrap;
   }
+  .controls > .view-tabs {
+    min-height: var(--ctl); /* as high as the buttons beside them */
+  }
   /* The op's buttons: one row. With room, every one is in it; without, the less used go
      under More (the widest themes need about 560px for the most there can be) and the
      buttons take less padding, and Your team's picker and List | Cards take a line of their

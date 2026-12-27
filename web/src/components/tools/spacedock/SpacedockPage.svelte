@@ -293,7 +293,7 @@
   }
   .yes {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
   .dock:not(.page) :global(.stage.flank) {
     min-height: 520px;

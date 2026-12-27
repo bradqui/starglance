@@ -166,7 +166,7 @@
   .acts {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
   .end {
     justify-content: flex-end;
