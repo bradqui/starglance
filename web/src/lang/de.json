@@ -96,8 +96,6 @@
   "view.your_fleet": "Deine Flotte",
   "view.cockpit.name": "Cockpit",
   "view.cockpit.sub": "Die Instrumente deines Schiffs",
-  "view.compact.name": "Kompakt",
-  "view.compact.sub": "Eine schmale Spalte neben dem Spiel",
   "view.fleet.name": "Flotte",
   "view.fleet.sub": "Alle in deiner Flotte und der Tab des Einsatzes",
   "view.tools.name": "Werkzeuge",
@@ -267,7 +265,7 @@
 
   "settings.title": "Einstellungen",
   "settings.saved.pc": "Auf dem PC gespeichert",
-  "settings.saved.browser": "{view, select, compact {Kompakte Ansicht, in diesem Browser gespeichert} other {Volle Ansicht, in diesem Browser gespeichert}}",
+  "settings.saved.browser": "In diesem Browser gespeichert",
   "settings.tab.look": "Aussehen",
   "settings.tab.layout": "Layout",
   "settings.tab.display": "Darstellung",
@@ -809,10 +807,6 @@
   "preset.explorer.blurb": "Flug, deine Umgebung und deine Vitalwerte",
   "preset.minimal.title": "Minimal",
   "preset.minimal.blurb": "Nur Flug und dein Schiff",
-  "preset.vr.title": "Schmal",
-  "preset.vr.blurb": "Das Wesentliche in einer Spalte",
-  "preset.vr_min.title": "Schmal minimal",
-  "preset.vr_min.blurb": "Nur Flug und Warnleuchten",
 
   "span.3": "¼",
   "span.4": "⅓",

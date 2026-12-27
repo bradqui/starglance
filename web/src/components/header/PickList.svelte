@@ -30,7 +30,7 @@
   import type { Snippet } from "svelte";
 
   // A pick list in a top bar (decision 261.1): a button that says what's picked, and under it
-  // a list to pick another. The View list (Cockpit, Compact, Fleet) and the Style list
+  // a list to pick another. The View list (Cockpit, Fleet, Tools) and the Style list
   // (layout and deck) are made of it. Arrow keys move through the list, Enter or Space
   // picks, Esc or a click outside closes it; Esc does nothing else while it's open. A row may
   // have a button at its end (its own window): → goes to it, ← comes back. It's a menu, not a
@@ -41,7 +41,6 @@
     face,
     groups,
     footer,
-    icons = false,
     title,
     align = "left",
     onPick,
@@ -54,8 +53,6 @@
     face: Snippet;
     groups: PickGroup[];
     footer?: string;
-    /** Icon only (Compact's narrow bar); the words are still read out. */
-    icons?: boolean;
     title?: string;
     /** Which edge of the button the list lines up with. */
     align?: "left" | "right";
@@ -124,12 +121,10 @@
   <button
     type="button"
     class="pick tap"
-    class:icons
     class:open
     bind:this={btn}
     aria-haspopup="menu"
     aria-expanded={open}
-    aria-label={icons ? label : undefined}
     {title}
     onclick={() => (open ? hide() : show())}
     onkeydown={onButtonKey}
@@ -228,16 +223,6 @@
   }
   .mi em {
     margin-left: 6px;
-  }
-  .icons {
-    padding: 0 5px 0 7px;
-  }
-  .icons .face {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
   svg {
     width: 13px;
