@@ -234,18 +234,21 @@ def _json_error(status: int, message: str, code: str, /, **values: str | int) ->
     """An answer that refuses: the English as it always was (``message`` with its values
     filled in), and beside it the code and the values a page says it by in the reader's
     language (decision 331.1, errors.py). The code is a literal here, every time."""
-    return _answer(status, said(message, code, **values))
-
-
-def _answer(status: int, body: dict) -> web.HTTPException:
-    """The same for an error made elsewhere, which kept what it said (``Coded.said``)."""
+    body = said(message, code, **values)
     if status == 413:
+        # Only a report that's too big, said here in the hub's own words: no error made
+        # elsewhere answers 413, so `_answer` has no such case.
         return web.HTTPRequestEntityTooLarge(
             max_size=reports_mod.MAX_BYTES,
             actual_size=0,
             text=json.dumps(body),
             content_type="application/json",
         )
+    return _answer(status, body)
+
+
+def _answer(status: int, body: dict) -> web.HTTPException:
+    """The same for an error made elsewhere, which kept what it said (``Coded.said``)."""
     cls = {
         400: web.HTTPBadRequest,
         401: web.HTTPUnauthorized,
