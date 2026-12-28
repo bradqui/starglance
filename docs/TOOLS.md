@@ -13,6 +13,9 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
+| Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
+| What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
+| Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -35,12 +38,12 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Field | Means |
 | --- | --- |
 | `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none. A ship's is its class as soon as the game's files settle it, or from the first time you're seated in that model |
-| `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool** |
+| `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool**. A `bag` is what a page calls a pod, one that holds mined ore: ids, kinds and actions keep the old word (398.1) |
 | `quality` | The game's own number, 0 to 1000, never a band |
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
 | `whose` | The game account that holds it |
 | `container_id`, `how` | What it's in, and how: `attached`, `stowed`, `fitted`, `worn` |
-| `place_id` | Where it is, when it's in nothing |
+| `place_id` | Where it is, when it's in nothing. `ME` ("On me") is what the player carries: a place by that name, never a ship's, and never moved by itself (405.1) |
 | `state`, `phase` | The state is the tool's own word; the phase is one of four everybody understands |
 | `ready_at` | When a pending thing is ready, once, on the thing itself (`add(…, ready_at=…)`) |
 | `source` | How it's known: `seen`, `entered`, `assumed` |
@@ -55,6 +58,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
+- **A commodity is the exception** (kind `COMMODITY`, unit SCU, 405.2): goods no refinery makes. Each lot is an entry of its own, made with `add` and moved with `move`, never `put` or `pour`, and in a ship it's one of its `things`, not of its `lines`. The Ledger runs it.
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
@@ -78,6 +82,43 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
 - **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build. Opening the Market reads them too.
 - **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
+
+## The blueprints you have
+
+`self.sessions.blueprints` is the one answer to "can I craft this" (400.1). They're records, not entries of the ledger: **never look for them in `holdings`**.
+
+- **`blueprints.has(id)`** goes by the game's own id for the item. The ones everybody starts with count.
+- **`blueprints.recipes`** is every item that can be crafted, empty until the game's files are read. Work without it.
+- **`blueprints.known()`** is all you have, and the names in the game's log that could be more than one.
+
+## The reputation you gained
+
+`self.sessions.reputation` adds up what the player's contracts gave (401.1). They're records too, never holdings.
+
+- **`reputation.contracts`** is every contract by the game's own id, and **`reputation.tracks`** every faction's kind of work with its ranks. Both are empty until the game's files are read. Work without them.
+- **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1, 402.2). `now` and `left` can be None too.
+- **It isn't how the player stands.** The game doesn't say that, so no page may.
+
+## What you bought
+
+`self.sessions.bought` has every purchase the game's log told of (406.1). Each is a record; one that's tracked is an entry too, which came from it (`Source("purchase", id)`).
+
+- **Your tool wants something?** Answer `wants(what, unit)` with what it still wants of an item, in the order it counts, and `list_of(kind, line)` with the name of a claim's list. Then a purchase is claimed by itself. Go by the game's id only.
+- **`bought.keep(db, touched, id, t)`** puts a purchase in the ledger, in your own change. With "Ask me" on, make the claim yourself.
+- **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined` or `crafted`.
+- **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
+- **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
+- **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
+- **`unbuy` leaves these alone.** What the log told of is taken back in Bought only.
+
+## A new kind in the Ledger
+
+The Ledger's page has one set of filters (411.1), and a new kind joins it instead of getting a place of its own:
+
+- **It's a line in `SORTS`** (`web/src/lib/cargo.ts`): its name, its group, and the ledger's kinds in it. None means that it's in no place, so it can't be picked together with one.
+- **Something with a place** is then in the places' lists and counts by itself.
+- **Something without one** gets a page of its own and a folded part under Everything (`Folded.svelte`), which a search opens. What waits for an answer has to be found by a search too.
+- **What's past** isn't a kind. It goes under History, with the days it's shown for (`HowLong.svelte`).
 
 ## The ships you own
 
