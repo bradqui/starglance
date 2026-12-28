@@ -269,6 +269,8 @@ When the game's telemetry gives location and quantum travel directly (expected w
 
 The game's own debug log (`<channel>/Game.log`, a new file each launch; older ones in `logbackups/`). It isn't an API, but it carries what the telemetry stream doesn't. `agent/starglance/gamelog.py` follows it read-only and keeps only lines it recognises. Most useful lines are on-screen notifications, written as `<UpdateNotificationItem> Notification "<text>" [n], Action: Next` (then again with `StartFade` and `Remove`; we read only `Next`). Some notification texts contain a newline, so the line continues on the next log line, which starts with a timestamp and no tag; the reader joins them.
 
+**In another language.** A notice is logged as the player sees it, after the game's language file is applied: the game's own for `g_language`, or one the player put in `data\Localization\<language>\global.ini` (community translations, StarStrings). The texts below are the English ones. `agent/starglance/gamelang.py` turns a notice in another language back into its English by the game's key for it (decision 329.1), and lists those keys.
+
 **What we use**
 
 | What | Line | Notes |

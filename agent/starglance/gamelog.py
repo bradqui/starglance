@@ -53,6 +53,7 @@ from starglance_shared.shipid import ship_words
 from . import buying
 from .buying import Bought, Sold, Till
 from .direct import UNNAMED
+from .gamelang import Notices
 from .normalize import model_name
 from .places import Names
 
@@ -189,12 +190,14 @@ MAX_KNOWN = 200
 """Missions the log has said something about before they're accepted, or after."""
 
 
-def parse_line(line: str) -> LogEvent | None:
-    """One (joined) log line -> what it means, or None."""
+def parse_line(line: str, notices: Notices | None = None) -> LogEvent | None:
+    """One (joined) log line -> what it means, or None. ``notices``: the game's notices in
+    the language it's in (gamelang.py), when that isn't English: a notice is turned back
+    into the English one first, by the game's own keys (decision 329.1)."""
     if not any(k in line for k in _INTERESTING):
         return None  # fast path: almost every line
     if m := _NOTIFICATION.search(line):
-        ev = parse_notification(m.group(1))
+        ev = parse_notification(notices.english(m.group(1)) if notices else m.group(1))
         if ev is not None and ev.kind.startswith(("contract_", "objective_")):
             ev = replace(ev, n=int(m.group(2)))
         timed = ev is not None and ev.kind in TIMED
@@ -1205,11 +1208,16 @@ class GameLogTail:
         on_line: Callable[[str, bool], None],
         on_new_session: Callable[[], None] | None = None,
         on_any: Callable[[str, bool], None] | None = None,
+        notices: Callable[[], Notices | None] | None = None,
     ) -> None:
         self.path = path
         self.on_line = on_line
         self.on_new_session = on_new_session
         self.on_any = on_any
+        self.load_notices = notices
+        """Reads the game's notices in its own language (gamelang.load), on this thread and
+        before the first line, so what the log already holds is read by them too."""
+        self.notices: Notices | None = None
         """Every line, recognised or not, on this thread (``gamewatch.GameWatch.on_line``:
         it keeps facts, never the line)."""
         self._stop = threading.Event()
@@ -1223,6 +1231,11 @@ class GameLogTail:
         self._thread.join(timeout=3)
 
     def _run(self) -> None:
+        if self.load_notices is not None:
+            try:
+                self.notices = self.load_notices()
+            except Exception:  # the log is read as English, as before
+                log.exception("Game.log: couldn't read the game's language")
         pos = 0
         quiet = True  # the first read is history
         buf = b""
@@ -1251,7 +1264,7 @@ class GameLogTail:
                             except Exception:  # the watcher must never stop the follower
                                 log.exception("Game.log: the watcher failed on a line")
                                 self.on_any = None
-                        if parse_line(line):
+                        if parse_line(line, self.notices):
                             self.on_line(line, quiet)
                 quiet = False
             except FileNotFoundError:

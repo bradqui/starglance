@@ -474,6 +474,7 @@ class Reports:
         fleets = fleet_settings().fleets
         game_log = self.install.game_log if self.install else None
         return {
+            "notices": getattr(self.pipeline, "notices", None),
             "handle": getattr(getattr(self.pipeline, "_log", None), "handle", None)
             or game_handle(game_log),
             "game_log": game_log,
@@ -515,7 +516,7 @@ class Reports:
         red = Redactor(
             handle=ctx["handle"],
             you=ctx["you"],
-            players=players_in([*recorded, *game_lines], ctx["handle"]),
+            players=players_in([*recorded, *game_lines], ctx["handle"], ctx.get("notices")),
             hubs=ctx["hubs"],
             fleets=ctx["fleet_names"],
             pc=socket.gethostname(),
