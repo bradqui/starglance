@@ -62,7 +62,7 @@ Starglance reads every string before it uses any, and leaves out the ones it can
 - **it has a character that can't be seen,** or one that turns the text's direction around.
 - **only Starglance's own words may say it.** The strings that ask a player to trust something, or say what a switch lets other people do, are marked `locked` in [`web/src/lang/notes.json`](../web/src/lang/notes.json). No file changes those, and they stay in the `base` language.
 
-A language's words can be 400,000 bytes at most, which is more than a whole translation needs. A file with more is refused. A PC keeps up to 8 of them.
+A language's words can be 700,000 bytes at most, which is more than a whole translation needs. A file with more is refused. A PC keeps up to 8 of them.
 
 The easiest way to make one is **Settings → Look → Language → Save the words as a file** in the app, which saves every string a file can change in the language you picked. Change the ones you want, delete the rest if you like, and open the file from the same place.
 
