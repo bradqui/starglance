@@ -6855,7 +6855,7 @@
   "ledger.asks.one": "有一项等你回答",
   "ledger.also.some": "“{page}”里还有：{n}",
   "ledger.also.more": "“{page}”里还有：{n} 或更多",
-  "ledger.more.show": "再显示 {n} 项（共 {of} 项）",
+  "ledger.more.show": "再显示 {n} 项（还剩 {of} 项）",
   "ledger.again": "重试",
   "ledger.older.failed": "没能取到更早的那些。",
   "ledger.older.failed_n": "{n, plural, other {有 # 项更早的没能取到。}}",

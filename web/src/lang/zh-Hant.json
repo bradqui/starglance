@@ -6855,7 +6855,7 @@
   "ledger.asks.one": "有一題等你回答",
   "ledger.also.some": "「{page}」裡還有：{n}",
   "ledger.also.more": "「{page}」裡還有：{n} 或更多",
-  "ledger.more.show": "再顯示 {n} 筆（共 {of} 筆）",
+  "ledger.more.show": "再顯示 {n} 筆（還剩 {of} 筆）",
   "ledger.again": "重試",
   "ledger.older.failed": "沒能取得更早的那些。",
   "ledger.older.failed_n": "{n, plural, other {有 # 筆更早的沒能取得。}}",
