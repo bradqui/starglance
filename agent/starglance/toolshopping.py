@@ -43,7 +43,7 @@ from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_o
 from .errors import Did, Invalid, Names, did, plain, sentences
 from .toolbought import PURCHASE, RENTED
 from .toolchanges import Changing, Said, Touched
-from .toolkit import Ask, Awaited, Meant, Wanted
+from .toolkit import Ask, Awaited, Meant, Wanted, where_said
 from .toolledger import COMMODITY, EPS, FITTED, Source, rounded
 from .toolmaterials import QUALITY_MAX
 
@@ -588,19 +588,8 @@ class Shopping(Changing):
         out = []
         for h, n in self.ledger.spare("item"):
             if n >= 1:
-                out.append((self._what(h), int(n), self._where_said(**self._whereabouts(h))))
+                out.append((self._what(h), int(n), where_said(**self._whereabouts(h))))
         return out
-
-    @staticmethod
-    def _where_said(place: str | None, inside: str | None) -> Did:
-        """Where something you have is, in a few words: what it's in, the place, or both."""
-        if inside and place:
-            return did("in {holder}, {place}", "shopping.where_in_at", holder=inside, place=place)
-        if inside:
-            return did("in {holder}", "shopping.where_in", holder=inside)
-        if place:
-            return did("{place}", "shopping.where_at", place=place)
-        return did("place not said", "shopping.where_not_said")
 
     def listed(
         self, ship: str | None, cls: str
@@ -1368,9 +1357,9 @@ class Shopping(Changing):
         row = shop.one(ask.text("purchase"))
         own, item = shop.own(row), shop.item(row)
         if row["type"] != PURCHASE or own.get("answer") == RENTED:
-            raise ValueError("You said that isn't yours.")
+            raise Invalid("You said that isn't yours.", "shopping.said_not_yours")
         if not any(w.line == need["id"] for w in self.wants((item, ""), own["unit"])):
-            raise ValueError("That line doesn't want it any more.")
+            raise Invalid("That line doesn't want it any more.", "shopping.line_doesnt_want")
 
         def work(db, touched, t):
             touched("records", row["id"])
@@ -1386,10 +1375,25 @@ class Shopping(Changing):
                     self.ledger.claim(db, FOR, need["id"], touched("entry", h["id"]), n, t)
                     left = rounded(left - n)
             if (n := rounded(most - left)) <= EPS:
-                raise ValueError("Nothing of that is free to count.")
+                raise Invalid("Nothing of that is free to count.", "shopping.nothing_free")
             shop.set(db, row, offered=None)
-            many = f"{n:g}{' SCU' if need['unit'] == 'SCU' else ''}"
-            said = f"{need['what']}: {many} counted for {self._list(need['list_id'])['name']}."
+            name = self._list(need["list_id"])["name"]
+            if need["unit"] == "SCU":
+                said = did(
+                    "{what}: {amount} SCU counted for {list}.",
+                    "shopping.did_counted_scu",
+                    what=need["what"],
+                    amount=plain(n),
+                    list=name,
+                )
+            else:
+                said = did(
+                    "{what}: {amount} counted for {list}.",
+                    "shopping.did_counted",
+                    what=need["what"],
+                    amount=plain(n),
+                    list=name,
+                )
             data = {"purchase": row["id"], "amount": n}
             return Said(said, "need", need["id"], data, need["list_id"])
 

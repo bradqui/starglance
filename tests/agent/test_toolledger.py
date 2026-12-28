@@ -513,7 +513,8 @@ def test_a_file_from_before_carries_over(tmp_path):
     kinds = [t | {"name": called[t["id"]]} for t in page["bag_types"] if first[t["id"]] == t["id"]]
     assert ships == page["ships"] and mining["bags"] == page["bags"]
     assert mining["rates"] == page["rates"]
-    types = [{k: v for k, v in t.items() if k != "cls"} for t in mining["bag_types"]]
+    since = ("cls", "name_told")  # the made-up name's code is beside it (decision 336.1)
+    types = [{k: v for k, v in t.items() if k not in since} for t in mining["bag_types"]]
     assert types == kinds and len(kinds) == 2
     kept = now["recent"] + ([now["running"]] if now["running"] else [])
     for s in kept:

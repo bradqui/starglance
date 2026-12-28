@@ -138,7 +138,7 @@ class Refinery(Selling):
                 self._sell(db, sale, why="sold", place=answer.place, t=t)
             seen.answered(db, answer, "sold")
         what = answer.parts[0][0]["what"]
-        return self.done([f"Sold {answer.amount:.2f} SCU of {what} for {answer.price:,} aUEC."])
+        return self.done([self._sold_said("sold", answer.amount, [what], answer.price)])
 
     def do_not_sold(self, ask: Ask) -> dict:
         """No, it's still yours: it isn't asked again."""
@@ -148,7 +148,7 @@ class Refinery(Selling):
         with self.store.write() as db:
             seen.answered(db, answer, "kept")
             self.event(db, "not_sold", "holding", h["id"], {"what": h["what"]}, t)
-        return self.done([f"{h['what']}: still yours."])
+        return self.done([did("{name}: still yours.", "sales.did_still_yours", name=h["what"])])
 
     # ------------------------------------------------------------ what the game says
 

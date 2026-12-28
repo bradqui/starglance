@@ -13,7 +13,8 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
-from .errors import Coded, Did, Invalid, Value, telling
+from .errors import Coded, Did, Invalid, Value, did, telling
+from .toolledger import ME
 
 if TYPE_CHECKING:
     from .toolledger import Key, Ledger
@@ -76,8 +77,27 @@ class Worn(NamedTuple):
     holds: float
     on: bool
     """On the ship that was asked about."""
-    at: str
-    """Where it is, in words."""
+    at: Did
+    """Where it is, in words, with their code (``where_said``)."""
+
+
+def where_said(place: str | None, inside: str | None) -> Did:
+    """Where something you have is, in a few words, the same in every tool: what it's in, the
+    place, or both. With their code (``errors.did``), which goes on to a page beside the words
+    (``at_told``). The codes are Requisitions', which said it first. What you carry is at the one
+    place whose name is the app's own (``ME``, decision 405.1): that's in the sentence, never a
+    value."""
+    if inside and place == ME:
+        return did("in {holder}, On me", "shopping.where_in_on_me", holder=inside)
+    if place == ME:
+        return did("On me", "shopping.where_on_me")
+    if inside and place:
+        return did("in {holder}, {place}", "shopping.where_in_at", holder=inside, place=place)
+    if inside:
+        return did("in {holder}", "shopping.where_in", holder=inside)
+    if place:
+        return did("{place}", "shopping.where_at", place=place)
+    return did("place not said", "shopping.where_not_said")
 
 
 class Refused(Coded, RuntimeError):

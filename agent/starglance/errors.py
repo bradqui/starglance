@@ -34,8 +34,12 @@ in another language can't translate a sentence. So each goes out the hub's way (
   is several, a space between them (``sentences``).
 - **How a number is written is in its name.** An amount in SCU is a number whose name ends
   in ``scu`` (two places, ``scu``) or in ``1`` (one place, ``tenth``), aUEC a whole number
-  whose name ends in ``auec`` (``auec``), and any other number is written as it is. Several
-  names are a list (``Names``), which each language joins its own way.
+  whose name ends in ``auec`` (``auec``), reputation one whose name ends in ``rep``
+  (``reputation``), and any other number is written as it is. Several names are a list
+  (``Names``), which each language joins its own way.
+- **One of the app's own names is never a value as words.** Where a sentence names one (a kind
+  of goods, "Paints"), the value is its id (``{"kind": "paint"}``: ``Own``), which a page says
+  in its own language, as it does where it lists them.
 
 ``tests/agent/test_error_codes.py`` reads the agent's source for every one of them and holds
 ``error_codes.json``, the whole list as ``{code: template}``, equal to it.
@@ -54,6 +58,7 @@ __all__ = [
     "Invalid",
     "Names",
     "Notice",
+    "Own",
     "Sentence",
     "Value",
     "answer",
@@ -67,6 +72,7 @@ __all__ = [
     "plain",
     "recast",
     "refusal",
+    "reputation",
     "said",
     "scu",
     "sentences",
@@ -146,6 +152,37 @@ def auec(amount: float) -> Auec:
     return Auec(round(amount))
 
 
+class Rep(int):
+    """Reputation as a value: a whole number, which the English groups in thousands as the
+    game does (12,500). Its name in a sentence ends in ``rep``."""
+
+    def __format__(self, spec: str) -> str:
+        return format(int(self), spec or ",")
+
+    def __str__(self) -> str:
+        return format(int(self), ",")
+
+
+def reputation(amount: float) -> Rep:
+    return Rep(round(amount))
+
+
+class Own(dict):
+    """One of the app's own names as a value in a sentence: what it is and its id
+    (``{"kind": "paint"}``), since a page has that name in its own language and the English
+    one is no use to it. In the English it's the label."""
+
+    def __init__(self, what: str, id: str, label: str) -> None:
+        super().__init__({what: id})
+        self.label = label
+
+    def __str__(self) -> str:
+        return self.label
+
+    def __format__(self, spec: str) -> str:
+        return self.label
+
+
 class Names(list):
     """Several names as one value: a page gets the list and joins it its language's way.
     The English is "Bag 1, Bag 2 and Bag 3"; ``joined`` is what goes between them where a
@@ -189,7 +226,8 @@ class Did(str):
 def did(template: str, code: str, /, **values: object) -> Did:
     """One sentence of what was done: the English (the template with its values filled in)
     and its code, a literal here every time, as an error's is. A value is a name as the
-    player's records or the game have it (never translated), a number, or several names."""
+    player's records or the game have it (never translated), a number, several names, or one
+    of the app's own names by its id (``Own``)."""
     part: dict = {"code": code}
     if values:
         part["values"] = values

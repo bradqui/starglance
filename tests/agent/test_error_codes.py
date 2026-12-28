@@ -74,6 +74,14 @@ SAME_NAME = {
     ("publiclists.py", "Refused"): "its own: UEX said to wait (a 429), which is never an "
     "answer to a page; what the page is told of it is the lists' state",
     ("publiclists.py", "refusal"): "uex.refusal: which of UEX's own refusals a body is",
+    ("toolbought.py", "said"): "Purchases.said: what the player said of what's tracked, the "
+    "latest of each. Its errors are made with Invalid",
+    ("toolcargo.py", "said"): "the same, and Reputation.said, asked from the Ledger: its "
+    "errors and lines are made with Invalid and did",
+    ("toolreputation.py", "said"): "Reputation.said: what the player said of their rank. It "
+    "has no error of its own",
+    ("toolsold.py", "said"): "Purchases.said again: its errors are made with Invalid, and "
+    "the one name it makes up with did",
 }
 """A name that is a maker's somewhere and means something else in one file, and why."""
 
@@ -156,6 +164,8 @@ PAIRING_PAGE = {
 
 ASKED = (
     "actions.py",
+    "buying.py",
+    "contracts.py",
     "control.py",
     "crew.py",
     "fitting.py",
@@ -164,6 +174,7 @@ ASKED = (
     "gamedb.py",
     "gamefacts.py",
     "gamepass.py",
+    "goods.py",
     "hotkey.py",
     "itemtext.py",
     "kept.py",
@@ -182,6 +193,8 @@ ASKED = (
     "selfupdate.py",
     "shipfacts.py",
     "spacedock.py",
+    "toolblueprints.py",
+    "toolbought.py",
     "toolcapture.py",
     "toolcargo.py",
     "toolchanges.py",
@@ -193,10 +206,12 @@ ASKED = (
     "toolmining.py",
     "toolrefinery.py",
     "toolregistry.py",
+    "toolreputation.py",
     "toolsales.py",
     "toolsessions.py",
     "toolships.py",
     "toolshopping.py",
+    "toolsold.py",
     "toolspacedock.py",
     "toolstore.py",
     "uplink.py",
@@ -221,12 +236,12 @@ BARE: dict[tuple[str, str], str] = {
 """A plain exception with words in one of those modules (the file, the kind), and why no
 page sees it: its words go to the log, which stays English."""
 
-VALUE_NAMES = {"scu": "scu", "1": "tenth", "auec": "auec"}
+VALUE_NAMES = {"scu": "scu", "1": "tenth", "auec": "auec", "rep": "reputation"}
 """How a number is written is in its name (what the name ends in: what makes the value), so a
 page knows without a table: ``scu`` is an amount in SCU, written to two places; a name that
-ends in ``1`` (``scu1``, ``mb1``) is written to one; ``auec`` is money, a whole number grouped
-in thousands. Any other number is a count, a limit or an amount as short as it is
-(``errors.plain``), written as it is."""
+ends in ``1`` (``scu1``, ``mb1``) is written to one; ``auec`` is money and ``rep`` reputation,
+each a whole number grouped in thousands. Any other number is a count, a limit or an amount as
+short as it is (``errors.plain``), written as it is."""
 
 
 @dataclass(frozen=True)
@@ -896,7 +911,7 @@ def test_a_limit_in_a_sentence_is_a_value():
     with pytest.raises(errors.Invalid) as slots:
         m.ship_add("Prospector", "MISC Prospector", "mining", toolmining.MAX_SLOTS + 1, kind)
     assert slots.value.said == {
-        "error": "Bag slots: 0 to 12.",
+        "error": "Pod slots: 0 to 12.",
         "code": "mining.bad_slots",
         "values": {"most": 12},
     }
@@ -904,7 +919,7 @@ def test_a_limit_in_a_sentence_is_a_value():
     with pytest.raises(errors.Invalid) as bags:
         m.bags_add(kind, toolmining.MAX_BAGS_AT_ONCE + 1)
     assert bags.value.said == {
-        "error": "Add 1 to 64 bags at a time.",
+        "error": "Add 1 to 64 pods at a time.",
         "code": "mining.bad_bag_count",
         "values": {"most": 64},
     }
@@ -1088,6 +1103,98 @@ def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
         "shopping.not_your_ship_any_more"
     )
     assert add(parts=parts, **{"for": {"cls": "NOPE"}})["code"] == "game.ship_not_in_files"
+
+
+def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
+    """The Ledger's newer pages (decisions 400.1, 401.1, 403.1, 405.1 and 410.1): what's asked
+    the wrong way is a sentence with its code, a limit or an amount as a value. Reputation is
+    a number a page groups its own way (its name ends in ``rep``)."""
+    from .test_tool_contract import ask, cargo_samples, new
+
+    def refused(tools, tool, body) -> dict:
+        with pytest.raises(errors.Invalid) as exc:
+            ask(tools, tool, body)
+        return exc.value.said
+
+    tools = new()
+    for body in cargo_samples(tools):
+        if body["action"] == "rank":
+            break
+        ask(tools, "cargo", body)
+    assert refused(tools, "cargo", {"action": "show", "days": 5}) == {
+        "error": "Bad request.",
+        "code": "request.bad",
+    }
+    assert refused(tools, "cargo", {"action": "learned", "ids": []}) == {
+        "error": "Which blueprints?",
+        "code": "blueprints.which",
+    }
+    assert refused(tools, "cargo", {"action": "learned", "ids": ["nope"]})["code"] == (
+        "blueprints.not_in_files"
+    )
+    assert refused(tools, "cargo", {"action": "unlearned", "name": "Nobody's"}) == {
+        "error": "That isn't in your records any more.",
+        "code": "tools.isnt_in_records",
+    }
+    track = {"action": "rank", "track": "yards/haul"}
+    assert refused(tools, "cargo", {**track, "track": "nope", "rank": 0})["code"] == (
+        "reputation.faction_not_in_files"
+    )
+    assert refused(tools, "cargo", {**track, "rank": "high"})["code"] == "reputation.which_rank"
+    assert refused(tools, "cargo", {**track, "rank": 7})["code"] == "reputation.rank_not_in_files"
+    assert refused(tools, "cargo", {**track, "amount": 1.5})["code"] == "reputation.bad_amount"
+    assert refused(tools, "cargo", track) == {
+        "error": "Nothing is changed.",
+        "code": "mining.nothing_changed",
+    }
+    ranks = [{"name": "Example Novice", "min": 1200}, {"name": "Example Expert", "min": 9000}]
+    low = {"by": "Example Yards", "work": "Salvage", "ranks": ranks}
+    tools.reputation.know({"contracts": {}, "tracks": {**tools.reputation.tracks, "y/s": low}})
+    told = refused(tools, "cargo", {"action": "rank", "track": "y/s", "amount": 50})
+    assert told == {
+        "error": "The lowest rank starts at 1,200.",
+        "code": "reputation.below_lowest",
+        "values": {"least_rep": 1200},
+    }
+    assert json.loads(json.dumps(told))["values"]["least_rep"] == 1200, "a number on the wire"
+    assert refused(tools, "cargo", {"action": "keep", "ids": []}) == {
+        "error": "Which ones? Up to 200 at once.",
+        "code": "bought.which_ones",
+        "values": {"most": 200},
+    }
+    assert refused(tools, "cargo", {"action": "track", "item": "nope", "on": True})["code"] == (
+        "tools.isnt_in_records"
+    )
+    assert refused(tools, "cargo", {"action": "track_kind", "kind": "nope", "on": True}) == {
+        "error": "Bad request.",
+        "code": "request.bad",
+    }
+    assert refused(tools, "cargo", {"action": "not_bought", "id": "nope"})["code"] == (
+        "tools.isnt_in_records"
+    )
+    assert refused(tools, "cargo", {"action": "sale", "id": "nope"})["code"] == (
+        "sales.answered_already"
+    )
+    # A ship is never on you (decision 405.1), and a commodity is asked for by the SCU (405.2).
+    racer = next(t["id"] for t in tools.tool("cargo").state()["things"] if t["name"] == "Racer")
+    assert refused(tools, "cargo", {"action": "move", "id": racer, "place": "on me"}) == {
+        "error": "You can't carry a ship. Where is it?",
+        "code": "cargo.cant_carry_ship",
+    }
+    with tools.store.write() as db:
+        lot = tools.ledger.add(
+            db, "commodity", "Example Scrap", t=1, source="entered", amount=2.5, unit="SCU"
+        )
+        tools.ledger.set_came(db, lot, {})
+    told = refused(tools, "cargo", {"action": "used", "id": lot, "amount": 9})
+    assert told == {
+        "error": "How much? You have 2.50 SCU.",
+        "code": "tools.how_much",
+        "values": {"scu": 2.5},
+    }
+    assert refused(tools, "shopping", {"action": "count", "need": "nope", "purchase": "x"})[
+        "code"
+    ] == ("shopping.line_gone")
 
 
 def test_the_public_lists_say_why_with_a_code():

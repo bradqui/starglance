@@ -36,10 +36,11 @@ def andlist(parts: list[str]) -> str:
 
 def as_thing(row: sqlite3.Row) -> tuple[str, float]:
     """What one of a ship's things is called, and how many it is: a lot of a commodity is one,
-    however much."""
+    however much. Its name is then a few words of the app's own ("6.00 SCU of Example Ore"),
+    made with their code (``errors.did``), which a page gets beside them (``name_told``)."""
     name = row["name"] or row["what"]
     if row["unit"] == "SCU":
-        return f"{row['amount']:.2f} SCU of {name}", 1
+        return did("{scu} SCU of {what}", "tools.lot_of", scu=scu(row["amount"]), what=name), 1
     return name, row["amount"]
 
 
