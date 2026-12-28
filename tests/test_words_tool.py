@@ -46,7 +46,9 @@ def folder(tmp_path: Path) -> Path:
     return lang
 
 
-def test_it_says_what_a_language_lacks_in_englishs_order(folder, capsys):
+def test_it_says_what_a_language_lacks_in_englishs_order(folder, capsys, monkeypatch):
+    # Not on GitHub: there the line is a warning on the run (the next test).
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     assert words.missing(folder, "de") == ["kit.cancel", "dock.count", "dock.gap"]
     # A language that starts from another holds only what differs: nothing is missing.
     assert words.missing(folder, "es-419") == []
