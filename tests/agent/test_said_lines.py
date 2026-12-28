@@ -7,7 +7,7 @@ hand-picked samples can hold that, so the lines the tools really say are kept in
 
     {"told": [{"code": "mining.did_bags_removed", "values": {"bags": [{"bag": 1}, {"bag": 2}]}},
               {"code": "mining.did_lost_in_them", "values": {"scu": 4.0}}],
-     "english": "Removed Bag 1 and Bag 2. 4.00 SCU in them is lost; what you mined still counts."}
+     "english": "Removed Pod 1 and Pod 2. 4.00 SCU in them is lost; what you mined still counts."}
 
 ``web/said-lines.test.ts`` says every one of them from its codes and compares.
 
@@ -59,6 +59,11 @@ FROM = (
     "test_spacedock.py",
     "test_loadouts.py",
     "test_fitting.py",
+    "test_bought.py",
+    "test_bought_lists.py",
+    "test_blueprints.py",
+    "test_reputation.py",
+    "test_sold.py",
     "test_said_lines.py::test_what_no_other_test_has_a_tool_say",
 )
 """The tests whose tools' lines are collected."""
@@ -178,8 +183,9 @@ def test_a_shape_is_what_changes_how_a_value_is_written():
 def test_what_no_other_test_has_a_tool_say():
     """Two of Requisitions' sentences (a shop picked for renting, and pieces of a material
     counted for one list only), and values in shapes the tools' tests don't happen to have:
-    bags the player named among numbered ones, three names where a sentence joins them its
-    own way, three to choose from, and amounts in the thousands and the millions."""
+    pods the player named among numbered ones, three names where a sentence joins them its
+    own way, three to choose from, amounts in the thousands and the millions, and eight
+    lines of what you bought, a lot in a mining ship and SCU counted for a list."""
     from starglance.errors import AnyOf, Names, auec, did, scu
     from starglance.toolmining import BagName
     from starglance_shared import uex
@@ -204,10 +210,52 @@ def test_what_no_other_test_has_a_tool_say():
         {"code": "shopping.did_counted_here", "values": {"what": "Glowstone", "amount": 2}}
     ]
 
-    mixed = Names([BagName(1, "Bag 1"), "Spare", BagName(12, "Bag 12")])
+    mixed = Names([BagName(1, "Pod 1"), "Spare", BagName(12, "Pod 12")])
     said = did("Removed {bags}.", "mining.did_bags_removed", bags=mixed)
-    assert said == "Removed Bag 1, Spare and Bag 12."
+    assert said == "Removed Pod 1, Spare and Pod 12."
     assert said.told[0]["values"] == {"bags": [{"bag": 1}, "Spare", {"bag": 12}]}
+    # Eight lines the tools' own tests don't reach: something bought that has no name yet,
+    # several purchases put in the Ledger at once, a lot of a commodity in a mining ship,
+    # and an amount in SCU counted for a list.
+    for text, code, values, english in (
+        ("Something: back in Bought.", "bought.did_back_in_bought_unnamed", {}, None),
+        ("Something: not for a list.", "bought.did_not_for_list_unnamed", {}, None),
+        (
+            "Something: rented, so it isn't one of your ships.",
+            "bought.did_rented_unnamed",
+            {},
+            None,
+        ),
+        ("Something: taken back.", "bought.did_taken_back_unnamed", {}, None),
+        (
+            "{count} purchases are in the Ledger.",
+            "bought.did_kept_purchases",
+            {"count": 3},
+            "3 purchases are in the Ledger.",
+        ),
+        (
+            "{lot_scu} SCU of {what} in {ship}.",
+            "mining.did_lot_in",
+            {"lot_scu": scu(2.5), "what": "Example Scrap", "ship": "MOLE"},
+            "2.50 SCU of Example Scrap in MOLE.",
+        ),
+        (
+            "{lot_scu} SCU of {what} in {ship};",
+            "mining.did_lot_in_and",
+            {"lot_scu": scu(2.5), "what": "Example Scrap", "ship": "MOLE"},
+            "2.50 SCU of Example Scrap in MOLE;",
+        ),
+        (
+            "{what}: {amount} SCU counted for {list}.",
+            "shopping.did_counted_scu",
+            {"what": "Glowstone", "amount": 2, "list": "Example Heron"},
+            "Glowstone: 2 SCU counted for Example Heron.",
+        ),
+    ):
+        said = did(text, code, **values)
+        assert said == (english or text)
+        assert said == as_a_page_would(said.told)
+
     named = Names(["Spare", "Big one"])
     said = did("{bags} on {ship}.", "mining.did_bags_on", bags=named, ship="MOLE")
     assert said == "Spare and Big one on MOLE."

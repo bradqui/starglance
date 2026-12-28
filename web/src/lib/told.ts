@@ -15,7 +15,7 @@
 // What a tool did comes the same way, a line at a time (`didSay`): the English line a page
 // always got, and beside it the line's sentences, each a code and its values:
 //
-//   {"lines": ["Removed Bag 1 and Bag 2. 4.00 SCU in them is lost; what you mined still counts."],
+//   {"lines": ["Removed Pod 1 and Pod 2. 4.00 SCU in them is lost; what you mined still counts."],
 //    "lines_told": [[{"code": "mining.did_bags_removed", "values": {"bags": [{"bag": 1}, {"bag": 2}]}},
 //                    {"code": "mining.did_lost_in_them", "values": {"scu": 4.0}}]]}
 //
@@ -63,23 +63,39 @@ const grouped = (n: number) => (lang.tag === ENGLISH ? String(n).replace(/\B(?=(
 
 /** A number, written by what its value's name ends in, which is how the agent says what it
  *  is (agent/starglance/errors.py): `scu` is an amount to two places, `1` to one (`scu1`,
- *  `mb1`), `auec` money, and anything else a count, a limit, a port or an amount as short as
- *  it is. Null for a number that can't be what its name says. */
+ *  `mb1`), `auec` money and `rep` reputation (whole, in thousands), and anything else a
+ *  count, a limit, a port or an amount as short as it is. Null for a number that can't be what its name says. */
 function numberAs(name: string, n: number): Writes | null {
   if (!Number.isFinite(n)) return null;
   if (name.endsWith("scu")) return () => places(n, 2);
   if (name.endsWith("1")) return () => places(n, 1);
-  if (name.endsWith("auec")) return Number.isSafeInteger(n) ? () => grouped(n) : null;
+  if (name.endsWith("auec") || name.endsWith("rep")) return Number.isSafeInteger(n) ? () => grouped(n) : null;
   return () => short(n);
 }
 
 /** A name: the player's own, the game's or a shop's, never translated. */
 const nameAs = (s: string): Writes | null => (s.length <= MAX_NAME ? () => s : null);
 
-/** One of Quarry's bags by its number (`{"bag": 3}`): the app made its name up, so each
- *  language says it its own way. */
+/** One of Quarry's pods by its number (`{"bag": 3}`: the value was named before a pod was
+ *  called a pod, decision 398.1): the app made its name up, so each language says it its
+ *  own way. */
 function bagAs(n: unknown): Writes | null {
   return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? () => t("told.bag", { n: String(n) }) : null;
+}
+
+/** A ready-made kind of pod by its size (`{"ore_pod": 12}`), while the game's files give it
+ *  no name: "Ore pod, 12 SCU", the app's own words. */
+function orePodAs(n: unknown): Writes | null {
+  return typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? () => t("error.mining.pod_plain", { size: String(n) }) : null;
+}
+
+/** A kind of goods by its id (`{"kind": "paint"}`): its name, the app's own words
+ *  (`told.kind.<id>`, the 14 of agent/starglance/goods.py). Null for one this page has no
+ *  name for (a newer agent's), and the line is shown as it came. */
+function kindAs(id: unknown): Writes | null {
+  if (typeof id !== "string" || !/^[a-z]{1,20}$/.test(id)) return null;
+  const key = `told.kind.${id}`;
+  return wants(key) ? () => maybe(key) ?? id : null;
 }
 
 /** One of several in a list: a name, a number as it is, or a bag. */
@@ -121,7 +137,8 @@ function joined(code: string, names: string[]): string {
 /** One of several ("382 or 392"), the same way. */
 const anyOf = (names: string[]) => (lang.tag === ENGLISH ? names.join(" or ") : listedOr(names));
 
-/** A value of what a tool did: a name, a number, several names, a bag, or one of several.
+/** A value of what a tool did: a name, a number, several names, a pod, a ready-made kind of
+ *  pod, a kind of goods, or one of several.
  *  Null for a shape this page doesn't know (a newer agent's). */
 function valueAs(code: string, name: string, v: unknown): Writes | null {
   if (typeof v === "string") return nameAs(v);
@@ -134,6 +151,8 @@ function valueAs(code: string, name: string, v: unknown): Writes | null {
   const keys = Object.keys(v);
   if (keys.length !== 1) return null;
   if (keys[0] === "bag") return bagAs((v as { bag: unknown }).bag);
+  if (keys[0] === "ore_pod") return orePodAs((v as { ore_pod: unknown }).ore_pod);
+  if (keys[0] === "kind") return kindAs((v as { kind: unknown }).kind);
   if (keys[0] !== "any") return null;
   const names = allAs((v as { any: unknown }).any);
   return names && (() => anyOf(names.map((w) => w())));

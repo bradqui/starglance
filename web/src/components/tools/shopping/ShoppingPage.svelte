@@ -1,6 +1,7 @@
 <script lang="ts">
   // Requisitions' page (decision 290.2), in the Market's frame: your lists, the list as What
   // (what you're getting) or How (where to go), and the picked line.
+  import { purchases } from "../../../lib/justbought";
   import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { phone } from "../../../lib/phone.svelte";
@@ -60,6 +61,8 @@
   const priced = $derived(known?.priced ?? false);
   const lines = $derived(withPlan(summary, known));
   const materials = $derived(materialsOf(summary, known));
+
+  const bought = $derived(purchases(host.part("cargo")));
 
   // Another tool may have asked for one of its lines.
   let tab = $state<"what" | "how">(shopping.at ? "how" : "what");
@@ -400,11 +403,11 @@
 
       {#if material}
         <section class="card panel-frame detail" aria-label="The picked material">
-          <MaterialDetail m={material} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} bind:enter onpick={(id) => (line = id)} onclose={() => (line = null)} />
+          <MaterialDetail m={material} purchases={bought} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} bind:enter onpick={(id) => (line = id)} onclose={() => (line = null)} />
         </section>
       {:else if chosen}
         <section class="card panel-frame detail" aria-label="The picked line">
-          <LineDetail line={chosen} {materials} renew={known?.renew.includes(chosen.id) ?? false} onpick={(id) => (line = id)} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
+          <LineDetail line={chosen} {materials} purchases={bought} renew={known?.renew.includes(chosen.id) ?? false} onpick={(id) => (line = id)} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
         </section>
       {/if}
     </div>

@@ -40,31 +40,52 @@ import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .errors import Did, Invalid, Names, auec, did, scu, sentences, tenth
+from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, tenth
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
-from .toolkit import Activity, Ask
+from .toolkit import Activity, Ask, Worn, where_said
 from .toolledger import EPS, Came, Key, merge, rounded, session
-from .toolmaterials import INERT, QUALITY_MAX, ore_id, unknown_ore
+from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, portions, price_of
-from .toolships import Aboard
+from .toolships import Aboard, as_thing
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
     from .toolsessions import ToolSessions
 
-BAG_PRESETS: list[dict] = [
-    {"name": "Prospector bag", "capacity": 8.0},
-    {"name": "MOLE bag", "capacity": 12.0},
-]
-"""Offered when adding bags, until the game's files are read; the player's own types (and
-capacities) are remembered."""
+
+def _plain(size: float) -> Did:
+    """A pod's name while the game's own isn't known: words of the app's own, so with their
+    code (``errors.did``), which a page gets beside the name (``name_told``)."""
+    return did("Ore pod, {size} SCU", "mining.pod_plain", size=plain(size))
+
+
+def _plain_told(name: str, capacity: float) -> dict:
+    """The code to go beside a pod type's name, when it's the one the app made up."""
+    made = _plain(capacity)
+    return {"name_told": list(made.told)} if name == made else {}
+
+
+def _type_named(kind: dict) -> str | Own:
+    """A type of pod as a value in a sentence: its name, as the game or the player has it. The
+    one the app made up goes by its size (``{"ore_pod": 12}``), which a page says its own way."""
+    if "name_told" in kind:
+        return Own("ore_pod", plain(kind["capacity"]), kind["name"])
+    return kind["name"]
+
+
+BAG_PRESETS: list[dict] = [{"name": str(_plain(n)), "capacity": n} for n in (8.0, 12.0)]
+"""Offered when adding pods, until the game's files are read; the player's own types (and
+capacities) are remembered. In code a pod is a ``bag``, as it was called before 398.1."""
 
 PRESET_BAGS = {
+    str(_plain(8)): "cargo_shipmining_pod_prospector",
+    str(_plain(12)): "cargo_shipmining_pod_mole",
     "Prospector bag": "cargo_shipmining_pod_prospector",
     "MOLE bag": "cargo_shipmining_pod_mole",
 }
-"""The game's class for those, so a type added from one is the same bag as the game's."""
+"""The game's class for those, so a type added from one is the same pod as the game's. The last
+two are what they were called before."""
 
 HOWS = ("attached", "stowed", "station", "transit")
 
@@ -82,8 +103,8 @@ TRANSIT = "in transit"
 
 
 def _n(name: str) -> int:
-    """A bag's number, from its name (``"Bag 12"``)."""
-    return int(name[4:]) if name[4:].isdigit() else 0
+    """A pod's number, from its name (``"Pod 12"``; ``"Bag 12"`` as kept from before)."""
+    return int(name[4:]) if name[:4] in ("Pod ", "Bag ") and name[4:].isdigit() else 0
 
 
 def _number(bag: sqlite3.Row) -> int:
@@ -104,9 +125,9 @@ def _order(line: sqlite3.Row) -> tuple:
 
 
 class BagName(dict):
-    """One of Quarry's bags as a value in a sentence: its number (``{"bag": 3}``), since the
-    app made its name up, so a page says "Bag 3" in its own language. In the English it's the
-    name the records have."""
+    """One of Quarry's pods as a value in a sentence: its number (``{"bag": 3}``, as a pod was
+    called before decision 398.1), since the app made its name up, so a page says "Pod 3" in its
+    own language. In the English it's the name the records show."""
 
     def __init__(self, n: int, name: str) -> None:
         super().__init__(bag=n)
@@ -120,15 +141,21 @@ class BagName(dict):
 
 
 def _bag_names(bags: list[sqlite3.Row]) -> Names:
-    """Bags as a sentence names them: "Bag 1, Bag 2 and Bag 3"."""
+    """Pods as a sentence names them: "Pod 1, Pod 2 and Pod 3"."""
     names = [b["name"] for b in bags]
-    return Names(BagName(_n(x), x) if x == f"Bag {_n(x)}" else x for x in names)
+    return Names(BagName(_n(x), x) if x == f"Pod {_n(x)}" else x for x in names)
 
 
-def _things_of(things: list[sqlite3.Row]) -> tuple[str | None, int]:
-    """Things as a sentence says them: the one by its name, or how many there are."""
-    n = round(sum(r["amount"] for r in things))
-    return ((things[0]["name"] or things[0]["what"]) if n == 1 else None), n
+def _things_of(things: list[sqlite3.Row]) -> tuple[str | None, tuple[float, str] | None, int]:
+    """Things as a sentence says them: the one by its name, the one lot of a commodity by its
+    SCU and its name (a lot is one thing, however much: ``toolships.as_thing``), or how many
+    there are."""
+    n = round(sum(as_thing(r)[1] for r in things))
+    if n != 1:
+        return None, None, n
+    one = things[0]
+    name = one["name"] or one["what"]
+    return (None, (one["amount"], name), n) if one["unit"] == "SCU" else (name, None, n)
 
 
 def _still_yours_with(a: Aboard) -> Did:
@@ -149,40 +176,40 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bag", "", False:
             return did(
-                "It's still yours, with {count} bag in it.",
+                "It's still yours, with {count} pod in it.",
                 "mining.did_still_yours_with_bag",
                 count=a.bags,
             )
         case "bag", "thing", False:
             return did(
-                "It's still yours, with {count} bag and {thing} in it.",
+                "It's still yours, with {count} pod and {thing} in it.",
                 "mining.did_still_yours_with_bag_thing",
                 count=a.bags,
                 thing=a.thing,
             )
         case "bag", "items", False:
             return did(
-                "It's still yours, with {count} bag and {items} items in it.",
+                "It's still yours, with {count} pod and {items} items in it.",
                 "mining.did_still_yours_with_bag_items",
                 count=a.bags,
                 items=a.items,
             )
         case "bags", "", False:
             return did(
-                "It's still yours, with {count} bags in it.",
+                "It's still yours, with {count} pods in it.",
                 "mining.did_still_yours_with_bags",
                 count=a.bags,
             )
         case "bags", "thing", False:
             return did(
-                "It's still yours, with {count} bags and {thing} in it.",
+                "It's still yours, with {count} pods and {thing} in it.",
                 "mining.did_still_yours_with_bags_thing",
                 count=a.bags,
                 thing=a.thing,
             )
         case "bags", "items", False:
             return did(
-                "It's still yours, with {count} bags and {items} items in it.",
+                "It's still yours, with {count} pods and {items} items in it.",
                 "mining.did_still_yours_with_bags_items",
                 count=a.bags,
                 items=a.items,
@@ -209,14 +236,14 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bag", "", True:
             return did(
-                "It's still yours, with {count} bag and {scu} SCU in it.",
+                "It's still yours, with {count} pod and {scu} SCU in it.",
                 "mining.did_still_yours_with_bag_scu",
                 count=a.bags,
                 scu=scu(a.load),
             )
         case "bag", "thing", True:
             return did(
-                "It's still yours, with {count} bag, {thing} and {scu} SCU in it.",
+                "It's still yours, with {count} pod, {thing} and {scu} SCU in it.",
                 "mining.did_still_yours_with_bag_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -224,7 +251,7 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bag", "items", True:
             return did(
-                "It's still yours, with {count} bag, {items} items and {scu} SCU in it.",
+                "It's still yours, with {count} pod, {items} items and {scu} SCU in it.",
                 "mining.did_still_yours_with_bag_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -232,14 +259,14 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bags", "", True:
             return did(
-                "It's still yours, with {count} bags and {scu} SCU in it.",
+                "It's still yours, with {count} pods and {scu} SCU in it.",
                 "mining.did_still_yours_with_bags_scu",
                 count=a.bags,
                 scu=scu(a.load),
             )
         case "bags", "thing", True:
             return did(
-                "It's still yours, with {count} bags, {thing} and {scu} SCU in it.",
+                "It's still yours, with {count} pods, {thing} and {scu} SCU in it.",
                 "mining.did_still_yours_with_bags_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -247,7 +274,7 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case _:
             return did(
-                "It's still yours, with {count} bags, {items} items and {scu} SCU in it.",
+                "It's still yours, with {count} pods, {items} items and {scu} SCU in it.",
                 "mining.did_still_yours_with_bags_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -259,11 +286,50 @@ def _left_said(
     bags: Names, stores: list[sqlite3.Row], things: list[sqlite3.Row], place: str
 ) -> Did:
     """What was left at a station from a ship that's removed: a whole sentence for each of
-    what it can be (bags, refined material, one thing by its name or several)."""
-    thing, items = _things_of(things) if things else (None, 0)
-    t = "thing" if thing is not None else "items" if things else ""
+    what it can be (pods, refined material, one thing by its name, one lot of a commodity or
+    several things)."""
+    thing, lot, items = _things_of(things) if things else (None, None, 0)
+    t = "thing" if thing is not None else "lot" if lot is not None else "items" if things else ""
     refined = sum(h["amount"] for h in stores)
+    lot_scu, what = lot if lot is not None else (0.0, "")
     match bool(bags), bool(stores), t:
+        case True, True, "lot":
+            return did(
+                "{bags}, plus {scu} SCU of refined material, plus {lot_scu} SCU of {what} "
+                "left at {place}.",
+                "mining.did_left_bags_refined_lot",
+                bags=bags,
+                scu=scu(refined),
+                lot_scu=scu(lot_scu),
+                what=what,
+                place=place,
+            )
+        case True, False, "lot":
+            return did(
+                "{bags}, plus {lot_scu} SCU of {what} left at {place}.",
+                "mining.did_left_bags_lot",
+                bags=bags,
+                lot_scu=scu(lot_scu),
+                what=what,
+                place=place,
+            )
+        case False, True, "lot":
+            return did(
+                "{scu} SCU of refined material, plus {lot_scu} SCU of {what} left at {place}.",
+                "mining.did_left_refined_lot",
+                scu=scu(refined),
+                lot_scu=scu(lot_scu),
+                what=what,
+                place=place,
+            )
+        case False, False, "lot":
+            return did(
+                "{lot_scu} SCU of {what} left at {place}.",
+                "mining.did_left_lot",
+                lot_scu=scu(lot_scu),
+                what=what,
+                place=place,
+            )
         case True, True, "thing":
             return did(
                 "{bags}, plus {scu} SCU of refined material, plus {thing} left at {place}.",
@@ -811,7 +877,7 @@ class Mining(Selling, Changing):
         if row is None or row["kind"] not in ("ship", "bag") or not self.details(row):
             if kind == "ship":
                 raise Invalid("No such ship.", "mining.no_ship")
-            raise Invalid("No such bag.", "mining.no_bag")
+            raise Invalid("No such pod.", "mining.no_bag")
         return row
 
     def _mining_ships(self) -> list[dict]:
@@ -844,12 +910,8 @@ class Mining(Selling, Changing):
         )
 
     def rate(self, what: str) -> float | None:
-        row = self.db.execute(
-            "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
-            "AND key = ?",
-            (what,),
-        ).fetchone()
-        return float(row["value"]) if row is not None else None
+        what = what.casefold()
+        return next((r for ore, r in self.rates().items() if ore.casefold() == what), None)
 
     def _record(
         self,
@@ -998,7 +1060,7 @@ class Mining(Selling, Changing):
         on = [b for b in there if b["how"] == "attached"]
         if role == "mining" and len(on) > rack:
             raise Invalid(
-                "{ship} has {count} bags on its rack, so it has that many slots.",
+                "{ship} has {count} pods on its rack, so it has that many slots.",
                 "mining.rack_sets_slots",
                 ship=name,
                 count=len(on),
@@ -1029,9 +1091,9 @@ class Mining(Selling, Changing):
         if role not in ("mining", "carrier"):
             raise Invalid("A ship is for mining or a carrier.", "mining.bad_role")
         if rack is not None and not 0 <= rack <= MAX_SLOTS:
-            raise Invalid("Bag slots: 0 to {most}.", "mining.bad_slots", most=MAX_SLOTS)
+            raise Invalid("Pod slots: 0 to {most}.", "mining.bad_slots", most=MAX_SLOTS)
         if role == "mining" and rack is not None and rack < 1:
-            raise Invalid("A mining ship has bag slots.", "mining.needs_slots")
+            raise Invalid("A mining ship has pod slots.", "mining.needs_slots")
         if bag_type is not None:
             self._bag_type(bag_type)
 
@@ -1070,13 +1132,13 @@ class Mining(Selling, Changing):
         if mines and new["rack"] is not None and len(on) > new["rack"]:
             if len(on) == 1:
                 raise Invalid(
-                    "{ship} has {count} bag on its rack: stow or move some first.",
+                    "{ship} has {count} pod on its rack: stow or move some first.",
                     "mining.rack_too_full_one",
                     ship=row["name"],
                     count=len(on),
                 )
             raise Invalid(
-                "{ship} has {count} bags on its rack: stow or move some first.",
+                "{ship} has {count} pods on its rack: stow or move some first.",
                 "mining.rack_too_full",
                 ship=row["name"],
                 count=len(on),
@@ -1117,11 +1179,11 @@ class Mining(Selling, Changing):
         if mines and "rack" in changed and new["rack"] == 1:
             # The same words as when a rack is full: the same codes.
             said.append(
-                did("{ship} has {slots} bag slot.", "mining.one_slot", ship=name, slots=new["rack"])
+                did("{ship} has {slots} pod slot.", "mining.one_slot", ship=name, slots=new["rack"])
             )
         elif mines and "rack" in changed:
             said.append(
-                did("{ship} has {slots} bag slots.", "mining.slots", ship=name, slots=new["rack"])
+                did("{ship} has {slots} pod slots.", "mining.slots", ship=name, slots=new["rack"])
             )
         if not said:
             said.append(did("Changed {ship}.", "mining.did_ship_changed", ship=name))
@@ -1190,8 +1252,8 @@ class Mining(Selling, Changing):
         self.done(
             [
                 did(
-                    "Added {ship}, the ship you're in, as a mining ship. Until it has bags, what"
-                    " you mine is in its own hold: + Bags when you use them.",
+                    "Added {ship}, the ship you're in, as a mining ship. Until it has pods, what"
+                    " you mine is in its own hold: + Pods when you use them.",
                     "mining.did_ship_added_seen",
                     ship=name,
                 )
@@ -1287,11 +1349,19 @@ class Mining(Selling, Changing):
                         db, sid, key, amount, t=t, details={"ship": about}, lost=True, about=about
                     )
 
-    def wears(self, ship: str) -> list[tuple[str, float]]:
-        """Its bags, which are the ship's pods."""
+    def wears(self, ship: str) -> list[Worn]:
+        """Pods: this ship's, and those on no other's rack."""
         cls = {t["id"]: t["cls"] for t in self.bag_types()}
-        bags = self._bags_in(ship)
-        return [(cls.get(self.details(b).get("type")) or "", b["capacity"] or 0) for b in bags]
+        out = []
+        for b in self._yours("bag"):
+            on, into = b["container_id"] == ship, b["container_id"]
+            if on or b["how"] != "attached":
+                # What it's in, else its place: never both, as a pod on a ship is where that is.
+                inside = self.ledger.called(into) if into else None
+                at = where_said(None if into else b["place"], inside)
+                kind = cls.get(self.details(b).get("type")) or ""
+                out.append(Worn(kind, b["capacity"] or 0, on, at))
+        return out
 
     def ship_remove(
         self,
@@ -1456,7 +1526,7 @@ class Mining(Selling, Changing):
             self.event(db, "moved", "holding", r["id"], {"from": cid, "to": to["id"]}, t)
         stowed = [b for b in bags if b not in on]
         ship = to["name"]
-        thing, items = _things_of(things) if things else (None, 0)
+        thing, lot, items = _things_of(things) if things else (None, None, 0)
         last = (
             "on" if not (stowed or things or lines) else "stowed" if not (things or lines) else ""
         )
@@ -1497,7 +1567,27 @@ class Mining(Selling, Changing):
                     ship=ship,
                 )
             )
-        if thing is not None and not lines:
+        if lot is not None and not lines:
+            out.append(
+                did(
+                    "{lot_scu} SCU of {what} in {ship}.",
+                    "mining.did_lot_in",
+                    lot_scu=scu(lot[0]),
+                    what=lot[1],
+                    ship=ship,
+                )
+            )
+        elif lot is not None:
+            out.append(
+                did(
+                    "{lot_scu} SCU of {what} in {ship};",
+                    "mining.did_lot_in_and",
+                    lot_scu=scu(lot[0]),
+                    what=lot[1],
+                    ship=ship,
+                )
+            )
+        elif thing is not None and not lines:
             out.append(did("{thing} in {ship}.", "mining.did_thing_in", thing=thing, ship=ship))
         elif thing is not None:
             out.append(did("{thing} in {ship};", "mining.did_thing_in_and", thing=thing, ship=ship))
@@ -1543,7 +1633,7 @@ class Mining(Selling, Changing):
     def _game_bag(self, cls: str) -> Bag:
         ships = self.sessions.ships
         if ships is None or cls not in ships.bags:
-            raise Invalid("No such bag type.", "mining.no_bag_type")
+            raise Invalid("No such pod type.", "mining.no_bag_type")
         return ships.bags[cls]
 
     def _presets(self) -> list[dict]:
@@ -1552,9 +1642,10 @@ class Mining(Selling, Changing):
         have = {t["cls"] for t in self.bag_types()}
         ships = self.sessions.ships
         if ships is None or not ships.bags:
-            # With the game's class for each, as the game's own have: a page keys its name by it.
+            # With the game's class for each, as the game's own have, and the code for the name
+            # the app made up: a page says it by either.
             return [
-                {**p, "cls": PRESET_BAGS[p["name"]]}
+                {**p, "cls": PRESET_BAGS[p["name"]], **_plain_told(p["name"], p["capacity"])}
                 for p in BAG_PRESETS
                 if PRESET_BAGS[p["name"]] not in have
             ]
@@ -1569,11 +1660,12 @@ class Mining(Selling, Changing):
     ) -> str:
         name = name.strip()
         if not name or not 0 < capacity <= 1000:
-            raise Invalid("A bag type has a name and a capacity in SCU.", "mining.bad_bag_type")
+            raise Invalid("A pod type has a name and a capacity in SCU.", "mining.bad_bag_type")
         if tid and cls is None:  # changed, it's still the same bag
             cls = next((t["cls"] for t in self.bag_types() if t["id"] == tid), None)
+        own = {"typed": True} if tid else {}  # called something else by the player
         tid = tid or uuid.uuid4().hex[:12]
-        data = {"name": name, "capacity": capacity, **({"cls": cls} if cls else {})}
+        data = {"name": name, "capacity": capacity, **({"cls": cls} if cls else {}), **own}
         with self.store.write() as db:
             db.execute(
                 "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
@@ -1593,19 +1685,50 @@ class Mining(Selling, Changing):
             (tid,),
         ).fetchone()
         if row is None:
-            raise Invalid("No such bag type.", "mining.no_bag_type")
-        return {"id": tid, **json.loads(row["value"])}
+            raise Invalid("No such pod type.", "mining.no_bag_type")
+        return next(t for t in self.bag_types() if t["id"] == tid)
+
+    def _titled(self, t: dict) -> str:
+        """What a type of pod is called: one of the game's as the installed files have it,
+        whatever it was called when it was added; one the player named, as they did."""
+        if t["cls"] is None or t.get("typed"):
+            return t["name"]
+        ships = self.sessions.ships
+        if ships is not None and (bag := ships.bags.get(t["cls"])) is not None:
+            return bag.name
+        return str(_plain(t["capacity"])) if t["name"].endswith(" bag") else t["name"]
+
+    def _alike(self) -> dict[str, dict]:
+        """The type to show for each, by id: two that read alike are one, such as one of the
+        game's that was added by its old name and by its own."""
+        first: dict[tuple, dict] = {}
+        return {t["id"]: first.setdefault((t["name"], t["capacity"]), t) for t in self.bag_types()}
+
+    def titles(self, rows: list[sqlite3.Row]) -> dict[str, str]:
+        types = {t["id"]: t["name"] for t in self.bag_types()}
+        return {
+            r["id"]: types.get(self.details(r).get("type"), "Pod")
+            for r in rows
+            if r["kind"] == "bag" and self.details(r)
+        }
 
     def bag_types(self) -> list[dict]:
-        """The player's own; ``cls``: which bag of the game's it is, None for one typed in."""
+        """The player's own; ``cls``: which pod of the game's it is, None for one typed in."""
         kept = [
             {"id": r["key"], **json.loads(r["value"])}
             for r in self.db.execute(
                 "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
-                "AND name = 'bag_type' ORDER BY updated"
+                "AND name = 'bag_type' ORDER BY updated, rowid"
             )
         ]
-        return [{**t, "cls": t.get("cls") or PRESET_BAGS.get(t["name"])} for t in kept]
+        kept = [{**t, "cls": t.get("cls") or PRESET_BAGS.get(t["name"])} for t in kept]
+        out = []
+        for t in kept:
+            name = self._titled(t)
+            # One of the game's that goes by the name the app made up has its code beside it.
+            made = _plain_told(name, t["capacity"]) if t["cls"] and not t.get("typed") else {}
+            out.append({**t, "name": name, **made})
+        return out
 
     def bags_add(
         self,
@@ -1625,12 +1748,12 @@ class Mining(Selling, Changing):
         kind = self._bag_type(bag_type)
         if not 1 <= count <= MAX_BAGS_AT_ONCE:
             raise Invalid(
-                "Add 1 to {most} bags at a time.", "mining.bad_bag_count", most=MAX_BAGS_AT_ONCE
+                "Add 1 to {most} pods at a time.", "mining.bad_bag_count", most=MAX_BAGS_AT_ONCE
             )
         if ship is not None:
             s = self._container(ship, "ship")
             if how not in ("attached", "stowed"):
-                raise Invalid("Bags in a ship are attached or stowed.", "mining.bad_how")
+                raise Invalid("Pods in a ship are attached or stowed.", "mining.bad_how")
             if how == "attached":
                 self._room_on_rack(s, count)
         else:
@@ -1657,7 +1780,7 @@ class Mining(Selling, Changing):
                     inside=ship,
                     how=how if ship else None,
                     place=place if not ship else None,
-                    name=f"Bag {n}",
+                    name=f"Pod {n}",
                     capacity=kind["capacity"],
                     tool="mining",
                     details={"type": bag_type},
@@ -1666,19 +1789,21 @@ class Mining(Selling, Changing):
                     db, "added", "container", cid, {"kind": "bag", "in": ship, "how": how}, t
                 )
         return [
-            self._bags_added(first, count, kind["name"], s["name"] if ship else None, how, place)
+            self._bags_added(
+                first, count, _type_named(kind), s["name"] if ship else None, how, place
+            )
         ]
 
     @staticmethod
     def _bags_added(
-        first: int, count: int, kind: str, ship: str | None, how: str, place: str | None
+        first: int, count: int, kind: str | Own, ship: str | None, how: str, place: str | None
     ) -> Did:
-        """New bags, by their numbers: one or several, on a rack, stowed or at a station."""
+        """New pods, by their numbers: one or several, on a rack, stowed or at a station."""
         last = first + count - 1
         match count == 1, how:
             case True, "attached":
                 return did(
-                    "Bag {n}: {count} × {type}, on {ship}.",
+                    "Pod {n}: {count} × {type}, on {ship}.",
                     "mining.did_bag_added_on",
                     n=first,
                     count=count,
@@ -1687,7 +1812,7 @@ class Mining(Selling, Changing):
                 )
             case True, "stowed":
                 return did(
-                    "Bag {n}: {count} × {type}, stowed in {ship}.",
+                    "Pod {n}: {count} × {type}, stowed in {ship}.",
                     "mining.did_bag_added_stowed",
                     n=first,
                     count=count,
@@ -1696,7 +1821,7 @@ class Mining(Selling, Changing):
                 )
             case True, _:
                 return did(
-                    "Bag {n}: {count} × {type}, at {place}.",
+                    "Pod {n}: {count} × {type}, at {place}.",
                     "mining.did_bag_added_at",
                     n=first,
                     count=count,
@@ -1705,7 +1830,7 @@ class Mining(Selling, Changing):
                 )
             case False, "attached":
                 return did(
-                    "Bags {first}–{last}: {count} × {type}, on {ship}.",
+                    "Pods {first}–{last}: {count} × {type}, on {ship}.",
                     "mining.did_bags_added_on",
                     first=first,
                     last=last,
@@ -1715,7 +1840,7 @@ class Mining(Selling, Changing):
                 )
             case False, "stowed":
                 return did(
-                    "Bags {first}–{last}: {count} × {type}, stowed in {ship}.",
+                    "Pods {first}–{last}: {count} × {type}, stowed in {ship}.",
                     "mining.did_bags_added_stowed",
                     first=first,
                     last=last,
@@ -1725,7 +1850,7 @@ class Mining(Selling, Changing):
                 )
             case _:
                 return did(
-                    "Bags {first}–{last}: {count} × {type}, at {place}.",
+                    "Pods {first}–{last}: {count} × {type}, at {place}.",
                     "mining.did_bags_added_at",
                     first=first,
                     last=last,
@@ -1746,7 +1871,7 @@ class Mining(Selling, Changing):
             name = ship["name"]
             if rack == 1 and have:
                 raise Invalid(
-                    "{ship} has {slots} bag slot and {used} in use.",
+                    "{ship} has {slots} pod slot and {used} in use.",
                     "mining.one_slot_in_use",
                     ship=name,
                     slots=rack,
@@ -1754,17 +1879,17 @@ class Mining(Selling, Changing):
                 )
             if rack == 1:
                 raise Invalid(
-                    "{ship} has {slots} bag slot.", "mining.one_slot", ship=name, slots=rack
+                    "{ship} has {slots} pod slot.", "mining.one_slot", ship=name, slots=rack
                 )
             if have:
                 raise Invalid(
-                    "{ship} has {slots} bag slots and {used} in use.",
+                    "{ship} has {slots} pod slots and {used} in use.",
                     "mining.slots_in_use",
                     ship=name,
                     slots=rack,
                     used=have,
                 )
-            raise Invalid("{ship} has {slots} bag slots.", "mining.slots", ship=name, slots=rack)
+            raise Invalid("{ship} has {slots} pod slots.", "mining.slots", ship=name, slots=rack)
 
     def bags_move(
         self, ids: list[str], *, to: str | None, how: str, place: str | None = None
@@ -1772,7 +1897,7 @@ class Mining(Selling, Changing):
         """Attach or stow bags in a ship, leave them at a station, or detach them (in transit
         between your own ships: no confirmation needed). Everything inside moves too."""
         if not ids:
-            raise Invalid("Pick a bag.", "mining.pick_bag")
+            raise Invalid("Pick a pod.", "mining.pick_bag")
         bags = [self._container(i, "bag") for i in ids]
         t = self._now()
         if how in ("attached", "stowed"):
@@ -1855,7 +1980,7 @@ class Mining(Selling, Changing):
         more. What's in them is lost with them (decision 308.1)."""
         ids = list(dict.fromkeys(ids))
         if not ids:
-            raise Invalid("Pick a bag.", "mining.pick_bag")
+            raise Invalid("Pick a pod.", "mining.pick_bag")
         bags = [self._container(i, "bag") for i in ids]
         t = self._now()
         with self.store.write() as db:
@@ -2209,7 +2334,7 @@ class Mining(Selling, Changing):
         if resplit:
             said.append(
                 did(
-                    "The difference came from or went back to the bags that shared with {bag}.",
+                    "The difference came from or went back to the pods that shared with {bag}.",
                     "mining.did_difference_shared",
                     bag=name,
                 )
@@ -2395,22 +2520,23 @@ class Mining(Selling, Changing):
     # ------------------------------------------------------------ rates
 
     def rate_set(self, what: str, rate: float | None) -> dict:
-        what = what.strip()
+        """An ore has one rate, however its name is typed: this one replaces those it had."""
+        what = spelled(what)
         if not what or what == INERT:
             raise Invalid("A rate is for an ore.", "mining.rate_needs_ore")
+        if rate is not None and not 0 <= rate <= 10_000_000:
+            raise Invalid("A rate in aUEC per SCU.", "mining.bad_rate")
         t = self.sessions.clock()
+        was = [r["key"] for r in self._rates() if r["key"].casefold() == what.casefold()]
         with self.store.write() as db:
-            if rate is None:
+            db.executemany(
+                "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
+                "AND key = ?",
+                [(key,) for key in was],
+            )
+            if rate is not None:
                 db.execute(
-                    "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
-                    "AND key = ?",
-                    (what,),
-                )
-            else:
-                if not 0 <= rate <= 10_000_000:
-                    raise Invalid("A rate in aUEC per SCU.", "mining.bad_rate")
-                db.execute(
-                    "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+                    "INSERT INTO refs (scope, tool, name, key, value, updated) "
                     "VALUES ('mine', 'mining', 'rate', ?, ?, ?)",
                     (what, str(rate), t),
                 )
@@ -2418,14 +2544,20 @@ class Mining(Selling, Changing):
         self.changed()
         return {"what": what, "rate": rate}
 
+    def _rates(self) -> list[sqlite3.Row]:
+        """As they're kept, the one set last first."""
+        return self.db.execute(
+            "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
+            "AND name = 'rate' ORDER BY updated DESC, rowid DESC"
+        ).fetchall()
+
     def rates(self) -> dict[str, float]:
-        return {
-            r["key"]: float(r["value"])
-            for r in self.db.execute(
-                "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
-                "AND name = 'rate'"
-            )
-        }
+        """One for each ore, as the game spells it. Older versions kept a name as it was typed:
+        of two spellings, the rate set last counts."""
+        out: dict[str, tuple[str, float]] = {}
+        for r in self._rates():
+            out.setdefault(r["key"].casefold(), (spelled(r["key"]), float(r["value"])))
+        return dict(out.values())
 
     # ------------------------------------------------------------ what the page gets
 
@@ -2528,7 +2660,8 @@ class Mining(Selling, Changing):
             ]
             for r in rows
         }
-        types = {t["id"]: t for t in self.bag_types()}
+        types = self._alike()
+        same = lambda tid: types[tid]["id"] if tid in types else tid  # noqa: E731
         bags = []
         for r in rows:
             if r["kind"] != "bag":
@@ -2540,8 +2673,8 @@ class Mining(Selling, Changing):
                     "id": r["id"],
                     "name": r["name"],
                     "n": _n(r["name"]),
-                    "type": d.get("type"),
-                    "type_name": types.get(d.get("type"), {}).get("name", "Bag"),
+                    "type": same(d.get("type")),
+                    "type_name": types.get(d.get("type"), {}).get("name", "Pod"),
                     "capacity": r["capacity"],
                     "in": r["container_id"],
                     "how": _how(r),
@@ -2573,7 +2706,7 @@ class Mining(Selling, Changing):
                     "role": d.get("role", "carrier"),
                     "rack": self._rack(r),  # None: not set yet (added by a session)
                     "room": self._room(r),
-                    "bag_type": d.get("bag_type"),
+                    "bag_type": same(d.get("bag_type")),
                     "place": r["place"],
                     "last_known": r["last_known"],
                     "aboard": r["id"] == aboard,
@@ -2590,9 +2723,17 @@ class Mining(Selling, Changing):
                         }
                         for h in refined
                     ],
+                    # A lot of a commodity is named in a few words of the app's own, so their
+                    # code goes beside them.
                     "things": [
-                        {"name": h["name"] or h["what"], "amount": h["amount"], "kind": h["kind"]}
+                        {
+                            "name": str(name),
+                            "amount": n,
+                            "kind": h["kind"],
+                            **({"name_told": list(name.told)} if isinstance(name, Did) else {}),
+                        }
                         for h in self._things(r["id"])
+                        for name, n in [as_thing(h)]
                     ],
                     "also": self.ledger.others(r, self.id)._asdict(),
                     "updated": updated,
@@ -2603,7 +2744,7 @@ class Mining(Selling, Changing):
         return {
             "bag_presets": self._presets(),
             "mining_ships": self._mining_ships(),
-            "bag_types": list(types.values()),
+            "bag_types": [t for tid, t in types.items() if t["id"] == tid],
             "rates": rates,
             "ships": ships,
             "owned": [

@@ -76,11 +76,11 @@ describe("what a tool said it did (lib/told.ts)", () => {
     const shots = [{ code: "mining.did_captures_deleted", values: { count: 2, mb1: 1.5 } }];
     // One line, kept, and said again as the language changes.
     const one = didSay(removed, CAME);
-    expect(one()).toBe("Removed Bag 1, Bag 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
     expect(didSay(sold, CAME)()).toBe("Sold 1250.50 SCU of Gold for 1,234,567 aUEC.");
     expect(didSay(near, CAME)()).toBe("Gold read as 302, and you have Gold 382 or 392 or 802: check which the game shows.");
     showWords("fr", [french]);
-    expect(one()).toBe("Retiré\u00a0: Sac 1, Sac 2 et Spare. Les 4,00\u00a0SCU qu’ils contiennent sont perdus\u00a0; ce que vous avez miné compte toujours.");
+    expect(one()).toBe("Retiré\u00a0: Nacelle 1, Nacelle 2 et Spare. Les 4,00\u00a0SCU qu’elles contiennent sont perdus\u00a0; ce que vous avez miné compte toujours.");
     expect(didSay(sold, CAME)()).toBe("Vendu\u00a0: 1250,50\u00a0SCU de Gold pour 1\u00a0234\u00a0567\u00a0aUEC.");
     expect(didSay(near, CAME)()).toBe("Gold lu à 302, et vous avez Gold 382, 392 ou 802\u00a0: vérifiez ce que le jeu affiche.");
     expect(didSay(unread, CAME)()).toBe("Impossible de lire les SCU de Gold 640, Quartz\u00a0: saisissez-les.");
@@ -89,17 +89,17 @@ describe("what a tool said it did (lib/told.ts)", () => {
     expect(didSay(shots, CAME)()).toBe("2 captures d’écran prises par Capture Cargo supprimées (1,5\u00a0Mo).");
     showWords("de", []);
     // (No German for these yet: English words, the language's own numbers and lists.)
-    expect(one()).toBe("Removed Bag 1, Bag 2 und Spare. 4,00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2 und Spare. 4,00 SCU in them is lost; what you mined still counts.");
     expect(didSay(sold, CAME)()).toBe("Sold 1250,50 SCU of Gold for 1.234.567 aUEC.");
     showDefault();
-    expect(one()).toBe("Removed Bag 1, Bag 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
   });
 
   it("says a bag by its number in the language's own word, wherever it stands", () => {
     const exact = [{ code: "mining.did_bag_entered_exactly", values: { bag: { bag: 3 } } }];
     const listed = [{ code: "mining.did_bag_entered_exactly", values: { bag: [{ bag: 3 }] } }];
-    expect(didSay(exact, CAME)()).toBe("Bag 3 entered exactly: nothing new was mined.");
-    expect(didSay(listed, CAME)()).toBe("Bag 3 entered exactly: nothing new was mined.");
+    expect(didSay(exact, CAME)()).toBe("Pod 3 entered exactly: nothing new was mined.");
+    expect(didSay(listed, CAME)()).toBe("Pod 3 entered exactly: nothing new was mined.");
     const own: Table = { "told.bag": "Zak {n}", "error.mining.did_bag_entered_exactly": "{bag}: precies ingevoerd." };
     showWords("en", [own]);
     expect(didSay(listed, CAME)()).toBe("Zak 3: precies ingevoerd.");
@@ -119,12 +119,12 @@ describe("what a tool said it did (lib/told.ts)", () => {
   });
 
   it("shows the English as it came when it can't say the whole line", () => {
-    const english = "Removed Bag 1. Moving is never mined.";
+    const english = "Removed Pod 1. Moving is never mined.";
     const removed = { code: "mining.did_bags_removed", values: { bags: [{ bag: 1 }] } };
     const never = { code: "mining.did_moving_never_mined" };
     expect(didSay([removed, never], english)()).toBe(english);
     showWords("fr", [french]);
-    expect(didSay([removed, never], english)()).toBe("Retiré\u00a0: Sac 1. Un déplacement n’est jamais compté comme miné.");
+    expect(didSay([removed, never], english)()).toBe("Retiré\u00a0: Nacelle 1. Un déplacement n’est jamais compté comme miné.");
     const came = (told: unknown) => expect(didSay(told, english)(), JSON.stringify(told)).toBe(english);
     // An older agent, or a line with no code: nothing, an empty list, something else.
     for (const nothing of [undefined, null, [], "mining.did_bags_removed", 7, {}, { code: "mining.did_moving_never_mined" }]) came(nothing);
