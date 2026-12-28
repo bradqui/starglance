@@ -5,7 +5,7 @@
   import { age, finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
-  import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
+  import { addPart, shopping, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool } from "../../../lib/tools.svelte";
@@ -211,7 +211,7 @@
   <p class="sub">{fits?.prices ? "Not sold in any shop UEX knows." : "Switch on the Market's price lists to see whether a shop sells it."}</p>
   {#if adds}
     {@const n = Math.max(1, chosen.length)}
-    <div class="top acts"><button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addParts([{ cls: open.cls, n }], of, target(shopping.part, shopping.list)?.id ?? null)}>Add {n > 1 ? `${n} ` : ""}to a list</button></div>
+    <div class="top acts"><button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addPart(open.cls, n, of)}>Add {n > 1 ? `${n} ` : ""}to a list</button></div>
   {/if}
   {#if open.stats}<PartStats stats={open.stats} {fitted} />{/if}
 {:else}

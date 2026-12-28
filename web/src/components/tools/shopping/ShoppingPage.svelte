@@ -68,6 +68,7 @@
   let tab = $state<"what" | "how">(shopping.at ? "how" : "what");
   let line = $state<string | null>(shopping.at);
   shopping.at = null;
+  shopping.fresh = false; // the list shown here is the one that's added to
   const chosen = $derived(lines.find((l) => l.id === line) ?? null);
   const material = $derived(materials.find((m) => m.id === line) ?? null);
   function pickList(id: string) {

@@ -95,6 +95,26 @@ def test_the_first_add_makes_a_list(shop):
     assert shop.s.state()["undo"] == {"rev": out["undo"], "said": out["said"]}
 
 
+def test_a_new_list_is_named_and_added_to_in_one_change(shop):
+    old = shop.add(COLA, 1)["list"]
+    things = {t.name: t.id for t in shop.desk.lists.catalog.things.values()}
+    new = {"list": None, "item": things[SHIELD]}
+    out = shop.do("add", **new, amount=2, name="  Refit   one ")
+    assert out["said"] == f"2 × {SHIELD} added to Refit one." and out["list"] != old
+    assert [(x["name"], len(x["lines"])) for x in shop.lists()] == [
+        (FIRST_LIST, 1),
+        ("Refit one", 1),
+    ]
+    shop.do("undo", rev=out["undo"])
+    assert [x["id"] for x in shop.lists()] == [old], "the list goes with what was put on it"
+    assert shop.do("add", list=old, item=things[DRIVE], amount=1, name="Unused")["said"].endswith(
+        f"added to {FIRST_LIST}."
+    )
+    with pytest.raises(ValueError, match="whole number"):
+        shop.do("add", **new, amount=0, name="Refit two")
+    assert len(shop.lists()) == 1, "nothing added, no empty list"
+
+
 def test_adding_again_adds_to_the_line_and_a_new_way_replaces_the_old(shop):
     lid = shop.add(SHIELD, 1, way="buy", shop=4)["list"]
     shop.add(SHIELD, 2, lid)

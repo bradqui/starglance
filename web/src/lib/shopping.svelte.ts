@@ -165,6 +165,11 @@ export const shopping = $state<{
   part: ShoppingPart | null;
   /** The list you're working on. */
   list: string | null;
+  /** "A new list" is picked: the next thing added asks for its name. Not kept: a list that was
+   * never made is nothing to come back to. */
+  fresh: boolean;
+  /** What waits for that name, as it's sent. */
+  naming: Record<string, unknown> | null;
   plan: Plan;
   /** A line or a material to open there, from another tool's page. */
   at: string | null;
@@ -173,6 +178,8 @@ export const shopping = $state<{
 }>({
   part: null,
   list: saved(LIST_KEY),
+  fresh: false,
+  naming: null,
   plan: saved(PLAN_KEY) === "fewest" ? "fewest" : "cheap",
   at: null,
   said: null,
@@ -181,6 +188,7 @@ export const shopping = $state<{
 
 export function workOn(id: string | null): void {
   shopping.list = id;
+  shopping.fresh = false;
   if (id) keep(LIST_KEY, id);
 }
 export function planFor(plan: Plan): void {
@@ -322,13 +330,14 @@ export function towards(dig: Dig): { ore: number; refining: number; refined: num
 
 /** One change. What it did, or why it couldn't, shows in the result line; what it did isn't
  * news in another tool picked meanwhile, why it couldn't is. */
-export async function changeShopping(body: Record<string, unknown>): Promise<{ list: string | null } | null> {
+export async function changeShopping(body: Record<string, unknown>): Promise<{ list: string | null; undo: number | null } | null> {
   if (shopping.busy) return null;
   shopping.busy = true;
   const from = toolPick.id;
   try {
     const out = await toolCall<{ said: string; undo: number | null; list: string | null }>("shopping", body);
     if (toolPick.id === from) shopping.said = { text: out.said, undo: out.undo, error: false };
+    if (body.action === "undo" && made?.undo === body.rev) workOn(made!.was);
     return out;
   } catch (e) {
     shopping.said = { text: (e as Error).message, undo: null, error: true };
@@ -368,6 +377,12 @@ export function target(s: ShoppingPart | null, list: string | null): List | null
   const open = (s?.lists ?? []).filter((l) => !l.done);
   return open.find((l) => l.id === list) ?? open[0] ?? null;
 }
+
+/** The list the next thing goes on; null: a new one. */
+export const addsTo = (): List | null => (shopping.fresh ? null : target(shopping.part, shopping.list));
+
+/** An open list has this name already. */
+export const nameTaken = (s: ShoppingPart | null, name: string): boolean => (s?.lists ?? []).some((l) => !l.done && l.name.toLowerCase() === name.trim().replace(/\s+/g, " ").toLowerCase());
 
 /** What a price was typed as, in whole aUEC: "24,000", "24.000" and "24 000" are one number,
  * and "1.5" is none. Null: nothing typed; NaN: not a price. */
@@ -411,10 +426,36 @@ export async function addParts(parts: { cls?: string; item?: string; n: number }
   return !!out;
 }
 
-/** + Add. With no list yet, the agent makes the first one. */
-export async function addToList(what: { item: string; amount: number; way?: Get; shop?: number; for?: ForShip }): Promise<void> {
-  const out = await changeShopping({ action: "add", list: target(shopping.part, shopping.list)?.id ?? null, ...what });
+/** Onto the list that's picked; for a new one its name is asked first (`NameList`). */
+async function put(what: Record<string, unknown>): Promise<void> {
+  if (shopping.busy || shopping.naming) return;
+  const list = addsTo()?.id;
+  if (!list) {
+    shopping.naming = what;
+    return;
+  }
+  const out = await changeShopping({ ...what, list });
   if (out?.list) workOn(out.list);
+}
+
+/** + Add. */
+export const addToList = (what: { item: string; amount: number; way?: Get; shop?: number; for?: ForShip }): Promise<void> => put({ action: "add", ...what });
+
+/** The same for a part no shop sells. */
+export const addPart = (cls: string, n: number, ship: ForShip): Promise<void> => put({ action: "add_parts", parts: [{ cls, n }], for: ship });
+
+/** The list made last by naming it, and the one before it: its Undo goes back to that one. */
+let made: { undo: number | null; was: string | null } | null = null;
+
+/** Its name is said: the list is made with that on it, in one change. False: it couldn't be. */
+export async function nameList(name: string): Promise<boolean> {
+  const was = shopping.list;
+  const out = shopping.naming && (await changeShopping({ ...shopping.naming, list: null, name }));
+  if (!out) return false;
+  shopping.naming = null;
+  made = { undo: out.undo, was };
+  if (out.list) workOn(out.list);
+  return true;
 }
 
 // ---------------------------------------------------------------- How: where to go

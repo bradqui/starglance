@@ -39,6 +39,7 @@
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
+  import NameList from "../shopping/NameList.svelte";
   import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
@@ -556,6 +557,7 @@
         </section>
       {/if}
     </div>
+    {#if adds && shopping.naming}<NameList />{/if}
     {#if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}
 </div>

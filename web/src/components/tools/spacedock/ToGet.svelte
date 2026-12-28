@@ -3,7 +3,7 @@
   // that. What's still to get is ticked; what you have, or have listed for this ship, is there too
   // and isn't.
   import { price } from "../../../lib/finder.svelte";
-  import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
+  import { addParts, addsTo, shopping, type ForShip } from "../../../lib/shopping.svelte";
   import { wantedAt, type DockShip, type Wanted } from "../../../lib/spacedock";
 
   let {
@@ -43,7 +43,7 @@
 
   const open = $derived((shopping.part?.lists ?? []).filter((l) => !l.done));
   let to = $state("");
-  const onto = $derived(to === NEW || !open.length ? NEW : open.some((l) => l.id === to) ? to : (target(shopping.part, shopping.list)?.id ?? NEW));
+  const onto = $derived(to === NEW || !open.length ? NEW : open.some((l) => l.id === to) ? to : (addsTo()?.id ?? NEW));
   const fresh = $derived(`${name}, ${loadout}`.slice(0, 60));
   async function add() {
     const parts = some.map((p) => ({ ...(p.cls ? { cls: p.cls } : { item: p.id }), n: many(p) }));
@@ -71,7 +71,7 @@
     <span class="label">List</span>
     <select class="set-select" value={onto} onchange={(e) => (to = e.currentTarget.value)}>
       {#each open as l (l.id)}<option value={l.id}>{l.name} ({l.lines.length})</option>{/each}
-      <option value={NEW}>A new one: {fresh}</option>
+      <option value={NEW}>A new list: {fresh}</option>
     </select>
   </label>
   <ul>
