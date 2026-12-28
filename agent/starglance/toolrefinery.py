@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 
 from .errors import Invalid, did, scu, sentences
 from .toolkit import Ask
-from .toolledger import EPS, Came, by_run, merge, rounded
+from .toolledger import EPS, Came, by_run, merge, rounded, shares
 from .toolmaterials import ore_id, unknown_ore
 from .toolsales import Sale, Selling, price_of
 
@@ -118,6 +118,37 @@ class Refinery(Selling):
 
     def do_remove(self, ask: Ask) -> dict:
         return self.remove(ask.text("id"), ask.text("why"))
+
+    def do_sale(self, ask: Ask) -> dict:
+        """Yes, what the game's log says you asked to sell was sold: all of it, or as much as is
+        said. A sale for each quality, with its share of the money."""
+        seen = self.sessions.sold
+        answer = seen.sold(ask, "refined")
+        lots: dict[str | None, list[tuple[sqlite3.Row, float]]] = {}
+        for h, n in answer.parts:
+            lots.setdefault(_name(h["what"], h["quality"]), []).append((h, n))
+        paid = shares(answer.price, {k: sum(n for _, n in x) for k, x in lots.items()})
+        t = self.sessions.clock()
+        with self.store.write() as db:
+            for key, parts in lots.items():
+                h = parts[0][0]
+                sale = Sale(
+                    h["what"], h["kind"], h["quality"], [(r["id"], n) for r, n in parts], paid[key]
+                )
+                self._sell(db, sale, why="sold", place=answer.place, t=t)
+            seen.answered(db, answer, "sold")
+        what = answer.parts[0][0]["what"]
+        return self.done([self._sold_said("sold", answer.amount, [what], answer.price)])
+
+    def do_not_sold(self, ask: Ask) -> dict:
+        """No, it's still yours: it isn't asked again."""
+        seen = self.sessions.sold
+        answer, t = seen.kept(ask, "refined"), self.sessions.clock()
+        h = answer.parts[0][0]
+        with self.store.write() as db:
+            seen.answered(db, answer, "kept")
+            self.event(db, "not_sold", "holding", h["id"], {"what": h["what"]}, t)
+        return self.done([did("{name}: still yours.", "sales.did_still_yours", name=h["what"])])
 
     # ------------------------------------------------------------ what the game says
 
@@ -602,13 +633,14 @@ class Refinery(Selling):
         return out
 
     def _stock_state(self, collected: dict[str, int], ships: dict[str, str]) -> list[dict]:
-        """The refined material that came out of these jobs and that you still have. Refined
-        material you got some other way is another tool's to show."""
+        """The refined material that came out of these jobs or that the game's log says you
+        bought, and that you still have. What you got for a list is Requisitions' to show."""
         out = []
         for h in self.ledger.entries("refined"):
             came = self.ledger.came(h["id"])
             times = [collected[s.via] for s in came if s.via in collected]
-            if not times:
+            bought = not times and any(s.kind == "purchase" for s in came)
+            if not times and (not bought or self.ledger.details(h, "shopping")):
                 continue
             out.append(
                 {
@@ -619,7 +651,8 @@ class Refinery(Selling):
                     "ship": h["container_id"],
                     "ship_name": ships.get(h["container_id"]),
                     "place": h["place"],
-                    "since": max(times),
+                    "since": max(times, default=h["created"]),
+                    "bought": bought,
                     "runs": self.runs(came),
                     **unknown_ore(h["what"]),
                 }
@@ -643,5 +676,6 @@ class Refinery(Selling):
                 {s["id"]: s["name"] for s in ships},
             ),
             **self.sales_state(),
+            "sold": self.sessions.sold.asks("refined"),
             "result": self.result,
         }
