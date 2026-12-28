@@ -55,6 +55,29 @@ class Awaited(NamedTuple):
     n: int
 
 
+class Wanted(NamedTuple):
+    """Something still wanted that may just have been bought (``Tool.wants``)."""
+
+    kind: str
+    line: str
+    """A claim's ``for_kind`` and ``for_id``: what counts it once it's there."""
+    name: str
+    """The list's, for the page."""
+    n: float
+
+
+class Worn(NamedTuple):
+    """A part of a ship's that a tool keeps itself (``Tool.wears``)."""
+
+    cls: str
+    """The game's class for it, "" when nobody knows."""
+    holds: float
+    on: bool
+    """On the ship that was asked about."""
+    at: str
+    """Where it is, in words."""
+
+
 class Refused(RuntimeError):
     """What was asked can't be done, in words for the player, with the answer's status."""
 
@@ -155,10 +178,26 @@ class Tool:
         """What it still wants for a ship of yours (a ``cls``)."""
         return []
 
-    def wears(self, ship: str) -> list[tuple[str, float]]:
-        """The parts on a ship that it keeps itself, as entries of its own: each by the game's
-        class, "" when it doesn't know, and how much it holds."""
+    def wants(self, what: tuple[str, str], unit: str) -> list[Wanted]:
+        """What it still wants of a thing that was bought (its id and name), in the order it
+        counts. By the game's id only, and nothing that wants a certain quality: a purchase
+        doesn't say one."""
         return []
+
+    def list_of(self, kind: str, line: str) -> str | None:
+        """The name of the list a claim is for (its ``for_kind`` and ``for_id``), if it's one
+        of this tool's."""
+        return None
+
+    def wears(self, ship: str) -> list[Worn]:
+        """The parts it keeps itself, as entries of its own, that are on a ship or could go on
+        it: none that's on another."""
+        return []
+
+    def titles(self, rows: list[sqlite3.Row]) -> dict[str, str]:
+        """What those of these entries that it keeps are called, by their id, where that isn't
+        their ``what``: a pod is what the installed game calls it."""
+        return {}
 
     def totals(self, sid: str) -> dict | None:
         """What one of its sessions came to, for the list of sessions."""
