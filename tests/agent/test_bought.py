@@ -4,7 +4,7 @@ ledger. Every name, id and price is made up."""
 import sqlite3
 
 import pytest
-from starglance.buying import Bought
+from starglance.buying import Bought, Sold
 from starglance.gamelog import LogState, line_ms, parse_line, private
 from starglance.goods import SORTS
 from starglance.runtime import Pipeline
@@ -233,6 +233,16 @@ def test_the_limit_holds_for_the_older_ones_too(book, monkeypatch):
     assert (s["older"], s["past"]) == (1, 1), "each is counted once"
     older = book.do("purchases", before=s["rows"][-1]["id"])["rows"]
     assert ids(older) == [cola, rover] and past not in ids(older)
+
+
+def test_a_sale_is_asked_about_however_long_ago_it_was(book):
+    book.buy(ago=60 * DAY)
+    book.tools.sales(Sold(T0 - 50 * DAY, COOLER, 341, STATION, n=1))
+    book.do("show", days=7)
+    (seen,) = book.state["sold"]
+    assert seen["name"] == "Brightwater Cooler" and not book.state["rows"]
+    book.do("sale", id=seen["id"])
+    assert not book.state["sold"] and book.c.state()["gone"][0]["state"] == "sold"
 
 
 def test_one_taken_back_goes_with_the_limit(book):
