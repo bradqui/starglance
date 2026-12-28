@@ -68,14 +68,14 @@ def test_raw_ore_sold_out_of_a_ship_and_its_bags(rated):
     lines = [{**line(Q7, 5), "price": 7000}, {**line(INERT, 3), "price": 12}]
     said = m.sell(p, lines, place="HUR-L1")["lines"]
     assert said == ["Sold 8.00 SCU of 2 lines for 7,012 aUEC."]
-    assert amount(bag(m, "Bag 1")) == 1.25 and amount(bag(m, "Bag 1"), INERT["what"], None) == 0
+    assert amount(bag(m, "Pod 1")) == 1.25 and amount(bag(m, "Pod 1"), INERT["what"], None) == 0
     assert income(tools) == {a: 2800, b: 4212}, "the inert is the second run's"
     assert money(tools, a)["left"] == 2000 and money(tools, b)["left"] == 3000
     assert [(s["what"], s["amount"]) for s in m.state()["sales"]].count(("Quantanium", 5)) == 1
     # Each bag gets its own back, and the next update finds nothing new.
     for s in m.state()["sales"]:
         m.unsell(s["id"])
-    assert amount(bag(m, "Bag 1")) == 2.5 and income(tools) == {}
+    assert amount(bag(m, "Pod 1")) == 2.5 and income(tools) == {}
     clock.t += HOUR
     tools.start("mining")
     m.update(p, [line(Q7, 10), line(INERT, 3)])
@@ -151,7 +151,7 @@ def test_what_a_sale_refuses(rated):
     for x, price in ((0, 5), (2.1, 5), (1, None), (1, "7")):
         with pytest.raises(ValueError):
             r.sell(stock["id"], x, price)
-    assert income(tools) == {} and amount(bag(m, "Bag 1")) == 1.25
+    assert income(tools) == {} and amount(bag(m, "Pod 1")) == 1.25
 
 
 def shipful(bags, scu, rate=25000, capacity=12):
@@ -178,7 +178,7 @@ def shipful(bags, scu, rate=25000, capacity=12):
 
 @pytest.mark.parametrize("bags", [1, 3, 7, 11])
 def test_a_run_thats_all_sold_has_no_estimate_left(bags):
-    """What a split rounds off isn't ore: 10 SCU in 3 bags is 9.999."""
+    """What a split rounds off isn't ore: 10 SCU in 3 pods is 9.999."""
     for i in range(40):
         scu = round(1.37 + i * 0.83, 2)
         tools, m, ship, sid = shipful(bags, scu, rate=1_000_000)
@@ -225,12 +225,12 @@ def test_a_sale_is_taken_back_when_a_bag_it_was_in_is_gone(rated):
     tools, ships, *_ = rated
     m, p = tools.tool("mining"), ships["Prospector"]
     m.sell(p, [{**line(Q7, 10), "price": 10000}])
-    m.bags_remove([bag(m, "Bag 1")["id"]])
+    m.bags_remove([bag(m, "Pod 1")["id"]])
     said = m.unsell(m.state()["sales"][0]["id"])["lines"]
-    assert said[1] == "2.50 SCU of it is in Prospector's own hold: a bag it was in is gone."
+    assert said[1] == "2.50 SCU of it is in Prospector's own hold: a pod it was in is gone."
     s = next(s for s in m.state()["ships"] if s["id"] == p)
     assert [(x["what"], x["amount"]) for x in s["lines"]] == [("Quantanium", 2.5)]
-    assert s["fill"] == 13 - 0.75 and amount(bag(m, "Bag 2")) == 2.5  # the bag's inert went too
+    assert s["fill"] == 13 - 0.75 and amount(bag(m, "Pod 2")) == 2.5  # the bag's inert went too
     assert income(tools) == {}
 
 
@@ -241,15 +241,15 @@ def test_a_sale_is_taken_back_after_a_ship_swap(rated):
     m.sell(p, [{**line(Q7, 10), "price": 10000}])
     m.ship_remove(p, "ship", to=ships["Liberator"], still=False)
     assert len(m.unsell(m.state()["sales"][0]["id"])["lines"]) == 1
-    assert amount(bag(m, "Bag 1")) == 2.5 and bag(m, "Bag 1")["in"] == ships["Liberator"]
+    assert amount(bag(m, "Pod 1")) == 2.5 and bag(m, "Pod 1")["in"] == ships["Liberator"]
     # With a bag gone as well, there's no ship of its own to put that part in.
     m.sell(ships["Liberator"], [{**line(Q7, 10), "price": 10000}])
-    m.bags_remove([bag(m, "Bag 1")["id"]])
-    m.bags_move([bag(m, "Bag 2")["id"]], to=None, how="transit")
+    m.bags_remove([bag(m, "Pod 1")["id"]])
+    m.bags_move([bag(m, "Pod 2")["id"]], to=None, how="transit")
     m.ship_remove(ships["Liberator"], "station", place="ARC-L1", still=False)
     with pytest.raises(ValueError, match="isn't on your list"):
         m.unsell(m.state()["sales"][0]["id"])
-    assert income(tools) and amount(bag(m, "Bag 2")) == 0, "all or nothing"
+    assert income(tools) and amount(bag(m, "Pod 2")) == 0, "all or nothing"
 
 
 def test_older_sales_are_asked_for(rated):

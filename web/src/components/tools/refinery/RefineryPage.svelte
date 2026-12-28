@@ -8,11 +8,12 @@
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
-  import { byPlace, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { byPlace, cameSaid, expected, handoff, left, lineName, materialSlots, matrix, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
   import { runsLabel, type SalesPart } from "../../../lib/sales";
   import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Sales from "../Sales.svelte";
+  import SoldAsk from "../SoldAsk.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
 
@@ -110,6 +111,18 @@
     handoff.ship = null;
     open = true;
   });
+  let answering = $state(false);
+  async function answer(body: Record<string, unknown>) {
+    answering = true;
+    undoError = "";
+    try {
+      await refineryCall(body);
+    } catch (e) {
+      undoError = (e as Error).message;
+    } finally {
+      answering = false;
+    }
+  }
   let undoError = $state("");
   async function undoSale(id: string) {
     undoError = "";
@@ -147,11 +160,12 @@
   <button type="button" class="item" class:on={picked("stock", s.id)} aria-pressed={picked("stock", s.id)} onclick={() => choose({ kind: "stock", id: s.id })}>
     <span class="nm"><i class="sw" style:background={colour(s.what)}></i>{s.what} <span class="muted num">{qualityLabel(s.quality)}</span></span>
     <span class="num t">{scu(s.amount)} SCU</span>
-    <span class="muted small sub">{[`collected ${when(s.since, now)}`, runsLabel(s.runs)].filter(Boolean).join(" · ")}</span>
+    <span class="muted small sub">{[cameSaid(s, when(s.since, now)), s.bought ? "" : runsLabel(s.runs)].filter(Boolean).join(" · ")}</span>
   </button>
 {/snippet}
 
 <div class="refinery" class:framed bind:clientWidth={width}>
+  <SoldAsk seen={r.sold ?? []} {now} {writes} busy={answering} onsay={(body) => void answer(body)} />
   <section class="card panel-frame summary" aria-label="Refinery">
     <div class="row"><span class="label">Refinery</span>{#if r.here}<span class="small at">You're at {r.here}</span>{/if}</div>
     <div class="kpis num">

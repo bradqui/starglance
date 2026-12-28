@@ -14,6 +14,7 @@
     oreColour,
     scu,
     shipLines,
+    spelled,
     type MiningState,
     type MLine,
     type ReadSuggestion,
@@ -165,7 +166,7 @@
     if (!ship || ship.role !== "mining") return "";
     const inShip = m.bags.filter((b) => b.in === ship.id);
     const cap = inShip.reduce((x, b) => x + b.capacity, 0);
-    return inShip.length && total > cap + 0.005 ? `More than its bags hold (${scu(cap)} SCU): check the numbers.` : "";
+    return inShip.length && total > cap + 0.005 ? `More than its pods hold (${scu(cap)} SCU): check the numbers.` : "";
   });
 
   /** Ore added here that a save won't count as mined, and why: beside the change, only then. */
@@ -178,10 +179,7 @@
   );
 
   /** A typed name as the game spells it, when it's one of its ores or inert. */
-  function canonical(what: string): string {
-    const w = what.trim();
-    return [...mats.ores, mats.inert].find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
-  }
+  const canonical = (what: string) => spelled(what, [...mats.ores, mats.inert]);
   const unknown = (l: MLine) => l.kind !== "inert" && l.what.startsWith("Unknown ore");
 
   // Renaming a line (an ore or quality Capture Cargo got wrong, or a typo): its amount
