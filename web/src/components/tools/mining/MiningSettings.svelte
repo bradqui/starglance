@@ -9,7 +9,7 @@
   // the screenshots Capture Cargo left, and the history of sessions. What you look at now and
   // then, kept off the page you mine beside. Each change is saved as it's made.
   import type { Snippet } from "svelte";
-  import { addUp, miningCall, type MiningState } from "../../../lib/mining";
+  import { addUp, miningCall, rateOf, sameOre, spelled, type MiningState } from "../../../lib/mining";
   import { slides } from "../../../lib/motion";
   import type { Materials } from "../../../lib/tools.svelte";
   import Dialog from "../../fleet/Dialog.svelte";
@@ -62,14 +62,10 @@
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
   let extra = $state<string[]>([]);
   const rateOres = $derived(
-    [
-      ...new Set([
-        ...held.filter((l) => l.kind !== "inert").map((l) => l.what),
-        ...Object.keys(m.rates),
-        ...(m.session?.lines.map((l) => l.what) ?? []),
-        ...extra,
-      ]),
-    ].sort(),
+    [...held.filter((l) => l.kind !== "inert").map((l) => l.what), ...Object.keys(m.rates), ...(m.session?.lines.map((l) => l.what) ?? []), ...extra]
+      .map((what) => spelled(what, mats.ores))
+      .filter((what, i, all) => all.findIndex((x) => sameOre(x, what)) === i)
+      .sort(),
   );
   let rateDraft = $state<Record<string, string>>({});
   async function saveRate(what: string) {
@@ -86,7 +82,7 @@
   }
   let newRateOre = $state("");
   function addOre() {
-    const what = newRateOre.trim();
+    const what = spelled(newRateOre, mats.ores);
     if (!what) return;
     extra = [...extra, what];
     newRateOre = "";
@@ -118,7 +114,7 @@
                   inputmode="numeric"
                   placeholder="No rate"
                   readonly={!writes}
-                  value={rateDraft[what] ?? (m.rates[what] != null ? String(m.rates[what]) : "")}
+                  value={rateDraft[what] ?? rateOf(m.rates, what) ?? ""}
                   oninput={(e) => (rateDraft = { ...rateDraft, [what]: e.currentTarget.value })}
                   onchange={() => saveRate(what)}
                 />
