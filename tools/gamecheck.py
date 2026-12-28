@@ -164,7 +164,7 @@ def static(install: installs.Install) -> None:
         print(f"Passphrase: {gamepass.source(install) or 'none found'} (never printed)")
     print("Last Game.log: " + log_line(client.log_facts(install.game_log)))
     # What the log's notices and the game's own names are read by (decisions 329.1, 376.1).
-    print(f"Game language: {gamelang.said(install.path)}")
+    print(f"Game language: {gamelang.in_words(install.path)}")
 
 
 def log_line(facts: client.LogFacts) -> str:

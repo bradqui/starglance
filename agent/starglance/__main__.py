@@ -632,7 +632,7 @@ def cmd_status(args) -> None:
     print(f"  port in last Game.log: {port or '(none: telemetry was off, or no game run yet)'}")
     from . import gamelang
 
-    print(f"  game language: {gamelang.said(inst.path)}")
+    print(f"  game language: {gamelang.in_words(inst.path)}")
     build = gamebuild.build_of(inst.exe)
     if build.new_switch:  # Star Citizen 5.0 (spec decision 87)
         print("  this build has its own telemetry switch (Star Citizen 5.0):")

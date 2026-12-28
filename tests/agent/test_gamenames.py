@@ -340,9 +340,9 @@ def test_a_language_that_cant_be_read_leaves_the_names_english(tmp_path, monkeyp
 
 def test_status_says_the_language_and_whether_a_file_of_yours_is_used(tmp_path):
     game = _game(tmp_path)
-    assert gamelang.said(game) == "english, no language file of your own"
+    assert gamelang.in_words(game) == "english, no language file of your own"
     game = _game(tmp_path, CFG, {"stanton1": "x"})
-    said = gamelang.said(game)
+    said = gamelang.in_words(game)
     assert said.startswith(f"{FRENCH}, with your own language file (") and "global.ini" in said
 
 

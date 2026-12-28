@@ -323,7 +323,7 @@ def mark(install: Path) -> str:
     return lang.mark if lang is not None else ""
 
 
-def said(install: Path) -> str:
+def in_words(install: Path) -> str:
     """The game's language and whether a language file of the player's is used, for the
     command line (``starglance status``, tools/gamecheck.py): what Game.log's notices and
     the game's own names are read by."""
