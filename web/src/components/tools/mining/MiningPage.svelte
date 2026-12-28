@@ -921,6 +921,11 @@
     text-align: left;
     font-style: italic;
   }
+  /* In another language the words beside Inert take a second line before they push Total out of
+     sight on a phone (decision 343.1). */
+  :global(:root:not([lang="en"])) tr.inert td.z {
+    white-space: normal;
+  }
   /* The band holding the most ore (decision 289.1). */
   td.hi {
     background: var(--accent-dim);
