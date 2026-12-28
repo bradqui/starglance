@@ -21,6 +21,9 @@ on:
     branches: [main]
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, agent/**, shared/**, hub/**, .github/workflows/pages.yml]
   pull_request:
+    # Marking a draft ready starts the checks too: a draft that's based on another pull
+    # request's branch isn't checked before then (decision 326.6; the `what` job).
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, .github/workflows/pages.yml]
   workflow_run: # this file as it is on main, whatever the release's own copy says
     workflows: [Release]
@@ -50,12 +53,21 @@ jobs:
     name: what to check
     # After a Release run: only one that a pushed Stable tag started and that succeeded.
     # (Every other job needs this one, so none of them runs for any other.)
+    # A pull request: not a draft that's based on another pull request's branch (decision
+    # 326.6). In a stack of drafts only the lowest shows what will merge, and a push to the
+    # stack would start all of this for every one of them at once. Each is checked when
+    # it's marked ready, which it must be to merge, and on every push from then on. By hand:
+    # gh workflow run pages.yml --ref <its branch> -f check_only=true
     if: >-
-      github.event_name != 'workflow_run' || (
+      (github.event_name != 'pull_request' ||
+      !github.event.pull_request.draft ||
+      github.event.pull_request.base.ref == 'main' ||
+      startsWith(github.event.pull_request.base.ref, 'stable/')) &&
+      (github.event_name != 'workflow_run' || (
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       startsWith(github.event.workflow_run.head_branch, 'v') &&
-      !contains(github.event.workflow_run.head_branch, '-'))
+      !contains(github.event.workflow_run.head_branch, '-')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
