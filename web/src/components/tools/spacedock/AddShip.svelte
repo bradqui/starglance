@@ -21,8 +21,8 @@
   {#if open}
     {@const ship = open}
     <div class="field">
-      <button bind:this={first} type="button" class="set-btn primary" disabled={cargo.busy} onclick={() => void add(ship.cls)}>Add {have ? "another" : "the"} {ship.name}</button>
-      {#if have}<p class="note">You have {have > 1 ? have : "one"} already.</p>{/if}
+      <button bind:this={first} type="button" class="set-btn primary" disabled={cargo.busy} onclick={() => void add(ship.cls)}>{`Add ${have ? "another" : "the"} ${ship.name}`}</button>
+      {#if have}<p class="note">{`You have ${have > 1 ? have : "one"} already.`}</p>{/if}
     </div>
   {/if}
   <PickShips {models} focused={!open} label={open ? "Or pick others" : undefined} onadded={(id, ships) => onadded(ships, id)} />

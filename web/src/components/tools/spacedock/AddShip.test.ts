@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import PickShips from "../cargo/PickShips.svelte";
 import AddShip from "./AddShip.svelte";
 
-const page = (open: { cls: string; name: string } | null, have = 0) => render(AddShip, { props: { open, have, models: 3, back: false, onadded() {}, onclose() {} } }).body.replace(/<!--.*?-->/g, "");
+const page = (open: { cls: string; name: string } | null, have = 0) => render(AddShip, { props: { open, have, models: 3, back: false, onadded() {}, onclose() {} } }).body;
 const kite = { cls: "TEST_Kite", name: "Test Kite" };
 
 describe("Add ship in Spacedock", () => {
