@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A ship you have, added without leaving Spacedock (decision 0.1): the Ledger's own picker and its own
+  // A ship you have, added without leaving Spacedock (decision 413.1): the Ledger's own picker and its own
   // change, so it's the same ship as one added there. The one that's open is offered first.
   import { onMount } from "svelte";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";

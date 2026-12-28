@@ -180,7 +180,7 @@
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
   // ---------------------------------------------------------------- finding and adding one
-  // The field is over the list of ships at every width (decision 0.1). Without room for a column beside
+  // The field is over the list of ships at every width (decision 413.1). Without room for a column beside
   // the ship, the list takes the ship's place while one is picked, and so does Add ship.
   let listing = $state(false);
   let adding = $state(false);
