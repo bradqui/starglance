@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from collections import Counter
 
 from . import fitting, loadout
 from .errors import Did, Invalid, did, sentences
@@ -104,6 +105,24 @@ class Spacedock(Changing):
         where = did("on {ship}", "spacedock.where_on", ship=name)
         return [(who(r), int(r["amount"]), where) for r in rows if r["how"] == FITTED]
 
+    def pods(self, lists, ship: str, cls: str) -> list[tuple[loadout.Who, int, str]]:
+        """The pods you have for a ship of yours ("": one you plan), as ``Shopping.free`` has
+        the rest: another tool keeps them. Those it came with are its own, and not spare."""
+        facts, mounts = self.sessions.ships, getattr(lists, "mounts", None)
+        known = mounts.ships.get(cls) if mounts is not None else None
+        if facts is None or known is None:
+            return []
+        stock = Counter(m.has for _, m, _ in loadout.walk(facts, known, frozenset()))
+        out = []
+        for w in (w for t in self.sessions.tools.values() for w in t.wears(ship)):
+            if (p := facts.part(w.cls.lower())) is None:
+                continue
+            if w.on and stock[p.cls]:
+                stock[p.cls] -= 1
+            else:
+                out.append(((p.id, p.name), 1, w.at))
+        return out
+
     def behind(self, lists, ship: str, cls: str, lid: str) -> int:
         """How many parts the ledger doesn't have where they are, of what's on a ship; 0 for a
         loadout that isn't on it, or while that can't be told."""
@@ -132,7 +151,7 @@ class Spacedock(Changing):
         paint = Dock(lists).paint(cls, livery) if livery and lists is not None else None
         # Every tool is asked the same: none knows another.
         sid, tools = ship["id"], self.sessions.tools.values()
-        new, pods = self._pods(new, [w for t in tools for w in t.wears(sid)])
+        new, pods = self._pods(new, [w[:2] for t in tools for w in t.wears(sid) if w.on])
         catalog = getattr(lists, "catalog", None)
 
         def named(p: Part) -> loadout.Who:
