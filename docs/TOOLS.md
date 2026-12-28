@@ -13,6 +13,8 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
+| Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
+| Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
@@ -40,7 +42,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
 | `whose` | The game account that holds it |
 | `container_id`, `how` | What it's in, and how: `attached`, `stowed`, `fitted`, `worn` |
-| `place_id` | Where it is, when it's in nothing |
+| `place_id` | Where it is, when it's in nothing. `ME` ("On me") is what the player carries: a place by that name, never a ship's, and never moved by itself (405.1) |
 | `state`, `phase` | The state is the tool's own word; the phase is one of four everybody understands |
 | `ready_at` | When a pending thing is ready, once, on the thing itself (`add(…, ready_at=…)`) |
 | `source` | How it's known: `seen`, `entered`, `assumed` |
@@ -55,6 +57,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 - **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
 - **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
+- **A commodity is the exception** (kind `COMMODITY`, unit SCU, 405.2): goods no refinery makes. Each lot is an entry of its own, made with `add` and moved with `move`, never `put` or `pour`, and in a ship it's one of its `things`, not of its `lines`. The Ledger runs it.
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
@@ -78,6 +81,22 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Work without it.** It isn't there in a replay, before a tool that needs it is opened, or when a patch changed the file.
 - **Its page says it's open** with `GET /api/shipfacts`, which has the files read once per game build. Opening the Market reads them too.
 - **No game data in this repo,** tests included: they make up a database with `gamedb_file.py`.
+
+## The blueprints you have
+
+`self.sessions.blueprints` is the one answer to "can I craft this" (400.1). They're records, not entries of the ledger: **never look for them in `holdings`**.
+
+- **`blueprints.has(id)`** goes by the game's own id for the item. The ones everybody starts with count.
+- **`blueprints.recipes`** is every item that can be crafted, empty until the game's files are read. Work without it.
+- **`blueprints.known()`** is all you have, and the names in the game's log that could be more than one.
+
+## The reputation you gained
+
+`self.sessions.reputation` adds up what the player's contracts gave (401.1). They're records too, never holdings.
+
+- **`reputation.contracts`** is every contract by the game's own id, and **`reputation.tracks`** every faction's kind of work with its ranks. Both are empty until the game's files are read. Work without them.
+- **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1, 402.2). `now` and `left` can be None too.
+- **It isn't how the player stands.** The game doesn't say that, so no page may.
 
 ## The ships you own
 

@@ -4,11 +4,11 @@
   // moved, renamed, destroyed, still there, removed. With nothing to ask, a button does it at once: the result
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
-  import { aboard, holds, inside, title, type Spot, type Thing } from "../../../lib/cargo";
+  import { aboard, amount, holds, inside, onMe, title, weighed, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { andList } from "../../../lib/mining";
   import { calm, fold } from "../../../lib/motion";
-  import { parsePrice } from "../../../lib/shopping.svelte";
+  import { parsePrice, parseScu } from "../../../lib/shopping.svelte";
   import { alsoSaid } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Amount from "../shopping/Amount.svelte";
@@ -33,6 +33,11 @@
 
   let open = $state<What | null>(null);
   let n = $state(1);
+  /** Of a commodity, how much by the SCU; empty for all of it. */
+  let some = $state("");
+  const bySCU = $derived(weighed(thing));
+  const much = $derived(some.trim() ? parseScu(some) : thing.n);
+  const badMuch = $derived(bySCU && !(much > 0 && much <= thing.n));
   let paid = $state("");
   let called = $state("");
   let to = $state<To>({ into: null, place: "" });
@@ -50,11 +55,12 @@
       return;
     }
     n = thing.n;
+    some = "";
     paid = "";
     called = title(thing);
     rest = "";
     to = { into: null, place: thing.place === here ? "" : here };
-    if (what === "destroyed" || ((what === "used" || what === "lost") && thing.n === 1)) void say(what);
+    if (what === "destroyed" || ((what === "used" || what === "lost") && thing.n === 1 && !bySCU)) void say(what);
     else if (what === "forget" && !also && !full) void say(what);
     else open = what;
   }
@@ -62,13 +68,14 @@
   const badPrice = $derived(open === "sold" && Number.isNaN(price));
   /** What's in it goes along or stays. */
   const asks = $derived(open === "move" && inIt.length > 0);
-  const ready = $derived(!cargo.busy && !badPrice && (!asks || rest !== "") && (open !== "rename" || (!!called.trim() && called.trim() !== title(thing))) && (open !== "move" || !!to.into || !!to.place.trim()));
+  const ready = $derived(!cargo.busy && !badPrice && !badMuch && (!asks || rest !== "") && (open !== "rename" || (!!called.trim() && called.trim() !== title(thing))) && (open !== "move" || !!to.into || !!to.place.trim()));
 
   async function say(action: string) {
     const body: Record<string, unknown> = { action, id: thing.id };
     if (open === "forget") Object.assign(body, { still: false }, full ? { aboard: rest } : {});
     else if (open) {
-      if (thing.n > 1) body.amount = n;
+      if (bySCU) Object.assign(body, much < thing.n ? { amount: much } : {});
+      else if (thing.n > 1) body.amount = n;
       if (asks) body.aboard = rest;
       if (action === "rename") body.name = called;
       if (action === "move") Object.assign(body, to.into ? { into: to.into } : { place: to.place });
@@ -138,10 +145,12 @@
       }}
     >
       <div class="fields">
-        {#if thing.n > 1}<span class="set-field"><span>How many, of {thing.n}</span><Amount label="How many" max={thing.n} bind:value={n} /></span>{/if}
-        {#if open === "move"}<WhereTo bind:to ships={others} {places} label="Where is it now?" />{/if}
+        {#if bySCU}
+          <label class="set-field"><span>SCU, of {amount(thing, thing.n)}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder="All of it" bind:value={some} /></label>
+        {:else if thing.n > 1}<span class="set-field"><span>How many, of {thing.n}</span><Amount label="How many" max={thing.n} bind:value={n} /></span>{/if}
+        {#if open === "move"}<WhereTo bind:to ships={others} {places} label="Where is it now?" carried={!ship && !onMe(thing.place)} />{/if}
         {#if open === "rename"}<label class="set-field"><span>Your name for it</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
-        {#if open === "sold"}<label class="set-field"><span>Got for {thing.n > 1 && n > 1 ? `all ${n}` : "it"}, aUEC</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+        {#if open === "sold"}<label class="set-field"><span>Got for {bySCU ? "all of that" : thing.n > 1 && n > 1 ? `all ${n}` : "it"}, aUEC</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
       </div>
       {#if asks}
         <div class="set-field rest">
@@ -149,6 +158,7 @@
           <Seg options={[{ id: "along", label: "Goes along" }, { id: "stay", label: "Stays there" }]} bind:value={rest} label="What about {names} in it?" />
         </div>
       {/if}
+      {#if badMuch}<p class="set-alert warn">You have {amount(thing, thing.n)} of it.</p>{/if}
       {#if badPrice}<p class="set-alert warn">What you got is a whole number, or nothing.</p>{/if}
       <div class="acts end">
         <button type="button" class="set-btn small" onclick={() => (open = null)}>Cancel</button>

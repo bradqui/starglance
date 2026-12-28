@@ -182,15 +182,23 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **When the game says your ship was destroyed,** Starglance asks whether what was in it is lost, at the top of whichever tool is open. Nothing is recorded until you say yes. It only asks when that ship has something in it, and when you have two of the same model, it asks which one it was.
 - **Moving or removing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise. Parts that Spacedock put on the ship say **Fitted**, and go along when it moves.
 - **Some things are changed in their own tool:** Quarry for ore and pods, Refinery for jobs and refined material. There's a button that takes you there. If you remove a ship and still have the ore or refined material lying loose in its hold, move that to another ship with Quarry's **Remove…** instead.
+- **Your blueprints** are under **Blueprints**, by kind. The ones you earn while you play show up by themselves, even if you open Starglance later in the same session. **Still to get** lists the rest, and clicking one shows what it takes to craft and which contracts can give it, if the game's files say.
+- **Add blueprints** is for the ones you have already, such as those you earned while Starglance was closed. Search or pick a kind, then tick them. **I don't have this** takes one off again.
+- **Which one was it?** shows up when the game's log has a name that more than one blueprint shares, or that your game's files don't have. Pick the right one, and it counts.
+- **Your reputation** is under **Reputation**: what your contracts gave with each faction, and for which kind of work. It fills in by itself as you play. The game doesn't tell Starglance how you stand, so this is what you gained since it started counting, not the number in your mobiGlas.
+- **Your rank in the game:** open a faction and pick the rank your mobiGlas shows. From then on the Ledger says about how much there is to the next one, such as **~350 to Trusted**. When you should have reached it, Starglance asks you to look. **All** lists the factions you haven't worked for yet.
+- **Your reputation:** if you know the number, type it under your rank. The rank follows from it, and what you gain is added to it. **Ranks** lists the reputation each rank starts at, and how much you have left to each one ahead.
+- **Which faction was it for?** shows up when two factions have a contract by the same name. Pick one, and it counts for every contract called that.
+- **Contracts shared with you** are listed apart, because it isn't known how much of their reputation the game gives you.
 - **Undo** takes back the last change you made here, until you make another one or the thing itself changes.
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read the Ledger.
 - **Gone** has the last things you used, sold, handed in or lost.
 
-Starglance only knows what your tools know. The game doesn't tell it what's in your inventory or your ship's hold.
+Starglance only knows what your tools know, the blueprints the game's log names as you receive them, and the contracts it says you finished. The game doesn't tell it what's in your inventory or your ship's hold.
 
 ## Where they're kept
 
-Your sessions, ships, pods, what's in them, your rates, your refinery jobs, your shopping lists, your loadouts and what you enter in the Ledger are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, pods, Update contents, Read the screen, rates), Refinery, your shopping lists, your loadouts and the Ledger, as the PC does. Entering or deleting a session is done on the PC.
+Your sessions, ships, pods, what's in them, your rates, your refinery jobs, your shopping lists, your loadouts, your blueprints, your reputation and what you enter in the Ledger are kept on your PC only, in `%LOCALAPPDATA%\Starglance\tools`, with a copy a day for a week in its `backups` folder. They're never in a problem report and never sent to your fleet. A phone or tablet paired with *Show on other devices* can see them and start or end a session. With **Full control** switched on for it, it can also change Quarry (ships, pods, Update contents, Read the screen, rates), Refinery, your shopping lists, your loadouts and the Ledger, as the PC does. Entering or deleting a session is done on the PC.
 
 The PTU and the other test servers have records of their own, in a folder beside LIVE's: they're separate characters, and they get wiped. The Tools page follows the game Starglance is reading, and says so when it isn't LIVE. HOTFIX plays on your LIVE progress, so it uses LIVE's records.
 

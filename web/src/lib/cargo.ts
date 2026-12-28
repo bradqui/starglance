@@ -1,6 +1,8 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import type { BlueprintsState } from "./blueprints";
+import type { ReputationState } from "./reputation";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId } from "./tools.svelte";
 
@@ -46,6 +48,10 @@ export interface CargoState {
   places: Spot[];
   /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
   models: number;
+  /** The blueprints you have (decision 400.1); an older agent has none. */
+  blueprints?: BlueprintsState;
+  /** The reputation you gained (decision 401.1); an older agent has none. */
+  reputation?: ReputationState;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;
 }
@@ -76,7 +82,11 @@ export function findShips(all: Model[], q: string): Model[] {
   return [...found.filter(starts), ...found.filter((m) => !starts(m))];
 }
 
-export const MATERIAL = ["ore", "refined", "inert"];
+/** What you carry (decision 405.1), as the agent names it (`toolledger.ME`): it's where you are. */
+export const ME = "On me";
+export const onMe = (place: string | null | undefined): boolean => low(place) === low(ME);
+
+export const MATERIAL = ["ore", "refined", "inert", "commodity"];
 /** The kinds as the filter names them. */
 export const SORTS: { id: string; label: string; kinds: string[] | null }[] = [
   { id: "", label: "Everything", kinds: null },
@@ -111,6 +121,7 @@ const low = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 /** `where`: "landing|body|system", as the page has it. */
 export function ringOf(place: string | null, spots: Spot[], where: string): number | null {
+  if (onMe(place)) return 0;
   const [landing, body, system] = where.split("|").map(low);
   if (!place || !(landing || body || system)) return null;
   if (low(place) === (landing || body)) return 0;
@@ -164,7 +175,7 @@ export interface Same {
 }
 /** Kinds whose every one is a row of its own: it has a name and things of its own. */
 const SINGLE = ["ship", "job"];
-const ORDER = ["ship", "item", "job", "refined", "ore", "inert", "crate", "bag"];
+const ORDER = ["ship", "item", "job", "refined", "commodity", "ore", "inert", "crate", "bag"];
 const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
 
 /** The same item, material of one quality, or kind of bag, wherever it is. */
@@ -205,6 +216,8 @@ export function runs(t: Thing): ToolId | null {
   return t.also.tools.includes("mining") ? "mining" : null;
 }
 
+/** It's told by the SCU, not by how many. */
+export const weighed = (t: Pick<Thing, "unit">): boolean => t.unit === "SCU";
 export const amount = (t: Pick<Thing, "unit">, n: number): string => (t.unit === "SCU" ? `${n.toFixed(2)} SCU` : n.toLocaleString("en-US"));
 
 /** SCU of material in a ship, its bags included. */
@@ -226,7 +239,7 @@ export function whereSaid(t: Thing, by: Map<string, Thing>): string {
 
 const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "Inert", item: "Item", ship: "Ship", bag: "Pod", crate: "Crate", job: "Being refined" };
 export function kindSaid(t: Thing): string {
-  return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind);
+  return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind[0].toUpperCase() + t.kind.slice(1));
 }
 
 /** One of the ship's own parts, by Spacedock, and not just carried in it. */

@@ -3,7 +3,9 @@
   // there, and the picked thing, which is changed there if no other tool runs it (356.4).
   import { age, RINGS } from "../../../lib/finder.svelte";
   import { amount, byWhat, called, isFitted, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
+  import { askBlueprints, findBlueprints, latest, type Blueprint } from "../../../lib/blueprints";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { askFactions, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { phone } from "../../../lib/phone.svelte";
@@ -11,8 +13,13 @@
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import "../shop.css";
   import Said from "../Said.svelte";
+  import SectionTile from "../SectionTile.svelte";
   import AddThing from "./AddThing.svelte";
+  import BlueprintDetail from "./BlueprintDetail.svelte";
+  import Blueprints from "./Blueprints.svelte";
   import Mark from "./Mark.svelte";
+  import Reputation from "./Reputation.svelte";
+  import ReputationDetail from "./ReputationDetail.svelte";
   import ThingDetail from "./ThingDetail.svelte";
 
   let { state: part, host }: { state: CargoState | undefined; host: ToolHostInfo } = $props();
@@ -45,9 +52,25 @@
     return () => (left = true);
   });
 
+  // Blueprints (decision 400.2): in no place, so they have a row of their own beside the places,
+  // and are one group under everything else. All there are is asked for when they're looked at.
+  const bps = $derived(s?.blueprints ?? null);
+  const BLUEPRINTS = "blueprints";
+  let every = $state.raw<Blueprint[] | null>(null);
+  let everyFailed = $state(false);
+  let ticking = $state(false);
+  let print = $state<string | null>(null);
+
+  // Reputation (decision 401.3): beside the blueprints, and never among your things.
+  const reps = $derived(s?.reputation ?? null);
+  const REPUTATION = "reputation";
+  let factions = $state.raw<Faction[] | null>(null);
+  let factionsFailed = $state(false);
+  let faction = $state<string | null>(null);
+
   let q = $state("");
   let sort = $state("");
-  let spot = $state(""); // a Where's key, "gone", or everything
+  let spot = $state(""); // a Where's key, "gone", "blueprints", "reputation", or everything
   let tab = $state<"where" | "what">("where");
   let chosen = $state<string | null>(null);
   let adding = $state(false);
@@ -57,6 +80,37 @@
   const places = $derived(spots.filter((x) => x.kind !== "ship"));
   const at = $derived(spots.find((x) => x.key === spot) ?? null);
   const gone = $derived(spot === "gone");
+  const prints = $derived(spot === BLUEPRINTS && !!bps);
+  const stands = $derived(spot === REPUTATION && !!reps);
+  /** What isn't anywhere, so it has a list of its own. */
+  const progress = $derived(prints || stands);
+  const wanted = $derived(prints && live && asPC());
+  const filesRead = $derived(bps?.read);
+  $effect(() => {
+    void filesRead; // the files were read, which asking starts
+    if (!wanted) return;
+    let left = false;
+    askBlueprints().then(
+      (r) => !left && ((every = r.all), (everyFailed = !r.reads && !r.all.length)),
+      () => !left && (everyFailed = true),
+    );
+    return () => (left = true);
+  });
+  const wantFactions = $derived(stands && live && asPC());
+  const contractsRead = $derived(reps?.read);
+  $effect(() => {
+    void contractsRead; // the files were read, which asking starts
+    if (!wantFactions) return;
+    let left = false;
+    askFactions().then(
+      (r) => !left && ((factions = r.all), (factionsFailed = !r.reads && !r.all.length)),
+      () => !left && (factionsFailed = true),
+    );
+    return () => (left = true);
+  });
+  /** Under everything else: the last few you got, or the ones a search finds. */
+  const FEW = 5;
+  const printed = $derived(!bps || at || gone || progress || sort ? [] : findBlueprints(bps.have.filter((b) => q.trim() || b.by !== "start"), q));
   const sorts = $derived(SORTS.filter((x) => !x.kinds || all.some((t) => x.kinds!.includes(t.kind))));
 
   const shown = $derived(
@@ -86,6 +140,11 @@
   /** What Add starts with: the ship or the place that's shown. */
   const addTo = $derived(at?.ship ? { into: at.ship.id, place: "" } : at?.kind === "place" ? { into: null, place: at.name } : null);
   function openAdd() {
+    if (prints) {
+      print = null;
+      ticking = true;
+      return;
+    }
     chosen = null;
     adding = true;
   }
@@ -106,21 +165,25 @@
   function go(key: string) {
     spot = key;
     chosen = null;
+    print = null;
+    faction = null;
+    ticking = false;
   }
+  const finds = $derived(stands ? "Find a faction" : prints ? "Find a blueprint" : "Find something you have");
   const near = (x: Where) => (x.ring === null ? "" : RINGS[x.ring]);
   const about = (x: Where) => (x.ship ? [x.ship.name !== x.ship.what ? x.ship.what : "", x.ship.place ?? "", scuIn(x.things) ? `${scuIn(x.things).toFixed(2)} SCU` : ""] : [near(x)]).filter(Boolean).join(" · ");
 
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const panel = $derived(adding || !!same);
+  const panel = $derived(stands ? !!faction : prints ? !!print : adding || !!same);
   const listShown = $derived(!(single && panel));
 
   // A phone shows one or the other: a thing opens at its top, and Back is at the row it was.
   let root = $state<HTMLElement | null>(null);
   let opened: string | null = null;
   $effect(() => {
-    const key = single && panel ? (same?.key ?? "add") : null;
+    const key = single && panel ? (stands ? faction : prints ? print : (same?.key ?? "add")) : null;
     if (key === opened || !root) return;
     const from = opened;
     opened = key;
@@ -152,30 +215,38 @@
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent."}</p>
-  {:else if !all.length && !s.gone.length && !adding}
+  {:else if !all.length && !s.gone.length && !adding && !progress && !printed.length && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length}
     <div class="wait">
       <p>Nothing here yet. What you enter in Quarry, Refinery or Requisitions shows up here.</p>
       {#if writes}<button type="button" class="set-btn" onclick={openAdd}>Add something you have</button>{/if}
+      {#if bps}<button type="button" class="set-btn" onclick={() => go(BLUEPRINTS)}>Blueprints</button>{/if}
+      {#if reps}<button type="button" class="set-btn" onclick={() => go(REPUTATION)}>Reputation</button>{/if}
     </div>
   {:else}
     {#if listShown}
       <div class="bar">
-        <input class="set-input search" type="search" placeholder="Find something you have" aria-label="Find something you have" autocomplete="off" spellcheck="false" bind:value={q} />
+        <input class="set-input search" type="search" placeholder={finds} aria-label={finds} autocomplete="off" spellcheck="false" bind:value={q} />
         {#if writes}
           <span class="does">
-            <button type="button" class="set-btn" onclick={openAdd}>Add</button>
+            {#if !(prints && ticking) && !stands}<button type="button" class="set-btn" onclick={openAdd}>{prints ? "Add blueprints" : "Add"}</button>{/if}
             <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? s.undo.said : "Nothing to undo"} onclick={() => s.undo && undo(s.undo.rev)}>Undo</button>
           </span>
         {/if}
         {#if !aside}
           <div class="pickers">
-            <select class="set-select" aria-label="Where" value={at || gone ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
+            <select class="set-select" aria-label="Where" value={at || gone || progress ? spot : ""} onchange={(e) => go(e.currentTarget.value)}>
               <option value="">Everywhere</option>
               {#if ships.length}<optgroup label="Ships">{#each ships as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
               {#if places.length}<optgroup label="Places">{#each places as x (x.key)}<option value={x.key}>{x.name}{x.things.length ? ` (${byWhat(x.things).length})` : ""}</option>{/each}</optgroup>{/if}
+              {#if bps || reps}
+                <optgroup label="Progress">
+                  {#if bps}<option value={BLUEPRINTS}>Blueprints ({bps.have.length})</option>{/if}
+                  {#if reps}<option value={REPUTATION}>Reputation{reps.tracks.length ? ` (${reps.tracks.length})` : ""}</option>{/if}
+                </optgroup>
+              {/if}
               {#if s.gone.length}<option value="gone">Gone</option>{/if}
             </select>
-            {#if sorts.length > 2}
+            {#if sorts.length > 2 && !progress}
               <select class="set-select" aria-label="Kind" bind:value={sort}>{#each sorts as x (x.id)}<option value={x.id}>{x.id ? x.label : "All kinds"}</option>{/each}</select>
             {/if}
           </div>
@@ -186,11 +257,18 @@
       {#if aside}
         <nav class="card panel-frame side" aria-label="Where things are">
           <div class="field">
-            <button type="button" class="sec" class:on={!at && !gone} aria-current={!at && !gone} onclick={() => go("")}><span>Everything</span><span class="n num">{byWhat(all).length}</span></button>
+            <button type="button" class="sec" class:on={!at && !gone && !progress} aria-current={!at && !gone && !progress} onclick={() => go("")}><span>Everything</span><span class="n num">{byWhat(all).length}</span></button>
           </div>
           {#if ships.length}<div class="field"><span class="label">Ships</span>{#each ships as x (x.key)}{@render way(x)}{/each}</div>{/if}
           {#if places.length}<div class="field"><span class="label">Places</span>{#each places as x (x.key)}{@render way(x)}{/each}</div>{/if}
-          {#if sorts.length > 2}
+          {#if bps || reps}
+            <div class="field">
+              <span class="label">Progress</span>
+              {#if bps}<button type="button" class="sec" class:on={prints} aria-current={prints} onclick={() => go(BLUEPRINTS)}><span>Blueprints{#if bps.unsure.length}<span class="ask" title="One to say which it was">?</span>{/if}</span><span class="n num">{bps.have.length || ""}</span></button>{/if}
+              {#if reps}<button type="button" class="sec" class:on={stands} aria-current={stands} onclick={() => go(REPUTATION)}><span>Reputation{#if reps.unsure.length}<span class="ask" title="One to say who it was for">?</span>{/if}</span><span class="n num">{reps.tracks.length || ""}</span></button>{/if}
+            </div>
+          {/if}
+          {#if sorts.length > 2 && !progress}
             <div class="field">
               <span class="label">Kind</span>
               {#each sorts as x (x.id)}<button type="button" class="sec" class:on={sort === x.id} aria-pressed={sort === x.id} onclick={() => (sort = x.id)}><span>{x.id ? x.label : "All kinds"}</span></button>{/each}
@@ -202,7 +280,15 @@
         </nav>
       {/if}
 
-      {#if listShown}
+      {#if listShown && stands}
+        <section class="card panel-frame results" aria-label="Reputation">
+          <Reputation s={reps!} all={factions} failed={factionsFailed} {q} {now} chosen={faction} onpick={(k) => (faction = faction === k ? null : k)} />
+        </section>
+      {:else if listShown && prints}
+        <section class="card panel-frame results" aria-label="Blueprints">
+          <Blueprints s={bps!} all={every} failed={everyFailed} {q} {now} {writes} lists={asPC()} chosen={print} bind:ticking onpick={(k) => (print = print === k ? null : k)} />
+        </section>
+      {:else if listShown}
         <section class="card panel-frame results" aria-label={gone ? "Gone" : (at?.name ?? "Everything")}>
           <div class="head">
             <div class="row">
@@ -223,18 +309,41 @@
                 </h3>
                 {#each rows as r (r.key)}{@render row(r, false)}{/each}
               {/each}
-              {#if !heads.length}<p class="none">Nothing like that.</p>{/if}
+              {#if !heads.length && !printed.length}<p class="none">Nothing like that.</p>{/if}
             {:else if gone}
               {#each left as t (t.id)}{@render row({ key: t.id, first: t, n: t.n, parts: [t] }, false)}{:else}<p class="none">Nothing like that.</p>{/each}
             {:else}
               {#if at?.ship}{@render row({ key: at.ship.id, first: at.ship, n: 1, parts: [at.ship] }, true)}{/if}
-              {#each flat as x (x.key)}{@render row(x, !at)}{:else}<p class="none">{q || sort ? "Nothing like that." : "Nothing in it."}</p>{/each}
+              {#each flat as x (x.key)}{@render row(x, !at)}{:else}{#if !printed.length}<p class="none">{q || sort ? "Nothing like that." : "Nothing in it."}</p>{/if}{/each}
+            {/if}
+            {#if printed.length}
+              <h3 class="group"><button type="button" class="link" onclick={() => go(BLUEPRINTS)}>Blueprints</button></h3>
+              {#each latest(printed, FEW) as b (b.id)}
+                <button type="button" class="item pictured" onclick={() => (go(BLUEPRINTS), (print = b.id))}>
+                  <SectionTile section={b.section} />
+                  <span class="what"><span class="name">{b.name}</span><span class="sub">{b.category}</span></span>
+                  <span class="chip">Blueprint</span>
+                </button>
+              {/each}
+              {#if printed.length > FEW}<div class="more"><button type="button" class="set-btn small" onclick={() => go(BLUEPRINTS)}>Show all {printed.length}</button></div>{/if}
             {/if}
           </div>
         </section>
       {/if}
 
-      {#if adding}
+      {#if stands}
+        {#if faction}
+          <section class="card panel-frame detail" aria-label="The picked faction">
+            <ReputationDetail of={faction} s={reps!} all={factions} {now} back={single} {writes} onpick={(k) => (faction = k)} onclose={() => (faction = null)} />
+          </section>
+        {/if}
+      {:else if prints}
+        {#if print}
+          <section class="card panel-frame detail" aria-label="The picked blueprint">
+            <BlueprintDetail of={print} s={bps!} all={every} {now} prefs={host.prefs} back={single} {writes} onpick={(k) => (print = k)} onclose={() => (print = null)} />
+          </section>
+        {/if}
+      {:else if adding}
         <section class="card panel-frame detail" aria-label="Add something you have">
           <AddThing ships={holds} models={s.models} first={sort === "ship" ? "ship" : "item"} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (adding = false)} />
         </section>
@@ -272,6 +381,11 @@
     gap: 2px 10px;
     margin: 14px 8px 2px;
     font-size: 0.9rem;
+  }
+  .ask {
+    margin-left: 6px;
+    color: var(--warn);
+    font-weight: 700;
   }
   .link {
     all: unset;

@@ -17,9 +17,10 @@ import sqlite3
 
 from starglance_shared.prices import SHIPS, games_own
 
+from .toolblueprints import plain
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import FITTED, Users, rounded
+from .toolledger import COMMODITY, EPS, FITTED, ME, Users, placed, rounded
 from .toolsales import price_of
 
 LEFT = ("used", "sold", "handed in", "lost")
@@ -28,6 +29,8 @@ something else, a job that's done, an entry made by mistake."""
 RECENT = 50
 """How many of those the page gets, the last first."""
 IN_LISTS = ("item", "ship")
+"""Kinds that can be added here."""
+OWN = (*IN_LISTS, COMMODITY)
 """Kinds the public price lists can know, and the ones that can be changed here."""
 KEEPERS = {"shopping", "spacedock"}
 """Whose details on an entry, besides this tool's, leave it free to change here: Requisitions'
@@ -39,6 +42,8 @@ MAX_SHIPS = 20
 MAX_OWN = 60
 """Ships marked as yours at once: a big hangar goes in with one change."""
 MAX_TEXT = 80
+MOST_REP = 10**9
+"""A reputation past this is a slip of the finger."""
 WANTED = " A list in Requisitions wants it again."
 
 
@@ -47,16 +52,20 @@ def _title(h: sqlite3.Row) -> str:
 
 
 def _many(n: float, h: sqlite3.Row) -> str:
+    if h["unit"] == "SCU":
+        return f"{n:.2f} SCU of {_title(h)}"
     return f"{n:g} × {_title(h)}" if n > 1 else _title(h)
 
 
 class Cargo(Changing):
-    """The tool shown as Ledger. It has no sessions and no tables of its own."""
+    """The tool shown as Ledger. It has no sessions and no tables of its own: the blueprints you
+    have and the reputation you gained are records (``toolblueprints``, ``toolreputation``)."""
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look", "ships"})
+    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions"})
     about = "thing"
+    tables = ("records",)
 
     def _titles(self, rows: list[sqlite3.Row]) -> dict[str, str]:
         """What the tools that keep them call these, where that isn't what was entered."""
@@ -96,6 +105,8 @@ class Cargo(Changing):
             "gone": [self._thing(h, counted, titles) for h in gone],
             "places": led.places(),
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
+            "blueprints": self.sessions.blueprints.state(),
+            "reputation": self.sessions.reputation.state(),
             "undo": self.undo_state(),
         }
 
@@ -104,7 +115,7 @@ class Cargo(Changing):
         and what finds a picture. Asking changes nothing and fetches nothing."""
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         known = {}
-        for h in self.ledger.entries(*IN_LISTS) if catalog is not None else ():
+        for h in self.ledger.entries(*OWN) if catalog is not None else ():
             what_id = h["what_id"] or ""
             tid = what_id[5:] if what_id.startswith("uuid:") else self.sessions.yours.game_id(h)
             thing = catalog.find(tid, h["what"])
@@ -124,12 +135,33 @@ class Cargo(Changing):
         ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold()) if facts else []
         return {"ships": [{"cls": s.cls, "name": s.name, "have": yours[s.cls]} for s in ships]}
 
+    def do_blueprints(self, ask: Ask) -> dict:
+        """Every blueprint the player's game files have. Asking is when they're read, once per
+        build; what came of it is in the state (``read``)."""
+        reading = getattr(ask.desk, "recipes", None)
+        if reading is not None:
+            reading.touch()
+        return {"all": self.sessions.blueprints.everything(), "reads": reading is not None}
+
+    def do_recipe(self, ask: Ask) -> dict:
+        """What crafting one takes, and who gives its blueprint."""
+        known = self.sessions.blueprints
+        return {"recipe": known.recipes.get(known.one(ask.text("id")))}
+
+    def do_factions(self, ask: Ask) -> dict:
+        """Every faction's kind of work the player's game files have ranks for. Asking is when
+        they're read, once per build, as for the blueprints."""
+        reading = getattr(ask.desk, "contracts", None)
+        if reading is not None:
+            reading.touch()
+        return {"all": self.sessions.reputation.factions(), "reads": reading is not None}
+
     # ------------------------------------------------------------ what a page sent, checked
 
     def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""
         also = self.ledger.others(h, self.id) if also is None else also
-        return h["kind"] in IN_LISTS and KEEPERS.issuperset(also.tools)
+        return h["kind"] in OWN and KEEPERS.issuperset(also.tools)
 
     def _yours(self, h: sqlite3.Row) -> bool:
         return h["kind"] == "ship" and self.sessions.yours.mine(h)
@@ -154,9 +186,16 @@ class Cargo(Changing):
         return row
 
     @staticmethod
-    def _some(ask: Ask, h: sqlite3.Row) -> int:
-        """How many of it; all, when it isn't said."""
-        n, have = ask.body.get("amount"), int(h["amount"])
+    def _some(ask: Ask, h: sqlite3.Row) -> float:
+        """How many of it, or how much by the SCU; all, when it isn't said."""
+        n = ask.body.get("amount")
+        if h["unit"] == "SCU":
+            have = h["amount"]
+            n = have if n is None else rounded(ask.number("amount"))
+            if not EPS < n <= have + EPS:
+                raise ValueError(f"How much? You have {have:.2f} SCU.")
+            return have if n >= have - EPS else n
+        have = int(h["amount"])
         if n is None:
             return have
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
@@ -165,10 +204,13 @@ class Cargo(Changing):
             raise ValueError(f"You have only {have}.")
         return n
 
-    def _where(self, ask: Ask) -> tuple[sqlite3.Row | None, str | None]:
+    def _where(self, ask: Ask, kind: str) -> tuple[sqlite3.Row | None, str | None]:
         """The ship to put it in, or the place; neither when it isn't said."""
         if ask.body.get("into") is None:
-            return None, " ".join(ask.text("place").split())[:MAX_TEXT] or None
+            place = placed(" ".join(ask.text("place").split())[:MAX_TEXT])
+            if place == ME and kind == "ship":
+                raise ValueError("You can't carry a ship. Where is it?")
+            return None, place or None
         ship = self.ledger.entry(ask.text("into"), "ship")
         if ship is None:
             raise ValueError("That ship isn't in your records any more.")
@@ -219,7 +261,7 @@ class Cargo(Changing):
         most = MAX_SHIPS if kind == "ship" else MAX_AMOUNT
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
             raise ValueError(f"How many? A whole number from 1 to {most}.")
-        into, place = self._where(ask)
+        into, place = self._where(ask, kind)
         own = thing is not None and games_own(thing.id)
 
         def work(db, touched, t):
@@ -283,6 +325,131 @@ class Cargo(Changing):
 
         return self._change("owned", work)
 
+    def do_learned(self, ask: Ask) -> dict:
+        """Blueprints you have, said by hand: any number at once."""
+        known = self.sessions.blueprints
+        ids = list(dict.fromkeys(map(known.one, ask.ids("ids"))))
+        if not ids:
+            raise ValueError("Which blueprints?")
+        if any(tid not in known.recipes for tid in ids):
+            raise ValueError("The game's files don't have that blueprint now. Open this again.")
+        have = known.known().have
+        new = [tid for tid in ids if tid not in have and not known.from_start(tid)]
+        if not new:
+            raise ValueError("You have that already.")
+        return self._know(new, True)
+
+    def do_unlearned(self, ask: Ask) -> dict:
+        """You haven't got these, whoever said so. The game's log has to say it anew."""
+        known = self.sessions.blueprints
+        have, unsure = known.known()
+        if name := ask.text("name"):
+            row = unsure.get(plain(name))
+            if row is None:
+                raise ValueError("That isn't in your records any more.")
+            return self._know([], False, row["what"])
+        ids = [tid for tid in dict.fromkeys(map(known.one, ask.ids("ids"))) if tid in have]
+        if not ids:
+            raise ValueError("That isn't in your records any more.")
+        return self._know(ids, False)
+
+    def do_which(self, ask: Ask) -> dict:
+        """Which one a name in the game's log was, where that can't be told."""
+        known = self.sessions.blueprints
+        row, tid = known.known().unsure.get(plain(ask.text("name"))), known.one(ask.text("id"))
+        if row is None:
+            raise ValueError("That isn't in your records any more.")
+        if tid not in known.recipes:
+            raise ValueError("The game's files don't have that blueprint now. Open this again.")
+        return self._know([tid], True, row["what"])
+
+    def _know(self, ids: list[str], got: bool, said: str = "") -> dict:
+        """``said``: the name in the game's log this is about."""
+        known = self.sessions.blueprints
+        have = known.known().have
+        names = [
+            known.recipes[tid]["name"] if tid in known.recipes else have[tid]["what"] for tid in ids
+        ]
+
+        def work(db, touched, t):
+            rid = ""
+            for tid, name in zip(ids, names, strict=True):
+                rid = known.record(db, name, tid, got, t, **({"said": said} if said else {}))
+                touched("records", rid, new=True)
+            if not ids:
+                rid = touched("records", known.record(db, said, None, got, t), new=True)
+            what = f"{len(ids)} blueprints" if len(ids) > 1 else f"{(names or [said])[0]} blueprint"
+            text = f"You have {what}." if len(ids) > 1 else f"You have the {what}."
+            if not got:
+                text = f"{what[0].upper()}{what[1:]}: no longer recorded as yours."
+            data = {"names": names[:50] or [said], "n": max(1, len(ids))}
+            return Said(text, "record", rid, data, None)
+
+        return self._change("learned" if got else "unlearned", work)
+
+    def do_faction(self, ask: Ask) -> dict:
+        """Which faction the contracts by one title are for, where that can't be told; with
+        none said, they're left out."""
+        rep, title, track = self.sessions.reputation, ask.text("title"), ask.text("track")
+        if not any(plain(u["title"]) == plain(title) for u in rep.state()["unsure"]):
+            raise ValueError("That isn't in your records any more.")
+        if track and track not in rep.tracks:
+            raise ValueError("The game's files don't have that faction now. Open this again.")
+        by = rep.named(track)["by"] if track else ""
+
+        def work(db, touched, t):
+            rid = touched("records", rep.answer(db, title, track or None, t), new=True)
+            said = f"{title}: for {by}." if by else f"{title}: left out."
+            return Said(said, "record", rid, {"title": title, "for": by}, None)
+
+        return self._change("faction", work)
+
+    def do_rank(self, ask: Ask) -> dict:
+        """The rank you have with a faction now, by its place among its ranks, or your
+        reputation itself (``amount``), which says the rank too; neither, you don't say. The
+        same rank again counts what you gain anew."""
+        rep, key, n = self.sessions.reputation, ask.text("track"), ask.body.get("rank")
+        typed = ask.maybe_number("amount")
+        if key not in rep.tracks:
+            raise ValueError("The game's files don't have that faction now. Open this again.")
+        ranks = rep.tracks[key]["ranks"]
+        if n is not None and (isinstance(n, bool) or not isinstance(n, int)):
+            raise ValueError("Which rank?")
+        if n is not None and not 0 <= n < len(ranks):
+            raise ValueError("The game's files don't have that rank now. Open this again.")
+        was, by = rep.said().get(key), rep.named(key)["by"]
+        at = None
+        if typed is not None:
+            if not abs(typed) <= MOST_REP or typed != int(typed):
+                raise ValueError("Your reputation is a whole number.")
+            if (n := rep.rank_at(key, typed)) is None:
+                raise ValueError(f"The lowest rank starts at {ranks[0]['min']:,}.")
+            at = int(typed)
+        elif n is None:
+            if was is None:
+                raise ValueError("Nothing is changed.")
+        elif was is not None and was.rank == n:  # not there yet: what came since didn't count
+            at = was.at
+        elif (stands := rep.standing(key)) and (now := stands["now"]) is not None:
+            at = now if rep.rank_at(key, now) == n else None  # what was counted still fits
+
+        def work(db, touched, t):
+            rid = touched("records", rep.set_rank(db, key, n, t, at, typed is not None), new=True)
+            if n is None:
+                said = f"{by}: rank not set."
+            elif typed is not None:
+                said = f"{by}: {at:,} reputation, {ranks[n]['name']}."
+            elif was is not None and was.rank == n:
+                said = f"{by}: still {ranks[n]['name']}. Counting from here."
+            else:
+                said = f"{by}: you're {ranks[n]['name']}."
+            data = {"with": by, "rank": ranks[n]["name"] if n is not None else None}
+            if typed is not None:
+                data["amount"] = at
+            return Said(said, "record", rid, data, None)
+
+        return self._change("rank", work)
+
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""
         h, name = self._mine(ask), " ".join(ask.text("name").split())[:MAX_TEXT]
@@ -310,7 +477,8 @@ class Cargo(Changing):
     def do_move(self, ask: Ask) -> dict:
         """All or some of it, into a ship or to a place. A ship takes along what other tools
         run and the parts fitted to it; the rest goes along or stays, as the player says."""
-        h, (into, place) = self._mine(ask), self._where(ask)
+        h = self._mine(ask)
+        into, place = self._where(ask, h["kind"])
         n = self._some(ask, h)
         if into is None and place is None:
             raise ValueError("Where is it now?")
@@ -327,7 +495,8 @@ class Cargo(Changing):
             if stay:
                 self._stay(db, touched, h, own, t)
             self._put(db, eid, h["kind"], there, place, t)
-            where = f"in {_title(into)}" if into is not None else f"at {place}"
+            at = "on you" if place == ME else f"at {place}"
+            where = f"in {_title(into)}" if into is not None else at
             data = {"what": h["what"], "amount": n, "stay": stay, **self._to(into, place)}
             return Said(f"{_many(n, h)}: now {where}.", "holding", eid, data, eid)
 
@@ -376,7 +545,7 @@ class Cargo(Changing):
         return self._leave(ask, h, "sold", 0 if price is None else price_of(price, h["what"]))
 
     def _leave(self, ask: Ask, h: sqlite3.Row, why: str, price: int = 0) -> dict:
-        """All or some of an item leaves your hands."""
+        """All or some of an item or a commodity leaves your hands."""
         n = self._some(ask, h)
 
         def work(db, touched, t):
