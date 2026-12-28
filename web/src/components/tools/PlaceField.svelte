@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A field that asks for a place, with the ones the PC knows (decision PR.1).
+  // A field that asks for a place, with the ones the PC knows (decision 416.1).
   import { askPlaces, findPlaces } from "../../lib/suggest";
   import Suggest from "./Suggest.svelte";
 

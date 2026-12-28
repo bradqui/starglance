@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A text field that offers matches while a name is typed (decision PR.1). They're only offered:
+  // A text field that offers matches while a name is typed (decision 416.1). They're only offered:
   // whatever is typed is what the field has, and nothing is picked unless it's picked. The matches
   // are in the page under the field, never over it, so no panel or phone keyboard cuts them off.
   import { OFFERED, WORDS, type Choice } from "../../lib/suggest";

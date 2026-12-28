@@ -1,4 +1,4 @@
-// What a field offers while a name is typed (spec decision PR.1): places from the PC's own list
+// What a field offers while a name is typed (spec decision 416.1): places from the PC's own list
 // (`placelist.py`), for the field in components/tools/Suggest.svelte. Whatever is typed is fine
 // without any of it.
 import { placeKey } from "./cargo";
