@@ -44,7 +44,7 @@ from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn
 from .toolledger import EPS, Came, Key, merge, rounded, session
-from .toolmaterials import INERT, QUALITY_MAX, ore_id
+from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled
 from .toolsales import Sale, Selling, portions, price_of
 from .toolships import things_said
 from .toolstore import NotNow
@@ -289,12 +289,8 @@ class Mining(Selling, Changing):
         )
 
     def rate(self, what: str) -> float | None:
-        row = self.db.execute(
-            "SELECT value FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
-            "AND key = ?",
-            (what,),
-        ).fetchone()
-        return float(row["value"]) if row is not None else None
+        what = what.casefold()
+        return next((r for ore, r in self.rates().items() if ore.casefold() == what), None)
 
     def _record(
         self,
@@ -1563,22 +1559,23 @@ class Mining(Selling, Changing):
     # ------------------------------------------------------------ rates
 
     def rate_set(self, what: str, rate: float | None) -> dict:
-        what = what.strip()
+        """An ore has one rate, however its name is typed: this one replaces those it had."""
+        what = spelled(what)
         if not what or what == INERT:
             raise ValueError("A rate is for an ore.")
+        if rate is not None and not 0 <= rate <= 10_000_000:
+            raise ValueError("A rate in aUEC per SCU.")
         t = self.sessions.clock()
+        was = [r["key"] for r in self._rates() if r["key"].casefold() == what.casefold()]
         with self.store.write() as db:
-            if rate is None:
+            db.executemany(
+                "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
+                "AND key = ?",
+                [(key,) for key in was],
+            )
+            if rate is not None:
                 db.execute(
-                    "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
-                    "AND key = ?",
-                    (what,),
-                )
-            else:
-                if not 0 <= rate <= 10_000_000:
-                    raise ValueError("A rate in aUEC per SCU.")
-                db.execute(
-                    "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+                    "INSERT INTO refs (scope, tool, name, key, value, updated) "
                     "VALUES ('mine', 'mining', 'rate', ?, ?, ?)",
                     (what, str(rate), t),
                 )
@@ -1586,14 +1583,20 @@ class Mining(Selling, Changing):
         self.changed()
         return {"what": what, "rate": rate}
 
+    def _rates(self) -> list[sqlite3.Row]:
+        """As they're kept, the one set last first."""
+        return self.db.execute(
+            "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
+            "AND name = 'rate' ORDER BY updated DESC, rowid DESC"
+        ).fetchall()
+
     def rates(self) -> dict[str, float]:
-        return {
-            r["key"]: float(r["value"])
-            for r in self.db.execute(
-                "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'mining' "
-                "AND name = 'rate'"
-            )
-        }
+        """One for each ore, as the game spells it. Older versions kept a name as it was typed:
+        of two spellings, the rate set last counts."""
+        out: dict[str, tuple[str, float]] = {}
+        for r in self._rates():
+            out.setdefault(r["key"].casefold(), (spelled(r["key"]), float(r["value"])))
+        return dict(out.values())
 
     # ------------------------------------------------------------ what the page gets
 

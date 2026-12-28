@@ -252,6 +252,14 @@ export function auec(x: number): string {
   return a >= 1e6 ? `${(x / 1e6).toFixed(2)}M` : a >= 1e4 ? `${Math.round(x / 1e3)}k` : Math.round(x).toLocaleString();
 }
 
+export const sameOre = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A typed name as `names` spell it, when it's one of them. */
+export const spelled = (what: string, names: string[]): string => names.find((n) => sameOre(n, what)) ?? what.trim();
+
+/** Your rate for an ore, however its name was typed; undefined for none. */
+export const rateOf = (rates: Record<string, number>, what: string): number | undefined => rates[what] ?? rates[Object.keys(rates).find((k) => sameOre(k, what)) ?? ""];
+
 /** Sum lines by what, kind and quality. */
 export function addUp(lists: MLine[][]): MLine[] {
   const m = new Map<string, MLine>();
