@@ -73,6 +73,12 @@ SELL = (
 )
 
 
+def sold(item=COOLER, n=1, price=341, at="7", shop="31"):
+    """An item sold at a kiosk; ``answered(type_="Selling")`` is its answer."""
+    said = kiosk(item, n=n, price=price, at=at, shop=shop)
+    return said.replace("ShopBuyRequest", "ShopSellRequest")
+
+
 def came(*said: tuple[str, int]) -> list:
     """What comes of lines, each with how long after the first it was written."""
     till, out = Till(), []
@@ -114,7 +120,10 @@ def test_two_at_one_kiosk_are_answered_in_their_order():
 
 
 def test_an_answer_about_something_else_is_no_answer():
-    assert parse(answered(type_="Selling")) is None
+    assert parse(answered(type_="Renting")) is None
+    # At one kiosk a sale's answer settles no purchase, nor the other way round.
+    assert came((kiosk(), 0), (answered(type_="Selling"), 400)) == []
+    assert came((sold(), 0), (answered(), 400)) == []
 
 
 def test_off_a_shelf_the_answer_names_nothing():
@@ -168,6 +177,26 @@ def test_a_sale_is_only_that_you_asked():
     assert came((SELL, 0)) == [Sold(T, ALLOY, 9100)]
 
 
+def test_an_item_sold_is_confirmed():
+    yes = answered(type_="Selling")
+    assert came((sold(), 0), (yes, 800)) == [Sold(T, COOLER, 341, n=1)]
+    assert came((sold(n=3), 0), (yes, 800))[0].n == 3
+    assert came((sold(), 0)) == [], "nothing without the kiosk's yes"
+    assert came((sold(), 0), (answered("Failed", type_="Selling"), 800), (yes, 900)) == []
+    assert came((sold(at="7"), 0), (answered(at="8", type_="Selling"), 800)) == []
+
+
+def test_sold_bought_and_sold_again_at_one_kiosk():
+    yes = answered(type_="Selling")
+    lines = (sold(), 0), (yes, 800), (kiosk(), 60_000), (answered(), 60_700)
+    all_of_it = came(*lines, (sold(price=340), 113_000), (yes, 113_900))
+    assert [(type(x), x.t) for x in all_of_it] == [
+        (Sold, T),
+        (Bought, T + 60_000),
+        (Sold, T + 113_000),
+    ]
+
+
 def test_the_stock_list_isnt_a_purchase():
     assert parse(STOCK) is None
 
@@ -196,7 +225,16 @@ def test_what_somebody_writes_isnt_a_shops_line():
 
 
 def test_the_account_number_is_never_read():
-    for text in (kiosk(), answered(), shelf(), shelf_answered(), commodity(), boxes(), SELL):
+    for text in (
+        kiosk(),
+        answered(),
+        shelf(),
+        shelf_answered(),
+        commodity(),
+        boxes(),
+        SELL,
+        sold(),
+    ):
         assert ME not in repr(parse(text))
 
 

@@ -39,6 +39,9 @@ class ToolHost:
         """What can be crafted, from the same files."""
         self.contracts: dict = {}
         """The game's contracts and what they give, from the same files."""
+        self.goods: dict[str, dict] = {}
+        """What the things a shop sells are, from the same files."""
+        self.read_goods: Callable[[], None] = lambda: None
         self.again = False
         """They couldn't be opened, and trying again later may work."""
         self._stop_watching: Callable[[], None] | None = None
@@ -81,9 +84,13 @@ class ToolHost:
         tools.know(self.ships)
         tools.blueprints.know(self.recipes)
         tools.reputation.know(self.contracts)
+        tools.bought.read_goods = lambda: self.read_goods()
+        tools.bought.know(self.goods)
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
         tools.received(*pipeline.blueprints)  # the log is read from its start before this
         tools.over(*pipeline.over)
+        tools.purchased(*pipeline.bought)
+        tools.sales(*pipeline.sold)
         tools.changed()
 
     def know(self, read: dict) -> None:
@@ -103,6 +110,12 @@ class ToolHost:
         self.contracts = read
         if self.server.tools is not None:
             self.server.tools.reputation.know(read)
+
+    def sort(self, goods: dict[str, dict]) -> None:
+        """Another build's things were read (``goods``)."""
+        self.goods = goods
+        if self.server.tools is not None:
+            self.server.tools.bought.know(goods)
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None

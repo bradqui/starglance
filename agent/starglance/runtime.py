@@ -22,6 +22,7 @@ from starglance_shared import Event, Snapshot, Status, Vitals
 from starglance_shared.shipid import has_entity, whole_id
 
 from . import client, game50, gamebuild, gamepass, gameproc
+from .buying import Bought, Sold
 from .direct import STATES, Direct, Overlay, game_state
 from .events import EventDeriver
 from .gameapi import Session
@@ -322,6 +323,7 @@ class Pipeline:
         self._log_active = True
         ship = self.latest.ship if self.latest else None
         got, over = len(self._log.blueprints), len(self._log.over)
+        bought, sold = len(self._log.bought), len(self._log.sold)
         events = self._log.on_log(
             ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
         )
@@ -330,6 +332,10 @@ class Pipeline:
             self._notify("received", one)
         for contract in self._log.over[over:]:
             self._notify("over", contract)
+        for purchase in self._log.bought[bought:]:
+            self._notify("bought", purchase)
+        for sale in self._log.sold[sold:]:
+            self._notify("sold", sale)
         if not quiet:
             for event in events:
                 if not self._stream_says(event.kind):
@@ -351,6 +357,16 @@ class Pipeline:
     def over(self) -> list[Ended]:
         """Every contract of yours the game's log so far says is over (decision 401.1)."""
         return self._log.over
+
+    @property
+    def bought(self) -> list[Bought]:
+        """Everything the game's log so far says you bought."""
+        return self._log.bought
+
+    @property
+    def sold(self) -> list[Sold]:
+        """Everything the game's log so far says you asked to sell."""
+        return self._log.sold
 
     def on_new_log(self) -> None:
         """The game was relaunched (a new Game.log): session state starts over."""

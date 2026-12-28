@@ -1,0 +1,551 @@
+"""What you bought, for every tool to ask.
+
+**Every purchase that went through is kept and shown,** whatever its kind, tracked or not, and
+named or not. The game's log says what it was by the game's own id (``buying.py``); its name and
+its kind come from the player's own game files (``goods.py``), again whenever they change.
+
+- **A purchase is a record,** an Expense of what was paid. Whether it's one of your things too,
+  an entry of the ledger's that came from it, is settled once, when it's first read: when its
+  kind or that very item is tracked, or when a list wants it. Changing what's tracked later
+  changes nothing that was bought before.
+- **Without a name it's in no ledger yet.** It's settled once there is one.
+- **A ship or a vehicle is asked about first:** a rental may look the same in the log.
+- **What you entered by hand comes first.** From ten minutes before a purchase on, the same item
+  entered by hand is that purchase, so it's yours once and paid for once.
+- **One taken back stays taken back:** the line is the same one when it's read again.
+
+What's tracked, the names you gave and how lists count are records as well, the latest of each
+standing, so the Ledger's Undo has them.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import logging
+import sqlite3
+from collections.abc import Callable
+from typing import TYPE_CHECKING, NamedTuple
+
+from .goods import SORTS
+from .toolblueprints import KEEPER, UUID
+from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
+from .toolstore import NotNow
+
+if TYPE_CHECKING:
+    from .buying import Bought
+    from .toolchanges import Touched
+    from .toolkit import Wanted
+    from .toolsessions import ToolSessions
+
+PURCHASE, BACK = "purchase", "not_bought"
+"""A purchase, and one the player took back."""
+MEASURE = "tracking"
+KIND, ITEM, NAME, LISTS, SALES = "kind", "item", "name", "lists", "sales"
+"""What the player said: a kind is tracked, one item is, what an item is called, whether a
+purchase a list wants is counted or asked about, and whether an item's sale is recorded by
+itself or asked about (``toolsold``)."""
+COUNT, ASK, AUTO = "count", "ask", "auto"
+SHIPS, TRADE = "ships", "trade"
+MINE, RENTED = "mine", "rented"
+
+BY_HAND_MS = 10 * 60_000
+"""How long before a purchase something entered by hand can be that purchase."""
+JUST_NOW_MS = 2 * 60_000
+"""How old a purchase is at most, to be where you are now when the log has no place for it."""
+SHOWN, BACK_SHOWN = 100, 20
+NOT_BOUGHT = ("looted", "mined", "crafted")
+"""How something entered by hand was got, that means it wasn't bought."""
+WENT = ("used", "sold", "lost", "handed in")
+
+log = logging.getLogger(__name__)
+
+
+class Said(NamedTuple):
+    """What the player said, the latest of each."""
+
+    kinds: dict[str, bool]
+    items: dict[str, bool]
+    names: dict[str, str]
+    lists: str
+    auto: int | None = None
+    """Since when an item's sale is recorded by itself; None: it's asked about."""
+
+
+class Purchases:
+    def __init__(self, sessions: ToolSessions) -> None:
+        self.sessions = sessions
+        self.goods: dict[str, dict] = {}
+        """Name and kind of everything there is, by the game's id; empty until it's read."""
+        self._told: dict[str, dict] | None = None
+        """The same for what you bought, as it was last read: see ``good``."""
+        self.read_goods: Callable[[], None] = lambda: None
+        """Have the game's files read: seconds of work, so never while you're playing unless
+        you opened a page that shows it."""
+        self._nameless = False
+        """Something was bought that has no name here, and the files weren't read since."""
+        self._waiting: list[Bought] = []
+        """Bought while the records couldn't be written."""
+
+    def know(self, goods: dict[str, dict]) -> None:
+        """What things are was read from the game's files."""
+        self.goods, self._nameless = goods, False
+        self._remember()
+        self._settle()
+        self.sessions.changed()
+
+    def good(self, item: str) -> dict | None:
+        """What something is: as the game's files say, else as they did when it was bought, for
+        an update of the game has them to be read again."""
+        if self._told is None:
+            rows = reversed(self._rows(PURCHASE, BACK))
+            self._told = {self.item(r): own["is"] for r in rows if "is" in (own := self.own(r))}
+        return self.goods.get(item) or self._told.get(item)
+
+    def _remember(self) -> None:
+        """What the files say of each thing you bought is kept with it."""
+        store = self.sessions.store
+        stale = [
+            (r, good)
+            for r in self._rows(PURCHASE, BACK)
+            if (good := self.goods.get(self.item(r))) and self.own(r).get("is") != good
+        ]
+        if not stale or store.newer:
+            return
+        # Refused for now, the next reading has them too.
+        with contextlib.suppress(NotNow), store.write(watching=True) as db:
+            for r, good in stale:
+                self.set(db, r, **{"is": good})
+        self._told = None
+
+    # ------------------------------------------------------------ the records
+
+    def _rows(self, *types: str, before: sqlite3.Row | None = None, most: int = -1) -> list:
+        """The purchases the log told of, the newest first."""
+        at = "AND (t, rowid) < (?, ?)" if before is not None else ""
+        return self.sessions.store.db.execute(
+            f"SELECT rowid, * FROM records WHERE tool = ? AND source != 'entered' "
+            f"AND type IN ({', '.join('?' * len(types))}) {at} ORDER BY t DESC, rowid DESC LIMIT ?",
+            (KEEPER, *types, *((before["t"], before["rowid"]) if before is not None else ()), most),
+        ).fetchall()
+
+    def one(self, rid: str) -> sqlite3.Row:
+        row = self.sessions.store.db.execute(
+            "SELECT rowid, * FROM records WHERE id = ? AND tool = ? AND source != 'entered' "
+            "AND type IN (?, ?)",
+            (rid, KEEPER, PURCHASE, BACK),
+        ).fetchone()
+        if row is None:
+            raise ValueError("That isn't in your records any more.")
+        return row
+
+    @staticmethod
+    def own(row: sqlite3.Row) -> dict:
+        return json.loads(row["details"])[KEEPER]
+
+    @staticmethod
+    def item(row: sqlite3.Row) -> str:
+        return row["what_id"].removeprefix(UUID)
+
+    def same(self, item: str) -> list[sqlite3.Row]:
+        """Every purchase of an item, the newest first."""
+        return [r for r in self._rows(PURCHASE) if self.item(r) == item]
+
+    def set(self, db: sqlite3.Connection, row: sqlite3.Row, **changes) -> None:
+        own = self.own(self.one(row["id"])) | changes
+        db.execute(
+            "UPDATE records SET details = ? WHERE id = ?",
+            (json.dumps({KEEPER: {k: v for k, v in own.items() if v is not None}}), row["id"]),
+        )
+
+    # ------------------------------------------------------------ what the player said
+
+    def said(self) -> Said:
+        said = Said({}, {}, {}, COUNT)
+        lists, auto = COUNT, None
+        for r in self.sessions.store.db.execute(
+            "SELECT * FROM records WHERE measure = ? ORDER BY t, rowid", (MEASURE,)
+        ):
+            own, item = self.own(r), (r["what_id"] or "").removeprefix(UUID)
+            if r["type"] == KIND:
+                said.kinds[r["what"]] = own["on"]
+            elif r["type"] == ITEM:
+                said.items.pop(item, None)
+                if own["on"] is not None:
+                    said.items[item] = own["on"]
+            elif r["type"] == NAME:
+                said.names[item] = r["what"]
+            elif r["type"] == LISTS:
+                lists = r["what"]
+            elif r["type"] == SALES:
+                auto = None if r["what"] != AUTO else r["t"] if auto is None else auto
+        return said._replace(lists=lists, auto=auto)
+
+    def say(
+        self, db, type: str, t: int, *, item: str | None = None, what: str = "", on=None
+    ) -> str:
+        """Keep what the player said: a record, whose id it returns."""
+        return self.sessions.ledger.record(
+            db,
+            tool=KEEPER,
+            type=type,
+            direction="in",
+            measure=MEASURE,
+            amount=1,
+            unit="count",
+            t=t,
+            whose=self.sessions.handle,
+            key=(what, MEASURE, None),
+            what_id=f"{UUID}{item}" if item else None,
+            details={"on": on},
+        )
+
+    def kind_on(self, kind: str, said: Said) -> bool:
+        return said.kinds.get(kind, SORTS[kind].on)
+
+    def tracked(self, item: str, said: Said) -> bool | None:
+        """The next one bought goes in the ledger; None: its kind isn't known, and nothing was
+        said of the item."""
+        if item in said.items:
+            return said.items[item]
+        good = self.good(item)
+        return self.kind_on(good["kind"], said) if good is not None else None
+
+    def name(self, item: str, said: Said) -> str | None:
+        good = self.good(item)
+        return good["name"] if good is not None else said.names.get(item)
+
+    # ------------------------------------------------------------ what the log said
+
+    def came(self, *new: Bought) -> None:
+        store = self.sessions.store
+        if store.newer or not (new := [*self._waiting, *new]):
+            return
+        self._waiting = []
+        kept = {(self.item(r), r["t"]) for r in self._rows(PURCHASE, BACK)}
+        fresh = [x for x in dict.fromkeys(new) if (x.item, x.t) not in kept]
+        if not fresh:
+            return
+        try:
+            with store.write(watching=True) as db:
+                for x in fresh:
+                    self._keep_record(db, x)
+        except NotNow:
+            self._waiting = new
+            return
+        self.named(*(x.item for x in fresh))
+        self.sessions.changed()
+
+    def named(self, *items: str) -> None:
+        """These were bought or sold: the game's files are read for what has no name here."""
+        if any(self.good(x) is None for x in items):
+            self._nameless = True
+            self._read_if_calm()
+
+    def opened(self) -> None:
+        """A page that shows what things are is open."""
+        if self._nameless:
+            self._nameless = False
+            self.read_goods()
+
+    def _read_if_calm(self) -> None:
+        if not self.sessions.in_game():
+            self.opened()
+
+    def again(self) -> None:
+        """Every half minute: what couldn't be written then, or was better left until you had
+        stopped playing."""
+        self._read_if_calm()
+        if self._waiting:
+            self.came()
+        else:
+            self._settle()
+
+    def _place(self, x: Bought) -> str | None:
+        near = abs(self.sessions.clock() - x.t) <= JUST_NOW_MS
+        return x.place or (self.sessions.place if near else None)
+
+    def _keep_record(self, db: sqlite3.Connection, x: Bought) -> None:
+        led, said = self.sessions.ledger, self.said()
+        rid = led.record(
+            db,
+            tool=KEEPER,
+            type=PURCHASE,
+            role="expense",
+            direction="out",
+            measure="aUEC",
+            amount=x.paid,
+            unit="aUEC",
+            t=x.t,
+            whose=x.whose or self.sessions.handle,
+            key=(x.cls, "bought", None),
+            what_id=f"{UUID}{x.item}",
+            source="seen" if x.sure else "assumed",
+            details={
+                "cls": x.cls,
+                "n": x.n,
+                "unit": x.unit,
+                "place": self._place(x),
+                **({"is": good} if (good := self.good(x.item)) else {}),
+            },
+        )
+        self._told = None  # this one is among them now
+        self.sessions.store.event(
+            db,
+            tool=KEEPER,
+            t=x.t,
+            subject="record",
+            subject_id=rid,
+            kind="purchase",
+            source="seen" if x.sure else "assumed",
+            data={"item": x.item, "n": x.n, "paid": x.paid},
+        )
+        ids = [f"{UUID}{x.item}", *([f"class:{x.cls}"] if x.cls else [])]
+        left = x.n
+        for eid in led.by_hand(ids, x.unit, x.t - BY_HAND_MS, NOT_BOUGHT):
+            if left > EPS:
+                left -= led.confirm(db, eid, rid, left, x.paid / x.n)
+        if left > EPS:
+            self._settle_one(db, self.one(rid), said, first=True)
+        else:
+            self.set(db, self.one(rid), tracked=True)
+
+    # ------------------------------------------------------------ in the ledger, or not
+
+    def _settle(self) -> None:
+        """The ones that couldn't be settled for want of a name, now that there may be one."""
+        store, said = self.sessions.store, self.said()
+        if store.newer:
+            return
+        due = []
+        for r in self._rows(PURCHASE):
+            own = self.own(r)
+            if ("tracked" not in own or own.get("due")) and self.name(self.item(r), said):
+                due.append(r)
+        if not due:
+            return
+        try:
+            with store.write(watching=True) as db:
+                for r in reversed(due):  # the oldest first, as they were bought
+                    self._settle_one(db, r, said)
+        except NotNow:
+            return  # the next half minute asks again
+        self.sessions.changed()
+
+    def settle(self, db, touched: Touched, item: str) -> None:
+        """What was waiting for a name, now that the player gave it one."""
+        said = self.said()
+        for r in reversed(self.same(item)):
+            own = self.own(r)
+            if "tracked" not in own or own.get("due"):
+                touched("records", r["id"])
+                self._settle_one(db, r, said, touched=touched)
+
+    def _settle_one(
+        self, db, row: sqlite3.Row, said: Said, first: bool = False, touched: Touched | None = None
+    ) -> None:
+        """Whether it's one of your things: settled once, ``due`` while it has no name."""
+        item, own = self.item(row), self.own(row)
+        name = self.name(item, said)
+        wanted = self.wanted(row, said) if first else []
+        tracked = own.get("tracked")
+        if tracked is None:
+            # What's been said of the item since it was bought is for later ones.
+            tracked = self.tracked(item, said if first else said._replace(items={}))
+        if wanted and said.lists == COUNT:
+            tracked = True
+        if tracked is None and name is not None:
+            tracked = False  # the player named it, and its kind isn't known
+        offered = True if wanted and said.lists == ASK else own.get("offered")
+        due = True if tracked and name is None else None
+        self.set(db, row, tracked=tracked, due=due, offered=offered)
+        if tracked and name is not None and not self.is_ship(item):
+            self.keep(db, touched, row["id"], self.sessions.clock())
+
+    def is_ship(self, item: str) -> bool:
+        """Asked about before it's yours: a ship, a vehicle or a power suit."""
+        return (self.good(item) or {}).get("kind") == SHIPS
+
+    def wanted(self, row: sqlite3.Row, said: Said) -> list[Wanted]:
+        """The lists that want what was bought, in the order they count."""
+        own, item = self.own(row), self.item(row)
+        what = (item, self.name(item, said) or "")
+        return [
+            w
+            for tool in self.sessions.tools.values()
+            for w in tool.wants(what, own["unit"])
+            if w.n > EPS
+        ]
+
+    def left_out(self, row: sqlite3.Row) -> float:
+        """How much of it never went in the ledger."""
+        went = self.sessions.ledger.went([row["id"]]).get(row["id"], [])
+        return rounded(self.own(row)["n"] - sum(w.amount for w in went))
+
+    def keep(self, db, touched: Touched | None, rid: str, t: int) -> str:
+        """It's yours: in the ledger, where it was bought, and counted for the lists that want
+        it. Returns the entry. For a ship or vehicle this is the player's yes."""
+        led, said, row = self.sessions.ledger, self.said(), self.one(rid)
+        own, item = self.own(row), self.item(row)
+        name, n = self.name(item, said), self.left_out(row)
+        if name is None:
+            raise ValueError("It has no name yet. Say what it is first.")
+        if row["type"] != PURCHASE or n <= EPS:
+            raise ValueError("That's in the Ledger already.")
+        good = self.good(item) or {}
+        kind, what_id, called = "item", f"{UUID}{item}", None
+        if good.get("ship"):
+            kind, what_id = "ship", f"class:{own['cls']}"
+            name = self._model(own["cls"], name)
+            called = self.sessions.yours.called(name)
+        elif own["unit"] == "SCU":
+            kind = "refined" if good.get("refined") else COMMODITY
+        eid = led.add(
+            db,
+            kind,
+            name,
+            what_id=what_id,
+            amount=n,
+            t=row["t"],
+            source=row["source"],
+            state="owned" if kind == "ship" else "stored",
+            whose=row["whose"],
+            place=own.get("place"),
+            name=called,
+            tool=KEEPER,
+            unit=own["unit"],
+            details={"bought": rid},
+        )
+        if touched is not None:
+            touched("records", rid)
+            touched("entry", eid, new=True)
+        led.known(db, eid, row["t"], own.get("place"), self.sessions.where)
+        led.set_came(db, eid, {Source("purchase", rid): n})
+        answer = MINE if good.get("kind") == SHIPS else own.get("answer")
+        self.set(db, row, tracked=True, due=None, answer=answer)
+        if said.lists == COUNT:
+            for w in self.wanted(row, said):
+                if (use := min(n, w.n)) > EPS:
+                    led.claim(db, w.kind, w.line, eid, use, t)
+                    n -= use
+        return eid
+
+    def _model(self, cls: str, name: str) -> str:
+        """What to call a ship. A variant's name can be its base model's: when today's files
+        don't list the class, that's said with the name, so no tool takes it for the other."""
+        facts = self.sessions.ships
+        listed = facts.ship(f"class:{cls}", None) if facts is not None else None
+        if listed is not None:
+            return listed.name
+        return f"{name} ({cls})" if facts is not None and facts.ship(None, name) else name
+
+    # ------------------------------------------------------------ taking one back
+
+    def take_back(self, db, touched: Touched, rid: str, t: int) -> None:
+        """It wasn't bought: what's left of it isn't yours, and it cost nothing."""
+        led, row = self.sessions.ledger, self.one(rid)
+        live = [w for w in led.went([rid]).get(rid, []) if w.phase != "gone"]
+        for w in live:
+            if led.inside(w.id):
+                raise ValueError(f"There are things in {led.called(w.id)}. Take them out first.")
+        touched("records", row["id"])
+        for w in live:
+            touched("entry", w.id)
+            gone = led.part(db, w.id, w.amount, WRONG, t)
+            touched("entry", gone, new=True)  # when it was split off; else it's named already
+            led.unbuy(db, gone)
+        self._mark(db, rid, BACK, None)
+
+    def _mark(self, db: sqlite3.Connection, rid: str, type: str, role: str | None) -> None:
+        """One that was taken back is nobody's expense."""
+        db.execute("UPDATE records SET type = ?, role = ? WHERE id = ?", (type, role, rid))
+
+    def put_back(self, db, touched: Touched, rid: str, t: int) -> None:
+        """It was bought after all: yours again, if it was."""
+        row = self.one(rid)
+        touched("records", rid)
+        self._mark(db, rid, PURCHASE, "expense")
+        own = self.own(row)
+        asks = self.is_ship(self.item(row)) and own.get("answer") != MINE
+        if own.get("tracked") and not own.get("due") and not asks and self.left_out(row) > EPS:
+            self.keep(db, touched, rid, t)
+
+    # ------------------------------------------------------------ the page
+
+    def shown(self, rows: list[sqlite3.Row], said: Said) -> list[dict]:
+        led = self.sessions.ledger
+        went = led.went([r["id"] for r in rows])
+        tools = self.sessions.tools.values()
+        out = []
+        for r in rows:
+            own, item, back = self.own(r), self.item(r), r["type"] == BACK
+            good, name = self.good(item), self.name(item, said)
+            live = [w for w in went.get(r["id"], []) if w.phase != "gone"]
+            gone = [w.state for w in went.get(r["id"], []) if w.phase == "gone"]
+            counts = []
+            for kind, line, n in led.claims_on([w.id for w in went.get(r["id"], [])]):
+                called = next((x for tool in tools if (x := tool.list_of(kind, line))), None)
+                if called is not None:
+                    counts.append({"need": line, "list": called, "n": rounded(n)})
+            became = next((s for s in reversed(gone) if s in WENT), None) if not live else None
+            if own.get("answer") == RENTED:
+                became = RENTED
+            asks = (
+                not back
+                and self.is_ship(item)
+                and bool(own.get("tracked"))
+                and not own.get("answer")
+                and not live
+                and not gone
+            )
+            wants = self.wanted(r, said) if own.get("offered") and not back and not counts else []
+            out.append(
+                {
+                    "id": r["id"],
+                    "item": item,
+                    "name": name,
+                    "kind": good["kind"] if good is not None else None,
+                    "t": r["t"],
+                    "n": own["n"],
+                    "unit": own["unit"],
+                    "paid": round(r["amount"]),
+                    "place": own.get("place"),
+                    "sure": r["source"] == "seen",
+                    "tracked": bool(self.tracked(item, said)),
+                    "asks": asks,
+                    "entries": [w.id for w in live],
+                    "left": rounded(sum(w.amount for w in live)),
+                    "became": became,
+                    "counts": counts,
+                    "wanted": [{"need": w.line, "list": w.name, "n": rounded(w.n)} for w in wants],
+                }
+            )
+        return out
+
+    def state(self) -> dict:
+        said, rows = self.said(), self._rows(PURCHASE)
+        own = [
+            {
+                "item": item,
+                "name": self.name(item, said),
+                "kind": (self.good(item) or {}).get("kind"),
+                "on": on,
+            }
+            for item, on in said.items.items()
+        ]
+        return {
+            "read": bool(self.goods),
+            "kinds": [
+                {"id": k, "label": s.label, "on": self.kind_on(k, said)} for k, s in SORTS.items()
+            ],
+            "own": sorted(own, key=lambda x: (x["name"] or "").casefold()),
+            "lists": said.lists,
+            "sales": ASK if said.auto is None else AUTO,
+            "rows": self.shown(rows[:SHOWN], said),
+            "older": max(0, len(rows) - SHOWN),
+            "back": self.shown(self._rows(BACK, most=BACK_SHOWN), said),
+            "sold": [],
+        }
+
+    def older(self, before: str) -> list[dict]:
+        return self.shown(self._rows(PURCHASE, before=self.one(before), most=SHOWN), self.said())

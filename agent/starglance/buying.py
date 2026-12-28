@@ -10,8 +10,10 @@ settles nothing but a request of its own sort:
 - **Commodities:** nothing says how it went. The boxes that come for you do, right after, so
   what's bought that way is worked out (``Bought.sure``).
 
-**A request without its answer is nothing.** A sale has none at all, and its line has the
-amount wrong, so ``Sold`` is only what the player can be asked about.
+**A request without its answer is nothing,** and an item sold at a kiosk has one, as an item
+bought there has. **A commodity's sale has none at all,** and its line has the amount wrong. So
+``Sold`` says which of the two it is (``n``), and neither says which one of yours it was.
+Only a kiosk's sale of an item has been seen: a shelf may have one that isn't read here.
 
 The lines have your account's number too: it isn't read, and a line this knows is never to be
 kept. This is read by ``gamelog.py``, so it takes nothing from there.
@@ -39,6 +41,8 @@ _GUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _IN_SCU = {"cSCU": 100, "SCU": 1}
 
 KIOSK, SHELF, COMMODITY, SALE = "kiosk", "shelf", "commodity", "sale"
+SOLD = "sold"
+"""An item sold at a kiosk."""
 
 
 class Line(NamedTuple):
@@ -76,14 +80,18 @@ class Bought(NamedTuple):
 
 
 class Sold(NamedTuple):
-    """A commodity you asked to sell. Nothing says whether it was, or how much of it."""
+    """Items a kiosk took, or a commodity you asked to sell: nothing says whether that was
+    sold, or how much of it."""
 
     t: int
     item: str
     got: int
-    """Probably for all of it, in aUEC."""
+    """In aUEC, probably for all of it. Every item sold that was seen was a single one, so
+    whether its price is for all or for each isn't known: the player can put it right."""
     place: str | None = None
     whose: str | None = None
+    n: int = 0
+    """How many items, which were sold; 0 for a commodity."""
 
 
 def _number(text: str) -> float | None:
@@ -131,7 +139,10 @@ def parse(line: str) -> Line | None:
         case "ShopUI", "SendShopBuyRequest":
             return _item(KIOSK, kiosk, of)
         case "ShopUI", "RmShopFlowResponse":
-            return Line(KIOSK, ok, kiosk) if of.get("type") == "Buying" else None
+            sort = {"Buying": KIOSK, "Selling": SOLD}.get(of.get("type", ""))
+            return Line(sort, ok, kiosk) if sort else None
+        case "ShopUI", "SendShopSellRequest":
+            return _item(SOLD, kiosk, of)
         case "Shopping", "SendStandardItemBuyRequest":
             return _item(SHELF, (), of)
         case "Shopping", "RmShopFlowResponse":
@@ -170,5 +181,7 @@ class Till:
                 del self._waiting[i]
                 if not line.ok:
                     return None
+                if x.sort == SOLD:
+                    return Sold(at, x.item, x.paid, n=max(1, round(x.n)))
                 return Bought(at, x.item, x.cls, x.n, x.unit, x.paid, x.sort != COMMODITY)
         return None

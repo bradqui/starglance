@@ -15,7 +15,7 @@ export interface Held {
   /** What it's in there: a ship, a bag. */
   inside?: string | null;
   /** How you got it, when you said. */
-  by?: CameBy | null;
+  by?: CameBy | "crafted" | null;
   /** Material's, when it's known. */
   quality?: number | null;
   price?: number | null;

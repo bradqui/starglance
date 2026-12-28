@@ -130,7 +130,9 @@ class Selling(Tool):
         return self.done(said)
 
     def runs(self, came: Came) -> list[dict]:
-        """The sessions these came from, oldest first; ``id`` None: yours already, from none."""
+        """The sessions these came from, oldest first; ``id`` None: yours already, from none. What
+        was bought came from no ore of yours."""
+        came = {s: x for s, x in came.items() if s.kind != "purchase"}
         out = []
         for sid, amount in by_run(came).items():
             row = self.db.execute("SELECT started FROM sessions WHERE id = ?", (sid,)).fetchone()
