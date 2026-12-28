@@ -86,12 +86,22 @@ export function withHeads(list: readonly Entry[]): Item[] {
 const MARKS = /\p{M}+/gu;
 const TAGS = /<\/?[a-z][a-z0-9]*>/g;
 
+/** Text with its tags taken out, again until none is left: taking one out can leave another
+ *  ("<<b>i>" is "<i>" after one pass). */
+function untagged(text: string): string {
+  let last: string;
+  do {
+    last = text;
+    text = text.replace(TAGS, "");
+  } while (text !== last);
+  return text;
+}
+
 /** Text as a search compares it: no accents, no capitals, no tags, one kind of quote and
  *  one space between words. "Paramètres" is found by "parametres", and "Choose <b>Open</b>"
  *  by "choose open". */
 export function fold(text: string): string {
-  return text
-    .replace(TAGS, "")
+  return untagged(text)
     .normalize("NFKD")
     .replace(MARKS, "")
     .replace(/[\u2018\u2019\u02BC]/g, "'")

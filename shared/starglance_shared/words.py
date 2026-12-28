@@ -137,7 +137,9 @@ def nearest(asked: object, supplied: Iterable[str]) -> str | None:
     return next((t for t in have if t.lower().split("-")[0] == primary), None)
 
 
-_RANGE = re.compile(r"\s*([A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)\s*(?:;\s*q\s*=\s*([0-9.]{1,6}))?\s*")
+# One language range, with the spaces around it already taken off: no two runs of spaces
+# stand side by side, so a header that is nothing but spaces is read in one pass.
+_RANGE = re.compile(r"([A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*)(?:\s*;\s*q\s*=\s*([0-9.]{1,6}))?")
 _LONGEST_HEADER = 1000
 _MOST_RANGES = 30
 
@@ -152,7 +154,7 @@ def accepted(header: object, supplied: Iterable[str]) -> str:
     have = list(supplied)
     wanted: list[tuple[float, int, str]] = []
     for at, part in enumerate(header.split(",")[:_MOST_RANGES]):
-        m = _RANGE.fullmatch(part)
+        m = _RANGE.fullmatch(part.strip())
         if m is None:
             continue  # "*", or nothing a language is
         try:
