@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
+from starglance.gamelog import Ended, Received
 from starglance.localserver import LocalServer
 from starglance.mounts import Livery
 from starglance.runtime import Pipeline
@@ -203,6 +204,20 @@ def cargo_samples(tools):
     yield {"action": "lost", "id": shield, "amount": 1}
     yield {"action": "known", "id": shield}
     yield {"action": "forget", "id": shield}
+    tools.blueprints.know(SHELF.recipes)
+    yield {"action": "blueprints"}
+    yield {"action": "recipe", "id": THING}
+    yield {"action": "learned", "ids": [THING]}
+    yield {"action": "unlearned", "ids": [THING]}
+    tools.received(Received(T0, "Example Riddle", None))
+    yield {"action": "which", "name": "Example Riddle", "id": THING}
+    yield {"action": "factions"}
+    tools.over(Ended(T0, "complete", "Example Errand", ("50 Rep",), None, False, None))
+    yield {"action": "faction", "title": "Example Errand"}
+    ranks = [{"name": "Example Novice", "min": 0}, {"name": "Example Expert", "min": 900}]
+    track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
+    tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
+    yield {"action": "rank", "track": "yards/haul", "rank": 1}
 
 
 def spacedock_samples(tools):
@@ -234,7 +249,7 @@ QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look", "ships", "not_destroyed"},
+    "cargo": {"look", "ships", "blueprints", "recipe", "factions", "not_destroyed"},
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {
