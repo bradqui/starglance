@@ -3,6 +3,7 @@
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { justBought, type Purchase } from "../../../lib/justbought";
   import { lists } from "../../../lib/lists.svelte";
   import { lootPicks, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
@@ -15,12 +16,14 @@
   import PartStats from "../PartStats.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
+  import JustBought from "./JustBought.svelte";
   import Shops from "./Shops.svelte";
   import Yours from "./Yours.svelte";
 
   let {
     line,
     materials,
+    purchases,
     renew,
     now,
     here,
@@ -34,6 +37,8 @@
     line: Line;
     /** The list's, for one that's crafted. */
     materials: Material[];
+    /** What the game's log says you bought. */
+    purchases: Purchase[];
     /** Its recipe is another in the version that's installed now. */
     renew: boolean;
     /** A material was picked, to see how to get it. */
@@ -82,6 +87,20 @@
   });
   const cost = $derived(parsePrice(paid));
   const badCost = $derived(Number.isNaN(cost));
+  // Bought just now, and Got it pressed: is it the same one? (407.2)
+  let asking = $state<number | null>(null);
+  let again: () => void = got;
+  $effect(() => {
+    void lineId;
+    asking = null;
+  });
+  function sure(then: () => void) {
+    if (justBought(purchases, line.id, now)) {
+      again = then;
+      asking = n;
+    } else then();
+  }
+  const another = () => void changeShopping({ action: "got", need: line.id, amount: n, place });
   async function got() {
     if (badCost && !looting) return;
     await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null && !looting ? { price: cost } : {}) });
@@ -153,6 +172,8 @@
 
 {#if item?.offers.length && line.left && !line.craft && line.how?.t !== "loot"}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
 
+<JustBought need={line.id} unit={line.unit} rows={purchases} {now} {writes} />
+
 {#if line.craft && line.left}
   <section>
     <h3><span class="chip waychip craft">Craft</span><span class="sub">{craftTime(line.craft.s)} each</span></h3>
@@ -182,7 +203,8 @@
       <p class="sub after">
         {ready ? `You have the materials for ${ready === line.left ? (ready === 1 ? "it" : "all of them") : ready}.` : "Not all its materials are counted for this list yet."} Crafted takes what was counted off your records.
       </p>
-      <button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "got", need: line.id, amount: n, place })}>Got it another way</button>
+      <button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => sure(another)}>Got it another way</button>
+      <JustBought question need={line.id} unit={line.unit} rows={purchases} {now} {writes} bind:asking onmore={() => again()} />
     {/if}
   </section>
 {:else if writes && line.left}
@@ -192,13 +214,14 @@
       <span class="set-field"><span>How many</span><Amount label="How many you got" bind:value={n} /></span>
       <label class="set-field"><span>Where they are</span><input class="set-input" maxlength="80" placeholder="Optional" bind:value={place} /></label>
       {#if !looting}<label class="set-field"><span>Paid for each</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
-      <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={got}>Got it</button>
+      <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={() => sure(got)}>Got it</button>
     </div>
     {#if badCost && !looting}<p class="set-alert warn">What you paid is a whole number, or nothing.</p>{/if}
+    <JustBought question need={line.id} unit={line.unit} rows={purchases} {now} {writes} bind:asking onmore={() => again()} />
   </section>
 {/if}
 
-<Yours {line} {now} {writes} />
+<Yours {line} {purchases} {now} {writes} />
 
 {#if item}
   <section>
