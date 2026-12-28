@@ -70,11 +70,11 @@ describe("a language file's strings", () => {
   });
 
   it("are no bigger together than one language may be", () => {
-    const big = { english: Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`a.k${i}`, "x"])), locked: new Set<string>() };
+    const big = { english: Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`a.k${i}`, "x"])), locked: new Set<string>() };
     const words = Object.fromEntries(Object.keys(big.english).map((k) => [k, "é".repeat(1500)])); // 3,000 bytes each
     const { language, report } = readLanguage({ name: "Big", words }, big, false)!;
     expect(report.over).toBe(true);
-    expect(report.taken + report.dropped).toBe(200);
+    expect(report.taken + report.dropped).toBe(300);
     expect(weight(language)).toBeLessThanOrEqual(MAX_LANGUAGE_BYTES);
     expect(report.taken).toBeGreaterThan(100);
   });
