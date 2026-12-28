@@ -34,9 +34,11 @@ export interface OwnLanguage {
 }
 
 /** How many are kept, how big one may be and how big all of them together, as they weigh in
- *  a file. All of them go to the PC in one request (agent/starglance/kept.py). */
+ *  a file. All of them go to the PC in one request (agent/starglance/kept.py). One has room
+ *  for a whole translation and more: with every tool's page in, the longest (Japanese)
+ *  weighs about 410,000, and own.test.ts fails before a supplied language outgrows it. */
 export const MAX_LANGUAGES = 8;
-export const MAX_LANGUAGE_BYTES = 400_000;
+export const MAX_LANGUAGE_BYTES = 700_000;
 export const MAX_LANGUAGES_BYTES = 900_000;
 /** The most strings looked at in one. English has under 4,000. */
 const MAX_STRINGS = 20_000;
