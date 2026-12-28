@@ -271,6 +271,8 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 
 **In another language.** A notice is logged as the player sees it, after the game's language file is applied: the game's own for `g_language`, or one the player put in `data\Localization\<language>\global.ini` (community translations, StarStrings). The texts below are the English ones. `agent/starglance/gamelang.py` turns a notice in another language back into its English by the game's key for it (decision 329.1), and lists those keys.
 
+**The game's own names.** A place, a planet or moon, a named destination and the ship list are named from the English `global.ini` (`places.py`), an action's label, description and category too (`bindings.py`), and those English names are what a snapshot, an event, the recent buffer, a report and a hub get: hubs and pages compare names as text. The same keys are read from the game's language as well, where it isn't plain English (decision 376.1): the agent tells its own pages and paired devices, in a `game_names` message that is no part of the wire schema, what each English name it has given is called in that language, and an action in `GET /api/actions` carries `label_local`, `description_local` and `category_local` where they differ. A name the language's file lacks (the game's own files have about a quarter of the English one's lines, and four of the ten languages next to no place names) stays English, as it does in the game. Names Starglance puts together (`Pyro Gateway`, a cluster, `Nav point`) have no key and stay English. Star Citizen 5.0's `display_name`s are passed on as the game sends them; which language they come in hasn't been seen.
+
 **What we use**
 
 | What | Line | Notes |

@@ -4,6 +4,7 @@
   import { avatarUrl } from "../../lib/safe";
   import type { PanelCtx } from "../../lib/context";
   import { ago, destinationName, placeText, roleName } from "../../lib/format";
+  import { asItCame, gameName } from "../../lib/gamenames.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import type { Prefs } from "../../lib/prefs.svelte";
   import type { Trends } from "../../lib/trends.svelte";
@@ -132,8 +133,11 @@
     snap ? { snap, ship, events, trends, prefs, now, who: isMe ? undefined : member.name, shares: member.shares, wing: isMe ? wing : null } : null,
   );
   const loc = $derived(snap?.location ?? null);
+  // Your own game's names in its language, on this PC's pages (decision 376.1); another
+  // member's as their PC sent them.
+  const named = $derived(isMe ? gameName : asItCame);
   const place = $derived(
-    placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }),
+    placeText(loc, { locomotion: snap?.status?.locomotion, landed: ship?.landed, quantum: ship?.flight.quantum }, named),
   );
   const same = $derived(!isMe && !!myShard && loc?.shard === myShard);
   // Your own ship's Actions, through the hub to your PC that's playing (spec decision 64),
@@ -174,7 +178,7 @@
     if (member.presence === "offline") return member.last_seen ? t("member.where.offline_seen", { ago: ago(member.last_seen, now) }) : t("presence.offline");
     if (member.presence === "stale") return t("presence.stale");
     if (member.presence === "idle") return t("member.where.idle");
-    if (ship) return snap?.status?.role ? t("roster.line.ship_role", { ship: ship.model, role: roleName(snap.status.role) }) : ship.model;
+    if (ship) return snap?.status?.role ? t("roster.line.ship_role", { ship: named(ship.model), role: roleName(snap.status.role) }) : named(ship.model);
     return footLine({ ...member, locomotion: snap?.status?.locomotion ?? member.locomotion }, nameOf);
   });
   // (Whether it's quantum travel is asked of the ship, never of the chip's own word.)
@@ -195,7 +199,7 @@
       <b class="display">{member.name}{#if isMe}<em>{t("member.you")}</em>{/if}</b>
       <small class="p-{member.presence}">{where}</small>
     </div>
-    {#if loc}<LocationChips {loc} {place} sameServer={same} />{/if}
+    {#if loc}<LocationChips {loc} {place} sameServer={same} {named} />{/if}
     {#if canAct}
       <button
         class="acts tap"
@@ -209,8 +213,8 @@
       <small class="crewhint">{t("member.actions.crew_hint")}</small>
     {/if}
     {#if mode}
-      <span class="mode {mode}" title={quantum && loc?.route?.destination ? t("topbar.quantum_to", { destination: destinationName(loc.route.destination) }) : undefined}
-        >{modeText}{#if quantum && loc?.route?.destination}<small>{destinationName(loc.route.destination)}</small>{/if}</span
+      <span class="mode {mode}" title={quantum && loc?.route?.destination ? t("topbar.quantum_to", { destination: destinationName(named(loc.route.destination)) }) : undefined}
+        >{modeText}{#if quantum && loc?.route?.destination}<small>{destinationName(named(loc.route.destination))}</small>{/if}</span
       >
     {/if}
     {#if !isMe && theirs?.save}

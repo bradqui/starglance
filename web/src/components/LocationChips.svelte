@@ -6,6 +6,7 @@
   // fleet's cards do: the row wraps onto a line it doesn't show, and the least important
   // leave until it doesn't). The server is there only where asked (the full bar's is in Live).
   import { destinationName, shardLabel } from "../lib/format";
+  import { asItCame } from "../lib/gamenames.svelte";
   import { byPriority } from "../lib/priority";
   import { t } from "../lib/lang/lang.svelte";
 
@@ -28,6 +29,7 @@
     place = null,
     route = null,
     bar = false,
+    named = asItCame,
   }: {
     loc: Where;
     server?: boolean;
@@ -37,11 +39,14 @@
     route?: { destination: string | null; state: string } | null;
     /** The cockpit's top bar (decision 278.1). */
     bar?: boolean;
+    /** How one of the game's own names is shown: your own game's in its language
+     * (lib/gamenames.svelte.ts), anybody else's as it came. */
+    named?: (name: string) => string;
   } = $props();
   // Where the route goes and how far along it is, as one phrase: "Lorville · en route".
   const routeText = (r: { destination: string | null; state: string }) =>
-    r.destination == null ? t("place.route.unnamed", { state: r.state }) : t("place.route.named", { destination: destinationName(r.destination), state: r.state });
-  const wanted = $derived(loc.jurisdiction ? t("place.crimestat.wanted_by", { jurisdiction: loc.jurisdiction }) : t("place.crimestat.wanted"));
+    r.destination == null ? t("place.route.unnamed", { state: r.state }) : t("place.route.named", { destination: destinationName(named(r.destination)), state: r.state });
+  const wanted = $derived(loc.jurisdiction ? t("place.crimestat.wanted_by", { jurisdiction: named(loc.jurisdiction) }) : t("place.crimestat.wanted"));
   const serverTitle = $derived(sameServer ? t("place.server.title_same", { shard: String(loc.shard) }) : t("place.server.title", { shard: String(loc.shard) }));
   const shard = $derived(shardLabel(loc.shard));
 </script>
@@ -50,7 +55,7 @@
   <div class="where inbar" aria-label={t("place.label")} use:byPriority>
     {#if place}<span class="place" data-fit="cut" title={t("place.title")}>{place}</span>{/if}
     {#if loc.system}
-      <span class="opt wsys" data-p="3" data-fit="cut" title={t("place.system.title")}>{place ? "· " : ""}{loc.system}</span>
+      <span class="opt wsys" data-p="3" data-fit="cut" title={t("place.system.title")}>{place ? "· " : ""}{named(loc.system)}</span>
     {/if}
     {#if route}
       <span class="kv" title={t("place.route.title")}
@@ -69,7 +74,7 @@
     {#if loc.jurisdiction}
       <span class="opt wjur" data-p="2" data-fit="cut" title={t("place.jurisdiction.title_bar")}
         ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11 M5 13.5h6 M3 4.5h10 M3 4.5 1.2 9h3.6Z M13 4.5 11.2 9h3.6Z" /></svg
-        >{loc.jurisdiction}</span
+        >{named(loc.jurisdiction)}</span
       >
     {/if}
     {#if server && shard}
@@ -95,9 +100,9 @@
   {:else if loc.monitored === false}
     <span class="z warn" data-fit="cut" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
   {/if}
-  {#if loc.system}<span class="kv sys" title={t("place.system.title")}><b>{t("place.system.label")}</b><span>{loc.system}</span></span>{/if}
+  {#if loc.system}<span class="kv sys" title={t("place.system.title")}><b>{t("place.system.label")}</b><span>{named(loc.system)}</span></span>{/if}
   {#if loc.jurisdiction}
-    <span class="kv jur" title={t("place.jurisdiction.title")}><b>{t("place.jurisdiction.label")}</b><span>{loc.jurisdiction}</span></span>
+    <span class="kv jur" title={t("place.jurisdiction.title")}><b>{t("place.jurisdiction.label")}</b><span>{named(loc.jurisdiction)}</span></span>
   {/if}
   {#if server && shard}
     <span class="kv srv" class:same={sameServer} title={serverTitle}

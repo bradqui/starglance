@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { pop, QUICK } from "../lib/motion";
   import { duration, eventText, eventTone } from "../lib/format";
+  import { gameName } from "../lib/gamenames.svelte";
   import type { LiveConnection } from "../lib/live.svelte";
   import type { ReplayMarker } from "../lib/types";
   import EventIcon from "./EventIcon.svelte";
@@ -189,7 +190,7 @@
                 {#each g.markers as m, i (i)}
                   <button class="item {eventTone(m.kind, m.data)}" onclick={() => jump(m)}>
                     <EventIcon kind={m.kind} />
-                    <span>{eventText(m.kind, m.data)}</span>
+                    <span>{eventText(m.kind, m.data, gameName)}</span>
                     <span class="num">{duration(m.pos)}</span>
                   </button>
                 {/each}
@@ -240,7 +241,7 @@
       {#if hover}
         <div class="tip" style:left="{hover.x}px">
           {#if hover.marker}
-            <T id="replay.tip" values={{ event: eventText(hover.marker.kind, hover.marker.data), time: duration(hover.marker.pos) }} />
+            <T id="replay.tip" values={{ event: eventText(hover.marker.kind, hover.marker.data, gameName), time: duration(hover.marker.pos) }} />
           {:else}
             {chapterOf(hover.pos)?.title} · {duration(hover.pos)}
           {/if}
