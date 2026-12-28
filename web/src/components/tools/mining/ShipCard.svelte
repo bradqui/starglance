@@ -11,6 +11,7 @@
     bagRows,
     inertShare,
     oreColour,
+    podShort,
     qualityLabel,
     miningCall,
     scu,
@@ -155,17 +156,16 @@
   const meta = $derived.by(() => {
     const parts: string[] = [];
     if (ship.role === "mining") {
-      parts.push(ship.rack == null ? `${attached.length} bag${attached.length === 1 ? "" : "s"} on the rack · slots not set` : `${attached.length} of ${ship.rack} bag slots in use`);
+      parts.push(ship.rack == null ? `${attached.length} pod${attached.length === 1 ? "" : "s"} on the rack · slots not set` : `${attached.length} of ${ship.rack} pod slots in use`);
       if (loadout) parts.push(`loadout ${loadout}`);
       if (stowed.length) parts.push(`${stowed.length} stowed`);
     } else if (stowed.length || attached.length) {
-      parts.push(`${stowed.length + attached.length} bag${stowed.length + attached.length === 1 ? "" : "s"} stowed`);
+      parts.push(`${stowed.length + attached.length} pod${stowed.length + attached.length === 1 ? "" : "s"} stowed`);
     }
     parts.push(where());
     return parts.join(" · ");
   });
   const unloadTo = $derived(carriers.length === 1 ? `Unload to ${carriers[0].name}` : "Unload…");
-  const short = (b: MBag) => b.type_name.replace(/\s*bag$/i, "");
 </script>
 
 
@@ -173,7 +173,7 @@
   <button type="button" class="bag" class:on={picked("bag", b.id)} onclick={() => onpick({ kind: "bag", id: b.id })} aria-pressed={picked("bag", b.id)}>
     <span class="bn">{b.name}</span>
     <OreBar lines={b.lines} capacity={b.capacity} assumed={!b.entered && b.lines.some((l) => l.basis === "assumed")} {slots} />
-    <span class="num bf">{scu(b.fill)} / {scu(b.capacity)} · {short(b)}{#if b.fill > 0.0005} · {inertShare(b.lines)}% inert{/if}</span>
+    <span class="num bf">{scu(b.fill)} / {scu(b.capacity)}{podShort(b.type_name)}{#if b.fill > 0.0005} · {inertShare(b.lines)}% inert{/if}</span>
   </button>
 {/snippet}
 
@@ -196,7 +196,7 @@
     <div class="short" transition:fold>
     <div class="foldrow">
       <OreBar lines={allLines} capacity={ship.capacity || ship.fill} assumed={bags.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-      <span class="num small muted">{bags.length ? `${bags.length} bag${bags.length === 1 ? "" : "s"}` : "no bags"}{ship.fill > 0.0005 ? ` · ${inertShare(allLines)}% inert` : ""}</span>
+      <span class="num small muted">{bags.length ? `${bags.length} pod${bags.length === 1 ? "" : "s"}` : "no pods"}{ship.fill > 0.0005 ? ` · ${inertShare(allLines)}% inert` : ""}</span>
     </div>
     {#if stale}<p class="nudge small foldnudge">You've mined for {duration(ship.mined_since_ms)} since your last update.</p>{/if}
     </div>
@@ -211,7 +211,7 @@
         {/if}
         {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>Refine ›</button>{/if}
         {#if allLines.some((l) => l.amount >= 0.005)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>Sell…</button>{/if}
-        <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Bags</button>
+        <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>+ Pods</button>
         <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = selling = false), (editing = !editing))}>Edit…</button>
         <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>Remove…</button>
       </span>
@@ -230,7 +230,7 @@
   {#if unloading}
     <div class="unload" transition:fold>
       {#if stale}
-        <p class="warn small">You've mined for {duration(ship.mined_since_ms)} since your last update: update first, so the bags move with what's in them.</p>
+        <p class="warn small">You've mined for {duration(ship.mined_since_ms)} since your last update: update first, so the pods move with what's in them.</p>
       {/if}
       <label class="set-field">
         Unload to
@@ -239,7 +239,7 @@
         </select>
       </label>
       <p class="small">
-        {#if full.length}{bagNames(full)} ({scu(sumFill(full))} SCU) go to {m.ships.find((s) => s.id === carrier)?.name}, stowed.{:else}No full bags on the rack.{/if}
+        {#if full.length}{bagNames(full)} ({scu(sumFill(full))} SCU) go to {m.ships.find((s) => s.id === carrier)?.name}, stowed.{:else}No full pods on the rack.{/if}
       </p>
       <div class="small">
         Empties to put on the rack{#if Number.isFinite(room)} ({room} slot{room === 1 ? "" : "s"}){/if}:
@@ -271,11 +271,11 @@
         {@const lines = addUp(r.bags.map((b) => b.lines))}
         <button type="button" class="bag grp" class:emptyrow={r.kind === "empty"} aria-expanded={!!open[key]} onclick={() => (open = { ...open, [key]: !open[key] })}>
           {#if r.kind === "empty"}
-            <span class="bn muted"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{r.bags.length} empty {r.bags[0].type_name}s ({bagNames(r.bags)}){r.bags[0].how === "attached" ? ", on the rack" : ""}</span>
+            <span class="bn muted"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{r.bags.length} empty: {r.bags[0].type_name} ({bagNames(r.bags)}){r.bags[0].how === "attached" ? ", on the rack" : ""}</span>
           {:else}
             <span class="bn"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{bagNames(r.bags)} <b class="count">×{r.bags.length}</b></span>
             <OreBar {lines} capacity={sumCap(r.bags)} assumed {slots} />
-            <span class="num bf">{scu(sumFill(r.bags))} / {scu(sumCap(r.bags))} · {short(r.bags[0])} · {inertShare(lines)}% inert</span>
+            <span class="num bf">{scu(sumFill(r.bags))} / {scu(sumCap(r.bags))}{podShort(r.bags[0].type_name)} · {inertShare(lines)}% inert</span>
           {/if}
         </button>
         {#if open[key]}
