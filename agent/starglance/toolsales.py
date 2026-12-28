@@ -125,12 +125,14 @@ class Selling(Tool):
         if astray:
             ship = self.ledger.entry(d["ship"])
             said.append(
-                f"{astray:.2f} SCU of it is in {ship['name']}'s own hold: a bag it was in is gone."
+                f"{astray:.2f} SCU of it is in {ship['name']}'s own hold: a pod it was in is gone."
             )
         return self.done(said)
 
     def runs(self, came: Came) -> list[dict]:
-        """The sessions these came from, oldest first; ``id`` None: yours already, from none."""
+        """The sessions these came from, oldest first; ``id`` None: yours already, from none. What
+        was bought came from no ore of yours."""
+        came = {s: x for s, x in came.items() if s.kind != "purchase"}
         out = []
         for sid, amount in by_run(came).items():
             row = self.db.execute("SELECT started FROM sessions WHERE id = ?", (sid,)).fetchone()

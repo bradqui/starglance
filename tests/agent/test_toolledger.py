@@ -103,7 +103,7 @@ def test_a_tool_keeps_its_own_details(led):
 
 def test_two_runs_in_one_line_are_told_apart(led):
     with led.store.write() as db:
-        bag, other = (thing(led, db, "bag", "MOLE bag", name=n) for n in ("Bag 1", "Bag 2"))
+        bag, other = (thing(led, db, "bag", "MOLE bag", name=n) for n in ("Pod 1", "Pod 2"))
         led.put(db, bag, GOLD, 6, {session("a"): 6}, source="entered", t=T0)
         led.put(db, bag, GOLD, 4, {session("b"): 4}, source="entered", t=T0)
         (line,) = led.lines(bag).values()
@@ -502,10 +502,19 @@ def test_a_file_from_before_carries_over(tmp_path):
     mining = now["parts"]["mining"]["state"]
     since = ("whose", "refined", "things", "also", "room")
     ships = [{k: v for k, v in s.items() if k not in since} for s in mining["ships"]]
+    # "Bag 1", a "MOLE bag", then; and one kind now where several read alike (398.1).
+    called = {t["id"]: f"Ore pod, {t['capacity']} SCU" for t in page["bag_types"]}
+    first = {i: next(k for k in called if called[k] == name) for i, name in called.items()}
+    for b in page["bags"]:
+        b |= {"name": b["name"].replace("Bag", "Pod"), "type_name": called[b["type"]]}
+        b["type"] = first[b["type"]]
+    for s in page["ships"]:
+        s["bag_type"] = first.get(s["bag_type"])
+    kinds = [t | {"name": called[t["id"]]} for t in page["bag_types"] if first[t["id"]] == t["id"]]
     assert ships == page["ships"] and mining["bags"] == page["bags"]
     assert mining["rates"] == page["rates"]
     types = [{k: v for k, v in t.items() if k != "cls"} for t in mining["bag_types"]]
-    assert types == page["bag_types"]
+    assert types == kinds and len(kinds) == 2
     kept = now["recent"] + ([now["running"]] if now["running"] else [])
     for s in kept:
         s["totals"].pop("money")  # new since (decision 327.2)
@@ -514,6 +523,7 @@ def test_a_file_from_before_carries_over(tmp_path):
     q = store.db.execute
     for t in ("sessions", "session_spans", "events", "records", "containers"):
         assert q(f"SELECT COUNT(*) FROM {t}").fetchone()[0] == counts[t], t
+    assert q("SELECT COUNT(*) FROM containers WHERE name GLOB 'Bag *'").fetchone()[0], "as kept"
     assert (
         q("SELECT COUNT(*) FROM holdings").fetchone()[0]
         == counts["holdings"] + counts["containers"]

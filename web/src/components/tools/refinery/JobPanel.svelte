@@ -5,7 +5,7 @@
   import Ask from "../../settings/Ask.svelte";
   import Chips from "./Chips.svelte";
   import { oreColour, qualityLabel, scu } from "../../../lib/mining";
-  import { cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
+  import { cameSaid, cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
   import { parseAmount, runsLabel } from "../../../lib/sales";
   import { when } from "../../../lib/tools.svelte";
 
@@ -115,7 +115,7 @@
 {:else if stock}
   <p class="big num">{scu(stock.amount)} <small>SCU refined</small></p>
   <p class="meta small">
-    {[stock.ship ? `in ${stock.ship_name}'s hold` : `at ${stock.place}`, `collected ${when(stock.since, now)}`, runsLabel(stock.runs)].filter(Boolean).join(" · ")}
+    {[stock.ship ? `in ${stock.ship_name}'s hold` : stock.place ? `at ${stock.place}` : "Somewhere", cameSaid(stock, when(stock.since, now)), stock.bought ? "" : runsLabel(stock.runs)].filter(Boolean).join(" · ")}
   </p>
   {#if writes}
     <div class="fields" role="group" aria-label="Sell it">
