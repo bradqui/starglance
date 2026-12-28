@@ -13,7 +13,6 @@
   import PartStats from "../PartStats.svelte";
   import Changes from "./Changes.svelte";
   import Mark from "./Mark.svelte";
-  import PutRight from "./PutRight.svelte";
 
   let {
     same,
@@ -105,11 +104,10 @@
     </div>
     {/if}
   {/each}
-  {#if bought.length === 1 && writes && t.free && !gone && same.parts.length === 1}<div class="right"><PutRight thing={t} from={bought[0].place} {all} {ships} {places} onmoved={onchanged} /></div>{/if}
 </section>
 
 {#if writes && t.free && !gone && same.parts.length === 1}
-  <Changes thing={t} {all} {ships} {places} {here} {onchanged} />
+  <Changes thing={t} {all} {ships} {places} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
 {/if}
 
 {#if bought.length}
@@ -238,9 +236,6 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 3px;
-  }
-  .right {
-    margin-top: 8px;
   }
   .foot {
     display: flex;

@@ -7,7 +7,7 @@
   import { amount, askGone, BLUEPRINTS, byWhat, called, isFitted, kindRow, kindSaid, lookAt, onMe, outside, pick, placed, REPUTATION, scuIn, SORTS, thingKinds, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { askBlueprints, findBlueprints, findUnsure, latest, type Blueprint } from "../../../lib/blueprints";
   import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, openBought, type Purchase } from "../../../lib/bought";
-  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
@@ -17,6 +17,7 @@
   import "../shop.css";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
+  import SoldAlone from "../SoldAlone.svelte";
   import SoldAsk from "../SoldAsk.svelte";
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
@@ -398,7 +399,10 @@
         </span>
       </div>
     {/if}
-    {#if listShown && !prints && !stands && !tracks}<SoldAsk seen={shop?.sold ?? []} {now} {writes} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />{/if}
+    {#if listShown && !prints && !stands && !tracks}
+      <SoldAsk seen={shop?.sold ?? []} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
+      <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
+    {/if}
     <div class="cols" class:aside class:open={panel && !single}>
       {#if aside}{@render filters()}{/if}
 
@@ -497,7 +501,7 @@
       {#if panel}
         {#if sel?.is === "buy"}
           <section class="card panel-frame detail" aria-label="The picked purchase">
-            <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} places={s.places} onthing={openThing} onclose={() => (sel = null)} />
+            <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} places={s.places} {here} onthing={openThing} onclose={() => (sel = null)} />
           </section>
         {:else if sel?.is === "faction" && reps}
           <section class="card panel-frame detail" aria-label="The picked faction">

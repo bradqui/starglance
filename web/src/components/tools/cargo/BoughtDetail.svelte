@@ -1,11 +1,12 @@
 <script lang="ts">
-  // One purchase (decision 408.1): what it is and where it went, put right with one press. What's
+  // One purchase (decision 408.1): what it is and where it went, put right with one press, and all
+  // that can be said of any other thing of yours (`Changes`, 410.4). What's
   // about this one and what's about later ones are two headings, never mixed (408.2).
   import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, kindOf, muchOf, nameOf, sectionOf, trackedBy, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
   import { amount, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import SectionTile from "../SectionTile.svelte";
-  import PutRight from "./PutRight.svelte";
+  import Changes from "./Changes.svelte";
   import TrackSwitch from "./TrackSwitch.svelte";
 
   let {
@@ -18,6 +19,7 @@
     writes,
     ships,
     places,
+    here,
     onthing,
     onclose,
   }: {
@@ -31,6 +33,7 @@
     writes: boolean;
     ships: Thing[];
     places: Spot[];
+    here: string;
     /** Its own page in the Ledger. */
     onthing: (id: string) => void;
     onclose: () => void;
@@ -41,8 +44,6 @@
   const parts = $derived((p?.entries ?? []).flatMap((id) => by.get(id) ?? []));
   const same = $derived(p ? alike(p, rows) : []);
   const one = $derived(parts.length === 1 ? parts[0] : null);
-  /** It's still where it was bought, as far as anybody said. */
-  const unsaid = $derived(!!one && !one.in && !!p?.place && one.place === p.place);
 
   let name = $state("");
   const id = $derived(p?.id);
@@ -126,8 +127,7 @@
       {#if p.left < p.n}<p>{muchOf(p, p.left)} of {muchOf(p, p.n)} left</p>{/if}
       {#if one}
         {#if writes && one.free}
-          <p class="sub">{unsaid ? "Where is it? The game doesn't say, so this is where you bought it." : "Where is it?"}</p>
-          <PutRight thing={one} from={p.place} {all} {ships} {places} />
+          <Changes thing={one} from={p.place} {all} {ships} {places} {here} onchanged={() => {}} />
         {:else}
           <p>{whereSaid(one, by)}</p>
         {/if}
@@ -157,10 +157,13 @@
     {:else}
       <p class="sub">It isn't in the Ledger{p.tracked ? " yet: it goes in once it has a name" : ", as it has no name yet"}.</p>
     {/if}
-    {#if one || writes}<div class="acts foot">
-      {#if one}<button type="button" class="set-btn small" onclick={() => onthing(one.id)}>See it in the Ledger</button>{/if}
-      {#if writes}<button type="button" class="set-btn small danger" disabled={cargo.busy} title="It wasn't bought: it isn't yours, and it cost nothing" onclick={takeBack}>I didn't buy this</button>{/if}
-    </div>{/if}
+    {#if one}<div class="acts foot"><button type="button" class="set-btn small" onclick={() => onthing(one.id)}>See it in the Ledger</button></div>{/if}
+    {#if writes}
+      <div class="never">
+        <p class="sub">Did the shop get it wrong? Then it isn't yours, and it cost nothing.</p>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={takeBack}>I didn't buy this</button>
+      </div>
+    {/if}
   </section>
 
   <section>
@@ -233,6 +236,9 @@
     flex: 1 1 160px;
   }
   .foot {
+    margin-top: 6px;
+  }
+  .never {
     margin-top: 14px;
   }
   .ask {
