@@ -22,6 +22,7 @@
     misfit,
     oreColour,
     ownedTwin,
+    rateOf,
     roomOf,
     saveSlots,
     scu,
@@ -61,8 +62,8 @@
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
   const aboard = $derived(held.reduce((x, l) => x + l.amount, 0));
   const inert = $derived(held.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0));
-  const heldValue = $derived(held.reduce((x, l) => x + (l.kind === "inert" ? 0 : l.amount * (m.rates[l.what] ?? 0)), 0));
-  const unratedHeld = $derived(held.some((l) => l.kind !== "inert" && m.rates[l.what] == null));
+  const heldValue = $derived(held.reduce((x, l) => x + (l.kind === "inert" ? 0 : l.amount * (rateOf(m.rates, l.what) ?? 0)), 0));
+  const unratedHeld = $derived(held.some((l) => l.kind !== "inert" && rateOf(m.rates, l.what) == null));
 
   // ---------------------------------------------------------------- ore colours (289.1)
   // Each ore held keeps its slot, remembered by this browser; the page's own state, so a
@@ -104,8 +105,12 @@
     return best >= 0 && matrix.length > 1 ? BANDS[best] : null;
   });
   const valTotal = (amountByOre: (what: string) => number) =>
-    unit === "scu" ? scu(matrix.reduce((x, r) => x + amountByOre(r.what), 0)) : auec(matrix.reduce((x, r) => x + amountByOre(r.what) * (m.rates[r.what] ?? 0), 0));
-  const val = (what: string, amount: number) => (unit === "scu" ? scu(amount) : m.rates[what] != null ? auec(amount * m.rates[what]) : "–");
+    unit === "scu" ? scu(matrix.reduce((x, r) => x + amountByOre(r.what), 0)) : auec(matrix.reduce((x, r) => x + amountByOre(r.what) * (rateOf(m.rates, r.what) ?? 0), 0));
+  const val = (what: string, amount: number) => {
+    if (unit === "scu") return scu(amount);
+    const rate = rateOf(m.rates, what);
+    return rate != null ? auec(amount * rate) : "–";
+  };
 
   // ---------------------------------------------------------------- the editor's pick
   // Until one is picked: the mining ship you're in, else your first.

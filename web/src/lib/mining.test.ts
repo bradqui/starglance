@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, podKind, podShort, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, podKind, podShort, oreColour, ownedTwin, parseQuality, rateOf, roomOf, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -18,6 +18,18 @@ const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   mates: [],
   entered: null,
   ...extra,
+});
+
+describe("an ore's name, however it's typed", () => {
+  it("is the game's when it's one of its ores", () => {
+    expect(spelled(" gold", ["Tin", "Gold"])).toBe("Gold");
+    expect(spelled(" Newstone ", ["Tin", "Gold"])).toBe("Newstone");
+  });
+  it("finds its rate", () => {
+    expect(rateOf({ Gold: 100, newstone: 0 }, "Gold")).toBe(100);
+    expect(rateOf({ Gold: 100, newstone: 0 }, "Newstone")).toBe(0);
+    expect(rateOf({ Gold: 100 }, "Tin")).toBeUndefined();
+  });
 });
 
 describe("bagRows", () => {
