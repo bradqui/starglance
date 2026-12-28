@@ -3,7 +3,7 @@
   // What isn't shown is said: what a kind leaves out, what's older than the days that are shown
   // (411.2). What was taken back is at the foot, to put back.
   import { aUEC, byDay, clock, daySaid, eachOf, findBought, firstRows, mark, muchOf, nameOf, ofKind, sectionOf, UNKNOWN, untold, type BoughtState, type Purchase } from "../../../lib/bought";
-  import { onMe, whereSaid, type Thing } from "../../../lib/cargo";
+  import { onMe, whereSaid, type Thing, samePlace } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import SectionTile from "../SectionTile.svelte";
   import HowLong from "./HowLong.svelte";
@@ -77,7 +77,7 @@
     const t = p.entries.length === 1 ? by.get(p.entries[0]) : undefined;
     if (!t) return p.entries.length > 1 ? `now in ${p.entries.length} lots` : "";
     const at = whereSaid(t, by);
-    if (!t.in && (t.place ?? "") === (p.place ?? "")) return "";
+    if (!t.in && samePlace(t.place, p.place)) return "";
     return t.in ? `now in ${at}` : onMe(t.place) ? "now on you" : t.place ? `now at ${at}` : "";
   }
   const dated = (t: number) => new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });

@@ -1,5 +1,5 @@
 """The places a player may mean: one list, from the game's own text file and the shops' lists,
-for the tools to suggest and to keep one spelling of each (spec decision PR.1).
+for the tools to suggest and to keep one spelling of each (spec decision 415.1).
 
 - **One rule for the same place** (``fold``): case, spaces and hyphens don't matter. Nothing
   else does, so what somebody typed never becomes a place they didn't mean.
@@ -30,7 +30,7 @@ SYSTEMS = ("stanton", "pyro", "nyx", "castra", "magnus", "terra")
 _S = "|".join(SYSTEMS)
 _AT_A_BODY = re.compile(rf"({_S})(\d+[a-f]?)(?:_(.+))?")
 _IN_SPACE = re.compile(
-    rf"({_S})_(?:transit_|asteroid_?cluster_?|rockcracker_|socialstation_\d+$|\w+_segment_social_)"
+    rf"({_S})_(?:transit_|asteroid_cluster_\d|rockcracker_\d|socialstation_\d+$|\w+_segment_social_)"
 )
 """What's at no planet and is a place. The rest under a system's own key is mostly text."""
 _STATION = re.compile(r"rr_(?:p(\d)|(hur|cru|arc|mic))(?:_l\d|_leo)?")
@@ -38,7 +38,7 @@ _NO_PLACE = re.compile(r"_(?:clinic|entrance)$|decal|(?:^|_)l\d$|_transfer")
 """A room, a door, a sign; a Lagrange point, which reads like the station that's at it; and a
 planet's main station and its rooms, which is asked for by its place (``Names.place``)."""
 _TEXT = re.compile(r"[_:]|\.\.\.")
-_GATEWAY = re.compile(r"(.+ Gateway)(?: \((.+)\))?")
+_GATEWAY = re.compile(r"(.+ gateway)(?: \((.+)\))?", re.I)
 _ENDS = (" station", " outpost")
 MORE = {"navbeacon_delamar_lz_01": "Nyx"}
 """Landing zones filed under another kind of key, and their system."""
@@ -119,7 +119,11 @@ def _system(key: str) -> str:
 def of_shops(shops: Iterable[dict]) -> list[Place]:
     """The places that have a shop, by the shops' lists (``prices.Catalog.shops``)."""
     return [
-        Place(in_system(s["place"], s["system"]), s["system"] or None, s["moon"] or s["planet"] or None)
+        Place(
+            in_system(s["place"], s["system"]),
+            s["system"] or None,
+            s["moon"] or s["planet"] or None,
+        )
         for s in shops
         if s["place"]
     ]
@@ -204,7 +208,9 @@ class KnownPlaces:
             game = of_game(names) if names is not None else ()
             shops = of_shops(catalog.shops.values()) if catalog is not None else ()
             self._list = PlaceList(game, shops)
-            log.info("Places to suggest: %d, %d of them the game's", len(self._list), self._list.game)
+            log.info(
+                "Places to suggest: %d, %d of them the game's", len(self._list), self._list.game
+            )
         return self._list
 
 

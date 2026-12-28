@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, findShips, firstFew, holds, inside, isFitted, kindSaid, pick, placed, ringOf, runs, scuIn, SORTS, thingKinds, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, firstFew, holds, inside, isFitted, kindSaid, pick, placed, placeKey, ringOf, runs, samePlace, scuIn, SORTS, thingKinds, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -42,6 +42,9 @@ describe("where things are", () => {
   });
   it("is with you when it's on you, wherever that is", () => {
     expect(ringOf("On me", s.places, "Lorville|Hurston|Stanton")).toBe(0);
+    expect(ringOf("area-18", s.places, "Area18|ArcCorp|Stanton")).toBe(0);
+    const ends = [spot("Far Gateway (Nyx)", null, "Nyx"), spot("Far Gateway (Pyro)", null, "Pyro")];
+    expect(ends.map((e) => ringOf(e.label, ends, "Far Gateway||Nyx"))).toEqual([0, 3]);
     expect(ringOf("on me", s.places, "||")).toBe(0);
     const w = wheres({ ...s, things: [...s.things, thing("mine", { place: "On me" })] }, "||");
     expect(w.filter((x) => x.kind === "place").map((x) => x.name)).toEqual(["On me", "Area18", "Ruin Station"]);
@@ -138,5 +141,21 @@ describe("the filter's kinds", () => {
     const rows = ["a", "b", "c", "d"].map((key) => ({ key }));
     expect(firstFew(rows, 2, "").map((x) => x.key)).toEqual(["a", "b"]);
     expect(firstFew(rows, 2, "d").map((x) => x.key)).toEqual(["a", "b", "d"]);
+  });
+});
+
+describe("one place, however it's spelled", () => {
+  it("doesn't mind case, spaces and hyphens, and nothing else", () => {
+    expect(placeKey("Big-Town ")).toBe(placeKey("big town"));
+    expect(samePlace("Big Town", "BIGTOWN")).toBe(true);
+    expect(samePlace("Big Town", "Big Town Station")).toBe(false);
+    expect(samePlace("Пост Один", "Пост Два")).toBe(false);
+    expect(samePlace("-", "")).toBe(false);
+    expect(samePlace(null, undefined)).toBe(true);
+  });
+  it("knows a gateway with its system left out, as the game says it", () => {
+    expect(samePlace("Far Gateway (Nyx)", "far gateway")).toBe(true);
+    expect(samePlace("Far Gateway (Nyx)", "Far Gateway (Pyro)")).toBe(false);
+    expect(samePlace("Bay (Nyx)", "Bay")).toBe(false);
   });
 });

@@ -198,6 +198,7 @@ def cargo_samples(tools):
     )
     yield {"action": "look"}
     yield {"action": "ships"}
+    yield {"action": "places"}
     yield {"action": "own", "ships": ["TEST_Kite", "TEST_Kite"]}
     yield {"action": "rename", "id": mine("Test Kite"), "name": "Racer"}
     yield {"action": "add", "name": "Example Hauler", "kind": "ship", "place": "Area18"}
@@ -309,6 +310,7 @@ QUIET = {
     "cargo": {
         "look",
         "ships",
+        "places",
         "blueprints",
         "recipe",
         "factions",

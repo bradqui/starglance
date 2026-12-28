@@ -167,13 +167,25 @@ export function around(t: Thing, by: Map<string, Thing>): Thing[] {
 
 const low = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
+/** What two spellings of one place have in common, as on the PC (`placelist.fold`): case, spaces and
+ * hyphens don't matter. */
+export const placeKey = (s: string | null | undefined): string => low(s).replace(/[-\u2010\u2011\u2013\s]/g, "") || low(s);
+const GATEWAY = /^(.+ gateway) \((.+)\)$/;
+/** One place, however it's spelled. A gateway is kept with its system, which the game leaves out. */
+export function samePlace(a: string | null | undefined, b: string | null | undefined): boolean {
+  if (placeKey(a) === placeKey(b)) return true;
+  const [x, y] = [low(a), low(b)].map((s) => GATEWAY.exec(s));
+  return !x !== !y && placeKey(x?.[1] ?? a) === placeKey(y?.[1] ?? b);
+}
+
 /** `where`: "landing|body|system", as the page has it. */
 export function ringOf(place: string | null, spots: Spot[], where: string): number | null {
   if (onMe(place)) return 0;
   const [landing, body, system] = where.split("|").map(low);
   if (!place || !(landing || body || system)) return null;
-  if (low(place) === (landing || body)) return 0;
-  const p = spots.find((s) => low(s.label) === low(place));
+  const p = spots.find((s) => placeKey(s.label) === placeKey(place));
+  // The other end's gateway, in another system, has the same name.
+  if (samePlace(place, landing || body) && (!p?.system || !system || low(p.system) === system)) return 0;
   if (!p?.system && !p?.body) return null;
   if (body && low(p.body) === body) return 1;
   if (!system || !p.system) return null;
@@ -204,7 +216,7 @@ export function wheres(s: CargoState, where: string): Where[] {
       unsaid.things.push(t);
       continue;
     }
-    const key = `place:${low(place)}`;
+    const key = `place:${placeKey(place)}`;
     if (!places.has(key)) places.set(key, { key, kind: "place", name: place, ring: ringOf(place, s.places, where), things: [] });
     places.get(key)!.things.push(t);
   }

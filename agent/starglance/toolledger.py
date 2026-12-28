@@ -176,7 +176,11 @@ class Ledger:
             return None
         row = db.execute("SELECT * FROM places WHERE label = ?", (label,)).fetchone()
         if row is None:
-            same = (r for r in db.execute("SELECT * FROM places ORDER BY id") if fold(r["label"]) == fold(label))
+            same = (
+                r
+                for r in db.execute("SELECT * FROM places ORDER BY id")
+                if fold(r["label"]) == fold(label)
+            )
             row = next(same, None)
         if row is None:
             new = self.known_places().get(label)
@@ -185,17 +189,19 @@ class Ledger:
             row = db.execute("SELECT * FROM places WHERE label = ?", (label,)).fetchone()
         named = said(at.landing or at.body or "", at) if at is not None else ""
         if named and fold(label) == fold(named):
-            facts = (at.system or row["system"], at.body or row["body"], at.landing, named)
-            if facts != (row["system"], row["body"], row["landing"], row["label"]):
+            facts = (at.system or row["system"], at.body or row["body"], at.landing)
+            if facts != (row["system"], row["body"], row["landing"]):
                 db.execute(
-                    "UPDATE places SET system = ?, body = ?, landing = ?, label = ? WHERE id = ?",
+                    "UPDATE places SET system = ?, body = ?, landing = ? WHERE id = ?",
                     (*facts, row["id"]),
                 )
+            if named != row["label"]:  # not when another has it: they're joined at the next start
+                db.execute("UPDATE OR IGNORE places SET label = ? WHERE id = ?", (named, row["id"]))
         return row["id"]
 
     def join_places(self, t: int) -> int:
         """Places from before one spelling was kept: those that differ only by ``fold`` become
-        one, and how many went is returned (decision PR.2). What you have and what's gone point
+        one, and how many went is returned (decision 415.2). What you have and what's gone point
         at the one that stays. Nothing else changes: two lines of a material stay two, since each
         has its own origins and claims. What a join did is in its event, enough to part them."""
         rows = self.db.execute(
@@ -204,7 +210,9 @@ class Ledger:
         same: dict[str, list[sqlite3.Row]] = {}
         for r in rows:
             same.setdefault(fold(r["label"]), []).append(r)
-        groups = [g for g in same.values() if len(g) > 1 and len({r["system"] for r in g} - {None}) < 2]
+        groups = [
+            g for g in same.values() if len(g) > 1 and len({r["system"] for r in g} - {None}) < 2
+        ]
         if not groups or self.store.newer:
             return 0
         went = 0
@@ -219,10 +227,13 @@ class Ledger:
                 for r in others:
                     held = [
                         h["id"]
-                        for h in db.execute("SELECT id FROM holdings WHERE place_id = ?", (r["id"],))
+                        for h in db.execute(
+                            "SELECT id FROM holdings WHERE place_id = ?", (r["id"],)
+                        )
                     ]
                     db.execute(
-                        "UPDATE holdings SET place_id = ? WHERE place_id = ?", (stays["id"], r["id"])
+                        "UPDATE holdings SET place_id = ? WHERE place_id = ?",
+                        (stays["id"], r["id"]),
                     )
                     db.execute("DELETE FROM places WHERE id = ?", (r["id"],))
                     was = {k: r[k] for k in ("id", "label", "system", "body", "landing")}
@@ -243,7 +254,11 @@ class Ledger:
                     subject_id=str(stays["id"]),
                     kind="joined",
                     source="assumed",
-                    data={"label": stays["label"], "was": {k: stays[k] for k in facts}, "joined": gone},
+                    data={
+                        "label": stays["label"],
+                        "was": {k: stays[k] for k in facts},
+                        "joined": gone,
+                    },
                 )
                 went += len(others)
         log.info("Tool records: %d places spelled in two ways are one now", went)

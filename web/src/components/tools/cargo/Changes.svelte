@@ -7,7 +7,7 @@
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
   import { likely, type Place } from "../../../lib/bought";
-  import { aboard, amount, holds, inside, onMe, title, weighed, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
+  import { aboard, amount, holds, inside, onMe, samePlace, title, weighed, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { andList } from "../../../lib/mining";
   import { calm, fold } from "../../../lib/motion";
@@ -38,7 +38,7 @@
   const bought = $derived(from !== undefined);
   const spots = $derived(bought ? likely(thing, from ?? null, ships.filter((s) => s.id !== thing.id)) : []);
   const elsewhere = $derived(bought && !spots.some((x) => x.on) && !!(thing.place || thing.in));
-  const unsaid = $derived(!!from && !thing.in && thing.place === from);
+  const unsaid = $derived(!!from && !thing.in && samePlace(thing.place, from));
 
   let open = $state<What | null>(null);
   let n = $state(1);

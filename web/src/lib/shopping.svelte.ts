@@ -3,7 +3,7 @@
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
 
-import { onMe } from "./cargo";
+import { onMe, placeKey } from "./cargo";
 import type { Get, Offer, Way } from "./finder.svelte";
 import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
 
@@ -294,8 +294,8 @@ export function byPlace(digs: Dig[]): { place: string; digs: { dig: Dig; left: n
   for (const dig of digs) {
     for (const p of dig.parts) {
       const place = p.m.how?.place ?? "";
-      const at = out.get(place.toLowerCase()) ?? { place, digs: [] };
-      out.set(place.toLowerCase(), at);
+      const at = out.get(placeKey(place)) ?? { place, digs: [] };
+      out.set(placeKey(place), at);
       let row = at.digs.find((d) => d.dig === dig);
       if (!row) at.digs.push((row = { dig, left: 0, parts: [] }));
       row.left = Math.round((row.left + p.m.left) * 1e5) / 1e5;
