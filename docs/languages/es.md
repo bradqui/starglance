@@ -1,6 +1,6 @@
 # Spanish (`es`, and `es-419` for Latin America)
 
-Translated by a machine on 2026-12-24, with Tools, Spacedock's loadouts and what else was new added on 2026-12-26 and the Ledger's Bought, Blueprints and Reputation on 2026-12-28, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 484 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
+Translated by a machine on 2026-12-24, with Tools, Spacedock's loadouts and what else was new added on 2026-12-26 and the Ledger's Bought, Blueprints and Reputation on 2026-12-28, and waiting for somebody who speaks Spanish and plays the game to read it through. `web/src/lang/es.json` has every string. `web/src/lang/es-419.json` has only the 503 that differ in Latin America, and the rest come from `es.json`. See [README.md](README.md) for how to help.
 
 The form of address is tú, as the game's Spanish uses. Quotes are «…».
 
@@ -120,10 +120,11 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 ## What differs in Latin America
 
 - Game terms where the game's two Spanish files differ: Escudos, Advertencia, Turbo, Ruido, Acoplado / Desacoplado, Modo maestro, cama médica, mouse, controlador, Punto de navegación.
-- "la PC" for "el PC", with every agreement. That is about 125 of the 484.
+- "la PC" for "el PC", with every agreement. That is about 127 of the 503.
 - Regional wording ("en vivo", "video", "costo", "presionar" for "pulsar", "cuenta regresiva" for "cuenta atrás"), and the simple past for finished events ("No se guardó").
 - In Tools: "la terminal" for "el terminal" and "aceleradores de salto" for "vinculadores de salto", as the game's two files have them.
 - In Spacedock and a part's figures, again where the game's two files differ: "de recuperación" for "de reciclaje", "señal EM" and "señal IR", "cadencia de disparo", "tiempo de recuperación", "estado del escudo", "zonas en disputa", "grado" for a part's "categoría", and "Auxiliar" for a snub where Spain has "Compacta".
+- In the Ledger's kinds of goods, again as the game's two files have them: "enterizos" for "sototrajes", "torsos" for "corazas" and "Alimentos y bebidas" for "Comida y bebida". The rest of what the Ledger's new pages say is the same in both files, but for "la PC", "presiona" and the simple past ("Compraste {amount}: {where}.", "No compré esto", "Lo definiste hoy.").
 
 ## What to read first
 
@@ -171,7 +172,7 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 
 ## Errors
 
-What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 129 of the 967: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
+What the hub and the agent answer when something can't be done (the `error.*` keys) uses the table above. `es-419.json` has 130 of the 1,061: "la PC", the simple past ("No se pudo", "caducó", "Windows bloqueó la tecla"), "presionar", "cuenta regresiva", and in the tools' lines "costo", "la terminal" and "solicitud".
 
 Terms the errors added:
 
