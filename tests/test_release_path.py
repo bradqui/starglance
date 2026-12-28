@@ -201,6 +201,33 @@ def test_a_site_published_by_hand_is_a_releases_own_or_mains():
     assert ALL_HISTORY in build
 
 
+def test_a_stacked_draft_waits_for_the_docs_sites_checks():
+    """Decision 326.6: a draft based on another pull request's branch skips the Docs site
+    checks, and marking it ready starts them. A draft can't merge, so nothing merges
+    unchecked; a pull request into main or a stable branch is checked as a draft too."""
+    head, _ = PAGES.split("\njobs:\n", 1)
+    assert "    types: [opened, synchronize, reopened, ready_for_review]\n" in lines(head)
+    all_jobs = {name: lines(job) for name, job in jobs(PAGES).items()}
+    when = all_jobs["what"].split("    if: >-\n", 1)[1].split("\n    runs-on:", 1)[0]
+    when = " ".join(when.split())
+    assert when.startswith(
+        "(github.event_name != 'pull_request' || "
+        "!github.event.pull_request.draft || "
+        "github.event.pull_request.base.ref == 'main' || "
+        "startsWith(github.event.pull_request.base.ref, 'stable/')) && "
+        "(github.event_name != 'workflow_run' || ("
+    )
+    assert when.count("(") == when.count(")")
+    # Skipping the first job skips them all: every other job needs it.
+    for name in ("phones", "screens", "build"):
+        assert re.search(r"(?m)^    needs: what$", all_jobs[name]), name
+    assert "    needs: [what, phones, screens, build]\n" in all_jobs["deploy"]
+    # The tests the ruleset requires run for every pull request, a draft's too.
+    tests = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert re.search(r"(?m)^  pull_request:\n(?!    (types|branches|paths))", tests)
+    assert ".draft" not in tests
+
+
 def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
     """Decision 351.1: the Pages checks are jobs of their own, at the same time. Each works on
     the commit the first job decided (the test above); only the first reads the pull
