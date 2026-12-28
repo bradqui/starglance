@@ -400,6 +400,10 @@ class LocalServer:
         self.recipes = None
         """How things are crafted, from the game's files (recipes.Recipes, decision 360.1);
         none in a replay."""
+        self.contracts = None
+        """The game's contracts and what they give (contracts.Contracts, decision 401.1)."""
+        self.goods = None
+        """What the things a shop sells are (goods.Goods, decision 403.1)."""
         self.ships = None
         """What ships are, from the game's files (shipfacts.ShipReading, decision 363.1);
         none in a replay."""
@@ -1167,7 +1171,7 @@ class LocalServer:
             on = tuple(dock.recorded(ship))
             lists = self.tools.tool("shopping")
             got, listed = lists.listed(ship or None, cls)
-            have = (*lists.free(), *got)
+            have = (*lists.free(), *got, *dock.pods(self.lists, ship, cls))
         except sqlite3.Error:
             log.exception("Tools: what you have can't be read")
             return None

@@ -94,7 +94,7 @@
   {/if}
   <div class="fields">
     <span class="set-field"><span>How many</span><Amount label="How many" max={most} bind:value={n} /></span>
-    <WhereTo bind:to {ships} {places} label="Where is it?" optional />
+    <WhereTo bind:to {ships} {places} label="Where is it?" optional carried={!isShip} />
   </div>
   <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>Add</button>
 </form>
