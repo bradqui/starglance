@@ -3,7 +3,7 @@
   // the bags it takes. It says what a change does before it's saved, and sends only what was
   // changed, so another device's change to the rest stays.
   import { untrack } from "svelte";
-  import { bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
+  import { podKind, bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import Seg from "../../settings/Seg.svelte";
 
@@ -45,9 +45,9 @@
     if (changes.name && m.ships.some((s) => s.id !== ship.id && s.name.toLowerCase() === name)) return "Another of your ships has that name.";
     if (d.role !== "mining") return changes.role && dirty ? "Save or clear your changes in Update contents first." : "";
     if (d.rack == null) {
-      if (opened.rack != null) return "Bag slots: 1 to 12.";
-    } else if (!Number.isInteger(d.rack) || d.rack < 1 || d.rack > 12) return "Bag slots: 1 to 12.";
-    else if (d.rack < attached.length) return `${attached.length} bags are on its rack: stow or move some first.`;
+      if (opened.rack != null) return "Pod slots: 1 to 12.";
+    } else if (!Number.isInteger(d.rack) || d.rack < 1 || d.rack > 12) return "Pod slots: 1 to 12.";
+    else if (d.rack < attached.length) return `${attached.length} pods are on its rack: stow or move some first.`;
     return changes.role && dirty ? "Save or clear your changes in Update contents first." : "";
   });
   const says = $derived(
@@ -72,14 +72,14 @@
 
 <div class="edit" transition:fold role="group" aria-label="Edit: {ship.name}">
   <label class="set-field">Your name for it<input class="set-input" bind:value={d.name} placeholder="Prospector" autocomplete="off" /></label>
-  <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying bags" }]} bind:value={d.role} label="What it's for" /></div>
+  <div class="set-field">For<Seg options={[{ id: "mining", label: "Mining" }, { id: "carrier", label: "Carrying pods" }]} bind:value={d.role} label="What it's for" /></div>
   {#if d.role === "mining"}
-    <label class="set-field">Bag slots<input class="set-input num" type="number" min="1" max="12" bind:value={d.rack} placeholder="Not set" /></label>
+    <label class="set-field">Pod slots<input class="set-input num" type="number" min="1" max="12" bind:value={d.rack} placeholder="Not set" /></label>
     <label class="set-field">
-      Bags it takes
+      Pods it takes
       <select class="set-select" bind:value={d.bag_type}>
         <option value="">Not set</option>
-        {#each kinds as t (t.id)}<option value={t.id}>{t.name} · {t.capacity} SCU</option>{/each}
+        {#each kinds as t (t.id)}<option value={t.id}>{podKind(t.name, t.capacity)}</option>{/each}
       </select>
     </label>
   {/if}

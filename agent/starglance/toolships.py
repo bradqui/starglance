@@ -32,19 +32,29 @@ def andlist(parts: list[str]) -> str:
     return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x) if parts else ""
 
 
+def as_thing(row: sqlite3.Row) -> tuple[str, float]:
+    """What one of a ship's things is called, and how many it is: a lot of a commodity is one,
+    however much."""
+    name = row["name"] or row["what"]
+    if row["unit"] == "SCU":
+        return f"{row['amount']:.2f} SCU of {name}", 1
+    return name, row["amount"]
+
+
 def things_said(things: list[sqlite3.Row]) -> str:
     """``"Example Shield"``, or how many there are: ``"3 items"``."""
-    n = round(sum(r["amount"] for r in things))
-    return (things[0]["name"] or things[0]["what"]) if n == 1 else f"{n} items"
+    every = [as_thing(r) for r in things]
+    n = round(sum(n for _, n in every))
+    return every[0][0] if n == 1 else f"{n} items"
 
 
 def aboard_said(rows: Iterable[sqlite3.Row]) -> str:
-    """Entries, in a few words: ``"4 bags, Example Shield and 6.00 SCU"``, "" for none."""
+    """Entries, in a few words: ``"4 pods, Example Shield and 6.00 SCU"``, "" for none."""
     rows = list(rows)
     bags = sum(r["kind"] == "bag" for r in rows)
     things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
     scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
-    out = [f"{bags} bag{'' if bags == 1 else 's'}"] if bags else []
+    out = [f"{bags} pod{'' if bags == 1 else 's'}"] if bags else []
     out += [things_said(things)] if things else []
     return andlist([*out, *([f"{scu:.2f} SCU"] if scu > EPS else [])])
 
@@ -66,7 +76,7 @@ class Destroyed(NamedTuple):
         }
 
     def said(self) -> str:
-        """``"4 bags and 6.00 SCU lost. What you mined still counts."``, "" for nothing."""
+        """``"4 pods and 6.00 SCU lost. What you mined still counts."``, "" for nothing."""
         what = aboard_said(self.lost)
         ore = any(r["kind"] in ("ore", "inert") for r in self.lost)
         return (f"{what} lost." + (" What you mined still counts." if ore else "")) if what else ""
