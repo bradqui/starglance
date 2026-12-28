@@ -380,6 +380,16 @@ html.phone {
   .set-btn {
     min-width: 44px;
   }
+  /* Safari on an iPhone or iPad puts a small min-height of its own in place of the page's on a list
+     it draws itself, so a list has a height (decision 0.1). It grows with its text. */
+  select {
+    height: max(44px, 1.5em + 10px);
+  }
+  /* The same for a date field, which it also makes wider than its place. Drawn as the other fields
+     it keeps our sizes, and a tap still opens the phone's own picker. */
+  .set-input:is([type="date"], [type="time"], [type="datetime-local"]) {
+    appearance: none;
+  }
 }
 
 /* Switching what a section shows or how it's grouped (the fleet's views, your op | All ops, an

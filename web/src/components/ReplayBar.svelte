@@ -533,5 +533,8 @@
       min-height: 44px;
       min-width: 44px;
     }
+    .speed {
+      height: 44px; /* (Safari on a phone drops a list's min-height: app.css) */
+    }
   }
 </style>

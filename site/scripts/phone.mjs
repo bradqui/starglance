@@ -172,6 +172,15 @@ await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
 
 // Run in the page.
 function checks(rootSel) {
+  // Safari on an iPhone or iPad replaces the min-height of a list and a date field it draws itself
+  // with a small one of its own, whatever the page says (WebKit's `adjustMenuListButtonStyle`), and
+  // gives a date field `content-box` sizes. Chromium doesn't, so it's done here before anything is
+  // measured: one that's 44 px only by its min-height is too small here as well (decision 0.1).
+  for (const el of document.querySelectorAll("select, input:is([type=date], [type=time], [type=datetime-local], [type=month], [type=week])")) {
+    if (getComputedStyle(el).appearance === "none") continue;
+    el.style.setProperty("min-height", "15px", "important");
+    if (el.tagName === "INPUT") el.style.setProperty("box-sizing", "content-box", "important");
+  }
   const root = document.querySelector(rootSel) ?? document.body;
   const W = document.documentElement.clientWidth;
   const sel = (el) => el.tagName.toLowerCase() + [...el.classList].filter((c) => !c.startsWith("svelte-")).slice(0, 3).map((c) => "." + c).join("");
@@ -209,7 +218,7 @@ function checks(rootSel) {
   const targets = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab], [role=switch], [role=radio], summary';
   for (const el of root.querySelectorAll(targets)) {
     // (The layout editor's parts are drawn to scale: the buttons beside them do the same.)
-    if (!shown(el) || el.disabled || el.closest(".board, [inert]")) continue;
+    if (!shown(el) || el.disabled || el.closest(".editor .board, [inert]")) continue;
     const r = el.getBoundingClientRect();
     let w = r.width;
     let h = r.height;
@@ -219,7 +228,8 @@ function checks(rootSel) {
       w = Math.max(w, r.width - px(a.left) - px(a.right));
       h = Math.max(h, r.height - px(a.top) - px(a.bottom));
     }
-    const lab = el.closest("label");
+    // (A list or a date field is as high as the fields beside it, whatever its label adds.)
+    const lab = el.matches("select, input[type^=date]") ? null : el.closest("label");
     if (lab && lab !== el) {
       const lr = lab.getBoundingClientRect();
       w = Math.max(w, lr.width);
