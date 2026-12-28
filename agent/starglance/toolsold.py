@@ -24,7 +24,7 @@ import json
 import sqlite3
 from typing import TYPE_CHECKING, NamedTuple
 
-from starglance_shared.prices import same
+from starglance_shared.prices import games_own
 
 from .toolblueprints import KEEPER as LEDGER
 from .toolblueprints import UUID
@@ -57,6 +57,14 @@ class Lot(NamedTuple):
     """It's where the sale was."""
 
 
+class Stock(NamedTuple):
+    """What you have of some kinds, read once for all the questions about it."""
+
+    by: dict[str, list[sqlite3.Row]]
+    """By the game's id where a thing has one, else by its name: as ``prices.same`` goes."""
+    counted: dict[str, float]
+
+
 class Answer(NamedTuple):
     """What the player says they sold."""
 
@@ -84,7 +92,7 @@ class SalesSeen:
         if store.newer or not (new := [*self._waiting, *new]):
             return
         self._waiting = []
-        kept = {(self._item(r), r["t"]) for r in self._rows()}
+        kept = {(self._item(r), r["t"]) for r in self._select()}
         fresh = [x for x in dict.fromkeys(new) if (x.item, x.t) not in kept and self._yours(x.item)]
         if not fresh:
             return
@@ -126,20 +134,25 @@ class SalesSeen:
         """It can be something of yours: you have it, or bought it, or nobody can say yet."""
         shop = self.sessions.bought
         return bool(
-            shop.good(item) is None or self._lots(item, COMMODITY, REFINED, ITEM) or shop.same(item)
+            shop.good(item) is None
+            or self._lots(item, self._stock(COMMODITY, REFINED, ITEM))
+            or shop.same(item)
         )
 
     # ------------------------------------------------------------ what's asked
 
-    def _rows(self, item: str | None = None) -> list[sqlite3.Row]:
-        """The last first; ``item``: only this one's, not answered yet."""
-        rows = self.sessions.store.db.execute(
-            "SELECT rowid, * FROM records WHERE type = ? AND tool = ? ORDER BY t DESC, rowid DESC",
-            (SEEN, KEEPER),
+    def _select(self, more: str = "", *args) -> list[sqlite3.Row]:
+        """The sales seen, the last first."""
+        return self.sessions.store.db.execute(
+            f"SELECT rowid, * FROM records WHERE type = ? AND tool = ? {more} "
+            "ORDER BY t DESC, rowid DESC",
+            (SEEN, KEEPER, *args),
         ).fetchall()
-        if item is None:
-            return rows
-        return [r for r in rows if self._item(r) == item and "answer" not in self._own(r)]
+
+    def _answers(self, how: str | None) -> list[sqlite3.Row]:
+        """Those that became ``how``; None: not answered yet. There can be hundreds of answered
+        ones, and a page's state asks for this each time."""
+        return self._select(f"AND json_extract(details, '$.{KEEPER}.answer') IS ?", how)
 
     @staticmethod
     def _own(row: sqlite3.Row) -> dict:
@@ -150,29 +163,35 @@ class SalesSeen:
         return row["what_id"].removeprefix(UUID)
 
     def _one(self, rid: str) -> sqlite3.Row | None:
-        return next((r for r in self._rows() if r["id"] == rid), None)
+        return next(iter(self._select("AND id = ?", rid)), None)
 
     def kind(self, rid: str) -> str:
         """What the Ledger's question is about: items, or a commodity."""
         row = self._one(rid)
         return ITEM if row is not None and "n" in self._own(row) else COMMODITY
 
+    def _stock(self, *kinds: str) -> Stock:
+        led, by = self.sessions.ledger, {}
+        for h in led.entries(*kinds):
+            # Requisitions runs what was got for a list there.
+            listed = h["kind"] == REFINED and "shopping" in json.loads(h["details"] or "{}")
+            if h["phase"] in ("available", "moving") and not listed:
+                tid, name = who(h)
+                by.setdefault(tid if games_own(tid) else name.casefold(), []).append(h)
+        return Stock(by, led.counts())
+
     def _lots(
-        self, item: str, *kinds: str, by: int | None = None, place: str | None = None
+        self, item: str, stock: Stock, by: int | None = None, place: str | None = None
     ) -> list[Lot]:
         """What you have of it, and had ``by`` then, in the order it was most likely sold: first
         what's in no ship as a part of it, then what no list counts on, then what's where the
         sale was, then the oldest."""
-        led, good = self.sessions.ledger, self.sessions.bought.good(item)
-        me, counted = (item, good["name"] if good is not None else ""), led.counts()
+        good = self.sessions.bought.good(item)
+        named = stock.by.get(good["name"].casefold(), []) if good is not None else []
         out = [
-            Lot(h, h["id"] in counted, bool(place) and self._where(h) == place)
-            for h in led.entries(*kinds)
-            if h["phase"] in ("available", "moving")
-            and (by is None or h["created"] <= by)
-            # Requisitions runs what was got for a list there.
-            and not (h["kind"] == REFINED and "shopping" in json.loads(h["details"] or "{}"))
-            and same(me, who(h))
+            Lot(h, h["id"] in stock.counted, bool(place) and self._where(h) == place)
+            for h in sorted([*stock.by.get(item, []), *named], key=lambda h: h["created"])
+            if by is None or h["created"] <= by
         ]
         return sorted(out, key=lambda x: (x.row["how"] == FITTED, x.counted, not x.here))
 
@@ -183,48 +202,66 @@ class SalesSeen:
             at = led.entry(at["container_id"])
         return at["place"] if at is not None else None
 
-    def _about(self, item: str, kind: str, upto: tuple[int, int] | None = None) -> list:
-        """The sales one question is about, the last first: those there was something for."""
-        return [
-            r
-            for r in self._rows(item)
-            if (upto is None or (r["t"], r["rowid"]) <= upto) and self._lots(item, kind, by=r["t"])
-        ]
+    def _about(self, open_: list[sqlite3.Row], kind: str, stock: Stock) -> list[sqlite3.Row]:
+        """Of an item's sales that wait for an answer, those one question is about, the last
+        first: there was something for them. An item's sale is never a commodity's by the same
+        name, nor the other way round."""
+        rows = [r for r in open_ if ("n" in self._own(r)) == (kind == ITEM)]
+        lots = self._lots(self._item(rows[0]), stock) if rows else []
+        first = min((x.row["created"] for x in lots), default=None)
+        return [r for r in rows if first is not None and first <= r["t"]]
+
+    def _open(self) -> dict[str, list[sqlite3.Row]]:
+        """The sales that wait for an answer, by item, the last first."""
+        out: dict[str, list[sqlite3.Row]] = {}
+        for r in self._answers(None):
+            out.setdefault(self._item(r), []).append(r)
+        return out
 
     def _taken(
-        self, rows: list[sqlite3.Row], most: float | None = None, first: str = ""
+        self, rows: list[sqlite3.Row], stock: Stock, most: float | None = None, first: str = ""
     ) -> tuple[list[tuple[sqlite3.Row, float]], int]:
         """Which items these sales (the last first) took, and what those got. The oldest sale
-        takes its own first, each only from what you had by then; ``first``: an entry that goes
-        before the others."""
+        takes its own first, each only from what you had by then. ``first``: the entry the player
+        picked, which goes before all others, to the sales it can have been in."""
         took: dict[str, tuple[sqlite3.Row, float]] = {}
         got, left = 0.0, most
+        sales = []
         for r in reversed(rows):
             own = self._own(r)
-            need = own["n"] if left is None else min(own["n"], left)
-            lots = self._lots(self._item(r), ITEM, by=r["t"], place=own.get("place"))
-            for x in sorted(lots, key=lambda x: x.row["id"] != first):
-                had = took.get(x.row["id"], (x.row, 0.0))[1]
-                if (use := min(need, x.row["amount"] - had)) > EPS:
-                    took[x.row["id"]] = (x.row, had + use)
-                    need -= use
-                    got += r["amount"] * use / own["n"]
-                    if left is not None:
-                        left -= use
+            lots = self._lots(self._item(r), stock, r["t"], own.get("place"))
+            sales.append([r, own["n"], lots])
+        for picked in (True, False) if first else (False,):
+            for sale in sales:
+                r, need, lots = sale
+                for x in lots:
+                    if picked and x.row["id"] != first:
+                        continue
+                    had = took.get(x.row["id"], (x.row, 0.0))[1]
+                    use = min(need, x.row["amount"] - had, *(() if left is None else (left,)))
+                    if use > EPS:
+                        took[x.row["id"]] = (x.row, had + use)
+                        need -= use
+                        got += r["amount"] * use / self._own(r)["n"]
+                        left = None if left is None else left - use
+                sale[1] = need
         return list(took.values()), round(got)
 
     def asks(self, *kinds: str) -> list[dict]:
         """The questions about things of these kinds, the last sale first."""
-        out = []
-        for item in dict.fromkeys(self._item(r) for r in self._rows()):
-            for kind in kinds:
-                if rows := self._about(item, kind):
-                    out.append(self._question(item, kind, rows))
-        return out
+        if not (waiting := self._open()):
+            return []
+        stocks = {kind: self._stock(kind) for kind in kinds}
+        return [
+            self._question(item, kind, rows, stock)
+            for item, open_ in waiting.items()
+            for kind, stock in stocks.items()
+            if (rows := self._about(open_, kind, stock))
+        ]
 
-    def _question(self, item: str, kind: str, rows: list[sqlite3.Row]) -> dict:
+    def _question(self, item: str, kind: str, rows: list[sqlite3.Row], stock: Stock) -> dict:
         last = rows[0]
-        lots = self._lots(item, kind, by=last["t"], place=self._own(last).get("place"))
+        lots = self._lots(item, stock, last["t"], self._own(last).get("place"))
         good = self.sessions.bought.good(item)
         out = {
             "id": last["id"],
@@ -236,7 +273,7 @@ class SalesSeen:
             "have": rounded(sum(x.row["amount"] for x in lots)),
         }
         if kind == ITEM:
-            parts, got = self._taken(rows)
+            parts, got = self._taken(rows, stock)
             out |= {
                 "got": got,
                 "n": round(sum(n for _, n in parts)),
@@ -246,22 +283,23 @@ class SalesSeen:
 
     # ------------------------------------------------------------ the answer
 
-    def _asked(self, rid: str, kind: str) -> tuple[list[sqlite3.Row], list[Lot]]:
+    def _asked(self, rid: str, stock: Stock, kind: str) -> tuple[list[sqlite3.Row], list[Lot]]:
         """The sales a question was about, by the last of them: one seen since isn't answered
         with it."""
         last = self._one(rid)
-        rows = self._about(self._item(last), kind, (last["t"], last["rowid"])) if last else []
-        if not rows:
+        open_ = self._open().get(self._item(last), []) if last is not None else []
+        upto = [r for r in open_ if (r["t"], r["rowid"]) <= (last["t"], last["rowid"])]
+        if not (rows := self._about(upto, kind, stock)):
             raise ValueError("That was answered already.")
-        place = self._own(last).get("place")
-        return rows, self._lots(self._item(last), kind, by=last["t"], place=place)
+        return rows, self._lots(self._item(last), stock, last["t"], self._own(last).get("place"))
 
     def sold(self, ask: Ask, kind: str) -> Answer:
         """How much of it was sold, and for what: all of it, for what the log has, when nothing
         else is said."""
-        rows, lots = self._asked(ask.text("id"), kind)
+        stock = self._stock(kind)
+        rows, lots = self._asked(ask.text("id"), stock, kind)
         if kind == ITEM:
-            return self._items(ask, rows, lots)
+            return self._items(ask, rows, lots, stock)
         have = rounded(sum(x.row["amount"] for x in lots))
         n = have if ask.body.get("amount") is None else rounded(ask.number("amount"))
         if not EPS < n <= have + EPS:
@@ -274,17 +312,17 @@ class SalesSeen:
                 left -= use
         return self._answer(ask, rows, parts, min(n, have), got)
 
-    def _items(self, ask: Ask, rows: list[sqlite3.Row], lots: list[Lot]) -> Answer:
+    def _items(self, ask: Ask, rows: list[sqlite3.Row], lots: list[Lot], stock: Stock) -> Answer:
         """The same for items, and which one it was (``from``), where that was asked."""
         first, n = ask.text("from"), ask.body.get("amount")
         if first and all(x.row["id"] != first for x in lots):
             raise ValueError("That's not in your records any more.")
-        most = round(sum(x for _, x in self._taken(rows)[0]))
+        most = round(sum(x for _, x in self._taken(rows, stock)[0]))
         if n is None:
             n = most
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
             raise ValueError(f"How many? A whole number, up to the {most} that can be yours.")
-        parts, got = self._taken(rows, n, first)
+        parts, got = self._taken(rows, stock, n, first)
         return self._answer(ask, rows, parts, n, got)
 
     def _answer(self, ask: Ask, rows, parts, n: float, got: int) -> Answer:
@@ -294,7 +332,7 @@ class SalesSeen:
 
     def kept(self, ask: Ask, kind: str) -> Answer:
         """It wasn't sold: nothing changes but that it isn't asked again."""
-        rows, lots = self._asked(ask.text("id"), kind)
+        rows, lots = self._asked(ask.text("id"), self._stock(kind), kind)
         return Answer(rows, [(lots[0].row, 0.0)], 0.0, 0, None)
 
     def answered(self, db, answer: Answer, how: str, touched: Touched | None = None) -> None:
@@ -340,15 +378,15 @@ class SalesSeen:
         one place, no part of a ship and nothing a list counts on, and no other sale of it
         waits for an answer."""
         row = self._one(rid)
-        item, own = self._item(row), self._own(row)
-        lots = self._lots(item, ITEM, by=row["t"])
+        item, own, stock = self._item(row), self._own(row), self._stock(ITEM)
+        lots = self._lots(item, stock, row["t"])
         if (
             len({(x.row["container_id"], x.row["place_id"]) for x in lots}) != 1
             or any(x.counted or x.row["how"] == FITTED for x in lots)
-            or [r["id"] for r in self._about(item, ITEM)] != [rid]
+            or [r["id"] for r in self._about(self._open()[item], ITEM, stock)] != [rid]
         ):
             return None
-        parts, _ = self._taken([row])
+        parts, _ = self._taken([row], stock)
         return parts if sum(n for _, n in parts) >= own["n"] - EPS else None
 
     def _by_itself(self, db: sqlite3.Connection, rid: str, x: Sold, parts) -> None:
@@ -371,21 +409,21 @@ class SalesSeen:
 
     def by_itself(self) -> list[dict]:
         """The sales recorded by themselves that weren't seen yet, the last first."""
+        if not (rows := self._answers(BY_ITSELF)):
+            return []
         out, gone = [], {h["id"]: h["what"] for h in self.sessions.ledger.past(ITEM, SOLD)}
-        for r in self._rows():
-            if (own := self._own(r)).get("answer") == BY_ITSELF:
-                good, first = self.sessions.bought.good(self._item(r)), own["took"][0]["id"]
-                name = good["name"] if good is not None else gone.get(first, "An item")
-                got = {"place": own.get("place"), "got": round(r["amount"]), "n": own["n"]}
-                out.append({"id": r["id"], "name": name, "t": r["t"], **got})
+        for r in rows:
+            own, good = self._own(r), self.sessions.bought.good(self._item(r))
+            name = good["name"] if good else gone.get(own["took"][0]["id"], "An item")
+            got = {"place": own.get("place"), "got": round(r["amount"]), "n": own["n"]}
+            out.append({"id": r["id"], "name": name, "t": r["t"], **got})
         return out
 
     def told(self, db: sqlite3.Connection, rid: str) -> None:
         """Those up to this one were seen by the player."""
         last = self._one(rid)
-        for r in self._rows() if last is not None else ():
-            upto = (r["t"], r["rowid"]) <= (last["t"], last["rowid"])
-            if upto and self._own(r).get("answer") == BY_ITSELF:
+        for r in self._answers(BY_ITSELF) if last is not None else ():
+            if (r["t"], r["rowid"]) <= (last["t"], last["rowid"]):
                 self._set(db, r, answer=SOLD)
 
     def take_back(self, db, touched: Touched, rid: str, t: int) -> sqlite3.Row:

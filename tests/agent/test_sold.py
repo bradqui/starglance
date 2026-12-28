@@ -517,3 +517,57 @@ def test_one_changed_since_isnt_taken_back(book):
     with pytest.raises(ValueError, match="changed since"):
         book.do("sale_back", id=book.state["by_itself"][0]["id"])
     assert book.dump() == before
+
+
+def test_an_item_and_a_commodity_by_one_name_are_never_mixed(book):
+    """Entered by hand as the other kind: neither sale asks about it, and the page stands."""
+    with book.tools.store.write() as db:
+        kept = {"t": T0 - 9 * MIN, "source": "entered", "place": STATION}
+        book.led.add(db, "item", "Example Scrap", **kept)
+        book.led.add(db, COMMODITY, "Brightwater Cooler", amount=3, unit="SCU", **kept)
+    book.sell()
+    cooler(book)
+    assert not book.asked and len(book.things()) == 2
+    by_itself(book)
+    cooler(book, ago=MIN // 2)
+    assert not book.asked and not book.income()
+
+
+@pytest.mark.parametrize("n", [1, 2])
+def test_the_one_the_player_picked_is_the_one_that_goes(book, n):
+    """The older sale can't have been the newer one, but the later sale can."""
+    old = own(book)
+    cooler(book, ago=3 * MIN, got=341)
+    new = own(book, ago=2 * MIN)
+    cooler(book, ago=MIN, got=300)
+    book.do("sale", id=book.asked[0]["id"], amount=n, **{"from": new})
+    assert left(book) == ({old: 1} if n == 1 else {})
+    assert book.income() == [(300 if n == 1 else 641, "cargo", "sale")]
+
+
+def test_picking_one_leaves_as_many_that_can_be_sold(book):
+    own(book)
+    own(book, ago=2 * MIN)
+    more = own(book, ago=2 * MIN)
+    cooler(book, ago=3 * MIN, got=100)
+    cooler(book, ago=MIN, got=200, n=2)
+    (seen,) = book.asked
+    assert seen["n"] == 3
+    book.do("sale", id=seen["id"], **{"from": more})
+    assert not left(book) and book.income() == [(300, "cargo", "sale")]
+
+
+def test_old_sales_dont_slow_the_page_down(book, monkeypatch):
+    """What was answered isn't read again, and what you have is read once for all of them."""
+    own(book, n=60)
+    for i in range(20):
+        cooler(book, ago=8 * MIN - i)
+        book.do("not_sold", id=book.asked[0]["id"])
+    for i in range(20):  # nobody knows what these are, so they wait
+        odd = f"{i:08d}-0000-4000-8000-000000000009"
+        book.tools.sales(Sold(T0 - MIN - i, odd, 5, None, n=1))
+    entries, own_, reads, parsed = book.led.entries, book.tools.sold._own, [], []
+    monkeypatch.setattr(book.led, "entries", lambda *k, **kw: reads.append(k) or entries(*k, **kw))
+    monkeypatch.setattr(book.tools.sold, "_own", lambda r: parsed.append(r) or own_(r))
+    assert book.tools.sold.asks(COMMODITY, "item") == []
+    assert len(reads) == 2 and len(parsed) == 40
