@@ -73,6 +73,11 @@ export interface ReputationState {
 
 export const askFactions = () => toolCall<{ all: Faction[]; reads: boolean }>("cargo", { action: "factions" });
 
+/** The titles that wait for an answer, of which a search leaves these. */
+export function findUntold(all: Untold[], q: string): Untold[] {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? all.filter((u) => words.every((w) => u.title.toLowerCase().includes(w))) : all;
+}
 /** The ones with every word of a search in the faction or its work. */
 export function findTracks<T extends Track>(all: T[], q: string): T[] {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);

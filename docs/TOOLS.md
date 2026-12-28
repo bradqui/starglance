@@ -106,9 +106,19 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Your tool wants something?** Answer `wants(what, unit)` with what it still wants of an item, in the order it counts, and `list_of(kind, line)` with the name of a claim's list. Then a purchase is claimed by itself. Go by the game's id only.
 - **`bought.keep(db, touched, id, t)`** puts a purchase in the ledger, in your own change. With "Ask me" on, make the claim yourself.
 - **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined` or `crafted`.
-- **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name.
+- **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
+- **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
 - **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
 - **`unbuy` leaves these alone.** What the log told of is taken back in Bought only.
+
+## A new kind in the Ledger
+
+The Ledger's page has one set of filters (411.1), and a new kind joins it instead of getting a place of its own:
+
+- **It's a line in `SORTS`** (`web/src/lib/cargo.ts`): its name, its group, and the ledger's kinds in it. None means that it's in no place, so it can't be picked together with one.
+- **Something with a place** is then in the places' lists and counts by itself.
+- **Something without one** gets a page of its own and a folded part under Everything (`Folded.svelte`), which a search opens. What waits for an answer has to be found by a search too.
+- **What's past** isn't a kind. It goes under History, with the days it's shown for (`HowLong.svelte`).
 
 ## The ships you own
 

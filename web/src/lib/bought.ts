@@ -1,6 +1,6 @@
 // What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
 // the live feed with the rest of the Ledger; older purchases are asked for.
-import { ME, title, type Thing } from "./cargo";
+import { kindRow, ME, SORTS, title, type KindRow, type Thing } from "./cargo";
 import type { SaleSeen, SoldAlone } from "./sold";
 import { toolCall } from "./tools.svelte";
 
@@ -13,6 +13,8 @@ export interface Purchase {
   name: string | null;
   /** One of `kinds`; null as long as there's no name. */
   kind: string | null;
+  /** The Ledger's own kind for it, as one of your things; null: nobody can say yet. */
+  thing: "item" | "ship" | "commodity" | "refined" | null;
   t: number;
   n: number;
   unit: "count" | "SCU";
@@ -63,8 +65,12 @@ export interface BoughtState {
   lists: "count" | "ask";
   /** The last ones, the newest first, without what was taken back. */
   rows: Purchase[];
-  /** How many more there are. */
+  /** Not among those, as they're further back, and they wait for an answer: however old. */
+  waiting: Purchase[];
+  /** How many more there are within the days that are shown. */
   older: number;
+  /** How many are from before that. */
+  past: number;
   /** Taken back, the last few. */
   back: Purchase[];
   /** Sales to ask about (decision 410.1); an older agent sends none. */
@@ -77,7 +83,18 @@ export interface BoughtState {
 
 /** The page was opened: the agent reads the names from the game's files, once per build. */
 export const openBought = () => toolCall("cargo", { action: "purchases" });
-export const askOlder = (before: string) => toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", before }).then((r) => r.rows);
+/** Every one within the days that are shown that didn't come with the state. */
+export async function askOlder(s: BoughtState): Promise<Purchase[]> {
+  const got: Purchase[] = [];
+  for (let last = s.rows.at(-1)?.id; last; last = got.at(-1)?.id) {
+    const { rows } = await toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", before: last });
+    if (!rows.length) break;
+    got.push(...rows);
+  }
+  return got;
+}
+/** These purchases, and the ones these things of yours came from, however long ago. */
+export const askBehind = (of: string[]) => toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", of }).then((r) => r.rows);
 
 /** What goes under each kind, in a few words. The labels are the agent's. */
 const ABOUT: Record<string, string> = {
@@ -144,20 +161,61 @@ export interface Day {
   key: string;
   label: string;
   rows: Purchase[];
+  /** What these cost, and what all of that day did. */
   paid: number;
+  all: number;
 }
-/** By the day they were bought, as they come: the newest first. */
-export function byDay(rows: Purchase[], now: number): Day[] {
+/** By the day they were bought, as they come: the newest first. `every`: all of them, when `rows`
+ * are what a filter left. */
+export function byDay(rows: Purchase[], now: number, every: Purchase[] = rows): Day[] {
+  const keyOf = (p: Purchase) => new Date(p.t).toDateString();
+  const spent = new Map<string, number>();
+  for (const p of every) spent.set(keyOf(p), (spent.get(keyOf(p)) ?? 0) + p.paid);
   const out = new Map<string, Day>();
   for (const p of rows) {
-    const key = new Date(p.t).toDateString();
-    if (!out.has(key)) out.set(key, { key, label: dayOf(p.t, now), rows: [], paid: 0 });
+    const key = keyOf(p);
+    if (!out.has(key)) out.set(key, { key, label: dayOf(p.t, now), rows: [], paid: 0, all: spent.get(key) ?? 0 });
     const day = out.get(key)!;
     day.rows.push(p);
     day.paid += p.paid;
   }
   return [...out.values()];
 }
+/** "12,930 aUEC", and of how much when a filter leaves something out. */
+export const daySaid = (d: Day): string => (d.paid === d.all ? aUEC(d.all) : `${Math.round(d.paid).toLocaleString("en-US")} of ${aUEC(d.all)}`);
+/** The first `most` rows, still under their days, whose sums stay the whole day's. */
+export function firstRows(days: Day[], most: number): Day[] {
+  let left = most;
+  return days.flatMap((d) => {
+    const rows = d.rows.slice(0, Math.max(0, left));
+    left -= rows.length;
+    return rows.length ? [{ ...d, rows }] : [];
+  });
+}
+
+/** The kinds that are filtered by here: the Ledger's own, and under Items the ones of What's tracked. */
+const UNDER = "item:";
+export const UNKNOWN = "?";
+export function ofKind(p: Purchase, kind: string): boolean {
+  if (!kind) return true;
+  if (kind === UNKNOWN) return p.kind === null;
+  if (kind.startsWith(UNDER)) return p.thing === "item" && p.kind === kind.slice(UNDER.length);
+  return !!p.thing && !!SORTS.find((x) => x.id === kind)?.kinds?.includes(p.thing);
+}
+/** The filter in Bought. `whole` false: not every purchase is here, so there are no numbers. */
+export function boughtKinds(s: BoughtState, rows: Purchase[], whole: boolean): KindRow[] {
+  const line = (id: string, label: string, under = false) => kindRow({ id, label, group: "Things" }, whole ? rows.filter((p) => ofKind(p, id)).length : null, { under });
+  const some = (id: string) => rows.some((p) => ofKind(p, id));
+  const out: KindRow[] = [];
+  for (const x of SORTS.filter((x) => ["item", "ship", "material"].includes(x.id))) {
+    out.push(line(x.id, x.label));
+    // (a suit is a thing here, and with the ships in What's tracked: under Items it's only an item)
+    if (x.id === "item") out.push(...s.kinds.filter((k) => k.id !== "ships" && some(UNDER + k.id)).map((k) => line(UNDER + k.id, k.label, true)));
+  }
+  return some(UNKNOWN) ? [...out, line(UNKNOWN, "Kind not known")] : out;
+}
+/** How many a kind leaves out because nobody can say what they are. */
+export const untold = (rows: Purchase[], kind: string): number => (kind && kind !== UNKNOWN ? rows.filter((p) => p.kind === null && !ofKind(p, kind)).length : 0);
 
 /** The ones a search leaves: every word of it in the name, the kind or where it was bought. */
 export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchase[] {
@@ -183,11 +241,19 @@ export function mark(p: Purchase): { text: string; tone: "warn" | "on" | "waychi
 export const canAdd = (p: Purchase): boolean => p.name !== null && !p.entries.length && !p.became && !p.asks;
 /** Every purchase of the same item that can go in with it, itself too: as many as go in at once. */
 export const alike = (p: Purchase, rows: Purchase[]): Purchase[] => rows.filter((x) => x.item === p.item && canAdd(x)).slice(0, 200);
-/** The ones the page has: the last, and the older ones it asked for, each once. */
-export function every(s: BoughtState, older: Purchase[]): Purchase[] {
-  const have = new Set([...s.rows, ...s.back].map((p) => p.id));
-  return [...s.rows, ...older.filter((p) => !have.has(p.id))];
+/** `more` that aren't among them, or taken back since. */
+function fresh(s: BoughtState, rows: Purchase[], more: Purchase[]): Purchase[] {
+  const have = new Set([...rows, ...s.back].map((p) => p.id));
+  return more.filter((p) => !have.has(p.id));
 }
+/** The ones the page has, each once, in two parts: by day, and those that only show because they
+ * wait for an answer. */
+export function every(s: BoughtState, older: Purchase[]): { dated: Purchase[]; waiting: Purchase[] } {
+  const dated = [...s.rows, ...fresh(s, s.rows, older)];
+  return { dated, waiting: fresh(s, dated, s.waiting) };
+}
+/** How many are within the days that are shown, or wait. */
+export const inAll = (s: BoughtState): number => s.rows.length + s.waiting.length + s.older;
 
 const low = (label: string) => label[0].toLowerCase() + label.slice(1);
 const isAre = (k: Kind) => (["wear", "rest"].includes(k.id) ? "is" : "are");

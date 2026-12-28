@@ -6,8 +6,8 @@ import type { Prefs } from "../../../lib/prefs.svelte";
 import BoughtDetail from "./BoughtDetail.svelte";
 import ThingDetail from "./ThingDetail.svelte";
 
-const s: BoughtState = { read: true, own: [], lists: "count", rows: [], older: 0, back: [], kinds: [{ id: "food", label: "Food and drinks", on: false }, { id: "ships", label: "Ships and vehicles", on: true }] };
-const p: Purchase = { id: "p", item: "cola", name: "Fernway Cola", kind: "food", t: 0, n: 2, unit: "count", paid: 12, place: "Example Station", sure: true, tracked: false, asks: false, entries: [], left: 0, became: null, counts: [], wanted: [] };
+const s: BoughtState = { read: true, own: [], lists: "count", rows: [], waiting: [], older: 0, past: 0, back: [], kinds: [{ id: "food", label: "Food and drinks", on: false }, { id: "ships", label: "Ships and vehicles", on: true }] };
+const p: Purchase = { id: "p", item: "cola", name: "Fernway Cola", kind: "food", thing: "item", t: 0, n: 2, unit: "count", paid: 12, place: "Example Station", sure: true, tracked: false, asks: false, entries: [], left: 0, became: null, counts: [], wanted: [] };
 const cola = { id: "t", what: "Fernway Cola", name: null, kind: "item", n: 2, unit: "count", in: null, place: "Example Station", counted: 0, free: true, removable: true, also: { tools: [], claims: [] } } as unknown as Thing;
 const page = (o: Partial<Purchase> = {}, writes = true, all: Thing[] = []) => {
   const one = { ...p, ...o };

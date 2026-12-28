@@ -4,7 +4,7 @@ ledger. Every name, id and price is made up."""
 import sqlite3
 
 import pytest
-from starglance.buying import Bought
+from starglance.buying import Bought, Sold
 from starglance.gamelog import LogState, line_ms, parse_line, private
 from starglance.goods import SORTS
 from starglance.runtime import Pipeline
@@ -69,7 +69,8 @@ class Book:
         t = T0 - ago + self.n
         one = Bought(t, item, "" if unit == "SCU" else cls, n, unit, paid, unit == "count", STATION)
         self.tools.purchased(one._replace(**more))
-        return self.state["rows"][0]["id"]
+        q = "SELECT id FROM records WHERE type = 'purchase' ORDER BY rowid DESC LIMIT 1"
+        return self.tools.store.db.execute(q).fetchone()[0]
 
     @property
     def state(self) -> dict:
@@ -134,6 +135,7 @@ def test_what_a_purchase_says(book):
         "item": COLA,
         "name": "Fernway Cola",
         "kind": "food",
+        "thing": "item",
         "t": T0 - 5 * MIN + 1,
         "n": 2,
         "unit": "count",
@@ -170,6 +172,103 @@ def test_older_ones_are_asked_for(book, monkeypatch):
     assert [r["paid"] for r in state["rows"]] == [4, 3, 2] and state["older"] == 2
     older = book.do("purchases", before=state["rows"][-1]["id"])["rows"]
     assert [r["paid"] for r in older] == [1, 0]
+
+
+DAY = 24 * 60 * MIN
+
+
+def ids(rows) -> list[str]:
+    return [r["id"] for r in rows]
+
+
+def test_whats_older_than_the_limit_isnt_shown_and_nothing_is_deleted(book):
+    old = book.buy(ago=31 * DAY)
+    new_ = book.buy(COLA, paid=6, ago=29 * DAY)
+    state = book.c.state()
+    assert state["days"] == 30 and ids(state["bought"]["rows"]) == [new_]
+    assert (state["bought"]["older"], state["bought"]["past"]) == (0, 1)
+    assert "Brightwater Cooler" in book.things(), "what you have of it stays"
+    assert book.spent() == 4206, "and so does what it cost"
+    (eid,) = [t["id"] for t in state["things"] if t["what"] == "Brightwater Cooler"]
+    assert ids(book.do("purchases", of=[eid])["rows"]) == [old], "it still says where it's from"
+    assert ids(book.do("purchases", of=[old])["rows"]) == [old], "and it opens"
+    book.do("show", days=7)
+    assert not book.state["rows"] and book.state["past"] == 2
+    book.do("show", days=0)
+    assert ids(book.state["rows"]) == [new_, old] and book.state["past"] == 0
+
+
+def test_how_long_isnt_a_change_to_undo_and_only_what_there_is(book):
+    book.buy(COLA)
+    book.do("keep", ids=[book.row["id"]])
+    undo = book.c.state()["undo"]
+    assert undo and book.do("show", days=90)["undo"] is None and book.c.state()["undo"] == undo
+    for bad in (None, 31, True, "7", [7]):
+        with pytest.raises(ValueError):
+            book.do("show", days=bad)
+    assert book.c.state()["days"] == 90
+
+
+def test_what_waits_for_an_answer_stays_until_its_answered(book):
+    book.wants = [Wanted("need", "n1", "Hauler refit", 1)]
+    book.do("for_lists", how="ask")
+    offered, rover = book.buy(ago=40 * DAY), book.buy(ROVER, cls="TEST_Rover", ago=39 * DAY)
+    cola = book.buy(COLA, ago=5 * MIN)
+    assert ids(book.state["rows"]) == [cola]
+    assert ids(book.state["waiting"]) == [rover, offered] and book.state["past"] == 0
+    book.do("rented", id=rover)
+    book.do("not_for_list", id=offered)
+    assert not book.state["waiting"] and book.state["past"] == 2
+
+
+def test_the_limit_holds_for_the_older_ones_too(book, monkeypatch):
+    monkeypatch.setattr("starglance.toolbought.SHOWN", 2)
+    past = book.buy(COLA, ago=31 * DAY)
+    rover = book.buy(ROVER, cls="TEST_Rover", ago=3 * DAY)
+    cola = book.buy(COLA, ago=2 * DAY)
+    book.buy(COLA, ago=20 * MIN)
+    book.buy(COLA, ago=10 * MIN)
+    s = book.state
+    assert len(s["rows"]) == 2 and ids(s["waiting"]) == [rover]
+    assert (s["older"], s["past"]) == (1, 1), "each is counted once"
+    older = book.do("purchases", before=s["rows"][-1]["id"])["rows"]
+    assert ids(older) == [cola, rover] and past not in ids(older)
+
+
+def test_a_sale_is_asked_about_however_long_ago_it_was(book):
+    book.buy(ago=60 * DAY)
+    book.tools.sales(Sold(T0 - 50 * DAY, COOLER, 341, STATION, n=1))
+    book.do("show", days=7)
+    (seen,) = book.state["sold"]
+    assert seen["name"] == "Brightwater Cooler" and not book.state["rows"]
+    book.do("sale", id=seen["id"])
+    assert not book.state["sold"] and book.c.state()["gone"][0]["state"] == "sold"
+
+
+def test_one_taken_back_goes_with_the_limit(book):
+    rid = book.buy(ago=20 * DAY)
+    book.do("not_bought", id=rid)
+    assert ids(book.state["back"]) == [rid]
+    book.do("show", days=7)
+    assert not book.state["back"]
+
+
+def test_the_page_hears_of_it_when_time_has_passed(book):
+    book.buy(COLA)
+    told = []
+    book.tools.notify = lambda kind, part: told.append(part)
+    book.tools.clock = lambda: T0 + 31 * DAY
+    book.tools.tick()
+    assert next(p for p in told if p.get("id") == "cargo")["state"]["bought"]["rows"] == []
+
+
+def test_a_purchase_says_what_it_is_in_the_ledgers_own_kinds(book):
+    items = ((COOLER, "item"), (COLA, "item"), (ROVER, "ship"), (SUIT, "item"))
+    for item, thing in (*items, (ALLOY, "commodity"), (METAL, "refined"), (ODD, None)):
+        book.buy(item, cls="TEST_Rover" if item == ROVER else "thing")
+        assert book.row["thing"] == thing
+    book.do("call", item=ODD, name="My thing")
+    assert book.row["thing"] == "item" and book.row["kind"] is None
 
 
 def test_its_kept_until_the_records_can_be_written(book, monkeypatch):

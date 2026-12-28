@@ -44,8 +44,13 @@ export interface Spot {
 }
 export interface CargoState {
   things: Thing[];
-  /** What left your hands lately, the last first: `state` says how. */
+  /** What left your hands within `days`, the last first: `state` says how. */
   gone: Thing[];
+  /** How many more did, and how many before that. */
+  gone_older: number;
+  gone_past: number;
+  /** For how many days Gone and Bought show something; 0: no limit (decision 411.2). */
+  days: number;
   places: Spot[];
   /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
   models: number;
@@ -89,15 +94,55 @@ export function findShips(all: Model[], q: string): Model[] {
 export const ME = "On me";
 export const onMe = (place: string | null | undefined): boolean => low(place) === low(ME);
 
+export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { action: "gone", most }).then((r) => r.rows);
+/** How long Bought and Gone can go back, in days; 0: no limit. */
+export const SPANS = [7, 30, 90, 0];
+export const spanSaid = (days: number): string => (days ? `Last ${days} days` : "No limit");
+
 export const MATERIAL = ["ore", "refined", "inert", "commodity"];
-/** The kinds as the filter names them. */
-export const SORTS: { id: string; label: string; kinds: string[] | null }[] = [
-  { id: "", label: "Everything", kinds: null },
-  { id: "item", label: "Items", kinds: ["item"] },
-  { id: "ship", label: "Ships", kinds: ["ship"] },
-  { id: "material", label: "Material", kinds: MATERIAL },
-  { id: "box", label: "Pods and crates", kinds: ["bag", "crate"] },
+export interface Sort {
+  id: string;
+  label: string;
+  /** Kinds that belong together, by the name of their group. */
+  group: string;
+  /** The ledger's kinds in it; null for all, none for what isn't a thing and so in no place. */
+  kinds: string[] | null;
+}
+export const BLUEPRINTS = "blueprints";
+export const REPUTATION = "reputation";
+/** The kinds as the filter names them (decision 411.1), wherever there's a filter. */
+export const SORTS: Sort[] = [
+  { id: "", label: "All kinds", group: "", kinds: null },
+  { id: "item", label: "Items", group: "Things", kinds: ["item"] },
+  { id: "ship", label: "Ships", group: "Things", kinds: ["ship"] },
+  { id: "material", label: "Material", group: "Things", kinds: MATERIAL },
+  { id: "box", label: "Pods and crates", group: "Things", kinds: ["bag", "crate"] },
+  { id: BLUEPRINTS, label: "Blueprints", group: "Progress", kinds: [] },
+  { id: REPUTATION, label: "Reputation", group: "Progress", kinds: [] },
 ];
+/** It can be somewhere: a thing, not what you learned or how you stand. */
+export const placed = (kind: string): boolean => SORTS.find((x) => x.id === kind)?.kinds?.length !== 0;
+
+/** One line of the filter. */
+export interface KindRow {
+  id: string;
+  label: string;
+  group: string;
+  /** The rows you'd get; null: not a number that can be said. */
+  n: number | null;
+  /** One in it waits for an answer. */
+  ask: boolean;
+  /** It can't be picked: it's in no place, and one is. */
+  off: boolean;
+  /** A part of the one above. */
+  under: boolean;
+}
+export const kindRow = (x: Pick<Sort, "id" | "label" | "group">, n: number | null, o: Partial<KindRow> = {}): KindRow => ({ id: x.id, label: x.label, group: x.group, n, ask: false, off: false, under: false, ...o });
+/** The kinds of things you have or had: how many rows each is, as the list adds them up. */
+export const thingKinds = (things: Thing[]): KindRow[] => SORTS.filter((x) => x.kinds?.length).map((x) => kindRow(x, byWhat(pick(things, "", x.id, things)).length));
+
+/** The first few, and the picked one wherever it is. */
+export const firstFew = <T extends { key: string }>(rows: T[], few: number, picked: string): T[] => rows.filter((x, i) => i < few || x.key === picked);
 
 /** Somewhere things are: a ship, a place, or nowhere anyone said. */
 export interface Where {

@@ -45,6 +45,7 @@ log = logging.getLogger(__name__)
 IDLE_END_MS = 4 * 3600 * 1000
 """A session with nothing active for this long ends by itself (forgotten)."""
 QUIET_MS = 60 * 1000
+HOUR_MS = 3600 * 1000
 """No frames for this long: the active span closes where the frames stopped."""
 RECENT_SESSIONS = 20
 
@@ -98,6 +99,7 @@ class ToolSessions:
         self.end_offer = False
         self.handle: str | None = None
         self._last_t: int | None = None
+        self._swept = 0
         """The last frame's time while in the game."""
         self._seen: tuple[str | None, str | None] = (None, None)
         """The ship and place the last frame in the game named."""
@@ -419,6 +421,9 @@ class ToolSessions:
         self.reputation.again()
         self.bought.again()
         self.sold.again()
+        if now - self._swept >= HOUR_MS:  # what a page shows for so many days gets too old
+            self._swept = now
+            self.changed()
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open

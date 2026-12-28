@@ -19,7 +19,8 @@ export interface Purchase {
 
 /** The purchases, out of the Ledger's part of the live feed. */
 export function purchases(part: unknown): Purchase[] {
-  return (part as { bought?: { rows?: Purchase[] } } | undefined)?.bought?.rows ?? [];
+  const s = (part as { bought?: { rows?: Purchase[]; waiting?: Purchase[] } } | undefined)?.bought;
+  return [...(s?.rows ?? []), ...(s?.waiting ?? [])];
 }
 
 /** Those a line wants, and that are asked about before they count. */

@@ -10,6 +10,10 @@ describe("what you bought, beside a list", () => {
     expect(purchases({ things: [] })).toEqual([]);
   });
 
+  it("has one from further back that waits for an answer", () => {
+    expect(purchases({ bought: { rows: [buy("a")], waiting: [buy("b")] } }).map((p) => p.id)).toEqual(["a", "b"]);
+  });
+
   it("offers only what this line wants", () => {
     const rows = [buy("a", { wanted: [{ need: "x", n: 1 }] }), buy("b", { wanted: [{ need: "y", n: 1 }] }), buy("c")];
     expect(offered(rows, "x").map((p) => p.id)).toEqual(["a"]);

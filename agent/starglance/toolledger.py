@@ -207,14 +207,25 @@ class Ledger:
             ENTRY + "WHERE h.phase != 'gone' ORDER BY h.created, h.rowid"
         ).fetchall()
 
-    def left(self, whys: Iterable[str], most: int) -> list[sqlite3.Row]:
-        """What left your hands in one of these ways, whatever it is, the last first."""
+    def left(self, whys: Iterable[str], most: int, since: int = 0) -> list[sqlite3.Row]:
+        """What left your hands in one of these ways since then, whatever it is, the last
+        first."""
         whys = [*whys]
         return self.db.execute(
             ENTRY + f"WHERE h.phase = 'gone' AND h.state IN ({','.join('?' * len(whys))}) "
-            "ORDER BY h.last_known DESC, h.rowid DESC LIMIT ?",
-            (*whys, most),
+            "AND h.last_known >= ? ORDER BY h.last_known DESC, h.rowid DESC LIMIT ?",
+            (*whys, since, most),
         ).fetchall()
+
+    def left_count(self, whys: Iterable[str], since: int) -> tuple[int, int]:
+        """How many did since then, and how many before."""
+        whys = [*whys]
+        late, every = self.db.execute(
+            "SELECT COALESCE(SUM(last_known >= ?), 0), COUNT(*) FROM holdings "
+            f"WHERE phase = 'gone' AND state IN ({','.join('?' * len(whys))})",
+            (since, *whys),
+        ).fetchone()
+        return late, every - late
 
     def places(self) -> list[dict]:
         """Where the things you have are, and what the game said of each place, if it has."""

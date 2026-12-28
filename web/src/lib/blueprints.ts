@@ -39,6 +39,12 @@ export function findBlueprints<T extends Known>(all: T[], q: string, section = "
   });
 }
 
+/** The names that wait for an answer, of which a search leaves these. */
+export function findUnsure(all: Unsure[], q: string): Unsure[] {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? all.filter((u) => words.every((w) => u.name.toLowerCase().includes(w))) : all;
+}
+
 /** Under their kind, each with its own; they come sorted by it. */
 export function byKind<T extends Known>(rows: T[]): { section: string; rows: T[] }[] {
   const out = new Map<string, T[]>();
