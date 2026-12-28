@@ -531,7 +531,10 @@ def test_quarrys_remove_takes_every_lot_to_the_station(hold_, n):
     inside = {"inside": mole, "how": "stowed", "state": "aboard", "phase": "moving"}
     lots = {scrap(hold_, 2.5, **inside) for _ in range(n)}
     (seen,) = hold_.tools.tool("mining").state()["ships"]
+    # A lot's name is the app's own words, so their code is beside them (decision 336.1).
+    told = [{"code": "tools.lot_of", "values": {"scu": 2.5, "what": "Example Scrap"}}]
     lot = {"name": "2.50 SCU of Example Scrap", "amount": 1, "kind": COMMODITY}
+    lot["name_told"] = told
     assert seen["things"] == [lot] * n and seen["refined"] == []
     left = {"action": "ship_remove", "id": mole, "aboard": "station", "place": "Area18"}
     said = ask(hold_.tools, "mining", {**left, "still": False})

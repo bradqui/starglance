@@ -105,9 +105,10 @@ class Spacedock(Changing):
         where = did("on {ship}", "spacedock.where_on", ship=name)
         return [(who(r), int(r["amount"]), where) for r in rows if r["how"] == FITTED]
 
-    def pods(self, lists, ship: str, cls: str) -> list[tuple[loadout.Who, int, str]]:
+    def pods(self, lists, ship: str, cls: str) -> list[tuple[loadout.Who, int, Did]]:
         """The pods you have for a ship of yours ("": one you plan), as ``Shopping.free`` has
-        the rest: another tool keeps them. Those it came with are its own, and not spare."""
+        the rest: another tool keeps them. Those it came with are its own, and not spare. Where
+        each is comes in words with their code (``Worn.at``)."""
         facts, mounts = self.sessions.ships, getattr(lists, "mounts", None)
         known = mounts.ships.get(cls) if mounts is not None else None
         if facts is None or known is None:

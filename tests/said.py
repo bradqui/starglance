@@ -5,9 +5,11 @@ This is the whole of what a page has to know to say a line, in English here:
 - a line is its sentences, a space between them;
 - a string is a name, as it is;
 - a number is written by what its name ends in: ``scu`` to two places, ``1`` to one, ``auec``
-  grouped in thousands, anything else as it is;
+  and ``rep`` grouped in thousands, anything else as it is;
 - a list is several names, joined ("A, B and C"), and in it ``{"bag": 3}`` is one of Quarry's
-  bags by its number;
+  pods by its number (a pod was a bag before decision 398.1, and its value still is);
+- ``{"kind": "paint"}`` is one of the kinds of goods by its id, which a page has a name for,
+  and ``{"ore_pod": 12}`` a mining pod the game's files haven't named yet, by its size;
 - ``{"any": [...]}`` is one of several ("382 or 392").
 """
 
@@ -18,6 +20,7 @@ from functools import cache
 from pathlib import Path
 
 import starglance
+from starglance.goods import SORTS
 
 JOINED = {
     "shopping.did_not_all_counted": " and ",
@@ -41,7 +44,11 @@ def shown(code: str, name: str, value: object) -> str:
         return ", ".join(names[:-1]) + " and " + names[-1]
     if isinstance(value, dict):
         if set(value) == {"bag"}:
-            return f"Bag {value['bag']}"
+            return f"Pod {value['bag']}"
+        if set(value) == {"kind"}:
+            return SORTS[value["kind"]].label
+        if set(value) == {"ore_pod"}:
+            return catalog()["mining.pod_plain"].format(size=f"{value['ore_pod']:g}")
         (names,) = (value[k] for k in ("any",))
         return " or ".join(shown(code, "", v) for v in names)
     assert not isinstance(value, bool) and value is not None, (code, name, value)
@@ -50,7 +57,7 @@ def shown(code: str, name: str, value: object) -> str:
             return f"{value:.2f}"
         if name.endswith("1"):
             return f"{value:.1f}"
-        if name.endswith("auec"):
+        if name.endswith(("auec", "rep")):
             return f"{value:,}"
         return f"{value:g}"
     assert isinstance(value, str), (code, name, value)

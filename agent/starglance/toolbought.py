@@ -27,6 +27,7 @@ import sqlite3
 from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
+from .errors import Invalid
 from .goods import SORTS
 from .toolblueprints import KEEPER, UUID
 from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
@@ -138,7 +139,7 @@ class Purchases:
             (rid, KEEPER, PURCHASE, BACK),
         ).fetchone()
         if row is None:
-            raise ValueError("That isn't in your records any more.")
+            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
         return row
 
     @staticmethod
@@ -402,9 +403,9 @@ class Purchases:
         own, item = self.own(row), self.item(row)
         name, n = self.name(item, said), self.left_out(row)
         if name is None:
-            raise ValueError("It has no name yet. Say what it is first.")
+            raise Invalid("It has no name yet. Say what it is first.", "bought.no_name_yet")
         if row["type"] != PURCHASE or n <= EPS:
-            raise ValueError("That's in the Ledger already.")
+            raise Invalid("That's in the Ledger already.", "bought.in_ledger_already")
         kind, what_id, called = self.becomes(row, said), f"{UUID}{item}", None
         if kind == "ship":
             what_id = f"class:{own['cls']}"
@@ -457,7 +458,11 @@ class Purchases:
         live = [w for w in led.went([rid]).get(rid, []) if w.phase != "gone"]
         for w in live:
             if led.inside(w.id):
-                raise ValueError(f"There are things in {led.called(w.id)}. Take them out first.")
+                raise Invalid(
+                    "There are things in {holder}. Take them out first.",
+                    "tools.things_inside",
+                    holder=led.called(w.id),
+                )
         touched("records", row["id"])
         for w in live:
             touched("entry", w.id)
