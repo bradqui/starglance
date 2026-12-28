@@ -15,8 +15,7 @@
   // button that says where you are, and a sheet of every place, with room for a line each.
   // The section tapped again in the bar along the bottom opens the same sheet (`pickSheet`).
   // Tools and Fleet use it. The page draws it once, over whatever it shows, so the focus has
-  // the button to come back to. It has no margin: both lay it out with the page's gap (`--gap`)
-  // around it and nothing more at the sides, so they look the same (decision 417.2).
+  // the button to come back to.
   import { pickSheet } from "../lib/phone.svelte";
   import Dialog from "./fleet/Dialog.svelte";
 
@@ -84,6 +83,7 @@
 {/if}
 
 <style>
+  /* No margin of its own: Tools and Fleet both put the page's gap (`--gap`) around it (decision 417.2). */
   .pick {
     display: flex;
     align-items: center;
