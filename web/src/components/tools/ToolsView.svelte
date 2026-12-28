@@ -397,6 +397,15 @@
     margin: 14px auto 24px;
     padding: 0 12px;
   }
+  /* On a phone: the page's own margins and no more, as Fleet has them (decision 417.2). */
+  :global(html.phone) .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+  }
   /* Framed, a tool with a page of its own lays it out to the screen; another scrolls here. */
   .tools.framed {
     height: 100%;
