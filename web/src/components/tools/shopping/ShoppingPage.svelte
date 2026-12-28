@@ -4,6 +4,7 @@
   import { purchases } from "../../../lib/justbought";
   import { age, price, RINGS, trust, whereabouts } from "../../../lib/finder.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
+  import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Line, type Material, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
@@ -125,6 +126,8 @@
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
   const listShown = $derived(!single || !(chosen || material));
+  let root = $state<HTMLElement>();
+  leftOff({ open: () => (listShown ? null : line), row: (id) => root?.querySelector(`[data-line="${CSS.escape(id)}"]`) });
   const PLANS: { id: Plan; label: string }[] = [
     { id: "cheap", label: "Cheapest" },
     { id: "fewest", label: "Fewest stops" },
@@ -160,7 +163,7 @@
 {/snippet}
 
 {#snippet lineRow(l: Line)}
-  <button type="button" class="item pictured" class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
+  <button type="button" class="item pictured" data-line={l.id} class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
     <SectionTile section={l.section} />
     <span class="what">
       <span class="name">{l.what}</span>
@@ -179,7 +182,7 @@
   </button>
 {/snippet}
 
-<div class="shop" class:single class:page={framed} bind:clientWidth={width}>
+<div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
   {:else}

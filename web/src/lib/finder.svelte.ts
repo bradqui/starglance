@@ -164,8 +164,8 @@ export function forgetRecent(): void {
 }
 
 /** `listed`: the ids of what's on your lists, for a search among those. */
-export function toParams(q: FinderQuery, offset = 0, listed: string[] = []): URLSearchParams {
-  const p = new URLSearchParams({ sort: q.sort, limit: String(PAGE) });
+export function toParams(q: FinderQuery, offset = 0, listed: string[] = [], rows = PAGE): URLSearchParams {
+  const p = new URLSearchParams({ sort: q.sort, limit: String(rows) });
   if (q.q.trim()) p.set("q", q.q.trim());
   if (q.section) p.set("section", q.section);
   if (q.category) p.set("category", q.category);
@@ -198,8 +198,22 @@ export function goOn(left: ListsSection[] | null, section: string, category: str
   return category && !sec.categories.some((c) => c.name === category) ? section : null;
 }
 
-export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal, listed: string[] = []): Promise<FinderResults> {
-  return ask(`/api/finder/search?${toParams(q, offset, listed)}`, { signal, cache: "no-store" });
+export function searchFinder(q: FinderQuery, offset: number, signal: AbortSignal, listed: string[] = [], rows = PAGE): Promise<FinderResults> {
+  return ask(`/api/finder/search?${toParams(q, offset, listed, rows)}`, { signal, cache: "no-store" });
+}
+
+/** As many rows as one answer has (`prices.MAX_ROWS`). */
+const MOST = 100;
+/** A search from its start, with this many rows: after Show more, the same ones again. */
+export async function searchRows(q: FinderQuery, rows: number, signal: AbortSignal, listed: string[] = []): Promise<FinderResults> {
+  const size = (have: number) => Math.min(MOST, Math.max(PAGE, rows) - have);
+  let out = await searchFinder(q, 0, signal, listed, size(0));
+  while (out.rows.length < Math.min(rows, out.total)) {
+    const next = await searchFinder(q, out.rows.length, signal, listed, size(out.rows.length));
+    if (!next.rows.length) break;
+    out = { ...out, rows: [...out.rows, ...next.rows] };
+  }
+  return out;
 }
 
 export function finderShips(signal: AbortSignal): Promise<FitShips> {
