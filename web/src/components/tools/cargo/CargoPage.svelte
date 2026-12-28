@@ -5,7 +5,7 @@
   import { amount, byWhat, called, isFitted, kindSaid, lookAt, pick, outside, scuIn, SORTS, title, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { askBlueprints, findBlueprints, latest, type Blueprint } from "../../../lib/blueprints";
   import { every as everyBought, openBought, type Purchase } from "../../../lib/bought";
-  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { askFactions, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
@@ -15,6 +15,7 @@
   import "../shop.css";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
+  import SoldAlone from "../SoldAlone.svelte";
   import SoldAsk from "../SoldAsk.svelte";
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
@@ -291,7 +292,10 @@
         {/if}
       </div>
     {/if}
-    {#if listShown && (!progress || bought)}<SoldAsk seen={shop?.sold ?? []} {now} {writes} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />{/if}
+    {#if listShown && (!progress || bought)}
+      <SoldAsk seen={shop?.sold ?? []} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
+      <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
+    {/if}
     <div class="cols" class:aside class:open={panel && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label="Where things are">
@@ -384,7 +388,7 @@
       {#if bought}
         {#if buy}
           <section class="card panel-frame detail" aria-label="The picked purchase">
-            <BoughtDetail p={bill} s={shop!} rows={purchases} {all} {now} back={single} {writes} ships={holds} places={s.places} onthing={openThing} onclose={() => (buy = null)} />
+            <BoughtDetail p={bill} s={shop!} rows={purchases} {all} {now} back={single} {writes} ships={holds} places={s.places} {here} onthing={openThing} onclose={() => (buy = null)} />
           </section>
         {/if}
       {:else if stands}

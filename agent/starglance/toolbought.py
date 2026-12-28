@@ -41,10 +41,11 @@ if TYPE_CHECKING:
 PURCHASE, BACK = "purchase", "not_bought"
 """A purchase, and one the player took back."""
 MEASURE = "tracking"
-KIND, ITEM, NAME, LISTS = "kind", "item", "name", "lists"
-"""What the player said: a kind is tracked, one item is, what an item is called, and whether a
-purchase a list wants is counted or asked about."""
-COUNT, ASK = "count", "ask"
+KIND, ITEM, NAME, LISTS, SALES = "kind", "item", "name", "lists", "sales"
+"""What the player said: a kind is tracked, one item is, what an item is called, whether a
+purchase a list wants is counted or asked about, and whether an item's sale is recorded by
+itself or asked about (``toolsold``)."""
+COUNT, ASK, AUTO = "count", "ask", "auto"
 SHIPS, TRADE = "ships", "trade"
 MINE, RENTED = "mine", "rented"
 
@@ -67,6 +68,8 @@ class Said(NamedTuple):
     items: dict[str, bool]
     names: dict[str, str]
     lists: str
+    auto: int | None = None
+    """Since when an item's sale is recorded by itself; None: it's asked about."""
 
 
 class Purchases:
@@ -159,7 +162,7 @@ class Purchases:
 
     def said(self) -> Said:
         said = Said({}, {}, {}, COUNT)
-        lists = COUNT
+        lists, auto = COUNT, None
         for r in self.sessions.store.db.execute(
             "SELECT * FROM records WHERE measure = ? ORDER BY t, rowid", (MEASURE,)
         ):
@@ -174,7 +177,9 @@ class Purchases:
                 said.names[item] = r["what"]
             elif r["type"] == LISTS:
                 lists = r["what"]
-        return said._replace(lists=lists)
+            elif r["type"] == SALES:
+                auto = None if r["what"] != AUTO else r["t"] if auto is None else auto
+        return said._replace(lists=lists, auto=auto)
 
     def say(
         self, db, type: str, t: int, *, item: str | None = None, what: str = "", on=None
@@ -228,10 +233,14 @@ class Purchases:
         except NotNow:
             self._waiting = new
             return
-        if any(self.good(x.item) is None for x in fresh):
+        self.named(*(x.item for x in fresh))
+        self.sessions.changed()
+
+    def named(self, *items: str) -> None:
+        """These were bought or sold: the game's files are read for what has no name here."""
+        if any(self.good(x) is None for x in items):
             self._nameless = True
             self._read_if_calm()
-        self.sessions.changed()
 
     def opened(self) -> None:
         """A page that shows what things are is open."""
@@ -531,6 +540,7 @@ class Purchases:
             ],
             "own": sorted(own, key=lambda x: (x["name"] or "").casefold()),
             "lists": said.lists,
+            "sales": ASK if said.auto is None else AUTO,
             "rows": self.shown(rows[:SHOWN], said),
             "older": max(0, len(rows) - SHOWN),
             "back": self.shown(self._rows(BACK, most=BACK_SHOWN), said),

@@ -1,7 +1,7 @@
 // What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
 // the live feed with the rest of the Ledger; older purchases are asked for.
 import { ME, title, type Thing } from "./cargo";
-import type { SaleSeen } from "./sold";
+import type { SaleSeen, SoldAlone } from "./sold";
 import { toolCall } from "./tools.svelte";
 
 export interface Purchase {
@@ -69,6 +69,10 @@ export interface BoughtState {
   back: Purchase[];
   /** Sales to ask about (decision 410.1); an older agent sends none. */
   sold?: SaleSeen[];
+  /** An item's sale is asked about, or recorded by itself (decision 410.3). */
+  sales?: "ask" | "auto";
+  /** Those recorded by themselves that weren't seen yet, the last first. */
+  by_itself?: SoldAlone[];
 }
 
 /** The page was opened: the agent reads the names from the game's files, once per build. */

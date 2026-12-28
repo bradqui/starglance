@@ -19,11 +19,13 @@ from starglance_shared.prices import SHIPS, games_own
 
 from .goods import SORTS
 from .toolblueprints import plain
-from .toolbought import ASK, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED
+from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import COMMODITY, EPS, FITTED, ME, Users, placed, rounded
 from .toolsales import price_of
+from .toolsold import ITEM as ITEMS
+from .toolsold import KEPT, SOLD
 
 LEFT = ("used", "sold", "handed in", "lost")
 """How things leave that a player asks about. The rest is bookkeeping: ore that became
@@ -111,7 +113,7 @@ class Cargo(Changing):
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),
             "reputation": self.sessions.reputation.state(),
-            "bought": {**self.sessions.bought.state(), "sold": self.sessions.sold.asks(COMMODITY)},
+            "bought": {**self.sessions.bought.state(), **self._sales()},
             "undo": self.undo_state(),
         }
 
@@ -630,34 +632,29 @@ class Cargo(Changing):
 
     # ------------------------------------------------------------ after a sale
 
+    def _sales(self) -> dict:
+        """What's asked about, and what was recorded without asking."""
+        seen = self.sessions.sold
+        return {"sold": seen.asks(COMMODITY, ITEMS), "by_itself": seen.by_itself()}
+
     def do_sale(self, ask: Ask) -> dict:
         """Yes, that was sold: all of it, or as much as is said, for what the game's log has or
-        what's said. One Income, whichever lots it came from."""
+        what's said. One Income, whichever lots it came from. ``auto``: items are recorded by
+        themselves from now on."""
         seen = self.sessions.sold
-        answer = seen.sold(ask, COMMODITY)
+        kind = seen.kind(ask.text("id"))
+        answer = seen.sold(ask, kind)
+        auto = kind == ITEMS and ask.body.get("auto") is True
         first = answer.parts[0][0]
 
         def work(db, touched, t):
-            gone = []
-            for h, n in answer.parts:
-                eid = touched("entry", h["id"])
-                gone.append(self.ledger.part(db, eid, n, "sold", t))
-                touched("entry", gone[-1], new=True)  # when it was split off
-            if answer.price:
-                self.ledger.money(
-                    db,
-                    tool=self.id,
-                    type="sale",
-                    direction="in",
-                    amount=answer.price,
-                    runs={None: answer.amount},
-                    subject_id=gone[0],
-                    t=t,
-                    whose=self.sessions.handle,
-                )
-            seen.answered(db, answer, "sold", touched)
+            gone = seen.leave(db, answer.parts, answer.amount, answer.price, t, touched)
+            seen.answered(db, answer, SOLD, touched)
             for_ = f" for {answer.price:,} aUEC" if answer.price else ""
             said = f"{_many(answer.amount, first)}: sold{for_}."
+            if auto:
+                self._sales_by(db, touched, t, AUTO)
+                said += " The next ones are recorded by themselves."
             data = {"what": first["what"], "amount": answer.amount, "price": answer.price or None}
             return Said(said, "holding", gone[0], data, None)
 
@@ -666,15 +663,51 @@ class Cargo(Changing):
     def do_not_sold(self, ask: Ask) -> dict:
         """No, it's still yours: it isn't asked again."""
         seen = self.sessions.sold
-        answer = seen.kept(ask, COMMODITY)
+        answer = seen.kept(ask, seen.kind(ask.text("id")))
         first = answer.parts[0][0]
 
         def work(db, touched, t):
-            seen.answered(db, answer, "kept", touched)
+            seen.answered(db, answer, KEPT, touched)
             said = f"{_title(first)}: still yours."
             return Said(said, "holding", first["id"], {"what": first["what"]}, None)
 
         return self._change("not_sold", work)
+
+    def _sales_by(self, db, touched: Touched, t: int, how: str) -> str:
+        return touched("records", self.sessions.bought.say(db, SALES, t, what=how), new=True)
+
+    def do_for_sales(self, ask: Ask) -> dict:
+        """Whether an item's sale is recorded by itself, or asked about. Never a commodity's:
+        nothing says that one went through."""
+        how = ask.text("how")
+        if how not in (AUTO, ASK):
+            raise ValueError("Bad request.")
+
+        def work(db, touched, t):
+            rid = self._sales_by(db, touched, t, how)
+            does = "recorded by itself" if how == AUTO else "asked about"
+            return Said(f"An item you sell is {does} from now on.", "record", rid, {}, None)
+
+        return self._change("for_sales", work)
+
+    def do_sale_back(self, ask: Ask) -> dict:
+        """One that was recorded by itself wasn't this: it's yours again."""
+
+        def work(db, touched, t):
+            h = self.sessions.sold.take_back(db, touched, ask.text("id"), t)
+            return Said(f"{h['what']}: yours again.", "holding", h["id"], {"what": h["what"]}, None)
+
+        return self._change("sale_back", work)
+
+    def do_sales_seen(self, ask: Ask) -> dict:
+        """The ones recorded by themselves were seen, up to this one. It changes nothing you
+        have, so Undo stays with the last change."""
+        rid = ask.text("id")
+        with self.store.write() as db:
+            self.sessions.sold.told(db, rid)
+            self.event(db, "sales_seen", "record", rid, {}, self._now())
+        self.done([])
+        return {"said": "", "thing": None, "undo": None}
 
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""

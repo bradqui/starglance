@@ -3,11 +3,13 @@ you say so. Every name, id and price is made up."""
 
 import pytest
 from starglance.buying import Sold
+from starglance.gamelog import private
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY, HAD, Source
 from starglance.toolstore import NotNow
 
-from .test_bought import ALLOY, COLA, METAL, MIN, SELL, STATION, Book, played
+from .test_bought import ALLOY, COLA, COOLER, METAL, MIN, SELL, STATION, Book, answered, played
+from .test_buying import sold
 from .test_tools import T0
 
 
@@ -249,3 +251,269 @@ def test_an_update_of_the_game_doesnt_take_the_name_away(book):
     book.sell(item=METAL)
     (seen,) = book.refinery.state()["sold"]
     assert (seen["name"], seen["have"]) == ("Example Metal", 10)
+
+
+# ---------------------------------------------------------------- items (decision 410.3)
+
+
+def cooler(book, ago=MIN, got=341, n=1, place=STATION) -> None:
+    book.tools.sales(Sold(T0 - ago, COOLER, got, place, n=n))
+
+
+def own(book, n=1, place=STATION, ago=9 * MIN, **more) -> str:
+    """A cooler entered by hand, before Starglance saw anything bought."""
+    with book.tools.store.write() as db:
+        kept = {"t": T0 - ago, "source": "entered", "place": place, "state": "stored"}
+        return book.led.add(
+            db, "item", "Brightwater Cooler", amount=n, what_id=f"uuid:{COOLER}", **kept, **more
+        )
+
+
+def left(book) -> dict[str, float]:
+    return {h["id"]: h["amount"] for h in book.led.entries("item")}
+
+
+def by_itself(book) -> None:
+    """Switched on ten minutes ago."""
+    with book.tools.store.write() as db:
+        book.shop.say(db, "sales", T0 - 10 * MIN, what="auto")
+
+
+def test_an_item_sold_is_asked_about_and_nothing_is_recorded_before_the_answer(book):
+    rid = book.buy(COOLER)
+    before = book.things()
+    cooler(book)
+    (seen,) = book.asked
+    assert (seen["name"], seen["n"], seen["have"], seen["got"]) == ("Brightwater Cooler", 1, 1, 341)
+    assert seen["lots"] == book.row["entries"]
+    assert book.things() == before and book.income() == [] and not book.state["by_itself"]
+    dump = book.dump()
+    said = book.do("sale", id=seen["id"])
+    assert said["said"] == "Brightwater Cooler: sold for 341 aUEC."
+    assert book.income() == [(341, "cargo", "sale")] and not book.asked
+    assert book.row["id"] == rid and book.row["became"] == "sold"
+    cooler(book)  # the same line, read again
+    assert not book.asked
+    book.do("undo", rev=said["undo"])
+    assert book.dump() == dump
+
+
+def test_its_the_number_in_the_line_not_all_you_have(book):
+    own(book, n=5)
+    cooler(book, n=2, got=700)
+    (seen,) = book.asked
+    assert (seen["n"], seen["have"], seen["got"]) == (2, 5, 700)
+    book.do("sale", id=seen["id"])
+    assert [*left(book).values()] == [3] and book.income() == [(700, "cargo", "sale")]
+
+
+def test_fewer_at_another_price(book):
+    own(book, n=5)
+    cooler(book, n=3, got=900)
+    book.do("sale", id=book.asked[0]["id"], amount=2)
+    assert [*left(book).values()] == [3] and book.income() == [(600, "cargo", "sale")]
+    cooler(book, n=2, ago=MIN // 2)
+    book.do("sale", id=book.asked[0]["id"], price=55)
+    assert [*left(book).values()] == [1] and book.income()[1] == (55, "cargo", "sale")
+
+
+@pytest.mark.parametrize(
+    "body", [{"amount": 0}, {"amount": 3}, {"amount": 1.5}, {"amount": True}, {"from": "x"}]
+)
+def test_items_that_cant_be_sold_are_refused(book, body):
+    own(book, n=5)
+    cooler(book, n=2)
+    before = book.dump()
+    with pytest.raises(ValueError):
+        book.do("sale", id=book.asked[0]["id"], **body)
+    assert book.dump() == before
+
+
+def test_the_player_says_which_one_it_was(book):
+    here, away = own(book), own(book, place="Other Station")
+    cooler(book)
+    (seen,) = book.asked
+    assert seen["lots"] == [here, away], "the one that's there first"
+    book.do("sale", id=seen["id"], **{"from": away})
+    assert left(book) == {here: 1}
+
+
+def test_sold_bought_and_sold_again(book):
+    """As it was in a real log: the one bought between them can only be in the second sale."""
+    first = own(book)
+    cooler(book, ago=3 * MIN, got=341)
+    one = book.asked[0]["id"]
+    second = book.buy(COOLER, ago=2 * MIN)
+    entry = book.row["entries"][0]
+    cooler(book, ago=MIN, got=300)
+    (seen,) = book.asked
+    assert (seen["n"], seen["got"]) == (2, 641)
+    book.do("sale", id=one, **{"from": first})  # the question shown before the second sale
+    assert left(book) == {entry: 1} and book.income() == [(341, "cargo", "sale")]
+    (seen,) = book.asked
+    assert (seen["n"], seen["got"]) == (1, 300)
+    book.do("sale", id=seen["id"])
+    assert not left(book) and book.row["id"] == second and book.row["became"] == "sold"
+    dump = book.dump()
+    cooler(book, ago=3 * MIN, got=341)
+    cooler(book, ago=MIN, got=300)
+    assert not book.asked and book.dump() == dump, "the log was read again"
+
+
+def test_each_sale_takes_only_what_was_there_by_then(book):
+    """The older one is somewhere else, so it isn't the likeliest, but it's all there was."""
+    old = own(book, place="Other Station")
+    cooler(book, ago=3 * MIN)
+    new, more = own(book, ago=2 * MIN), own(book, ago=2 * MIN)
+    cooler(book, ago=MIN)
+    book.do("sale", id=book.asked[0]["id"])
+    assert old not in left(book) and len(left(book)) == 1 and {new, more} >= set(left(book))
+
+
+def test_more_sales_than_you_have_ask_about_what_you_have(book):
+    own(book)
+    cooler(book, ago=2 * MIN, got=341)
+    cooler(book, ago=MIN, got=300)
+    (seen,) = book.asked
+    assert (seen["n"], seen["got"]) == (1, 341)
+    book.do("not_sold", id=seen["id"])
+    assert not book.asked and len(left(book)) == 1
+
+
+def test_nothing_is_shown_of_what_the_ledger_didnt_have(book):
+    by_itself(book)
+    cooler(book)
+    assert not book.asked and not book.state["by_itself"] and not book.income()
+    q = "SELECT COUNT(*) FROM records WHERE type = 'sale_seen'"
+    assert book.tools.store.db.execute(q).fetchone()[0] == 0
+    own(book, ago=MIN // 2)
+    assert not book.asked, "you have one since"
+
+
+# ---------------------------------------------------------------- recorded by itself
+
+
+def test_asking_is_what_it_does_until_you_say_otherwise(book):
+    assert book.state["sales"] == "ask"
+    own(book, n=2)
+    cooler(book, ago=2 * MIN)
+    said = book.do("sale", id=book.asked[0]["id"], auto=True)
+    assert "recorded by themselves" in said["said"] and book.state["sales"] == "auto"
+    book.do("undo", rev=said["undo"])
+    assert book.state["sales"] == "ask" and len(book.asked) == 1
+    book.do("for_sales", how="auto")
+    assert book.state["sales"] == "auto" and len(book.asked) == 1, "one from before is asked about"
+    book.do("for_sales", how="ask")
+    assert book.state["sales"] == "ask"
+
+
+def test_one_recorded_by_itself_is_told_and_can_be_taken_back(book):
+    by_itself(book)
+    with book.tools.store.write() as db:
+        ship = book.led.add(
+            db, "ship", "Example Hauler", t=T0 - 9 * MIN, source="entered", name="H"
+        )
+    eid = own(book, n=3)
+    with book.tools.store.write() as db:
+        book.led.move(db, eid, into=ship, how="stowed", t=T0 - 8 * MIN)
+    cooler(book, n=2, got=700)
+    assert not book.asked and left(book) == {eid: 1}
+    assert book.income() == [(700, "cargo", "sale")]
+    (told,) = book.state["by_itself"]
+    assert told | {"name": "Brightwater Cooler", "n": 2, "got": 700, "place": STATION} == told
+    cooler(book, n=2, got=700)
+    assert left(book) == {eid: 1}, "the same line, read again"
+    said = book.do("sale_back", id=told["id"])
+    back = {t["id"]: (t["n"], t["in"], t["how"]) for t in book.c.state()["things"] if t["in"]}
+    assert sorted(back.values()) == [(1, ship, "stowed"), (2, ship, "stowed")]
+    assert book.income() == [] and not book.state["by_itself"] and not book.asked
+    book.do("undo", rev=said["undo"])
+    assert len(book.state["by_itself"]) == 1 and book.income() == [(700, "cargo", "sale")]
+
+
+def test_one_that_was_seen_isnt_told_again(book):
+    by_itself(book)
+    own(book, n=3)
+    cooler(book, ago=3 * MIN)
+    cooler(book, ago=2 * MIN)
+    last = book.state["by_itself"][0]["id"]
+    cooler(book, ago=MIN)
+    book.do("sales_seen", id=last)
+    assert [x["t"] for x in book.state["by_itself"]] == [T0 - MIN], "that one came since"
+    with pytest.raises(ValueError, match="changed since"):
+        book.do("sale_back", id=last)
+
+
+def test_what_it_was_in_is_gone_since(book):
+    by_itself(book)
+    with book.tools.store.write() as db:
+        kept = {"t": T0 - 9 * MIN, "source": "entered"}
+        ship = book.led.add(db, "ship", "Example Hauler", name="H", **kept)
+        eid = book.led.add(db, "item", "Brightwater Cooler", inside=ship, phase="moving", **kept)
+    cooler(book)
+    with book.tools.store.write() as db:
+        book.led.gone(db, ship, "removed", T0)
+    book.do("sale_back", id=book.state["by_itself"][0]["id"])
+    assert book.led.entry(eid)["place"] == STATION
+
+
+@pytest.mark.parametrize("why", ["two places", "fitted", "listed", "more than you have"])
+def test_it_still_asks_when_it_cant_tell_which_one_went(book, why):
+    by_itself(book)
+    eid = own(book)
+    if why == "two places":
+        own(book, place="Other Station")
+    with book.tools.store.write() as db:
+        if why == "fitted":
+            kept = {"t": T0 - 9 * MIN, "source": "entered"}
+            ship = book.led.add(db, "ship", "Example Hauler", name="H", **kept)
+            book.led.move(db, eid, into=ship, how="fitted", t=T0 - 9 * MIN)
+        elif why == "listed":
+            book.led.claim(db, "need", "line-1", eid, 1, T0)
+    cooler(book, n=2 if why == "more than you have" else 1)
+    assert len(book.asked) == 1 and not book.income() and not book.state["by_itself"]
+
+
+def test_one_that_waits_for_an_answer_makes_the_next_one_ask_too(book):
+    own(book, n=3)
+    cooler(book, ago=2 * MIN)
+    with book.tools.store.write() as db:
+        book.shop.say(db, "sales", T0 - MIN - 1, what="auto")
+    cooler(book, ago=MIN)
+    (seen,) = book.asked
+    assert seen["n"] == 2 and not book.income()
+
+
+def test_sold_bought_and_sold_again_by_itself(book):
+    by_itself(book)
+    own(book)
+    sales = [Sold(T0 - ago, COOLER, got, STATION, n=1) for ago, got in ((3 * MIN, 341), (MIN, 300))]
+    book.buy(COOLER, ago=2 * MIN)
+    book.tools.sales(*sales)  # as a log that's read from its start has them
+    assert not left(book) and [x[0] for x in book.income()] == [341, 300]
+    assert len(book.state["by_itself"]) == 2
+
+
+def test_a_commodity_is_always_asked_about(book):
+    by_itself(book)
+    book.buy(ALLOY, n=10)
+    book.sell()
+    assert len(book.asked) == 1 and not book.income()
+
+
+def test_the_log_tells_of_an_item_sold(book):
+    pipe = played(sold(), answered(type_="Selling"))
+    assert [(x.item, x.n, x.got) for x in pipe.sold] == [(COOLER, 1, 341)]
+    assert private(sold()) and private(answered(type_="Selling")), "never kept"
+
+
+def test_one_changed_since_isnt_taken_back(book):
+    by_itself(book)
+    eid = own(book)
+    cooler(book)
+    with book.tools.store.write() as db:
+        book.led.gone(db, eid, "lost", T0)
+    before = book.dump()
+    with pytest.raises(ValueError, match="changed since"):
+        book.do("sale_back", id=book.state["by_itself"][0]["id"])
+    assert book.dump() == before

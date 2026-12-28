@@ -1,6 +1,7 @@
 <script lang="ts">
   // What goes in the Ledger by itself when you buy it (decision 408.2): a switch for each kind,
-  // with the items that aren't as their kind is. It's about later purchases only.
+  // with the items that aren't as their kind is. It's about later purchases only. Below them, what
+  // happens when a list wants one, and when you sell one (410.3).
   import { aboutKind, exceptions, nameOf, type BoughtState, type Own } from "../../../lib/bought";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import Seg from "../../settings/Seg.svelte";
@@ -42,6 +43,12 @@
   {/each}
   {#if unnamed.length}
     <div class="kind"><h3>Kind not known</h3>{@render own(unnamed)}</div>
+  {/if}
+  {#if s.sales}
+    <div class="kind">
+      <h3>When you sell an item</h3>
+      <TrackSwitch label="Record the sale without asking" hint="It still asks when it can't tell which one went: you have it in more than one place, it's fitted to a ship, or a list counts on it. Commodities always ask, because the game never says that sale went through." on={s.sales === "auto"} {writes} body={(on) => ({ action: "for_sales", how: on ? "auto" : "ask" })} />
+    </div>
   {/if}
   <div class="kind last">
     <h3>When a list wants what you bought</h3>

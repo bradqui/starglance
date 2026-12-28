@@ -251,6 +251,15 @@ def bought_samples(tools, c):
     yield {"action": "for_lists", "how": "ask"}
     yield {"action": "not_for_list", "id": rows()[soda]}
     yield from sale_samples(tools, "commodity", lambda: c.state()["bought"]["sold"])
+    yield {"action": "for_sales", "how": "auto"}
+    kept = {"t": T0, "source": "entered", "place": "Area18"}
+    tools.ledger.add(tools.store.db, "item", "Example Soda", what_id=f"uuid:{soda}", **kept)
+    for _ in range(2):
+        tools.clock.t += 1000
+        tools.sales(Sold(tools.clock.t, soda, 5, "Area18", n=1))
+        by_itself = c.state()["bought"]["by_itself"][0]["id"]
+        yield {"action": "sale_back", "id": by_itself}
+    yield {"action": "sales_seen", "id": by_itself}
 
 
 def sale_samples(tools, kind: str, asked):
