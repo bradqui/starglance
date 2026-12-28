@@ -175,7 +175,7 @@ function checks(rootSel) {
   // Safari on an iPhone or iPad replaces the min-height of a list and a date field it draws itself
   // with a small one of its own, whatever the page says (WebKit's `adjustMenuListButtonStyle`), and
   // gives a date field `content-box` sizes. Chromium doesn't, so it's done here before anything is
-  // measured: one that's 44 px only by its min-height is too small here as well (decision 0.1).
+  // measured: one that's 44 px only by its min-height is too small here as well (decision 417.1).
   for (const el of document.querySelectorAll("select, input:is([type=date], [type=time], [type=datetime-local], [type=month], [type=week])")) {
     if (getComputedStyle(el).appearance === "none") continue;
     el.style.setProperty("min-height", "15px", "important");

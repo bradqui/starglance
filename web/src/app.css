@@ -381,7 +381,7 @@ html.phone {
     min-width: 44px;
   }
   /* Safari on an iPhone or iPad puts a small min-height of its own in place of the page's on a list
-     it draws itself, so a list has a height (decision 0.1). It grows with its text. */
+     it draws itself, so a list has a height (decision 417.1). It grows with its text. */
   select {
     height: max(44px, 1.5em + 10px);
   }
