@@ -43,6 +43,12 @@ ORES: tuple[str, ...] = (
 """Ores to pick from. Any other name can be typed: the game adds ores."""
 
 
+def spelled(what: str) -> str:
+    """A typed name as the game spells it, when it's one of its ores or inert."""
+    what = what.strip()
+    return next((o for o in (*ORES, INERT) if o.casefold() == what.casefold()), what)
+
+
 def ore_id(what: str, kind: str = "ore") -> str | None:
     """An id for an ore on Mining's list that's the same on every PC, whatever the game's
     language; none for a name somebody typed."""
