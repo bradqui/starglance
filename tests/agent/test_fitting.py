@@ -8,6 +8,7 @@ from starglance.localserver import LocalServer
 from starglance.mounts import trim
 from starglance.runtime import Pipeline
 from starglance.shipfacts import ShipFacts
+from starglance.spacedock import Dock, Yours
 from starglance.toolkit import Ask
 from starglance_shared.prices import Catalog, Price, Thing
 
@@ -401,6 +402,26 @@ def test_other_bags_stay_and_its_pods_are_for_quarry(digger):
     before = digger.led.inside(digger.kite)
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
     said = digger.on(lid, digger.kite)
-    assert said.endswith("now. 2 of its pods aren't in Quarry: add them there, as bags.")
+    assert said.endswith("now. 2 of its pods aren't in Quarry: add them there.")
     assert digger.led.inside(digger.kite) == before and digger.where() == []
     assert digger.behind(digger.kite, lid) == 0, "nothing to press again for"
+
+
+def test_pods_you_have_arent_to_get(digger):
+    """For a loadout that isn't on the ship: those on it, or on no other's rack."""
+    lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
+
+    def get(ship: str) -> dict[str, tuple]:
+        yours = Yours(have=tuple(digger.dock.pods(digger.lists, ship, "KITE")))
+        shown = Dock(digger.lists).ship("KITE", *digger.dock.parts(lid)[1:], yours)
+        return {p["cls"]: (p["have"], p["get"], p["at"]) for p in shown["wants"]["parts"]}
+
+    assert get(digger.kite) == {"pod_b": (0, 2, [])}
+    bags(digger, "game:pod_a")
+    assert get(digger.kite) == {"pod_b": (0, 2, [])}, "what it came with is its own"
+    bags(digger, "game:pod_b", 1)
+    assert get(digger.kite) == {"pod_b": (1, 1, ["in Kite"])}
+    assert get(digger.twin) == {"pod_b": (0, 2, [])}, "on another's rack"
+    digger.tools.tool("mining").bags_add("game:pod_b", 1, place="Lorville")
+    assert get(digger.twin) == {"pod_b": (1, 1, ["Lorville"])} == get("")
+    assert get(digger.kite)["pod_b"][:2] == (2, 0)

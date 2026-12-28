@@ -3,6 +3,7 @@
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
 
+import { onMe } from "./cargo";
 import type { Get, Offer, Way } from "./finder.svelte";
 import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
 
@@ -14,7 +15,7 @@ export interface Held {
   /** What it's in there: a ship, a bag. */
   inside?: string | null;
   /** How you got it, when you said. */
-  by?: CameBy | null;
+  by?: CameBy | "crafted" | null;
   /** Material's, when it's known. */
   quality?: number | null;
   price?: number | null;
@@ -221,7 +222,7 @@ export function progress(m: { met: number; amount: number; unit: string }): stri
 
 /** Where something is, in words. */
 export function heldAt(h: { place: string | null; inside?: string | null }): string {
-  return [h.inside ? `in ${h.inside}` : "", h.place ? `at ${h.place}` : ""].filter(Boolean).join(", ") || "place not said";
+  return [h.inside ? `in ${h.inside}` : "", h.place ? (onMe(h.place) ? "on you" : `at ${h.place}`) : ""].filter(Boolean).join(", ") || "place not said";
 }
 
 /** How much ore is on its way to a material, all of it. */
