@@ -9,6 +9,7 @@ from starglance.capturefile import read_frames
 from starglance.gamelog import (
     ARRIVED_SHOWN_MS,
     MAX_HELD,
+    Ended,
     GameLogTail,
     LineJoiner,
     LogState,
@@ -16,6 +17,7 @@ from starglance.gamelog import (
     contract_title,
     destination_name,
     parse_line,
+    private,
     ship_name,
     who,
 )
@@ -25,6 +27,8 @@ from starglance_shared import Snapshot, apply_sharing, event_shared
 
 FIXTURES = Path(__file__).parents[2] / "fixtures"
 TS = "<2026-11-23T18:45:17.407Z> "
+WHEN = 1795459517407
+"""The same, in ms."""
 ME = "TestPilot"
 
 
@@ -121,12 +125,12 @@ END_ABANDON = (
         (
             note("Contract Complete: Combat Gauntlet - Scenario #1: "),
             "contract_complete",
-            {"title": "Combat Gauntlet - Scenario #1", "tags": []},
+            {"title": "Combat Gauntlet - Scenario #1", "tags": [], "at": WHEN},
         ),
         (
             note("Contract Failed: Defend Operative <EM4>[100 Rep]</EM4>: "),
             "contract_failed",
-            {"title": "Defend Operative", "tags": ["100 Rep"]},
+            {"title": "Defend Operative", "tags": ["100 Rep"], "at": WHEN},
         ),
         (
             note("Contract Shared: Defend Operative: "),
@@ -157,7 +161,11 @@ END_ABANDON = (
         ),
         (note("Medical Bed: The bed has restored your health and reset your BDL."), "healed", {}),
         (note("Hangar Request Completed: "), "hangar_ready", {}),
-        (note("Received Blueprint: Monde Helmet: "), "blueprint", {"name": "Monde Helmet"}),
+        (
+            note("Received Blueprint: Monde Helmet: "),
+            "blueprint",
+            {"name": "Monde Helmet", "at": 1795459517407},
+        ),
         (
             note("Quantum Travel Calibration Started By Wingmate: "),
             "qt_calibration",
@@ -166,7 +174,7 @@ END_ABANDON = (
         (destroyed("ANVL_Hurricane_PU_AI_CRIM_950384366871", ME), "vehicle_destroyed", None),
         (ACTOR_DEATH, "actor_death", None),
         (JUMP, "jump_drive", {"state": "Exiting", "system": "Pyro"}),
-        (END_ABANDON, "end_mission", {"mission": "3043cc9f", "how": "Abandon"}),
+        (END_ABANDON, "end_mission", {"mission": "3043cc9f", "how": "Abandon", "at": WHEN}),
     ],
 )
 def test_parse(line, kind, data):
@@ -399,6 +407,75 @@ def test_an_end_of_something_else_completes_nothing():
     feed(s, note("Contract Accepted:  A: "))  # no id known
     assert feed(s, end_complete("1a2b3c4d-0000-4000-8000-000000000009")) == []
     assert s.mission_list(1000)[0].state == "active" and s.session.contracts == 0
+
+
+KIND = "ABCDEF01-0000-4000-8000-000000000042"
+"""Which contract it is, by the game's files."""
+
+
+def marker(mission: str, contract: str = KIND) -> str:
+    return (
+        f"{TS}[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: "
+        f"missionId [{mission}], generator name [Test Yards], contract [Test_Haul (Easy)], "
+        f"contractDefinitionId[{contract}], objectiveId [go], markerEntityId [12], zoneHostId [3], "
+        "position [x: 1, y: 2, z: 3] [Team_MissionFeatures][Missions]"
+    )
+
+
+def shared(mission: str) -> str:
+    return (
+        f"{TS}[Notice] <MissionShared> Received share push message: ownerId[4242] - "
+        f"missionId[{mission}] [Team_GameServices][Missions]"
+    )
+
+
+def test_what_a_contract_is_comes_with_its_markers():
+    """Mostly just before its notice, sometimes after it."""
+    s = LogState()
+    s.handle = ME
+    other = "1a2b3c4d-0000-4000-8000-000000000002"
+    late = "1a2b3c4d-0000-4000-8000-000000000003"
+    feed(s, marker(other), *told("Contract Accepted:  Retake <EM4>[150 Rep]</EM4>: ", 10, other))
+    feed(s, *told("Contract Accepted:  Haul: ", 11, HAUL), marker(HAUL), marker(HAUL))
+    feed(s, *told("Contract Accepted:  Watch: ", 12, late))
+    feed(s, end_complete(other), END_ABANDON.replace("3043cc9f", HAUL), end_complete(late))
+    assert s.over == [
+        Ended(WHEN, "complete", "Retake", ("150 Rep",), KIND.lower(), False, ME),
+        Ended(WHEN, "abandoned", "Haul", (), KIND.lower(), False, ME),
+        Ended(WHEN, "complete", "Watch", (), None, False, ME),
+    ]
+    none = "00000000-0000-0000-0000-000000000000"
+    assert parse_line(marker(none)) is None and parse_line(marker(HAUL, none)) is None
+
+
+def test_one_shared_with_you_stays_so_once_its_accepted():
+    """The notice that it's shared has no id: it was a contract of its own beside the accepted
+    one, which didn't count as shared."""
+    s = LogState()
+    feed(s, shared(HAUL), note("Contract Shared: Haul: "))
+    assert [(m.id, m.shared) for m in s.mission_list(1000)] == [(None, True)]
+    feed(s, *told("Contract Accepted:  Haul: ", 10, HAUL))
+    assert [(m.id, m.shared) for m in s.mission_list(1000)] == [(HAUL, True)]
+    [done] = feed(s, end_complete(HAUL))
+    assert done.data["shared"] and s.session.done[0].shared and s.over[0].shared
+    assert private(shared(HAUL)), "it has somebody's account number: read, never kept"
+
+
+def test_a_contract_failed_by_its_end():
+    """Without a notice that says so it stayed active."""
+    s = LogState()
+    feed(s, *haul_accepted())
+    failed = END_ABANDON.replace("3043cc9f", HAUL).replace("[Abandon]", "[Fail]")
+    title = "Rookie Hauler Needed for Direct Bulk Shipment"
+    events = feed(s, failed, *told(f"Contract Failed: {title}: ", 20, HAUL))
+    assert [e.kind for e in events] == ["contract_failed"]
+    assert s.mission_list(1000)[0].state == "failed" and s.session.failed == 1
+    assert [x.how for x in s.over] == ["failed"]
+    s = LogState()  # the notice first
+    feed(s, *haul_accepted())
+    events = feed(s, *told(f"Contract Failed: {title}: ", 20, HAUL), failed)
+    assert [e.kind for e in events] == ["contract_failed"] and len(s.over) == 1
+    assert s.session.failed == 1
 
 
 def test_a_contract_without_a_title_is_counted_by_its_notice():

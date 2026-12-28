@@ -291,7 +291,7 @@
               <Ask
                 class="set-btn"
                 label="Start…"
-                question="Start with no ships, bags or sessions? The old file is kept."
+                question="Start with no ships, pods or sessions? The old file is kept."
                 yes="Start"
                 no="Not now"
                 onyes={startNew}
