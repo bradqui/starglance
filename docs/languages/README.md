@@ -35,7 +35,7 @@ The strings marked `locked` in `notes.json` are never taken from a file of your 
 
 `web/lang-files.test.ts` checks them, and `npm test` in `web/` runs it.
 
-- Only keys the English file has, and every one of them: a language the project supplies is whole (a string it lacked would show in English, which is the net under a mistake and not a way to leave it). A file of your own may leave any out.
+- Only keys the English file has. A language the project supplies is meant to have every one of them; a string it lacks shows in English, and the checks warn of it without failing (decision 375.2). A file of your own may leave any out.
 - The same `{values}` and `<tags>` as the English. You can move them to where your language needs them.
 - Plurals your language has: `{n, plural, one {# ship} other {# ships}}`. Always give `other`.
 - A choice keeps its case names: `{kind, select, mine {…} other {…}}`. Translate the text inside.

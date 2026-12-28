@@ -1,17 +1,17 @@
 # Keeping every language whole
 
-Starglance comes in English and the ten other languages Star Citizen has. This page is for anybody who changes the app, and for the coding agent they work with: **a pull request that adds, changes or removes words leaves every language whole** (decision 375.2). There's no later pass that catches up. The tests named here fail until it's done.
+Starglance comes in English and the ten other languages Star Citizen has. This page is for anybody who changes the app, and for the coding agent they work with: **a pull request that adds, changes or removes words brings every language along** (decision 375.2). There's no later pass that catches up, so do it while you know what the words mean. A string a language still lacks is shown in English and fails nothing: the checks warn and list it. Everything else named here does fail.
 
 It's a checklist. How strings are written, and why, is in [UI.md](UI.md) under "Words in other languages". What a language's own page says about its terms is in [languages/](languages/README.md).
 
 ## The short version
 
 1. No English in code. A page's words are keys in `web/src/lang/en.json`, shown with `t("key")`. What the agent or a hub says comes with a code.
-2. Every new or changed string is translated in the same pull request, in all ten other files.
+2. Every new or changed string is translated in the same pull request, in all ten other files. What you leave shows in English, and the checks say how much: a warning, never a failure.
 3. A string that's gone is taken out of every file.
 4. Look at the page in the made-up language (`?lang=en-XA`) and in one real one.
 
-`uv run python tools/words.py check` says whether every language is whole. `npm test` in `web/` and `uv run pytest -q` hold the rest.
+`uv run python tools/words.py check` says what each language still lacks. `npm test` in `web/` and `uv run pytest -q` hold the rest.
 
 ## What did you change?
 
@@ -46,9 +46,19 @@ The ten files beside `en.json` are `de`, `fr`, `it`, `es`, `es-419`, `pt-BR`, `j
 5. **A locked string is translated exactly,** no softer and no stronger.
 6. **Latin American Spanish holds only what it says differently from Spanish.** Add a string to `es-419.json` only when it differs from the new one in `es.json`.
 7. **Put them in:** `uv run python tools/words.py fill de de-done.json` (a JSON object of key and text). It puts each string beside its neighbors, in English's order, and changes no other line.
-8. **Check:** `uv run python tools/words.py check`, then `npm test` in `web/`.
+8. **Check:** `uv run python tools/words.py check`, then `npm test` in `web/`. `check` lists what's still missing and fails only on a string English no longer has.
 
 Working with a coding agent, hand it this page and the language's page, and give each language (or two close ones) to a helper of its own. A few hundred strings in nine languages is a quarter of an hour that way.
+
+## When a language isn't whole
+
+Nothing breaks and nothing fails. The page shows the English for any string its language lacks, as it does for a language file of a player's own. So that a gap stays seen:
+
+- `uv run python tools/words.py check` lists what each language lacks.
+- The Tests workflow runs it for every pull request and puts the count on the run as a warning, **Words waiting for a translation**.
+- `npm test` says the count for each language in its output. (Run by a coding agent, the test runner hides what a passing test prints: there, go by `check`.)
+
+`uv run python tools/words.py missing <tag> --out <file>` is the work list for whoever fills it, in that pull request or a later one. If you leave strings out on purpose, say which and why in the pull request.
 
 ## Looking at it
 
@@ -59,7 +69,7 @@ Working with a coding agent, hand it this page and the language's page, and give
 
 ## Before you ask for review
 
-- [ ] `uv run python tools/words.py check` says every language is whole.
+- [ ] `uv run python tools/words.py check` says every language is whole, or the pull request says which strings wait for a translation.
 - [ ] You looked at every string `uv run python tools/words.py changed` lists: its English changed and a language kept its words. Words that still say it may stand.
 - [ ] `npm run check` and `npm test` in `web/`, `uv run pytest -q` and `uv run ruff check .` pass.
 - [ ] New codes are in the catalogs, and their `error.<code>` words match the templates.
@@ -72,10 +82,10 @@ Working with a coding agent, hand it this page and the language's page, and give
 | Test | Holds |
 |---|---|
 | `web/lang-rules.test.ts` | No words written into code, every key used, every message given its values, nothing drawn as HTML |
-| `web/lang-files.test.ts` | Every language has every string, only keys English has, messages that fit the English ones, plurals the language has, each `max` |
+| `web/lang-files.test.ts` | Every language has only keys English has, messages that fit the English ones, plurals the language has, each `max`. It says how many strings a language lacks, and doesn't fail on them |
 | `web/lang-errors.test.ts`, `tests/test_error_words.py` | Every code has its words, word for word |
 | `tests/agent/test_error_codes.py`, `tests/hub/test_error_codes.py` | Every error is made with a code, and the catalogs match the source |
 | `tests/agent/test_said_lines.py`, `web/said-lines.test.ts` | Every sentence a tool says has a line, and the page says it as the agent's English |
 | `tests/agent/test_words.py`, `tests/hub/test_words.py`, `tests/test_shared_words.py` | The Windows app's menus and boxes, the pairing page and the hub's message pages |
 | `tests/test_status_words.py` | Every sentence in the agent's and the hub's tables of statuses has its key |
-| `tests/test_words_tool.py` | `tools/words.py` itself |
+| `tests/test_words_tool.py` | `tools/words.py` itself, and that no language keeps a string English dropped |

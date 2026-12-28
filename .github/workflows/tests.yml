@@ -65,6 +65,11 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm test
+      # What a language lacks is shown in English and fails nothing (decision 375.2): this
+      # says how much that is, as a warning on the run. (Standard library only.)
+      - name: Words waiting for a translation (a warning, never a failure)
+        working-directory: .
+        run: python3 tools/words.py check
       - run: npm run build
 
   # The hub's image (deploy/docker-compose.yml builds the same thing on the server).

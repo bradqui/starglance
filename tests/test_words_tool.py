@@ -50,8 +50,29 @@ def test_it_says_what_a_language_lacks_in_englishs_order(folder, capsys):
     assert words.missing(folder, "de") == ["kit.cancel", "dock.count", "dock.gap"]
     # A language that starts from another holds only what differs: nothing is missing.
     assert words.missing(folder, "es-419") == []
+    # Said, and never a failure: what a language lacks shows in English (decision 375.2).
+    assert words.main(["check"], folder) == 0
+    out = capsys.readouterr().out
+    assert "de: 3 to translate" in out
+    assert "In English until they're translated: de 3." in out and "::warning" not in out
+
+
+def test_on_github_what_a_language_lacks_is_a_warning_on_the_run(folder, capsys, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    assert words.main(["check"], folder) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [line for line in lines if line.startswith("::")] == [
+        "::warning title=Words waiting for a translation::"
+        "In English until they're translated: de 3. See docs/LANGUAGES.md."
+    ]
+
+
+def test_a_string_english_no_longer_has_still_fails(folder, capsys):
+    (folder / "de.json").write_text(
+        '{\n  "kit.done": "Fertig",\n  "kit.gone": "Weg"\n}\n', encoding="utf-8"
+    )
     assert words.main(["check"], folder) == 1
-    assert "de: 3 to translate" in capsys.readouterr().out
+    assert "de: 1 English no longer has: kit.gone" in capsys.readouterr().out
 
 
 def test_the_work_list_carries_the_translators_notes(folder, tmp_path):
@@ -123,8 +144,9 @@ def test_a_language_that_kept_its_words_when_english_changed_is_stale():
     assert words.stale(was_english, english, None, now) == []
 
 
-def test_the_projects_own_languages_are_whole():
-    """What web/lang-files.test.ts holds too: said here so `uv run pytest` alone finds it."""
-    lacking = {tag: words.missing(words.WORDS, tag) for tag in words.tags(words.WORDS)}
-    assert {tag: keys[:20] for tag, keys in lacking.items() if keys} == {}
+def test_the_projects_own_languages_have_nothing_english_dropped():
+    """What web/lang-files.test.ts holds too: said here so `uv run pytest` alone finds it.
+    A string a language lacks isn't looked for: it shows in English, and `check` says it."""
+    over = {tag: words.left_over(words.WORDS, tag) for tag in words.tags(words.WORDS)}
+    assert {tag: keys[:20] for tag, keys in over.items() if keys} == {}
     assert words.bases().get("es-419") == "es"

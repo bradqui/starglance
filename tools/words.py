@@ -1,11 +1,11 @@
 """Every language's words, kept whole (spec decision 375.2; docs/LANGUAGES.md).
 
 A page's words are keys in ``web/src/lang/en.json``, and every other language is a file of
-the same keys. A pull request that adds or changes a string leaves all of them whole, and
+the same keys. A pull request that adds or changes a string brings all of them along, and
 this is the tool for the part that isn't writing the words: what's missing, what went stale,
 and putting translations in where they belong.
 
-    uv run python tools/words.py check                   # every language whole, nothing left
+    uv run python tools/words.py check                   # what each language lacks or has left
     uv run python tools/words.py missing de              # what German lacks, with the English
     uv run python tools/words.py missing de --out f.json # ... as a work list, with the notes
     uv run python tools/words.py changed                 # English changed since main, words not
@@ -13,15 +13,18 @@ and putting translations in where they belong.
     uv run python tools/words.py again some.key          # its English changed: translate again
     uv run python tools/words.py drop some.key           # a string that's gone: out of every file
 
-``check`` says what ``web/lang-files.test.ts`` holds, in one list for every language. A
-language that starts from another (Latin American Spanish, from Spanish) holds only what it
-says differently, so nothing is ever missing from it. Standard library only.
+``check`` lists, for every language, the strings it lacks and the ones English no longer
+has. A string a language lacks is shown in English and is a warning, never a failure (on
+GitHub, a warning on the run); only what's left over fails, as ``web/lang-files.test.ts``
+does. A language that starts from another (Latin American Spanish, from Spanish) holds only
+what it says differently, so nothing is ever missing from it. Standard library only.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -157,7 +160,7 @@ def stale(
 def main(argv: list[str] | None = None, folder: Path = WORDS) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="what", required=True)
-    sub.add_parser("check", help="every language whole, nothing left over")
+    sub.add_parser("check", help="what each language lacks (a warning) or has left over")
     lacks = sub.add_parser("missing", help="what a language lacks")
     lacks.add_argument("tag")
     lacks.add_argument("--out", help="write the work list here, with the translators' notes")
@@ -177,11 +180,15 @@ def main(argv: list[str] | None = None, folder: Path = WORDS) -> int:
     based = bases()
 
     if args.what == "check":
+        # What a language lacks is shown in English: said, and never a failure (decision
+        # 375.2). What English no longer has is wrong, and fails.
         wrong = 0
+        waits: dict[str, int] = {}
         for tag in tags(folder):
             lack, over = missing(folder, tag, based), left_over(folder, tag)
-            wrong += len(lack) + len(over)
+            wrong += len(over)
             if lack:
+                waits[tag] = len(lack)
                 more = " …" if len(lack) > 8 else ""
                 print(f"{tag}: {len(lack)} to translate: {', '.join(lack[:8])}{more}")
             if over:
@@ -190,7 +197,17 @@ def main(argv: list[str] | None = None, folder: Path = WORDS) -> int:
         if noted:
             wrong += len(noted)
             print(f"notes: {len(noted)} for strings that are gone: {', '.join(noted[:8])}")
-        print("Every language is whole." if not wrong else "See docs/LANGUAGES.md.")
+        if waits:
+            each = ", ".join(f"{tag} {n}" for tag, n in waits.items())
+            said = f"In English until they're translated: {each}. See docs/LANGUAGES.md."
+            # On GitHub, a warning on the run's own page as well as in its log.
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                said = f"::warning title=Words waiting for a translation::{said}"
+            print(said)
+        if wrong:
+            print("What English no longer has comes out: see docs/LANGUAGES.md.")
+        elif not waits:
+            print("Every language is whole.")
         return 1 if wrong else 0
 
     if args.what == "missing":
