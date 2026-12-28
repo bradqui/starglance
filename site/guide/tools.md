@@ -171,8 +171,10 @@ Parts and their figures come from your own game files, mounts from [FleetYards.n
 
 The Ledger shows everything you have in one place: your ships and what's in them, pods, ore and refined material, refinery jobs, and what you got for your lists.
 
-- **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is. You can also pick one ship or place, or one kind of thing.
-- **Find something** by its name, or by the ship, pod or station it's in.
+- **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is.
+- **Where** and **Kind** narrow it down: one ship or place, one kind of thing, or both. **Blueprints** and **Reputation** are kinds too, but they're in no place, so they're gray while one is picked. A number says how many rows you'd get.
+- **Everything** has your things first, then **Blueprints** and **Reputation**, folded. Click one to open it.
+- **Find something** by its name, or by the ship, pod or station it's in. A search covers everything you have, and says when **Bought** or **Gone** has it too.
 - **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether a list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market.
 - **Add your ships** with **Add**, then **Ship**. Search every ship in your game's files and pick as many as you like, even two of the same. The other tools then know they're yours: the Market lists them first under **Fits my ship**, and Quarry offers them under **+ Ship**.
 - **Add** something else you have: its name, how many, and where it is. If you use the Market's price lists, it suggests names as you type. If you bought it for a list, use **Got it** in Requisitions instead, which can also keep what you paid.
@@ -183,14 +185,15 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **Moving or removing a ship** with things in it asks what happened to them, so nothing disappears from your records by surprise. Parts that Spacedock put on the ship say **Fitted**, and go along when it moves.
 - **Some things are changed in their own tool:** Quarry for ore and pods, Refinery for jobs and refined material. There's a button that takes you there. If you remove a ship and still have the ore or refined material lying loose in its hold, move that to another ship with Quarry's **Remove…** instead.
 - **What you buy in the game** is under **Bought**, by itself: what, where and for how much. That goes for everything, down to a drink. If you open Starglance later, it still finds what you bought since you started the game.
+- **Kind** works in **Bought** too. Under **Items** are the kinds you bought something of. If Starglance doesn't know what something is yet, it's under **Kind not known**.
 - **What's tracked** says which kinds also become your things in the Ledger. Ship parts, armor and weapons start switched on; food, ammo and commodities start switched off. Something a shopping list wants always goes in.
 - **To make an exception,** open a purchase. **Add this one** puts it in the Ledger. **Always track** is for the next ones you buy.
 - **Where it went** isn't in the game's log, so a purchase is put at the station you were at. If you have it with you, move it to **On me**; if you put it in a ship, move it there. **On me** stays as it is until you say otherwise.
 - **A ship or vehicle** is only added once you say it's yours, because a rental may look the same in the log.
 - **I didn't buy this** takes a purchase back, for when something went wrong at the shop. **Worked out** on a commodity means the log shows its boxes arriving but never says the purchase went through.
 - **Did you sell it?** shows up at the top of the Ledger when the game's log has a sale of a commodity you have, because the log doesn't say whether it went through or how much you sold. Say **Yes, all of it**, enter how much and what you got under **Some of it…**, or choose **No, I still have it**. For refined material, Refinery asks. Nothing counts as sold until you answer.
-- **Your blueprints** are under **Blueprints**, by kind. The ones you earn while you play show up by themselves, even if you open Starglance later in the same session. **Still to get** lists the rest, and clicking one shows what it takes to craft and which contracts can give it, if the game's files say.
-- **Add blueprints** is for the ones you have already, such as those you earned while Starglance was closed. Search or pick a kind, then tick them. **I don't have this** takes one off again.
+- **Your blueprints** are under **Blueprints**, by type. The ones you earn while you play show up by themselves, even if you open Starglance later in the same session. **Still to get** lists the rest, and clicking one shows what it takes to craft and which contracts can give it, if the game's files say.
+- **Add blueprints** is for the ones you have already, such as those you earned while Starglance was closed. Search or pick a type, then tick them. **I don't have this** takes one off again.
 - **Which one was it?** shows up when the game's log has a name that more than one blueprint shares, or that your game's files don't have. Pick the right one, and it counts.
 - **Your reputation** is under **Reputation**: what your contracts gave with each faction, and for which kind of work. It fills in by itself as you play. The game doesn't tell Starglance how you stand, so this is what you gained since it started counting, not the number in your mobiGlas.
 - **Your rank in the game:** open a faction and pick the rank your mobiGlas shows. From then on the Ledger says about how much there is to the next one, such as **~350 to Trusted**. When you should have reached it, Starglance asks you to look. **All** lists the factions you haven't worked for yet.
@@ -199,7 +202,8 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **Contracts shared with you** are listed apart, because it isn't known how much of their reputation the game gives you.
 - **Undo** takes back the last change you made here, until you make another one or the thing itself changes.
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read the Ledger.
-- **Gone** has the last things you used, sold, handed in or lost.
+- **Gone** has the things you used, sold, handed in or lost.
+- **How far back:** **Bought** and **Gone** show the last 30 days. Change that at the top of either to 7 days, 90 days or no limit. Nothing is deleted, and a purchase you still have to answer a question about stays until you do.
 
 Starglance only knows what your tools know, the blueprints the game's log names as you receive them, the contracts it says you finished, and what it says you bought. The game doesn't tell it what's in your inventory or your ship's hold.
 

@@ -574,7 +574,8 @@ class Purchases:
         rows = self._rows(PURCHASE, before=self.one(before), most=OLDER)
         return self.shown([r for r in rows if r["t"] >= since], self.said())
 
-    def behind(self, eids: list[str]) -> list[dict]:
-        """The purchases these things of yours came from, however long ago."""
-        came = {s.id for eid in eids for s in self.sessions.ledger.came(eid) if s.kind == PURCHASE}
+    def behind(self, ids: list[str]) -> list[dict]:
+        """These purchases, and the ones these things of yours came from, however long ago."""
+        led = self.sessions.ledger
+        came = {s.id for eid in ids for s in led.came(eid) if s.kind == PURCHASE}.union(ids)
         return self.shown([r for r in self._rows(PURCHASE) if r["id"] in came], self.said())

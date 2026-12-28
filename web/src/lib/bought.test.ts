@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { aboutKind, alike, byDay, canAdd, choice, eachOf, every, exceptions, findBought, likely, mark, trackedBy, whyNot, type BoughtState, type Purchase } from "./bought";
+import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, firstRows, inAll, likely, mark, ofKind, trackedBy, untold, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
 const HOUR = 3600_000;
 const bought = (id: string, o: Partial<Purchase> = {}): Purchase => ({
-  id, item: "cola", name: "Fernway Cola", kind: "food", t: NOON, n: 1, unit: "count", paid: 6, place: "Example Station", sure: true,
+  id, item: "cola", name: "Fernway Cola", kind: "food", thing: "item", t: NOON, n: 1, unit: "count", paid: 6, place: "Example Station", sure: true,
   tracked: false, asks: false, entries: [], left: 0, became: null, counts: [], wanted: [], ...o,
 });
 const state = (o: Partial<BoughtState> = {}): BoughtState => ({
-  read: true, own: [], lists: "count", rows: [], older: 0, back: [],
+  read: true, own: [], lists: "count", rows: [], waiting: [], older: 0, past: 0, back: [],
   kinds: [{ id: "parts", label: "Ship parts and weapons", on: true }, { id: "ships", label: "Ships and vehicles", on: true }, { id: "food", label: "Food and drinks", on: false }, { id: "wear", label: "Clothing", on: false }, { id: "rest", label: "Everything else", on: false }],
   ...o,
 });
@@ -29,7 +29,30 @@ describe("what you bought", () => {
   });
   it("has each one once when the older ones overlap, or one was taken back", () => {
     const s = state({ rows: [bought("a"), bought("b")], back: [bought("d")] });
-    expect(every(s, [bought("b"), bought("c"), bought("d")]).map((p) => p.id)).toEqual(["a", "b", "c"]);
+    const ids = (rows: Purchase[]) => rows.map((p) => p.id);
+    expect(ids(every(s, [bought("b"), bought("c"), bought("d")]).dated)).toEqual(["a", "b", "c"]);
+    const asks = { ...s, waiting: [bought("c", { asks: true }), bought("e", { asks: true })], older: 1 };
+    expect(ids(every(asks, []).waiting)).toEqual(["c", "e"]);
+    expect(ids(every(asks, [bought("c")]).waiting), "one is by its day once that's here").toEqual(["e"]);
+    expect(inAll(asks)).toBe(5);
+  });
+  it("says of how much a day's sum is, when a filter leaves something out", () => {
+    const all = [bought("a", { paid: 4200 }), bought("b", { paid: 8730, kind: "parts" }), bought("c", { t: NOON - 24 * HOUR })];
+    const days = byDay(all.filter((p) => ofKind(p, "item:food")), NOON, all);
+    expect(days.map(daySaid)).toEqual(["4,200 of 12,930 aUEC", "6 aUEC"]);
+    const first = firstRows(byDay(all, NOON), 1);
+    expect(first.map((d) => [d.rows.length, daySaid(d)]), "the rest of the day is only further down").toEqual([[1, "12,930 aUEC"]]);
+  });
+  it("is filtered by the Ledger's kinds, with those of What's tracked under Items", () => {
+    const rows = [
+      bought("cola"), bought("pistol", { kind: "parts" }), bought("suit", { kind: "ships" }), bought("rover", { kind: "ships", thing: "ship" }),
+      bought("scrap", { kind: "rest", thing: "commodity", unit: "SCU" }), bought("odd", { kind: null, thing: null, name: null }), bought("mine", { kind: null, name: "My thing" }),
+    ];
+    const line = (whole: boolean) => boughtKinds(state(), rows, whole).map((x) => [x.under ? `- ${x.label}` : x.label, x.n]);
+    expect(line(true)).toEqual([["Items", 4], ["- Ship parts and weapons", 1], ["- Food and drinks", 1], ["Ships", 1], ["Material", 1], ["Kind not known", 2]]);
+    expect(line(false).every((x) => x[1] === null), "no numbers as long as some aren't here").toBe(true);
+    expect(rows.filter((p) => ofKind(p, "")).length).toBe(7);
+    expect([untold(rows, ""), untold(rows, "item"), untold(rows, "item:food"), untold(rows, "?")]).toEqual([0, 1, 2, 0]);
   });
   it("says what waits for you before what's settled", () => {
     expect(mark(bought("a"))).toBeNull();

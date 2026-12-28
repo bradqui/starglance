@@ -149,7 +149,7 @@
       {#if writes}
         <div class="acts">
           <button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: [p.id] })}>Add this one</button>
-          {#if same.length > 1}<button type="button" class="set-btn" title="Every {nameOf(p)} you bought that isn't in the Ledger" disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: same.map((x) => x.id) })}>Add all {same.length}</button>{/if}
+          {#if same.length > 1}<button type="button" class="set-btn" title="Every {nameOf(p)} in this list that isn't in the Ledger" disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: same.map((x) => x.id) })}>Add all {same.length}</button>{/if}
         </div>
       {/if}
     {:else if p.asks}

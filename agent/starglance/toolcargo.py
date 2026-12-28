@@ -126,7 +126,7 @@ class Cargo(Changing):
             "undo": self.undo_state(),
         }
 
-    # ------------------------------------------------------------ how long ago
+    # ------------------------------------------------------------ how long ago (decision 411.2)
 
     @property
     def days(self) -> int:
@@ -214,9 +214,9 @@ class Cargo(Changing):
     # ------------------------------------------------------------ what a page sent, checked
 
     def do_purchases(self, ask: Ask) -> dict:
-        """The purchases before one of them, where the state's end, or the ones behind some
-        things you have (``of``). Asking for neither has the game's files read, once per
-        build, for their names."""
+        """The purchases before one of them, where the state's end, or some of them and the
+        ones behind things you have (``of``, by their ids). Asking for neither has the
+        game's files read, once per build, for their names."""
         shop, before, of = self.sessions.bought, ask.text("before"), ask.ids("of")
         if of:
             return {"rows": shop.behind(of[:MAX_KEEP])}

@@ -191,6 +191,7 @@ def test_whats_older_than_the_limit_isnt_shown_and_nothing_is_deleted(book):
     assert book.spent() == 4206, "and so does what it cost"
     (eid,) = [t["id"] for t in state["things"] if t["what"] == "Brightwater Cooler"]
     assert ids(book.do("purchases", of=[eid])["rows"]) == [old], "it still says where it's from"
+    assert ids(book.do("purchases", of=[old])["rows"]) == [old], "and it opens"
     book.do("show", days=7)
     assert not book.state["rows"] and book.state["past"] == 2
     book.do("show", days=0)

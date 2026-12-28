@@ -3,7 +3,7 @@
   // place, so this list stands in for the one of places. Add blueprints makes it one to tick:
   // each tick is a change at once.
   import { age } from "../../../lib/finder.svelte";
-  import { byKind, findBlueprints, kindsOf, type Blueprint, type BlueprintsState } from "../../../lib/blueprints";
+  import { byKind, findBlueprints, findUnsure, kindsOf, type Blueprint, type BlueprintsState } from "../../../lib/blueprints";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import SectionTile from "../SectionTile.svelte";
 
@@ -40,6 +40,7 @@
 
   const mine = $derived(new Map(s.have.map((b) => [b.id, b])));
   const rows = $derived(ticking ? (all ?? []) : tab === "have" ? s.have : (all ?? []).filter((b) => !mine.has(b.id)));
+  const unsure = $derived(findUnsure(s.unsure, q));
   const kinds = $derived(kindsOf(rows));
   const picked = $derived(kinds.includes(kind) ? kind : "");
   const found = $derived(findBlueprints(rows, q, picked));
@@ -74,8 +75,8 @@
   {#if kinds.length > 1 || (ticking && unticked.length)}
     <div class="row">
       {#if kinds.length > 1}
-        <select class="set-select" aria-label="Kind of blueprint" value={picked} onchange={(e) => (kind = e.currentTarget.value)}>
-          <option value="">All kinds</option>
+        <select class="set-select" aria-label="Type of blueprint" value={picked} onchange={(e) => (kind = e.currentTarget.value)}>
+          <option value="">All types</option>
           {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
         </select>
       {/if}
@@ -86,10 +87,10 @@
   {/if}
 </div>
 <div class="list">
-  {#if !ticking && tab === "have" && s.unsure.length}
+  {#if !ticking && tab === "have" && unsure.length}
     <h3 class="group">Which one was it?</h3>
-    {#each s.unsure as u (u.name)}
-      <button type="button" class="item" class:on={chosen === `?${u.name}`} aria-pressed={chosen === `?${u.name}`} onclick={() => onpick(`?${u.name}`)}>
+    {#each unsure as u (u.name)}
+      <button type="button" class="item" data-row={`?${u.name}`} class:on={chosen === `?${u.name}`} aria-pressed={chosen === `?${u.name}`} onclick={() => onpick(`?${u.name}`)}>
         <span class="what"><span class="name">{u.name}</span><span class="sub">{!s.read ? "Your game's files aren't read yet" : u.which.length ? `${u.which.length} blueprints have this name` : "Not in your game's files by this name"}</span></span>
         <span class="chip">Pick</span>
       </button>
@@ -117,7 +118,7 @@
     <div class="more"><button type="button" class="set-btn" onclick={() => (most += STEP)}>Show {Math.min(STEP, sorted.length - shown.length)} more of {sorted.length - shown.length}</button></div>
   {:else if waiting}
     <p class="none">{failed ? "Your game's files can't be read right now." : "Reading your game's files…"}</p>
-  {:else if !sorted.length && (ticking || tab === "get" || !s.unsure.length)}
+  {:else if !sorted.length && (ticking || tab === "get" || !unsure.length)}
     <div class="none">
       <p>{q || picked ? "Nothing like that." : tab === "get" ? "You have them all." : "The ones you earn while you play show up here by themselves."}</p>
       {#if tab === "have" && !q && !picked && writes && !ticking}<button type="button" class="set-btn" onclick={() => (ticking = true)}>Add the ones you have</button>{/if}

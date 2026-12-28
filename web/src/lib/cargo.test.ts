@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboard, amount, byWhat, called, findShips, holds, inside, isFitted, kindSaid, pick, ringOf, runs, scuIn, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, firstFew, holds, inside, isFitted, kindSaid, pick, placed, ringOf, runs, scuIn, SORTS, thingKinds, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -17,7 +17,7 @@ const s: CargoState = {
     thing("pens2", { what: "medpen", n: 2, place: "Ruin Station", counted: 2 }),
     thing("loose", { what: "Odd thing" }),
   ],
-  gone: [],
+  gone: [], gone_older: 0, gone_past: 0, days: 30,
   places: [spot("Area18", "ArcCorp", "Stanton"), spot("Ruin Station", null, "Pyro")],
 };
 const by = new Map(s.things.map((t) => [t.id, t]));
@@ -123,4 +123,20 @@ it("finds a ship by any words of its name, one that starts with them first", () 
   expect(names(" MK kite")).toEqual(["Yard Kite Mk II"]);
   expect(names("")).toHaveLength(4);
   expect(names("nothing")).toEqual([]);
+});
+
+describe("the filter's kinds", () => {
+  it("say how many rows each gives, an empty one too", () => {
+    expect(thingKinds(s.things).map((x) => [x.label, x.n])).toEqual([["Items", 2], ["Ships", 1], ["Material", 1], ["Pods and crates", 1]]);
+    expect(thingKinds([]).every((x) => x.n === 0 && !x.off)).toBe(true);
+  });
+  it("know what can be somewhere", () => {
+    expect(SORTS.filter((x) => !placed(x.id)).map((x) => x.id)).toEqual(["blueprints", "reputation"]);
+    expect(pick(s.things, "", "blueprints", s.things), "none of them is a thing").toEqual([]);
+  });
+  it("keep the picked place in view when there are many", () => {
+    const rows = ["a", "b", "c", "d"].map((key) => ({ key }));
+    expect(firstFew(rows, 2, "").map((x) => x.key)).toEqual(["a", "b"]);
+    expect(firstFew(rows, 2, "d").map((x) => x.key)).toEqual(["a", "b", "d"]);
+  });
 });
