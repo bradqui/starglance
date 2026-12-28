@@ -97,6 +97,8 @@
   }
   .box {
     min-height: 0;
+    /* A row of page tabs wider than the screen scrolls by itself: it never widens the page. */
+    min-width: 0;
   }
   /* Touch screens (spec decision 85): a finger's size. */
   @media (pointer: coarse) {
