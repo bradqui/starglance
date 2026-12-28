@@ -25,15 +25,20 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
+from .buying import Bought, Sold
 from .errors import Invalid, beside, said
-from .gamelog import Destroyed
+from .gamelog import Destroyed, Ended, Received
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
+from .toolblueprints import Blueprints
+from .toolbought import Purchases
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
 from .toolregistry import TOOLS
+from .toolreputation import Reputation
 from .toolships import YourShips
+from .toolsold import SalesSeen
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -41,6 +46,7 @@ log = logging.getLogger(__name__)
 IDLE_END_MS = 4 * 3600 * 1000
 """A session with nothing active for this long ends by itself (forgotten)."""
 QUIET_MS = 60 * 1000
+HOUR_MS = 3600 * 1000
 """No frames for this long: the active span closes where the frames stopped."""
 RECENT_SESSIONS = 20
 
@@ -94,6 +100,7 @@ class ToolSessions:
         self.end_offer = False
         self.handle: str | None = None
         self._last_t: int | None = None
+        self._swept = 0
         """The last frame's time while in the game."""
         self._seen: tuple[str | None, str | None] = (None, None)
         """The ship and place the last frame in the game named."""
@@ -119,6 +126,14 @@ class ToolSessions:
         self.ledger = Ledger(store)
         self.yours = YourShips(self)
         """The ships you own, whichever tool added each (decision 377.1)."""
+        self.blueprints = Blueprints(self)
+        """The blueprints you have (decision 400.1)."""
+        self.reputation = Reputation(self)
+        """What you gained with each faction (decision 401.1)."""
+        self.bought = Purchases(self)
+        """What you bought, as the game's log told it."""
+        self.sold = SalesSeen(self)
+        """And what it says you asked to sell, which only you can say you did."""
         self.asked: list[dict] = []
         """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
@@ -176,6 +191,14 @@ class ToolSessions:
             self.feed(payload)  # type: ignore[arg-type]
         elif kind == "destroyed":
             self._destroyed(payload)  # type: ignore[arg-type]
+        elif kind == "received":
+            self.received(payload)  # type: ignore[arg-type]
+        elif kind == "over":
+            self.over(payload)  # type: ignore[arg-type]
+        elif kind == "bought":
+            self.purchased(payload)  # type: ignore[arg-type]
+        elif kind == "sold":
+            self.sales(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -188,6 +211,39 @@ class ToolSessions:
                 self._close_all(self._last_t)
             self._last_t = None
             self._set_offer(None)
+
+    def received(self, *said: Received) -> None:
+        """The game's log says you got a blueprint, just now or before this was opened."""
+        try:
+            self.blueprints.received(*said)
+        except Exception:
+            self._failed("sessions", "blueprints")
+
+    def over(self, *said: Ended) -> None:
+        """The game's log says a contract of yours is over, just now or before this was opened."""
+        try:
+            self.reputation.over(*said)
+        except Exception:
+            self._failed("sessions", "reputation")
+
+    def purchased(self, *said: Bought) -> None:
+        """The game's log says you bought something, just now or before this was opened."""
+        try:
+            self.bought.came(*said)
+        except Exception:
+            self._failed("sessions", "purchases")
+
+    def sales(self, *said: Sold) -> None:
+        """The game's log says you asked to sell something, just now or before this was opened."""
+        try:
+            self.sold.came(*said)
+        except Exception:
+            self._failed("sessions", "sales")
+
+    @property
+    def place(self) -> str | None:
+        """Where you are, as the last frame in the game named it."""
+        return self._seen[1]
 
     def _destroyed(self, one: Destroyed) -> None:
         """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
@@ -366,6 +422,13 @@ class ToolSessions:
         forgotten session, and make today's copy of the file."""
         now = self.clock() if now is None else now
         self._name()  # one added while the game isn't running
+        self.blueprints.again()
+        self.reputation.again()
+        self.bought.again()
+        self.sold.again()
+        if now - self._swept >= HOUR_MS:  # what a page shows for so many days gets too old
+            self._swept = now
+            self.changed()
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open

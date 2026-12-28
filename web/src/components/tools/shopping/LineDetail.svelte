@@ -3,6 +3,7 @@
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { justBought, type Purchase } from "../../../lib/justbought";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { lootPicks, lootPlaceSaid, lootSites } from "../../../lib/loot";
@@ -16,12 +17,14 @@
   import PartStats from "../PartStats.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "./Amount.svelte";
+  import JustBought from "./JustBought.svelte";
   import Shops from "./Shops.svelte";
   import Yours from "./Yours.svelte";
 
   let {
     line,
     materials,
+    purchases,
     renew,
     now,
     here,
@@ -35,6 +38,8 @@
     line: Line;
     /** The list's, for one that's crafted. */
     materials: Material[];
+    /** What the game's log says you bought. */
+    purchases: Purchase[];
     /** Its recipe is another in the version that's installed now. */
     renew: boolean;
     /** A material was picked, to see how to get it. */
@@ -83,6 +88,20 @@
   });
   const cost = $derived(parsePrice(paid));
   const badCost = $derived(Number.isNaN(cost));
+  // Bought just now, and Got it pressed: is it the same one? (407.2)
+  let asking = $state<number | null>(null);
+  let again: () => void = got;
+  $effect(() => {
+    void lineId;
+    asking = null;
+  });
+  function sure(then: () => void) {
+    if (justBought(purchases, line.id, now)) {
+      again = then;
+      asking = n;
+    } else then();
+  }
+  const another = () => void changeShopping({ action: "got", need: line.id, amount: n, place });
   async function got() {
     if (badCost && !looting) return;
     await changeShopping({ action: "got", need: line.id, amount: n, place, ...(cost !== null && !looting ? { price: cost } : {}) });
@@ -154,6 +173,8 @@
 
 {#if item?.offers.length && line.left && !line.craft && line.how?.t !== "loot"}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
 
+<JustBought need={line.id} unit={line.unit} rows={purchases} {now} {writes} />
+
 {#if line.craft && line.left}
   <section>
     <h3><span class="chip waychip craft">{t("req.way.craft")}</span><span class="sub">{t("req.craft.each", { time: craftTime(line.craft.s) })}</span></h3>
@@ -181,7 +202,8 @@
         <button type="button" class="set-btn primary" disabled={shopping.busy} onclick={crafted}>{t("req.craft.button")}</button>
       </div>
       <p class="sub after">{t("req.craft.after", { have: enough, n: String(ready), button: t("req.craft.button") })}</p>
-      <button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "got", need: line.id, amount: n, place })}>{t("req.got.another")}</button>
+      <button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => sure(another)}>{t("req.got.another")}</button>
+      <JustBought question need={line.id} unit={line.unit} rows={purchases} {now} {writes} bind:asking onmore={() => again()} />
     {/if}
   </section>
 {:else if writes && line.left}
@@ -191,13 +213,14 @@
       <span class="set-field"><span>{t("req.form.how_many")}</span><Amount label={t("req.form.got")} bind:value={n} /></span>
       <label class="set-field"><span>{t("req.form.where_they")}</span><input class="set-input" maxlength="80" placeholder={t("req.form.optional")} bind:value={place} /></label>
       {#if !looting}<label class="set-field"><span>{t("req.form.paid_each")}</span><input class="set-input num" inputmode="numeric" placeholder={t("req.form.optional")} bind:value={paid} /></label>{/if}
-      <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={got}>{t("req.got.it")}</button>
+      <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={() => sure(got)}>{t("req.got.it")}</button>
     </div>
     {#if badCost && !looting}<p class="set-alert warn">{t("req.wrong.paid")}</p>{/if}
+    <JustBought question need={line.id} unit={line.unit} rows={purchases} {now} {writes} bind:asking onmore={() => again()} />
   </section>
 {/if}
 
-<Yours {line} {now} {writes} />
+<Yours {line} {purchases} {now} {writes} />
 
 {#if item}
   <section>

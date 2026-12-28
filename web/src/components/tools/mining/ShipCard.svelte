@@ -9,10 +9,10 @@
     addUp,
     bagNames,
     bagRows,
-    bagShort,
     inertShare,
     oreColour,
     percent,
+    podShort,
     qualityLabel,
     miningCall,
     scu,
@@ -173,7 +173,6 @@
     return parts.join(" · ");
   });
   const unloadTo = $derived(carriers.length === 1 ? t("quarry.unload.to_ship", { ship: carriers[0].name }) : t("quarry.unload.open"));
-  const short = (b: MBag) => bagShort(b.type_name);
   /** How many slots the rack has left, for the line over the empties. */
   const slotsSaid = $derived({ limited: Number.isFinite(room) ? "yes" : "no", slots: Number.isFinite(room) ? room : 0 });
 </script>
@@ -186,7 +185,7 @@
   <button type="button" class="bag" class:on={picked("bag", b.id)} onclick={() => onpick({ kind: "bag", id: b.id })} aria-pressed={picked("bag", b.id)}>
     <span class="bn">{bagName(b)}</span>
     <OreBar lines={b.lines} capacity={b.capacity} assumed={!b.entered && b.lines.some((l) => l.basis === "assumed")} {slots} />
-    <span class="num bf">{t("quarry.bag.figures", { have: scu(b.fill), capacity: scu(b.capacity), type: short(b), has_inert: b.fill > 0.0005 ? "yes" : "no", inert: percent(inertShare(b.lines)) })}</span>
+    <span class="num bf">{t("quarry.bag.figures", { have: scu(b.fill), capacity: scu(b.capacity), type: podShort(b.type_name), has_inert: b.fill > 0.0005 ? "yes" : "no", inert: percent(inertShare(b.lines)) })}</span>
   </button>
 {/snippet}
 
@@ -288,7 +287,7 @@
           {:else}
             <span class="bn"><span class="caret" class:open={open[key]} aria-hidden="true">▸</span>{bagNames(r.bags)} <b class="count">×{r.bags.length}</b></span>
             <OreBar {lines} capacity={sumCap(r.bags)} assumed {slots} />
-            <span class="num bf">{t("quarry.bag.figures", { have: scu(sumFill(r.bags)), capacity: scu(sumCap(r.bags)), type: short(r.bags[0]), has_inert: "yes", inert: percent(inertShare(lines)) })}</span>
+            <span class="num bf">{t("quarry.bag.figures", { have: scu(sumFill(r.bags)), capacity: scu(sumCap(r.bags)), type: podShort(r.bags[0].type_name), has_inert: "yes", inert: percent(inertShare(lines)) })}</span>
           {/if}
         </button>
         {#if open[key]}

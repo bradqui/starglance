@@ -2,12 +2,13 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, goneSaid, isFitted, kindSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
@@ -25,10 +26,12 @@
     ships,
     places,
     here,
+    bought = [],
+    onbought,
     onpick,
     onchanged,
     onclose,
-  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
+  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; /** The purchases it came from. */ bought?: Purchase[]; onbought?: (id: string) => void; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
 
   const it = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
@@ -49,6 +52,11 @@
     );
     return () => stop.abort();
   });
+  /** Where what it's in is, "" when it's in nothing or nobody said. */
+  const at = (x: Thing) => {
+    const place = around(x, by)[0]?.place;
+    return place ? placeSaid(place) : "";
+  };
   /** How it's known, and since when: "Entered today", "Seen in the game 3 d ago". Under a day
    * is today, as the Market's ages have it. */
   const how = (x: Thing) => (!x.t ? t("ledger.how.plain", { source: x.source }) : now - x.t < 86400000 ? t("ledger.how.today", { source: x.source }) : t("ledger.how.ago", { source: x.source, age: age(x.t, now) }));
@@ -94,12 +102,12 @@
       </button>
     {:else if writes && x.free && same.parts.length > 1}
       <button type="button" class="part" title={t("ledger.detail.change")} onclick={() => onpick(x)}>
-        <span class="at"><b>{whereSaid(x, by)}</b><span class="sub">{[isFitted(x) && !gone ? t("ledger.row.fitted") : "", around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+        <span class="at"><b>{whereSaid(x, by)}</b><span class="sub">{[isFitted(x) && !gone ? t("ledger.row.fitted") : "", at(x), how(x)].filter(Boolean).join(" · ")}</span></span>
         <span class="n num">{amount(x, x.n)}{@render listed(x)}</span>
       </button>
     {:else}
     <div class="part">
-      <span class="at"><b>{gone ? goneSaid(x.state) : whereSaid(x, by)}</b><span class="sub">{[isFitted(x) && !gone ? t("ledger.row.fitted") : "", around(x, by)[0]?.place, how(x)].filter(Boolean).join(" · ")}</span></span>
+      <span class="at"><b>{gone ? goneSaid(x.state) : whereSaid(x, by)}</b><span class="sub">{[isFitted(x) && !gone ? t("ledger.row.fitted") : "", at(x), how(x)].filter(Boolean).join(" · ")}</span></span>
       <span class="n num">{#if same.parts.length > 1 || gone}{amount(x, x.n)}{/if}{#if !gone}{@render listed(x)}{/if}</span>
     </div>
     {/if}
@@ -107,7 +115,17 @@
 </section>
 
 {#if writes && it.free && !gone && same.parts.length === 1}
-  <Changes thing={it} {all} {ships} {places} {here} {onchanged} />
+  <Changes thing={it} {all} {ships} {places} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
+{/if}
+
+{#if bought.length}
+  <section>
+    <h3>{t("ledger.bought.title")}</h3>
+    {#each bought.slice(0, 5) as p (p.id)}
+      <button type="button" class="part" title={t("ledger.detail.bought.see", { bought: t("ledger.bought.title") })} onclick={() => onbought?.(p.id)}><span class="at"><b>{t("ledger.bought.when", { day: dayOf(p.t, now), time: clock(p.t) })}</b>{#if p.place}<span class="sub">{p.place}</span>{/if}</span><span class="n num">{aUEC(p.paid)}</span></button>
+    {/each}
+    {#if bought.length > 5}<p class="sub">{t("ledger.detail.bought.before", { n: bought.length - 5 })}</p>{/if}
+  </section>
 {/if}
 
 {#if inside.length}

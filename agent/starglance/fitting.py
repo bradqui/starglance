@@ -7,7 +7,7 @@ are recorded as fitted to that ship, and those they took the place of are where 
 - **What's another ship's stays:** a part fitted to one, or got for one on a list. This ship's is
   then another, and is added.
 - **An open list that wants one for this ship** has it now, moved or added.
-- **Pods are Quarry's bags** (``Tool.wears``), with what's in them, so they're never added here.
+- **Pods are Quarry's** (``Tool.wears``), with what's in them, so they're never added here.
 - **Fitted isn't carried** (``how``): a spare gun in the hold is nobody's to take off.
 """
 
@@ -107,13 +107,11 @@ class Moves(NamedTuple):
                 did("{count} of them count for your list.", "spacedock.did_count_many", count=n)
             )
         if self.pods == 1:
-            out.append(
-                did("Its pod isn't in Quarry: add it there, as bags.", "spacedock.did_pod_missing")
-            )
+            out.append(did("Its pod isn't in Quarry: add it there.", "spacedock.did_pod_missing"))
         elif self.pods:
             out.append(
                 did(
-                    "{count} of its pods aren't in Quarry: add them there, as bags.",
+                    "{count} of its pods aren't in Quarry: add them there.",
                     "spacedock.did_pods_missing",
                     count=self.pods,
                 )

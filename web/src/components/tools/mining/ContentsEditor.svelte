@@ -15,6 +15,7 @@
     oreColour,
     scu,
     shipLines,
+    spelled,
     type MiningState,
     type MLine,
     type ReadSuggestion,
@@ -191,11 +192,7 @@
   /** Inert was typed: by the page's name for it, or the one the records keep. */
   const typedInert = (what: string) => [mats.inert, t("tools.inert")].some((o) => !!o && o.toLowerCase() === what.trim().toLowerCase());
   /** A typed name as the game spells it, when it's one of its ores or inert. */
-  function canonical(what: string): string {
-    const w = what.trim();
-    if (typedInert(w)) return mats.inert;
-    return mats.ores.find((o) => o.toLowerCase() === w.toLowerCase()) ?? w;
-  }
+  const canonical = (what: string) => (typedInert(what) ? mats.inert : spelled(what, [...mats.ores, mats.inert]));
   // A line whose ore Capture Cargo couldn't read: the agent marks one.
   const unknown = (l: MLine) => isUnknown(l);
 

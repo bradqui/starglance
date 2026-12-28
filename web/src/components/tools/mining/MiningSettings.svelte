@@ -11,7 +11,7 @@
   import type { Snippet } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { fixed, t } from "../../../lib/lang/lang.svelte";
-  import { addUp, miningCall, type MiningState } from "../../../lib/mining";
+  import { addUp, miningCall, rateOf, sameOre, spelled, type MiningState } from "../../../lib/mining";
   import { slides } from "../../../lib/motion";
   import { snug } from "../../../lib/snug.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
@@ -66,14 +66,10 @@
   /** What the agent says of a name, by the name: an ore it couldn't name is said in the page's words. */
   const named = $derived(new Map<string, Named>([...held, ...(m.session?.lines ?? [])].map((l) => [l.what, l])));
   const rateOres = $derived(
-    [
-      ...new Set([
-        ...held.filter((l) => l.kind !== "inert").map((l) => l.what),
-        ...Object.keys(m.rates),
-        ...(m.session?.lines.map((l) => l.what) ?? []),
-        ...extra,
-      ]),
-    ].sort(),
+    [...held.filter((l) => l.kind !== "inert").map((l) => l.what), ...Object.keys(m.rates), ...(m.session?.lines.map((l) => l.what) ?? []), ...extra]
+      .map((what) => spelled(what, mats.ores))
+      .filter((what, i, all) => all.findIndex((x) => sameOre(x, what)) === i)
+      .sort(),
   );
   let rateDraft = $state<Record<string, string>>({});
   async function saveRate(what: string) {
@@ -89,7 +85,7 @@
   }
   let newRateOre = $state("");
   function addOre() {
-    const what = newRateOre.trim();
+    const what = spelled(newRateOre, mats.ores);
     if (!what) return;
     extra = [...extra, what];
     newRateOre = "";
@@ -114,6 +110,7 @@
         <Group note={t("quarryform.settings.rates.note")}>
           <div class="rates">
             {#each rateOres as what (what)}
+              {@const rate = rateOf(m.rates, what)}
               <label class="rate">
                 <span>{whatName(named.get(what) ?? { what })}</span>
                 <input
@@ -121,7 +118,7 @@
                   inputmode="numeric"
                   placeholder={t("quarryform.settings.rate.none")}
                   readonly={!writes}
-                  value={rateDraft[what] ?? (m.rates[what] != null ? typedAmount(m.rates[what]) : "")}
+                  value={rateDraft[what] ?? (rate != null ? typedAmount(rate) : "")}
                   oninput={(e) => (rateDraft = { ...rateDraft, [what]: e.currentTarget.value })}
                   onchange={() => saveRate(what)}
                 />

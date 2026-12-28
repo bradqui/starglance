@@ -1,7 +1,10 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import type { BlueprintsState } from "./blueprints";
+import type { BoughtState } from "./bought";
 import { fixed, maybe, t, whole } from "./lang/lang.svelte";
+import type { ReputationState } from "./reputation";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId, type UndoState } from "./tools.svelte";
 import { bagName, whatName } from "./toolwords";
@@ -50,11 +53,22 @@ export interface Spot {
 }
 export interface CargoState {
   things: Thing[];
-  /** What left your hands lately, the last first: `state` says how. */
+  /** What left your hands within `days`, the last first: `state` says how. */
   gone: Thing[];
+  /** How many more did, and how many before that. */
+  gone_older: number;
+  gone_past: number;
+  /** For how many days Gone and Bought show something; 0: no limit (decision 411.2). */
+  days: number;
   places: Spot[];
   /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
   models: number;
+  /** The blueprints you have (decision 400.1); an older agent has none. */
+  blueprints?: BlueprintsState;
+  /** The reputation you gained (decision 401.1); an older agent has none. */
+  reputation?: ReputationState;
+  /** What you bought (decision 406.1); an older agent has none. */
+  bought?: BoughtState;
   /** The last change, while it can be undone. */
   undo: UndoState | null;
 }
@@ -85,18 +99,69 @@ export function findShips(all: Model[], q: string): Model[] {
   return [...found.filter(starts), ...found.filter((m) => !starts(m))];
 }
 
-export const MATERIAL = ["ore", "refined", "inert"];
-/** The kinds the filter has, "" for all of them. Their names are `ledger.sort.<id>` (`sortName`). */
-export type SortId = "" | "item" | "ship" | "material" | "box";
-export const SORTS: { id: SortId; kinds: string[] | null }[] = [
-  { id: "", kinds: null },
-  { id: "item", kinds: ["item"] },
-  { id: "ship", kinds: ["ship"] },
-  { id: "material", kinds: MATERIAL },
-  { id: "box", kinds: ["bag", "crate"] },
+/** What you carry (decision 405.1), as the agent names it (`toolledger.ME`): it's where you are.
+ * The records' own name for it, compared and sent and never shown: the page says `ledger.me`
+ * (`placeSaid`). */
+export const ME = "On me";
+export const onMe = (place: string | null | undefined): boolean => low(place) === low(ME);
+/** A place as the page says it: what you carry in the page's words, any other as it came. */
+export const placeSaid = (place: string): string => (onMe(place) ? t("ledger.me") : place);
+
+export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { action: "gone", most }).then((r) => r.rows);
+/** How long Bought and Gone can go back, in days; 0: no limit. */
+export const SPANS = [7, 30, 90, 0];
+export const spanSaid = (days: number): string => (days ? t("ledger.span.days", { n: days }) : t("ledger.span.all"));
+
+export const MATERIAL = ["ore", "refined", "inert", "commodity"];
+/** A kind the filter has. Its name is `ledger.sort.<id>` (`sortName`), "" being all of them. */
+export interface Sort {
+  id: string;
+  /** Kinds that belong together, by their group's id: its name is `ledger.sort.set.<group>` (`setName`). */
+  group: string;
+  /** The ledger's kinds in it; null for all, none for what isn't a thing and so in no place. */
+  kinds: string[] | null;
+}
+export const BLUEPRINTS = "blueprints";
+export const REPUTATION = "reputation";
+/** The kinds as the filter names them (decision 411.1), wherever there's a filter. */
+export const SORTS: Sort[] = [
+  { id: "", group: "", kinds: null },
+  { id: "item", group: "things", kinds: ["item"] },
+  { id: "ship", group: "things", kinds: ["ship"] },
+  { id: "material", group: "things", kinds: MATERIAL },
+  { id: "box", group: "things", kinds: ["bag", "crate"] },
+  { id: BLUEPRINTS, group: "progress", kinds: [] },
+  { id: REPUTATION, group: "progress", kinds: [] },
 ];
 /** What the filter calls one of them, in the language on show. */
-export const sortName = (id: SortId): string => t(`ledger.sort.${id || "all"}`);
+export const sortName = (id: string): string => maybe(`ledger.sort.${id || "all"}`) ?? id;
+/** What a group of them is called. */
+export const setName = (group: string): string => maybe(`ledger.sort.set.${group}`) ?? group;
+/** It can be somewhere: a thing, not what you learned or how you stand. */
+export const placed = (kind: string): boolean => SORTS.find((x) => x.id === kind)?.kinds?.length !== 0;
+
+/** One line of the filter. */
+export interface KindRow {
+  id: string;
+  /** What it's called, in the language it was made in: a row is made while the page is drawn. */
+  label: string;
+  group: string;
+  /** The rows you'd get; null: not a number that can be said. */
+  n: number | null;
+  /** One in it waits for an answer. */
+  ask: boolean;
+  /** It can't be picked: it's in no place, and one is. */
+  off: boolean;
+  /** A part of the one above. */
+  under: boolean;
+}
+/** `label`: what it's called when it isn't one of `SORTS`. */
+export const kindRow = (x: Pick<Sort, "id" | "group"> & { label?: string }, n: number | null, o: Partial<KindRow> = {}): KindRow => ({ id: x.id, label: x.label ?? sortName(x.id), group: x.group, n, ask: false, off: false, under: false, ...o });
+/** The kinds of things you have or had: how many rows each is, as the list adds them up. */
+export const thingKinds = (things: Thing[]): KindRow[] => SORTS.filter((x) => x.kinds?.length).map((x) => kindRow(x, byWhat(pick(things, "", x.id, things)).length));
+
+/** The first few, and the picked one wherever it is. */
+export const firstFew = <T extends { key: string }>(rows: T[], few: number, picked: string): T[] => rows.filter((x, i) => i < few || x.key === picked);
 
 /** Somewhere things are: a ship, a place, or nowhere anyone said. */
 export interface Where {
@@ -108,6 +173,8 @@ export interface Where {
   things: Thing[];
   /** The ship itself. */
   ship?: Thing;
+  /** A place as the records name it: `name` is what the page calls it. */
+  place?: string;
 }
 
 /** What it's called: its own name, and the app's own words for what it named itself (inert
@@ -148,6 +215,7 @@ const low = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 /** `where`: "landing|body|system", as the page has it. */
 export function ringOf(place: string | null, spots: Spot[], where: string): number | null {
+  if (onMe(place)) return 0;
   const [landing, body, system] = where.split("|").map(low);
   if (!place || !(landing || body || system)) return null;
   if (low(place) === (landing || body)) return 0;
@@ -183,7 +251,7 @@ export function wheres(s: CargoState, where: string): Where[] {
       continue;
     }
     const key = `place:${low(place)}`;
-    if (!places.has(key)) places.set(key, { key, kind: "place", name: place, ring: ringOf(place, s.places, where), things: [] });
+    if (!places.has(key)) places.set(key, { key, kind: "place", name: placeSaid(place), ring: ringOf(place, s.places, where), things: [], place });
     places.get(key)!.things.push(t);
   }
   return [...[...ships.values()].sort(near), ...[...places.values()].sort(near), ...(unsaid.things.length ? [unsaid] : [])];
@@ -201,7 +269,7 @@ export interface Same {
 }
 /** Kinds whose every one is a row of its own: it has a name and things of its own. */
 const SINGLE = ["ship", "job"];
-const ORDER = ["ship", "item", "job", "refined", "ore", "inert", "crate", "bag"];
+const ORDER = ["ship", "item", "job", "refined", "commodity", "ore", "inert", "crate", "bag"];
 const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
 
 /** The same item, material of one quality, or kind of bag, wherever it is. */
@@ -243,6 +311,8 @@ export function runs(t: Thing): ToolId | null {
   return t.also.tools.includes("mining") ? "mining" : null;
 }
 
+/** It's told by the SCU, not by how many. */
+export const weighed = (x: Pick<Thing, "unit">): boolean => x.unit === "SCU";
 export const amount = (x: Pick<Thing, "unit">, n: number): string => (x.unit === "SCU" ? t("ledger.amount.scu", { n: fixed(n, 2) }) : whole(n));
 
 /** SCU of material in a ship, its bags included. */
@@ -252,10 +322,11 @@ export const scuIn = (things: Thing[]): number => Math.round(things.reduce((n, t
 export function outside(x: Thing, by: Map<string, Thing>): string {
   const outer = around(x, by);
   const ship = outer.filter((o) => o.kind === "ship").at(-1);
-  return ship ? title(ship) : ((outer[0] ?? x).place ?? unsaidName());
+  const place = (outer[0] ?? x).place;
+  return ship ? title(ship) : place ? placeSaid(place) : unsaidName();
 }
 
-/** Where it is, in words: "Bag 2, in Prospector", "Area18". */
+/** Where it is, in words: "Pod 2, in Prospector", "Area18". */
 export function whereSaid(x: Thing, by: Map<string, Thing>): string {
   const outer = around(x, by);
   // From the inside out, each in the next: one message for every step, so a language says "in" its own way.
@@ -263,7 +334,7 @@ export function whereSaid(x: Thing, by: Map<string, Thing>): string {
     const [first, ...rest] = outer.map(title).reverse();
     return rest.reduce((inner, next) => t("ledger.where.in", { inner, outer: next }), first);
   }
-  return x.place ?? unsaidName();
+  return x.place ? placeSaid(x.place) : unsaidName();
 }
 
 /** What kind of thing it is, in a word (`ledger.kind.<kind>`): a kind this page doesn't know is
@@ -272,8 +343,8 @@ export function kindSaid(x: Thing): string {
   return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.kind}`) ?? x.kind;
 }
 
-/** How something left your hands (`ledger.gone.<state>`: used, sold, handed in, lost); one this
- * page doesn't know is said as the agent names it. */
+/** How something left your hands (`ledger.gone.<state>`: used, sold, handed in, lost, rented); one
+ * this page doesn't know is said as the agent names it. */
 export function goneSaid(state: string): string {
   return maybe(`ledger.gone.${state.replaceAll(" ", "_")}`) ?? state.charAt(0).toUpperCase() + state.slice(1);
 }
@@ -295,7 +366,7 @@ export function inside(it: Thing, all: Thing[]): Thing[] {
   const by = new Map(all.map((x) => [x.id, x]));
   return all.filter((x) => around(x, by).some((o) => o.id === it.id));
 }
-/** "4 bags, Medpen and 6.00 SCU", "" for nothing: what the agent says too (`toolships.aboard_said`),
+/** "4 pods, Medpen and 6.00 SCU", "" for nothing: what the agent says too (`toolships.aboard_said`),
  * in the language on show. */
 export function holds(things: Thing[]): string {
   const bags = things.filter((x) => x.kind === "bag").length;

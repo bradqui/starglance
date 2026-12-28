@@ -8,7 +8,7 @@ import type { Sentence } from "./didsay";
 import { fixed, t, whole } from "./lang/lang.svelte";
 import type { Sale } from "./sales";
 import { toolCall, type Also, type Materials, type ToolResult, type UndoState } from "./tools.svelte";
-import { whatAt, type Named } from "./toolwords";
+import { madeName, whatAt, type Named } from "./toolwords";
 
 export interface MLine {
   what: string;
@@ -37,6 +37,8 @@ export interface BagKind {
   capacity: number;
   /** Which of the game's bags it is; null for one typed in. */
   cls?: string | null;
+  /** Beside a name the app made up ("Ore pod, 12 SCU"): its code and values (`madeName`). */
+  name_told?: unknown;
 }
 
 export interface MShip {
@@ -67,7 +69,7 @@ export interface MShip {
   refined?: MLine[];
   /** What else is in it, whichever tool put it there: never its bags. Absent from an agent
    * before it, as `also` is. */
-  things?: { name: string; amount: number; kind?: string }[];
+  things?: { name: string; amount: number; kind?: string; name_told?: unknown }[];
   also?: Also;
   updated: number | null;
   /** Time in mining mode since its last update (the ship you're in, during a session). */
@@ -124,9 +126,9 @@ export function misfit(kind: BagKind | undefined, room: Room | null | undefined,
 }
 
 /** "Example Shield", or "3 items"; "" for none. */
-export function thingsSaid(things: { name: string; amount: number }[] | undefined): string {
+export function thingsSaid(things: { name: string; amount: number; name_told?: unknown }[] | undefined): string {
   const n = Math.round((things ?? []).reduce((x, thing) => x + thing.amount, 0));
-  return !n ? "" : n === 1 ? things![0].name : t("quarry.things.count", { n });
+  return !n ? "" : n === 1 ? madeName(things![0]) : t("quarry.things.count", { n });
 }
 
 /** What's in a ship, as the agent counts it beside its own phrase (`aboard_told`, decision
@@ -299,6 +301,14 @@ export const marks = (l: Named): Pick<Named, "unknown" | "read"> => (l.unknown =
  * game's class, and by its name only where an older agent sent no class. */
 export const sameBag = (kind: Pick<BagKind, "name" | "cls">, preset: Pick<BagKind, "name" | "cls">): boolean => (preset.cls ? kind.cls === preset.cls : kind.name === preset.name);
 
+export const sameOre = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A typed name as `names` spell it, when it's one of them. */
+export const spelled = (what: string, names: string[]): string => names.find((n) => sameOre(n, what)) ?? what.trim();
+
+/** Your rate for an ore, however its name was typed; undefined for none. */
+export const rateOf = (rates: Record<string, number>, what: string): number | undefined => rates[what] ?? rates[Object.keys(rates).find((k) => sameOre(k, what)) ?? ""];
+
 /** Sum lines by what, kind and quality. */
 export function addUp(lists: MLine[][]): MLine[] {
   const m = new Map<string, MLine>();
@@ -352,7 +362,24 @@ export function bagRows(bags: MBag[]): BagRow[] {
   return rows.sort((a, b) => rank(a) - rank(b) || first(a) - first(b));
 }
 
-/** "Bags 9–12" or "Bags 3, 5 and 8". */
+/** A kind's name says what it holds itself: the one the agent gives a kind nobody has the game's
+ * name for ("Ore pod, 12 SCU"). It reads the end of a name the agent wrote in English, as main
+ * does: the agent sends no mark for one. */
+export const podSized = (name: string): boolean => /\d SCU$/.test(name);
+/** A kind of pod with what it holds: "Kite Ore Pod · 16 SCU". One nobody has the game's name for
+ * says that itself, in the page's language where the agent sent its code (`name_told`).
+ * `key`: the form's own string for it, where it has one. */
+export const podKind = (k: { name: string; capacity: number; name_told?: unknown }, key: "quarry.bags.kind" | "quarryform.edit.bags.kind" = "quarry.bags.kind"): string =>
+  podSized(k.name) ? madeName(k) : t(key, { name: madeName(k), capacity: k.capacity });
+/** The same beside how full it is, where there's little room: " · Kite", and "" when that says no
+ * more. It reads English words in a name the agent or the player wrote, so it shortens only
+ * English names: the short name should come from the agent. */
+export function podShort(name: string): string {
+  const own = name.replace(/(\s*\bore)?\s*\b(pod|bag)(, [\d.]+ SCU)?$/i, "").trim();
+  return own && ` · ${own}`;
+}
+
+/** "Pods 9–12" or "Pods 3, 5 and 8". */
 export function bagNames(bags: MBag[]): string {
   // (Their numbers go as text: a bag's number is a name, never 1,000.)
   const ns = bags.map((b) => b.n).sort((a, b) => a - b);
@@ -360,11 +387,6 @@ export function bagNames(bags: MBag[]): string {
   const run = ns.every((n, i) => i === 0 || n === ns[i - 1] + 1);
   return run ? t("quarry.bag.run", { first: String(ns[0]), last: String(ns[ns.length - 1]) }) : t("quarry.bag.some", { list: andList(ns.map(String)) });
 }
-
-/** A bag type's name without "bag" at its end ("MOLE bag" is "MOLE"), for the tight line of
- * figures. It reads an English word in a name the agent or the player wrote, so it shortens
- * only English names: the short name should come from the agent. */
-export const bagShort = (typeName: string): string => typeName.replace(/\s*bag$/i, "");
 
 export function sumFill(bags: MBag[]): number {
   return bags.reduce((x, b) => x + b.fill, 0);

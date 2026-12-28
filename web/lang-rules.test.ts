@@ -49,6 +49,10 @@ const KEPT: Record<string, { why: string; starts?: string[]; names?: string[] }>
     names: ["Flight", "Power", "Shields", "More"],
   },
   "lib/actions/info.ts": { why: "SYNONYMS: English words a player may type when searching for an action, matched against the game's own English labels and never shown", names: ["push to talk", "flight / systems ready"] },
+  "lib/cargo.ts": {
+    why: "the agent's own name for the place of what you carry (agent/starglance/toolledger.py, ME), as a thing's `place` holds it: data that's compared and sent back, never shown (the page says ledger.me, through placeSaid)",
+    names: ["On me"],
+  },
   "lib/custom/model.ts": { why: `the name a layout with none is given ${SAVED}`, names: ["New layout", "Layout"] },
   "lib/custom/sample.ts": { why: "made-up game data for previews (a ship, places, contracts, an injury): the game's own words, which come from the game's files and aren't the page's to translate", starts: ["*"] },
   "lib/custom/starters.ts": {

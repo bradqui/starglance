@@ -5,7 +5,7 @@
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
+  import { podKind, bagNames, bagsFor, miningCall, misfit, shipChanges, type MBag, type MiningState, type MShip, type ShipDraft } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import Seg from "../../settings/Seg.svelte";
 
@@ -80,7 +80,7 @@
       {t("quarryform.edit.bags.label")}
       <select class="set-select" bind:value={d.bag_type}>
         <option value="">{t("quarryform.edit.not_set")}</option>
-        {#each kinds as k (k.id)}<option value={k.id}>{t("quarryform.edit.bags.kind", { name: k.name, capacity: String(k.capacity) })}</option>{/each}
+        {#each kinds as k (k.id)}<option value={k.id}>{podKind(k, "quarryform.edit.bags.kind")}</option>{/each}
       </select>
     </label>
   {/if}

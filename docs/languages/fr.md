@@ -28,7 +28,7 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | Link this PC / unlink | Lier ce PC / Délier |
 | tray | zone de notification |
 | passphrase | phrase secrète |
-| rank | grade |
+| rank (in an org) / rank (with a faction, from the game) | grade / rang |
 | warning / caution | alerte / attention |
 | armistice zone | zone d’armistice |
 | quantum travel | voyage quantique |
@@ -37,11 +37,18 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | kills | éliminations |
 | GitHub issue | ticket GitHub |
 | Quarry / Refinery / Market / Requisitions / Ledger | la Carrière / la Raffinerie / le Marché / les Réquisitions / le Registre |
-| bag / rack / stowed / hold | sac / support / en soute / soute |
+| pod (a mining pod; "bag" before) / rack / stowed / hold | nacelle (féminin) / support / en soute / soute |
 | mining ship / carrier | vaisseau de minage / vaisseau de transport |
 | refinery job / process / yield | tâche / procédé / rendement |
 | shop / craft / rent | boutique / fabriquer / louer |
 | a tool's records | relevés |
+| Bought (the Ledger's page) / purchase / Gone | Achats / achat / Partis |
+| tracked / What's tracked | suivi / Ce qui est suivi |
+| On me (the place) / on you | Sur moi / sur vous |
+| blueprint / reputation / faction | plan / réputation / faction |
+| commodity / rented / worked out | marchandise / loué / déduit |
+| the game's log / the game's files | le journal du jeu / les fichiers de votre jeu |
+| taken back / put it back | repris / le remettre |
 
 ## What to read first
 

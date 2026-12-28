@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, oreColour, sameBag, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, podKind, podShort, oreColour, sameBag, ownedTwin, parseQuality, rateOf, roomOf, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -21,6 +21,18 @@ const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   ...extra,
 });
 
+describe("an ore's name, however it's typed", () => {
+  it("is the game's when it's one of its ores", () => {
+    expect(spelled(" gold", ["Tin", "Gold"])).toBe("Gold");
+    expect(spelled(" Newstone ", ["Tin", "Gold"])).toBe("Newstone");
+  });
+  it("finds its rate", () => {
+    expect(rateOf({ Gold: 100, newstone: 0 }, "Gold")).toBe(100);
+    expect(rateOf({ Gold: 100, newstone: 0 }, "Newstone")).toBe(0);
+    expect(rateOf({ Gold: 100 }, "Tin")).toBeUndefined();
+  });
+});
+
 describe("bagRows", () => {
   it("shows bags sharing an assumed split as one row, empties folded by type", () => {
     const mates = (n: number) => [1, 2, 3].filter((x) => x !== n).map((x) => `b${x}`);
@@ -32,7 +44,7 @@ describe("bagRows", () => {
       bag(5, 0, { how: "stowed" }),
     ]);
     expect(rows.map((r) => r.kind)).toEqual(["group", "empty"]);
-    expect(rows[0].kind === "group" && bagNames(rows[0].bags)).toBe("Bags 1–3");
+    expect(rows[0].kind === "group" && bagNames(rows[0].bags)).toBe("Pods 1–3");
   });
   it("puts a bag entered exactly on its own", () => {
     const rows = bagRows([bag(1, 3, { mates: ["b2"], entered: 1 }), bag(2, 3, { mates: ["b1"] })]);
@@ -59,7 +71,7 @@ describe("numbers", () => {
   it("formats", () => {
     expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);
     expect([auec(940), auec(160_400), auec(1_240_000)]).toEqual(["940", "160k", "1.24M"]);
-    expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Bags 3, 5 and 8");
+    expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Pods 3, 5 and 8");
   });
 });
 
@@ -151,7 +163,7 @@ describe("what the game's files say of a ship", () => {
   });
   it("says when a bag doesn't go on it, and nothing when nobody knows", () => {
     expect(misfit(m.bag_types[0], room, "Digger")).toBe("The game doesn't let a MOLE bag go on Digger.");
-    expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for bags on a rack.");
+    expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for pods on a rack.");
     expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
   });
 });
@@ -186,15 +198,26 @@ describe("what's aboard a ship, from the agent's figures (decision 375.1)", () =
   afterEach(showDefault);
   const told = { bags: 4, things: [{ name: "Medpen", amount: 1 }], scu: 6 };
   it("reads in English exactly as the agent's own phrase", () => {
-    expect(aboardSaid("4 bags, Medpen and 6.00 SCU", told)).toBe("4 bags, Medpen and 6.00 SCU");
-    expect(aboardSaid("1 bag and 3 items", { bags: 1, things: [{ name: "Medpen", amount: 2 }, { name: "Cola", amount: 1 }], scu: 0 })).toBe("1 bag and 3 items");
+    expect(aboardSaid("4 pods, Medpen and 6.00 SCU", told)).toBe("4 pods, Medpen and 6.00 SCU");
+    expect(aboardSaid("1 pod and 3 items", { bags: 1, things: [{ name: "Medpen", amount: 2 }, { name: "Cola", amount: 1 }], scu: 0 })).toBe("1 pod and 3 items");
     expect(aboardSaid("12.50 SCU", { bags: 0, things: [], scu: 12.5 })).toBe("12.50 SCU");
     expect(aboardSaid("", { bags: 0, things: [], scu: 0 })).toBe("");
   });
   it("is said in the page's language, and what an older agent sent stays as it came", () => {
-    showWords("fr", [{ "ledger.holds.bags": "{n, plural, one {# sac} other {# sacs}}", "ledger.holds.scu": "{amount}\u00a0SCU", "quarry.list.and": "{rest} et {last}" }]);
-    expect(aboardSaid("4 bags, Medpen and 6.00 SCU", told)).toBe("4 sacs, Medpen et 6,00\u00a0SCU");
+    showWords("fr", [{ "ledger.holds.bags": "{n, plural, one {# nacelle} other {# nacelles}}", "ledger.holds.scu": "{amount}\u00a0SCU", "quarry.list.and": "{rest} et {last}" }]);
+    expect(aboardSaid("4 pods, Medpen and 6.00 SCU", told)).toBe("4 nacelles, Medpen et 6,00\u00a0SCU");
     expect(aboardSaid("4 bags, Medpen and 6.00 SCU", undefined)).toBe("4 bags, Medpen and 6.00 SCU");
     expect(aboardSaid(undefined, undefined)).toBe("");
   });
+});
+
+it("names a kind of pod with its size once, and shortly", () => {
+  expect([podKind({ name: "Kite Ore Pod", capacity: 16 }), podKind({ name: "Ore pod, 12 SCU", capacity: 12 })]).toEqual(["Kite Ore Pod · 16 SCU", "Ore pod, 12 SCU"]);
+  // A name the app made up comes with its code, and is said in the page's language.
+  const plain = { name: "Ore pod, 12 SCU", capacity: 12, name_told: [{ code: "mining.pod_plain", values: { size: 12 } }] };
+  expect(podKind(plain)).toBe("Ore pod, 12 SCU");
+  showWords("fr", [{ "error.mining.pod_plain": "Nacelle de minerai, {size}\u00a0SCU" }]);
+  expect(podKind(plain)).toBe("Nacelle de minerai, 12\u00a0SCU");
+  showDefault();
+  expect(["Kite Ore Pod", "Kite pod", "My bag", "Ore pod, 12 SCU", "Mine"].map(podShort)).toEqual([" · Kite", " · Kite", " · My", "", " · Mine"]);
 });

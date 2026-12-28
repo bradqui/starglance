@@ -46,7 +46,7 @@ def test_a_ship_off_quarrys_list_keeps_all_thats_in_it(rig):  # noqa: F811
     with pytest.raises(ValueError, match="Do you still have Prospector"):
         m.ship_remove(p, "lost")
     said = m.ship_remove(p, still=True)["said"]
-    aboard = "4 bags, Example Shield and 11.00 SCU"
+    aboard = "4 pods, Example Shield and 11.00 SCU"
     assert said == f"Prospector is off Quarry's list. It's still yours, with {aboard} in it."
     now = m.state()
     assert [s["name"] for s in now["ships"]] == ["Liberator"]
@@ -57,11 +57,11 @@ def test_a_ship_off_quarrys_list_keeps_all_thats_in_it(rig):  # noqa: F811
     assert tools.ledger.entry(shield)["container_id"] == p
     # Back on the list with the same bags, and no new ones.
     mole = m.bag_types()[0]["id"]
-    with pytest.raises(ValueError, match="has 4 bags on its rack"):
+    with pytest.raises(ValueError, match="has 4 pods on its rack"):
         m.ship_take(p, "Prospector", "mining", 2, mole)
     m.ship_take(p, "Prospector", "mining", 4, mole, with_bags=True)
     assert [b["name"] for b in m.state()["bags"] if b["in"] == p] == [
-        f"Bag {n}" for n in range(1, 5)
+        f"Pod {n}" for n in range(1, 5)
     ]
     assert m.state()["bags"] == was["bags"]
     m.ship_remove(p, still=True)
@@ -109,7 +109,7 @@ def test_a_ship_inside_a_destroyed_one_is_still_yours(rig):  # noqa: F811
         tools.ledger.move(db, p, into=lib, t=T0)
     said = m.ship_lost(lib)["said"]
     assert said == (
-        "Liberator was destroyed. 8 bags, Example Shield and 11.00 SCU lost. "
+        "Liberator was destroyed. 8 pods, Example Shield and 11.00 SCU lost. "
         "What you mined still counts. Liberator and Prospector are still yours, empty."
     )
     assert names(m) == ["Prospector", "Liberator"]
@@ -152,7 +152,7 @@ def test_the_ledger_only_destroys_a_ship_of_yours():
 def test_quarrys_ship_moves_and_is_renamed_in_the_ledger(rig):  # noqa: F811
     tools, m, ships, _ = rig
     p, shield = loaded(tools, m, ships)
-    loose = bag(m, "Bag 4")["id"]
+    loose = bag(m, "Pod 4")["id"]
     m.bags_move([loose], to=None, how="station", place="Area18")
     was = m.state()
     before = dump(tools)
@@ -193,14 +193,14 @@ def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F81
     before = dump(tools)
     with pytest.raises(ValueError, match="Do you still have Prospector"):
         do(tools, "forget", id=p, aboard="along")
-    with pytest.raises(ValueError, match="There's 4 bags, Example Shield and 11.00 SCU in Pros"):
+    with pytest.raises(ValueError, match="There's 4 pods, Example Shield and 11.00 SCU in Pros"):
         do(tools, "forget", id=p, still=False)
     with pytest.raises(ValueError, match="can't stay behind"):
         do(tools, "forget", id=p, still=False, aboard="stay")  # the refined Gold
     assert dump(tools) == before
     done = do(tools, "forget", id=p, still=False, aboard="along")
     assert done["said"] == (
-        "Prospector is no longer recorded as yours. 4 bags, Example Shield and 11.00 SCU lost. "
+        "Prospector is no longer recorded as yours. 4 pods, Example Shield and 11.00 SCU lost. "
         "What you mined still counts."
     )
     assert names(m) == ["Liberator"] and m.state()["session"]["lost"] == 6.0

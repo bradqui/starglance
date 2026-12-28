@@ -3,6 +3,7 @@
 // the list that's shown. The list you're working on is this page's choice: the Market adds to
 // it, and Requisitions shows it.
 
+import { onMe } from "./cargo";
 import type { Get, Offer, Way } from "./finder.svelte";
 import { maybe, t, whole } from "./lang/lang.svelte";
 import { andList } from "./mining";
@@ -16,7 +17,7 @@ export interface Held {
   /** What it's in there: a ship, a bag. */
   inside?: string | null;
   /** How you got it, when you said. */
-  by?: CameBy | null;
+  by?: CameBy | "crafted" | null;
   /** Material's, when it's known. */
   quality?: number | null;
   price?: number | null;
@@ -225,8 +226,11 @@ export function progress(m: { met: number; amount: number; unit: string }): stri
 
 /** Where something is, in words. */
 export function heldAt(h: { place: string | null; inside?: string | null }): string {
-  if (h.inside && h.place) return t("req.held.in_at", { inside: h.inside, place: h.place });
+  // (On you is a place of the records' own, decision 405.1: said in the page's words.)
+  const me = onMe(h.place);
+  if (h.inside && h.place) return me ? t("req.held.in_on_you", { inside: h.inside }) : t("req.held.in_at", { inside: h.inside, place: h.place });
   if (h.inside) return t("req.held.in", { inside: h.inside });
+  if (me) return t("req.held.on_you");
   return h.place ? t("req.held.at", { place: h.place }) : t("req.held.unsaid");
 }
 

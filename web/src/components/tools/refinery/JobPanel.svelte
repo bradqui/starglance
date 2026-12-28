@@ -7,7 +7,7 @@
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { t, whole } from "../../../lib/lang/lang.svelte";
   import { oreColour, qualityLabel, scu } from "../../../lib/mining";
-  import { cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
+  import { cameSaid, cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
   import { runsLabel } from "../../../lib/sales";
   import { when } from "../../../lib/tools.svelte";
   import { whatName } from "../../../lib/toolwords";
@@ -131,9 +131,9 @@
   <p class="big num">{scu(stock.amount)} <small>{t("refinery.stock.refined")}</small></p>
   <p class="meta small">
     {[
-      stock.ship ? t("refinery.stock.in_hold", { ship: stock.ship_name ?? t("refinery.place.a_ship") }) : stock.place ? t("refinery.stock.at", { place: stock.place }) : "",
-      t("refinery.stock.collected", { when: when(stock.since, now) }),
-      runsLabel(stock.runs),
+      stock.ship ? t("refinery.stock.in_hold", { ship: stock.ship_name ?? t("refinery.place.a_ship") }) : stock.place ? t("refinery.stock.at", { place: stock.place }) : t("refinery.place.somewhere"),
+      cameSaid(stock, when(stock.since, now)),
+      stock.bought ? "" : runsLabel(stock.runs),
     ]
       .filter(Boolean)
       .join(" · ")}

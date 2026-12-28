@@ -95,7 +95,7 @@
   {/if}
   <div class="fields">
     <span class="set-field"><span>{t("ledger.count.label")}</span><Amount label={t("ledger.count.label")} max={most} bind:value={n} /></span>
-    <WhereTo bind:to {ships} {places} label={t("ledger.add.where")} optional />
+    <WhereTo bind:to {ships} {places} label={t("ledger.add.where")} optional carried={!isShip} />
   </div>
   <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>{t("ledger.add.button")}</button>
 </form>

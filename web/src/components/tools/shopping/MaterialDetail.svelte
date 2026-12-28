@@ -4,17 +4,20 @@
   // quality to aim for. How much is the list's to work out.
   import { untrack } from "svelte";
   import type { Offer } from "../../../lib/finder.svelte";
+  import { justBought, type Purchase } from "../../../lib/justbought";
   import { t, when } from "../../../lib/lang/lang.svelte";
   import { changeShopping, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import T from "../../T.svelte";
+  import JustBought from "./JustBought.svelte";
   import Shops from "./Shops.svelte";
   import Yours from "./Yours.svelte";
 
   let {
     m,
+    purchases,
     now,
     here,
     writes,
@@ -26,6 +29,8 @@
     onclose,
   }: {
     m: Material;
+    /** What the game's log says you bought. */
+    purchases: Purchase[];
     now: number;
     here: string | null;
     writes: boolean;
@@ -129,6 +134,16 @@
           : "",
   );
   const over = $derived(amount > m.left ? Math.round((amount - m.left) * 1000) / 1000 : 0);
+  // Bought just now, and entered: is it the same? (407.2)
+  let asking = $state<number | null>(null);
+  $effect(() => {
+    void id;
+    asking = null;
+  });
+  function sure() {
+    if (by === "bought" && justBought(purchases, id, now)) asking = amount;
+    else void got();
+  }
   async function got() {
     if (wrong || Number.isNaN(amount)) return;
     const from = id;
@@ -167,7 +182,9 @@
   <p class="sub">{t("req.material.unused")}</p>
 {/if}
 
-<Yours line={m} loose={m.loose} {now} {writes} />
+<JustBought need={id} unit={m.unit} rows={purchases} {now} {writes} />
+
+<Yours line={m} loose={m.loose} {purchases} {now} {writes} />
 
 {#if m.coming.length}
   <section>
@@ -193,9 +210,10 @@
     <div class="keep"><Toggle label={t("req.enter.ledger", { tool: t("tool.cargo.name") })} hint={ledger ? t("req.enter.kept") : t("req.enter.loose")} bind:checked={ledger} /></div>
     {#if wrong}<p class="set-alert warn">{wrong}</p>{/if}
     <div class="enter">
-      <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={got}>{t("req.enter.button")}</button>
+      <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={sure}>{t("req.enter.button")}</button>
       {#if over && !wrong}<span class="sub">{ledger ? t("req.enter.over_kept", { counts: much(m.left, m.unit), over: much(over, m.unit) }) : t("req.enter.over_dropped", { counts: much(m.left, m.unit), over: much(over, m.unit) })}</span>{/if}
     </div>
+    <JustBought question need={id} unit={m.unit} rows={purchases} {now} {writes} bind:asking onmore={got} />
   </section>
 {/if}
 

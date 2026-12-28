@@ -26,13 +26,13 @@ function sample(template: string, how: number): Record<string, string | number> 
   return Object.fromEntries(fields(template).map((name, i) => [name, kinds[(i + how) % kinds.length]]));
 }
 /** A value as the server writes it into its own sentence: a number by what its name ends in
- *  (agent/starglance/errors.py: `scu` to two places, `1` to one, `auec` in thousands), and
- *  anything else as it is. */
+ *  (agent/starglance/errors.py: `scu` to two places, `1` to one, `auec` and `rep` in
+ *  thousands), and anything else as it is. */
 function written(name: string, v: string | number): string {
   if (typeof v === "string") return v;
   if (name.endsWith("scu")) return v.toFixed(2);
   if (name.endsWith("1")) return v.toFixed(1);
-  if (name.endsWith("auec")) return v.toLocaleString("en-US");
+  if (name.endsWith("auec") || name.endsWith("rep")) return v.toLocaleString("en-US");
   return String(v);
 }
 /** The sentence as the server makes it. */
@@ -103,7 +103,7 @@ describe("an error's words (lib/told.ts)", () => {
     expect(told({ ...has, values: { ...has.values, scu: 1234.5 } })!()).toBe("Prospector a 1234,50\u00a0SCU de Gold 640.");
     showDefault();
     // The hub makes no such value, and names none that way: a number of its own is as it is.
-    for (const [code, template] of Object.entries(list("hub/starglance_hub/error_codes.json"))) for (const name of fields(template)) expect(/(scu|1|auec)$/.test(name), `${code}: {${name}}`).toBe(false);
+    for (const [code, template] of Object.entries(list("hub/starglance_hub/error_codes.json"))) for (const name of fields(template)) expect(/(scu|1|auec|rep)$/.test(name), `${code}: {${name}}`).toBe(false);
   });
 
   it("shows what it can't say by a code as it came", () => {

@@ -419,7 +419,7 @@
     left: auto;
     right: 0;
   }
-  .col > div {
+  .col > div:not(:has(> :global(.fixed))) {
     background: color-mix(in srgb, var(--panel) 82%, transparent);
     border-radius: var(--radius-sm);
   }

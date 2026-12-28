@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { aboard, amount, byWhat, called, findShips, holds, inside, isFitted, numbered, title, goneSaid, kindSaid, nearSaid, pick, ringOf, runs, scuIn, sortName, SORTS, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, findShips, firstFew, holds, inside, isFitted, numbered, title, goneSaid, kindSaid, nearSaid, pick, placed, ringOf, runs, scuIn, sortName, SORTS, thingKinds, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -11,14 +11,14 @@ const s: CargoState = {
   models: 0, undo: null,
   things: [
     thing("ship", { what: "MISC Prospector", name: "Digger", kind: "ship", place: "Area18", also: { tools: ["mining"], claims: [] } }),
-    thing("bag", { name: "Bag 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
+    thing("bag", { name: "Pod 1", kind: "bag", in: "ship", also: { tools: ["mining"], claims: [] } }),
     thing("gold", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 1.1, in: "bag" }),
     thing("gold2", { what: "Gold", kind: "ore", unit: "SCU", quality: 640, n: 2.2, in: "ship" }),
     thing("pens", { what: "MedPen", n: 4, place: "area18 " }),
     thing("pens2", { what: "medpen", n: 2, place: "Ruin Station", counted: 2 }),
     thing("loose", { what: "Odd thing" }),
   ],
-  gone: [],
+  gone: [], gone_older: 0, gone_past: 0, days: 30,
   places: [spot("Area18", "ArcCorp", "Stanton"), spot("Ruin Station", null, "Pyro")],
 };
 const by = new Map(s.things.map((t) => [t.id, t]));
@@ -33,13 +33,19 @@ describe("where things are", () => {
       ["No place said", null, ["loose"]],
     ]);
     expect(scuIn(w[0].things)).toBe(3.3);
-    expect(whereSaid(by.get("gold")!, by)).toBe("Bag 1, in Digger");
+    expect(whereSaid(by.get("gold")!, by)).toBe("Pod 1, in Digger");
   });
   it("isn't guessed when nobody said it", () => {
     expect(ringOf("Area18", s.places, "||")).toBeNull();
     expect(ringOf("Typed by hand", s.places, "Area18|ArcCorp|Stanton")).toBeNull();
     expect(ringOf("Ruin Station", s.places, "Lorville|Hurston|Stanton")).toBe(3);
     expect(ringOf("Area18", s.places, "|ArcCorp|Stanton")).toBe(1);
+  });
+  it("is with you when it's on you, wherever that is", () => {
+    expect(ringOf("On me", s.places, "Lorville|Hurston|Stanton")).toBe(0);
+    expect(ringOf("on me", s.places, "||")).toBe(0);
+    const w = wheres({ ...s, things: [...s.things, thing("mine", { place: "On me" })] }, "||");
+    expect(w.filter((x) => x.kind === "place").map((x) => x.name)).toEqual(["On me", "Area18", "Ruin Station"]);
   });
   it("shows a ship with no place as a row of what has none", () => {
     const w = wheres({ ...s, things: [thing("x", { kind: "ship", name: "Empty" })] }, "||");
@@ -50,14 +56,29 @@ describe("where things are", () => {
   });
 });
 
+describe("a commodity", () => {
+  const lots = [thing("a", { kind: "commodity", what: "Example Scrap", unit: "SCU", n: 2.5, in: "ship" }), thing("b", { kind: "commodity", what: "Example Scrap", unit: "SCU", n: 1, place: "Area18" })];
+  it("is material by the SCU, one row however many lots", () => {
+    const [row] = byWhat(lots);
+    expect([row.n, row.parts.length, kindSaid(row.first), amount(row.first, row.n)]).toEqual([3.5, 2, "Commodity", "3.50 SCU"]);
+    expect(pick(lots, "", "material", lots)).toHaveLength(2);
+    expect(runs(lots[0])).toBeNull();
+  });
+  it("is asked about when its ship moves, and told by the SCU", () => {
+    const ship = s.things[0];
+    expect(aboard(ship, [ship, ...lots]).map((t) => t.id)).toEqual(["a"]);
+    expect(holds([lots[0]])).toBe("2.50 SCU");
+  });
+});
+
 describe("by what", () => {
   it("adds up one item, one quality of material or one kind of bag, and never ships", () => {
     const w = byWhat(s.things);
     expect(w.find((x) => x.first.what === "MedPen")).toMatchObject({ n: 6, parts: [{ id: "pens" }, { id: "pens2" }] });
     expect(w.find((x) => x.first.what === "Gold")?.n).toBe(3.3);
-    const two = (kind: string) => byWhat([thing("a", { kind, what: "MOLE bag", name: "Bag 1" }), thing("b", { kind, what: "MOLE bag", name: "Bag 2" })]);
+    const two = (kind: string) => byWhat([thing("a", { kind, what: "MOLE bag", name: "Pod 1" }), thing("b", { kind, what: "MOLE bag", name: "Pod 2" })]);
     expect(two("bag").map((x) => [called(x), x.n])).toEqual([["MOLE bag", 2]]);
-    expect(two("ship").map(called)).toEqual(["Bag 1", "Bag 2"]);
+    expect(two("ship").map(called)).toEqual(["Pod 1", "Pod 2"]);
     expect(w.map((x) => x.first.kind)).toEqual(["ship", "item", "item", "ore", "bag"]);
     expect(byWhat([thing("a", { what: "Gold", unit: "SCU", quality: 1 }), thing("b", { what: "Gold", unit: "SCU", quality: 2 })])).toHaveLength(2);
   });
@@ -91,7 +112,7 @@ describe("what's in a ship that moves or goes", () => {
     const all = [thing("hull", { kind: "ship" }), thing("bag", { kind: "bag", in: "hull", free: false }), thing("ore", { kind: "ore", in: "bag", n: 6, ...scu }), thing("pen", { in: "hull", name: null, what: "Medpen" }), thing("away")];
     const load = inside(all[0], all);
     expect(load.map((t) => t.id)).toEqual(["bag", "ore", "pen"]);
-    expect(holds(load)).toBe("1 bag, Medpen and 6.00 SCU");
+    expect(holds(load)).toBe("1 pod, Medpen and 6.00 SCU");
     expect(holds([])).toBe("");
   });
 });
@@ -108,14 +129,14 @@ it("finds a ship by any words of its name, one that starts with them first", () 
 describe("the words for what a thing is", () => {
   it("are there for every kind, and one this page doesn't know is said by its id", () => {
     const said = (kind: string, state = "stored") => kindSaid(thing("x", { kind, state }));
-    expect(["ore", "refined", "inert", "item", "ship", "bag", "crate", "job"].map((k) => said(k))).toEqual(["Ore", "Refined", "Inert", "Item", "Ship", "Bag", "Crate", "Job"]);
+    expect(["ore", "refined", "inert", "item", "ship", "bag", "crate", "job"].map((k) => said(k))).toEqual(["Ore", "Refined", "Inert", "Item", "Ship", "Pod", "Crate", "Job"]);
     expect([said("job", "refining"), said("widget")]).toEqual(["Being refined", "widget"]);
-    expect(["item", "bag", "crate", "job", "widget"].map((kind) => tileWord(thing("x", { kind })))).toEqual(["ITEM", "BAG", "CRATE", "JOB", "WIDGET"]);
+    expect(["item", "bag", "crate", "job", "widget"].map((kind) => tileWord(thing("x", { kind })))).toEqual(["ITEM", "POD", "CRATE", "JOB", "WIDGET"]);
   });
   it("are there for every way it left, every ring and every filter", () => {
     expect(["used", "sold", "handed in", "lost", "eaten"].map(goneSaid)).toEqual(["Used", "Sold", "Handed in", "Lost", "Eaten"]);
     expect([0, 1, 2, 3, null, 9].map(nearSaid)).toEqual(["Where you are", "Around the same planet", "In this system", "Elsewhere", "", ""]);
-    expect(SORTS.map((x) => sortName(x.id))).toEqual(["All kinds", "Items", "Ships", "Material", "Bags and crates"]);
+    expect(SORTS.map((x) => sortName(x.id))).toEqual(["All kinds", "Items", "Ships", "Material", "Pods and crates", "Blueprints", "Reputation"]);
   });
   it("says where something is from the inside out, however deep", () => {
     const all = [thing("hull", { kind: "ship", name: "Carrier" }), thing("rover", { kind: "ship", name: "Rover", in: "hull" }), thing("box", { kind: "crate", name: "Box", in: "rover" }), thing("pen", { in: "box" })];
@@ -151,5 +172,28 @@ describe("the app's own names for things, by what the agent says they are (decis
     expect([...with3.things, ...with3.gone].map(title)).toEqual(["Sac 3", "Tâche de raffinage", "Sac 9"]);
     // A name of its own stays, numbered or not.
     expect(title({ ...bag, name: "Spare", bag: 3 })).toBe("Spare");
+  });
+  it("says what you carry in the page's words, and keeps the records' name for it", () => {
+    showWords("fr", [{ "ledger.me": "Sur moi" }]);
+    const mine = thing("mine", { place: "On me" });
+    const w = wheres({ ...s, things: [mine] }, "||");
+    expect(w.map((x) => [x.name, x.place])).toEqual([["Sur moi", "On me"]]);
+    expect(whereSaid(mine, new Map([[mine.id, mine]]))).toBe("Sur moi");
+  });
+});
+
+describe("the filter's kinds", () => {
+  it("say how many rows each gives, an empty one too", () => {
+    expect(thingKinds(s.things).map((x) => [x.label, x.n])).toEqual([["Items", 2], ["Ships", 1], ["Material", 1], ["Pods and crates", 1]]);
+    expect(thingKinds([]).every((x) => x.n === 0 && !x.off)).toBe(true);
+  });
+  it("know what can be somewhere", () => {
+    expect(SORTS.filter((x) => !placed(x.id)).map((x) => x.id)).toEqual(["blueprints", "reputation"]);
+    expect(pick(s.things, "", "blueprints", s.things), "none of them is a thing").toEqual([]);
+  });
+  it("keep the picked place in view when there are many", () => {
+    const rows = ["a", "b", "c", "d"].map((key) => ({ key }));
+    expect(firstFew(rows, 2, "").map((x) => x.key)).toEqual(["a", "b"]);
+    expect(firstFew(rows, 2, "d").map((x) => x.key)).toEqual(["a", "b", "d"]);
   });
 });

@@ -3,14 +3,15 @@
 "Added Prospector." goes out as it always did, a line of English, and with it each of the
 line's sentences as a code and named values, so a page in another language can say it:
 
-    {"t": ..., "lines": ["Removed Bag 1 and Bag 2. 4.00 SCU in them is lost; ..."],
+    {"t": ..., "lines": ["Removed Pod 1 and Pod 2. 4.00 SCU in them is lost; ..."],
      "lines_told": [[{"code": "mining.did_bags_removed",
                       "values": {"bags": [{"bag": 1}, {"bag": 2}]}},
                      {"code": "mining.did_lost_in_them", "values": {"scu": 4.0}}]]}
 
 Three things are held here. **The English is what it was:** where a line used to be put
 together from pieces, every outcome is now a whole sentence of its own, and each of those is
-checked against the old way of making it (kept here, as it was written). **The codes say the
+checked against the old way of making it (kept here, as it's written on main: a bag is a pod
+since decision 398.1, and a lot of a commodity is one thing since 405.2). **The codes say the
 same:** every line any test in the suite has a tool say is said again from its codes, the way
 a page would (``tests/said.py``, by the fixture in ``tests/conftest.py``), and here every
 tool's every action is. **Nothing an older page reads changed:** only fields were added.
@@ -26,9 +27,11 @@ from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterial
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
 from starglance.errors import did, sentences, telling
+from starglance.goods import SORTS
 from starglance.ocr import Box
 from starglance.spacedock import Dock, Yours
-from starglance.toolledger import EPS, HAD
+from starglance.toolkit import where_said
+from starglance.toolledger import EPS, HAD, ME
 from starglance.toolmaterials import INERT, ORES
 from starglance.toolregistry import TOOLS
 from starglance.toolsales import Selling
@@ -52,8 +55,12 @@ SHIELD = {"name": None, "what": "Example Shield", "amount": 1, "kind": "item", "
 COOLERS = {"name": None, "what": "Example Cooler", "amount": 3, "kind": "item", "unit": "count"}
 
 
+LOT = {"name": None, "what": "Example Scrap", "amount": 2.5, "kind": "commodity", "unit": "SCU"}
+"""A lot of a commodity: one of a ship's things, however much it is (decision 405.2)."""
+
+
 def bags(*numbers: int) -> list[dict]:
-    return [{"name": f"Bag {n}"} for n in numbers]
+    return [{"name": f"Pod {n}"} for n in numbers]
 
 
 # ------------------------------------------------- the old way, for each family of sentences
@@ -72,9 +79,18 @@ def old_fmt(m: dict) -> str:
     )
 
 
+def old_thing(row: dict) -> tuple[str, float]:
+    """``toolships.as_thing``, as it's written on main."""
+    name = row["name"] or row["what"]
+    if row["unit"] == "SCU":
+        return f"{row['amount']:.2f} SCU of {name}", 1
+    return name, row["amount"]
+
+
 def old_things(things: list[dict]) -> str:
-    n = round(sum(r["amount"] for r in things))
-    return (things[0]["name"] or things[0]["what"]) if n == 1 else f"{n} items"
+    every = [old_thing(r) for r in things]
+    n = round(sum(n for _, n in every))
+    return every[0][0] if n == 1 else f"{n} items"
 
 
 def old_names(rows: list[dict]) -> str:
@@ -91,7 +107,7 @@ def old_aboard(rows: list[dict]) -> str:
     bags = sum(r["kind"] == "bag" for r in rows)
     things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
     scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
-    out = [f"{bags} bag{'' if bags == 1 else 's'}"] if bags else []
+    out = [f"{bags} pod{'' if bags == 1 else 's'}"] if bags else []
     out += [old_things(things)] if things else []
     out += [f"{scu:.2f} SCU"] if scu > EPS else []
     return old_and(out) if out else ""
@@ -124,7 +140,7 @@ def old_emptied(row: dict, lost: list[dict], ships: list[dict], mine: bool) -> s
 def aboard_rows(bags: int, things: list[dict], ore: float, refined: float = 0) -> list[dict]:
     """Entries as the ledger has them, for what can be in a ship."""
     rows = [
-        {"name": f"Bag {n + 1}", "what": "MOLE bag", "amount": 1, "kind": "bag", "unit": "count"}
+        {"name": f"Pod {n + 1}", "what": "MOLE bag", "amount": 1, "kind": "bag", "unit": "count"}
         for n in range(bags)
     ]
     rows += things
@@ -144,7 +160,7 @@ EVERY_WAY = [
         ((0, 0), (3.2, 0), (0, 2.5), (3.2, 2.5)),
     )
 ]
-"""Everything that can be in a ship: no bag, one or several; nothing else, one thing or
+"""Everything that can be in a ship: no pod, one or several; nothing else, one thing or
 several; no material, ore (which was mined) or what wasn't."""
 
 
@@ -227,7 +243,7 @@ def test_whats_aboard_a_ship_says_what_it_always_said():
         assert str(asked) == f"There's {words} in Prospector. Is that gone too, or do you have it?"
         assert asked.said["values"]["holder"] == "Prospector"
     assert len(shapes) == 17
-    # The same figures whichever sentence: bags as how many, the one thing by its name, more
+    # The same figures whichever sentence: pods as how many, the one thing by its name, more
     # as how many, and the material as SCU.
     lost = toolships.Destroyed(kite, aboard_rows(4, [SHIELD], 3.2, 2.5), [])
     assert [t for line in lost.lost_said() for t in line.told] == [
@@ -243,7 +259,7 @@ def test_whats_aboard_a_ship_says_what_it_always_said():
 
 
 def test_what_a_removed_ship_left_says_what_it_always_said():
-    things = ([], [SHIELD], [COOLERS], [SHIELD, COOLERS])
+    things = ([], [SHIELD], [COOLERS], [SHIELD, COOLERS], [LOT], [LOT, SHIELD], [LOT, LOT])
     stores = ([], [{"amount": 2.5}], [{"amount": 1}, {"amount": 2.255}])
     for left, refined, aboard in itertools.product(
         (bags(), bags(1), bags(1, 2, 3)), stores, things
@@ -257,6 +273,17 @@ def test_what_a_removed_ship_left_says_what_it_always_said():
             parts.append(old_things(aboard))
         said = tm._left_said(tm._bag_names(left), refined, aboard, "ARC-L1")
         assert said == f"{', plus '.join(parts)} left at ARC-L1."
+        assert as_a_page_would(said.told) == said
+    # A lot is said by its SCU and its name, each a value: never the words as one.
+    assert tm._left_said(tm._bag_names([]), [], [LOT], "ARC-L1").told == (
+        {
+            "code": "mining.did_left_lot",
+            "values": {"lot_scu": 2.5, "what": "Example Scrap", "place": "ARC-L1"},
+        },
+    )
+    name, n = toolships.as_thing(LOT)
+    assert (name, n) == old_thing(LOT) and as_a_page_would(name.told) == name
+    assert toolships.as_thing(SHIELD) == ("Example Shield", 1)
     for amount, (where, words) in itertools.product(
         (0, 0.001, 4),
         {"it": " in it ", "them": " in them ", "hold": " in its own hold "}.items(),
@@ -276,7 +303,7 @@ def test_new_bags_say_what_they_always_said():
             (None, "station", "ARC-L1"),
         ),
     ):
-        label = f"Bag {first}" if count == 1 else f"Bags {first}–{first + count - 1}"
+        label = f"Pod {first}" if count == 1 else f"Pods {first}–{first + count - 1}"
         where = f"{'on' if how == 'attached' else 'stowed in'} {ship}" if ship else f"at {place}"
         said = tm.Mining._bags_added(first, count, "MOLE bag", ship, how, place)
         assert said == f"{label}: {count} × MOLE bag, {where}."
@@ -284,16 +311,34 @@ def test_new_bags_say_what_they_always_said():
 
 def test_the_ledger_and_selling_say_what_they_always_said():
     h = "Example Shield"
-    for n, (into, place) in itertools.product((1, 3), (("Hauler", None), (None, "Lorville"))):
-        many = f"{n:g} × {h}" if n > 1 else h
-        where = f"in {into}" if into is not None else f"at {place}"
-        assert toolcargo._moved_said(n, h, into, place) == f"{many}: now {where}."
-    for n, (why, price) in itertools.product(
-        (1, 3), (("used", 0), ("lost", 0), ("sold", 0), ("sold", 12500))
+    shield = {"name": None, "what": h, "unit": "count"}
+    lot = {"name": None, "what": "Example Scrap", "unit": "SCU"}
+    some = ((1, shield), (3, shield), (2.5, lot))
+
+    def old_many(n: float, row: dict) -> str:
+        """``toolcargo._many``, as it's written on main."""
+        if row["unit"] == "SCU":
+            return f"{n:.2f} SCU of {row['what']}"
+        return f"{n:g} × {row['what']}" if n > 1 else row["what"]
+
+    wheres = (("Hauler", None), (None, "Lorville"), (None, ME))
+    for (n, row), (into, place) in itertools.product(some, wheres):
+        at = "on you" if place == ME else f"at {place}"
+        where = f"in {into}" if into is not None else at
+        said = toolcargo._moved_said(n, row, into, place)
+        assert said == f"{old_many(n, row)}: now {where}."
+        assert as_a_page_would(said.told) == said
+        assert ME not in json.dumps(said.told), "what's on you is in the sentence, never a value"
+    for (n, row), (why, price) in itertools.product(
+        some, (("used", 0), ("lost", 0), ("sold", 0), ("sold", 12500))
     ):
-        many = f"{n:g} × {h}" if n > 1 else h
-        was = f"{many}: {why}{f' for {price:,} aUEC' if price else ''}."
-        assert toolcargo._left_said(n, h, why, price) == was
+        was = f"{old_many(n, row)}: {why}{f' for {price:,} aUEC' if price else ''}."
+        said = toolcargo._left_said(n, row, why, price)
+        assert said == was and as_a_page_would(said.told) == was
+    for (n, row), place in itertools.product(some, (None, "Lorville")):
+        was = f"{old_many(n, row)}: in the Ledger{f', at {place}' if place else ''}."
+        said = toolcargo._kept_said(n, {**row, "place": place})
+        assert said == was and as_a_page_would(said.told) == was
     for why, whats in itertools.product(("sold", "handed in"), (["Gold"], ["Gold", "Quartz"])):
         what = whats[0] if len(whats) == 1 else f"{len(whats)} lines"
         verb = "Sold" if why == "sold" else "Handed in"
@@ -307,6 +352,67 @@ def test_the_ledger_and_selling_say_what_they_always_said():
         assert Shopping._got_said(h, amount, weighed, place) == was
     assert Shopping._mine_said("Titanium", "Lyria") == "Titanium: mine it at Lyria."
     assert Shopping._mine_said("Titanium", "") == "Titanium: mine it."
+
+
+def test_blueprints_and_what_you_bought_say_what_main_says():
+    """The Ledger's newer lines (decisions 400.1 and 403.1), each outcome a whole sentence: a
+    blueprint by its name or how many, and whether the next one bought of an item is tracked,
+    where one nobody can name yet is "Something" in a sentence of its own, never a value."""
+    for count, got in itertools.product((1, 3), (True, False)):
+        what = f"{count} blueprints" if count > 1 else "example Rifle blueprint"
+        was = f"You have {what}." if count > 1 else f"You have the {what}."
+        if not got:
+            was = f"{what[0].upper()}{what[1:]}: no longer recorded as yours."
+        said = toolcargo._blueprints_said(count, "example Rifle", got)
+        assert said == was and as_a_page_would(said.told) == was
+    for name, on in itertools.product(("Example Rifle", None), (True, False, None)):
+        how = {True: "tracked", False: "not tracked", None: "as its kind"}[on]
+        was = f"{name or 'Something'}: {how} from the next one you buy."
+        said = toolcargo._tracked_said(name, on)
+        assert said == was and as_a_page_would(said.told) == was
+        assert ("values" in said.told[0]) == (name is not None)
+
+
+def test_a_kind_of_goods_goes_by_its_id_and_reputation_as_a_number():
+    """What a line names that's the app's own (a kind of goods) is its id as a value, and
+    reputation a number whose name ends in ``rep``: a page says both its own way."""
+    from .test_tool_contract import cargo_samples
+
+    tools, heard = new(), {}
+    for body in cargo_samples(tools):
+        answer = ask(tools, "cargo", body)
+        if isinstance(answer, dict) and answer.get("said"):
+            heard[body["action"]] = (answer["said"], json.loads(json.dumps(answer["said_told"])))
+    assert heard["track_kind"][1][0]["code"] in (
+        "bought.did_kind_tracked",
+        "bought.did_kind_not_tracked",
+    )
+    (kind,) = heard["track_kind"][1][0]["values"].values()
+    assert set(kind) == {"kind"} and SORTS[kind["kind"]].label in heard["track_kind"][0]
+    assert heard["rank"] == (
+        "Example Yards: you're Example Expert.",
+        [
+            {
+                "code": "reputation.did_rank_set",
+                "values": {"faction": "Example Yards", "rank": "Example Expert"},
+            }
+        ],
+    )
+    out = ask(tools, "cargo", {"action": "rank", "track": "yards/haul", "amount": 12500})
+    assert out["said"] == "Example Yards: 12,500 reputation, Example Expert."
+    assert json.loads(json.dumps(out["said_told"]))[0]["values"]["rep"] == 12500
+    out = ask(tools, "cargo", {"action": "rank", "track": "yards/haul", "rank": 1})
+    assert out["said"] == "Example Yards: still Example Expert. Counting from here."
+    assert [t["code"] for t in out["said_told"]] == [
+        "reputation.did_rank_again",
+        "reputation.did_counting_from_here",
+    ]
+    out = ask(tools, "cargo", {"action": "show", "days": 7})
+    assert out["said"] == "Bought and Gone show the last 7 days. Nothing is deleted."
+    assert out["said_told"] == [
+        {"code": "cargo.did_show_days", "values": {"days": 7}},
+        {"code": "cargo.did_nothing_deleted"},
+    ]
 
 
 def old_moves(m: fitting.Moves, at: str) -> str:
@@ -333,7 +439,7 @@ def old_moves(m: fitting.Moves, at: str) -> str:
         out.append(f"{n} of them count{'s' if n == 1 else ''} for your list.")
     if m.pods:
         its = "Its pod isn't" if m.pods == 1 else f"{m.pods} of its pods aren't"
-        out.append(f"{its} in Quarry: add {'it' if m.pods == 1 else 'them'} there, as bags.")
+        out.append(f"{its} in Quarry: add {'it' if m.pods == 1 else 'them'} there.")
     return " ".join(out)
 
 
@@ -382,11 +488,12 @@ def test_adding_to_a_list_says_which_ship_its_for():
         was += f", for {ship['name']}." if ship else "."
         said = Shopping._added_said("Gun B", amount, total, "Bounties", ship)
         assert said == was and as_a_page_would(said.told) == was
-    for inside, place in itertools.product((None, "Hauler"), (None, "Lorville")):
+    for inside, place in itertools.product((None, "Hauler"), (None, "Lorville", ME)):
         into = f"in {inside}" if inside else ""
         was = ", ".join(x for x in (into, place) if x) or "place not said"
-        said = Shopping._where_said(place, inside)
+        said = where_said(place, inside)
         assert said == was and as_a_page_would(said.told) == was
+        assert ME not in json.dumps(said.told), "what's on you is in the sentence, never a value"
 
 
 def test_capture_cargo_says_why_the_key_didnt_go_as_actions_does():
@@ -426,7 +533,7 @@ def test_a_ship_handed_to_another_says_each_thing_that_moved(quarry):
     p, mole = ships["Prospector"], ships["MOLE"]
     m.bags_add(kind, 1, ship=p, how="attached")
     out = m.ship_remove(p, "ship", to=mole, still=False)
-    assert out["lines"] == ["Removed Prospector. Bag 1 on MOLE's rack. Moving is never mined."]
+    assert out["lines"] == ["Removed Prospector. Pod 1 on MOLE's rack. Moving is never mined."]
     assert out["lines_told"] == [
         [
             {"code": "mining.did_ship_removed", "values": {"ship": "Prospector"}},
@@ -468,7 +575,7 @@ def test_a_ship_off_the_list_says_what_became_of_what_was_in_it(quarry):
     m.bags_add(kind, 1, ship=p, how="attached")
     # One you no longer have: what was in it is lost with it (decision 380.4).
     out = m.ship_remove(p, "lost", still=False)
-    assert out["said"] == "Removed Prospector. 1 bag lost."
+    assert out["said"] == "Removed Prospector. 1 pod lost."
     assert out["said_told"] == [
         {"code": "mining.did_ship_removed", "values": {"ship": "Prospector"}},
         {"code": "mining.did_ship_lost_bag", "values": {"count": 1}},
@@ -479,13 +586,13 @@ def test_a_ship_off_the_list_says_what_became_of_what_was_in_it(quarry):
     # One you still have keeps all that's in it (380.1).
     m.bags_add(kind, 2, ship=mole, how="attached")
     out = m.ship_remove(mole, still=True)
-    assert out["said"] == "MOLE is off Quarry's list. It's still yours, with 2 bags in it."
+    assert out["said"] == "MOLE is off Quarry's list. It's still yours, with 2 pods in it."
     assert out["said_told"] == [
         {"code": "mining.did_ship_off_list_only", "values": {"ship": "MOLE"}},
         {"code": "mining.did_still_yours_with_bags", "values": {"count": 2}},
     ]
     (own,) = m.state()["owned"]
-    assert (own["aboard"], own["aboard_told"]) == ("2 bags", {"bags": 2, "things": [], "scu": 0})
+    assert (own["aboard"], own["aboard_told"]) == ("2 pods", {"bags": 2, "things": [], "scu": 0})
     m.ship_add("Golem", "Drake Golem", "mining", 2, kind)
     golem = next(s["id"] for s in m.state()["ships"] if s["name"] == "Golem")
     out = m.ship_remove(golem, still=True)
@@ -515,22 +622,41 @@ def test_slots_bags_and_screenshots_say_one_or_several(quarry, tmp_path):
     # The words a full rack is refused with are the words a changed rack is told with: one code.
     assert m.ship_edit(p, rack=1) == {
         "t": m.result["t"],
-        "lines": ["Prospector has 1 bag slot."],
+        "lines": ["Prospector has 1 pod slot."],
         "lines_told": [[{"code": "mining.one_slot", "values": {"ship": "Prospector", "slots": 1}}]],
     }
     assert m.bags_add(kind, 1, ship=p, how="stowed")["lines"] == [
-        "Bag 1: 1 × MOLE bag, stowed in Prospector."
+        "Pod 1: 1 × Ore pod, 12 SCU, stowed in Prospector."
     ]
-    assert m.bags_add(kind, 1, place="ARC-L1")["lines"] == ["Bag 2: 1 × MOLE bag, at ARC-L1."]
+    assert m.bags_add(kind, 1, place="ARC-L1")["lines"] == [
+        "Pod 2: 1 × Ore pod, 12 SCU, at ARC-L1."
+    ]
     out = m.bags_add(kind, 3, place="ARC-L1")
-    assert out["lines"] == ["Bags 3–5: 3 × MOLE bag, at ARC-L1."]
+    assert out["lines"] == ["Pods 3–5: 3 × Ore pod, 12 SCU, at ARC-L1."]
+    # Until the game's files name it, the pod goes by words of the app's own: its size is the
+    # value, and the words have a code where they're a name (decisions 398.1 and 336.1).
     assert out["lines_told"][0][0]["values"] == {
         "first": 3,
         "last": 5,
         "count": 3,
-        "type": "MOLE bag",
+        "type": {"ore_pod": 12},
         "place": "ARC-L1",
     }
+    plain = [{"code": "mining.pod_plain", "values": {"size": 12}}]
+    (own,) = m.state()["bag_types"]
+    assert (own["name"], own["name_told"]) == ("Ore pod, 12 SCU", plain)
+    assert [p.get("name_told") for p in m.state()["bag_presets"]] == [
+        [{"code": "mining.pod_plain", "values": {"size": 8}}]
+    ]
+    # Where each pod is, for Spacedock (``Tool.wears``): the words every tool says it in, with
+    # their codes, which go on to its page as ``at_told``.
+    worn = m.wears(p)
+    assert [str(w.at) for w in worn] == ["in Prospector", *["ARC-L1"] * 4]
+    assert worn[0].at.told == ({"code": "shopping.where_in", "values": {"holder": "Prospector"}},)
+    assert all(as_a_page_would(w.at.told) == w.at for w in worn)
+    mine = m.bag_type_save("My pod", 5)
+    assert m.bags_add(mine, 1, place="ARC-L1")["lines_told"][0][0]["values"]["type"] == "My pod"
+    assert "name_told" not in m.state()["bag_types"][1]
     assert m.auto_delete_set(False)["lines"] == [
         "Screenshots Capture Cargo takes are kept until you delete them."
     ]
@@ -835,6 +961,9 @@ def test_the_list_has_what_tools_say_and_no_word_is_in_a_value():
         "cargo",
         "mining",
         "refinery",
+        "blueprints",
+        "bought",
+        "reputation",
         "sales",
         "shopping",
         "spacedock",
@@ -848,6 +977,8 @@ def test_the_list_has_what_tools_say_and_no_word_is_in_a_value():
         "lines": ["Removed Bag 1. Moving is never mined.", "Removed Bag 1. More.", "Words."],
         "lines_told": [[*removed.told, *never.told], [], []],
     }
-    # The two bags everybody has, offered before the game's files are read, by the game's class.
+    # The two pods everybody has, offered before the game's files are read, by the game's class
+    # (and by the two names they had before decision 398.1, for a file that has those).
     presets = new().tool("mining").state()["bag_presets"]
-    assert {p["name"]: p["cls"] for p in presets} == tm.PRESET_BAGS
+    assert {p["name"]: p["cls"] for p in presets} == dict(list(tm.PRESET_BAGS.items())[:2])
+    assert set(tm.PRESET_BAGS.values()) == {p["cls"] for p in presets}

@@ -8,6 +8,7 @@
 //
 // All of them look the words up when they're called, so call them while drawing.
 import { maybe, t } from "./lang/lang.svelte";
+import { didSay } from "./told";
 
 /** A line of material as any tool's part sends it: its name in the records, and what the
  * agent says it is. */
@@ -46,8 +47,17 @@ export function bandName(b: { id: string; label: string }): string {
   return maybe(`tools.band.${b.id}`) ?? b.label;
 }
 
-/** One of Quarry's bags: "Bag 3" while its name is the one the app gave it for its number,
- * and its own name once that's something else. */
+/** One of Quarry's pods: "Pod 3" while its name is the one the app gave it for its number
+ * (an agent from before decision 398.1 says "Bag 3"), and its own name once that's something
+ * else. */
 export function bagName(b: { name: string; n?: number | null }): string {
-  return b.n != null && b.name === `Bag ${b.n}` ? t("quarry.bag.one", { n: String(b.n) }) : b.name;
+  const given = b.n != null && (b.name === `Pod ${b.n}` || b.name === `Bag ${b.n}`);
+  return given ? t("quarry.bag.one", { n: String(b.n) }) : b.name;
+}
+
+/** A name the app put together ("2.50 SCU of Example Scrap", "Ore pod, 12 SCU", "An item"): by
+ * the code the agent sends beside it (`name_told`, a sentence's shape: lib/told.ts), and as
+ * it came from an agent that sends none or for a name that's the game's or the player's. */
+export function madeName(x: { name: string; name_told?: unknown }): string {
+  return didSay(x.name_told, x.name)();
 }

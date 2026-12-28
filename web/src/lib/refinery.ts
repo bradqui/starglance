@@ -6,6 +6,7 @@
 import { t } from "./lang/lang.svelte";
 import { assignSlots, bandOf, scu, type MLine } from "./mining";
 import type { RRun, Sale } from "./sales";
+import type { SaleSeen } from "./sold";
 import { toolCall, type Materials, type ToolResult } from "./tools.svelte";
 import { isUnknown, whatAt, whatName, type Named } from "./toolwords";
 import { parseWhole } from "./typed";
@@ -53,8 +54,13 @@ export interface RStock {
   ship_name: string | null;
   place: string | null;
   since: number;
+  /** It was bought, by the game's log, and came out of no job. */
+  bought?: boolean;
   runs: RRun[];
 }
+/** How it got here, and when: "collected 18:02". In the language on show, so it's called where
+ * it's drawn. */
+export const cameSaid = (s: Pick<RStock, "bought">, at: string): string => t(s.bought ? "refinery.stock.bought" : "refinery.stock.collected", { when: at });
 
 /** A ship of yours, whichever tool added it, with the ore and inert in it and its bags. */
 export interface RShip {
@@ -78,6 +84,8 @@ export interface RefineryState {
   sales: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
+  /** Sales to ask about (decision 410.1); an older agent sends none. */
+  sold?: SaleSeen[];
   result: ToolResult | null;
 }
 

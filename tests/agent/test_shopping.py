@@ -188,7 +188,7 @@ def test_a_ship_you_got_can_hold_things_and_each_is_its_own(shop):
     ]
     assert shop.line("Example Heron")["left"] == 0 and shop.view()["spent"] == 10
     with shop.store.write() as db:
-        shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Bag 1", inside=ships[0]["id"])
+        shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Pod 1", inside=ships[0]["id"])
     with pytest.raises(ValueError, match="things in Example Heron"):
         shop.do("forget", holding=ships[0]["id"])
 
@@ -389,7 +389,7 @@ def test_undo_takes_back_only_what_the_change_touched(shop):
     with shop.store.write() as db:
         kw = {"t": 1, "source": "entered", "tool": "mining", "details": {"rack": 2}}
         eid = shop.led.add(db, "ship", "Example Heron", name="Old Faithful", **kw)
-        bag = shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Bag 1", inside=eid)
+        bag = shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Pod 1", inside=eid)
     out = shop.do("use", need=need, holding=eid)
     with shop.store.write() as db:  # flown somewhere, with ore in its bag
         shop.led.known(db, eid, 99, "Lorville")
@@ -406,7 +406,7 @@ def test_undo_is_refused_when_what_it_touched_changed_since(shop):
     out = shop.do("got", need=shop.line("Example Heron")["id"], amount=1)
     eid = shop.line("Example Heron")["got"][0]["id"]
     with shop.store.write() as db:
-        shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Bag 1", inside=eid)
+        shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Pod 1", inside=eid)
     before = everything(shop)
     with pytest.raises(ValueError, match="something in it"):
         shop.do("undo", rev=out["undo"])

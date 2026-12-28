@@ -5,7 +5,12 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import { changeShopping, goneSince, much, parseScu, shopping, heldAt, type Held, type Line, type Loose } from "../../../lib/shopping.svelte";
 
-  let { line, loose = [], now, writes }: { line: Line; loose?: Loose[]; now: number; writes: boolean } = $props();
+  import { offered, type Purchase } from "../../../lib/justbought";
+
+  let { line, loose = [], purchases, now, writes }: { line: Line; loose?: Loose[]; purchases: Purchase[]; now: number; writes: boolean } = $props();
+  /** What a purchase is asked about already isn't offered a second time. */
+  const inquired = $derived(new Set(offered(purchases, line.id).flatMap((p) => p.entries)));
+  const have = $derived(line.have.filter((h) => !inquired.has(h.id)));
   const weighed = $derived(line.unit === "SCU");
   // How much of each to use, once it's typed; until then, as much as the list takes.
   let typed = $state<Record<string, string>>({});
@@ -25,10 +30,10 @@
     t("req.loose.row", { amount: much(x.n, line.unit), has_quality: x.quality != null ? "yes" : "no", quality: String(x.quality), by: x.by ?? "unknown", has_place: x.place ? "yes" : "no", place: x.place ?? "" });
 </script>
 
-{#if line.have.length && line.left}
+{#if have.length && line.left}
   <section>
     <h3>{weighed ? t("req.have.use") : t("req.yours.title")}</h3>
-    {#each line.have as h (h.id)}
+    {#each have as h (h.id)}
       <div class="held">
         <span>{some(h, heldAt(h))} <span class="sub">· {age(h.t, now)}</span></span>
         {#if writes}

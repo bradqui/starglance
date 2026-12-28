@@ -6,14 +6,14 @@
   // (293.4), the Now card stays and each column scrolls by itself. Rates, screenshots and
   // history are in Settings (MiningSettings).
   import { when } from "../../../lib/tools.svelte";
-  import { aboardSaid,
+  import {
+    aboardSaid,
     addUp,
     assignSlots,
     auec,
     bagNames,
     bagRows,
     bagsFor,
-    bagShort,
     bandOf,
     inertShare,
     loadSlots,
@@ -22,6 +22,10 @@
     oreColour,
     ownedTwin,
     percent,
+    podKind,
+    podShort,
+    podSized,
+    rateOf,
     roomOf,
     sameBag,
     saveSlots,
@@ -67,8 +71,8 @@
   const held = $derived(addUp([...m.ships.map((s) => s.lines), ...m.bags.map((b) => b.lines)]));
   const aboard = $derived(held.reduce((x, l) => x + l.amount, 0));
   const inert = $derived(held.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0));
-  const heldValue = $derived(held.reduce((x, l) => x + (l.kind === "inert" ? 0 : l.amount * (m.rates[l.what] ?? 0)), 0));
-  const unratedHeld = $derived(held.some((l) => l.kind !== "inert" && m.rates[l.what] == null));
+  const heldValue = $derived(held.reduce((x, l) => x + (l.kind === "inert" ? 0 : l.amount * (rateOf(m.rates, l.what) ?? 0)), 0));
+  const unratedHeld = $derived(held.some((l) => l.kind !== "inert" && rateOf(m.rates, l.what) == null));
 
   // ---------------------------------------------------------------- ore colours (289.1)
   // Each ore held keeps its slot, remembered by this browser; the page's own state, so a
@@ -112,8 +116,12 @@
     return best >= 0 && matrix.length > 1 ? BANDS[best] : null;
   });
   const valTotal = (amountByOre: (what: string) => number) =>
-    unit === "scu" ? scu(matrix.reduce((x, r) => x + amountByOre(r.what), 0)) : auec(matrix.reduce((x, r) => x + amountByOre(r.what) * (m.rates[r.what] ?? 0), 0));
-  const val = (what: string, amount: number) => (unit === "scu" ? scu(amount) : m.rates[what] != null ? auec(amount * m.rates[what]) : "–");
+    unit === "scu" ? scu(matrix.reduce((x, r) => x + amountByOre(r.what), 0)) : auec(matrix.reduce((x, r) => x + amountByOre(r.what) * (rateOf(m.rates, r.what) ?? 0), 0));
+  const val = (what: string, amount: number) => {
+    if (unit === "scu") return scu(amount);
+    const rate = rateOf(m.rates, what);
+    return rate != null ? auec(amount * rate) : "–";
+  };
 
   // ---------------------------------------------------------------- the editor's pick
   // Until one is picked: the mining ship you're in, else your first.
@@ -356,7 +364,7 @@
     ...m.bag_types,
     ...m.bag_presets.filter((p) => p.id || !m.bag_types.some((k) => sameBag(k, p))).map((p) => ({ ...p, id: p.id ?? `preset:${p.cls ?? p.name}` })),
   ]);
-  const typeChoices = $derived([...bagKinds.map((k) => ({ id: k.id, label: t("quarry.bags.kind", { name: k.name, capacity: k.capacity }) })), { id: "new", label: t("quarry.bags.add.type_new") }]);
+  const typeChoices = $derived([...bagKinds.map((k) => ({ id: k.id, label: podKind(k) })), { id: "new", label: t("quarry.bags.add.type_new") }]);
   /** Said, never refused: the player may know better than the files. */
   const bagMisfit = $derived.by(() => {
     const ship = m.ships.find((s) => s.id === bagWhere);
@@ -447,7 +455,7 @@
   const transit = $derived(loose.filter((b) => b.how === "transit"));
   const atStation = $derived(loose.filter((b) => b.how !== "transit"));
 
-  // Your bags, by type: "16 MOLE bags (4 empty) · 4 Prospector bags (0 empty)".
+  // Your pods, by type: "16 × Kite Ore Pod (4 empty) · 4 × Barge Ore Pod (0 empty)".
   const inventory = $derived.by(() => {
     const by = new Map<string, { name: string; n: number; empty: number }>();
     for (const b of m.bags) {
@@ -481,7 +489,7 @@
         <!-- Always a line here, so the editor under it never moves when the pick changes. -->
         <div class="ptop" bind:offsetHeight={topH}>
           <div class="pwhat">
-          <span class="label">{pickedBag ? t("quarry.contents.bag", { bag: bagName(pickedBag), type: pickedBag.type_name, capacity: scu(pickedBag.capacity) }) : t(writes ? "quarry.contents.update_ship" : "quarry.contents.view_ship", { ship: m.ships.find((s) => s.id === pick.id)?.name ?? "" })}</span>
+          <span class="label">{pickedBag ? t("quarry.contents.bag", { bag: bagName(pickedBag), type: pickedBag.type_name, capacity: pickedBag.capacity, sized: podSized(pickedBag.type_name) ? "yes" : "no" }) : t(writes ? "quarry.contents.update_ship" : "quarry.contents.view_ship", { ship: m.ships.find((s) => s.id === pick.id)?.name ?? "" })}</span>
           {#if pickedShip?.updated}<span class="muted small">{now - pickedShip.updated < 60000 ? t("quarry.contents.saved.now") : t("quarry.contents.saved.ago", { time: duration(now - pickedShip.updated) })}</span>{/if}
           {#if pickedBag && writes}
             {#if moving}
@@ -593,7 +601,7 @@
                 {t("quarry.ship.add.bags")}
                 <select class="set-select" bind:value={shipBagType}>
                   <option value="">{t("quarry.ship.add.bags_unset")}</option>
-                  {#each shipKinds as k (k.id)}<option value={k.id}>{t("quarry.bags.kind", { name: k.name, capacity: k.capacity })}</option>{/each}
+                  {#each shipKinds as k (k.id)}<option value={k.id}>{podKind(k)}</option>{/each}
                 </select>
               </label>
               {#if withBags}
@@ -681,7 +689,7 @@
                   <span class="ln1">
                     <span>{bagNames(list)}{list.length > 1 ? ` ×${list.length}` : ""}</span>
                     <OreBar {lines} capacity={sumCap(list)} assumed={list.some((b) => !b.entered && b.lines.some((l) => l.basis === "assumed"))} {slots} />
-                    <span class="num">{t("quarry.bag.figures", { have: scu(list.reduce((x, b) => x + b.fill, 0)), capacity: scu(sumCap(list)), type: bagShort(first.type_name), has_inert: lines.length ? "yes" : "no", inert: percent(inertShare(lines)) })}</span>
+                    <span class="num">{t("quarry.bag.figures", { have: scu(list.reduce((x, b) => x + b.fill, 0)), capacity: scu(sumCap(list)), type: podShort(first.type_name), has_inert: lines.length ? "yes" : "no", inert: percent(inertShare(lines)) })}</span>
                   </span>
                   <span class="muted small">
                     {[first.came_from ? t("quarry.loose.from", { ship: first.came_from }) : "", first.how === "transit" ? (first.place ? t("quarry.loose.last_at", { place: first.place }) : "") : first.place ? t("quarry.loose.at", { place: first.place }) : t("quarry.loose.at_station"), first.last_known ? when(first.last_known, now) : ""].filter(Boolean).join(" · ") || t("quarry.loose.unknown")}

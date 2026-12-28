@@ -41,14 +41,16 @@ it("says inert by its kind, whatever the records call it", () => {
   expect(whatName({ what: "Inert material", kind: "ore" })).toBe("Inert material"); // an ore somebody named so
 });
 
-it("says a bag by its number while its name is the app's, and a name of its own as it is", () => {
-  expect(bagName({ name: "Bag 3", n: 3 })).toBe("Bag 3");
-  showWords("fr", [{ "quarry.bag.one": "Sac {n}" }]);
-  expect(bagName({ name: "Bag 3", n: 3 })).toBe("Sac 3");
-  expect(bagName({ name: "Bag 1000", n: 1000 })).toBe("Sac 1000"); // a name, never 1 000
+it("says a pod by its number while its name is the app's, and a name of its own as it is", () => {
+  expect(bagName({ name: "Pod 3", n: 3 })).toBe("Pod 3");
+  expect(bagName({ name: "Bag 3", n: 3 })).toBe("Pod 3"); // an agent from before pods were called pods
+  showWords("fr", [{ "quarry.bag.one": "Nacelle {n}" }]);
+  expect(bagName({ name: "Pod 3", n: 3 })).toBe("Nacelle 3");
+  expect(bagName({ name: "Bag 3", n: 3 })).toBe("Nacelle 3");
+  expect(bagName({ name: "Pod 1000", n: 1000 })).toBe("Nacelle 1000"); // a name, never 1 000
   expect(bagName({ name: "Spare", n: 3 })).toBe("Spare");
-  expect(bagName({ name: "Bag 3", n: 4 })).toBe("Bag 3");
-  expect(bagName({ name: "Bag 3" })).toBe("Bag 3"); // no number came with it
+  expect(bagName({ name: "Pod 3", n: 4 })).toBe("Pod 3");
+  expect(bagName({ name: "Pod 3" })).toBe("Pod 3"); // no number came with it
 });
 
 it("says a band of qualities by its id, and one it doesn't know by the agent's label", () => {
