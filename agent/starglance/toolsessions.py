@@ -159,6 +159,15 @@ class ToolSessions:
             t.activity.id: t.activity for t in self.tools.values() if t.activity
         }
 
+    def join_places(self) -> None:
+        """Before anything is shown or can be undone (``Ledger.join_places``)."""
+        try:
+            self.ledger.join_places(self.clock())
+        except NotNow:
+            pass  # the next start does it
+        except Exception:
+            self._failed("sessions", "joining places")
+
     def tool(self, tid: str) -> Tool:
         return self.tools[tid]
 
@@ -290,6 +299,7 @@ class ToolSessions:
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
         self.where, self.owner = snap.location, _owner_of(snap, self.handle)
+        self.ledger.here = snap.location
         self.ship_class = (snap.ship.cls, snap.ship.model) if snap.ship else (None, None)
         # The ship you're seated in, while that's the one named (not one inside a carrier).
         words = ship_words(snap.ship.model) if snap.ship else set()

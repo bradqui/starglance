@@ -18,6 +18,7 @@ import sqlite3
 from starglance_shared.prices import SHIPS, games_own
 
 from .goods import SORTS
+from .placelist import fold
 from .toolblueprints import plain
 from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
@@ -188,6 +189,14 @@ class Cargo(Changing):
         facts, yours = self.sessions.ships, self.sessions.yours.models()
         ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold()) if facts else []
         return {"ships": [{"cls": s.cls, "name": s.name, "have": yours[s.cls]} for s in ships]}
+
+    def do_places(self, ask: Ask) -> dict:
+        """Every place this PC knows by name, for a field that asks for one (decision PR.1):
+        those you've used, the last first, then the rest, each with where it is."""
+        yours = self.ledger.used_places()
+        have = {fold(p.label) for p in yours}
+        rest = [p for p in self.ledger.known_places().all() if fold(p.label) not in have]
+        return {"yours": [p._asdict() for p in yours], "rest": [p._asdict() for p in rest]}
 
     def do_blueprints(self, ask: Ask) -> dict:
         """Every blueprint the player's game files have. Asking is when they're read, once per

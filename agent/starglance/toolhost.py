@@ -14,6 +14,7 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from .placelist import KnownPlaces
 from .shipfacts import ShipFacts
 from .toolsessions import ToolSessions
 from .toolstore import CantOpen, ToolStore, universe
@@ -42,6 +43,8 @@ class ToolHost:
         self.goods: dict[str, dict] = {}
         """What the things a shop sells are, from the same files."""
         self.read_goods: Callable[[], None] = lambda: None
+        self.places = KnownPlaces(self._place_sources)
+        """The places there are, for whichever records are open."""
         self.again = False
         """They couldn't be opened, and trying again later may work."""
         self._stop_watching: Callable[[], None] | None = None
@@ -81,6 +84,8 @@ class ToolHost:
             return
         self.again = False
         server.tools, server.tools_problem = tools, None
+        tools.ledger.known_places = self.places
+        tools.join_places()
         tools.know(self.ships)
         tools.blueprints.know(self.recipes)
         tools.reputation.know(self.contracts)
@@ -92,6 +97,10 @@ class ToolHost:
         tools.purchased(*pipeline.bought)
         tools.sales(*pipeline.sold)
         tools.changed()
+
+    def _place_sources(self) -> tuple:
+        lists = self.server.lists
+        return self.server.pipeline.names, lists.catalog if lists is not None else None
 
     def know(self, read: dict) -> None:
         """Another build's ships were read from the game's files (``shipfacts``)."""
@@ -147,6 +156,8 @@ class ToolHost:
         """Every half minute."""
         if self.server.tools is not None:
             self.server.tools.tick()
+            if self.places.stale:  # names or shops came since: how near a place is may show now
+                self.server.tools.changed()
         elif self.again:
             await self.open()
 

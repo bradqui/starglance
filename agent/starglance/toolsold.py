@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from starglance_shared.prices import games_own
 
+from .placelist import alike
 from .toolblueprints import KEEPER as LEDGER
 from .toolblueprints import UUID
 from .toolledger import COMMODITY, EPS, FITTED, rounded, who
@@ -189,7 +190,7 @@ class SalesSeen:
         good = self.sessions.bought.good(item)
         named = stock.by.get(good["name"].casefold(), []) if good is not None else []
         out = [
-            Lot(h, h["id"] in stock.counted, bool(place) and self._where(h) == place)
+            Lot(h, h["id"] in stock.counted, alike(place, self._where(h)))
             for h in sorted([*stock.by.get(item, []), *named], key=lambda h: h["created"])
             if by is None or h["created"] <= by
         ]
