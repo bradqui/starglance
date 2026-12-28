@@ -29,7 +29,11 @@ LEFT = ("used", "sold", "handed in", "lost")
 """How things leave that a player asks about. The rest is bookkeeping: ore that became
 something else, a job that's done, an entry made by mistake."""
 RECENT = 50
-"""How many of those the page gets, the last first."""
+"""How many of those the page gets, the last first. It asks for more."""
+MOST_GONE = 5000
+SPANS = (30, 7, 90, 0)
+"""For how many days Gone and Bought show something, the usual first; 0: no limit."""
+DAY_MS = 24 * 3600_000
 IN_LISTS = ("item", "ship")
 """Kinds that can be added here."""
 OWN = (*IN_LISTS, COMMODITY)
@@ -67,7 +71,7 @@ class Cargo(Changing):
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions", "purchases"})
+    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions", "purchases", "gone"})
     about = "thing"
     tables = ("records",)
 
@@ -100,20 +104,65 @@ class Cargo(Changing):
         }
 
     def state(self) -> dict:
-        led = self.ledger
+        led, since = self.ledger, self._since()
         counted = led.counts()
-        have, gone = led.everything(), led.left(LEFT, RECENT)
+        have, gone = led.everything(), led.left(LEFT, RECENT, since)
+        late, past = led.left_count(LEFT, since)
         titles = self._titles([*have, *gone])
         return {
             "things": [self._thing(h, counted, titles) for h in have],
             "gone": [self._thing(h, counted, titles) for h in gone],
+            "gone_older": late - len(gone),
+            "gone_past": past,
+            "days": self.days,
             "places": led.places(),
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),
             "reputation": self.sessions.reputation.state(),
-            "bought": {**self.sessions.bought.state(), "sold": self.sessions.sold.asks(COMMODITY)},
+            "bought": {
+                **self.sessions.bought.state(since),
+                "sold": self.sessions.sold.asks(COMMODITY),
+            },
             "undo": self.undo_state(),
         }
+
+    # ------------------------------------------------------------ how long ago
+
+    @property
+    def days(self) -> int:
+        """For how many days Gone and Bought show something: only shown, never deleted."""
+        row = self.db.execute(
+            "SELECT value FROM private WHERE tool = ? AND name = 'setting' AND key = 'days'",
+            (self.id,),
+        ).fetchone()
+        return int(row["value"]) if row else SPANS[0]
+
+    def _since(self) -> int:
+        return self._now() - self.days * DAY_MS if self.days else 0
+
+    def do_show(self, ask: Ask) -> dict:
+        """How long Gone and Bought show something. How the page looks, not a change to what
+        you have: Undo stays with the last one of those."""
+        days = ask.body.get("days")
+        if isinstance(days, bool) or days not in SPANS:
+            raise ValueError("Bad request.")
+        with self.store.write() as db:
+            db.execute(
+                "INSERT OR REPLACE INTO private (tool, name, key, value, updated) "
+                "VALUES (?, 'setting', 'days', ?, ?)",
+                (self.id, str(int(days)), self._now()),
+            )
+        span = f"the last {days} days" if days else "everything"
+        said = f"Bought and Gone show {span}. Nothing is deleted."
+        self.done([said])
+        return {"said": said, "thing": None, "undo": None}
+
+    def do_gone(self, ask: Ask) -> dict:
+        """More of what's gone than the page gets by itself: the last ``most``."""
+        most = int(min(max(ask.number("most"), 0), MOST_GONE))
+        gone = self.ledger.left(LEFT, most, self._since())
+        counted, titles = self.ledger.counts(), self._titles(gone)
+        return {"rows": [self._thing(h, counted, titles) for h in gone]}
 
     def do_look(self, ask: Ask) -> dict:
         """What the public price lists this PC has know of your items and ships: their section,
@@ -165,12 +214,15 @@ class Cargo(Changing):
     # ------------------------------------------------------------ what a page sent, checked
 
     def do_purchases(self, ask: Ask) -> dict:
-        """The purchases before one of them, where the state's end. Asking for the first ones
-        (``before`` left out) has the game's files read, once per build, for their names."""
-        before = ask.text("before")
+        """The purchases before one of them, where the state's end, or the ones behind some
+        things you have (``of``). Asking for neither has the game's files read, once per
+        build, for their names."""
+        shop, before, of = self.sessions.bought, ask.text("before"), ask.ids("of")
+        if of:
+            return {"rows": shop.behind(of[:MAX_KEEP])}
         if not before:
-            self.sessions.bought.read_goods()
-        return {"rows": self.sessions.bought.older(before) if before else []}
+            shop.read_goods()
+        return {"rows": shop.older(before, self._since()) if before else []}
 
     def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""

@@ -52,7 +52,9 @@ BY_HAND_MS = 10 * 60_000
 """How long before a purchase something entered by hand can be that purchase."""
 JUST_NOW_MS = 2 * 60_000
 """How old a purchase is at most, to be where you are now when the log has no place for it."""
-SHOWN, BACK_SHOWN = 100, 20
+SHOWN, BACK_SHOWN, OLDER = 100, 20, 1000
+"""How many purchases the page gets by itself, how many taken back, and how many older ones at
+most each time it asks."""
 NOT_BOUGHT = ("looted", "mined", "crafted")
 """How something entered by hand was got, that means it wasn't bought."""
 WENT = ("used", "sold", "lost", "handed in")
@@ -357,6 +359,17 @@ class Purchases:
         """Asked about before it's yours: a ship, a vehicle or a power suit."""
         return (self.good(item) or {}).get("kind") == SHIPS
 
+    def becomes(self, row: sqlite3.Row, said: Said) -> str | None:
+        """The ledger's kind for it, once it's one of your things: so Bought and the rest of
+        the Ledger go by the same kinds. None: nobody can say yet."""
+        item = self.item(row)
+        good = self.good(item) or {}
+        if good.get("ship"):
+            return "ship"
+        if self.own(row)["unit"] == "SCU":
+            return "refined" if good.get("refined") else COMMODITY
+        return "item" if self.name(item, said) is not None else None
+
     def wanted(self, row: sqlite3.Row, said: Said) -> list[Wanted]:
         """The lists that want what was bought, in the order they count."""
         own, item = self.own(row), self.item(row)
@@ -383,14 +396,11 @@ class Purchases:
             raise ValueError("It has no name yet. Say what it is first.")
         if row["type"] != PURCHASE or n <= EPS:
             raise ValueError("That's in the Ledger already.")
-        good = self.good(item) or {}
-        kind, what_id, called = "item", f"{UUID}{item}", None
-        if good.get("ship"):
-            kind, what_id = "ship", f"class:{own['cls']}"
+        kind, what_id, called = self.becomes(row, said), f"{UUID}{item}", None
+        if kind == "ship":
+            what_id = f"class:{own['cls']}"
             name = self._model(own["cls"], name)
             called = self.sessions.yours.called(name)
-        elif own["unit"] == "SCU":
-            kind = "refined" if good.get("refined") else COMMODITY
         eid = led.add(
             db,
             kind,
@@ -412,7 +422,7 @@ class Purchases:
             touched("entry", eid, new=True)
         led.known(db, eid, row["t"], own.get("place"), self.sessions.where)
         led.set_came(db, eid, {Source("purchase", rid): n})
-        answer = MINE if good.get("kind") == SHIPS else own.get("answer")
+        answer = MINE if self.is_ship(item) else own.get("answer")
         self.set(db, row, tracked=True, due=None, answer=answer)
         if said.lists == COUNT:
             for w in self.wanted(row, said):
@@ -474,7 +484,8 @@ class Purchases:
             live = [w for w in went.get(r["id"], []) if w.phase != "gone"]
             gone = [w.state for w in went.get(r["id"], []) if w.phase == "gone"]
             counts = []
-            for kind, line, n in led.claims_on([w.id for w in went.get(r["id"], [])]):
+            eids = [w.id for w in went.get(r["id"], [])]
+            for kind, line, n in led.claims_on(eids) if eids else ():
                 called = next((x for tool in tools if (x := tool.list_of(kind, line))), None)
                 if called is not None:
                     counts.append({"need": line, "list": called, "n": rounded(n)})
@@ -496,6 +507,7 @@ class Purchases:
                     "item": item,
                     "name": name,
                     "kind": good["kind"] if good is not None else None,
+                    "thing": self.becomes(r, said),
                     "t": r["t"],
                     "n": own["n"],
                     "unit": own["unit"],
@@ -513,8 +525,25 @@ class Purchases:
             )
         return out
 
-    def state(self) -> dict:
+    def _may_wait(self, row: sqlite3.Row) -> bool:
+        """It can be one that waits for an answer: ``shown`` knows, and takes longer."""
+        own = self.own(row)
+        ship = bool(own.get("tracked")) and not own.get("answer") and self.is_ship(self.item(row))
+        return ship or bool(own.get("offered"))
+
+    def state(self, since: int = 0) -> dict:
+        """``since``: what was bought before then is left out, but for what waits for an
+        answer. It's only not shown: every record stays."""
         said, rows = self.said(), self._rows(PURCHASE)
+        late = sum(r["t"] >= since for r in rows)
+        first = min(late, SHOWN)
+        asked = [(i, r) for i, r in enumerate(rows) if i >= first and self._may_wait(r)]
+        waiting = [
+            (i, x)
+            for (i, _), x in zip(asked, self.shown([r for _, r in asked], said), strict=True)
+            if x["asks"] or x["wanted"]
+        ]
+        old = sum(i >= late for i, _ in waiting)
         own = [
             {
                 "item": item,
@@ -531,11 +560,21 @@ class Purchases:
             ],
             "own": sorted(own, key=lambda x: (x["name"] or "").casefold()),
             "lists": said.lists,
-            "rows": self.shown(rows[:SHOWN], said),
-            "older": max(0, len(rows) - SHOWN),
-            "back": self.shown(self._rows(BACK, most=BACK_SHOWN), said),
+            "rows": self.shown(rows[:first], said),
+            "waiting": [x for _, x in waiting],
+            "older": late - first - (len(waiting) - old),
+            "past": len(rows) - late - old,
+            "back": self.shown(
+                [r for r in self._rows(BACK, most=BACK_SHOWN) if r["t"] >= since], said
+            ),
             "sold": [],
         }
 
-    def older(self, before: str) -> list[dict]:
-        return self.shown(self._rows(PURCHASE, before=self.one(before), most=SHOWN), self.said())
+    def older(self, before: str, since: int = 0) -> list[dict]:
+        rows = self._rows(PURCHASE, before=self.one(before), most=OLDER)
+        return self.shown([r for r in rows if r["t"] >= since], self.said())
+
+    def behind(self, eids: list[str]) -> list[dict]:
+        """The purchases these things of yours came from, however long ago."""
+        came = {s.id for eid in eids for s in self.sessions.ledger.came(eid) if s.kind == PURCHASE}
+        return self.shown([r for r in self._rows(PURCHASE) if r["id"] in came], self.said())

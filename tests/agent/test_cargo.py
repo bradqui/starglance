@@ -51,6 +51,30 @@ def test_gone_is_what_was_used_sold_or_lost_the_last_first():
     assert not state["things"] and not state["places"], "a place with nothing left isn't one"
 
 
+def test_gone_is_only_shown_for_so_long_and_more_of_it_is_asked_for(monkeypatch):
+    monkeypatch.setattr("starglance.toolcargo.RECENT", 2)
+    tools = new()
+    led, day = tools.ledger, 24 * 3600_000
+    with tools.store.write() as db:
+        for ago in (1, 2, 3, 40, 100):
+            eid = led.add(db, "item", f"{ago} days ago", t=T0 - 200 * day, source="entered")
+            led.gone(db, eid, "used", T0 - ago * day)
+        led.gone(db, led.add(db, "item", "x", t=T0, source="entered"), "entered wrong", T0)
+
+    def shown() -> tuple:
+        s = hold(tools)
+        rows = ask(tools, "cargo", {"action": "gone", "most": 100})["rows"]
+        return len(s["gone"]), s["gone_older"], s["gone_past"], [r["what"] for r in rows]
+
+    three = ["1 days ago", "2 days ago", "3 days ago"]
+    assert hold(tools)["days"] == 30 and shown() == (2, 1, 2, three)
+    ask(tools, "cargo", {"action": "show", "days": 90})
+    assert shown() == (2, 2, 1, [*three, "40 days ago"])
+    ask(tools, "cargo", {"action": "show", "days": 0})
+    assert shown()[:3] == (2, 3, 0) and len(shown()[3]) == 5
+    assert len(ask(tools, "cargo", {"action": "gone", "most": 1})["rows"]) == 1
+
+
 def test_the_price_lists_say_what_an_item_is_and_nothing_is_asked_without_them():
     tools = new()
     for body in shopping_samples(tools):

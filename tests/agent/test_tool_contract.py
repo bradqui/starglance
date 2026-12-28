@@ -239,6 +239,9 @@ def bought_samples(tools, c):
         tools.purchased(Bought(T0 + i, item, "TEST_Rover", 1, "count", 10, True, "Area18"))
     yield {"action": "purchases"}
     yield {"action": "purchases", "before": rows()[odd]}
+    yield {"action": "purchases", "of": ["thing"]}
+    yield {"action": "gone", "most": 100}
+    yield {"action": "show", "days": 7}
     yield {"action": "keep", "ids": [rows()[soda]]}
     yield {"action": "track", "item": soda, "on": True}
     yield {"action": "track_kind", "kind": "food", "on": True}
@@ -294,7 +297,17 @@ QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look", "ships", "blueprints", "recipe", "factions", "purchases", "not_destroyed"},
+    "cargo": {
+        "look",
+        "ships",
+        "blueprints",
+        "recipe",
+        "factions",
+        "purchases",
+        "not_destroyed",
+        "gone",
+        "show",
+    },
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {
