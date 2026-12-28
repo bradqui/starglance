@@ -153,7 +153,7 @@ What the tools say back was added on 2026-12-26, by a machine too: the line a to
 25. **"Materiale inerte" and "minerale sconosciuto"** in a tool's line. The game says "Materiali inerti". The list on the page shows a line's name as it was saved, so these two may still read "Inert material" and "Unknown ore" there.
 26. **What a list says to do with a thing:** "da acquistare", "da noleggiare", "da ottenere", "da fabbricare", "da estrarre", and "ne vuoi {amount}" for how many are wanted, as the page asks "Quanti ne vuoi".
 27. **"{amount} da ciò che avevi già"** for what a list counted from what you already had, and "Dei suoi materiali ({materials}) non tutto è stato contato qui."
-28. **A sentence that follows another** in the same line: "Il suo contenuto, {scu} SCU, è andato perso; ciò che hai estratto conta ancora." after "Rimosso: Capsula 1.", "La sua {count} capsula è andata persa." after the ship's own sentence.
+28. **A sentence that follows another** in the same line: "Il suo contenuto, {scu} SCU, è andato perso; ciò che hai estratto conta ancora." after "Rimosso: Capsula 1.", "{count} capsula persa." after the ship's own sentence.
 29. **What a device did,** in the PC's notice: "ha modificato il tuo Libro mastro", "ha modificato i tuoi registri di Cava", "ha modificato le tue liste di Requisizioni".
 
 Spacedock (Bacino spaziale), a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
