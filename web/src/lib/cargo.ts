@@ -1,6 +1,9 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import type { BlueprintsState } from "./blueprints";
+import type { BoughtState } from "./bought";
+import type { ReputationState } from "./reputation";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId } from "./tools.svelte";
 
@@ -41,11 +44,22 @@ export interface Spot {
 }
 export interface CargoState {
   things: Thing[];
-  /** What left your hands lately, the last first: `state` says how. */
+  /** What left your hands within `days`, the last first: `state` says how. */
   gone: Thing[];
+  /** How many more did, and how many before that. */
+  gone_older: number;
+  gone_past: number;
+  /** For how many days Gone and Bought show something; 0: no limit (decision 411.2). */
+  days: number;
   places: Spot[];
   /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
   models: number;
+  /** The blueprints you have (decision 400.1); an older agent has none. */
+  blueprints?: BlueprintsState;
+  /** The reputation you gained (decision 401.1); an older agent has none. */
+  reputation?: ReputationState;
+  /** What you bought (decision 406.1); an older agent has none. */
+  bought?: BoughtState;
   /** The last change, while it can be undone. */
   undo: { rev: number; said: string } | null;
 }
@@ -76,15 +90,59 @@ export function findShips(all: Model[], q: string): Model[] {
   return [...found.filter(starts), ...found.filter((m) => !starts(m))];
 }
 
-export const MATERIAL = ["ore", "refined", "inert"];
-/** The kinds as the filter names them. */
-export const SORTS: { id: string; label: string; kinds: string[] | null }[] = [
-  { id: "", label: "Everything", kinds: null },
-  { id: "item", label: "Items", kinds: ["item"] },
-  { id: "ship", label: "Ships", kinds: ["ship"] },
-  { id: "material", label: "Material", kinds: MATERIAL },
-  { id: "box", label: "Bags and crates", kinds: ["bag", "crate"] },
+/** What you carry (decision 405.1), as the agent names it (`toolledger.ME`): it's where you are. */
+export const ME = "On me";
+export const onMe = (place: string | null | undefined): boolean => low(place) === low(ME);
+
+export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { action: "gone", most }).then((r) => r.rows);
+/** How long Bought and Gone can go back, in days; 0: no limit. */
+export const SPANS = [7, 30, 90, 0];
+export const spanSaid = (days: number): string => (days ? `Last ${days} days` : "No limit");
+
+export const MATERIAL = ["ore", "refined", "inert", "commodity"];
+export interface Sort {
+  id: string;
+  label: string;
+  /** Kinds that belong together, by the name of their group. */
+  group: string;
+  /** The ledger's kinds in it; null for all, none for what isn't a thing and so in no place. */
+  kinds: string[] | null;
+}
+export const BLUEPRINTS = "blueprints";
+export const REPUTATION = "reputation";
+/** The kinds as the filter names them (decision 411.1), wherever there's a filter. */
+export const SORTS: Sort[] = [
+  { id: "", label: "All kinds", group: "", kinds: null },
+  { id: "item", label: "Items", group: "Things", kinds: ["item"] },
+  { id: "ship", label: "Ships", group: "Things", kinds: ["ship"] },
+  { id: "material", label: "Material", group: "Things", kinds: MATERIAL },
+  { id: "box", label: "Pods and crates", group: "Things", kinds: ["bag", "crate"] },
+  { id: BLUEPRINTS, label: "Blueprints", group: "Progress", kinds: [] },
+  { id: REPUTATION, label: "Reputation", group: "Progress", kinds: [] },
 ];
+/** It can be somewhere: a thing, not what you learned or how you stand. */
+export const placed = (kind: string): boolean => SORTS.find((x) => x.id === kind)?.kinds?.length !== 0;
+
+/** One line of the filter. */
+export interface KindRow {
+  id: string;
+  label: string;
+  group: string;
+  /** The rows you'd get; null: not a number that can be said. */
+  n: number | null;
+  /** One in it waits for an answer. */
+  ask: boolean;
+  /** It can't be picked: it's in no place, and one is. */
+  off: boolean;
+  /** A part of the one above. */
+  under: boolean;
+}
+export const kindRow = (x: Pick<Sort, "id" | "label" | "group">, n: number | null, o: Partial<KindRow> = {}): KindRow => ({ id: x.id, label: x.label, group: x.group, n, ask: false, off: false, under: false, ...o });
+/** The kinds of things you have or had: how many rows each is, as the list adds them up. */
+export const thingKinds = (things: Thing[]): KindRow[] => SORTS.filter((x) => x.kinds?.length).map((x) => kindRow(x, byWhat(pick(things, "", x.id, things)).length));
+
+/** The first few, and the picked one wherever it is. */
+export const firstFew = <T extends { key: string }>(rows: T[], few: number, picked: string): T[] => rows.filter((x, i) => i < few || x.key === picked);
 
 /** Somewhere things are: a ship, a place, or nowhere anyone said. */
 export interface Where {
@@ -111,6 +169,7 @@ const low = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 /** `where`: "landing|body|system", as the page has it. */
 export function ringOf(place: string | null, spots: Spot[], where: string): number | null {
+  if (onMe(place)) return 0;
   const [landing, body, system] = where.split("|").map(low);
   if (!place || !(landing || body || system)) return null;
   if (low(place) === (landing || body)) return 0;
@@ -164,7 +223,7 @@ export interface Same {
 }
 /** Kinds whose every one is a row of its own: it has a name and things of its own. */
 const SINGLE = ["ship", "job"];
-const ORDER = ["ship", "item", "job", "refined", "ore", "inert", "crate", "bag"];
+const ORDER = ["ship", "item", "job", "refined", "commodity", "ore", "inert", "crate", "bag"];
 const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
 
 /** The same item, material of one quality, or kind of bag, wherever it is. */
@@ -205,6 +264,8 @@ export function runs(t: Thing): ToolId | null {
   return t.also.tools.includes("mining") ? "mining" : null;
 }
 
+/** It's told by the SCU, not by how many. */
+export const weighed = (t: Pick<Thing, "unit">): boolean => t.unit === "SCU";
 export const amount = (t: Pick<Thing, "unit">, n: number): string => (t.unit === "SCU" ? `${n.toFixed(2)} SCU` : n.toLocaleString("en-US"));
 
 /** SCU of material in a ship, its bags included. */
@@ -217,16 +278,16 @@ export function outside(t: Thing, by: Map<string, Thing>): string {
   return ship ? title(ship) : ((outer[0] ?? t).place ?? "No place said");
 }
 
-/** Where it is, in words: "Bag 2, in Prospector", "Area18". */
+/** Where it is, in words: "Pod 2, in Prospector", "Area18". */
 export function whereSaid(t: Thing, by: Map<string, Thing>): string {
   const outer = around(t, by);
   if (outer.length) return outer.map(title).reverse().join(", in ");
   return t.place ?? "No place said";
 }
 
-const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "Inert", item: "Item", ship: "Ship", bag: "Bag", crate: "Crate", job: "Being refined" };
+const KINDS: Record<string, string> = { ore: "Ore", refined: "Refined", inert: "Inert", item: "Item", ship: "Ship", bag: "Pod", crate: "Crate", job: "Being refined" };
 export function kindSaid(t: Thing): string {
-  return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind);
+  return t.kind === "job" && t.state !== "refining" ? "Job" : (KINDS[t.kind] ?? t.kind[0].toUpperCase() + t.kind.slice(1));
 }
 
 /** One of the ship's own parts, by Spacedock, and not just carried in it. */
@@ -241,10 +302,10 @@ export function inside(t: Thing, all: Thing[]): Thing[] {
   const by = new Map(all.map((x) => [x.id, x]));
   return all.filter((x) => around(x, by).some((o) => o.id === t.id));
 }
-/** "4 bags, Medpen and 6.00 SCU", "" for nothing: as the agent says it (`toolships.aboard_said`). */
+/** "4 pods, Medpen and 6.00 SCU", "" for nothing: as the agent says it (`toolships.aboard_said`). */
 export function holds(things: Thing[]): string {
   const bags = things.filter((x) => x.kind === "bag").length;
   const load = things.reduce((n, x) => n + (x.unit === "SCU" ? x.n : 0), 0);
   const rest = things.filter((x) => x.unit !== "SCU" && x.kind !== "bag").map((x) => ({ name: title(x), amount: x.n }));
-  return andList([bags ? `${bags} bag${bags === 1 ? "" : "s"}` : "", thingsSaid(rest), load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
+  return andList([bags ? `${bags} pod${bags === 1 ? "" : "s"}` : "", thingsSaid(rest), load > 0.0005 ? `${scu(load)} SCU` : ""].filter(Boolean));
 }
