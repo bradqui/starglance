@@ -1,4 +1,4 @@
-// Where you left off (spec decision PR.1). On a phone, and in any window too narrow for both, a list
+// Where you left off (spec decision 418.1). On a phone, and in any window too narrow for both, a list
 // gives way to what's picked from it, and the page is then another page: it opens at its top, and
 // going back is at the very spot the list was at.
 
