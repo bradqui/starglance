@@ -46,6 +46,8 @@ MAX_OWN = 60
 MAX_KEEP = 200
 """Purchases put in the Ledger at once."""
 MAX_TEXT = 80
+MOST_REP = 10**9
+"""A reputation past this is a slip of the finger."""
 WANTED = " A list in Requisitions wants it again."
 
 
@@ -417,9 +419,11 @@ class Cargo(Changing):
         return self._change("faction", work)
 
     def do_rank(self, ask: Ask) -> dict:
-        """The rank you have with a faction now, by its place among its ranks; none said, you
-        don't say. The same one again counts what you gain anew."""
+        """The rank you have with a faction now, by its place among its ranks, or your
+        reputation itself (``amount``), which says the rank too; neither, you don't say. The
+        same rank again counts what you gain anew."""
         rep, key, n = self.sessions.reputation, ask.text("track"), ask.body.get("rank")
+        typed = ask.maybe_number("amount")
         if key not in rep.tracks:
             raise ValueError("The game's files don't have that faction now. Open this again.")
         ranks = rep.tracks[key]["ranks"]
@@ -428,18 +432,34 @@ class Cargo(Changing):
         if n is not None and not 0 <= n < len(ranks):
             raise ValueError("The game's files don't have that rank now. Open this again.")
         was, by = rep.said().get(key), rep.named(key)["by"]
-        if n is None and was is None:
-            raise ValueError("Nothing is changed.")
+        at = None
+        if typed is not None:
+            if not abs(typed) <= MOST_REP or typed != int(typed):
+                raise ValueError("Your reputation is a whole number.")
+            if (n := rep.rank_at(key, typed)) is None:
+                raise ValueError(f"The lowest rank starts at {ranks[0]['min']:,}.")
+            at = int(typed)
+        elif n is None:
+            if was is None:
+                raise ValueError("Nothing is changed.")
+        elif was is not None and was.rank == n:  # not there yet: what came since didn't count
+            at = was.at
+        elif (stands := rep.standing(key)) and (now := stands["now"]) is not None:
+            at = now if rep.rank_at(key, now) == n else None  # what was counted still fits
 
         def work(db, touched, t):
-            rid = touched("records", rep.set_rank(db, key, n, t), new=True)
+            rid = touched("records", rep.set_rank(db, key, n, t, at, typed is not None), new=True)
             if n is None:
                 said = f"{by}: rank not set."
-            elif was is not None and was[0] == n:
+            elif typed is not None:
+                said = f"{by}: {at:,} reputation, {ranks[n]['name']}."
+            elif was is not None and was.rank == n:
                 said = f"{by}: still {ranks[n]['name']}. Counting from here."
             else:
                 said = f"{by}: you're {ranks[n]['name']}."
             data = {"with": by, "rank": ranks[n]["name"] if n is not None else None}
+            if typed is not None:
+                data["amount"] = at
             return Said(said, "record", rid, data, None)
 
         return self._change("rank", work)

@@ -1,5 +1,5 @@
 """Your reputation with the game's factions, for every tool to ask (spec decisions 401.1 to
-401.3, and 402.1 for your ranks).
+401.3, and 402.1 and 402.2 for where you stand).
 
 **The game never says how you stand.** What's known is which contracts of yours are over, from
 its log, and what each gives, from its own files (``contracts.py``). So this adds up what you
@@ -11,9 +11,9 @@ gained, and never calls it the game's figure.
 - **By the contract's own id;** by its whole title when the log or the files haven't got that.
   When titles lead to more than one faction, the player says which, once for each title.
 - **One that was shared with you is kept apart:** how much of it the game gives isn't known.
-- **Your rank is what you say it is.** What you gained since then says about how much is left to
-  the next one, and when you should have it: the player is asked, and it's never changed by
-  itself.
+- **Your rank is what you say it is,** and so is your reputation, when you know it. What you
+  gained since then says about how much is left to the next rank, and when you should have it:
+  the player is asked, and it's never changed by itself.
 - **Nothing is kept of a contract that has no reputation.** One from another player can have
   their name in its title, so a title is only kept once it's known to be the game's.
 """
@@ -65,6 +65,19 @@ class Came(NamedTuple):
     """By track; None: which one it was for can't be told."""
     which: tuple[str, ...] = ()
     """The tracks it could be for, then; none: no contract by that title is in the files."""
+
+
+class Word(NamedTuple):
+    """Where you said you stand on a track."""
+
+    rank: int
+    """As the files have them now, from the lowest."""
+    t: int
+    at: int | None
+    """The reputation what you gained since is added to; None below 0, where a rank alone
+    doesn't say it."""
+    typed: bool
+    """You said the reputation itself, not only the rank."""
 
 
 class Reputation:
@@ -259,30 +272,45 @@ class Reputation:
 
     # ------------------------------------------------------------ your ranks
 
-    def set_rank(self, db: sqlite3.Connection, key: str, n: int | None, t: int) -> str:
+    def set_rank(
+        self,
+        db: sqlite3.Connection,
+        key: str,
+        n: int | None,
+        t: int,
+        at: int | None = None,
+        typed: bool = False,
+    ) -> str:
         """You have the track's ``n``th rank now, from the lowest; None: you don't say. What you
-        gained is counted from here."""
+        gained is counted from here: from ``at``, or from where the rank starts."""
         track = self.tracks[key]
         rank = track["ranks"][n] if n is not None else None
+        own = None if at is None else {"from": "typed" if typed else "counted"}
         return self.sessions.ledger.record(
             db,
             tool=KEEPER,
             type="rank",
             direction="none",
             measure=RANK,
-            amount=rank["min"] if rank else 0,
+            amount=at if at is not None else rank["min"] if rank else 0,
             unit="count",
             t=t,
             whose=self.sessions.handle,
             key=(f"{track['by']}, {track['work']}", rank["name"] if rank else None, None),
             what_id=f"track:{key}",
             source="entered",
+            details=own,
         )
 
-    def said(self) -> dict[str, tuple[int, int]]:
-        """The rank you said last for each track: which one, as the files have them now, and
-        when."""
-        out: dict[str, tuple[int, int]] = {}
+    def rank_at(self, key: str, rep: float) -> int | None:
+        """The rank a reputation comes to; None: it's below the lowest."""
+        under = [i for i, x in enumerate(self.tracks[key]["ranks"]) if x["min"] <= rep]
+        return under[-1] if under else None
+
+    def said(self) -> dict[str, Word]:
+        """What you said last of each track. When the game's ranks have changed since, a
+        reputation you typed says which one it is now, and else the rank's name does."""
+        out: dict[str, Word] = {}
         for r in self.sessions.store.db.execute(
             "SELECT * FROM records WHERE measure = ? ORDER BY t, rowid", (RANK,)
         ):
@@ -290,42 +318,52 @@ class Reputation:
             out.pop(key, None)
             if r["kind"] is None or key not in self.tracks:
                 continue
-            ranks = self.tracks[key]["ranks"]
-            same = [i for i, x in enumerate(ranks) if x["name"] == r["kind"]]
-            under = [i for i, x in enumerate(ranks) if x["min"] <= r["amount"]]
-            if same or under:  # by its name, else where it started
-                out[key] = (same[0] if same else under[-1], r["t"])
+            ranks, rep = self.tracks[key]["ranks"], int(r["amount"])
+            by = json.loads(r["details"]).get(KEEPER, {}).get("from")
+            same = next((i for i, x in enumerate(ranks) if x["name"] == r["kind"]), None)
+            under = self.rank_at(key, rep)
+            n = under if same is None or (by == "typed" and under is not None) else same
+            if n is None:
+                continue
+            start = ranks[n]["min"]
+            at = rep if by and n == under else start if start >= 0 else None
+            out[key] = Word(n, r["t"], at, by == "typed" and n == under)
         return out
 
     def standing(self, key: str, came: list[Came] | None = None) -> dict | None:
-        """How you stand on a track, as far as that can be told; None when you haven't said your
-        rank. ``left`` is about how much there is to the next one, counted from where your rank
-        starts; None at the highest, and below 0, where nobody knows where you are.
-        ``should``: what you gained since is enough for this one."""
+        """How you stand on a track, as far as that can be told; None when you haven't said.
+        ``now`` is about the reputation you have, counted from what you typed or else from where
+        your rank starts; None when only a rank below 0 was said, where nobody knows where you
+        are. ``left`` is about how much there is to the next rank; None then too, and at the
+        highest. ``exact``: you typed it, and nothing came since. ``should``: what you gained
+        since is enough for this one."""
         if (said := self.said().get(key)) is None:
             return None
-        n, t = said
         ranks = self.tracks[key]["ranks"]
-        since = [
+        after = [
             x
             for x in (self.all() if came is None else came)
-            if x.rep and key in x.rep and not x.shared and x.row["t"] > t
+            if x.rep and key in x.rep and x.row["t"] > said.t
         ]
+        since = [x for x in after if not x.shared]
         gained = sum(x.rep[key] for x in since if x.rep)
-        at, more = ranks[n]["min"], ranks[n + 1 :]
         out = {
-            "rank": n,
-            "t": t,
+            "rank": said.rank,
+            "t": said.t,
             "gained": gained,
             "n": sum(x.how == "complete" for x in since),
+            "now": None,
+            "typed": said.typed,
+            "exact": said.typed and not any(x.rep[key] for x in after if x.rep),
             "left": None,
             "should": None,
         }
-        if more and at >= 0:
-            out["left"] = max(0, more[0]["min"] - at - gained)
-            reached = [i for i, x in enumerate(ranks) if x["min"] <= at + gained]
-            if reached[-1] > n:
-                out["should"] = reached[-1]
+        if said.at is not None:
+            now = out["now"] = said.at + gained
+            if more := ranks[said.rank + 1 :]:
+                out["left"] = max(0, more[0]["min"] - now)
+                if (reached := self.rank_at(key, now)) is not None and reached > said.rank:
+                    out["should"] = reached
         return out
 
     # ------------------------------------------------------------ for the page
@@ -378,8 +416,8 @@ class Reputation:
                         "shared": x.shared,
                     }
                 )
-        for key, (_, t) in self.said().items():  # a rank counts before the first contract does
-            tracks.setdefault(key, self._empty(key)).setdefault("t", t)
+        for key, word in self.said().items():  # a rank counts before the first contract does
+            tracks.setdefault(key, self._empty(key)).setdefault("t", word.t)
         for key, track in tracks.items():
             track["ranks"] = self.tracks[key]["ranks"]
             track["standing"] = self.standing(key, came)

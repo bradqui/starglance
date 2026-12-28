@@ -272,6 +272,74 @@ def test_the_highest_rank_and_one_below_nothing_have_no_distance(book):
     assert standing(book)["left"] is None and standing(book)["should"] is None
 
 
+def test_a_reputation_you_type_says_the_rank_and_is_counted_on(book):
+    out = book.do("rank", track=HAUL, amount=1650)
+    assert out["said"] == "Example Yards: 1,650 reputation, Regular."
+    at = standing(book)
+    assert (at["rank"], at["now"], at["left"]) == (1, 1650, 350)
+    assert at["typed"] and at["exact"]
+    later = book.tools.clock()
+    book.over("Haul a to b", "c-haul", t=later + 1)
+    at = standing(book)
+    assert (at["now"], at["left"], at["should"], at["exact"]) == (1800, 200, None, False)
+    book.over("Big haul", "c-big", t=later + 2)
+    assert (standing(book)["now"], standing(book)["should"]) == (2200, 2)
+    book.tools.clock.t += 60_000
+    yes = book.do("rank", track=HAUL, rank=2)
+    at = standing(book)
+    assert (at["rank"], at["now"], at["typed"]) == (2, 2200, False), "what was counted is kept"
+    book.do("undo", rev=yes["undo"])
+    assert (standing(book)["rank"], standing(book)["now"]) == (1, 2200)
+    book.do("rank", track=HAUL, rank=1)
+    at = standing(book)
+    assert (at["now"], at["left"], at["should"], at["typed"]) == (1650, 350, None, False), "not yet"
+    book.tools.clock.t += 60_000
+    book.do("rank", track=HAUL, rank=0)
+    assert (standing(book)["now"], standing(book)["left"]) == (0, 500), "another rank wins"
+
+
+def test_one_shared_with_you_makes_a_typed_one_an_estimate(book):
+    book.do("rank", track=HAUL, amount=600)
+    book.over("Big haul", "c-big", t=book.tools.clock() + 1, shared=True)
+    assert (standing(book)["now"], standing(book)["exact"]) == (600, False)
+
+
+def ranked(book: Book, *ranks: tuple[str, int]) -> None:
+    """The game was updated, and the haulers' ranks are these."""
+    haul = {**READ["tracks"][HAUL], "ranks": [{"name": n, "min": m} for n, m in ranks]}
+    book.tools.reputation.know({**READ, "tracks": {**READ["tracks"], HAUL: haul}})
+
+
+def test_a_reputation_below_nothing_can_be_typed(book):
+    ranked(book, ("Hostile", -500), ("Newcomer", 0), ("Regular", 500))
+    book.do("rank", track=HAUL, rank=0)
+    assert (standing(book)["now"], standing(book)["left"]) == (None, None)
+    book.do("rank", track=HAUL, amount=-300)
+    at = standing(book)
+    assert (at["rank"], at["now"], at["left"]) == (0, -300, 300)
+    with pytest.raises(ValueError, match="lowest rank starts at -500"):
+        book.do("rank", track=HAUL, amount=-501)
+
+
+def test_after_an_update_a_typed_one_finds_its_rank_by_the_number(book):
+    book.do("rank", track=HAUL, amount=1650)
+    book.do("rank", track=GUILD, rank=1)
+    ranked(book, ("Newcomer", 0), ("Regular", 300), ("Senior", 1500), ("Trusted", 3000))
+    at = standing(book)
+    assert (at["rank"], at["now"], at["left"]) == (2, 1650, 1350)
+    book.do("rank", track=HAUL, rank=1)
+    assert (standing(book)["rank"], standing(book)["now"]) == (1, 300)
+    ranked(book, ("Newcomer", 0), ("Regular", 400), ("Trusted", 3000))
+    assert (standing(book)["rank"], standing(book)["now"]) == (1, 400), "a rank goes by its name"
+
+
+def test_what_isnt_a_reputation_isnt_taken(book):
+    for amount in (1.5, float("nan"), float("inf"), 10**12, True, "600"):
+        with pytest.raises(ValueError):
+            book.do("rank", track=HAUL, amount=amount)
+    assert standing(book) is None
+
+
 def test_a_rank_counts_with_no_contract_and_can_be_taken_back(book):
     book.do("rank", track=GUILD, rank=1)
     (guild,) = book.state["tracks"]
