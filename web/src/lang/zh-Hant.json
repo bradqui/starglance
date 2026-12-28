@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "每個軍階都需要名稱、2 到 4 個字母的簡稱和一個級別。",
   "error.rank.not_found": "沒有這個軍階",
   "error.rank.two_starting": "只能有一個軍階作為起始軍階。",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "有一個軍階的鍵，中樞讀不了。",
   "error.refinery.bad_cost": "費用：應為數字。",
   "error.refinery.bad_time": "時間：應為數字。",
   "error.refinery.bad_yield": "{what} 的產出：應為數字。",

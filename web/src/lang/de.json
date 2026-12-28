@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "Jeder Rang braucht einen Namen, eine Kurzform aus 2 bis 4 Buchstaben und eine Stufe.",
   "error.rank.not_found": "kein solcher Rang",
   "error.rank.two_starting": "Nur ein Rang kann der Startrang sein.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "Einer der Ränge hat einen Schlüssel, den der Hub nicht lesen kann.",
   "error.refinery.bad_cost": "Kosten: eine Zahl.",
   "error.refinery.bad_time": "Dauer: eine Zahl.",
   "error.refinery.bad_yield": "Ertrag von {what}: eine Zahl.",

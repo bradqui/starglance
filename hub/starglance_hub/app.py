@@ -1374,9 +1374,12 @@ class Hub:
         except NoAdminLeft as exc:
             raise _answer(409, exc.said) from None
         except ValueError as exc:
-            # Not the hub's sentence: a rank's key Python can't read as a number, in
-            # Python's words, passed on as a value (decision 331.1).
-            raise _json_error(409, "{detail}", "rank.unreadable", detail=str(exc)) from None
+            # A rank's key Python can't read as a number (digits that aren't 0 to 9). Said
+            # in the hub's own words: Python's go to the log, never into an answer.
+            log.info("A rank's key that couldn't be read: %r", exc)
+            raise _json_error(
+                409, "One of the ranks has a key the hub can't read.", "rank.unreadable"
+            ) from None
         self.fleet.refresh_ranks()
         return web.json_response(self.db.ranks())
 

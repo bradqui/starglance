@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "Cada patente precisa de um nome, uma forma curta de 2 a 4 letras e um nível.",
   "error.rank.not_found": "patente inexistente",
   "error.rank.two_starting": "Só uma patente pode ser a patente inicial.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "Uma das patentes tem uma chave que o hub não consegue ler.",
   "error.refinery.bad_cost": "Custo: um número.",
   "error.refinery.bad_time": "Tempo: um número.",
   "error.refinery.bad_yield": "Rendimento de {what}: um número.",

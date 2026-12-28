@@ -4695,7 +4695,7 @@
   "error.rank.incomplete": "Each rank needs a name, a 2 to 4 letter short form and a level.",
   "error.rank.not_found": "no such rank",
   "error.rank.two_starting": "Only one rank can be the starting rank.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "One of the ranks has a key the hub can't read.",
 
   "error.refinery.bad_cost": "Cost: a number.",
   "error.refinery.bad_time": "Time: a number.",

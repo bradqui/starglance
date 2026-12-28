@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "Cada rango necesita un nombre, una forma corta de 2 a 4 letras y un nivel.",
   "error.rank.not_found": "no existe ese rango",
   "error.rank.two_starting": "Solo un rango puede ser el rango inicial.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "Uno de los rangos tiene una clave que el hub no puede leer.",
   "error.refinery.bad_cost": "Coste: un número.",
   "error.refinery.bad_time": "Tiempo: un número.",
   "error.refinery.bad_yield": "Rendimiento de {what}: un número.",

@@ -4695,7 +4695,7 @@
   "error.rank.incomplete": "Chaque grade a besoin d’un nom, d’une forme courte de 2 à 4 lettres et d’un niveau.",
   "error.rank.not_found": "grade introuvable",
   "error.rank.two_starting": "Un seul grade peut être le grade de départ.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "L’un des grades a une clé que le hub ne peut pas lire.",
 
   "error.refinery.bad_cost": "Coût\u00a0: un nombre.",
   "error.refinery.bad_time": "Durée\u00a0: un nombre.",

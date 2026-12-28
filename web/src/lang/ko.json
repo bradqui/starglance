@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "각 계급에는 이름, 2~4자 약칭, 등급이 필요합니다.",
   "error.rank.not_found": "그런 계급이 없습니다",
   "error.rank.two_starting": "시작 계급은 하나만 될 수 있습니다.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "계급 중 하나에 허브가 읽을 수 없는 키가 있습니다.",
   "error.refinery.bad_cost": "비용: 숫자여야 합니다.",
   "error.refinery.bad_time": "시간: 숫자여야 합니다.",
   "error.refinery.bad_yield": "{what}의 산출량: 숫자여야 합니다.",

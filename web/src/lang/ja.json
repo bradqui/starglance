@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "各階級には、名前、2～4文字の略称、レベルが必要です。",
   "error.rank.not_found": "その階級はありません",
   "error.rank.two_starting": "開始時の階級にできるのは1つだけです。",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "階級の1つに、ハブが読み取れないキーがあります。",
   "error.refinery.bad_cost": "費用：数値が必要です。",
   "error.refinery.bad_time": "時間：数値が必要です。",
   "error.refinery.bad_yield": "{what}の収量：数値が必要です。",

@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "A ogni grado servono un nome, una sigla da 2 a 4 lettere e un livello.",
   "error.rank.not_found": "grado inesistente",
   "error.rank.two_starting": "Solo un grado può essere il grado di partenza.",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "Uno dei gradi ha una chiave che l’hub non riesce a leggere.",
   "error.refinery.bad_cost": "Costo: un numero.",
   "error.refinery.bad_time": "Durata: un numero.",
   "error.refinery.bad_yield": "Resa di {what}: un numero.",

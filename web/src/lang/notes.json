@@ -2479,7 +2479,7 @@
   "error.prep.too_many": { "note": "{most} is a number." },
   "error.rank.bad_list": { "note": "An answer to a program that asked wrongly (a bot, a script, another version): a player rarely sees it. The names in it are what the program sends: leave them as they are. {most} is a number." },
   "error.rank.not_found": { "note": "An answer to a program that asked wrongly (a bot, a script, another version): a player rarely sees it." },
-  "error.rank.unreadable": { "note": "The whole sentence is somebody else's words (a library's, Windows' or GitHub's), in English as they came. Leave it as it is." },
+  "error.rank.unreadable": { "note": "An admin's request named a rank by a key (its id) that can't be read as a number. Only a request written by hand gets this." },
   "error.refinery.bad_cost": { "note": "An answer to a program that asked wrongly: a player rarely sees it." },
   "error.refinery.bad_time": { "note": "An answer to a program that asked wrongly: a player rarely sees it." },
   "error.refinery.bad_yield": { "note": "{what} is an ore's name with its quality where it has one (Gold 640)." },

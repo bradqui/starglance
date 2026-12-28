@@ -63,8 +63,8 @@ is suspended.`` to the person), each got its own code."""
 
 NOT_A_SENTENCE = {
     "{detail}": "what a library said, passed on as it is where the hub has always answered "
-    "with just that (bad JSON on the agents' socket, a rank's key Python can't read): each "
-    "place has its own code, so a language can say what it was that couldn't be read",
+    "with just that (a message on the agents' socket that can't be read): the place has its "
+    "own code, so a language can say what it was that couldn't be read",
 }
 """Templates that are only a value. The rule that a sentence has one code isn't for them."""
 

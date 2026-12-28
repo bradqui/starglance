@@ -4740,7 +4740,7 @@
   "error.rank.incomplete": "每个军衔都需要名称、2 到 4 个字母的简称和一个级别。",
   "error.rank.not_found": "没有这个军衔",
   "error.rank.two_starting": "只能有一个军衔作为起始军衔。",
-  "error.rank.unreadable": "{detail}",
+  "error.rank.unreadable": "有一个军衔的键，中枢读不了。",
   "error.refinery.bad_cost": "费用：应为数字。",
   "error.refinery.bad_time": "时间：应为数字。",
   "error.refinery.bad_yield": "{what} 的产出：应为数字。",

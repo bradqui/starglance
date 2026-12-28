@@ -219,7 +219,7 @@
   "rank.incomplete": "Each rank needs a name, a 2 to 4 letter short form and a level.",
   "rank.not_found": "no such rank",
   "rank.two_starting": "Only one rank can be the starting rank.",
-  "rank.unreadable": "{detail}",
+  "rank.unreadable": "One of the ranks has a key the hub can't read.",
   "report.bad_status": "status is new, forwarded or not_a_bug",
   "report.damaged": "The report is damaged.",
   "report.not_found": "no such report",
