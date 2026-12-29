@@ -17,6 +17,7 @@
   import { asPC, view } from "../../../lib/remote.svelte";
   import { snug } from "../../../lib/snug.svelte";
   import { toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { nameSaid } from "../../../lib/twins";
   import "../shop.css";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
@@ -179,8 +180,8 @@
   const asked = $derived(purchases.some((p) => p.asks || p.wanted.length));
 
   const ships = $derived(spots.filter((x) => x.kind === "ship"));
-  const rowsIn = (x: Where) => byWhat(pick(x.things, "", kind, all)).length;
-  const spotRows = $derived(spots.map((x) => ({ key: x.key, name: x.name, ship: x.kind === "ship", n: past || !placed(kind) ? byWhat(x.things).length : rowsIn(x) })));
+  const rowsIn = (x: Where) => byWhat(pick(x.things, "", kind, all), known).length;
+  const spotRows = $derived(spots.map((x) => ({ key: x.key, name: x.name, ship: x.kind === "ship", n: past || !placed(kind) ? byWhat(x.things, known).length : rowsIn(x) })));
   const kinds = $derived.by(() => {
     if (tracks) return [];
     if (bought) return boughtKinds(shop!, purchases, !missing);
@@ -208,8 +209,8 @@
   );
   const grouped = $derived(!past && !at && tab === "where");
   /** By where: each heading's things, added up there. A row's key says which heading it's under. */
-  const heads = $derived(grouped && things ? shown.map((x) => ({ x, rows: byWhat(x.things).map((r) => ({ ...r, key: `${x.key} ${r.key}` })) })) : []);
-  const flat = $derived(things && !gone ? byWhat(pick(at?.things ?? all, q, kind, all)) : []);
+  const heads = $derived(grouped && things ? shown.map((x) => ({ x, rows: byWhat(x.things, known).map((r) => ({ ...r, key: `${x.key} ${r.key}` })) })) : []);
+  const flat = $derived(things && !gone ? byWhat(pick(at?.things ?? all, q, kind, all), known) : []);
   const left = $derived(gone ? pick(went, q, kind, all) : []);
   const STEP = 100;
   let mostGone = $state(STEP);
@@ -223,7 +224,7 @@
   const inFold = (x: { rows: unknown[]; asks: unknown[] }) => x.rows.length + x.asks.length;
   const nothing = $derived(!(at ? flat : grouped ? heads : flat).length);
   /** What a search would find without a place or a kind. */
-  const elsewhere = $derived(searching && things && !past && !whole && nothing ? byWhat(pick(all, q, "", all)).length + inFold(folds.print) + inFold(folds.faction) : 0);
+  const elsewhere = $derived(searching && things && !past && !whole && nothing ? byWhat(pick(all, q, "", all), known).length + inFold(folds.print) + inFold(folds.faction) : 0);
   /** What a search finds in what's past, where it isn't shown. */
   const also = $derived.by(() => {
     if (!searching || !things || past || at) return [];
@@ -353,7 +354,7 @@
   <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => (sel = picked("thing") === x.key || (lit(x) && x.parts.length === 1) ? null : { is: "thing", key: x.key })}>
     <Mark thing={it} known={known[it.id]} />
     <span class="what">
-      <span class="name">{called(x)}</span>
+      <span class="name">{nameSaid(called(x), known[it.id]?.category, known[it.id]?.twin)}</span>
       <span class="sub">{[it.kind === "inert" ? "" : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
@@ -477,7 +478,7 @@
                   {#each latest(searching ? folds.print.rows : folds.print.rows.filter((b) => b.by !== "start"), FEW) as b (b.id)}
                     <button type="button" class="item pictured" data-row={b.id} class:on={picked("print") === b.id} aria-pressed={picked("print") === b.id} onclick={() => toggle("print", b.id)}>
                       <SectionTile section={b.section} />
-                      <span class="what"><span class="name">{b.name}</span><span class="sub">{b.category}</span></span>
+                      <span class="what"><span class="name">{nameSaid(b.name, b.category, b.twin)}</span><span class="sub">{b.category}</span></span>
                       <span class="chip">{t("ledger.fold.blueprint")}</span>
                     </button>
                   {/each}

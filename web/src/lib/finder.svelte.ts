@@ -55,6 +55,8 @@ export interface FinderRow {
   /** Null for what nobody sells. */
   near: Offer | null;
   low: number | null;
+  /** Another kind of thing has this name too (PR.1). */
+  twin?: boolean;
 }
 
 export interface FinderResults {
@@ -73,6 +75,8 @@ export interface FinderResults {
 }
 
 export interface FinderItem {
+  /** Another kind of thing has this name too (PR.1). */
+  twin?: boolean;
   id: string;
   name: string;
   section: string;

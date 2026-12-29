@@ -3022,6 +3022,8 @@
   "req.amount.scu": { "note": "An amount of cargo or material: 0.42 SCU." },
   "kit.suggest.here": { "note": "Beside a place a text field offers: the place the player is at now, in the game." },
   "kit.suggest.many": { "note": "How many names a text field offers for what's typed. Only a screen reader says it." },
+  "item.twin": { "note": "An item's name, when another kind of item has the same one: {what} is what this one is (Helmet, Torso)." },
+  "item.piece.torso": { "note": "The chest piece of a set of armor." },
   "req.adding.to": { "note": "A label before the list the Market adds to." },
   "req.adding.new": { "note": "The last line of the pick list beside 'Adding to': what's added next asks for the new list's name." },
   "quarry.now.title": { "note": "The small title of the card about the session that's running now." },

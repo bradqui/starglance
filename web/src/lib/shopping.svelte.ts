@@ -8,6 +8,7 @@ import type { Get, Offer, Way } from "./finder.svelte";
 import { maybe, t, whole } from "./lang/lang.svelte";
 import { andList } from "./mining";
 import { changeFailed, changeSaid, toolCall, toolPick, type Changed, type ChangeSaid, type UndoState } from "./tools.svelte";
+import { hasTwin, nameSaid } from "./twins";
 
 /** Some of what you have: how many, where, and what you paid for each. */
 export interface Held {
@@ -374,6 +375,9 @@ const GAME_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 function isIt(l: Line, thing: { id: string; name: string }): boolean {
   return l.ref === thing.id && (GAME_ID.test(l.ref) || l.what.toLowerCase() === thing.name.toLowerCase());
 }
+
+/** A line's name; with what it is, when another kind of thing by that name is on a list too. */
+export const lineName = (l: Line): string => nameSaid(l.what, l.category, hasTwin(l.what, l.category, (shopping.part?.lists ?? []).flatMap((x) => x.lines)));
 
 /** The open lists that want something, with how many. */
 export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number }[] {

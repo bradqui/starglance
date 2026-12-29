@@ -11,7 +11,7 @@
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { lootPlaceSaid } from "../../../lib/loot";
-  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -184,7 +184,7 @@
   <button type="button" class="item pictured" data-line={l.id} class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
     <SectionTile section={l.section} />
     <span class="what">
-      <span class="name">{l.what}</span>
+      <span class="name">{lineName(l)}</span>
       <span class="sub">{l.category}</span>
       <span class="sub">{status(l)}</span>
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
@@ -327,7 +327,7 @@
                   {#each yours as l (l.id)}
                     {#each l.have as h (h.id)}
                       <div class="go">
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
+                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
                         <span class="note num">{yoursSaid(l, h)}</span>
                         {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>{l.unit === "SCU" ? t("req.use.amount", { amount: much(Math.min(h.n, l.left), "SCU") }) : t("req.use.count", { n: h.n })}</button>{/if}
                       </div>
@@ -349,7 +349,7 @@
                       {@const trusted = trust(l.offer!, prices.state?.patch, now)}
                       {#snippet aged(words: string)}<span class:late={l.offer!.old}>{words}</span>{/snippet}
                       <div class="go">
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
+                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
                         <span class="note num"
                           >{#if l.unit === "SCU"}<T id="req.stop.scu" values={{ amount: much(l.offer!.buys ?? l.left, "SCU"), boxes: (l.offer!.buys ?? 0) > l.left ? "yes" : "no", needs: much(l.left, "count"), cost: price(lineCost(l)), rent, age: trusted }} w={aged} />{:else}<T id="req.stop.count" values={{ n: String(l.left), price: price(l.offer!.price), rent, age: trusted }} w={aged} />{/if}</span
                         >
@@ -370,7 +370,7 @@
                     {#if at || loots.length > 1}<p class="shopname">{at ? lootPlaceSaid(at) : t("req.loot.anywhere")}</p>{/if}
                     {#each ls as l (l.id)}
                       <div class="go" class:two={!edits}>
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button>
+                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
                         <span class="note num">{t("req.loot.left", { n: String(l.left) })}</span>
                         {#if edits}<button type="button" class="set-btn small" disabled={shopping.busy} title={t("req.loot.got", { n: l.left, count: String(l.left) })} onclick={() => changeShopping({ action: "got", need: l.id, amount: l.left, place: known?.here ?? "" })}>{t("req.got.it")}</button>{/if}
                       </div>
@@ -396,7 +396,7 @@
               {#if nowhere.length && priced}
                 <section class="step nowhere">
                   <h3>{t("req.nowhere.title")}<span class="note">{t("req.nowhere.note")}</span></h3>
-                  {#each nowhere as l (l.id)}<div class="go"><button type="button" class="link" onclick={() => (line = l.id)}>{l.what}</button><span class="note num">{much(l.left, l.unit)}</span></div>{/each}
+                  {#each nowhere as l (l.id)}<div class="go"><button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button><span class="note num">{much(l.left, l.unit)}</span></div>{/each}
                 </section>
               {:else if nowhere.length}
                 {#each nowhere as l (l.id)}{@render lineRow(l)}{/each}
@@ -408,7 +408,7 @@
                     {@const waits = waitsFor(l, materials)}
                     {@const ready = canCraft(l, materials)}
                     <div class="go" class:two={!ready || !edits}>
-                      <button type="button" class="link" onclick={() => (line = l.id)}>{l.what}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
+                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
                       <span class="note num">{t("req.craft.left", { n: String(l.left) })}</span>
                       {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>{t("req.craft.did", { n: String(ready) })}</button>{/if}
                     </div>

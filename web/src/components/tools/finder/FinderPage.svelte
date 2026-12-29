@@ -40,6 +40,7 @@
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { beside } from "../../../lib/told";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import { nameSaid } from "../../../lib/twins";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
@@ -539,7 +540,7 @@
                   <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
                     <SectionTile section={r.section} />
                     <span class="what">
-                      <span class="name">{r.name}</span>
+                      <span class="name">{nameSaid(r.name, r.category, r.twin)}</span>
                       <span class="sub">{r.category}</span>
                       <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
                       <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: String(x.amount) })).join(", ")}>{t("market.row.listed", { n: String(on.reduce((n, x) => n + x.amount, 0)) })}</span>{/if}</span>
