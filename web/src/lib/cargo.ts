@@ -1,6 +1,7 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import type { Stray } from "./mining";
 import type { BlueprintsState } from "./blueprints";
 import type { BoughtState } from "./bought";
 import { fixed, maybe, t, whole } from "./lang/lang.svelte";
@@ -58,6 +59,8 @@ export interface CargoState {
   /** How many more did, and how many before that. */
   gone_older: number;
   gone_past: number;
+  /** Pods entered as items, that Quarry asks about (decision 450.1). */
+  strays?: Stray[];
   /** For how many days Gone and Bought show something; 0: no limit (decision 411.2). */
   days: number;
   places: Spot[];
@@ -371,8 +374,8 @@ export function tileWord(x: Thing): string {
 export const isFitted = (it: Thing): boolean => it.how === "fitted";
 
 /** What's directly in it that's the player's to say about when it moves: what another tool
- * runs goes along, and so do what's fitted to it and raw ore, which no station takes. */
-export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && x.kind !== "ore" && !isFitted(x));
+ * runs goes along, and so do the pods on its rack, what's fitted to it and raw ore, which no station takes. */
+export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && x.kind !== "ore" && !isFitted(x) && x.how !== "attached");
 
 /** Everything in it, at any depth. */
 export function inside(it: Thing, all: Thing[]): Thing[] {

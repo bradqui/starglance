@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, loadSlots, marks, misfit, podKind, podShort, oreColour, sameBag, ownedTwin, parseQuality, rateOf, roomOf, saveSlots, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
+import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, freePods, inertShare, loadSlots, marks, misfit, podKind, podShort, oreColour, sameBag, ownedTwin, parseQuality, rateOf, roomOf, saveSlots, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -62,6 +62,12 @@ it("has an ore the app once spelled its own way as the one it is, with its color
   saveSlots({ Quantanium: 3, Quantainium: 5 });
   expect(loadSlots()).toEqual({ Quantainium: 5 });
   vi.unstubAllGlobals();
+});
+
+it("has the empty pods of a kind that are on no ship", () => {
+  const all = [bag(1, 0, { in: null }), bag(2, 3, { in: null }), bag(3, 0, { in: "s" }), bag(4, 0, { in: null, type: "other" })];
+  expect(freePods(all, { id: all[0].type }).map((b) => b.id)).toEqual(["b1"]);
+  expect(freePods(all, undefined)).toEqual([]);
 });
 
 describe("numbers", () => {

@@ -14,6 +14,7 @@
     bagNames,
     bagRows,
     bagsFor,
+    freePods,
     bandOf,
     inertShare,
     loadSlots,
@@ -37,7 +38,8 @@
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { didSayAll } from "../../../lib/didsay";
   import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
-  import { t } from "../../../lib/lang/lang.svelte";
+  import { placeSaid } from "../../../lib/cargo";
+  import { listed, t } from "../../../lib/lang/lang.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
   import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
@@ -57,6 +59,7 @@
   import RemoveForm from "./RemoveForm.svelte";
   import ShipCard from "./ShipCard.svelte";
   import Wanted from "./Wanted.svelte";
+  import PodsAsk from "../PodsAsk.svelte";
 
   let { state: m, host }: { state: MiningState; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -374,6 +377,13 @@
     const ship = m.ships.find((s) => s.id === bagWhere);
     return ship?.role === "mining" && bagHow === "attached" ? misfit(bagKinds.find((k) => k.id === bagType), ship.room, ship.name) : "";
   });
+  /** Pods of the kind picked that are on no ship: those first, so none is there twice (450.1). */
+  const spare = $derived(bagWhere === "station" ? [] : freePods(m.bags, bagKinds.find((k) => k.id === bagType)));
+  const spareAt = $derived([...new Set(spare.map((b) => (b.place ? placeSaid(b.place) : t("ledger.unsaid"))))]);
+  const useN = $derived(Math.min(spare.length, Math.max(1, bagCount)));
+  async function useSpare() {
+    if (await call({ action: "bags_move", ids: spare.slice(0, useN).map((b) => b.id), to: bagWhere, how: bagHow })) addingBags = false;
+  }
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
@@ -566,6 +576,7 @@
       <button type="button" class="set-btn primary opened" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>{t("quarry.contents.update_ship", { ship: nowShip.name })}</button>
     {/if}
   </section>
+  <PodsAsk strays={m.strays ?? []} {writes} {busy} onsay={(there) => void call({ action: "pods", ids: (m.strays ?? []).map((x) => x.id), there })} />
 
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
        column beside the two, which only narrow for it. -->
@@ -646,6 +657,9 @@
               <PlaceField bind:value={bagPlace} label={t("quarry.station.which")} />
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">{t("quarry.bags.add.how")}<Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={bagHow} label={t("quarry.how.label")} /></div>
+            {/if}
+            {#if spare.length}
+              <p class="small full spare" aria-live="polite">{t("quarry.bags.add.have", { n: spare.length, where: listed(spareAt) })} <button type="button" class="set-btn small" disabled={busy} onclick={useSpare}>{t("quarry.bags.add.use", { n: useN })}</button></p>
             {/if}
             {#if bagMisfit}<p class="muted small full" aria-live="polite">{bagMisfit}</p>{/if}
             <span class="btns full">

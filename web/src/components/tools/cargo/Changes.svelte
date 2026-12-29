@@ -32,6 +32,9 @@
   const loose = $derived(load.some((x) => x.in === thing.id && ["ore", "inert"].includes(x.kind)));
   const lost = $derived(holds(load.filter((x) => x.kind !== "ship")));
   const kept = $derived(load.filter((x) => x.kind === "ship").map(title));
+  const pod = $derived(thing.kind === "bag");
+  /** What's in a pod goes where the pod goes. */
+  const inPod = $derived(all.some((x) => x.id === thing.in && x.kind === "bag"));
   /** The ships it can go in: never itself. One it's inside of already is where it is. */
   const others = $derived(ships.filter((s) => s.id !== thing.id && s.id !== thing.in));
 
@@ -68,7 +71,7 @@
     some = "";
     paid = "";
     called = title(thing);
-    rest = "";
+    rest = pod ? "along" : ""; // what's in a pod that's gone is gone with it
     to = { into: null, place: thing.place === here ? "" : here };
     if (what === "destroyed" || ((what === "used" || what === "lost") && thing.n === 1 && !bySCU)) void say(what);
     else if (what === "forget" && !also && !full) void say(what);
@@ -113,7 +116,7 @@
    * and the one that answers its question say the same word: `ledger.change.<what>`. */
   const CHOICES = ["move", "rename", "used", "sold", "lost", "destroyed"] as const;
   /** The game has no way to sell a ship, and one that's destroyed is claimed again (decision 380.2). */
-  const choices = $derived(CHOICES.filter((c) => !(bought && c === "move") && (ship ? c === "move" || c === "rename" || (c === "destroyed" && thing.mine) : c !== "rename" && c !== "destroyed")));
+  const choices = $derived(CHOICES.filter((c) => !((bought || inPod) && c === "move") && !(pod && full && (c === "used" || c === "sold")) && (ship ? c === "move" || c === "rename" || (c === "destroyed" && thing.mine) : c !== "rename" && c !== "destroyed")));
   const removing = $derived(ship ? t("ledger.change.remove.title_ship") : bought ? t("ledger.change.remove.title_bought", { tool: toolName("cargo"), bought: t("ledger.bought.title") }) : t("ledger.change.remove.title"));
   /** What becomes of what's in a ship that goes: one whole sentence for each outcome. */
   const goes = $derived.by(() => {
@@ -153,7 +156,9 @@
   {#if open === "forget"}
     <div class="still" transition:fold onintroend={clear} role="group" aria-label={t("ledger.change.forget.ask")}>
       <p>{t("ledger.change.forget.ask")} {also}</p>
-      {#if full}
+      {#if full && pod}
+        {#if goes}<p class="sub">{goes}</p>{/if}
+      {:else if full}
         <div class="set-field rest">
           <span>{t("ledger.change.forget.rest", { things: full })}</span>
           <Seg options={[{ id: "along", label: t("ledger.change.rest.along.gone") }, { id: "stay", label: t("ledger.change.rest.stay.kept") }]} bind:value={rest} label={t("ledger.change.forget.rest_label", { things: full })} />

@@ -1,4 +1,4 @@
-"""Pods entered in another tool than Quarry are Quarry's all the same (decision 0.2). Every kind
+"""Pods entered in another tool than Quarry are Quarry's all the same (decision 450.1). Every kind
 of pod and ship but the two that code names is made up."""
 
 import pytest

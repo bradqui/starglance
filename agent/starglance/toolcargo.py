@@ -752,7 +752,7 @@ class Cargo(Changing):
             ours = self._held(h)
         else:
             ours = h["kind"] in OWN or (keeper is not None and keeper.id in also.tools)
-        # A pod is changed here as in Quarry, which has every one (decision 0.2).
+        # A pod is changed here as in Quarry, which has every one (decision 450.1).
         return ours and (KEEPERS | ({keeper.id} if keeper else set())).issuperset(also.tools)
 
     def _held(self, h: sqlite3.Row) -> bool:

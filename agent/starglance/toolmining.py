@@ -1407,7 +1407,7 @@ class Mining(Selling, Changing):
         return self.ledger.turn(db, eid, "bag", bag.name, f"Pod {n}", bag.scu)
 
     def strays(self) -> list[dict]:
-        """Pods that are still items, from before Quarry had every pod (decision 0.2)."""
+        """Pods that are still items, from before Quarry had every pod (decision 450.1)."""
         return [
             {
                 "id": r["id"],

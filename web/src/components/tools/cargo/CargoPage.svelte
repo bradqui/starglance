@@ -23,6 +23,7 @@
   import SoldAlone from "../SoldAlone.svelte";
   import SoldAsk from "../SoldAsk.svelte";
   import AddThing from "./AddThing.svelte";
+  import PodsAsk from "../PodsAsk.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
   import Bought from "./Bought.svelte";
@@ -407,6 +408,7 @@
     {#if listShown && !prints && !stands && !tracks}
       <SoldAsk seen={shop?.sold ?? []} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
       <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
+      <PodsAsk strays={s?.strays ?? []} {writes} busy={cargo.busy} onsay={(there) => void changeCargo({ action: "pods", ids: (s?.strays ?? []).map((x) => x.id), there }, "mining")} />
     {/if}
     <div class="cols" class:aside class:open={panel && !single}>
       {#if aside}{@render filters()}{/if}
@@ -529,7 +531,7 @@
     </div>
   {/if}
   <!-- One for every view: the first thing added swaps an empty page for the list, and says so. -->
-  {#if s && writes}<Said tool={cargo} onundo={undo} />{/if}
+  {#if s && writes}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev }, cargo.by)} />{/if}
 </div>
 
 <style>

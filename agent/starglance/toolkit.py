@@ -171,7 +171,7 @@ class Tool:
 
     keeps: ClassVar[tuple[str, ...]] = ()
     """The kinds that are its own, so that every one you have is on its page, whichever tool it
-    was entered in (decision 0.2)."""
+    was entered in (decision 450.1)."""
 
     def __init__(self, sessions: ToolSessions) -> None:
         self.sessions = sessions

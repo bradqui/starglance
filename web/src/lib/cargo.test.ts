@@ -105,8 +105,8 @@ it("leads to the tool that runs a thing, and to none for the rest", () => {
 
 describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
-    const all = [thing("hull", { kind: "ship" }), thing("bars", { kind: "refined", unit: "SCU", in: "hull" }), thing("raw", { kind: "ore", unit: "SCU", in: "hull" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
-    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["bars", "pen", "rover"]); // no station takes raw ore
+    const all = [thing("hull", { kind: "ship" }), thing("bars", { kind: "refined", unit: "SCU", in: "hull" }), thing("raw", { kind: "ore", unit: "SCU", in: "hull" }), thing("rack", { kind: "bag", in: "hull", how: "attached" }), thing("pod", { kind: "bag", in: "hull", how: "stowed" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
+    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["bars", "pod", "pen", "rover"]); // no station takes raw ore
   });
   it("isn't asked about when it's fitted to the ship", () => {
     expect([isFitted(thing("gun", { how: "fitted" })), isFitted(thing("pen", { how: "stowed" }))]).toEqual([true, false]);

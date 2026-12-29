@@ -408,7 +408,7 @@ def test_other_bags_stay_and_its_pods_are_for_quarry(digger):
 
 
 def test_pods_you_have_elsewhere_go_on_with_it(digger):
-    """Bought ones are Quarry's too (decision 0.2), so they go on as any part does."""
+    """Bought ones are Quarry's too (decision 450.1), so they go on as any part does."""
     quarry = digger.tools.tool("mining")
     bags(digger, "game:pod_b", 1)
     quarry.bags_add("game:pod_b", 2, place="Lorville")
