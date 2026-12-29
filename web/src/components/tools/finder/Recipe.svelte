@@ -2,7 +2,8 @@
   // How an item is crafted (decision 360.3): what goes in, what better material changes, and who
   // gives the blueprint. All of it is what the game's own files say; where they say nothing, so
   // does this.
-  import { changeAt, changes, craftTime, howMuch, QUALITIES, who, type Recipe } from "../../../lib/recipes";
+  import { t } from "../../../lib/lang/lang.svelte";
+  import { changeAt, changeBy, changes, craftTime, howMuch, QUALITIES, who, type Recipe } from "../../../lib/recipes";
 
   let { recipe }: { recipe: Recipe } = $props();
   const better = $derived(changes(recipe));
@@ -18,27 +19,27 @@
 </script>
 
 <section>
-  <h3><span class="chip waychip craft">Craft</span><span class="sub">takes {craftTime(recipe.s)}</span></h3>
-  {#if recipe.pick < recipe.parts.length}<p class="sub">It takes {recipe.pick} of these {recipe.parts.length} parts.</p>{/if}
+  <h3><span class="chip waychip craft">{t("market.way.craft")}</span><span class="sub">{recipe.s ? t("market.recipe.takes", { time: craftTime(recipe.s) }) : t("market.recipe.takes_none")}</span></h3>
+  {#if recipe.pick < recipe.parts.length}<p class="sub">{t("market.recipe.pick", { pick: String(recipe.pick), n: String(recipe.parts.length) })}</p>{/if}
   <ul>
     {#each recipe.parts as part, i (i)}
       <li>
-        <span class="part sub">{part.name || "Part"}</span>
+        <span class="part sub">{part.name || t("market.recipe.part")}</span>
         {#each part.of as m, j (j)}
-          <span class="mat"><b>{#if j}<span class="sub or">or</span>{/if}{m.name}</b><span class="num">{howMuch(m)}</span></span>
-          {#if m.min > 1}<span class="sub">Quality {m.min} or better</span>{/if}
+          <span class="mat"><b>{#if j}<span class="sub or">{t("market.recipe.or")}</span>{/if}{m.name}</b><span class="num">{howMuch(m)}</span></span>
+          {#if m.min > 1}<span class="sub">{t("market.recipe.min", { min: String(m.min) })}</span>{/if}
         {/each}
       </li>
     {/each}
   </ul>
 
   {#if better.length}
-    <h4 class="label">What your materials' quality changes</h4>
+    <h4 class="label">{t("market.recipe.changes")}</h4>
     <table>
       <thead>
         <tr>
-          <th scope="col"><span class="hidden">What changes</span></th>
-          {#each QUALITIES as q (q.at)}<th scope="col"><span class="num">{q.at}</span><span class="sub">{q.label}</span></th>{/each}
+          <th scope="col"><span class="hidden">{t("market.recipe.changes_head")}</span></th>
+          {#each QUALITIES as q (q.at)}<th scope="col"><span class="num">{q.at}</span><span class="sub">{t(`market.recipe.quality.${q.id}`)}</span></th>{/each}
         </tr>
       </thead>
       <tbody>
@@ -46,8 +47,8 @@
           <tr>
             <th scope="row">{change.name}<span class="sub">{part}</span></th>
             {#each QUALITIES as q (q.at)}
-              {@const v = changeAt(change, q.at)}
-              <td class="num" class:good={q.at === 700} class:nil={v === null || parseFloat(v) === 0} title={v === null ? "The game's files don't say" : undefined}>{v ?? "?"}</td>
+              {@const n = changeBy(change, q.at)}
+              <td class="num" class:good={q.at === 700} class:nil={!n} title={n === null ? t("market.recipe.unknown") : undefined}>{changeAt(change, q.at) ?? "?"}</td>
             {/each}
           </tr>
         {/each}
@@ -55,25 +56,25 @@
     </table>
   {/if}
 
-  <h4 class="label">Its blueprint</h4>
-  {#if how.start}<p>You know this one from the start.</p>{/if}
+  <h4 class="label">{t("market.recipe.blueprint")}</h4>
+  {#if how.start}<p>{t("market.recipe.start")}</p>{/if}
   {#if how.from.length}
-    <p class="sub">Contracts that can give it:</p>
+    <p class="sub">{t("market.recipe.from")}</p>
     <ul>
       {#each all ? how.from : how.from.slice(0, FEW) as s, i (i)}
         <li>
           <b>{who(s)}</b>
-          {#if s.jobs.length}<span class="sub">{s.jobs.join(", ")}{s.more ? ", and more" : ""}</span>{/if}
+          {#if s.jobs.length}<span class="sub">{s.more ? t("market.recipe.jobs_more", { jobs: s.jobs.join(", ") }) : s.jobs.join(", ")}</span>{/if}
         </li>
       {/each}
     </ul>
     {#if how.from.length > FEW}
-      <button type="button" class="set-btn rest" aria-expanded={all} onclick={() => (all = !all)}>{all ? `Show only the first ${FEW}` : how.from.length === FEW + 1 ? "Show the other one" : `Show the other ${how.from.length - FEW}`}</button>
+      <button type="button" class="set-btn rest" aria-expanded={all} onclick={() => (all = !all)}>{all ? t("market.recipe.first", { n: String(FEW) }) : t("market.recipe.rest", { n: how.from.length - FEW })}</button>
     {/if}
   {/if}
-  {#if how.event}<p>{how.from.length || how.start ? "It's also a reward in some events." : "It's a reward in some events."}</p>{/if}
-  {#if !how.start && !how.event && !how.from.length}<p>The game's files don't say how you get it.</p>{/if}
-  <p class="sub foot">From your own game files, so it's for the version you have installed.</p>
+  {#if how.event}<p>{how.from.length || how.start ? t("market.recipe.event_also") : t("market.recipe.event")}</p>{/if}
+  {#if !how.start && !how.event && !how.from.length}<p>{t("market.recipe.nowhere")}</p>{/if}
+  <p class="sub foot">{t("market.recipe.foot")}</p>
 </section>
 
 <style>

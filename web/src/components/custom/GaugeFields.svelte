@@ -6,10 +6,11 @@
   import type { PanelCtx } from "../../lib/context";
   import type { ReadingPart } from "../../lib/custom/model";
   import { useGauges } from "../../lib/designs";
+  import { maybe, t } from "../../lib/lang/lang.svelte";
   import { fold } from "../../lib/motion";
   import { colored, DISPLAYS, GAUGES, holdsInner, INNER_IDS, innerFor, piecesFor, type InnerId } from "../../lib/parts/displays";
   import { build, cant, COLORS, MARKS, NUMBERS, OUTERS, POINTERS, RINGS, WIDTHS, type Color, type Pieces } from "../../lib/parts/gauge";
-  import { READINGS } from "../../lib/parts/readings";
+  import { readingName } from "../../lib/parts/readings";
   import Part from "../parts/Part.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -28,19 +29,18 @@
   } = $props();
 
   type Key = keyof Pieces;
-  const DESIGNED = { precision: "Precision", holo: "Holo", glass: "Glass", instrument: "Instrument", bold: "Bold", none: "None" };
-  const PIECES: { key: Key; label: string; ids: readonly string[]; names: Record<string, string> }[] = [
-    { key: "outer", label: "Outer", ids: OUTERS, names: DESIGNED },
-    { key: "ring", label: "Ring", ids: RINGS, names: DESIGNED },
-    { key: "width", label: "Ring width", ids: WIDTHS, names: { thin: "Thin", wide: "Wide" } },
-    {
-      key: "pointer", label: "Pointer", ids: POINTERS,
-      names: { none: "None", dot: "Dot", knob: "Knob", marker: "Marker", short: "Short needle", line: "Thin needle", blade: "Blade", pointer: "Cockpit pointer" },
-    },
-    { key: "marks", label: "Marks", ids: MARKS, names: { none: "None", dots: "Dots", lines: "Lines", numbers: "Numbers", full: "Both" } },
-    { key: "number", label: "Number", ids: NUMBERS, names: { middle: "Middle", low: "Below", window: "In a window", none: "Hidden" } },
+  // (A piece's name is `custom.gauge.piece.<key>`, and each choice's `custom.gauge.<key>.<id>`;
+  // an outer or a ring that is a design's has that design's name.)
+  const PIECES: { key: Key; ids: readonly string[] }[] = [
+    { key: "outer", ids: OUTERS },
+    { key: "ring", ids: RINGS },
+    { key: "width", ids: WIDTHS },
+    { key: "pointer", ids: POINTERS },
+    { key: "marks", ids: MARKS },
+    { key: "number", ids: NUMBERS },
   ];
-  const COLOR_NAMES: Record<Color, string> = { accent: "Accent", data: "Data", nav: "NAV", boost: "Boost", good: "Green", warn: "Amber", bad: "Red" };
+  const choiceName = (key: Key, v: string): string => maybe(`custom.gauge.${key}.${v}`) ?? maybe(`design.${v}.name`) ?? v;
+  const colorName = (c: Color): string => t(`custom.gauge.color.${c}`);
 
   const design = useGauges();
   const shape = $derived(GAUGES[part.display]);
@@ -56,7 +56,7 @@
   function say(p: (typeof PIECES)[number]): string {
     const own = part.pieces?.[p.key];
     const is = now?.[p.key];
-    return own ? p.names[is ?? own] : is ? `Auto (${p.names[is]})` : "Auto";
+    return own ? choiceName(p.key, is ?? own) : is ? t("custom.gauge.auto_is", { name: choiceName(p.key, is) }) : t("custom.gauge.auto");
   }
   /** The pieces with this one changed; undefined when that leaves the design's own. */
   function withPiece(key: Key, v: string | undefined): Pieces | undefined {
@@ -88,23 +88,23 @@
 {/snippet}
 
 {#if shape || colored(part.display)}
-  <Group title={shape ? "Mix and match" : undefined} note={shape ? "Each piece can come from any design. Anything on Auto changes with the design you're using." : undefined}>
+  <Group title={shape ? t("custom.gauge.title") : undefined} note={shape ? t("custom.gauge.note") : undefined}>
     {#if shape}
       {#each PIECES as p (p.key)}
         {#if p.key !== "width" || now?.ring !== "none"}
           <div class="set-row piece" class:open={open === p.key}>
             <button type="button" class="head" aria-expanded={open === p.key} onclick={() => (open = open === p.key ? null : p.key)}>
-              <span class="set-label">{p.label}</span>
+              <span class="set-label">{t(`custom.gauge.piece.${p.key}`)}</span>
               <span class="is" class:own={part.pieces?.[p.key]}>{say(p)}</span>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" /></svg>
             </button>
             {#if open === p.key}
               <div class="wrap" transition:fold>
-                <div class="picks" role="radiogroup" aria-label={p.label}>
-                  {@render choice(p.key, undefined, "Auto", !part.pieces?.[p.key])}
-                  {#each offered(p.key, p.ids) as v (v)}{@render choice(p.key, v, p.names[v], part.pieces?.[p.key] === v)}{/each}
+                <div class="picks" role="radiogroup" aria-label={t(`custom.gauge.piece.${p.key}`)}>
+                  {@render choice(p.key, undefined, t("custom.gauge.auto"), !part.pieces?.[p.key])}
+                  {#each offered(p.key, p.ids) as v (v)}{@render choice(p.key, v, choiceName(p.key, v), part.pieces?.[p.key] === v)}{/each}
                 </div>
-                {#if p.key === "number" && shut("number", "middle")}<p class="set-hint">The needle turns in the middle, so the number can't go there.</p>{/if}
+                {#if p.key === "number" && shut("number", "middle")}<p class="set-hint">{t("custom.gauge.number_shut")}</p>{/if}
               </div>
             {/if}
           </div>
@@ -112,11 +112,11 @@
       {/each}
     {/if}
     {#if colored(part.display)}
-      <Row label={part.color ? `Color: ${COLOR_NAMES[part.color]}` : "Color"} hint="It still turns amber or red when something needs your attention." stack>
-        <div class="colors" role="radiogroup" aria-label="Color">
-          <button type="button" class="color auto" class:on={!part.color} role="radio" aria-checked={!part.color} onclick={() => set({ color: undefined })}>Auto</button>
+      <Row label={part.color ? t("custom.gauge.colored.is", { color: colorName(part.color) }) : t("custom.gauge.colored.label")} hint={t("custom.gauge.colored.hint")} stack>
+        <div class="colors" role="radiogroup" aria-label={t("custom.gauge.colored.label")}>
+          <button type="button" class="color auto" class:on={!part.color} role="radio" aria-checked={!part.color} onclick={() => set({ color: undefined })}>{t("custom.gauge.auto")}</button>
           {#each COLORS as c (c)}
-            <button type="button" class="color" class:on={part.color === c} role="radio" aria-checked={part.color === c} aria-label={COLOR_NAMES[c]} title={COLOR_NAMES[c]} onclick={() => set({ color: c })}>
+            <button type="button" class="color" class:on={part.color === c} role="radio" aria-checked={part.color === c} aria-label={colorName(c)} title={colorName(c)} onclick={() => set({ color: c })}>
               <i style:background="var(--{c})"></i>
             </button>
           {/each}
@@ -124,15 +124,15 @@
       </Row>
     {/if}
     {#if holds}
-      <Row label="Inside it" hint="A second reading, drawn small in the middle." stack>
-        <select class="set-select" aria-label="Inside it" value={part.inner ?? usual ?? "none"} onchange={(e) => { const v = e.currentTarget.value as InnerId | "none"; set({ inner: v === (usual ?? "none") ? undefined : v }); }}>
-          <option value="none">Nothing</option>
-          {#each INNER_IDS.filter((i) => i !== part.reading) as i (i)}<option value={i}>{READINGS[i].name}</option>{/each}
+      <Row label={t("custom.gauge.inner.label")} hint={t("custom.gauge.inner.hint")} stack>
+        <select class="set-select" aria-label={t("custom.gauge.inner.label")} value={part.inner ?? usual ?? "none"} onchange={(e) => { const v = e.currentTarget.value as InnerId | "none"; set({ inner: v === (usual ?? "none") ? undefined : v }); }}>
+          <option value="none">{t("custom.gauge.inner.none")}</option>
+          {#each INNER_IDS.filter((i) => i !== part.reading) as i (i)}<option value={i}>{readingName(i)}</option>{/each}
         </select>
       </Row>
     {/if}
     {#if shape && changed}
-      <Row label="Start over" hint="Puts all of these back to Auto."><button type="button" class="set-btn" onclick={() => set({ pieces: undefined, color: undefined, inner: undefined })}>Reset</button></Row>
+      <Row label={t("custom.gauge.reset.label")} hint={t("custom.gauge.reset.hint")}><button type="button" class="set-btn" onclick={() => set({ pieces: undefined, color: undefined, inner: undefined })}>{t("custom.gauge.reset.button")}</button></Row>
     {/if}
   </Group>
 {/if}

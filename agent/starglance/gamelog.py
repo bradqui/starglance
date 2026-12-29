@@ -53,6 +53,7 @@ from starglance_shared.shipid import ship_words
 from . import buying
 from .buying import Bought, Sold, Till
 from .direct import UNNAMED
+from .gamelang import Notices
 from .normalize import model_name
 from .places import Names
 
@@ -189,12 +190,14 @@ MAX_KNOWN = 200
 """Missions the log has said something about before they're accepted, or after."""
 
 
-def parse_line(line: str) -> LogEvent | None:
-    """One (joined) log line -> what it means, or None."""
+def parse_line(line: str, notices: Notices | None = None) -> LogEvent | None:
+    """One (joined) log line -> what it means, or None. ``notices``: the game's notices in
+    the language it's in (gamelang.py), when that isn't English: a notice is turned back
+    into the English one first, by the game's own keys (decision 329.1)."""
     if not any(k in line for k in _INTERESTING):
         return None  # fast path: almost every line
     if m := _NOTIFICATION.search(line):
-        ev = parse_notification(m.group(1))
+        ev = parse_notification(notices.english(m.group(1)) if notices else m.group(1))
         if ev is not None and ev.kind.startswith(("contract_", "objective_")):
             ev = replace(ev, n=int(m.group(2)))
         timed = ev is not None and ev.kind in TIMED
@@ -424,6 +427,10 @@ _READS = re.compile(r"\d{1,3}|[A-Za-z']*[AEIOUYaeiouy][A-Za-z']*|[A-Z]")
 C of Region C, kept only when the rest reads too)."""
 
 
+def _no_name(_key: str) -> None:
+    return None
+
+
 def destination_name(raw: str, names: Names | None = None) -> str:
     """A quantum destination's id, as a person would say it.
 
@@ -436,29 +443,30 @@ def destination_name(raw: str, names: Names | None = None) -> str:
     s = re.sub(r"\.[A-Za-z]+$", "", s)  # .socpak
     s = _GUID.sub("", s)
     s = re.sub(r"_\d{6,}$", "", s)  # an entity's number
-    known = names.names if names is not None else {}
+    # (By the key, so the page can show the same key's name in the game's language.)
+    known = names.named if names is not None else _no_name
 
     if m := _CITY.match(s):
         key, plain = _CITIES[m.group(1).lower()]
-        return known.get(key) or plain
+        return known(key) or plain
     if m := _JUMP.match(s):
         a, b = (_SYSTEMS.get(x.lower(), x.lower()) for x in m.groups())
-        return known.get(f"{a}_jumppoint_{b}") or f"{a.title()} - {b.title()} Jump Point"
+        return known(f"{a}_jumppoint_{b}") or f"{a.title()} - {b.title()} Jump Point"
     if m := _REST_STOP.match(s):
         planet = int(m.group(1))
         if 1 <= planet <= 4:
             code = ("HUR", "CRU", "ARC", "MIC")[planet - 1]
-            return known.get(f"rr_{code.lower()}_l{m.group(2)}") or f"{code}-L{m.group(2)}"
+            return known(f"rr_{code.lower()}_l{m.group(2)}") or f"{code}-L{m.group(2)}"
     if m := _LAGRANGE.match(s):
         system, n, point = m.group(1).lower(), m.group(2), m.group(3)
-        return known.get(f"{system}{n}_l{point}") or f"{system[:3].upper()}{n} L{point}"
+        return known(f"{system}{n}_l{point}") or f"{system[:3].upper()}{n} L{point}"
     if m := _TRANSIT.match(s):
         ring, letter = m.group(1).title(), m.group(2).title()
         return f"Transit Point {ring} {letter}"
     if m := _CLUSTER.match(s):
         maker = m.group(1).lower()
         return f"{_MAKERS.get(maker, maker.title())} cluster {int(m.group(2))}"
-    if hit := known.get(s.lower()):
+    if hit := known(s.lower()):
         return hit
     if plain := _PLAIN.get(s.lower()):
         return plain
@@ -515,18 +523,39 @@ def channel_ship(name: str) -> str:
     return name
 
 
-def who(name: str) -> str:
-    """Killer names: NPC classes become a plain description, players stay as they are.
+WHO = {"unknown": "unknown", "turret": "a defence turret", "npc": "an NPC"}
+"""What ``who`` says in place of a name, by kind (``who_kind``). The words are English and
+stay in ``by`` and ``target`` for bots, older pages and older hubs; a page in another
+language goes by the kind beside them (``by_kind``, ``target_kind``: spec decision 374.4)."""
+
+
+def who_kind(name: str) -> str | None:
+    """What a killer's or a victim's name is when it isn't a player's: "npc", "turret" or
+    "unknown". None for a player.
 
     Player handles can contain _ and -, so only known NPC shapes count as NPCs.
     """
     if not name or name.lower() in ("unknown", "none"):
         return "unknown"
     if "PDC" in name or "Turret" in name:
-        return "a defence turret"
+        return "turret"
     if name.startswith(("PU_", "AIModule", "NPC_")) or "-Human-" in name:
-        return "an NPC"
-    return name
+        return "npc"
+    return None
+
+
+def who(name: str) -> str:
+    """Killer names: NPC classes become a plain description, players stay as they are."""
+    kind = who_kind(name)
+    return name if kind is None else WHO[kind]
+
+
+def who_as(key: str, name: str) -> dict[str, str]:
+    """An event's ``by`` or ``target`` (``key``) for who did it or whom it happened to:
+    ``who``'s words as always, and for anyone but a player the kind beside them, as
+    ``<key>_kind``. A player has none: the name is their handle."""
+    kind = who_kind(name)
+    return {key: who(name)} if kind is None else {key: WHO[kind], f"{key}_kind": kind}
 
 
 # ---------------------------------------------------------------- state from the log
@@ -936,7 +965,7 @@ class LogState:
             if mine:
                 self.session.ships_lost += 1
                 return event(
-                    "ship_lost", ship=name, by=who(killer), reason=d["reason"], vehicle=vid
+                    "ship_lost", ship=name, **who_as("by", killer), reason=d["reason"], vehicle=vid
                 )
             if self.handle and killer == self.handle:
                 self.session.kills += 1
@@ -945,7 +974,7 @@ class LogState:
                 "vehicle_destroyed",
                 target=name,
                 npc=kind,
-                by=who(killer),
+                **who_as("by", killer),
                 reason=d["reason"],
                 vehicle=vid,
             )
@@ -954,10 +983,10 @@ class LogState:
                 self.session.deaths += 1
                 self.aboard = None
                 self._held.clear()
-                return event("death", by=who(d["killer"]), damage=d["damage"])
+                return event("death", **who_as("by", d["killer"]), damage=d["damage"])
             if self.handle and d["killer"] == self.handle:
                 self.session.kills += 1
-                return event("kill", target=who(d["victim"]), npc=None, reason=d["damage"])
+                return event("kill", **who_as("target", d["victim"]), npc=None, reason=d["damage"])
             return []
         if k == "jump_drive":
             # Jump drive = through a jump point to another star system (not quantum travel).
@@ -1072,6 +1101,8 @@ class LogState:
             and body is None
         ):
             return None
+        if self.names is not None:  # (the log gives the system by name, with no key)
+            self.names.seen(self.loc.get("system"))
         return Location(
             armistice=self.loc.get("armistice"),
             jurisdiction=self.loc.get("jurisdiction"),
@@ -1184,11 +1215,16 @@ class GameLogTail:
         on_line: Callable[[str, bool], None],
         on_new_session: Callable[[], None] | None = None,
         on_any: Callable[[str, bool], None] | None = None,
+        notices: Callable[[], Notices | None] | None = None,
     ) -> None:
         self.path = path
         self.on_line = on_line
         self.on_new_session = on_new_session
         self.on_any = on_any
+        self.load_notices = notices
+        """Reads the game's notices in its own language (gamelang.load), on this thread and
+        before the first line, so what the log already holds is read by them too."""
+        self.notices: Notices | None = None
         """Every line, recognised or not, on this thread (``gamewatch.GameWatch.on_line``:
         it keeps facts, never the line)."""
         self._stop = threading.Event()
@@ -1201,7 +1237,15 @@ class GameLogTail:
         self._stop.set()
         self._thread.join(timeout=3)
 
+    def _read_notices(self) -> None:
+        if self.load_notices is not None:
+            try:
+                self.notices = self.load_notices()
+            except Exception:  # the log is read as English, as before
+                log.exception("Game.log: couldn't read the game's language")
+
     def _run(self) -> None:
+        self._read_notices()
         pos = 0
         quiet = True  # the first read is history
         buf = b""
@@ -1212,6 +1256,9 @@ class GameLogTail:
                 if size < pos:  # the game restarted and began a new log
                     pos, buf, joiner = 0, b"", LineJoiner()
                     quiet = False
+                    # The game was started again, perhaps in another language: a few file
+                    # reads, from the cache unless it is (never on a timer).
+                    self._read_notices()
                     if self.on_new_session:
                         self.on_new_session()
                 if size > pos:
@@ -1230,7 +1277,7 @@ class GameLogTail:
                             except Exception:  # the watcher must never stop the follower
                                 log.exception("Game.log: the watcher failed on a line")
                                 self.on_any = None
-                        if parse_line(line):
+                        if parse_line(line, self.notices):
                             self.on_line(line, quiet)
                 quiet = False
             except FileNotFoundError:

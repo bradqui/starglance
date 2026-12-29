@@ -327,7 +327,7 @@ def test_a_pod_is_what_the_game_calls_it_in_every_tool(quarry):
         ("Pod 3", "My bag"),
     ]
     assert m.bags_add(old, 1, place="Lorville")["lines"] == [f"Pod 4: 1 × {real}, at Lorville."]
-    assert tools.yours.aboard(ship) == "2 pods"
+    assert tools.yours.aboard(ship).words() == "2 pods"
     kept = tools.store.db.execute("SELECT name FROM containers WHERE name GLOB 'Bag *'").fetchall()
     assert [r["name"] for r in kept] == ["Bag 1"], "nothing in the records is changed"
 

@@ -25,6 +25,7 @@ from dataclasses import asdict, dataclass
 from starglance_shared import CREW_ACTIONS
 
 from .actions import guarded
+from .errors import Invalid
 
 OFF = "Crew Actions are switched off in this version of Starglance."
 
@@ -127,23 +128,23 @@ class Crew:
         actions: Iterable[str] | None = None,
     ) -> Grant:
         if not CREW_ACTIONS:
-            raise ValueError(OFF)
+            raise Invalid(OFF, "crew.off")
         if role not in (*ROLES, "custom"):
-            raise ValueError("A role is copilot, engineer, captain or custom.")
+            raise Invalid("A role is copilot, engineer, captain or custom.", "crew.bad_role")
         if not member:
-            raise ValueError("Who?")
+            raise Invalid("Who?", "crew.who")
         listed = list(catalog)
         if role == "custom":
             known = {a.get("name") for a in listed if isinstance(a, dict)}
             picked = [a for a in dict.fromkeys(actions or ()) if a in known and crew_may(a)]
             if not picked:
-                raise ValueError("Pick at least one action a crewmate can use.")
+                raise Invalid("Pick at least one action a crewmate can use.", "crew.no_actions")
             names = picked[:MAX_CUSTOM]
         else:
             names = sorted(role_actions(role, listed))
         crew = self.grants.setdefault(hub, {})
         if member not in crew and len(crew) >= MAX_CREW:
-            raise ValueError(f"At most {MAX_CREW} crew at a time.")
+            raise Invalid("At most {most} crew at a time.", "crew.too_many", most=MAX_CREW)
         g = Grant(member, name[:80] or "A member", role, names, int(time.time() * 1000))
         crew[member] = g
         self._changed(hub)

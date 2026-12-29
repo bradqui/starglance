@@ -2,8 +2,9 @@
   // One member's layouts and themes to take a copy of (decision 307.1): sketches, and a
   // button for each. In the cockpit it goes into your own, after the look a shared file gets;
   // on the hub's page it's saved as a file, to open in Starglance.
-  import { SCREENS, type CustomLayout } from "../../lib/custom/model";
-  import { DESIGN_BY_ID } from "../../lib/designs";
+  import { screenKey, screenName, type CustomLayout } from "../../lib/custom/model";
+  import { sayOf, type Said } from "../../lib/actions/said";
+  import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import type { CardLook } from "../../lib/look/card";
   import type { CustomTheme } from "../../lib/look/model";
@@ -37,23 +38,24 @@
   } = $props();
 
   let theirs = $state.raw<Theirs | null>(null);
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   $effect(() => {
     void look.at; // changed since: ask again
     const id = member.id;
     askTheirs(id, hub)
-      .then((t) => ((theirs = t), (error = "")))
-      .catch((e: Error) => (error = e.message));
+      .then((got) => ((theirs = got), (error = null)))
+      .catch((e: unknown) => (error = sayOf(e)));
   });
   /** What they wear, when they made it: it goes with their layouts. */
-  const worn = $derived(theirs?.themes.find((t) => t.id === look.theme?.id) ?? null);
+  const worn = $derived(theirs?.themes.find((theme) => theme.id === look.theme?.id) ?? null);
 
   type Picked = { layout: CustomLayout; theme: CustomTheme | null } | { layout?: undefined; theme: CustomTheme };
   let shown = $state.raw<Picked | null>(null);
-  let said = $state("");
+  // (Kept as what to say, and worded where it's drawn, so it follows the language.)
+  let said = $state.raw<Said | null>(null);
   const file = (p: Picked) => asFile(member.name, p);
   function pick(p: Picked) {
-    said = "";
+    said = null;
     if (!mayAdd) {
       shown = p;
       return;
@@ -64,9 +66,10 @@
   async function keep() {
     if (!shown) return;
     try {
-      said = (await keepFile(file(shown))) ?? "";
+      said = await keepFile(file(shown));
     } catch (e) {
-      said = `It wasn't saved. ${(e as Error).message}`;
+      const why = sayOf(e);
+      said = () => t("looksof.not_saved", { error: why() });
     }
   }
 </script>
@@ -75,32 +78,33 @@
   <li>
     <span class="pic">{#if p.layout}<LayoutThumb layout={p.layout} />{:else}<ThemeThumb theme={buildTheme(p.theme)} {scheme} />{/if}</span>
     <span class="who"><b>{name}</b><small>{about}</small></span>
-    <button type="button" class="set-btn small" aria-label="{mayAdd ? 'Add' : 'Look at'} {name}" onclick={() => pick(p)}>{mayAdd ? "Add…" : "Look"}</button>
+    <button type="button" class="set-btn small" aria-label={mayAdd ? t("looksof.add.label", { name }) : t("looksof.look.label", { name })} onclick={() => pick(p)}>{mayAdd ? t("looksof.add.button") : t("looksof.look.button")}</button>
   </li>
 {/snippet}
 
 {#if theirs}
   <ul>
-    {#each theirs.layouts as l (l.id)}{@render one(l.name, `Layout, ${SCREENS[l.screen].name.toLowerCase()}`, { layout: l, theme: worn })}{/each}
-    {#each theirs.themes as t (t.id)}{@render one(t.name, `Theme, ${DESIGN_BY_ID[t.design].name}`, { theme: t })}{/each}
+    <!-- (A screen's id goes with underscores, as a message's choices are written.) -->
+    {#each theirs.layouts as l (l.id)}{@render one(l.name, t("looksof.layout", { screen: screenKey(l.screen), name: screenName(l.screen) }), { layout: l, theme: worn })}{/each}
+    {#each theirs.themes as theme (theme.id)}{@render one(theme.name, t("looksof.theme", { design: t(`design.${theme.design}.name`) }), { theme })}{/each}
   </ul>
 {:else if error}
-  <p class="set-alert" role="alert">{error}</p>
+  <p class="set-alert" role="alert">{error()}</p>
 {:else}
-  <p class="set-note">Getting them from the hub…</p>
+  <p class="set-note">{t("looksof.loading")}</p>
 {/if}
 
 {#if shown}
   {@const drawn = shown.theme ? buildTheme(shown.theme) : resolveLook(prefs, null).theme}
-  <Dialog title="{(shown.layout ?? shown.theme)!.name}, by {member.name}" onClose={() => (shown = null)}>
+  <Dialog title={t("looksof.dialog.title", { name: (shown.layout ?? shown.theme)!.name, member: member.name })} onClose={() => (shown = null)}>
     <div class="set-page">
       <Picture layout={shown.layout ?? null} theme={drawn} {scheme} {prefs} />
-      <p class="set-note">Save it as a file, and then open that file in Starglance on your PC to use it. You can also add it right from the Fleet view there.</p>
-      {#if said}<p class="set-note" role="status">{said}</p>{/if}
+      <p class="set-note">{t("looksof.dialog.how")}</p>
+      {#if said}<p class="set-note" role="status">{said()}</p>{/if}
     </div>
     {#snippet footer()}
-      <button type="button" class="set-btn" onclick={() => (shown = null)}>Close</button>
-      <button type="button" class="set-btn primary" onclick={keep}>Save the file</button>
+      <button type="button" class="set-btn" onclick={() => (shown = null)}>{t("kit.close")}</button>
+      <button type="button" class="set-btn primary" onclick={keep}>{t("looksof.dialog.save")}</button>
     {/snippet}
   </Dialog>
 {/if}

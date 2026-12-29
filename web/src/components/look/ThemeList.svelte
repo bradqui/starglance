@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fold, move } from "../../lib/motion";
-  import { DESIGN_BY_ID } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
   import { buildTheme } from "../../lib/look/build";
   import { MAX_THEMES, NAME_LEN, type CustomTheme } from "../../lib/look/model";
   import { themeStore } from "../../lib/look/store.svelte";
@@ -21,9 +21,9 @@
   let naming = $state<string | null>(null);
   let newName = $state("");
   let list = $state<HTMLElement>();
-  function rename(t: CustomTheme) {
-    newName = t.name;
-    naming = t.id;
+  function rename(th: CustomTheme) {
+    newName = th.name;
+    naming = th.id;
   }
   function named(save: boolean) {
     const id = naming;
@@ -36,36 +36,44 @@
 
   /** The page opens the editor over everything (App listens). */
   const edit = (id: string | null) => dispatchEvent(new CustomEvent("sg:theme", { detail: id }));
+  /** Its style, its gauges where they're another's, and whether it's kept to yourself. */
+  const about = (th: CustomTheme) =>
+    t("lookedit.list.about", {
+      design: t(`design.${th.design}.name`),
+      gauges: th.gauge && th.gauge !== th.design ? "own" : "same",
+      gauge: t(`design.${th.gauge ?? th.design}.name`),
+      private: th.private ? "yes" : "no",
+    });
 </script>
 
-<Group title="Your themes" bare>
+<Group title={t("lookedit.list.title")} bare>
   {#if themeStore.all.length}
     <div class="list" bind:this={list}>
-      {#each themeStore.all as t (t.id)}
-        {@const on = prefs.theme === t.id}
-        <div class="item" class:on data-id={t.id} animate:move transition:fold>
-          <span class="pic"><ThemeThumb theme={buildTheme(t)} scheme={prefs.scheme} /></span>
-          <span class="who"><b>{t.name}</b><small>{DESIGN_BY_ID[t.design].name}{t.gauge && t.gauge !== t.design ? `, with ${DESIGN_BY_ID[t.gauge].name} gauges` : ""}{t.private ? ", kept to yourself" : ""}</small></span>
+      {#each themeStore.all as th (th.id)}
+        {@const on = prefs.theme === th.id}
+        <div class="item" class:on data-id={th.id} animate:move transition:fold>
+          <span class="pic"><ThemeThumb theme={buildTheme(th)} scheme={prefs.scheme} /></span>
+          <span class="who"><b>{th.name}</b><small>{about(th)}</small></span>
           <span class="do">
-            <button type="button" class="set-btn small" aria-pressed={on} disabled={on} onclick={() => (prefs.theme = t.id)}>{on ? "Picked" : "Use"}</button>
+            <button type="button" class="set-btn small" aria-pressed={on} disabled={on} onclick={() => (prefs.theme = th.id)}>{on ? t("lookedit.list.picked") : t("lookedit.list.use")}</button>
             {#if canEdit}
-              <button type="button" class="set-btn small" onclick={() => edit(t.id)}>Edit</button>
-              <Menu small label="More for {t.name}">
+              <button type="button" class="set-btn small" onclick={() => edit(th.id)}>{t("lookedit.list.edit")}</button>
+              <Menu small label={t("lookedit.list.more", { name: th.name })}>
                 {#snippet children(close)}
-                  <Ask role="menuitem" class="" label="Rename" onyes={() => (close(), rename(t))} />
-                  <Ask role="menuitem" class="" label="Duplicate" disabled={!themeStore.room} onyes={() => (close(), themeStore.duplicate(t.id))} />
-                  <Ask role="menuitem" class="" label="Share…" onyes={() => (close(), share({ theme: t }))} />
-                  {#if fleetPick.choices.length || t.private}
-                    <Ask role="menuitem" class="" label={t.private ? "Stop keeping it to myself" : "Keep it to myself"} onyes={() => (close(), themeStore.keepPrivate(t.id, !t.private))} />
+                  <Ask role="menuitem" class="" label={t("lookedit.list.rename")} onyes={() => (close(), rename(th))} />
+                  <Ask role="menuitem" class="" label={t("lookedit.list.duplicate")} disabled={!themeStore.room} onyes={() => (close(), themeStore.duplicate(th.id))} />
+                  <Ask role="menuitem" class="" label={t("lookedit.list.share")} onyes={() => (close(), share({ theme: th }))} />
+                  {#if fleetPick.choices.length || th.private}
+                    <Ask role="menuitem" class="" label={th.private ? t("lookedit.list.stop_private") : t("looksq.keep")} onyes={() => (close(), themeStore.keepPrivate(th.id, !th.private))} />
                   {/if}
-                  <Ask role="menuitem" class="" label="Move up" disabled={themeStore.all[0]?.id === t.id} onyes={() => (close(), themeStore.move(t.id, -1))} />
-                  <Ask role="menuitem" class="" label="Move down" disabled={themeStore.all.at(-1)?.id === t.id} onyes={() => (close(), themeStore.move(t.id, 1))} />
-                  <Ask role="menuitem" class="danger" danger label="Delete" question="Delete {t.name}?" yes="Delete it" onyes={() => (close(), themeStore.remove(t.id))} />
+                  <Ask role="menuitem" class="" label={t("lookedit.list.up")} disabled={themeStore.all[0]?.id === th.id} onyes={() => (close(), themeStore.move(th.id, -1))} />
+                  <Ask role="menuitem" class="" label={t("lookedit.list.down")} disabled={themeStore.all.at(-1)?.id === th.id} onyes={() => (close(), themeStore.move(th.id, 1))} />
+                  <Ask role="menuitem" class="danger" danger label={t("lookedit.list.delete")} question={t("lookedit.list.delete_ask", { name: th.name })} yes={t("lookedit.list.delete_yes")} onyes={() => (close(), themeStore.remove(th.id))} />
                 {/snippet}
               </Menu>
             {/if}
           </span>
-          {#if naming === t.id}
+          {#if naming === th.id}
             <form class="set-inline naming" transition:fold onsubmit={(e) => (e.preventDefault(), named(true))}>
               <input
                 class="set-input"
@@ -73,7 +81,7 @@
                 maxlength={NAME_LEN}
                 autocomplete="off"
                 spellcheck="false"
-                aria-label="New name for {t.name}"
+                aria-label={t("lookedit.list.new_name", { name: th.name })}
                 bind:value={newName}
                 use:focus
                 onkeydown={(e) => {
@@ -83,23 +91,23 @@
                   }
                 }}
               />
-              <button class="set-btn primary" type="submit">Save</button>
-              <button class="set-btn" type="button" onclick={() => named(false)}>Back</button>
+              <button class="set-btn primary" type="submit">{t("kit.save")}</button>
+              <button class="set-btn" type="button" onclick={() => named(false)}>{t("kit.back")}</button>
             </form>
           {/if}
         </div>
       {/each}
     </div>
   {:else}
-    <p class="set-note">{themeStore.loaded ? "Make a look of your own, with your colors, backgrounds, gauges, and typefaces." : (themeStore.error ?? "Getting your themes from the PC…")}</p>
+    <p class="set-note">{themeStore.loaded ? t("lookedit.list.none") : (themeStore.error?.() ?? t("lookedit.list.loading"))}</p>
   {/if}
   {#if canEdit}
-    <div class="set-inline"><button type="button" class="set-btn" disabled={!themeStore.room} onclick={() => edit(null)}>New theme</button><OpenFile disabled={!themeStore.room} /></div>
-    {#if !themeStore.room}<p class="set-note">You already have {MAX_THEMES} themes, which is the most Starglance keeps, so delete one if you want to make another.</p>{/if}
+    <div class="set-inline"><button type="button" class="set-btn" disabled={!themeStore.room} onclick={() => edit(null)}>{t("lookedit.list.new")}</button><OpenFile disabled={!themeStore.room} /></div>
+    {#if !themeStore.room}<p class="set-note">{t("lookedit.list.full", { n: MAX_THEMES })}</p>{/if}
   {:else if themeStore.all.length}
-    <p class="set-note">You can change your themes on your PC, or on a device with Full control.</p>
+    <p class="set-note">{t("lookedit.list.pc_only")}</p>
   {/if}
-  {#if themeStore.loaded && themeStore.error}<p class="set-alert" role="alert">{themeStore.error}</p>{/if}
+  {#if themeStore.loaded && themeStore.error}<p class="set-alert" role="alert">{themeStore.error()}</p>{/if}
 </Group>
 
 <style>

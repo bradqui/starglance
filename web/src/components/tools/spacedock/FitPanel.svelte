@@ -2,13 +2,16 @@
   // What goes on the picked mount (decision 378.2): what's there now, what shops sell, then what
   // nobody sells. A part opens here too: its shops as in the Market, or what it does.
   import { untrack } from "svelte";
+  import { sayOf, type Said } from "../../../lib/actions/said";
   import { age, finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
-  import { pickTool } from "../../../lib/tools.svelte";
+  import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import T from "../../T.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
   import ItemText from "../ItemText.svelte";
@@ -51,7 +54,8 @@
     part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
 
   let fits = $state.raw<Fitting | null>(null);
-  let failed = $state("");
+  /** What the agent said went wrong, as what to say. */
+  let failed = $state.raw<Said | null>(null);
   // By value: what a prop comes from is made anew on every clock tick, and a tick isn't news.
   const cls = $derived(ship.cls);
   const spot = $derived(where);
@@ -64,8 +68,8 @@
     const stop = new AbortController();
     untrack(() => fits?.at !== to && (fits = null)); // watched, its own answer would ask again
     dockFits(cls, to, on, whose, stop.signal).then(
-      (f) => ((fits = f), (failed = "")),
-      (e: Error) => e.name !== "AbortError" && (failed = e.message),
+      (f) => ((fits = f), (failed = null)),
+      (e: Error) => e.name !== "AbortError" && (failed = sayOf(e)),
     );
     return () => stop.abort();
   });
@@ -74,7 +78,7 @@
   const own = $derived(found?.mount.has ?? null);
   const n = $derived(found ? howMany(found) : 1);
   /** The mounts it's on and those on it, to go to from here: the ship's other boxes aren't shown. */
-  const near = $derived(found ? [...found.around.map((m) => ({ m, said: "It's on" })), ...found.mount.on.map((m) => ({ m, said: "On it" }))].filter((x) => !x.m.fixed) : []);
+  const near = $derived(found ? [...found.around.map((m) => ({ m, id: "spacedock.near.around" as const })), ...found.mount.on.map((m) => ({ m, id: "spacedock.near.on" as const }))].filter((x) => !x.m.fixed) : []);
 
   // Several alike are changed together, or only the ones picked.
   const spots = $derived(found?.mount.spots ?? []);
@@ -99,7 +103,28 @@
   const every = $derived(inOrder(ship.mounts));
   const here = $derived(every.findIndex((x) => x.mount.at === at));
   const go = (by: number) => onmount(every[(here + by + every.length) % every.length].mount.at);
-  const each = $derived(chosen.length > 1 ? ` ${chosen.length}` : "");
+  /** Several are changed at once: the button says how many. */
+  const each = $derived({ many: chosen.length > 1 ? "yes" : "no", n: chosen.length });
+  /** Under the mount's name: what's on it now, or what it comes with. */
+  const there = $derived.by(() => {
+    if (!found) return "";
+    if (!own) return found.mount.unknown ? t("spacedock.fits.unknown") : loadout ? t("spacedock.fits.nothing") : t("spacedock.fits.empty");
+    if (ship.whole && loadout) return own.name ? t("spacedock.fits.now", { name: own.name }) : t("spacedock.fits.now_unnamed");
+    return own.name ? t("spacedock.fits.stock", { name: own.name }) : t("spacedock.fits.stock_unnamed");
+  });
+  /** A part in a line, under its name. */
+  const about = (p: FitPart): string =>
+    [
+      t("spacedock.size", { size: p.size }),
+      gradeSaid(p),
+      p.now ? t("spacedock.part.now") : "",
+      p.stock ? t("spacedock.part.stock") : "",
+      p.have ? t("spacedock.part.have", { n: p.have }) : "",
+      p.wanted ? t("spacedock.part.listed") : "",
+      p.sold?.near ? t("market.offer.at", { shop: p.sold.near.shop, where: whereabouts(p.sold.near) }) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   const all = $derived(fits?.parts ?? []);
   const sorts = $derived(sortsFor(all));
@@ -113,6 +138,11 @@
   const some = $derived(sole ? all.filter((p) => sortOf(p) === sole) : all);
   const inShops = $derived(sortParts(some.filter(got), sort));
   const others = $derived(sortParts(some.filter((p) => !got(p)), sort));
+  /** How many fit, of which how many are shown and can be had. */
+  const counted = $derived.by(() => {
+    const [n, both, got] = [all.length, inShops.length && others.length ? "yes" : "no", String(inShops.length)];
+    return sole ? t("spacedock.fits.count_of", { shown: some.length, n, some: both, got }) : t("spacedock.fits.count", { n, some: both, got });
+  });
   // Opened by itself where there's nothing else; from then on it's as the player leaves it.
   let unsold = $state(false);
   let looked = "";
@@ -129,42 +159,42 @@
   const fitted = $derived(open && own && !open.now ? { name: own.name, stats: own.stats } : null);
 
   let item = $state.raw<FinderItem | null>(null);
-  let itemFailed = $state("");
+  let itemFailed = $state.raw<Said | null>(null);
   const listed = $derived(open?.listed ? open.id : "");
   $effect(() => {
     void spot;
     void fetched;
     const id = listed;
-    itemFailed = "";
+    itemFailed = null;
     // The one that's open stays until the next is here, so going through them doesn't blink.
     if (!id) return void (item = null);
     const stop = new AbortController();
     finderItem(id, stop.signal).then(
       (i) => (item = i),
-      (e: Error) => e.name !== "AbortError" && ((item = null), (itemFailed = e.message)),
+      (e: Error) => e.name !== "AbortError" && ((item = null), (itemFailed = sayOf(e))),
     );
     return () => stop.abort();
   });
 </script>
 
 {#snippet fitButton(p: FitPart, big: boolean)}
-  {#if can}<button type="button" class="set-btn" class:small={!big} class:primary={big} disabled={dock.busy || !chosen.length || (p.now && chosen.length === spots.length)} aria-label="Fit {p.name}" onclick={() => fit(p.cls)}>{p.now && chosen.length === spots.length ? "Fitted" : `Fit${each}`}</button>{/if}
+  {#if can}<button type="button" class="set-btn" class:small={!big} class:primary={big} disabled={dock.busy || !chosen.length || (p.now && chosen.length === spots.length)} aria-label={t("spacedock.fit.named", { name: p.name })} onclick={() => fit(p.cls)}>{p.now && chosen.length === spots.length ? t("spacedock.fit.fitted") : t("spacedock.fit.do", { many: each.many, n: each.n })}</button>{/if}
 {/snippet}
 
 {#snippet through()}
   {#if order.length > 1 && nth >= 0}
-    <span class="parts" role="group" aria-label="Go through the parts">
-      <button type="button" class="set-btn small" aria-label="The part before" onclick={() => step(-1)}>‹</button>
-      <span class="sub num">{nth + 1} of {order.length}</span>
-      <button type="button" class="set-btn small" aria-label="The next part" onclick={() => step(1)}>›</button>
+    <span class="parts" role="group" aria-label={t("spacedock.parts.through")}>
+      <button type="button" class="set-btn small" aria-label={t("spacedock.parts.before")} onclick={() => step(-1)}>‹</button>
+      <span class="sub num">{t("spacedock.parts.nth", { n: nth + 1, total: order.length })}</span>
+      <button type="button" class="set-btn small" aria-label={t("spacedock.parts.next")} onclick={() => step(1)}>›</button>
     </span>
   {/if}
 {/snippet}
 
 {#snippet which()}
   {#if can && spots.length > 1}
-    <div class="which" role="group" aria-label="Which of them">
-      <span class="label">Change</span>
+    <div class="which" role="group" aria-label={t("spacedock.which.label")}>
+      <span class="label">{t("spacedock.which.change")}</span>
       {#each spots as s, i (s)}<button type="button" class="set-btn small" class:on={!without.includes(s)} aria-pressed={!without.includes(s)} onclick={() => (without = without.includes(s) ? without.filter((x) => x !== s) : [...without, s])}>{said[i]}</button>{/each}
     </div>
   {/if}
@@ -175,11 +205,11 @@
   <button type="button" class="item" data-part={p.id} onclick={() => (part = p.id)}>
     <span class="what">
       <span class="name">{p.name}</span>
-      <span class="sub">{[`S${p.size}`, gradeSaid(p), p.now ? "On it now" : "", p.stock ? "Comes with it" : "", p.have ? `You have ${p.have > 1 ? p.have : "one"}` : "", p.wanted ? "On a list" : "", p.sold?.near ? `${p.sold.near.shop}, ${whereabouts(p.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+      <span class="sub">{about(p)}</span>
       <span class="figs">
         {#each figures(p, p.now ? null : own) as f (f.key)}
           <span class="fig" class:good={f.beside > 0} class:bad={f.beside < 0}
-            ><span class="label">{back ? inShort(f.label) : f.label}</span> <span class="num">{f.value}</span>{#if f.beside}<span aria-label={f.beside > 0 ? "better than what's on it" : "worse than what's on it"} role="img">{f.beside > 0 ? "▲" : "▼"}</span>{/if}</span
+            ><span class="label">{back ? inShort(f) : f.label}</span> <span class="num">{f.value}</span>{#if f.beside}<span aria-label={f.beside > 0 ? t("spacedock.beside.better") : t("spacedock.beside.worse")} role="img">{f.beside > 0 ? "▲" : "▼"}</span>{/if}</span
           >
         {/each}
       </span>
@@ -188,9 +218,9 @@
       <span class="cost">
         <span class="price num">{price(p.sold.near.price)}</span>
         <span class="sub num" class:late={p.sold.near.old}>{age(p.sold.near.t, now)}</span>
-        {#if p.sold.low !== null && p.sold.low < p.sold.near.price}<span class="sub num">from {price(p.sold.low)}</span>{/if}
+        {#if p.sold.low !== null && p.sold.low < p.sold.near.price}<span class="sub num">{t("market.row.from", { price: price(p.sold.low) })}</span>{/if}
       </span>
-    {:else if p.sold?.ways.includes("craft")}<span class="chip waychip craft">Craft</span>{/if}
+    {:else if p.sold?.ways.includes("craft")}<span class="chip waychip craft">{t("market.way.craft")}</span>{/if}
   </button>
   {@render fitButton(p, false)}
   </div>
@@ -204,61 +234,61 @@
   <!-- As over a part that's sold, so the way to the next one stays under the mouse. -->
   <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}{@render through()}</div>
   {@render which()}
-  <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>Back to the results</button></div>
+  <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>{t("market.item.back")}</button></div>
   <p class="sub">{found ? mountName(found.mount) : ""}</p>
   <h2 class="display">{open.name}</h2>
   <ItemText name={open.name} id={open.id} />
-  <p class="sub">{fits?.prices ? "Not sold in any shop UEX knows." : "Switch on the Market's price lists to see whether a shop sells it."}</p>
+  <p class="sub">{fits?.prices ? t("spacedock.part.unsold") : t("spacedock.part.no_prices", { tool: toolName("finder") })}</p>
   {#if adds}
     {@const n = Math.max(1, chosen.length)}
-    <div class="top acts"><button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addParts([{ cls: open.cls, n }], of, target(shopping.part, shopping.list)?.id ?? null)}>Add {n > 1 ? `${n} ` : ""}to a list</button></div>
+    <div class="top acts"><button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addParts([{ cls: open.cls, n }], of, target(shopping.part, shopping.list)?.id ?? null)}>{t("spacedock.part.add", { many: n > 1 ? "yes" : "no", n })}</button></div>
   {/if}
   {#if open.stats}<PartStats stats={open.stats} {fitted} />{/if}
 {:else}
   <div class="top walk">
-    <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the ship" : "Close"}</button>
+    <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("spacedock.fits.back") : t("kit.close")}</button>
     {#if every.length > 1 && here >= 0}
       <span class="through">
-        <button type="button" class="set-btn small" aria-label="The mount before" onclick={() => go(-1)}>‹</button>
-        <select class="set-select" aria-label="Mount" value={at} onchange={(e) => onmount(e.currentTarget.value)}>
-          {#each every as x (x.mount.at)}<option value={x.mount.at}>{"\u00a0\u00a0".repeat(x.deep)}{x.mount.n > 1 ? `${x.mount.n} × ` : ""}{mountName(x.mount)}{x.mount.has?.name ? `: ${x.mount.has.name}` : ""}</option>{/each}
+        <button type="button" class="set-btn small" aria-label={t("spacedock.mounts.before")} onclick={() => go(-1)}>‹</button>
+        <select class="set-select" data-fit="cut" aria-label={t("spacedock.mounts.pick")} value={at} onchange={(e) => onmount(e.currentTarget.value)}>
+          {#each every as x (x.mount.at)}{@const called = timesName(x.mount.n, mountName(x.mount))}<option value={x.mount.at}>{"\u00a0\u00a0".repeat(x.deep)}{x.mount.has?.name ? t("spacedock.mounts.with", { mount: called, name: x.mount.has.name }) : called}</option>{/each}
         </select>
-        <button type="button" class="set-btn small" aria-label="The next mount" onclick={() => go(1)}>›</button>
+        <button type="button" class="set-btn small" aria-label={t("spacedock.mounts.next")} onclick={() => go(1)}>›</button>
       </span>
     {/if}
   </div>
   {#if found}
     <p class="sub">{ship.name}</p>
-    <h2 class="display">{n > 1 ? `${n} × ` : ""}{mountName(found.mount)}</h2>
-    <p class="sub now">{own ? `${ship.whole && loadout ? "On it now:" : "Comes with"} ${own.name || "a part your game files don't name"}` : found.mount.unknown ? "Something your game files don't name is there" : loadout ? "Nothing on it" : "Comes empty"}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>Take{each} out</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} title="What the ship comes with there" onclick={() => fit(stock!)}>Back to stock</button>{/if}</p>
-    {#if adds && wants.length}<p><button type="button" class="set-btn small" onclick={() => onlist(spots)}>Add to a list…</button></p>{/if}
+    <h2 class="display">{timesName(n, mountName(found.mount))}</h2>
+    <p class="sub now">{there}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>{t("spacedock.fit.out", { many: each.many, n: each.n })}</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} title={t("spacedock.fit.stock_title")} onclick={() => fit(stock!)}>{t("spacedock.fit.stock")}</button>{/if}</p>
+    {#if adds && wants.length}<p><button type="button" class="set-btn small" onclick={() => onlist(spots)}>{t("spacedock.list.add")}</button></p>{/if}
     {@render which()}
   {/if}
   {#if near.length}
     <div class="near">
-      {#each near as x (x.m.at)}<button type="button" class="set-btn small" onclick={() => onmount(x.m.at)}><span class="label">{x.said}</span> {x.m.has?.name || mountName(x.m)}</button>{/each}
+      {#each near as x (x.m.at)}<button type="button" class="set-btn small" onclick={() => onmount(x.m.at)}><T id={x.id} values={{ name: x.m.has?.name || mountName(x.m) }}>{#snippet l(words: string)}<span class="label">{words}</span>{/snippet}</T></button>{/each}
     </div>
   {/if}
   {#if failed}
-    <p class="set-alert warn">{failed}</p>
+    <p class="set-alert warn">{failed()}</p>
   {:else if !fits}
-    <p class="note">Looking up what fits…</p>
+    <p class="note">{t("spacedock.fits.looking")}</p>
   {:else if !all.length}
-    <p class="none">Starglance can't tell what goes here, so it doesn't guess.</p>
+    <p class="none">{t("spacedock.fits.none")}</p>
   {:else}
     <div class="sorting">
-      <span class="note" aria-live="polite">{sole ? `${some.length} of ` : ""}{all.length} part{all.length === 1 ? "" : "s"} fit{all.length === 1 ? "s" : ""}{inShops.length && others.length ? `, ${inShops.length} you can buy or craft` : ""}</span>
-      {#if choices}<select class="set-select" aria-label="Show" value={sole} onchange={(e) => (only = e.currentTarget.value)}><option value="">{choices.any}</option>{#each choices.all as c (c)}<option value={c}>{c}</option>{/each}</select>{/if}
-      <label class="sort"><span class="label">Sort</span> <select class="set-select" value={sort} onchange={(e) => (by = e.currentTarget.value)}>{#each sorts as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
+      <span class="note" aria-live="polite">{counted}</span>
+      {#if choices}<select class="set-select" aria-label={t("spacedock.only.label")} value={sole} onchange={(e) => (only = e.currentTarget.value)}><option value="">{choices.any}</option>{#each choices.all as c (c)}<option value={c}>{sortName(c)}</option>{/each}</select>{/if}
+      <label class="sort"><span class="label">{t("spacedock.sort.label")}</span> <select class="set-select" value={sort} onchange={(e) => (by = e.currentTarget.value)}>{#each sorts as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select></label>
     </div>
     {#if !fits.prices}
-      <p class="note">There are no prices yet. <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>Open the Market</button></p>
+      <p class="note">{t("spacedock.fits.no_prices")} <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>{t("spacedock.fits.open", { tool: toolName("finder") })}</button></p>
     {/if}
     {#each inShops as p (p.id)}{@render row(p)}{/each}
     {#if others.length}
       {#if fits.prices}
         <details bind:open={unsold}>
-          <summary>{others.length} not sold in any shop UEX knows</summary>
+          <summary>{t("spacedock.fits.unsold", { n: others.length })}</summary>
           {#each others as p (p.id)}{@render row(p)}{/each}
         </details>
       {:else}
@@ -379,5 +409,24 @@
     cursor: pointer;
     font-size: 0.84rem;
     color: var(--text-2);
+  }
+  /* On a phone, in a language whose words are longer than English's, a part's figures get the
+     row's whole width, under the price too: beside the price and a long word on the button, the
+     column its name has is narrower than one figure (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item {
+    row-gap: 2px;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .what {
+    display: contents;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .what > * {
+    grid-column: 1;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .what > .figs {
+    grid-column: 1 / -1;
+  }
+  :global(:root:not([lang="en"]) .shop.single) .withadd > .item > .cost {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 </style>

@@ -378,7 +378,9 @@ def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
     page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
     listed = page[page.index("export const TOOLS") :]
     assert re.findall(r'^    id: "(\w+)"', listed, re.M) == ids
-    assert re.findall(r'^    name: "([^"]+)"', listed, re.M) == [t.label for t in TOOLS]
+    # Its name on the page is a key, in every language (decision 375.1): English's is the label.
+    words = json.loads((WEB / "lang" / "en.json").read_text(encoding="utf-8"))
+    assert [words.get(f"tool.{i}.name") for i in ids] == [t.label for t in TOOLS]
     assert set(SAMPLES) == set(ids), "a tool needs samples, to be held to the rest of this"
 
 
@@ -432,7 +434,8 @@ def test_it_stands_other_tools_rows_and_leaves_them_alone(tool):
             ask(tools, tool.id, body)
     shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(own(t)))  # noqa: E731
     mine, theirs_too = shape(alone), shape(among)
-    assert re.sub(r"Bag \d+|\"n\": \d+", "", mine) == re.sub(r"Bag \d+|\"n\": \d+", "", theirs_too)
+    numbers = r"Bag \d+|\"(n|bag|first|last)\": \d+"  # another tool's bag took number 77
+    assert re.sub(numbers, "", mine) == re.sub(numbers, "", theirs_too)
     after = [tuple(r) for r in among.store.db.execute(theirs)]
     assert after[: len(before)] == before
 
@@ -586,7 +589,8 @@ def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
     assert page.count("<PhonePick") == 1
     before = re.findall(r"\{[#:]\w+[^}]*\}", page[:pick])
     assert before == ["{#if phone.on && TOOLS.length > 1}"], "it waits for nothing else"
-    assert "toolLine(t, tools?.running ?? null, now)" in page, "nor does it need what they'd say"
+    said = "toolLine({ id: x.id, sub: toolSub(x.id) }, tools?.running ?? null, now)"
+    assert said in page, "nor does it need what they'd say"
     assert pick < page.index("{#if page.recordless}") < page.index("{:else if !tools && problem}")
 
 

@@ -3,8 +3,11 @@
 // and sorted, is here.
 import type { Get, Offer } from "./finder.svelte";
 import type { WornPart } from "./holo/spots";
+import { maybe, t, wants, type Key } from "./lang/lang.svelte";
 import { ask } from "./lists.svelte";
-import { statOrder, statRows, type PartStats } from "./partstats";
+import { sortWord, statOrder, statRows, written, type PartStats } from "./partstats";
+import type { UndoState } from "./tools.svelte";
+import type { Sentence } from "./told";
 
 export interface DockShips {
   ships: { cls: string; name: string; maker: string }[];
@@ -58,7 +61,7 @@ export interface DockMount {
 /** What tells a ship from others at a glance (decision 396.1), each only where something says so. */
 export interface ShipAbout {
   maker: string;
-  /** In a word: "small". */
+  /** In a word, FleetYards' own: "small". The page says it by `spacedock.about.size.<it>`. */
   size?: string;
   /** In metres, and SCU. */
   length?: number;
@@ -102,8 +105,11 @@ export interface Wanted {
   spots: string[];
   /** The least a shop sells it for. */
   low: number | null;
-  /** Where you have some, and the lists it's on. */
+  /** Where you have some, each in a few of the agent's words ("on Rook's Prospector"), with
+   * the same as codes beside them (`at_told[i]`, a line's sentences: lib/told.ts), and the
+   * lists it's on, by their names. */
   at: string[];
+  at_told?: Sentence[][];
   lists: string[];
 }
 export type Totals = Record<string, number>;
@@ -122,7 +128,7 @@ export interface Loadout {
 }
 export interface DockState {
   loadouts: Loadout[];
-  undo: { rev: number; said: string } | null;
+  undo: UndoState | null;
 }
 export interface FitPart extends DockPart {
   /** It's in there now. */
@@ -156,11 +162,15 @@ export interface Livery {
 export const LIVERY = "livery";
 /** The paint it comes in, among its liveries. */
 export const FACTORY = "factory";
-/** Its livery as one of its mounts, for the list; null where none are known for it. */
+/** What a livery is, beside the game's words for the kinds of part: an id, as the agent sends it
+ * in what a loadout takes. The page says `spacedock.kind.livery`. */
+export const LIVERY_KIND = "Livery";
+/** Its livery as one of its mounts, for the list; null where none are known for it. The words
+ * are looked up when it's called, so call it while drawing. */
 export function liveryBox(ship: DockShip): DockMount | null {
   if (!ship.liveries && !ship.livery) return null;
-  const has = { id: "", cls: "", name: ship.livery?.name ?? "The paint it comes in", size: 0, grade: "", make: "", stats: null };
-  return { at: LIVERY, n: 1, kind: "Livery", least: 0, most: 0, fixed: false, has, unknown: false, spots: [], changed: !!ship.livery, get: ship.wants?.parts.find((p) => p.kind === "Livery")?.get ?? 0, on: [] };
+  const has = { id: "", cls: "", name: ship.livery?.name ?? t("spacedock.livery.factory"), size: 0, grade: "", make: "", stats: null };
+  return { at: LIVERY, n: 1, kind: LIVERY_KIND, least: 0, most: 0, fixed: false, has, unknown: false, spots: [], changed: !!ship.livery, get: ship.wants?.parts.find((p) => p.kind === LIVERY_KIND)?.get ?? 0, on: [] };
 }
 /** What the 3D ship wears: with its liveries open the one that's looked at, else its own when it's
  * shown painted, and null for the hologram. */
@@ -198,55 +208,38 @@ export interface DockPick {
 
 // ---------------------------------------------------------------- what a mount is called
 
-const KINDS: Record<string, [one: string, many: string]> = {
-  WeaponGun: ["Gun", "Guns"],
-  Turret: ["Gun mount", "Gun mounts"],
-  TurretBase: ["Turret", "Turrets"],
-  MissileLauncher: ["Missile rack", "Missile racks"],
-  BombLauncher: ["Bomb rack", "Bomb racks"],
-  Missile: ["Missile", "Missiles"],
-  Bomb: ["Bomb", "Bombs"],
-  Shield: ["Shield", "Shields"],
-  PowerPlant: ["Power plant", "Power plants"],
-  Cooler: ["Cooler", "Coolers"],
-  QuantumDrive: ["Quantum drive", "Quantum drives"],
-  JumpDrive: ["Jump drive", "Jump drives"],
-  Radar: ["Radar", "Radars"],
-  TractorBeam: ["Tractor beam", "Tractor beams"],
-  UtilityTurret: ["Utility turret", "Utility turrets"],
-  ToolArm: ["Tool arm", "Tool arms"],
-  WeaponMining: ["Mining laser", "Mining lasers"],
-  MiningModifier: ["Laser module", "Laser modules"],
-  SalvageHead: ["Salvage head", "Salvage heads"],
-  SalvageModifier: ["Salvage module", "Salvage modules"],
-  Container: ["Pod", "Pods"],
-  Module: ["Module", "Modules"],
-  EMP: ["EMP", "EMPs"],
-  QuantumInterdictionGenerator: ["Interdiction device", "Interdiction devices"],
-  FlightController: ["Flight blade", "Flight blades"],
-  Livery: ["Livery", "Liveries"],
-};
+// The words are the page's own, by the game's word for the part (`spacedock.kind.<it, in small
+// letters>`, one or many; a livery's among them) and by the group's id (`spacedock.group.<id>`):
+// looked up when these are called, so call them while drawing.
+
 /** The groups on the page, in order: the first kinds of each come first in it. */
-const GROUPS: { name: string; kinds: string[] }[] = [
-  { name: "Weapons", kinds: ["Turret", "WeaponGun", "TurretBase", "EMP", "QuantumInterdictionGenerator"] },
-  { name: "Missiles and bombs", kinds: ["MissileLauncher", "BombLauncher", "Missile", "Bomb"] },
-  { name: "Systems", kinds: ["Shield", "PowerPlant", "Cooler", "QuantumDrive", "JumpDrive", "Radar"] },
-  { name: "Utility", kinds: ["WeaponMining", "MiningModifier", "ToolArm", "SalvageHead", "SalvageModifier", "TractorBeam", "UtilityTurret", "Container", "Module"] },
-  { name: "Flight", kinds: ["FlightController"] },
+const GROUPS: { id: string; kinds: string[] }[] = [
+  { id: "weapons", kinds: ["Turret", "WeaponGun", "TurretBase", "EMP", "QuantumInterdictionGenerator"] },
+  { id: "missiles", kinds: ["MissileLauncher", "BombLauncher", "Missile", "Bomb"] },
+  { id: "systems", kinds: ["Shield", "PowerPlant", "Cooler", "QuantumDrive", "JumpDrive", "Radar"] },
+  { id: "utility", kinds: ["WeaponMining", "MiningModifier", "ToolArm", "SalvageHead", "SalvageModifier", "TractorBeam", "UtilityTurret", "Container", "Module"] },
+  { id: "flight", kinds: ["FlightController"] },
 ];
+
+/** "Gun" or "Guns": what goes there, for one or for several alike. One the page has no word for is a "Mount". */
+export const kindName = (kind: string, n: number): string => maybe(`spacedock.kind.${kind.toLowerCase()}`, { n }) ?? t("spacedock.kind.other", { n });
+/** A group's heading: "Weapons". */
+export const groupName = (id: string): string => maybe(`spacedock.group.${id}`) ?? id;
 
 /** "Guns, S3", "Missile rack, S1 to S2"; no size where none is known. */
 export function mountName(m: DockMount): string {
-  const name = (KINDS[m.kind] ?? ["Mount", "Mounts"])[m.n > 1 ? 1 : 0];
+  const name = kindName(m.kind, m.n);
   if (!m.most || m.kind === "FlightController") return name;
-  return `${name}, ${m.least < m.most ? `S${m.least} to S${m.most}` : `S${m.most}`}`;
+  return m.least < m.most ? t("spacedock.mount.sized_range", { name, least: m.least, most: m.most }) : t("spacedock.mount.sized", { name, size: m.most });
 }
+/** "2 × Guns, S3" for several, and the name alone for one. */
+export const timesName = (n: number, name: string): string => (n > 1 ? t("spacedock.mount.times", { n, name }) : name);
 
-export function mountGroups(mounts: DockMount[]): { name: string; mounts: DockMount[] }[] {
+export function mountGroups(mounts: DockMount[]): { id: string; mounts: DockMount[] }[] {
   const known = GROUPS.flatMap((g) => g.kinds);
   const rank = (m: DockMount) => known.indexOf(m.kind);
-  const out = GROUPS.map((g) => ({ name: g.name, mounts: mounts.filter((m) => g.kinds.includes(m.kind)).sort((a, b) => rank(a) - rank(b) || b.most - a.most) }));
-  return [...out, { name: "Other", mounts: mounts.filter((m) => rank(m) < 0) }].filter((g) => g.mounts.length);
+  const out = GROUPS.map((g) => ({ id: g.id, mounts: mounts.filter((m) => g.kinds.includes(m.kind)).sort((a, b) => rank(a) - rank(b) || b.most - a.most) }));
+  return [...out, { id: "other", mounts: mounts.filter((m) => rank(m) < 0) }].filter((g) => g.mounts.length);
 }
 
 /** One mount of a ship, by its path, with what it's on, from the outside in. */
@@ -262,8 +255,8 @@ export function findMount(mounts: DockMount[], at: string): { mount: DockMount; 
  * it says enough, and with nothing on it that's what's said. */
 export function calledAt(m: DockMount): string {
   if (m.has?.name) return m.has.name;
-  if (m.has || m.unknown) return m.on.some((x) => x.has || x.unknown) ? "" : "Something your game files don't name";
-  return m.fixed && m.kind !== "MiningModifier" ? "" : "Empty";
+  if (m.has || m.unknown) return m.on.some((x) => x.has || x.unknown) ? "" : t("spacedock.mount.unknown");
+  return m.fixed && m.kind !== "MiningModifier" ? "" : t("spacedock.mount.empty");
 }
 /** The row a place is in now. */
 export function rowOf(mounts: DockMount[], spot: string): string {
@@ -274,11 +267,15 @@ export function rowOf(mounts: DockMount[], spot: string): string {
   }
   return "";
 }
-/** What tells several alike apart: the side each is on when that does, else a number. */
+const SIDES = ["left", "right", "top", "bottom", "front", "rear"] as const;
+/** What tells several alike apart: the side each is on when that does ("Left", "Left top"), else
+ * a number. The sides are found in FleetYards' names and are ids here, said by
+ * `spacedock.side.<it>`. */
 export function sidesSaid(spots: string[]): string[] {
-  const words = spots.map((s) => ["left", "right", "top", "bottom", "front", "rear"].filter((w) => s.split(/[/_\W]+/).includes(w)).join(" "));
-  const good = words.every(Boolean) && new Set(words).size === words.length;
-  return spots.map((_, i) => (good ? words[i][0].toUpperCase() + words[i].slice(1) : String(i + 1)));
+  const sides = spots.map((s) => SIDES.filter((w) => s.split(/[/_\W]+/).includes(w)));
+  const ids = sides.map((x) => x.join(" "));
+  const good = ids.every(Boolean) && new Set(ids).size === ids.length;
+  return spots.map((_, i) => (good ? sides[i].map((w, at) => t(`spacedock.side.${w}`, { at: at ? "later" : "first" })).join(" ") : String(i + 1)));
 }
 
 /** The models you've made loadouts for and don't have: the ones you plan. */
@@ -295,11 +292,15 @@ export const howMany = (found: { mount: DockMount; around: DockMount[] }): numbe
 // ---------------------------------------------------------------- where a mount is
 
 const WHERE = ["nose", "chin", "wing", "wingtip", "body", "tail", "side", "top", "bottom", "belly", "center", "front", "rear"];
-/** The one word that says where they all are ("wing"), as FleetYards names them; "" for none. */
+/** The one word that says where they all are ("wing"), as FleetYards names them; "" for none.
+ * It's found in FleetYards' names and is an id here: the page says it with `whereName`. */
 export function whereOf(m: DockMount): string {
   const said = m.spots.map((s) => s.split("/").at(-1)!.split(/[_\W]+/));
   return WHERE.find((w) => said.length > 0 && said.every((words) => words.includes(w))) ?? "";
 }
+
+/** That word in the language on show (`spacedock.where.<word>`). */
+export const whereName = (where: string): string => maybe(`spacedock.where.${where}`) ?? where;
 
 /** Each of a mount's places on the 3D ship, with what to go by when FleetYards doesn't say where
  * it is itself: what's on it, the nearest in first. */
@@ -397,6 +398,13 @@ export function figures(part: DockPart, own: DockPart | null): Figure[] {
   const rows = COMPARED[stats.kind]?.map(([key]) => all.find((r) => r.key === key)).filter((r) => r !== undefined) ?? all.slice(0, 3);
   return rows.map((r) => ({ ...r, beside: beside(r.key, stats, own?.stats ?? null) }));
 }
+/** The message that says a figure with its number, in a mount's box ("350 damage per second",
+ * "Aim assist to 978 m"): `spacedock.fig.<its key>`, with the number as `<n>{value}</n>`. One
+ * the page has no such words for is said by its name as it comes (`{label}`). */
+export function figureKey(f: Pick<Figure, "key">): Key {
+  const key = `spacedock.fig.${f.key}`;
+  return wants(key) ? (key as Key) : "spacedock.fig.other";
+}
 function beside(key: string, a: PartStats, b: PartStats | null): -1 | 0 | 1 {
   const more = COMPARED[a.kind]?.find(([k]) => k === key)?.[1];
   const [x, y] = [a[key], b?.[key]];
@@ -427,43 +435,55 @@ export function compared(stats: PartStats, other: PartStats): { does: Compared[]
 }
 
 /** What a list of parts can be narrowed to (decision 397.1): the kind of damage for what shoots, else
- * the class the game gives. "" for one that doesn't say. */
+ * the class the game gives. An id, which is what's compared and kept ("energy", "CrossSection",
+ * "Military"): `sortName` says it. "" for one that doesn't say. */
 export function sortOf(p: DockPart): string {
-  const said = p.stats?.kind === "Missile" || p.stats?.kind === "WeaponGun" ? String((p.stats.kind === "Missile" ? p.stats.follows : p.stats.kinds) ?? "").split(",")[0] : p.make;
-  return ({ CrossSection: "Cross section", Electromagnetic: "EM" } as Record<string, string>)[said] ?? (said && said[0].toUpperCase() + said.slice(1));
+  return p.stats?.kind === "Missile" || p.stats?.kind === "WeaponGun" ? String((p.stats.kind === "Missile" ? p.stats.follows : p.stats.kinds) ?? "").split(",")[0] : p.make;
 }
-/** "Military, grade C", as far as the game says. */
-export const gradeSaid = (p: DockPart): string => [p.make, p.grade && `${p.make ? "grade" : "Grade"} ${p.grade}`].filter(Boolean).join(", ");
-/** The choices, and what "all of them" is called; none where there's nothing to tell apart. */
+/** That in the language on show: "Energy", "Cross section", and a class as the game has it. */
+export const sortName = (id: string): string => sortWord(id);
+/** "Military, grade C", as far as the game says: both are the game's own. */
+export const gradeSaid = (p: DockPart): string => (p.grade ? (p.make ? t("spacedock.part.make_grade", { make: p.make, grade: p.grade }) : t("spacedock.part.grade", { grade: p.grade })) : p.make);
+/** The choices by their ids, in the order of their names, and what "all of them" is called; none
+ * where there's nothing to tell apart. */
 export function sortsOf(parts: DockPart[]): { any: string; all: string[] } | null {
-  const all = [...new Set(parts.map(sortOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const all = [...new Set(parts.map(sortOf).filter(Boolean))].sort((a, b) => sortName(a).localeCompare(sortName(b)));
   if (all.length < 2) return null;
   // (A place that takes a gimbal or a gun lists both.)
   const kind = parts.find((p) => sortOf(p))?.stats?.kind;
-  return { any: kind === "WeaponGun" ? "Any damage" : kind === "Missile" ? "Any lock" : "Any class", all };
+  return { any: kind === "WeaponGun" ? t("spacedock.only.damage") : kind === "Missile" ? t("spacedock.only.lock") : t("spacedock.only.class"), all };
 }
 
-/** A label that's said before its figure, not after it: "Aim assist to 978 m". */
-const LEADS = /(?: to| from| in| for| after)$|^(?:Holds|Works|Lasts|Follows)$/;
 /** What a part is best told by, in a few words for its mount's box: "589 damage per second". Of a
- * laser's module that's what it changes first, and how it works only when that's all there is. */
+ * laser's module that's what it changes first, and how it works only when that's all there is.
+ * One message for each figure (`figureKey`), so every language orders the words its own way. */
 export function figureSaid(part: DockPart): string {
-  if (!part.stats) return "";
-  const rows: { key: string; label: string; value: string }[] = part.stats.kind === "MiningModifier" ? statRows(part.stats).does : figures(part, null);
+  const stats = part.stats;
+  if (!stats) return "";
+  const rows: { key: string; label: string; value: string }[] = stats.kind === "MiningModifier" ? statRows(stats).does : figures(part, null);
   const f = rows.find((r) => r.key !== "works" && r.key !== "lasts") ?? rows[0];
   if (!f) return "";
-  if (f.key === "kinds" || f.value.includes("Mm/s")) return f.value;
-  return LEADS.test(f.label) ? `${f.label} ${f.key === "works" ? f.value[0].toLowerCase() + f.value.slice(1) : f.value}` : `${f.value} ${f.label[0].toLowerCase()}${f.label.slice(1)}`;
+  // The kinds of damage and a quantum drive's speed say enough by themselves.
+  if (f.key === "kinds" || (stats.kind === "QuantumDrive" && f.key === "speed")) return f.value;
+  // How a module works is a sentence of its own, by how it does: never its label's words.
+  if (f.key === "works") return stats.uses ? t("spacedock.fig.works_uses", { n: stats.uses as number }) : stats.works === "active" ? t("spacedock.fig.works_active") : t("spacedock.fig.works_passive");
+  return t(figureKey(f), { value: f.value, label: f.label });
 }
 
-/** A figure's name where there's little room: "Damage/sec". */
-export const inShort = (label: string): string => label.replace(/ per second$/, "/sec").replace(/ per /, "/");
+/** A figure's name where there's little room: "Damage/sec" (`spacedock.short.<its key>`), and
+ * its own name where that's short already. */
+export const inShort = (f: Pick<Figure, "key" | "label">): string => maybe(`spacedock.short.${f.key}`) ?? f.label;
 
-/** What the parts can be sorted by: the figures any of them has, then price and name. */
+/** What the parts can be sorted by: the figures any of them has, then price and name (the
+ * Market's own three, in its words). */
 export function sortsFor(parts: FitPart[]): { id: string; label: string }[] {
   const seen = new Map<string, string>();
   for (const p of parts) for (const f of figures(p, null)) if (p.stats && COMPARED[p.stats.kind]) seen.set(f.key, f.label);
-  return [...[...seen].map(([id, label]) => ({ id, label })), ...(parts.some((p) => p.sold?.near) ? [{ id: "near", label: "Nearest" }, { id: "price", label: "Cheapest" }] : []), { id: "name", label: "A–Z" }];
+  return [
+    ...[...seen].map(([id, label]) => ({ id, label })),
+    ...(parts.some((p) => p.sold?.near) ? [{ id: "near", label: t("market.sort.near") }, { id: "price", label: t("market.sort.price") }] : []),
+    { id: "name", label: t("market.sort.name") },
+  ];
 }
 export function sortParts(parts: FitPart[], by: string): FitPart[] {
   const value = (p: FitPart): number => {
@@ -480,25 +500,28 @@ export function sortParts(parts: FitPart[], by: string): FitPart[] {
 
 // ---------------------------------------------------------------- what it all comes to
 
-const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 1 });
-/** What's shown of a ship's totals, and whether more is better: null when neither is. */
-const TOTALS: [key: string, label: string, more: boolean | null, write?: (v: number) => string][] = [
-  ["WeaponGun.dps", "Damage per second", true],
-  ["WeaponGun.sustained", "Sustained", true],
-  ["WeaponGun.alpha", "Damage per salvo", true],
-  ["distortion", "Distortion per second", true],
-  ["missiles", "Missiles", true],
-  ["Missile.damage", "Their damage", true],
-  ["bombs", "Bombs", true],
-  ["Bomb.damage", "Their damage", true],
-  ["Shield.shield", "Shield health", true],
-  ["Shield.regen", "Shield regen per second", true],
-  ["PowerPlant.made", "Power made", true],
-  ["power", "Power used at most", false],
-  ["Cooler.cooling", "Cooling", true],
-  ["QuantumDrive.speed", "Quantum speed", true, (v) => `${n(v / 1e6)} Mm/s`],
-  ["QuantumDrive.spool", "Spool", false, (v) => `${n(v)} s`],
-  ["Container.scu", "Ore it holds", true, (v) => `${n(v)} SCU`],
+/** A sum as the language writes it: no decimals from a hundred up, one under that. */
+const n = (v: number) => written(v, Math.abs(v) >= 100 ? 0 : 1);
+/** What's shown of a ship's totals: the sum's name, what it's called (`spacedock.total.<id>`),
+ * whether more is better (null when neither is), and how it's written. */
+type TotalId = "dps" | "sustained" | "alpha" | "distortion" | "missiles" | "missile_damage" | "bombs" | "bomb_damage" | "shield" | "regen" | "made" | "power" | "cooling" | "quantum" | "spool" | "scu";
+const TOTALS: [key: string, id: TotalId, more: boolean | null, write?: (v: number) => string][] = [
+  ["WeaponGun.dps", "dps", true],
+  ["WeaponGun.sustained", "sustained", true],
+  ["WeaponGun.alpha", "alpha", true],
+  ["distortion", "distortion", true],
+  ["missiles", "missiles", true],
+  ["Missile.damage", "missile_damage", true],
+  ["bombs", "bombs", true],
+  ["Bomb.damage", "bomb_damage", true],
+  ["Shield.shield", "shield", true],
+  ["Shield.regen", "regen", true],
+  ["PowerPlant.made", "made", true],
+  ["power", "power", false],
+  ["Cooler.cooling", "cooling", true],
+  ["QuantumDrive.speed", "quantum", true, (v) => t("item.stat.value.mms", { n: n(v / 1e6) })],
+  ["QuantumDrive.spool", "spool", false, (v) => t("item.stat.value.s", { n: n(v) })],
+  ["Container.scu", "scu", true, (v) => t("item.stat.value.scu", { n: n(v) })],
 ];
 export interface TotalRow {
   key: string;
@@ -508,32 +531,35 @@ export interface TotalRow {
   diff: string;
   beside: -1 | 0 | 1;
 }
+/** The words are looked up when it's called, so call it while drawing. */
 export function totalRows(now: Totals, stock: Totals): TotalRow[] {
-  return TOTALS.filter(([key]) => now[key] || stock[key]).map(([key, label, more, write = n]) => {
+  return TOTALS.filter(([key]) => now[key] || stock[key]).map(([key, id, more, write = n]) => {
     const [a, b] = [now[key] ?? 0, stock[key] ?? 0];
     const diff = Math.round((a - b) * 1000) / 1000;
-    return { key, label, value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
+    return { key, label: t(`spacedock.total.${id}`), value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
   });
 }
-/** A ship in a line, the maker first. */
+/** A ship in a line, the maker first. Its size is FleetYards' word for it, an id here: one the
+ * page has no words for is shown as it came, with a capital. */
 export function aboutSaid(a: ShipAbout, price: (v: number) => string): string[] {
-  const size = a.size ? a.size[0].toUpperCase() + a.size.slice(1) : "";
-  return [a.maker, size, a.length ? `${n(a.length)} m` : "", a.cargo ? `${n(a.cargo)} SCU` : "", a.price ? `from ${price(a.price)} aUEC` : ""].filter(Boolean);
+  const size = a.size ? (maybe(`spacedock.about.size.${a.size}`) ?? a.size[0].toUpperCase() + a.size.slice(1)) : "";
+  return [a.maker, size, a.length ? t("item.stat.value.m", { n: n(a.length) }) : "", a.cargo ? t("item.stat.value.scu", { n: n(a.cargo) }) : "", a.price ? t("spacedock.about.from", { price: price(a.price) }) : ""].filter(Boolean);
 }
 /** How many loadouts a ship has, for its card. */
-export const loadoutsSaid = (many: number): string => (many ? `${many} loadout${many === 1 ? "" : "s"}` : "");
+export const loadoutsSaid = (many: number): string => (many ? t("spacedock.ship.loadouts", { n: many }) : "");
 
-/** What a loadout still takes, in words: "4 parts to get, 120,000 aUEC at the least". */
+/** What a loadout still takes, in words: "4 parts to get, 120,000 aUEC at the least". Each way
+ * it can go is a message of its own (`spacedock.wants.*`), with no full stop at its end. */
 export function wantsSaid(wants: DockShip["wants"], price: (v: number) => string): string {
   if (!wants) return "";
   const sum = (of: (p: Wanted) => number) => wants.parts.reduce((n, p) => n + of(p), 0);
   const [get, have, listed] = [sum((p) => p.get), sum((p) => p.have), sum((p) => p.listed)];
-  const rest = [have ? `${have} you have already` : "", listed ? `${listed} on a list` : ""].filter(Boolean).join(", ");
-  if (!get) return rest ? `Nothing left to get: ${rest}` : "";
+  if (!get) return have && listed ? t("spacedock.wants.none_have_listed", { have, listed }) : have ? t("spacedock.wants.none_have", { have }) : listed ? t("spacedock.wants.none_listed", { listed }) : "";
   const unsold = wants.priced ? sum((p) => (p.low === null ? p.get : 0)) : 0;
-  const cost = !wants.priced || unsold === get ? "" : `, ${price(sum((p) => (p.low ?? 0) * p.get))} aUEC at the least`;
-  const nobody = unsold ? (unsold === get ? ", sold in no shop UEX knows" : `, and ${unsold} of them sold in no shop UEX knows`) : "";
-  return `${get} part${get === 1 ? "" : "s"} to get${cost}${nobody}${rest ? `. ${rest[0].toUpperCase()}${rest.slice(1)}` : ""}`;
+  const cost = price(sum((p) => (p.low ?? 0) * p.get));
+  const first = !wants.priced ? t("spacedock.wants.get", { n: get }) : unsold === get ? t("spacedock.wants.get_unsold", { n: get }) : unsold ? t("spacedock.wants.get_cost_unsold", { n: get, price: cost, unsold }) : t("spacedock.wants.get_cost", { n: get, price: cost });
+  const rest = have && listed ? t("spacedock.wants.have_listed", { have, listed }) : have ? t("spacedock.wants.have", { have }) : listed ? t("spacedock.wants.listed", { listed }) : "";
+  return rest ? t("spacedock.wants.then", { first, rest }) : first;
 }
 
 /** The parts of a loadout at some places and on what's there; all of them for none. */

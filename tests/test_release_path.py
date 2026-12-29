@@ -201,6 +201,33 @@ def test_a_site_published_by_hand_is_a_releases_own_or_mains():
     assert ALL_HISTORY in build
 
 
+def test_a_stacked_draft_waits_for_the_docs_sites_checks():
+    """Decision 326.6: a draft based on another pull request's branch skips the Docs site
+    checks, and marking it ready starts them. A draft can't merge, so nothing merges
+    unchecked; a pull request into main or a stable branch is checked as a draft too."""
+    head, _ = PAGES.split("\njobs:\n", 1)
+    assert "    types: [opened, synchronize, reopened, ready_for_review]\n" in lines(head)
+    all_jobs = {name: lines(job) for name, job in jobs(PAGES).items()}
+    when = all_jobs["what"].split("    if: >-\n", 1)[1].split("\n    runs-on:", 1)[0]
+    when = " ".join(when.split())
+    assert when.startswith(
+        "(github.event_name != 'pull_request' || "
+        "!github.event.pull_request.draft || "
+        "github.event.pull_request.base.ref == 'main' || "
+        "startsWith(github.event.pull_request.base.ref, 'stable/')) && "
+        "(github.event_name != 'workflow_run' || ("
+    )
+    assert when.count("(") == when.count(")")
+    # Skipping the first job skips them all: every other job needs it.
+    for name in ("phones", "screens", "build"):
+        assert re.search(r"(?m)^    needs: what$", all_jobs[name]), name
+    assert "    needs: [what, phones, screens, build]\n" in all_jobs["deploy"]
+    # The tests the ruleset requires run for every pull request, a draft's too.
+    tests = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert re.search(r"(?m)^  pull_request:\n(?!    (types|branches|paths))", tests)
+    assert ".draft" not in tests
+
+
 def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
     """Decision 351.1: the Pages checks are jobs of their own, at the same time. Each works on
     the commit the first job decided (the test above); only the first reads the pull
@@ -219,7 +246,7 @@ def test_the_docs_sites_checks_run_side_by_side_on_one_commit():
         assert "persist-credentials: false" in job, name
         assert "npm ci --ignore-scripts" in job, name
     # Both checks build the demos they look at, and only when there's something to check.
-    for name, check in (("phones", "npm run phone\n"), ("screens", "npm run screens\n")):
+    for name, check in (("phones", "npm run phone ||"), ("screens", "npm run screens ||")):
         job = all_jobs[name] + "\n"
         assert "if: needs.what.outputs.demos == 'true'\n" in job, name
         assert job.index("npm run demo\n") < job.index(check), name
@@ -242,10 +269,24 @@ def test_the_phone_legs_are_every_size_the_phone_check_has():
         r'(?m)^  "(\d+x\d+)": \{', script.split("const SIZES = {", 1)[1].split("};", 1)[0]
     )
     assert len(sizes) >= 5 and sorted(legs) == sorted(sizes)
-    assert "PHONE_SIZE: ${{ matrix.size }}" in phones and "run: npm run phone\n" in phones + "\n"
-    # Nothing else narrows a leg: every page and the ops, at its size.
-    for never in ("PHONE_ONLY", "PHONE_OPS", "SCREENS_ONLY", "continue-on-error"):
+    assert "PHONE_SIZE: ${{ matrix.size }}" in phones
+    # Each size again in the made-up language (decision 343.1), in the same leg: English
+    # first and whole, then the language whether or not English passed, and the leg fails
+    # when either did. A language is never a leg of its own (a job more for every size).
+    assert "lang:" not in PAGES and "matrix.lang" not in PAGES
+    both = "npm run phone || failed=1\n"
+    made_up = "LANG_TAG=en-XA PHONE_OPS=0 npm run phone || failed=1\n"
+    assert phones.count(both) == 2 and phones.count(made_up) == 1
+    assert phones.index(both) < phones.index(made_up) < phones.index("exit $failed")
+    screens = lines(jobs(PAGES)["screens"])
+    first, again = "npm run screens || failed=1\n", "LANG_TAG=en-XA npm run screens || failed=1\n"
+    assert screens.count(first) == 2 and screens.count(again) == 1
+    assert screens.index(first) < screens.index(again) < screens.index("exit $failed")
+    # Nothing else narrows a leg: every page and the ops, at its size. Only the language's
+    # run leaves the ops out (they're run in a language by hand), never English's.
+    for never in ("PHONE_ONLY", "SCREENS_ONLY", "continue-on-error"):
         assert never not in PAGES, never
+    assert PAGES.count("PHONE_OPS") == 1
     assert "fail-fast: false" in phones  # one size's failure doesn't hide another's
     assert "process.env.PHONE_SIZE && !SIZES[process.env.PHONE_SIZE]" in script
     ops = script.split("async function opsCheck()", 1)[1]

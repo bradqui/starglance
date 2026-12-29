@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, pickable, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer, searchRows, type FinderQuery } from "./finder.svelte";
+import { showDefault, showWords } from "./lang/lang.svelte";
+import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, noteSaid, pickable, price, recent, savedRecent, searchRows, shopsFor, toParams, trust, viewed, whereabouts, type FinderQuery, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -190,5 +191,21 @@ describe("the same search again", () => {
     stub(0);
     expect(await go(0)).toEqual([]);
     expect(asked).toEqual(["0+40"]);
+  });
+});
+
+describe("a ship's note (decision 375.1)", () => {
+  afterEach(showDefault);
+  it("is said from its number where the agent gives one, and reads the same in English", () => {
+    expect(noteSaid({ note: "96 SCU of cargo", cargo: 96 })).toBe("96 SCU of cargo");
+    expect(noteSaid({ note: "5400 SCU of cargo", cargo: 5400 })).toBe("5400 SCU of cargo");
+    showWords("fr", [{ "market.item.cargo": "{n} SCU de cargaison" }]);
+    expect(noteSaid({ note: "96 SCU of cargo", cargo: 96 })).toBe("96 SCU de cargaison");
+  });
+  it("stays as it came from an older agent, and for a ship with no cargo", () => {
+    showWords("fr", [{ "market.item.cargo": "{n} SCU de cargaison" }]);
+    expect(noteSaid({ note: "96 SCU of cargo" })).toBe("96 SCU of cargo");
+    expect(noteSaid({ note: "", cargo: null })).toBe("");
+    expect(noteSaid({ note: "", cargo: 12 })).toBe("");
   });
 });

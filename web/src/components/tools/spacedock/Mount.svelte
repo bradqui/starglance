@@ -2,18 +2,21 @@
   // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
   // deep as it goes. One you can change is a button and looks it (399.1). One that's part of the ship
   // is a heading over what's on it, and has nothing to pick.
-  import { calledAt, figureSaid, mountName, whereOf, type DockMount } from "../../../lib/spacedock";
+  import { t } from "../../../lib/lang/lang.svelte";
+  import { calledAt, figureSaid, mountName, timesName, whereName, whereOf, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
   import Swatch from "./Swatch.svelte";
 
   let { mount: m, picked, onpick, coat = "" }: { mount: DockMount; picked: string; onpick: (at: string) => void; /** The livery whose colors it shows. */ coat?: string } = $props();
   const what = $derived(calledAt(m));
+  // (Its number and what it is, as one message: `spacedock.fig.<the figure's key>`.)
   const figure = $derived(m.has ? figureSaid(m.has) : "");
+  const where = $derived(whereOf(m));
 </script>
 
 {#snippet words()}
   <span class="what">
-    <span class="sub">{m.n > 1 ? `${m.n} × ` : ""}{mountName(m)}{whereOf(m) ? ` · ${whereOf(m)}` : ""}{m.fixed ? " · Part of the ship" : ""}{#if m.changed}{" "}<span class="mine">· {m.get ? `${m.get} to get` : "Changed"}</span>{/if}</span>
+    <span class="sub">{[timesName(m.n, mountName(m)), where ? whereName(where) : "", m.fixed ? t("spacedock.mount.fixed") : ""].filter(Boolean).join(" · ")}{#if m.changed}{" "}<span class="mine">· {m.get ? t("spacedock.mount.to_get", { n: m.get }) : t("spacedock.mount.changed")}</span>{/if}</span>
     {#if what}<span class="name">{what}</span>{/if}
   </span>
   {#if coat}<Swatch id={coat} />{/if}
@@ -112,6 +115,11 @@
   }
   .fig {
     text-align: right;
+  }
+  /* A figure with more words than English's takes a second line before it takes the name's room
+     (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) .row {
+    grid-template-columns: minmax(0, 1fr) fit-content(45%);
   }
   /* The arrow takes no room from the words there, or they'd break over another line. */
   @container mount (max-width: 380px) {

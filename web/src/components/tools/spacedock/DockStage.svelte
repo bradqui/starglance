@@ -17,6 +17,7 @@
   import { keepPainted, ownPaint } from "../../../lib/holo/swatch.svelte";
   import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { calledAt, findMount, meant, mountName, nearestOf, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
@@ -81,11 +82,8 @@
   let marks: Marks = {};
   /** Which view the ship is seen from, null for none of them. */
   let view = $state<DockLook | null>(null);
-  const LOOKS: { id: DockLook; label: string }[] = [
-    { id: "angle", label: "Angle" },
-    { id: "top", label: "Top" },
-    { id: "side", label: "Side" },
-  ];
+  /** Each is said by `spacedock.view.<id>`. */
+  const LOOKS: DockLook[] = ["angle", "top", "side"];
   /** The place under the mouse, and where the mouse came upon it. */
   let hovered = $state.raw<{ spot: string; at: [number, number] } | null>(null);
   const under = $derived(hovered ? (findMount(ship.mounts, rowOf(ship.mounts, hovered.spot))?.mount ?? null) : null);
@@ -193,8 +191,8 @@
   $effect(() => {
     void cls;
     placed = late = false;
-    const t = setTimeout(() => (late = true), WAIT_MS);
-    return () => clearTimeout(t);
+    const wait = setTimeout(() => (late = true), WAIT_MS);
+    return () => clearTimeout(wait);
   });
 
   const cls = $derived(ship.cls);
@@ -256,23 +254,23 @@
     {/if}
   </div>
   <div class="views">
-    <div class="view-tabs small" use:slides={view} role="group" aria-label="See the ship from">
-      {#each LOOKS as l (l.id)}<button type="button" class:on={view === l.id} aria-pressed={view === l.id} onclick={() => holo?.look(l.id)}>{l.label}</button>{/each}
+    <div class="view-tabs small" use:slides={view} role="group" aria-label={t("spacedock.view.label")}>
+      {#each LOOKS as l (l)}<button type="button" class:on={view === l} aria-pressed={view === l} onclick={() => holo?.look(l)}>{t(`spacedock.view.${l}`)}</button>{/each}
     </div>
     {#if painted !== null}
-      <div class="view-tabs small" use:slides={painted} role="group" aria-label="How the ship is shown">
-        <button type="button" class:on={!painted} aria-pressed={!painted} onclick={() => onpainted(false)}>Hologram</button>
-        <button type="button" class:on={painted} aria-pressed={painted} title="In its livery, or the paint it comes in" onclick={() => onpainted(true)}>Painted</button>
+      <div class="view-tabs small" use:slides={painted} role="group" aria-label={t("spacedock.shown.label")}>
+        <button type="button" class:on={!painted} aria-pressed={!painted} onclick={() => onpainted(false)}>{t("spacedock.shown.hologram")}</button>
+        <button type="button" class:on={painted} aria-pressed={painted} title={t("spacedock.shown.painted_title")} onclick={() => onpainted(true)}>{t("spacedock.shown.painted")}</button>
       </div>
     {/if}
     {#if unpainted}<span class="note" role="status">{unpainted}</span>{/if}
   </div>
   {#if flank}
-    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label="Mounts">
+    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label={t("spacedock.stage.left")}>
       {@render boxes(sides.left)}
       {#if livery}<div><Mount mount={livery} {picked} {onpick} coat={ship.livery?.id ?? ownPaint(ship.cls)} /></div>{/if}
     </div>
-    <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label="More mounts">{@render boxes(sides.right)}</div>
+    <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label={t("spacedock.stage.right")}>{@render boxes(sides.right)}</div>
   {:else if !focus}
     {@render list()}
   {/if}
@@ -301,6 +299,12 @@
     flex: 1;
     min-height: 240px;
     height: auto;
+  }
+  /* Another language's longer words make what's over the ship taller: the ship gives up some
+     of its room before the buttons under it leave the card (never in English: spec decision
+     343.1). */
+  :global(:root:not([lang="en"])) .focus > .sight {
+    min-height: 100px;
   }
   .stay {
     overflow-anchor: none; /* the list under it comes and goes: the page keeps its place by the ship */

@@ -3,13 +3,15 @@
   // bar around these is the drag area). They do what the title bar's would: close hides to
   // the tray, or quits with no tray icon; minimize hides to the tray with no taskbar button.
   import { appWindow } from "../lib/appwin.svelte";
+  import { t } from "../lib/lang/lang.svelte";
 
   const show = $derived(appWindow.inApp && !!appWindow.state?.frameless);
   const where = $derived(appWindow.state?.show_in ?? "both");
   /** A view's own window: its buttons are only about it. */
   const own = $derived((appWindow.state?.pane ?? "main") !== "main");
-  const close = $derived(own ? "Close" : where === "taskbar" ? "Quit Starglance" : "Close to the tray");
-  const minimize = $derived(where === "tray" && !own ? "Minimize to the tray" : "Minimize");
+  const close = $derived(t(own ? "window.close" : where === "taskbar" ? "window.quit" : "window.close_tray"));
+  const minimize = $derived(t(where === "tray" && !own ? "window.minimize_tray" : "window.minimize"));
+  const maximize = $derived(t(appWindow.state?.maximized ? "window.restore" : "window.maximize"));
 </script>
 
 {#if show}
@@ -18,8 +20,8 @@
       <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5h8" /></svg>
     </button>
     <button
-      title={appWindow.state?.maximized ? "Restore" : "Maximize"}
-      aria-label={appWindow.state?.maximized ? "Restore" : "Maximize"}
+      title={maximize}
+      aria-label={maximize}
       onclick={() => appWindow.toggleMaximize()}
     >
       <svg viewBox="0 0 12 12" aria-hidden="true">

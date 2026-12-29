@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 
 import aiohttp
 from starglance_hub.db import now_ms
 from starglance_hub.ops import GRACE_MS
 
 from .test_hub import browser, link_agent, mode, running_hub, sign_in, until, ws_url
+from .test_report_lines import held
 from .test_wings import member_id, send, set_role
 
 HOUR = 3600_000
@@ -566,6 +568,15 @@ def test_after_action_reports(tmp_path):
                 "quantum",
             ]
             assert report["timeline"][0]["text"] == "Rook destroyed Cutlass Black"
+            # Beside each line's English, its code and what was filled in (decision 374.1).
+            assert held(report) == ["kill_ship", "lost_ship", "contract_titled", "arrived_at"]
+            assert [t["values"] for t in report["timeline"]] == [
+                {"who": "Rook", "target": "Cutlass Black"},
+                {"who": "Rook", "ship": "Gladius"},
+                {"who": ["Vale"], "title": "Deliver cargo"},
+                {"who": "Vale", "place": "Area18"},
+            ]
+            assert "former" not in report
             assert hub.db.integration_events()[-1]["data"]["report"]["flew"] == 2
 
             # Kept: the past list has it; members can't delete it, planners can.
@@ -581,7 +592,15 @@ def test_after_action_reports(tmp_path):
             # Nor wherever else the report wrote the name out (the timeline is text).
             assert "Rook" not in json.dumps(left)
             assert left["timeline"][0]["text"] == "a former member destroyed Cutlass Black"
+            # The values beside the text lose the name too: null where it stood, which the
+            # page says in its own words.
+            assert [t["values"] for t in left["timeline"][:2]] == [
+                {"who": None, "target": "Cutlass Black"},
+                {"who": None, "ship": "Gladius"},
+            ]
+            assert [t["code"] for t in left["timeline"][:2]] == ["kill_ship", "lost_ship"]
             assert left["commander"] == "Ace" and len(left["timeline"]) == 4
+            assert "former" not in left
             assert (await call(admin, hub, "DELETE", f"{base}/report"))[0] == 200
             assert hub.db.op_report(op["id"]) is None
 
@@ -867,6 +886,8 @@ def test_forming_running_done(tmp_path):
             kinds = [t["kind"] for t in o["report"]["timeline"]]
             assert kinds.count("phase") == 3
             assert "Go, running" in o["report"]["timeline"][0]["text"]
+            assert held(o["report"]) == ["phase_running", "phase_forming", "phase_running"]
+            assert o["report"]["timeline"][0]["values"] == {"by": "Ace"}
 
     asyncio.run(main())
 
@@ -975,6 +996,17 @@ def test_team_objectives(tmp_path):
                 "Cargo: Load 96 SCU at Seraphim done (96 SCU aboard)",
                 "Cargo: Jump to Area18 done",
             ]
+            codes = held(o["report"])
+            assert [c for c in codes if c.startswith("objective")] == [
+                "objective_noted",
+                "objective",
+            ]
+            noted = next(t for t in o["report"]["timeline"] if t["code"] == "objective_noted")
+            assert noted["values"] == {
+                "team": "Cargo",
+                "objective": "Load 96 SCU at Seraphim",
+                "note": "96 SCU aboard",
+            }
 
     asyncio.run(main())
 
@@ -1426,6 +1458,7 @@ def test_objectives_that_tick_themselves(tmp_path):
             _, o = await call(rook, hub, "POST", f"{base}/end")
             texts = [t["text"] for t in o["report"]["timeline"] if t["kind"] == "objective"]
             assert "Cargo: Everyone in ships done (by the game)" in texts
+            assert "objective_auto" in held(o["report"])
 
     asyncio.run(main())
 
@@ -1558,7 +1591,7 @@ def hub_now_plus(ms: int) -> int:
 
 
 def test_kill_text_says_what_happened():
-    from starglance_hub.ops import kill_text
+    from starglance_hub.ops import kill_line, kill_text
 
     assert kill_text("Rook", {"target": "Blade", "npc": "hostile", "vehicle": "9"}) == (
         "Rook destroyed a hostile Blade"
@@ -1568,6 +1601,15 @@ def test_kill_text_says_what_happened():
     )
     assert kill_text("Rook", {"target": "Wingmate", "npc": None}) == "Rook killed Wingmate"
     assert kill_text("Rook", {}) == "Rook made a kill"
+    assert kill_line(5, "Rook", {"target": "Blade", "npc": "hostile", "vehicle": "9"}) == {
+        "t": 5,
+        "kind": "kill",
+        "text": "Rook destroyed a hostile Blade",
+        "code": "kill_hostile",
+        "values": {"who": "Rook", "target": "Blade"},
+    }
+    assert kill_line(5, "Rook", {"target": "Wingmate"})["code"] == "kill_person"
+    assert kill_line(5, "Rook", {})["values"] == {"who": "Rook"}
 
 
 def test_a_shared_contract_counts_once():
@@ -1590,10 +1632,100 @@ def test_a_shared_contract_counts_once():
         "Vale: Deliver cargo done",
         "Rook: Deliver cargo done",
     ]
+    # Who did it is a list beside the text, never joined (decision 374.1).
+    assert [(x["code"], x["values"]) for x in lines[:2]] == [
+        ("contract_titled", {"who": ["Rook", "Ace", "Kestrel"], "title": "Defend Operative"}),
+        ("contract_titled", {"who": ["Ace", "Rook"], "title": "Defend Operative"}),
+    ]
     assert contracts_done([(0, "Rook", {}), (1, "Ace", {"shared": True})]) == [
-        {"t": 0, "kind": "contract", "text": "Rook: contract done"},
-        {"t": 1, "kind": "contract", "text": "Ace: contract done"},
+        {
+            "t": 0,
+            "kind": "contract",
+            "text": "Rook: contract done",
+            "code": "contract",
+            "values": {"who": ["Rook"]},
+        },
+        {
+            "t": 1,
+            "kind": "contract",
+            "text": "Ace: contract done",
+            "code": "contract",
+            "values": {"who": ["Ace"]},
+        },
     ], "no title: nothing to match"
+
+
+def test_a_forgotten_member_leaves_a_reports_values_too(tmp_path):
+    """Decision 374.1: a line's values are beside its text for a page in another language,
+    so a name that leaves the text leaves them as well: null where it stood alone (in a
+    list too), the hub's English where it's a word of something longer. Who commanded is
+    flagged, so the page can say "a former member" in its own words. A report written
+    before, with text alone, is scrubbed as it always was."""
+    from starglance_hub.ops import line
+
+    async def main():
+        async with running_hub(tmp_path) as (hub, _srv), browser() as admin, browser() as rook:
+            await sign_in(admin, hub, "Ace")
+            await sign_in(rook, hub, "Rook")
+            rid = await member_id(rook, hub)
+            ops = []
+            for _ in range(2):
+                _, op = await call(admin, hub, "POST", "/api/ops", plan(post=True))
+                ops.append(op["id"])
+            person = {"member": rid, "name": "Rook", "role": "Commander", "wing": None}
+            new = {
+                "commander": "Rook",
+                "deputy": "Ace",
+                "people": [person],
+                "timeline": [
+                    line(1, "kill", "kill_person", who="Ace", target="Rook"),
+                    line(2, "contract", "contract_titled", who=["Ace", "Rook"], title="Haul"),
+                    line(
+                        3,
+                        "objective",
+                        "objective_noted",
+                        team="Cargo",
+                        objective="Load",
+                        note="Rook has it",
+                    ),
+                    line(4, "phase", "phase_running", by="Rook"),
+                    line(5, "quantum", "arrived_at", who="Rookery", place="Area18"),
+                ],
+            }
+            old = {
+                "commander": "Ace",
+                "deputy": "Rook",
+                "people": [person],
+                "timeline": [{"t": 1, "kind": "phase", "text": "Rook: Go, running"}],
+            }
+            hub.db.save_op_report(ops[0], new)
+            hub.db.save_op_report(ops[1], old)
+            async with send(rook, hub, "DELETE", "/api/me") as r:
+                assert r.status == 200
+
+            left = hub.db.op_report(ops[0])
+            assert not re.search(r"\bRook\b", json.dumps(left))
+            assert (left["commander"], left["deputy"]) == ("a former member", "Ace")
+            assert left["former"] == ["commander"]
+            assert [(t["text"], t["values"]) for t in left["timeline"]] == [
+                ("Ace killed a former member", {"who": "Ace", "target": None}),
+                ("Ace and a former member: Haul done", {"who": ["Ace", None], "title": "Haul"}),
+                (
+                    "Cargo: Load done (a former member has it)",
+                    {"team": "Cargo", "objective": "Load", "note": "a former member has it"},
+                ),
+                ("a former member: Go, running", {"by": None}),
+                ("Rookery arrived at Area18", {"who": "Rookery", "place": "Area18"}),
+            ]
+            assert [t["code"] for t in left["timeline"]] == [t["code"] for t in new["timeline"]]
+
+            before = hub.db.op_report(ops[1])
+            assert before["deputy"] == "a former member" and before["former"] == ["deputy"]
+            assert before["timeline"] == [
+                {"t": 1, "kind": "phase", "text": "a former member: Go, running"}
+            ]
+
+    asyncio.run(main())
 
 
 def test_planning_from_the_app(tmp_path):

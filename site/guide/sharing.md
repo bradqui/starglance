@@ -43,7 +43,7 @@ Every layout is made for one kind of screen, and Starglance tells you if a file'
 
 ## Back up everything
 
-Open **Settings → Agent** on your PC and find **Back up**. Click **Save…** and pick where the file goes. It has your layouts, your themes, your Actions pages, and how that window looks, which is everything under Look, Layout, Display, and Alerts.
+Open **Settings → Agent** on your PC and find **Back up**. Click **Save…** and pick where the file goes. It has your layouts, your themes, your Actions pages, your [own languages](/guide/customize#designs-and-themes), and how that window looks, which is everything under Look, Layout, Display, and Alerts.
 
 Keep it somewhere other than that PC, like a USB drive or your cloud storage. Updating or uninstalling Starglance leaves your things alone, but reinstalling Windows deletes all of it.
 
@@ -61,4 +61,4 @@ If it wasn't what you wanted, **Undo the last restore** in the same spot takes y
 
 ## Tablets and phones
 
-You can share and open layouts and themes on a device with [Full control](/guide/other-devices#full-control). Backups are only on your PC.
+You can share and open layouts and themes on a device with [Full control](/guide/other-devices#full-control). Backups and language files are only on your PC.
