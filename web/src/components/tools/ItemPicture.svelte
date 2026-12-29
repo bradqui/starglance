@@ -9,6 +9,7 @@
   // picture it folds back to the tile. One with a 3D model there can be turned around (389.1). Until FleetYards is answered for anywhere (387.1), the
   // question is under them. For every tool that opens an item.
   import { untrack, type Snippet } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { fold } from "../../lib/motion";
   import { picturesShown } from "../../lib/fleetyardsyes";
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
@@ -115,7 +116,7 @@
   <div>{@render children()}</div>
 </header>
 {#if prefs.fleetyards === "ask"}
-  <div class="ask" transition:fold><FleetYardsAsk what="Show a picture?" {prefs} /></div>
+  <div class="ask" transition:fold><FleetYardsAsk what={t("item.picture.ask.what")} {prefs} /></div>
 {/if}
 
 <style>

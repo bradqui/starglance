@@ -1,13 +1,15 @@
 <script lang="ts">
   import { pct } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
 
   // A vertical tank for a 0-1 level. A panel can lay it on its side (FuelPanel in a short
   // box): the level is --lvl, each mark's place --m, and --tank-dir the way it fills
   // (designs draw their stripes along it); a design sets the tank's thickness as --tank-w.
+  // `note` stands in for the level when there's none (default: "No data").
   let {
     value,
     label,
-    note = "No data",
+    note,
     tone = "auto",
     active = false,
   }: { value: number | null; label: string; note?: string; tone?: "auto" | "accent" | "good" | "warn" | "bad" | "muted"; active?: boolean } =
@@ -33,7 +35,7 @@
     <div class="fill"></div>
     {#each [0.25, 0.5, 0.75] as m (m)}<span class="mark" style:--m={m}></span>{/each}
   </div>
-  <span class="v num">{level == null ? note : pct(level)}</span>
+  <span class="v num">{level == null ? (note ?? t("gauge.no_data")) : pct(level)}</span>
   <span class="label">{label}</span>
 </div>
 

@@ -4,7 +4,9 @@
   // credit is there exactly as long as a picture is. With a 3D model of it there's a switch to
   // that in the corner (389.1), and the model loads once it's picked.
   import { FLEETYARDS_URL } from "../../lib/fleetyards";
+  import { t } from "../../lib/lang/lang.svelte";
   import { slides } from "../../lib/motion";
+  import T from "../T.svelte";
   import ItemModel from "./ItemModel.svelte";
   import SectionTile from "./SectionTile.svelte";
 
@@ -52,17 +54,17 @@
     {#if !url || !here}<SectionTile {section} big />{/if}
     {#if turning}<ItemModel url={model!} {name} {ship} onfail={onunloaded} />{/if}
     {#if url && here && model}
-      <span class="view-tabs small" use:slides={solid} role="radiogroup" aria-label="Show it as">
-        <button type="button" class:on={!solid} role="radio" aria-checked={!solid} onclick={() => onsolid?.(false)}>Picture</button>
-        <button type="button" class:on={solid} role="radio" aria-checked={solid} onclick={() => onsolid?.(true)}>3D</button>
+      <span class="view-tabs small" use:slides={solid} role="radiogroup" aria-label={t("item.picture.as.label")}>
+        <button type="button" class:on={!solid} role="radio" aria-checked={!solid} onclick={() => onsolid?.(false)}>{t("item.picture.as.picture")}</button>
+        <button type="button" class:on={solid} role="radio" aria-checked={solid} onclick={() => onsolid?.(true)}>{t("item.picture.as.solid")}</button>
       </span>
     {/if}
   </div>
   {#if url && here}
     <figcaption>
-      <span>{turning ? "3D model" : "Picture"}: <a class="tap" href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a></span>
-      <span>Star Citizen artwork © Cloud Imperium. Unofficial fan project.</span>
-      {#if broken}<span role="status">Its 3D model didn't load.</span>{/if}
+      <span><T id={turning ? "item.model.credit" : "item.picture.credit"}>{#snippet a(words: string)}<a class="tap" href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T></span>
+      <span>{t("item.picture.artwork")}</span>
+      {#if broken}<span role="status">{t("item.model.failed")}</span>{/if}
     </figcaption>
   {/if}
 </figure>

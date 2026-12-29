@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ShipCtx } from "../../lib/context";
+  import { t } from "../../lib/lang/lang.svelte";
   import Tank from "../gauges/Tank.svelte";
 
   let { ctx }: { ctx: ShipCtx } = $props();
@@ -40,25 +41,25 @@
   });
   const rangeText = $derived(
     range == null
-      ? "Range: measuring…"
+      ? t("fuel.range.measuring")
       : range === "idle"
-        ? "Not burning"
+        ? t("fuel.range.idle")
         : range.minutes >= 120
-          ? "Over 2 h left at this burn"
-          : `About ${Math.max(1, Math.round(range.minutes))} min left at this burn`,
+          ? t("fuel.range.long")
+          : t("fuel.range.minutes", { minutes: Math.max(1, Math.round(range.minutes)) }),
   );
 </script>
 
 <div class="tanks" class:fill={ctx.fill} class:own={ctx.own}>
-  <Tank label="Hydrogen" value={f.h2_fuel} note={ctx.ship.power.engines === false ? "Engines off" : "No data"} />
-  <Tank label="Quantum" value={f.qt_fuel} note="Not sent" />
-  <Tank label="Boost" value={f.boost_reserve} tone="accent" active={f.boost_engaged === true} note="No data" />
+  <Tank label={t("fuel.h2")} value={f.h2_fuel} note={ctx.ship.power.engines === false ? t("fuel.engines_off") : t("gauge.no_data")} />
+  <Tank label={t("fuel.qt")} value={f.qt_fuel} note={t("fuel.not_sent")} />
+  <Tank label={t("fuel.boost")} value={f.boost_reserve} tone="accent" active={f.boost_engaged === true} note={t("gauge.no_data")} />
 </div>
 {#if f.h2_fuel != null}
   <p
     class="range"
     class:low={range != null && range !== "idle" && range.minutes < 5}
-    title="How long the hydrogen lasts if you keep burning it as fast as in the last minute"
+    title={t("fuel.range.title")}
   >
     {rangeText}
   </p>

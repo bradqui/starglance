@@ -11,7 +11,7 @@ from starglance.localserver import LocalServer
 from starglance.runtime import Pipeline
 from starglance.toolhost import ToolHost
 from starglance.toolkit import Ask
-from starglance.toolstore import NotNow, ToolStore
+from starglance.toolstore import NOT_NOW, NotNow, ToolStore
 
 from .test_gamelog import end_complete, marker, told
 from .test_tool_contract import new
@@ -358,7 +358,7 @@ def test_what_couldnt_be_written_is_written_later(book, monkeypatch):
     write = ToolStore.write
 
     def busy(self, *, watching=False):
-        raise NotNow("busy")
+        raise NotNow.of(NOT_NOW["busy"])  # as the store says it, with its code
 
     monkeypatch.setattr(ToolStore, "write", busy)
     book.over("Patrol", "c-patrol")

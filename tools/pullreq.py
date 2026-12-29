@@ -39,6 +39,10 @@ LAST_LISTED = 104
 """Decisions 1 to this one are the spec's numbered list; later ones carry their pull
 request's number."""
 
+TOGETHER = "Brings together"
+"""The heading a pull request lists the pull requests it gathers under. Their decisions keep
+the numbers they were written with (decision 419.1)."""
+
 OTHER = "Other changes"
 """Where notes written under no heading go; whoever makes the release moves them."""
 
@@ -85,13 +89,23 @@ def changelog_section(body: str | None) -> str | None:
     """What a description says under its "Changelog" heading: up to the next heading of that
     level or above, a rule, or the end. None when there is no such heading; comments (the
     template's hints) don't count as text."""
+    return _section(body, "Changelog")
+
+
+def together(body: str | None) -> set[int]:
+    """The pull requests a description says it brings together, under that heading: every
+    #number written there. Empty when it has no such heading (decision 419.1)."""
+    return {int(n) for n in re.findall(r"#(\d+)\b", _section(body, TOGETHER) or "")}
+
+
+def _section(body: str | None, name: str) -> str | None:
     lines = _COMMENT.sub("", body or "").replace("\r\n", "\n").split("\n")
     found: list[str] | None = None
     level = 0
     for line in lines:
         heading = _HEADING.match(line)
         if found is None:
-            if heading and heading.group(2).strip().lower() == "changelog":
+            if heading and heading.group(2).strip().lower() == name.lower():
                 found, level = [], len(heading.group(1))
             continue
         if heading and len(heading.group(1)) <= level:
@@ -222,11 +236,16 @@ def check(
         if number in seen:
             problems.append(f"{SPEC} has decision {number[0]}.{number[1]} twice.")
         seen.add(number)
+    # A pull request that gathers earlier ones keeps their decisions' numbers, which the code
+    # and the docs already cite: it names them in its description (decision 419.1). Only an
+    # earlier pull request can be one, so nobody takes a number that doesn't exist yet.
+    gathered = {p for p in together(body) if pr is not None and p < pr}
     for p, n in sorted(set(now.numbered) - set(before.numbered)):
-        if pr is not None and p != pr:
+        if pr is not None and p != pr and p not in gathered:
             problems.append(
                 f"Decision {p}.{n} is new here, and this is pull request {pr}: number it "
-                f"{pr}.{n}, in {SPEC} and wherever it's cited."
+                f"{pr}.{n}, in {SPEC} and wherever it's cited. (If this pull request gathers "
+                f'#{p}, list it in the description under "## {TOGETHER}".)'
             )
     return problems
 

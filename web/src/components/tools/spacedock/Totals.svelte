@@ -4,12 +4,14 @@
   import type { Snippet } from "svelte";
   import { FLEETYARDS_URL } from "../../../lib/fleetyards";
   import { price } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { totalRows, wantsSaid, type DockShip } from "../../../lib/spacedock";
+  import T from "../../T.svelte";
 
   let { ship, waits, onlist }: { ship: DockShip; /** Said in place of what it takes. */ waits: Snippet | null; /** Opens what it takes, to put on a list; null where lists can't be changed. */ onlist: (() => void) | null } = $props();
   const rows = $derived(totalRows(ship.totals, ship.stock));
   const uncounted = $derived(ship.totals.uncounted ?? 0);
-  const why = $derived(`${uncounted === 1 ? "One gun isn't" : `${uncounted} guns aren't`} in the damage per second: your game files don't settle how fast ${uncounted === 1 ? "it fires" : "they fire"}.`);
+  const why = $derived(t("spacedock.totals.uncounted_why", { n: uncounted }));
   const wants = $derived(wantsSaid(ship.wants, price));
 </script>
 
@@ -21,15 +23,15 @@
         <dd class="num">{r.value}{#if r.diff}<span class="diff" class:good={r.beside > 0} class:bad={r.beside < 0}>{r.diff}</span>{/if}</dd>
       </div>
     {/each}
-    {#if uncounted}<div title={why}><dt>Guns not counted</dt><dd class="num">{uncounted}</dd></div>{/if}
+    {#if uncounted}<div title={why}><dt>{t("spacedock.totals.uncounted")}</dt><dd class="num">{uncounted}</dd></div>{/if}
   </dl>
   {#if uncounted}<p class="note why">{why}</p>{/if}
   {#if waits}{@render waits()}
   {:else}
     <div class="note takes">
-      <span>{wants ? `${wants}.` : ""}</span>
-      {#if wants && onlist && ship.wants?.parts.length}<button type="button" class="set-btn small" onclick={onlist}>Add to a list…</button>{/if}
-      <span class="from">{#if ship.whole}Mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>, parts from your game's files.{/if}</span>
+      <span>{wants ? t("spacedock.wants.said", { said: wants }) : ""}</span>
+      {#if wants && onlist && ship.wants?.parts.length}<button type="button" class="set-btn small" onclick={onlist}>{t("spacedock.list.add")}</button>{/if}
+      <span class="from">{#if ship.whole}<T id="spacedock.ship.whole">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>{/if}</span>
     </div>
   {/if}
 </div>

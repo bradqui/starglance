@@ -1,23 +1,26 @@
+import { fixed, maybe, t, when, whole, type Key } from "./lang/lang.svelte";
+
 export const DASH = "—";
 
 export function num(v: number | null | undefined, digits = 0): string {
   // (A little under zero rounds to "-0".)
-  return v == null || !Number.isFinite(v) ? DASH : v.toFixed(digits).replace(/^-(0(\.0*)?)$/, "$1");
+  return v == null || !Number.isFinite(v) ? DASH : fixed(v, digits).replace(/^-(0([.,]0*)?)$/, "$1");
 }
 
+/** A level from 0 to 1 as a percentage: "80%" ("80 %" in French). */
 export function pct(v: number | null | undefined): string {
-  return v == null ? DASH : `${Math.round(v * 100)}%`;
+  return v == null ? DASH : t("amount.percent", { n: String(Math.round(v * 100)) });
 }
 
 export function speed(v: number | null | undefined): string {
-  return v == null ? DASH : Math.round(Math.abs(v) < 0.5 ? 0 : v).toLocaleString();
+  return v == null ? DASH : whole(Math.round(Math.abs(v) < 0.5 ? 0 : v));
 }
 
 /** Altitude: metres under 10 km, else km. null means "in space". */
 export function altitude(v: number | null | undefined): { value: string; unit: string } {
-  if (v == null) return { value: "SPACE", unit: "" };
-  if (Math.abs(v) >= 10_000) return { value: (v / 1000).toFixed(1), unit: "km" };
-  return { value: Math.round(v).toLocaleString(), unit: "m" };
+  if (v == null) return { value: t("place.altitude.space"), unit: "" };
+  if (Math.abs(v) >= 10_000) return { value: fixed(v / 1000, 1), unit: t("unit.km") };
+  return { value: whole(Math.round(v)), unit: t("unit.m") };
 }
 
 export function heading(v: number | null | undefined): string {
@@ -27,104 +30,161 @@ export function heading(v: number | null | undefined): string {
 }
 
 export function temp(v: number | null | undefined): string {
-  return v == null ? DASH : `${v.toFixed(v <= -100 || v >= 100 ? 0 : 1)}°C`;
+  return v == null ? DASH : t("amount.celsius", { n: fixed(v, v <= -100 || v >= 100 ? 0 : 1) });
 }
 
-export function ago(t: number, now: number): string {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 60) return `${s}s ago`;
+export function ago(at: number, now: number): string {
+  // (The numbers go as text: they're written as they always were, with no thousands.)
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 60) return t("time.ago.seconds", { s: String(s) });
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
-  return `${Math.floor(m / 60)}h ${m % 60}m ago`;
+  if (m < 60) return t("time.ago.minutes", { m: String(m) });
+  return t("time.ago.hours", { h: String(Math.floor(m / 60)), m: String(m % 60) });
 }
 
 /** aUEC short enough for a tile: 9,850 · 45.2k · 845k · 1.24M · 12.4M. */
 export function auec(n: number): string {
   const a = Math.abs(n);
-  if (a < 10_000) return n.toLocaleString();
-  if (a < 1_000_000) return `${(n / 1000).toFixed(a < 100_000 ? 1 : 0)}k`;
-  return `${(n / 1_000_000).toFixed(a < 10_000_000 ? 2 : 1)}M`;
+  if (a < 10_000) return whole(n);
+  if (a < 1_000_000) return t("amount.thousands", { n: fixed(n / 1000, a < 100_000 ? 1 : 0) });
+  return t("amount.millions", { n: fixed(n / 1_000_000, a < 10_000_000 ? 2 : 1) });
 }
 
 export function clock(t: number): string {
-  return new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return when(t, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export function titleCase(s: string): string {
   return s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+/** A value from an event's data, as text: what `${…}` made of it. */
+const say = (v: unknown) => String(v);
+
+// -- what the agent names in English (decision 374.4)
+
+/** Who did it, or whom it happened to, when that's no player. */
+export type Actor = "npc" | "turret" | "unknown";
+const ACTORS: ReadonlySet<string> = new Set<Actor>(["npc", "turret", "unknown"]);
+/** What the agent writes in place of a name, by kind (`gamelog.WHO`). An agent from before
+ *  `by_kind` and `target_kind` sends only these, and so does an older hub's report, so they
+ *  are told by their exact text: none can be a handle to the agent that wrote it (two have
+ *  spaces, and it never took the third for one). */
+const ACTOR_WORDS: Record<string, Actor> = { "an NPC": "npc", "a defence turret": "turret", unknown: "unknown" };
+
+/** The kind of who an event names in `by` or `target`, from the kind beside it (`by_kind`,
+ *  `target_kind`) or, without one, the agent's own words. Null for a player, and for a
+ *  kind this page has no words for: both are said as they came. */
+export function actorOf(name: unknown, kind: unknown): Actor | null {
+  if (typeof kind === "string") return ACTORS.has(kind) ? (kind as Actor) : null;
+  return typeof name === "string" && Object.hasOwn(ACTOR_WORDS, name) ? ACTOR_WORDS[name] : null;
+}
+
+/** Whether an event's `by` or `target` is a player: a handle, with no kind beside it. */
+const isPlayer = (name: unknown, kind: unknown) => typeof kind !== "string" && actorOf(name, kind) === null;
+
+/** The three names the agent gives a quantum destination the game has none for
+ *  (`gamelog.destination_name`): English, with nothing beside them to say which is which,
+ *  in the snapshot, in events and in a hub's roster alike. So the page tells them by their
+ *  exact text. A place the game really names one of these would read the same. */
+const MADE_UP_PLACES: Record<string, Key> = {
+  "Nav point": "place.route.name.nav_point",
+  "Party member": "place.route.name.party_member",
+  "Point of interest": "place.route.name.point_of_interest",
+};
+
+/** A quantum destination as it's shown: the game's own name as it came, and the agent's
+ *  made-up ones in the language on show. */
+export function destinationName(name: string): string {
+  return Object.hasOwn(MADE_UP_PLACES, name) ? t(MADE_UP_PLACES[name]) : name;
+}
+
+// What each kind of event says. The words are looked up when an event is drawn, so they
+// follow the language on show. Names, places, titles and objectives come from the game or
+// the agent and go in as they are.
 const EVENT_TEXT: Record<string, (d: Record<string, unknown>) => string> = {
-  game_start: () => "Telemetry started",
-  game_exit: () => "Game closed",
-  seat_enter: (d) => `Took the ${d.role ?? "seat"} seat`,
-  seat_leave: (d) => `Left the ${d.role ?? ""} seat`.replace("  ", " "),
-  ship_change: (d) => `Now in ${d.model ?? "another ship"}`,
-  mode_change: (d) => `${d.mode} mode`,
-  quantum_start: () => "Quantum jump",
-  quantum_end: () => "Dropped out of quantum",
-  quantum_route: (d) => (d.destination ? `Route set: ${d.destination}` : "Route set"),
-  quantum_arrived: (d) => (d.destination ? `Arrived at ${d.destination}` : "Arrived"),
-  quantum_blocked: (d) => `Route obstructed${d.destination ? `: ${d.destination}` : ""}`,
-  place_enter: (d) => `At ${d.name ?? "a landing area"}`,
-  takeoff: () => "Took off",
-  landed: () => "Landed",
-  warning_on: (d) => `${String(d.light).toUpperCase()} warning`,
-  warning_off: (d) => `${String(d.light).toUpperCase()} clear`,
-  hull_threshold: (d) => `Hull below ${Math.round(Number(d.below) * 100)}%`,
-  fuel_threshold: (d) => `Fuel below ${Math.round(Number(d.below) * 100)}%`,
-  spawn: () => "Spawned",
-  downed: () => "Downed",
-  dead: () => "Died",
-  respawn: () => "Respawned",
+  game_start: () => t("event.game_start"),
+  game_exit: () => t("event.game_exit"),
+  seat_enter: (d) => t("event.seat_enter", { role: say(d.role ?? "none") }),
+  seat_leave: (d) => t("event.seat_leave", { role: say(d.role ?? "none") }),
+  ship_change: (d) => (d.model == null ? t("event.ship_change.unknown") : t("event.ship_change.model", { model: say(d.model) })),
+  mode_change: (d) => t("event.mode_change", { mode: say(d.mode) }),
+  quantum_start: () => t("event.quantum_start"),
+  quantum_end: () => t("event.quantum_end"),
+  quantum_route: (d) => (d.destination ? t("event.quantum_route.to", { destination: destinationName(say(d.destination)) }) : t("event.quantum_route.unnamed")),
+  quantum_arrived: (d) => (d.destination ? t("event.quantum_arrived.at", { destination: destinationName(say(d.destination)) }) : t("event.quantum_arrived.unnamed")),
+  quantum_blocked: (d) => (d.destination ? t("event.quantum_blocked.to", { destination: destinationName(say(d.destination)) }) : t("event.quantum_blocked.unnamed")),
+  place_enter: (d) => (d.name == null ? t("event.place_enter.unnamed") : t("event.place_enter.named", { name: say(d.name) })),
+  takeoff: () => t("event.takeoff"),
+  landed: () => t("event.landed"),
+  warning_on: (d) => t("event.warning_on", { light: say(d.light), code: say(d.light).toUpperCase() }),
+  warning_off: (d) => t("event.warning_off", { light: say(d.light), code: say(d.light).toUpperCase() }),
+  hull_threshold: (d) => t("event.hull_threshold", { percent: String(Math.round(Number(d.below) * 100)) }),
+  fuel_threshold: (d) => t("event.fuel_threshold", { percent: String(Math.round(Number(d.below) * 100)) }),
+  spawn: () => t("event.spawn"),
+  downed: () => t("event.downed"),
+  dead: () => t("event.dead"),
+  respawn: () => t("event.respawn"),
   // From Game.log
-  qt_calibration: (d) => `${d.by} ${d.done ? "finished" : "started"} quantum calibration`,
-  jump_start: (d) => `Entering jump point${d.system ? ` from ${d.system}` : ""}`,
-  jump_end: (d) => `Jumped to ${d.system ?? "another system"}`,
-  shard_join: () => "Joined a server",
-  armistice_enter: () => "Entered armistice zone",
-  armistice_leave: () => "Left armistice zone",
-  jurisdiction: (d) => `${d.name} jurisdiction`,
-  monitored_enter: () => "Entered monitored space",
-  monitored_leave: () => "Left monitored space",
-  comms_down: () => "Comm array down",
-  comms_restored: () => "Comm array restored",
-  restricted_enter: () => "Restricted area",
-  restricted_leave: () => "Left restricted area",
-  private_enter: () => "Entered private property",
-  private_leave: () => "Left private property",
-  contract_accepted: (d) => `Accepted: ${d.title}`,
-  contract_shared: (d) => `Shared: ${d.title}`,
-  contract_complete: (d) => `Completed: ${d.title}`,
-  contract_failed: (d) => `Failed: ${d.title}`,
-  contract_abandoned: (d) => `Abandoned: ${d.title}`,
-  objective_new: (d) => `New objective: ${d.text}`,
-  objective_complete: (d) => `Objective done: ${d.text}`,
-  objective_withdrawn: (d) => `Objective withdrawn: ${d.text}`,
-  objective_failed: (d) => `Objective failed: ${d.text}`,
-  reward: (d) => `+${Number(d.auec).toLocaleString()} aUEC`,
-  kill: (d) => `Destroyed ${d.npc === "hostile" ? "hostile " : ""}${d.target}`,
-  vehicle_destroyed: (d) => `Nearby: ${d.target} destroyed by ${d.by}`,
-  ship_lost: (d) => `Ship destroyed by ${d.by}`,
-  death: (d) => `Killed by ${d.by}`,
-  injury: (d) => `${titleCase(String(d.severity))} injury: ${d.part} (tier ${d.tier})`,
-  healed: () => "Healed at a medical bed",
-  incapacitated: () => "Incapacitated",
+  qt_calibration: (d) => (d.done ? t("event.qt_calibration.done", { by: say(d.by) }) : t("event.qt_calibration.started", { by: say(d.by) })),
+  jump_start: (d) => (d.system ? t("event.jump_start.from", { system: say(d.system) }) : t("event.jump_start.unnamed")),
+  jump_end: (d) => (d.system == null ? t("event.jump_end.unnamed") : t("event.jump_end.to", { system: say(d.system) })),
+  shard_join: () => t("event.shard_join"),
+  armistice_enter: () => t("event.armistice_enter"),
+  armistice_leave: () => t("event.armistice_leave"),
+  jurisdiction: (d) => t("event.jurisdiction", { name: say(d.name) }),
+  monitored_enter: () => t("event.monitored_enter"),
+  monitored_leave: () => t("event.monitored_leave"),
+  comms_down: () => t("event.comms_down"),
+  comms_restored: () => t("event.comms_restored"),
+  restricted_enter: () => t("event.restricted_enter"),
+  restricted_leave: () => t("event.restricted_leave"),
+  private_enter: () => t("event.private_enter"),
+  private_leave: () => t("event.private_leave"),
+  contract_accepted: (d) => t("event.contract_accepted", { title: say(d.title) }),
+  contract_shared: (d) => t("event.contract_shared", { title: say(d.title) }),
+  contract_complete: (d) => t("event.contract_complete", { title: say(d.title) }),
+  contract_failed: (d) => t("event.contract_failed", { title: say(d.title) }),
+  contract_abandoned: (d) => t("event.contract_abandoned", { title: say(d.title) }),
+  objective_new: (d) => t("event.objective_new", { text: say(d.text) }),
+  objective_complete: (d) => t("event.objective_complete", { text: say(d.text) }),
+  objective_withdrawn: (d) => t("event.objective_withdrawn", { text: say(d.text) }),
+  objective_failed: (d) => t("event.objective_failed", { text: say(d.text) }),
+  reward: (d) => t("event.reward", { amount: whole(Number(d.auec)) }),
+  // (Somebody who isn't a player is a whole sentence of its own, by kind: `event.by.*`.)
+  kill: (d) => {
+    if (d.npc === "hostile") return t("event.kill.hostile", { target: say(d.target) });
+    const kind = actorOf(d.target, d.target_kind);
+    return kind ? t("event.by.kill", { kind }) : t("event.kill.target", { target: say(d.target) });
+  },
+  vehicle_destroyed: (d) => {
+    const kind = actorOf(d.by, d.by_kind);
+    return kind ? t("event.by.vehicle_destroyed", { kind, target: say(d.target) }) : t("event.vehicle_destroyed", { target: say(d.target), by: say(d.by) });
+  },
+  ship_lost: (d) => {
+    const kind = actorOf(d.by, d.by_kind);
+    return kind ? t("event.by.ship_lost", { kind }) : t("event.ship_lost", { by: say(d.by) });
+  },
+  death: (d) => {
+    const kind = actorOf(d.by, d.by_kind);
+    return kind ? t("event.by.death", { kind }) : t("event.death", { by: say(d.by) });
+  },
+  injury: (d) => t("event.injury", { severity: say(d.severity), name: titleCase(say(d.severity)), part: say(d.part), tier: say(d.tier) }),
+  healed: () => t("event.healed"),
+  incapacitated: () => t("event.incapacitated"),
   // The game's own words: the same notification comes for arriving and for leaving.
-  hangar_ready: () => "Hangar request completed",
-  hangar_queue: () => "Waiting for a hangar",
-  boarded: (d) => `Boarded ${d.owner}'s ${d.ship}`,
-  disembarked: (d) => `Left ${d.owner}'s ${d.ship}`,
-  blueprint: (d) => `Blueprint: ${d.name}`,
-  mark: () => "Marked for a problem report",
+  hangar_ready: () => t("event.hangar_ready"),
+  hangar_queue: () => t("event.hangar_queue"),
+  boarded: (d) => t("event.boarded", { owner: say(d.owner), ship: say(d.ship) }),
+  disembarked: (d) => t("event.disembarked", { owner: say(d.owner), ship: say(d.ship) }),
+  blueprint: (d) => t("event.blueprint", { name: say(d.name) }),
+  mark: () => t("event.mark"),
 };
 
 /** Which ships destroyed show in Activity, each step adding to the one before:
  * none; the fleet's own (kills by members, members' ships lost); ships destroyed near
  * members where a player shot or lost one; every one the game logged near them. */
 export type Destroyed = "none" | "fleet" | "players" | "all";
-
-const NOT_A_PLAYER = new Set(["an NPC", "a defence turret", "unknown"]);
 
 /** Whether an event shows, by the viewer's choice of ships destroyed (other kinds always do). */
 export function destroyedShown(kind: string, data: Record<string, unknown>, mode: Destroyed): boolean {
@@ -133,7 +193,7 @@ export function destroyedShown(kind: string, data: Record<string, unknown>, mode
   if (kind !== "vehicle_destroyed" || mode === "all") return true;
   if (mode === "fleet") return false;
   // "players": a player's ship (no npc kind) or a player shooting (a handle, not an NPC).
-  return data.npc == null || !NOT_A_PLAYER.has(String(data.by));
+  return data.npc == null || isPlayer(data.by, data.by_kind);
 }
 
 /** Events about the same ship explosion (several members saw it, or one shot it): the key
@@ -143,7 +203,28 @@ export function explosionKey(kind: string, data: Record<string, unknown>): strin
   return typeof data.vehicle === "string" ? data.vehicle : null;
 }
 
-export function eventText(kind: string, data: Record<string, unknown>): string {
+/** The game's own names in an event's sentence: which of its fields are one. */
+const NAMED: Record<string, string> = {
+  quantum_route: "destination",
+  quantum_arrived: "destination",
+  quantum_blocked: "destination",
+  place_enter: "name",
+  jurisdiction: "name",
+  jump_start: "system",
+  jump_end: "system",
+  ship_change: "model",
+};
+
+/** An event in words. A kind this page doesn't know shows as its own name. `named`: how one
+ * of the game's own names is shown (lib/gamenames.svelte.ts: your own game's, in its
+ * language). The event itself keeps the name it came with. */
+export function eventText(kind: string, data: Record<string, unknown>, named?: (name: string) => string): string {
+  const field = named && NAMED[kind];
+  const name = field ? data[field] : null;
+  if (named && field && typeof name === "string") {
+    const shown = named(name);
+    if (shown !== name) data = { ...data, [field]: shown };
+  }
   return (EVENT_TEXT[kind] ?? (() => titleCase(kind)))(data);
 }
 
@@ -170,13 +251,13 @@ export function eventTone(kind: string, data: Record<string, unknown>): "info" |
 
 export type EventCategory = "flight" | "combat" | "mission" | "location" | "you";
 
-export const CATEGORIES: { id: EventCategory; label: string }[] = [
-  { id: "flight", label: "Flight" },
-  { id: "combat", label: "Combat" },
-  { id: "mission", label: "Contracts" },
-  { id: "location", label: "Location" },
-  { id: "you", label: "You" },
-];
+/** The filters' order. Their names are `activity.category.<id>` (`categoryName`). */
+export const CATEGORIES: { id: EventCategory }[] = [{ id: "flight" }, { id: "combat" }, { id: "mission" }, { id: "location" }, { id: "you" }];
+
+/** A filter's name in the language on show. */
+export function categoryName(id: EventCategory): string {
+  return t(`activity.category.${id}`);
+}
 
 /** Grouping for the Activity panel's filters and colour rail. */
 export function eventCategory(kind: string): EventCategory {
@@ -196,21 +277,23 @@ export function eventCategory(kind: string): EventCategory {
 /** Short server label: pub_use1b_13165946_150 -> "use1b · 150". */
 /** Where someone is in game terms, as a phrase: "Landed at Lorville", "Flying at Daymar",
  * "On Daymar", "At Everus Harbor". From Game.log (location.landing and body) and what
- * they're doing; null when it isn't known, or mid-jump. */
+ * they're doing; null when it isn't known, or mid-jump. `named`: how the place's name is
+ * shown (lib/gamenames.svelte.ts: your own game's, in its language). */
 export function placeText(
   loc: { landing?: string | null; body?: string | null } | null | undefined,
   how: { locomotion?: string | null; seated?: boolean; landed?: boolean | null; quantum?: boolean | null },
+  named?: (name: string) => string,
 ): string | null {
-  const landing = loc?.landing ?? null;
-  const body = loc?.body ?? null;
+  const landing = loc?.landing ? (named ? named(loc.landing) : loc.landing) : null;
+  const body = loc?.body ? (named ? named(loc.body) : loc.body) : null;
   if ((!landing && !body) || how.quantum) return null;
   const seated = how.seated ?? how.locomotion === "seated";
   if (landing) {
-    if (!seated) return `At ${landing}`;
-    return how.landed === false ? `Flying at ${landing}` : how.landed ? `Landed at ${landing}` : `At ${landing}`;
+    if (!seated) return t("place.landing.at", { place: landing });
+    return how.landed === false ? t("place.landing.flying", { place: landing }) : how.landed ? t("place.landing.landed", { place: landing }) : t("place.landing.at", { place: landing });
   }
-  if (seated) return how.landed ? `Landed on ${body}` : `Flying at ${body}`;
-  return how.locomotion === "eva" ? `EVA near ${body}` : `On ${body}`;
+  if (seated) return how.landed ? t("place.body.landed", { place: say(body) }) : t("place.body.flying", { place: say(body) });
+  return how.locomotion === "eva" ? t("place.body.eva", { place: say(body) }) : t("place.body.on", { place: say(body) });
 }
 
 /** Just the place's name, for tight spots: the landing area, else the planet or moon. */
@@ -226,8 +309,8 @@ export function shardLabel(shard: string | null | undefined): string | null {
 
 /** Speed in the chosen unit. */
 export function speedIn(v: number | null | undefined, unit: "ms" | "kmh"): { value: string; unit: string } {
-  if (v == null) return { value: DASH, unit: unit === "kmh" ? "km/h" : "m/s" };
-  return unit === "kmh" ? { value: speed(v * 3.6), unit: "km/h" } : { value: speed(v), unit: "m/s" };
+  if (v == null) return { value: DASH, unit: t(`unit.${unit}`) };
+  return unit === "kmh" ? { value: speed(v * 3.6), unit: t("unit.kmh") } : { value: speed(v), unit: t("unit.ms") };
 }
 
 /** A round scale maximum at or above v. */
@@ -250,23 +333,23 @@ export function duration(s: number): string {
 
 /** What's left until a time: "12:34", "1:02:03"; "Time's up" once it's past. */
 export function timeLeft(at: number, now: number): string {
-  return at <= now ? "Time's up" : duration((at - now) / 1000);
+  return at <= now ? t("time.up") : duration((at - now) / 1000);
 }
 
 /** A distance in space: "40.8 Gm", "95 Mm", "6.7 km", "150 m". */
 export function distance(m: number): string {
-  const [div, unit] = m >= 1e9 ? [1e9, "Gm"] : m >= 1e6 ? [1e6, "Mm"] : m >= 1e3 ? [1e3, "km"] : [1, "m"];
+  const [div, unit] = m >= 1e9 ? ([1e9, "gm"] as const) : m >= 1e6 ? ([1e6, "mm"] as const) : m >= 1e3 ? ([1e3, "km"] as const) : ([1, "m"] as const);
   const v = m / div;
-  return `${v >= 100 || div === 1 ? Math.round(v) : v.toFixed(1)} ${unit}`;
+  return t(`quantum.distance.${unit}`, { n: v >= 100 || div === 1 ? String(Math.round(v)) : fixed(v, 1) });
 }
 
 /** Short relative time: "now", "12s", "4m", "1h". */
-export function since(t: number, now: number): string {
-  const s = Math.max(0, Math.round((now - t) / 1000));
-  if (s < 3) return "now";
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  return `${Math.floor(s / 3600)}h`;
+export function since(at: number, now: number): string {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 3) return t("time.since.now");
+  if (s < 60) return t("time.since.seconds", { s: String(s) });
+  if (s < 3600) return t("time.since.minutes", { m: String(Math.floor(s / 60)) });
+  return t("time.since.hours", { h: String(Math.floor(s / 3600)) });
 }
 
 /** Which panel an event is about (it flashes when the event happens). */
@@ -283,23 +366,13 @@ export function eventPanel(kind: string): string | null {
   return null;
 }
 
-/** Warning light names, as the header and roster spell them out. */
-export const LIGHT_NAMES: Record<string, string> = {
-  pwr: "Power",
-  wpn: "Weapons",
-  thr: "Thrusters",
-  shld: "Shields",
-  cool: "Cooling",
-  qdrv: "Quantum drive",
-  radr: "Radar",
-  prox: "Proximity",
-  hit: "Taking hits",
-  misl: "Missile lock",
-};
+/** A warning light's name in the language on show (`light.pwr`): the code in capitals for
+ *  one this page doesn't know. */
+export function lightName(light: string): string {
+  return maybe(`light.${light}`) ?? light.toUpperCase();
+}
 
-export const ROLE_NAMES: Record<string, string> = {
-  pilot: "Pilot",
-  copilot: "Co-pilot",
-  gunner: "Gunner",
-  crew: "Crew",
-};
+/** A seat's name (`role.pilot`), or the role as it came. */
+export function roleName(role: string): string {
+  return maybe(`role.${role}`) ?? role;
+}

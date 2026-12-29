@@ -2,6 +2,9 @@
 // everyone, downloaded to the PC and searched there. UEX's shops and prices are the first.
 // Every tool that shows a price shares them and their one switch. Nothing here contacts UEX.
 
+import { Told, type Said } from "./actions/said";
+import { t } from "./lang/lang.svelte";
+import { beside, told } from "./told";
 import type { ToolId } from "./tools.svelte";
 
 export interface ListsSection {
@@ -16,6 +19,9 @@ export interface ListsState {
     fetching: boolean;
     /** Why the last download failed ("UEX can't be reached"). */
     error: string | null;
+    /** The same by its code (`lists.uex_busy`), for a page in another language. */
+    error_code?: string;
+    error_values?: Record<string, unknown>;
     /** UEX takes no requests from this version: only a newer one can bring new prices. */
     refused: boolean;
     /** When the oldest of the price lists was downloaded. */
@@ -47,6 +53,13 @@ export interface MountsState {
   known: string[];
   /** Why there are none, or no newer ones, by class. */
   errors: Record<string, string>;
+  /** The same by its code (`mounts.unreachable`), for a page in another language. */
+  errors_code?: Record<string, string>;
+}
+
+/** Why a ship's mounts aren't here, in the language on show; null when nothing's wrong. */
+export function mountsWhy(mounts: MountsState | null | undefined, cls: string): Said | null {
+  return beside({ error: mounts?.errors[cls], error_code: mounts?.errors_code?.[cls] }, "error");
 }
 
 export const FLEETYARDS_URL = "https://fleetyards.net";
@@ -58,8 +71,10 @@ export const lists = $state<{ state: ListsState | null }>({ state: null });
 export async function ask<T>(path: string, init?: RequestInit): Promise<T> {
   const r = await fetch(path, init);
   if (!r.ok) {
-    const { error } = await r.json().catch(() => ({}));
-    throw new Error(error ?? `The agent said ${r.status}.`);
+    // What the agent said went wrong, by its code where the page has the words.
+    const body: unknown = await r.json().catch(() => ({}));
+    const status = String(r.status);
+    throw new Told(told(body, () => t("kit.said.agent", { status })));
   }
   // Called off while the answer was still coming: that's an AbortError, not an empty answer.
   return (await r.json()) as T;

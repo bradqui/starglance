@@ -4,6 +4,7 @@
   import type { SampleId } from "../../lib/custom/sample";
   import { starter } from "../../lib/custom/starters";
   import { provideDesign } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
   import { phone } from "../../lib/phone.svelte";
   import { applyTheme, gaugesOf, type Scheme, type Theme } from "../../lib/themes";
   import LayoutView from "../custom/LayoutView.svelte";
@@ -47,10 +48,10 @@
         <PageBack {theme} {scheme} design={theme.design} {effects} inside />
         <div class="topbar bar">
           <b class="display">Cutlass Black</b>
-          <span class="chip on">SCM</span>
-          {#if !screen.phone}<span class="chip">Pilot</span><span class="chip warn">Low fuel</span><span class="chip bad">Shields</span><span class="chip nav">NAV</span>{/if}
+          <span class="chip on">{t("mode.scm")}</span>
+          {#if !screen.phone}<span class="chip">{t("role.pilot")}</span><span class="chip warn">{t("lookedit.stage.low_fuel")}</span><span class="chip bad">{t("lookedit.stage.shields")}</span><span class="chip nav">{t("mode.nav")}</span>{/if}
         </div>
-        <div class="room"><LayoutView {layout} ctx={shown} off="Preview" editing /></div>
+        <div class="room"><LayoutView {layout} ctx={shown} off={t("custom.off.preview")} editing /></div>
       </div>
     </div>
   {/if}
