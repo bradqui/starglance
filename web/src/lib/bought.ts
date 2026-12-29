@@ -45,7 +45,7 @@ export interface Counted {
   need: string;
   list: string;
   n: number;
-  /** That list is finished: it has it, and waits for nothing (decision 434.1). */
+  /** That list is finished: it has it, and waits for nothing (decision 439.1). */
   done?: boolean;
 }
 export interface Kind {
