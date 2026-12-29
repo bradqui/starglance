@@ -634,7 +634,7 @@ class Refinery(Selling):
 
     def _stock_state(self, collected: dict[str, int], ships: dict[str, str]) -> list[dict]:
         """The refined material you have, however you got it: out of these jobs, bought, or
-        entered by hand (``had``), for a list too (decision 0.1)."""
+        entered by hand (``had``), for a list too (decision 448.1)."""
         out = []
         for h in self.ledger.entries("refined"):
             came = self.ledger.came(h["id"])

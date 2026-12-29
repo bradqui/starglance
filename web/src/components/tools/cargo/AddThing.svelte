@@ -2,7 +2,7 @@
   // Something you have, entered by hand (decision 356.4). The name is yours to type: the price
   // lists on the PC only offer the ones they know, which then have their section and picture.
   // Ships are picked from what the game's files know, once those are read (377.2). Material is told
-  // by the SCU, as ore, refined or a trade good, with its quality if it has one (decision 0.1).
+  // by the SCU, as ore, refined or a trade good, with its quality if it has one (decision 448.1).
   import { untrack } from "svelte";
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";

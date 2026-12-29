@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lists } from "./lists.svelte";
-import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, type KnownPlaces } from "./suggest.svelte";
+import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, pickStuff, type KnownPlaces, type Stuff } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -51,6 +51,15 @@ describe("asking the PC", () => {
     await askPlaces(70_000);
     expect(asked).toBe(3);
   });
+});
+
+it("offers ore and what's made of it by one name, told apart, as many as fit", () => {
+  const all = ["Example Gas", "Shinium", "Old Shinium"].map((name): Stuff => ({ name, kind: "commodity", id: null }));
+  all.push({ name: "Shinium", kind: "ore", id: "a" });
+  const found = pickStuff(all, " shin");
+  expect(found.map((c) => [c.label, c.sub])).toEqual([["Shinium", "Commodity"], ["Shinium", "Ore"], ["Old Shinium", "Commodity"]]);
+  expect(new Set(found.map((c) => c.id)).size).toBe(3);
+  expect(pickStuff(Array.from({ length: 20 }, (_, i) => ({ ...all[0], name: `Example ${i}` })), "ex")).toHaveLength(OFFERED);
 });
 
 describe("names that aren't places", () => {

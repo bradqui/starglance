@@ -882,7 +882,7 @@ class Cargo(Changing):
         return self._change("added", work)
 
     def _add_material(self, ask: Ask, name: str) -> dict:
-        """Ore, refined material or a trade good you have, by the SCU (decision 0.1): the entry a
+        """Ore, refined material or a trade good you have, by the SCU (decision 448.1): the entry a
         job, a ship's update or a purchase would make."""
         m = self.sessions.bought.materials.of(name, ask.text("item"), ask.text("kind"))
         n, quality = ask.body.get("amount"), ask.body.get("quality")

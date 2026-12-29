@@ -118,7 +118,7 @@ export function pickStuff(all: Stuff[], q: string): (Choice & { stuff: Stuff })[
     .filter((s) => at(s) >= 0)
     .sort((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
     .slice(0, OFFERED)
-    .map((stuff) => ({ label: stuff.name, sub: t(`ledger.kind.${stuff.kind}`), stuff }));
+    .map((stuff) => ({ label: stuff.name, sub: t(`ledger.kind.${stuff.kind}`), id: `${stuff.kind} ${stuff.name}`, stuff }));
 }
 /** Every material, by the player's game files. They're read when this is asked, so for a while
  * it's a shorter list: it's asked again as the page types on. */

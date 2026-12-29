@@ -103,7 +103,7 @@ def _of_ore(name: str) -> str | None:
 
 
 class Materials:
-    """The one rule for what a material is (decision 0.1): what the player's own game files say
+    """The one rule for what a material is (decision 448.1): what the player's own game files say
     of it (``goods``), else its name. At ``sessions.bought.materials``."""
 
     def __init__(self, goods: Mapping[str, dict]) -> None:

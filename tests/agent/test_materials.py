@@ -1,4 +1,4 @@
-"""What a material is, whoever says so, and adding some by hand (decision 0.1). Every material but
+"""What a material is, whoever says so, and adding some by hand (decision 448.1). Every material but
 the ores the app lists is made up."""
 
 import pytest
