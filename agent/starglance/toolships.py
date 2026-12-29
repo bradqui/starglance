@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from .errors import Did, Names, did, scu, sentences
+from .errors import Did, Names, Own, did, scu, sentences
 from .toolledger import EPS, Key, rounded
 
 if TYPE_CHECKING:
@@ -42,6 +42,16 @@ def as_thing(row: sqlite3.Row) -> tuple[str, float]:
     if row["unit"] == "SCU":
         return did("{scu} SCU of {what}", "tools.lot_of", scu=scu(row["amount"]), what=name), 1
     return name, row["amount"]
+
+
+def pods(ledger, eids: Iterable[str]) -> Names:
+    """Pods as a sentence names them: "Pod 1, Pod 2 and Pod 3". The app made those names up, so
+    a page says each by its number."""
+    out = []
+    for name in (ledger.called(eid) or "" for eid in eids):
+        n = name.removeprefix("Pod ")
+        out.append(Own("bag", int(n), name) if name != n and n.isdecimal() else name)
+    return Names(out)
 
 
 @dataclass(frozen=True)

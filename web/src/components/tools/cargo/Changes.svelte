@@ -96,6 +96,7 @@
 
   async function say(action: string) {
     const body: Record<string, unknown> = { action, id: thing.id };
+    if (pod && thing.n > 1 && (open === null || open === "forget")) body.amount = thing.n; // all of them, as of any item
     if (open === "forget") Object.assign(body, { still: false }, full ? { aboard: rest } : {});
     else if (open) {
       if (bySCU) Object.assign(body, much < thing.n ? { amount: much } : {});

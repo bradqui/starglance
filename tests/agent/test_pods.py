@@ -1,6 +1,8 @@
 """Pods entered in another tool than Quarry are Quarry's all the same (decision 450.1). Every kind
 of pod and ship but the two that code names is made up."""
 
+from collections import Counter
+
 import pytest
 from starglance.buying import Bought, Sold
 from starglance.toolkit import Ask
@@ -91,17 +93,20 @@ def test_pods_added_in_the_ledger_and_moved_to_a_ship_are_on_it_in_quarry(yard):
     """Issue #425, step by step."""
     yard.do("add", name=POD, amount=4, place="Example Station")
     assert yard.pods == [(f"Pod {i}", "Example Station", "station", 0) for i in (1, 2, 3, 4)]
-    for t in yard.things():
-        assert t["free"] and t["n"] == 1
-        yard.do("move", id=t["id"], into=yard.mule)
+    first = yard.things()[0]
+    assert first["free"] and first["n"] == 1
+    moved = yard.do("move", id=first["id"], amount=4, into=yard.mule)
+    assert moved["said"] == "Pod 1, Pod 2, Pod 3 and Pod 4 stowed in Mule."
     assert yard.pods == [(f"Pod {i}", "Mule", "stowed", 0) for i in (1, 2, 3, 4)]
-    assert not yard.m.state()["strays"] and not yard.things("item")
+    assert not yard.things("item")
 
 
 def test_adding_them_can_be_undone(yard):
     before = yard.dump()
     added = yard.do("add", name=POD, amount=3, into=yard.digger)
-    assert added["said"] == f"Added 3 × {POD}."
+    assert added["said"] == (
+        f"Added 3 × {POD}. Pod 1 and Pod 2 on Digger. Pod 3 stowed in Digger. The rack is full."
+    )
     assert [p[1:3] for p in yard.pods] == [
         ("Digger", "attached"),
         ("Digger", "attached"),
@@ -159,80 +164,73 @@ def test_got_it_on_a_list_gives_real_pods(yard):
 # ------------------------------------------------------------ those from before
 
 
-def test_old_ones_are_asked_about_and_waiting_changes_nothing(yard):
-    before = (yard.old(), yard.old(1, ship=yard.mule), yard.dump())
-    strays = yard.m.state()["strays"]
-    assert strays == yard.c.state()["strays"]
-    assert [(x["what"], x["n"], x["ship"], x["place"]) for x in strays] == [
-        (POD, 4, None, "Example Station"),
-        (POD, 1, "Mule", None),
-    ]
-    yard.tools.tick(yard.clock.t + 60 * MIN)
-    assert yard.dump() == before[2] and not yard.pods
-
-
-@pytest.mark.parametrize(("there", "made"), [(0, 4), (1, 3), (3, 1), (4, 0)])
-def test_the_answer_can_be_a_number_and_be_taken_back(yard, there, made):
-    """What was paid, and what a list has, is the same whatever the answer is."""
-    eid = yard.old(ship=yard.mule)
+def test_pods_entered_as_items_before_become_pods_by_themselves(yard):
+    """With what was paid and what a list counts, once, and with an event for each."""
+    yard.tools.know(None)
+    kept = (yard.old(ship=yard.mule), yard.old(3), yard.old(1, place=None))
     with yard.tools.store.write() as db:
         paid = yard.led.record(
             db, tool="cargo", type="purchase", role="expense", direction="out", measure="aUEC",
-            amount=800, unit="aUEC", t=START, subject_id=eid,
+            amount=800, unit="aUEC", t=START, subject_id=kept[0],
         )  # fmt: skip
-        yard.led.set_came(db, eid, {Source("purchase", paid): 4})
-        yard.led.claim(db, "need", "a line", eid, 3, START)
-    before, sums = yard.dump(), yard.sums()
-    said = yard.quarry("pods", ids=[eid], there={eid: there} if there else {})
-    assert len(yard.pods) == made and all(p[1:3] == ("Mule", "stowed") for p in yard.pods)
-    assert yard.sums() == sums == (4, 800, 3, 4)
-    assert not yard.m.state()["strays"] and not yard.things("item")
-    assert yard.led.claimed("need", "a line") == 3
-    want = {
-        0: "4 pods are in Quarry now.",
-        1: "3 pods are in Quarry now. The extra entry is gone: that pod was in Quarry already.",
-        3: "The pod is in Quarry now. 3 extra entries are gone: those pods were in Quarry already.",
-        4: "4 extra entries are gone: those pods were in Quarry already.",
+        yard.led.set_came(db, kept[0], {Source("purchase", paid): 4})
+        yard.led.claim(db, "need", "a line", kept[0], 3, START)
+    sums = yard.sums()
+    yard.tools.know(yard.facts)
+    assert Counter(p[1:3] for p in yard.pods) == {
+        ("Mule", "stowed"): 4,
+        ("Example Station", "station"): 3,
+        (None, "station"): 1,
     }
-    assert said["said"] == want[there]
-    with pytest.raises(ValueError, match="answered already"):
-        yard.quarry("pods", ids=[eid])
-    yard.quarry("undo", rev=said["undo"])
-    assert yard.dump() == before and yard.m.state()["strays"][0]["n"] == 4
+    assert yard.sums() == sums == (8, 800, 3, 8) and not yard.things("item")
+    assert yard.led.claimed("need", "a line") == 3
+    events = yard.tools.store.db.execute(
+        "SELECT COUNT(*) FROM events WHERE json_extract(data, '$.was') = 'item'"
+    ).fetchone()[0]
+    assert events == 8
+    changes = yard.tools.store.db.total_changes
+    yard.tools.know(yard.facts)
+    yard.tools.tick(yard.clock.t + MIN)
+    assert yard.tools.store.db.total_changes == changes, "never a second time"
 
 
-def test_an_answer_isnt_undone_over_ore_thats_in_one_since(yard):
-    eid = yard.old(2)
-    said = yard.quarry("pods", ids=[eid])
-    with yard.tools.store.write() as db:
-        yard.led.put(db, eid, ORE, 2, {HAD: 2}, source="entered", t=START)
-    before = yard.dump()
-    with pytest.raises(ValueError, match="something in it now"):
-        yard.quarry("undo", rev=said["undo"])
-    assert yard.dump() == before
+def test_its_all_of_them_or_none(yard, monkeypatch):
+    yard.tools.know(None)
+    yard.old(), yard.old(3)
+    before, sound = yard.dump(), yard.m.takes_up
+    done = []
+
+    def breaks(db, touched, eid):
+        if done:
+            raise KeyError("oops")
+        done.append(eid)
+        return sound(db, touched, eid)
+
+    with monkeypatch.context() as m:
+        m.setattr(yard.m, "takes_up", breaks)
+        yard.tools.know(yard.facts)
+    assert done and yard.dump() == before
+    yard.tools.know(yard.facts)
+    assert len(yard.pods) == 7
 
 
-def test_a_wrong_answer_changes_nothing(yard):
-    eid = yard.old()
-    before = yard.dump()
-    for body in ({}, {"ids": ["x"]}, {"ids": [eid], "there": {eid: 5}}, {"ids": [eid], "there": 1}):
-        with pytest.raises(ValueError):
-            yard.quarry("pods", **body)
-    for bad in (-1, 1.5, True, "2"):
-        with pytest.raises(ValueError):
-            yard.quarry("pods", ids=[eid], there={eid: bad})
-    assert yard.dump() == before
+def test_whats_entered_while_nobody_can_say_is_a_pod_once_the_files_are_read(yard):
+    yard.tools.know(None)
+    added = yard.do("add", name=POD, amount=2)
+    assert not yard.pods and len(yard.things("item")) == 1
+    yard.tools.know(yard.facts)
+    assert len(yard.pods) == 2
+    with pytest.raises(ValueError, match="changed since"):
+        yard.do("undo", rev=added["undo"])
+    assert len(yard.pods) == 2
 
 
 def test_only_what_the_game_calls_a_pod_is_one(yard):
     for name in ("Fuel Pod", "Ore Pod", "Test Yards Ore Pod Holder"):
         yard.do("add", name=name, amount=2)
-    assert not yard.pods and not yard.m.state()["strays"] and len(yard.things("item")) == 3
-    yard.tools.know(None)
-    yard.do("add", name=POD, amount=2)
-    assert not yard.pods, "nobody can say without the game's files"
-    yard.tools.know(yard.facts)
-    assert [x["n"] for x in yard.m.state()["strays"]] == [2], "and then it's asked"
+    assert not yard.pods and len(yard.things("item")) == 3
+    yard.do("add", name=POD, amount=201)
+    assert not yard.pods, "a slip of the finger"
 
 
 # ------------------------------------------------------------ changed in the Ledger
@@ -252,8 +250,8 @@ def test_a_pod_moves_with_whats_in_it(full):
     one, two = (t["id"] for t in full.things())
     before = full.dump()
     moved = full.do("move", id=one, into=full.mule)
-    assert moved["said"] == "Pod 1: now in Mule."
-    assert moved["said_told"][0]["values"]["name"] == {"bag": 1}, "a page says it its own way"
+    assert moved["said"] == "Pod 1 stowed in Mule."
+    assert moved["said_told"][0]["values"]["bags"] == [{"bag": 1}], "a page says it its own way"
     assert ("Pod 1", "Mule", "stowed", 5) in full.pods
     full.do("undo", rev=moved["undo"])
     assert full.dump() == before
@@ -341,3 +339,62 @@ def test_whats_in_a_ship_is_the_same_in_every_tool(full):
     assert [(t["name"], t["amount"]) for t in quarry["things"]] == [("Medpen", 4)]
     names = {s["id"]: s["name"] for s in full.tools.yours.ships()}
     assert names[full.digger] == quarry["name"] == refines["name"] == "Digger"
+
+
+# ------------------------------------------------------------ several at once
+
+
+def test_empty_pods_alike_in_one_place_are_changed_together(yard):
+    yard.do("add", name=POD, amount=6, place="Example Station")
+    first = yard.things()[0]["id"]
+    before, sums = yard.dump(), yard.sums()
+    said = []
+    for action, n, more in (
+        ("move", 4, {"into": yard.digger}),
+        ("move", 6, {"place": "Lorville"}),
+        ("sold", 3, {"price": 900}),
+        ("used", 2, {}),
+        ("lost", 6, {}),
+        ("known", 5, {}),
+        ("forget", 6, {}),
+    ):
+        done = yard.do(action, id=first, amount=n, **more)
+        said.append(done["said"])
+        yard.do("undo", rev=done["undo"])
+        assert yard.dump() == before and yard.sums() == sums
+    assert said == [
+        "Pod 1 and Pod 2 on Digger. Pod 3 and Pod 4 stowed in Digger. The rack is full.",
+        f"6 × {POD}: now at Lorville.",
+        f"3 × {POD}: sold for 900 aUEC.",
+        f"2 × {POD}: used.",
+        f"6 × {POD}: lost.",
+        "Pod 1, Pod 2, Pod 3, Pod 4 and Pod 5: still there.",
+        f"6 × {POD} are no longer recorded as yours.",
+    ]
+    for bad in (0, 7, 1.5, True):
+        with pytest.raises(ValueError):
+            yard.do("lost", id=first, amount=bad)
+    yard.do("sold", id=first, amount=3, price=900)
+    money = "SELECT SUM(amount) FROM records WHERE role = 'income'"
+    assert yard.tools.store.db.execute(money).fetchone()[0] == 900 and len(yard.pods) == 3
+
+
+def test_a_pod_with_ore_in_it_is_only_itself(full):
+    one, two = (t["id"] for t in full.things())
+    with pytest.raises(ValueError, match="You have only 1"):
+        full.do("move", id=one, amount=2, into=full.mule)
+    with pytest.raises(ValueError, match="You have only 1"):
+        full.do("move", id=two, amount=2, into=full.mule)
+
+
+def test_a_ship_off_quarrys_list_keeps_its_rack(yard):
+    """Put on in the Ledger, they're on the rack when the ship is added to Quarry."""
+    ship = yard.do("add", name="Test Digger", kind="ship")["thing"]
+    yard.do("add", name=POD, amount=3, into=ship)
+    assert yard.pods == [], "Quarry shows its own ships"
+    yard.m.ship_take(ship, "Second", "mining", 2, "game:pod_big")
+    assert [p[1:3] for p in yard.pods] == [
+        ("Second", "attached"),
+        ("Second", "attached"),
+        ("Second", "stowed"),
+    ]

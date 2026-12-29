@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { aboard, amount, byWhat, called, findShips, firstFew, holds, inside, isFitted, numbered, title, goneSaid, kindSaid, nearSaid, pick, placed, placeKey, ringOf, runs, samePlace, scuIn, sortName, SORTS, thingKinds, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, emptyPods, findShips, firstFew, holds, inside, isFitted, numbered, title, goneSaid, kindSaid, nearSaid, pick, placed, placeKey, ringOf, runs, samePlace, scuIn, sortName, SORTS, thingKinds, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -107,6 +107,15 @@ describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
     const all = [thing("hull", { kind: "ship" }), thing("bars", { kind: "refined", unit: "SCU", in: "hull" }), thing("raw", { kind: "ore", unit: "SCU", in: "hull" }), thing("rack", { kind: "bag", in: "hull", how: "attached" }), thing("pod", { kind: "bag", in: "hull", how: "stowed" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
     expect(aboard(all[0], all).map((t) => t.id)).toEqual(["bars", "pod", "pen", "rover"]); // no station takes raw ore
+  });
+  it("has empty pods in one place as so many of a thing, and one with ore on its own", () => {
+    const pod = (id: string, o: Partial<Thing> = {}) => thing(id, { kind: "bag", in: "hull", ...o });
+    const three = [pod("a"), pod("b"), pod("c")];
+    const ore = thing("ore", { kind: "ore", unit: "SCU", in: "a" });
+    expect(emptyPods(three, three)).toMatchObject({ id: "a", n: 3 });
+    expect(emptyPods(three, [...three, ore])).toMatchObject({ id: "b", n: 2 });
+    expect(emptyPods([...three, pod("d", { in: null, place: "Area18" })], three)).toBeNull();
+    expect(emptyPods([pod("a")], three)).toBeNull();
   });
   it("isn't asked about when it's fitted to the ship", () => {
     expect([isFitted(thing("gun", { how: "fitted" })), isFitted(thing("pen", { how: "stowed" }))]).toEqual([true, false]);

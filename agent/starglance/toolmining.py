@@ -35,6 +35,7 @@ app works out the rest.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import uuid
 from pathlib import Path
@@ -92,6 +93,8 @@ HOWS = ("attached", "stowed", "station", "transit")
 MAX_SLOTS = 12
 """The most bag slots a ship can be given."""
 MAX_BAGS_AT_ONCE = 64
+MOST_PODS = 200
+"""More of an item than this is a slip of the finger, and no pods."""
 """The most bags Add bags adds in one go."""
 
 CARGO = ("ore", "inert")
@@ -1368,7 +1371,7 @@ class Mining(Selling, Changing):
         """The kind of pod an item is: by the game's id, else by the very name the game has for
         one, as it has several records of some. None: it isn't, or the game's files aren't read,
         so nobody can say."""
-        if row["kind"] != "item" or not 1 <= row["amount"] <= MAX_BAGS_AT_ONCE:
+        if row["kind"] != "item" or not 1 <= row["amount"] <= MOST_PODS:
             return None
         bags = self.sessions.ships.bags.values() if self.sessions.ships is not None else ()
         if (row["what_id"] or "").startswith("uuid:"):
@@ -1378,11 +1381,11 @@ class Mining(Selling, Changing):
         name = row["what"].casefold()
         return next((b for b in bags if b.name.casefold() == name), None)
 
-    def takes_up(self, db, touched, eid) -> bool:
+    def takes_up(self, db, touched, eid) -> list[str] | None:
         row = self.ledger.entry(eid)
         bag = self._pod_of(row) if row is not None else None
         if bag is None:
-            return False
+            return None
         cls = {t["cls"]: t["id"] for t in self.bag_types()}
         kind = cls.get(bag.cls) or self._bag_type_put(db, bag.name, bag.scu, cls=bag.cls)
         into = self.ledger.entry(row["container_id"]) if row["container_id"] else None
@@ -1397,83 +1400,25 @@ class Mining(Selling, Changing):
             if row["what_id"] is None and self._game_id(bag):
                 self.ledger.identify(db, one, self._game_id(bag))
             if into is not None:
-                how = "attached" if self._rack_free(into) else "stowed"
+                how = "attached" if self.room(into) > 0 else "stowed"
                 self.ledger.move(db, one, into=into["id"], how=how, t=t)
-            data = {"kind": "bag", "in": row["container_id"], "how": _how(self.ledger.entry(one))}
+            how = _how(self.ledger.entry(one))
+            data = {"kind": "bag", "in": row["container_id"], "how": how, "was": "item"}
             self.event(db, "added", "container", one, data, t)
-        return True
+        return [one for _, one in sorted(made)]
 
     def _turned(self, db: sqlite3.Connection, eid: str, bag: Bag, n: int) -> str:
         return self.ledger.turn(db, eid, "bag", bag.name, f"Pod {n}", bag.scu)
 
-    def strays(self) -> list[dict]:
-        """Pods that are still items, from before Quarry had every pod (decision 450.1)."""
+    def strays(self) -> list[str]:
         return [
-            {
-                "id": r["id"],
-                "what": bag.name,
-                "n": int(r["amount"]),
-                "ship": self.ledger.called(r["container_id"]) if r["container_id"] else None,
-                "place": r["place"],
-            }
+            r["id"]
             for r in self.ledger.entries("item")
-            if r["phase"] in ("available", "moving") and (bag := self._pod_of(r)) is not None
+            if r["phase"] in ("available", "moving") and self._pod_of(r) is not None
         ]
 
-    def do_pods(self, ask: Ask) -> dict:
-        """What the player says of those (``strays``): ``there``, how many of each entry are in
-        Quarry already, none where it isn't said. Those entries go, and what they cost and that
-        a list has them stays, as the pods are the player's; the others are real pods now."""
-        there, ids = ask.body.get("there") or {}, ask.ids("ids")
-        now = {x["id"]: x["n"] for x in self.strays()}
-        if not ids or not isinstance(there, dict):
-            raise Invalid("Bad request.", "request.bad")
-        if any(i not in now for i in ids):
-            raise Invalid("That was answered already.", "sales.answered_already")
-        for i in ids:
-            k = there.get(i, 0)
-            if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k <= now[i]:
-                raise Invalid("How many? A whole number.", "cargo.bad_count")
-        dropped = sum(there.get(i, 0) for i in ids)
-        made = sum(now[i] for i in ids) - dropped
-
-        def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
-            for i in ids:
-                touched("entry", i)
-                if k := there.get(i, 0):
-                    touched("entry", self.ledger.part(db, i, k, "removed", t), new=True)
-                if k < now[i]:
-                    self.takes_up(db, touched, i)
-            said = []
-            if made == 1:
-                said.append(did("The pod is in Quarry now.", "mining.did_pod_taken_up"))
-            elif made:
-                said.append(
-                    did("{count} pods are in Quarry now.", "mining.did_pods_taken_up", count=made)
-                )
-            if dropped == 1:
-                said.append(
-                    did(
-                        "The extra entry is gone: that pod was in Quarry already.",
-                        "mining.did_pod_dropped",
-                    )
-                )
-            elif dropped:
-                said.append(
-                    did(
-                        "{count} extra entries are gone: those pods were in Quarry already.",
-                        "mining.did_pods_dropped",
-                        count=dropped,
-                    )
-                )
-            return Said(
-                sentences(*said), "container", ids[0], {"made": made, "gone": dropped}, None
-            )
-
-        return self._change("pods", work)
-
-    def _rack_free(self, ship: sqlite3.Row) -> bool:
-        """There's room on its rack: as Quarry has it set, else as the model comes."""
+    def room(self, ship: sqlite3.Row) -> float:
+        """On its rack: as the player set it, else as the model comes, on the list or not."""
         d = self.details(ship)
         if d:
             rack = self._rack(ship) if d.get("role") == "mining" else 0
@@ -1481,13 +1426,13 @@ class Mining(Selling, Changing):
             model = self.sessions.yours.model(ship)
             rack = model.slots if model is not None else 0
         used = sum(b["how"] == "attached" for b in self.ledger.entries("bag", within=ship["id"]))
-        return rack is None or used < rack
+        return math.inf if rack is None else max(0, rack - used)
 
-    def put(self, db, h, ship, place, t) -> None:
-        """On a mining ship's rack while there's room, else stowed, as ``ship_remove`` has it."""
+    def put(self, db, h, ship, place, t, *, rack=True) -> None:
         was = self.ledger.entry(h["container_id"], "ship") if h["container_id"] else None
         if ship is not None:
-            how = "attached" if self._rack_free(self.ledger.entry(ship)) else "stowed"
+            free = rack and self.room(self.ledger.entry(ship)) > 0
+            how = "attached" if free else "stowed"
             self.ledger.move(db, h["id"], into=ship, how=how, t=t)
             self.set_details(db, h["id"], came_from=None)
         else:
@@ -1510,8 +1455,8 @@ class Mining(Selling, Changing):
                 inside = self.ledger.called(into) if into else None
                 at = where_said(None if into else b["place"], inside)
                 kind = cls.get(self.details(b).get("type")) or ""
-                spare = not on and self.ledger.fill(b["id"]) <= EPS
-                out.append(Worn(kind, b["capacity"] or 0, on, at, b["id"] if spare else ""))
+                racked, empty = on and b["how"] == "attached", self.ledger.fill(b["id"]) <= EPS
+                out.append(Worn(kind, b["capacity"] or 0, on, at, b["id"], racked, empty))
         return out
 
     def ship_remove(
@@ -2933,7 +2878,6 @@ class Mining(Selling, Changing):
             "result": self.result,
             "undo": self.undo_state(),
             **self.sales_state(),
-            "strays": self.strays(),
             "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

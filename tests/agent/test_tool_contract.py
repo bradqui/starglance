@@ -108,12 +108,6 @@ def mining_samples(tools):
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
     yield {"action": "undo", "rev": m.rev}
-    bag = {"id": "x", "name": "Example Ore Pod", "scu": 8, "needs": []}
-    tools.know(ShipFacts({"ships": {}, "bags": {"pod_x": bag}, "parts": {}}))
-    with tools.store.write() as db:  # as a version kept them that had pods as items
-        kept = {"t": T0, "source": "entered", "amount": 2, "place": "Area18"}
-        eid = tools.ledger.add(db, "item", "Example Ore Pod", **kept)
-    yield {"action": "pods", "ids": [eid], "there": {eid: 1}}
     yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
     kept = m.state()["owned"][-1]["id"]
     yield {**add, "id": kept, "name": "Liberator", "role": "carrier", "rack": 0}
@@ -445,7 +439,7 @@ def test_it_stands_other_tools_rows_and_leaves_them_alone(tool):
             ask(tools, tool.id, body)
     shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(own(t)))  # noqa: E731
     mine, theirs_too = shape(alone), shape(among)
-    numbers = r"(Bag|Pod) \d+|\"(n|bag|first|last)\": \d+"  # another tool's bag took number 77
+    numbers = r"Bag \d+|\"(n|bag|first|last)\": \d+"  # another tool's bag took number 77
     assert re.sub(numbers, "", mine) == re.sub(numbers, "", theirs_too)
     after = [tuple(r) for r in among.store.db.execute(theirs)]
     assert after[: len(before)] == before

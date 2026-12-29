@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from starglance import mounts
+from starglance.buying import Bought
 from starglance.localserver import LocalServer
 from starglance.mounts import trim
 from starglance.runtime import Pipeline
@@ -380,7 +381,8 @@ def bags(yard: Yard, kind: str, n: int = 2) -> None:
     quarry = yard.tools.tool("mining")
     with yard.tools.store.write() as db:
         yard.led.start_details(db, yard.kite, "mining", {"role": "mining", "rack": 4})
-    quarry.bags_add(kind, n, ship=yard.kite, how="attached")
+    if n:
+        quarry.bags_add(kind, n, ship=yard.kite, how="attached")
 
 
 def test_pods_that_are_its_bags_are_there_already(digger):
@@ -397,32 +399,115 @@ def test_a_bag_of_the_players_own_kind_goes_by_what_it_holds(digger):
     assert digger.behind(digger.kite, lid) == 0
 
 
-def test_other_bags_stay_and_its_pods_are_for_quarry(digger):
-    bags(digger, "game:pod_a", 1)
+def rack(yard: Yard, ship: str | None = None) -> dict[str, tuple]:
+    """Quarry's pods in a ship, by name: their kind, how they're there and what's in them."""
+    return {
+        b["name"]: (b["type_name"], b["how"], b["fill"])
+        for b in yard.tools.tool("mining").state()["bags"]
+        if b["in"] == (ship or yard.kite)
+    }
+
+
+def ore(yard: Yard, name: str, amount: float = 1) -> None:
+    pod = next(b for b in yard.tools.tool("mining").state()["bags"] if b["name"] == name)
+    with yard.tools.store.write() as db:
+        yard.led.put(db, pod["id"], ("Gold", "ore", 1), amount, {}, source="entered", t=1)
+
+
+def test_pods_nobody_entered_are_added_like_any_part(digger):
+    """Real, empty ones on the rack, at no cost (decision 450.1)."""
+    bags(digger, "game:pod_b", 0)
+    lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
     before = digger.led.inside(digger.kite)
+    said = digger.on(lid, digger.kite)
+    assert said == (
+        "Loadout 1 is on Kite now. 2 parts added to your Ledger. Pod 1 and Pod 2 on Kite."
+    )
+    assert rack(digger) == {f"Pod {i}": ("Pod B", "attached", 0) for i in (1, 2)}
+    assert digger.behind(digger.kite, lid) == 0
+    assert not digger.tools.store.db.execute(
+        "SELECT 1 FROM records WHERE role = 'expense'"
+    ).fetchall()
+    digger.dock.do_undo(Ask({"action": "undo", "rev": digger.dock.rev}, None))
+    assert digger.led.inside(digger.kite) == before and rack(digger) == {}
+
+
+def test_empty_pods_a_loadout_doesnt_have_come_off_and_full_ones_stay(digger):
+    bags(digger, "game:pod_a")
+    with digger.tools.store.write() as db:
+        digger.led.set_details(db, digger.kite, "mining", rack=2)
+    ore(digger, "Pod 1")
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
     said = digger.on(lid, digger.kite)
-    assert said.endswith("now. 2 of its pods aren't in Quarry: add them there.")
-    assert digger.led.inside(digger.kite) == before and digger.where() == []
-    assert digger.behind(digger.kite, lid) == 0, "nothing to press again for"
+    assert said == (
+        "Loadout 1 is on Kite now. 1 part added to your Ledger. 1 part taken off, now at "
+        "Lorville. Pod 3 on Kite. Pod 1 has ore in it, so it stays on. The rack has no room for 1 "
+        "of its pods."
+    )
+    assert rack(digger) == {"Pod 1": ("Pod A", "attached", 1), "Pod 3": ("Pod B", "attached", 0)}
+    (off,) = [b for b in digger.tools.tool("mining").state()["bags"] if b["name"] == "Pod 2"]
+    assert (off["in"], off["place"], off["how"]) == (None, "Lorville", "station")
+    # As it comes, the first is one of the ship's own, and the other is taken off.
+    said = digger.on("", digger.kite)
+    assert said == "What it comes with is on Kite now. 1 part taken off, now at Lorville."
+    assert rack(digger) == {"Pod 1": ("Pod A", "attached", 1)}
 
 
-def test_pods_you_have_elsewhere_go_on_with_it(digger):
-    """Bought ones are Quarry's too (decision 450.1), so they go on as any part does."""
+def test_the_pods_a_ship_comes_with_arent_added_nor_taken_off(digger):
+    bags(digger, "game:pod_a")
+    lid = digger.loadout(("left/gun", "gun_b"))
+    digger.on(lid, digger.kite)
+    assert [x[0] for x in rack(digger).values()] == ["Pod A", "Pod A"], "its own stay"
+    other = digger.loadout(("left/gun", "gun_b"), ship=digger.twin)
+    digger.on(other, digger.twin)
+    assert rack(digger, digger.twin) == {}, "nobody enters what a ship comes with"
+
+
+def test_pods_you_have_elsewhere_go_on_before_any_is_added(digger):
     quarry = digger.tools.tool("mining")
     bags(digger, "game:pod_b", 1)
     quarry.bags_add("game:pod_b", 2, place="Lorville")
-    first, second = (b["id"] for b in quarry.state()["bags"][1:])
-    with digger.tools.store.write() as db:
-        digger.led.put(db, first, ("Gold", "ore", 1), 1, {}, source="entered", t=1)
+    ore(digger, "Pod 2")
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
     before = {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]}
-    said = digger.on(lid, digger.kite)
-    assert said == "Loadout 1 is on Kite now. 1 part moved onto it."
+    assert digger.on(lid, digger.kite) == "Loadout 1 is on Kite now. Pod 3 on Kite."
+    third = quarry.state()["bags"][2]["id"]
     now = {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]}
-    assert now == before | {second: (digger.kite, "attached")}, "the full one stays"
+    assert now == before | {third: (digger.kite, "attached")}, "the full one stays where it is"
     digger.dock.do_undo(Ask({"action": "undo", "rev": digger.dock.rev}, None))
     assert {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]} == before
+
+
+@pytest.mark.parametrize("first", ["cargo", "mining", "spacedock"])
+def test_bought_pods_are_the_ones_that_get_the_ore_whichever_tool_puts_them_on(digger, first):
+    """Four are bought, two go on in one tool, ore is mined, and they come off in another."""
+    tools, quarry = digger.tools, digger.tools.tool("mining")
+    tools.bought.know({"pod_b": {"name": "Pod B", "kind": "tools"}})
+    tools.purchased(Bought(T0, "pod_b", "x", 4, "count", 400, True, "Lorville"))
+    bought = [b["id"] for b in quarry.state()["bags"]]
+    assert len(bought) == 4 and rack(digger) == {}
+    if first == "cargo":
+        done = digger.ask("cargo", "move", id=bought[0], amount=2, into=digger.kite)
+        assert done["said"] == "Pod 1 and Pod 2 on Kite.", "the ship isn't on Quarry's list yet"
+    bags(digger, "game:pod_b", 0)
+    if first == "mining":
+        quarry.bags_move(bought[:2], to=digger.kite, how="attached")
+    elif first == "spacedock":
+        said = digger.on(digger.loadout((["pod_1", "pod_2"], "pod_b")), digger.kite)
+        assert said == "Loadout 1 is on Kite now. Pod 1 and Pod 2 on Kite."
+    assert rack(digger) == {f"Pod {i}": ("Pod B", "attached", 0) for i in (1, 2)}
+    quarry.update(digger.kite, [{"what": "Gold", "quality": 640, "amount": 10}])
+    assert {b["id"] for b in quarry.state()["bags"] if b["fill"]} == set(bought[:2])
+    assert sum(x[2] for x in rack(digger).values()) == 10
+    if first == "mining":
+        for eid in bought[:2]:
+            digger.ask("cargo", "move", id=eid, place="Area18")
+    else:
+        quarry.bags_move(bought[:2], to=None, how="station", place="Area18")
+    off = {b["id"]: (b["place"], b["fill"] > 0) for b in quarry.state()["bags"]}
+    assert [off[i] for i in bought] == [("Area18", True)] * 2 + [("Lorville", False)] * 2
+    paid = tools.store.db.execute("SELECT SUM(amount) FROM records WHERE role = 'expense'")
+    assert paid.fetchone()[0] == 400 and len(bought) == len(quarry.state()["bags"])
 
 
 def test_pods_you_have_arent_to_get(digger):

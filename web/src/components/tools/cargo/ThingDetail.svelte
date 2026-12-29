@@ -2,7 +2,7 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, emptyPods, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
@@ -37,6 +37,7 @@
   const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === it.id));
   const tool = $derived(runs(it));
   const gone = $derived(!by.has(it.id));
+  const pods = $derived(gone ? null : emptyPods(same.parts, all));
   // What a ship's part does, as in the Market (decision 372.1). By value: only another thing asks.
   let stats = $state.raw<Stats | null>(null);
   const part = $derived(it.kind === "item" ? (known?.id ?? "") : "");
@@ -97,7 +98,7 @@
     {#if x.name !== null && same.parts.length > 1}
       {@const full = all.filter((y) => y.in === x.id && y.unit === "SCU").reduce((n, y) => n + y.n, 0)}
       <button type="button" class="part" onclick={() => onpick(x)}>
-        <span class="at"><b>{x.name}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : t("ledger.detail.empty")}</span>
+        <span class="at"><b>{title(x)}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : t("ledger.detail.empty")}</span>
       </button>
     {:else if writes && x.free && same.parts.length > 1}
       <button type="button" class="part" title={t("ledger.detail.change")} onclick={() => onpick(x)}>
@@ -115,6 +116,8 @@
 
 {#if writes && it.free && !gone && same.parts.length === 1}
   <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
+{:else if writes && pods}
+  <Changes thing={pods} {all} {ships} {here} {onchanged} />
 {/if}
 
 {#if bought.length}

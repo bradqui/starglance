@@ -59,7 +59,6 @@
   import RemoveForm from "./RemoveForm.svelte";
   import ShipCard from "./ShipCard.svelte";
   import Wanted from "./Wanted.svelte";
-  import PodsAsk from "../PodsAsk.svelte";
 
   let { state: m, host }: { state: MiningState; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -576,7 +575,6 @@
       <button type="button" class="set-btn primary opened" onclick={() => openEditor({ kind: "ship", id: nowShip.id })}>{t("quarry.contents.update_ship", { ship: nowShip.name })}</button>
     {/if}
   </section>
-  <PodsAsk strays={m.strays ?? []} {writes} {busy} onsay={(there) => void call({ action: "pods", ids: (m.strays ?? []).map((x) => x.id), there })} />
 
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
        column beside the two, which only narrow for it. -->

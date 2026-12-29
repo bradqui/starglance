@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import itertools
 import json
+from types import SimpleNamespace
 
 import pytest
 from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
@@ -437,9 +438,6 @@ def old_moves(m: fitting.Moves, at: str) -> str:
         out.append(f"{len(m.kept)} you had are other ships', and stay there.")
     if n := sum(k for x in (*m.on, *m.add) for _, k in x.counts):
         out.append(f"{n} of them count{'s' if n == 1 else ''} for your list.")
-    if m.pods:
-        its = "Its pod isn't" if m.pods == 1 else f"{m.pods} of its pods aren't"
-        out.append(f"{its} in Quarry: add {'it' if m.pods == 1 else 'them'} there.")
     return " ".join(out)
 
 
@@ -447,12 +445,11 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     """What the ledger took up with a loadout on a ship: every outcome a whole sentence, one
     part or several, wherever the ship is."""
     wheres = (("Hauler", None, "in Hauler"), (None, "Lorville", "at Lorville"), (None, None, ""))
-    for on, add, off, kept, counted, pods in itertools.product(
+    for on, add, off, kept, counted in itertools.product(
         (0, 1, 3),
         (0, 1, 2),
         (0, 1, 4),
         ([], ["Gun B"], ["Gun B", "Shield B"]),
-        (0, 1, 2),
         (0, 1, 2),
     ):
         counts = ((None, counted),) if counted else ()
@@ -461,7 +458,6 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
             [(None, off)] if off else [],
             [fitting.Added(("", "Gun B"), add, () if on else counts)] if add else [],
             kept,
-            pods,
         )
         for inside, place, at in wheres:
             said = sentences(*moves.says(inside, place))
@@ -470,6 +466,18 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     for name, already in itertools.product((None, "Hunter"), (False, True)):
         was = f"{name or 'What it comes with'} is on Kite{'' if already else ' now'}."
         assert Spacedock._on_said(name, "Kite", already) == was
+    dock = SimpleNamespace(ledger=SimpleNamespace(called=lambda eid: eid))
+    pod = ("Pod 1", "Pod 2", "My pod")
+    for on, full, over in itertools.product((0, 1, 3), (0, 1, 2), (0, 1, 2)):
+        named = lambda n: f"{', '.join(pod[: n - 1])} and {pod[n - 1]}" if n > 1 else pod[0]  # noqa: E731
+        was = [f"{named(on)} on Kite."] if on else []
+        if full:
+            has = "has ore in it, so it stays" if full == 1 else "have ore in them, so they stay"
+            was.append(f"{named(full)} {has} on.")
+        was += [f"The rack has no room for {over} of its pods."] if over else []
+        rack = fitting.Rack(full=pod[:full], over=over)
+        said = sentences(*Spacedock._rack_said(dock, "Kite", rack, list(pod[:on])))
+        assert said == " ".join(was) and as_a_page_would(said.told) == said
     gun = FACTS.part("gun_b")
     for here, done in itertools.product((None, gun), (1, 2)):
         what = here.name if here is not None else "Nothing"

@@ -1,7 +1,6 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
-import type { Stray } from "./mining";
 import type { BlueprintsState } from "./blueprints";
 import type { BoughtState } from "./bought";
 import { fixed, maybe, t, whole } from "./lang/lang.svelte";
@@ -59,8 +58,6 @@ export interface CargoState {
   /** How many more did, and how many before that. */
   gone_older: number;
   gone_past: number;
-  /** Pods entered as items, that Quarry asks about (decision 450.1). */
-  strays?: Stray[];
   /** For how many days Gone and Bought show something; 0: no limit (decision 411.2). */
   days: number;
   places: Spot[];
@@ -376,6 +373,15 @@ export const isFitted = (it: Thing): boolean => it.how === "fitted";
 /** What's directly in it that's the player's to say about when it moves: what another tool
  * runs goes along, and so do the pods on its rack, what's fitted to it and raw ore, which no station takes. */
 export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && x.kind !== "ore" && !isFitted(x) && x.how !== "attached");
+
+/** Empty pods of a kind in one place are told as so many of a thing, as any item is (decision
+ * 450.1): the first of them, for all. Null when they aren't all in one place, or none is empty. */
+export function emptyPods(parts: Thing[], all: Thing[]): Thing | null {
+  const held = new Set(all.map((x) => x.in));
+  const empty = parts.filter((x) => x.kind === "bag" && !held.has(x.id));
+  const [first] = empty;
+  return empty.length > 1 && empty.every((x) => x.free && x.in === first.in && x.place === first.place) ? { ...first, n: empty.length } : null;
+}
 
 /** Everything in it, at any depth. */
 export function inside(it: Thing, all: Thing[]): Thing[] {

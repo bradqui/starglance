@@ -80,8 +80,11 @@ class Worn(NamedTuple):
     """On the ship that was asked about."""
     at: Did
     """Where it is, in words, with their code (``where_said``)."""
-    spare: str = ""
-    """Its entry, while it's on no rack and there's nothing in it: it can go on this ship."""
+    id: str = ""
+    """Its entry."""
+    racked: bool = False
+    """It's on the ship's rack, and not only carried in it."""
+    empty: bool = True
 
 
 def where_said(place: str | None, inside: str | None) -> Did:
@@ -235,19 +238,33 @@ class Tool:
         it: none that's on another."""
         return []
 
-    def takes_up(self, db: sqlite3.Connection, touched: Touched | None, eid: str) -> bool:
+    def takes_up(
+        self, db: sqlite3.Connection, touched: Touched | None, eid: str
+    ) -> list[str] | None:
         """An item that's one of its kinds after all becomes that, each an entry of its own:
-        this one, and others split off it. False: it isn't."""
-        return False
+        this one, and others split off it. None: it isn't."""
+        return None
 
-    def strays(self) -> list[dict]:
-        """Items from before that are of its kinds, and that it asks about (``takes_up``)."""
+    def strays(self) -> list[str]:
+        """The items that are of its kinds: from before, or entered when nobody could say."""
         return []
 
+    def room(self, ship: sqlite3.Row) -> float:
+        """How many more of its kinds go on a ship's rack; no limit when nobody knows."""
+        return 0
+
     def put(
-        self, db: sqlite3.Connection, h: sqlite3.Row, ship: str | None, place: str | None, t: int
+        self,
+        db: sqlite3.Connection,
+        h: sqlite3.Row,
+        ship: str | None,
+        place: str | None,
+        t: int,
+        *,
+        rack: bool = True,
     ) -> None:
-        """One of its kinds goes in a ship or to a place, said in another tool."""
+        """One of its kinds goes in a ship, on the rack while there's room, or to a place. Not
+        ``rack``: it's only carried in it."""
         raise NotImplementedError
 
     def material_lost(

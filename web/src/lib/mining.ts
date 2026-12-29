@@ -205,14 +205,6 @@ export interface MTotals {
   lines: { what: string; quality: number | null; amount: number; value: number | null; unknown?: boolean; read?: string }[];
 }
 
-/** Some pods that are an item in the records: where, and how many. */
-export interface Stray {
-  id: string;
-  what: string;
-  n: number;
-  ship: string | null;
-  place: string | null;
-}
 export interface MiningState {
   /** To add: the game's, or before its files are read (no `id`), the two everybody has, each
    * with the game's class (`cls`; absent from an agent before it). */
@@ -228,8 +220,6 @@ export interface MiningState {
   /** The last change, while it can be undone (decision 380.1): off the list, destroyed or gone. */
   undo?: UndoState | null;
   session: MTotals | null;
-  /** Pods entered as items before Quarry had them all (decision 450.1). */
-  strays?: Stray[];
   /** Raw ore sold, the last first (decision 327.1). Absent from an agent before it. */
   sales?: Sale[];
   /** How many there are in all: `sales` is the last ones. */
