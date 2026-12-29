@@ -12,6 +12,8 @@ from starglance_shared import uex
 
 from .test_bought import MIN, STATION, T0, Book
 from .test_crafting import GUN, part, recipe
+from .test_mining import Q7, line, rig  # noqa: F401
+from .test_refinery import job, two_runs  # noqa: F401
 from .test_shopping import NOW, Shop, fake_uex
 
 METAL, ORE, SCRAP, ROCK = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abcd")
@@ -257,3 +259,88 @@ def test_got_it_a_purchase_and_added_by_hand_are_the_same_thing():
         add(book, name, "refined" if item == METAL else COMMODITY)
     same = {(t["what"], t["kind"]) for t in book.c.state()["things"]}
     assert same == {("Shinium", "refined"), ("Example Scrap", COMMODITY)}
+
+
+# ------------------------------------------------------------ an ore by its old spelling
+
+
+@pytest.fixture
+def before(two_runs):  # noqa: F811
+    """A session's ore, a job of it, what was refined and a rate, as a version kept them that
+    spelled the ore its own way."""
+    tools, ships, clock, *runs = two_runs
+    m, r = tools.tool("mining"), tools.tool("refinery")
+    m.rate_set("Quantainium", 100)
+    done = job(tools, ships["Prospector"], [line(Q7, 3)])
+    r.collect(done["id"], {done["lines"][0]["id"]: 2})
+    job(tools, ships["Prospector"], [line(Q7, 1)])
+    new = (m.state(), r.state(), [m.totals(x) for x in runs])
+    db = tools.store.db
+    with tools.store.write():
+        for table in ("holdings", "origins", "records"):
+            db.execute(f"UPDATE {table} SET what = 'Quantanium' WHERE what = 'Quantainium'")
+        db.execute("UPDATE holdings SET details = REPLACE(details, 'Quantainium', 'Quantanium')")
+        db.execute("UPDATE refs SET key = 'Quantanium' WHERE key = 'Quantainium'")
+    return tools, ships, runs, new
+
+
+def test_an_ore_kept_by_its_old_spelling_is_the_same_one(before):
+    tools, ships, runs, new = before
+    m, r = tools.tool("mining"), tools.tool("refinery")
+    changes = tools.store.db.total_changes
+    assert (m.state(), r.state(), [m.totals(x) for x in runs]) == new
+    assert m.rate("quantanium") == m.rate("Quantainium") == 100
+    names = {t["what"] for t in tools.tool("cargo").state()["things"] if t["unit"] == "SCU"}
+    assert "Quantainium" in names and "Quantanium" not in names
+    assert tools.store.db.total_changes == changes, "nothing in the records is changed"
+    assert Materials({}).of("Quantanium (Raw)")[:2] == ("ore", "Quantainium")
+    assert Materials({}).of("quantanium", kind="refined").what_id == "ore:quantainium"
+
+
+def shown(m, ship: str) -> list[dict]:
+    """What Update contents starts from: everything in a ship and its pods."""
+    state, total = m.state(), {}
+    (own,) = [s["lines"] for s in state["ships"] if s["id"] == ship]
+    for x in [*own, *(x for b in state["bags"] if b["in"] == ship for x in b["lines"])]:
+        key = (x["what"], x["kind"], x["quality"])
+        total[key] = total.get(key, 0) + x["amount"]
+    return [{"what": w, "kind": k, "quality": q, "amount": n} for (w, k, q), n in total.items()]
+
+
+def test_new_ore_joins_what_was_kept_by_the_old_spelling(before):
+    tools, ships, runs, _ = before
+    m, r, c = (tools.tool(x) for x in ("mining", "refinery", "cargo"))
+    held = sum(b["fill"] for b in m.state()["bags"])
+    lines = [{**x} for x in shown(m, ships["Prospector"])]
+    lines[0]["amount"] += 1
+    m.update(ships["Prospector"], lines)
+    assert sum(b["fill"] for b in m.state()["bags"]) == held + 1
+    (stock,) = r.state()["stock"]
+    ask = {"action": "add", "name": "Quantainium", "kind": "refined", "amount": 1}
+    said = c.do_add(Ask({**ask, "quality": 720, "place": stock["place"]}, None))
+    assert said["thing"] == stock["id"] and r.state()["stock"][0]["amount"] == 3
+    c.do_undo(Ask({"action": "undo", "rev": said["undo"]}, None))
+    assert r.state()["stock"] == [stock]
+    c.do_move(Ask({"action": "move", "id": stock["id"], "amount": 1, "place": "Area18"}, None))
+    assert {(s["what"], s["amount"]) for s in r.state()["stock"]} == {("Quantainium", 1)}
+    r.sell(stock["id"], 1, 900)
+    assert r.state()["sales"][0]["what"] == "Quantainium"
+    running = r.state()["jobs"][0]
+    r.cancel(running["id"])
+    assert sum(b["fill"] for b in m.state()["bags"]) == held + 2
+    m.rate_set("Quantainium", None)
+    assert m.rates() == {}
+
+
+def test_two_lines_by_two_spellings_are_both_there(before):
+    """An older version in between can have made a second one."""
+    tools, ships, *_ = before
+    with tools.store.write() as db:
+        for what in ("Quantanium", "Quantainium"):
+            db.execute(
+                "INSERT INTO holdings (id, what, kind, quality, amount, unit, container_id, state, "
+                "phase, source, created, last_known) VALUES (?, ?, 'ore', 1, 2, 'SCU', ?, "
+                "'aboard', 'moving', 'entered', 1, 1)",
+                (what, what, ships["Liberator"]),
+            )
+    assert sum(tools.ledger.amounts([ships["Liberator"]], "ore").values()) == 4

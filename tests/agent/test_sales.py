@@ -24,7 +24,7 @@ def income(tools):
 def rated(rig):  # noqa: F811
     """4 SCU from one run and 6 from the next, at 1,000 aUEC an SCU, with 3 of inert."""
     tools, m, ships, clock = rig
-    m.rate_set("Quantanium", 1000)
+    m.rate_set("Quantainium", 1000)
     a = run(tools, clock, T0, ships["Prospector"], [line(Q7, 4)])
     b = run(tools, clock, T0 + HOUR, ships["Prospector"], [line(Q7, 10), line(INERT, 3)])
     return tools, ships, clock, a, b
@@ -71,7 +71,7 @@ def test_raw_ore_sold_out_of_a_ship_and_its_bags(rated):
     assert amount(bag(m, "Pod 1")) == 1.25 and amount(bag(m, "Pod 1"), INERT["what"], None) == 0
     assert income(tools) == {a: 2800, b: 4212}, "the inert is the second run's"
     assert money(tools, a)["left"] == 2000 and money(tools, b)["left"] == 3000
-    assert [(s["what"], s["amount"]) for s in m.state()["sales"]].count(("Quantanium", 5)) == 1
+    assert [(s["what"], s["amount"]) for s in m.state()["sales"]].count(("Quantainium", 5)) == 1
     # Each bag gets its own back, and the next update finds nothing new.
     for s in m.state()["sales"]:
         m.unsell(s["id"])
@@ -159,7 +159,7 @@ def shipful(bags, scu, rate=25000, capacity=12):
     tools, _, clock = keeper()
     m = tools.tool("mining")
     kind = m.bag_type_save("Bag", capacity)
-    m.rate_set("Quantanium", rate)
+    m.rate_set("Quantainium", rate)
     m.ship_add("Mule", "ARGO MOLE", "mining", 12, kind)
     ship = m.state()["ships"][0]["id"]
     m.bags_add(kind, min(bags, 12), ship=ship, how="attached")
@@ -192,7 +192,7 @@ def test_a_run_thats_all_sold_has_no_estimate_left(bags):
 
 def test_ore_that_has_no_rate_is_all_sold_too():
     tools, m, ship, sid = shipful(3, 10)
-    m.rate_set("Quantanium", None)
+    m.rate_set("Quantainium", None)
     m.update(ship, [line(Q7, 10), line({"what": "Gold", "quality": 5}, 10)])
     m.sell(ship, [{**line({"what": "Gold", "quality": 5}, 10), "price": 5}])
     assert money(tools, sid)["left_unrated"] == 0
@@ -229,7 +229,7 @@ def test_a_sale_is_taken_back_when_a_bag_it_was_in_is_gone(rated):
     said = m.unsell(m.state()["sales"][0]["id"])["lines"]
     assert said[1] == "2.50 SCU of it is in Prospector's own hold: a pod it was in is gone."
     s = next(s for s in m.state()["ships"] if s["id"] == p)
-    assert [(x["what"], x["amount"]) for x in s["lines"]] == [("Quantanium", 2.5)]
+    assert [(x["what"], x["amount"]) for x in s["lines"]] == [("Quantainium", 2.5)]
     assert s["fill"] == 13 - 0.75 and amount(bag(m, "Pod 2")) == 2.5  # the bag's inert went too
     assert income(tools) == {}
 

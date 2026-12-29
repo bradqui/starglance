@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
-from .toolledger import COMMODITY
+from .toolledger import COMMODITY, respelled
 
 BANDS: list[tuple[str, str, int]] = [
     ("lt500", "<500", 0),
@@ -30,20 +30,25 @@ _READ = re.compile(re.escape(UNKNOWN) + r" \(read (.+)\)")
 ORES: tuple[str, ...] = (
     "Agricium",
     "Aluminum",
+    "Aslarite",
     "Beryl",
     "Bexalite",
     "Borase",
     "Copper",
     "Corundum",
+    "Diamond",
     "Gold",
     "Hephaestanite",
     "Ice",
     "Iron",
+    "Jaclium",
     "Laranite",
     "Lindinium",
-    "Quantanium",
+    "Ouratite",
+    "Quantainium",
     "Quartz",
     "Riccite",
+    "Saldynium",
     "Savrilium",
     "Silicon",
     "Stileron",
@@ -58,7 +63,7 @@ ORES: tuple[str, ...] = (
 
 def spelled(what: str) -> str:
     """A typed name as the game spells it, when it's one of its ores or inert."""
-    what = what.strip()
+    what = respelled(what.strip())
     return next((o for o in (*ORES, INERT) if o.casefold() == what.casefold()), what)
 
 
@@ -141,8 +146,9 @@ class Materials:
         nobody knows is goods of that name."""
         if (one := self._by_id.get(item.lower())) is not None and kind in ("", one.kind):
             return one
-        name = " ".join(name.split())
+        name = respelled(" ".join(name.split()))
         ore = _of_ore(name)
+        ore = respelled(ore) if ore else None
         want = kind or (ORE if ore else "")
         for called in (name, ore):
             hits = self._by_name.get((called or "").casefold(), [])
@@ -159,6 +165,7 @@ class Materials:
     def made_of(self, ore: str) -> Material:
         """What a refinery makes of an ore, by its name here: as the game's files say, else by the
         ore's own name."""
+        ore = spelled(ore)
         one = self._by_id.get(self._made.get(ore.casefold(), ""))
         return one if one is not None and one.kind == REFINED else Material(REFINED, ore)
 

@@ -301,7 +301,14 @@ export const marks = (l: Named): Pick<Named, "unknown" | "read"> => (l.unknown =
  * game's class, and by its name only where an older agent sent no class. */
 export const sameBag = (kind: Pick<BagKind, "name" | "cls">, preset: Pick<BagKind, "name" | "cls">): boolean => (preset.cls ? kind.cls === preset.cls : kind.name === preset.name);
 
-export const sameOre = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** An ore the app had by another spelling than the game's: a color is still kept under it, and it
+ * can be typed (`RESPELLED` in the agent's toolledger.py). */
+const ONCE = { was: "Quantanium", is: "Quantainium" };
+const plainOre = (s: string): string => {
+  const low = s.trim().toLowerCase();
+  return low === ONCE.was.toLowerCase() ? ONCE.is.toLowerCase() : low;
+};
+export const sameOre = (a: string, b: string): boolean => plainOre(a) === plainOre(b);
 
 /** A typed name as `names` spell it, when it's one of them. */
 export const spelled = (what: string, names: string[]): string => names.find((n) => sameOre(n, what)) ?? what.trim();
@@ -404,7 +411,11 @@ const COLOUR_KEY = "sg.mining.ore-colours";
 export function loadSlots(): Record<string, number> {
   try {
     const v = JSON.parse(localStorage.getItem(COLOUR_KEY) ?? "{}");
-    return v && typeof v === "object" ? v : {};
+    if (!v || typeof v !== "object") return {};
+    const old = v[ONCE.was];
+    if (old && !v[ONCE.is]) v[ONCE.is] = old;
+    delete v[ONCE.was];
+    return v;
   } catch {
     return {};
   }

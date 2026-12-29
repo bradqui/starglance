@@ -88,7 +88,7 @@ def test_collecting_into_the_station(two_runs):
     assert s["jobs"] == [] and s["done"][0]["lines"][0]["got"] == 4.4
     assert s["done"][0]["early"] is False
     (stock,) = s["stock"]
-    assert (stock["what"], stock["quality"], stock["amount"]) == ("Quantanium", 720, 4.4)
+    assert (stock["what"], stock["quality"], stock["amount"]) == ("Quantainium", 720, 4.4)
     assert stock["place"] == "HUR-L1" and stock["ship"] is None
     assert [(r["id"], r["amount"]) for r in stock["runs"]] == [
         (a, pytest.approx(4)),

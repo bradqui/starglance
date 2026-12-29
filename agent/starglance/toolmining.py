@@ -44,7 +44,7 @@ from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, 
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn, where_said
-from .toolledger import EPS, WRONG, Came, Key, merge, rounded, session
+from .toolledger import EPS, WRONG, Came, Key, merge, rounded, session, spellings, what_of
 from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, portions, price_of
 from .toolships import Aboard, as_thing
@@ -910,7 +910,7 @@ class Mining(Selling, Changing):
         )
 
     def rate(self, what: str) -> float | None:
-        what = what.casefold()
+        what = spelled(what).casefold()
         return next((r for ore, r in self.rates().items() if ore.casefold() == what), None)
 
     def _record(
@@ -959,8 +959,8 @@ class Mining(Selling, Changing):
             "SELECT id, amount, rate, rate_date, (SELECT COALESCE(SUM(c.amount), 0) "
             "FROM records c WHERE c.corrects = r.id) AS back FROM records r "
             "WHERE session_id = ? AND tool = 'mining' AND direction = 'in' AND amount > 0 "
-            "AND what = ? AND kind = ? AND quality IS ? ORDER BY t DESC, rowid DESC",
-            (sid, *key),
+            "AND what IN (?, ?) AND kind = ? AND quality IS ? ORDER BY t DESC, rowid DESC",
+            (sid, *spellings(key[0]), *key[1:]),
         ).fetchall()
         left = back = min(amount, self._recorded(sid, key))
         for r in rows:
@@ -988,8 +988,9 @@ class Mining(Selling, Changing):
         what, kind, quality = key
         row = self.db.execute(
             "SELECT COALESCE(SUM(amount), 0) AS s FROM records WHERE session_id = ? "
-            "AND tool = 'mining' AND direction = 'in' AND what = ? AND kind = ? AND quality IS ?",
-            (sid, what, kind, quality),
+            "AND tool = 'mining' AND direction = 'in' AND what IN (?, ?) AND kind = ? "
+            "AND quality IS ?",
+            (sid, *spellings(what), kind, quality),
         ).fetchone()
         return float(row["s"])
 
@@ -2109,7 +2110,7 @@ class Mining(Selling, Changing):
         for ln in lines:
             if not isinstance(ln, dict):
                 raise Invalid("Bad line.", "mining.bad_line")
-            what = str(ln.get("what") or "").strip()
+            what = spelled(str(ln.get("what") or ""))
             kind = "inert" if ln.get("kind") == "inert" or what == INERT else "ore"
             quality = ln.get("quality")
             if kind == "inert":
@@ -2527,7 +2528,7 @@ class Mining(Selling, Changing):
         if rate is not None and not 0 <= rate <= 10_000_000:
             raise Invalid("A rate in aUEC per SCU.", "mining.bad_rate")
         t = self.sessions.clock()
-        was = [r["key"] for r in self._rates() if r["key"].casefold() == what.casefold()]
+        was = [r["key"] for r in self._rates() if spelled(r["key"]).casefold() == what.casefold()]
         with self.store.write() as db:
             db.executemany(
                 "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
@@ -2556,7 +2557,8 @@ class Mining(Selling, Changing):
         of two spellings, the rate set last counts."""
         out: dict[str, tuple[str, float]] = {}
         for r in self._rates():
-            out.setdefault(r["key"].casefold(), (spelled(r["key"]), float(r["value"])))
+            ore = spelled(r["key"])
+            out.setdefault(ore.casefold(), (ore, float(r["value"])))
         return dict(out.values())
 
     # ------------------------------------------------------------ what the page gets
@@ -2570,10 +2572,11 @@ class Mining(Selling, Changing):
         left = left_unrated = 0.0
         ore = inert = value = unrated = 0.0
         for r in self.db.execute(
-            "SELECT what, kind, quality, SUM(amount) AS amount, SUM(value) AS value, "
+            f"SELECT {what_of('what')} AS its, kind, quality, SUM(amount) AS amount, "
+            "SUM(value) AS value, "
             "COUNT(value) AS valued, COUNT(*) AS n FROM records WHERE session_id = ? "
             "AND tool = 'mining' AND direction = 'in' AND measure != 'aUEC' "
-            "GROUP BY what, kind, quality",
+            "GROUP BY its, kind, quality",
             (sid,),
         ):
             amount = float(r["amount"] or 0)
@@ -2584,7 +2587,7 @@ class Mining(Selling, Changing):
                 continue
             ore += amount
             v = r["value"]
-            away, pieces = parted.get((r["what"], r["quality"]), (0.0, 0))
+            away, pieces = parted.get((r["its"], r["quality"]), (0.0, 0))
             # 10 SCU in 3 bags is 9.999: what the split rounded off isn't ore you still have.
             stays = max(0.0, amount - away)
             stays = 0.0 if pieces and stays < 0.005 + EPS * pieces else stays / amount
@@ -2595,11 +2598,11 @@ class Mining(Selling, Changing):
             value += float(v or 0)
             lines.append(
                 {
-                    "what": r["what"],
+                    "what": r["its"],
                     "quality": r["quality"],
                     "amount": rounded(amount),
                     "value": v,
-                    **unknown_ore(r["what"]),
+                    **unknown_ore(r["its"]),
                 }
             )
         lost = self.db.execute(

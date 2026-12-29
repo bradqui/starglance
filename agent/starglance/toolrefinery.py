@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING
 from .errors import Invalid, did, scu, sentences
 from .toolkit import Ask
 from .toolledger import EPS, Came, by_run, merge, rounded, shares
-from .toolmaterials import ore_id, unknown_ore
+from .toolmaterials import ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, price_of
 
 if TYPE_CHECKING:
@@ -235,7 +235,7 @@ class Refinery(Selling):
         for ln in lines:
             if not isinstance(ln, dict):
                 raise Invalid("Bad line.", "mining.bad_line")
-            what, quality = str(ln.get("what") or ""), ln.get("quality")
+            what, quality = spelled(str(ln.get("what") or "")), ln.get("quality")
             if isinstance(quality, bool) or not isinstance(quality, int | None):
                 raise Invalid("Bad line.", "mining.bad_line")
             key, name = (what, "ore", quality), _name(what, quality)
@@ -596,9 +596,8 @@ class Refinery(Selling):
             "to": d.get("to"),
             "lines": [
                 {
-                    **{
-                        k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")
-                    },
+                    **{k: ln.get(k) for k in ("id", "quality", "amount", "expected", "got")},
+                    "what": spelled(ln["what"]),
                     **unknown_ore(ln["what"]),
                 }
                 for ln in d["lines"]

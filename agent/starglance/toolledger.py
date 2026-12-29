@@ -55,6 +55,30 @@ sold or installed did what it was got for, so it still counts."""
 FITTED = "fitted"
 """How a part is in a ship when it's one of the ship's (``how``): in use, so never spare."""
 
+RESPELLED = {"Quantanium": "Quantainium"}
+"""Ores the app had by another spelling than the game's. What's in the records keeps it, and is
+read as the game has it, so old and new are one line (decision 448.2)."""
+
+
+def respelled(what: str) -> str:
+    """An ore's name as the game has it, however the app once spelled it, in any case."""
+    low = what.casefold()
+    return next((new for old, new in RESPELLED.items() if low == old.casefold()), what)
+
+
+def spellings(what: str) -> tuple[str, str]:
+    """The name something is kept by, and the one it can also be kept by: for a query's
+    ``what IN (?, ?)``."""
+    new = RESPELLED.get(what, what)
+    return new, next((o for o, n in RESPELLED.items() if n == new), new)
+
+
+def what_of(column: str) -> str:
+    """The same as it's read out of a table."""
+    cases = " ".join(f"WHEN '{old}' THEN '{new}'" for old, new in RESPELLED.items())
+    return f"CASE {column} {cases} ELSE {column} END"
+
+
 NAME = (
     "CASE WHEN h.kind = 'bag' AND c.name GLOB 'Bag [0-9]*' AND substr(c.name, 5) NOT GLOB "
     "'*[^0-9]*' THEN 'Pod' || substr(c.name, 4) ELSE c.name END"
@@ -63,10 +87,13 @@ NAME = (
 from Starglance before decision 398.1, and is kept so."""
 
 ENTRY = (
-    f"SELECT h.*, {NAME} AS name, c.capacity, p.label AS place FROM holdings h "
-    "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
+    f"SELECT {what_of('h.what')} AS what, h.*, {NAME} AS name, c.capacity, p.label AS place "
+    "FROM holdings h LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
 )
-"""An entry with what it has as a container, and its place as shown."""
+"""An entry with what it has as a container, and its place as shown. Of two columns by one name
+a row gives the first."""
+HELD = f"SELECT {what_of('what')} AS what, * FROM holdings WHERE id = ?"
+"""One as it is in its own table."""
 
 
 class Source(NamedTuple):
@@ -566,7 +593,8 @@ class Ledger:
         if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
             raise Invalid("That can't be split.", "tools.cant_split")
         new = uuid.uuid4().hex
-        cols = [k for k in row.keys() if k not in ("name", "capacity", "place", "id", "amount")]  # noqa: SIM118
+        apart = ("name", "capacity", "place", "id", "amount")
+        cols = [k for k in dict.fromkeys(row.keys()) if k not in apart]
         db.execute(
             f"INSERT INTO holdings (id, amount, {', '.join(cols)}) "
             f"VALUES (?, ?, {', '.join('?' * len(cols))})",
@@ -600,10 +628,14 @@ class Ledger:
             "WHERE h.container_id = ? AND h.phase = 'moving' AND h.unit = 'SCU' AND h.amount > ? "
             "AND h.kind != ?"
         )
-        rows = self.db.execute(sql, (cid, EPS, COMMODITY))
-        return {
-            (r["what"], r["kind"], r["quality"]): r for r in rows if not kinds or r["kind"] in kinds
-        }
+        out: dict[Key, sqlite3.Row] = {}
+        for r in self.db.execute(sql, (cid, EPS, COMMODITY)):
+            if not kinds or r["kind"] in kinds:
+                key = (r["what"], r["kind"], r["quality"])
+                # Only an older version can have made one by each spelling: none is left out.
+                old = next((o for o, n in RESPELLED.items() if n == r["what"]), r["what"])
+                out[(old, *key[1:]) if key in out else key] = r
+        return out
 
     def amounts(self, cids: Iterable[str], *kinds: str) -> dict[Key, float]:
         out: dict[Key, float] = {}
@@ -628,18 +660,19 @@ class Ledger:
     def _line(self, cid: str, key: Key) -> sqlite3.Row | None:
         what, kind, quality = key
         return self.db.execute(
-            "SELECT * FROM holdings WHERE container_id = ? AND what = ? AND kind = ? "
+            "SELECT * FROM holdings WHERE container_id = ? AND what IN (?, ?) AND kind = ? "
             "AND quality IS ? AND phase = 'moving' AND unit = 'SCU'",
-            (cid, what, kind, quality),
+            (cid, *spellings(what), kind, quality),
         ).fetchone()
 
     def _line_at(self, pid: int | None, key: Key) -> sqlite3.Row | None:
         """The line of material that's at a place and in nothing."""
         what, kind, quality = key
         return self.db.execute(
-            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id IS ? AND what = ? "
+            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id IS ? "
+            "AND what IN (?, ?) "
             "AND kind = ? AND quality IS ? AND phase = 'available' AND unit = 'SCU'",
-            (pid, what, kind, quality),
+            (pid, *spellings(what), kind, quality),
         ).fetchone()
 
     def put_at(
@@ -683,7 +716,7 @@ class Ledger:
         if row is None:
             if amount <= EPS:
                 return
-            what, kind, quality = key
+            what, kind, quality = RESPELLED.get(key[0], key[0]), *key[1:]
             eid, new = uuid.uuid4().hex, rounded(amount)
             at = isinstance(where, int)
             db.execute(
@@ -786,7 +819,7 @@ class Ledger:
     ) -> str | None:
         """The line there that ``pour`` would join it to, for a change that can be undone to
         name first. None: there's none, or it's there already."""
-        row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
+        row = self.db.execute(HELD, (eid,)).fetchone()
         there = self._there(db, row, into, place)
         return there["id"] if there is not None and there["id"] != eid else None
 
@@ -812,7 +845,7 @@ class Ledger:
         """Move a whole line of material into another container, or to a ``place`` (none: nobody
         said), joining the line that's there, with where it came from and what counts on it. The
         line it's now."""
-        row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
+        row = self.db.execute(HELD, (eid,)).fetchone()
         there = self._there(db, row, into, place)
         if there is not None and there["id"] == eid:
             return eid  # it's there already
@@ -871,22 +904,21 @@ class Ledger:
 
     def came(self, eid: str) -> Came:
         """What went into an entry, and how much of each, in its own unit."""
-        row = self.db.execute("SELECT what, quality FROM holdings WHERE id = ?", (eid,)).fetchone()
+        row = self.db.execute(HELD, (eid,)).fetchone()
         out: Came = {}
         for r in self.db.execute(
             "SELECT * FROM origins WHERE holding_id = ? ORDER BY amount DESC, rowid", (eid,)
         ):
-            same = row is not None and (r["what"], r["quality"]) == (row["what"], row["quality"])
-            what = ("", None) if same else (r["what"], r["quality"])
+            its = RESPELLED.get(r["what"], r["what"])
+            same = row is not None and (its, r["quality"]) == (row["what"], row["quality"])
+            what = ("", None) if same else (its, r["quality"])
             out[Source(r["kind"], r["source_id"], r["via"], *what)] = float(r["amount"])
         return out
 
     def set_came(self, db: sqlite3.Connection, eid: str, came: Came) -> None:
         """Keep what an entry came from. While it's still what its sources were, their amounts
         add up to its own: a rounding's crumb is nobody's, and the largest is always kept."""
-        row = db.execute(
-            "SELECT what, quality, amount, unit FROM holdings WHERE id = ?", (eid,)
-        ).fetchone()
+        row = db.execute(HELD, (eid,)).fetchone()
         db.execute("DELETE FROM origins WHERE holding_id = ?", (eid,))
         came = {s: x for s, x in came.items() if x > 0} or {HAD: row["amount"]}
         if all(not s.via and not s.what for s in came):
@@ -916,12 +948,13 @@ class Ledger:
         """How much of what a session mined left your hands as one of ``whys``, and in how many
         pieces, by what it was when it was mined: as it was, or as what was made of it."""
         return {
-            (r["what"], r["quality"]): (float(r["x"]), r["n"])
+            (r["its"], r["quality"]): (float(r["x"]), r["n"])
             for r in self.db.execute(
-                "SELECT o.what, o.quality, SUM(o.amount) AS x, COUNT(*) AS n FROM origins o "
+                f"SELECT {what_of('o.what')} AS its, o.quality, SUM(o.amount) AS x, COUNT(*) AS n "
+                "FROM origins o "
                 "JOIN holdings h ON h.id = o.holding_id WHERE o.kind = 'session' "
                 "AND o.source_id = ? AND h.phase = 'gone' "
-                f"AND h.state IN ({','.join('?' * len(whys))}) GROUP BY o.what, o.quality",
+                f"AND h.state IN ({','.join('?' * len(whys))}) GROUP BY its, o.quality",
                 (sid, *whys),
             )
         }
