@@ -80,7 +80,7 @@ export interface Known {
   section: string;
   category: string;
   maker: string;
-  /** Another kind of thing has this name too (PR.1). */
+  /** Another kind of thing has this name too (440.1). */
   twin?: boolean;
 }
 export const lookAt = () => toolCall<{ known: Record<string, Known> }>("cargo", { action: "look" }).then((r) => r.known);

@@ -11,7 +11,7 @@
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { lootPlaceSaid } from "../../../lib/loot";
-  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, forName, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -117,7 +117,7 @@
     enter = true;
   }
   /** What a material is for, and the ore of yours that's on its way to it. */
-  const forWhat = (m: Material) => t("req.mine.for", { things: m.for.map((f) => f.what).join(", "), coming: m.coming.length ? "yes" : "no", ore: much(oreComing(m), "SCU") });
+  const forWhat = (m: Material) => t("req.mine.for", { things: m.for.map(forName).join(", "), coming: m.coming.length ? "yes" : "no", ore: much(oreComing(m), "SCU") });
 
   const figures = $derived(
     [

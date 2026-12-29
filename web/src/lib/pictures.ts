@@ -16,7 +16,7 @@ export interface Pictured {
   name: string;
   section: string;
   maker: string;
-  /** Another kind of thing has this name too, so the name alone never says which picture (PR.1). */
+  /** Another kind of thing has this name too, so the name alone never says which picture (440.1). */
   twin?: boolean;
 }
 

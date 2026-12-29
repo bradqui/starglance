@@ -222,7 +222,7 @@ def test_what_the_log_said_before_the_records_were_open_counts():
 
 
 def test_a_helmet_and_a_torso_piece_by_one_name_are_two_blueprints():
-    """Made alike or not (decision PR.1): the log gives a name only, so it's asked which."""
+    """Made alike or not (decision 440.1): the log gives a name only, so it's asked which."""
     book = Book(read=False)
     slate = {
         "helm": recipe("Test Slate", kind="Char_Armor_Helmet"),

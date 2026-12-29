@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { byWhat, type Known, type Thing } from "./cargo";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { lineName, shopping, type Line, type ShoppingPart } from "./shopping.svelte";
+import { forName, lineName, shopping, type Line, type ShoppingPart } from "./shopping.svelte";
 import { hasTwin, nameSaid, pieceSaid } from "./twins";
 
 describe("two kinds of thing by one name", () => {
@@ -22,6 +22,8 @@ describe("two kinds of thing by one name", () => {
     const lists = [{ lines: [line("Comet Core", "Helmets"), line("Lamp", "Other")] }, { lines: [line("comet core", "Torso")] }];
     shopping.part = { lists, undo: null } as unknown as ShoppingPart;
     expect(lists.flatMap((l) => l.lines).map(lineName)).toEqual(["Comet Core (Helmet)", "Lamp", "comet core (Torso)"]);
+    lists[1].lines[0].id = "c";
+    expect([forName({ id: "c", what: "comet core" }), forName({ id: "gone", what: "Rope" })]).toEqual(["comet core (Torso)", "Rope"]);
     expect(hasTwin("Lamp", "Other", [line("Lamp", "Other")])).toBe(false);
   });
   it("are two rows in the Ledger, and one kind of thing stays one", () => {

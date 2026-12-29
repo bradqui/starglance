@@ -97,7 +97,7 @@ def type_of(item: dict) -> str:
 
 def alike(a: dict, b: dict) -> bool:
     """Two of the game's items by one name are the same thing to a player: of one type, and made
-    the same way. A helmet the game calls by its torso piece's name isn't (decision PR.1)."""
+    the same way. A helmet the game calls by its torso piece's name isn't (decision 440.1)."""
     return type_of(a) == type_of(b) and all(
         a.get(k) == b.get(k) for k in ("parts", "pick", "s", "how")
     )
@@ -175,7 +175,7 @@ class Catalog:
         self._sites: dict[str, list[dict]] = {}
         self._unsold_named: dict[str, Thing] = {}
         self._twins: set[str] = set()
-        """The ids of things that share their name with something of another kind (PR.1)."""
+        """The ids of things that share their name with something of another kind (440.1)."""
         self._merged: dict[str, Thing] = {}
         """The other ids of unsold things that are one here by their name. A line may have been
         kept by one of them: which id is the thing's can change with a build of the game."""

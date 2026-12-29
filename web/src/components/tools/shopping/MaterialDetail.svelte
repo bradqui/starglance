@@ -6,7 +6,7 @@
   import type { Offer } from "../../../lib/finder.svelte";
   import { justBought, type Purchase } from "../../../lib/justbought";
   import { t, when } from "../../../lib/lang/lang.svelte";
-  import { changeShopping, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
+  import { changeShopping, forName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
@@ -176,7 +176,7 @@
   <section>
     <h3>{t("req.material.for")}</h3>
     {#each m.for as f (f.id)}
-      <button type="button" class="pickway" onclick={() => onpick(f.id)}><span class="at"><b>{f.what}</b></span><span class="num">{much(f.n, m.unit)}</span></button>
+      <button type="button" class="pickway" onclick={() => onpick(f.id)}><span class="at"><b>{forName(f)}</b></span><span class="num">{much(f.n, m.unit)}</span></button>
     {/each}
   </section>
 {:else}

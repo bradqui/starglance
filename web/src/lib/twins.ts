@@ -1,4 +1,4 @@
-// Two things by one name (spec decision PR.1): the game has a few, such as a helmet it calls by its
+// Two things by one name (spec decision 440.1): the game has a few, such as a helmet it calls by its
 // torso piece's name. Where another kind of thing shares its name, what a thing is stands beside it,
 // as the game's files or the price lists sort it.
 import { t } from "./lang/lang.svelte";

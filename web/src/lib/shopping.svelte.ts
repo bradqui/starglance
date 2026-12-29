@@ -379,6 +379,12 @@ function isIt(l: Line, thing: { id: string; name: string }): boolean {
 /** A line's name; with what it is, when another kind of thing by that name is on a list too. */
 export const lineName = (l: Line): string => nameSaid(l.what, l.category, hasTwin(l.what, l.category, (shopping.part?.lists ?? []).flatMap((x) => x.lines)));
 
+/** The name of a line that a material is for. */
+export function forName(f: { id: string; what: string }): string {
+  const line = shopping.part?.lists.flatMap((x) => x.lines).find((x) => x.id === f.id);
+  return line ? lineName(line) : f.what;
+}
+
 /** The open lists that want something, with how many. */
 export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number }[] {
   return (s?.lists ?? [])
