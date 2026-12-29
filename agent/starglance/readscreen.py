@@ -24,20 +24,23 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .errors import AnyOf, Coded, Did, Names, did, scu
 from .ocr import Box, Reader
+from .toolmaterials import UNKNOWN, unknown_ore
 
 RECENT_S = 10 * 60
 """How old a screenshot may be to read: one taken for this, not last week's."""
 SUFFIXES = (".jpg", ".jpeg", ".png")
-UNKNOWN = "Unknown ore"
-"""A line whose name maps to none of the game's ores: "Unknown ore (read Jheph)", for the
-player to rename before saving. Several can be on one panel; each is its own line."""
+# UNKNOWN (toolmaterials): a line whose name maps to none of the game's ores, "Unknown ore
+# (read Jheph)", for the player to rename before saving. Several can be on one panel; each is
+# its own line.
 CORNER = (0.55, 0.6)
 """The part of the screen that's read: right of 55% across and below 60% down."""
 
 
-class NoScreenshot(Exception):
-    """Nothing recent to read; the message says what to do."""
+class NoScreenshot(Coded):
+    """Nothing recent to read; the message says what to do (with its code: spec decision
+    336.1, errors.py)."""
 
 
 def folder(game_dir: Path) -> Path:
@@ -62,8 +65,10 @@ def newest(where: Path, now: float | None = None, recent_s: float = RECENT_S) ->
             return best
     minutes = int(recent_s // 60)
     raise NoScreenshot(
-        f"No screenshot from the last {minutes} minutes. In the game, with the cargo panel "
-        "showing, press Print Screen or the Screenshot button, then read again."
+        "No screenshot from the last {minutes} min. In the game, with the cargo panel "
+        "showing, press Print Screen or the Screenshot button, then read again.",
+        "capture.none_recent",
+        minutes=minutes,
     )
 
 
@@ -260,7 +265,8 @@ def read(path: Path, reader: Reader, ores: tuple[str, ...], inert: str) -> Panel
     if panel is None:
         raise NoScreenshot(
             "No cargo panel in the newest screenshot. Take one in the game with the mining "
-            "HUD's cargo list showing, then read again."
+            "HUD's cargo list showing, then read again.",
+            "capture.no_panel",
         )
     return panel
 
@@ -273,8 +279,8 @@ def _one_digit_off(a: int, b: int) -> bool:
 def suggest(panel: Panel, have: list[dict]) -> dict:
     """What Update contents should start from, for a ship that holds ``have`` (its lines,
     as the state gives them): the lines read, kept as read, and notes for the page (a
-    quality one digit off one the ship has, a name guessed, what couldn't be read). Nothing
-    is saved."""
+    quality one digit off one the ship has, a name guessed, what couldn't be read), each
+    with its code (``errors.did``). Nothing is saved."""
     known: dict[str, set[int]] = {}
     for ln in have:
         q = ln.get("quality")
@@ -282,7 +288,7 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
         # kept bands, "lt500": nothing to compare, and never a reason to fail the read).
         if ln.get("kind") != "inert" and isinstance(q, int) and not isinstance(q, bool):
             known.setdefault(ln["what"], set()).add(q)
-    notes: list[str] = []
+    notes: list[Did] = []
     lines: dict[tuple[str, str, int | None], float] = {}
     unread = []
     for ln in panel.lines:
@@ -294,20 +300,47 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             read = ln.name_read.title() or "?"
             if len(same) == 1:
                 notes.append(
-                    f'"{read}" at {q} is no ore the game has: taken as {same[0]}, your ore at {q}.'
+                    did(
+                        '"{read}" at {quality} is no ore the game has: taken as {what}, your ore '
+                        "at {quality}.",
+                        "capture.note_taken_as",
+                        read=read,
+                        quality=q,
+                        what=same[0],
+                    )
                 )
                 ln.what = same[0]
+            elif ln.what == UNKNOWN:  # (no name could be read at all)
+                notes.append(
+                    did(
+                        '"{read}" is no ore the game has: rename Unknown ore before saving.',
+                        "capture.note_unknown_ore_unread",
+                        read=read,
+                    )
+                )
             else:
-                notes.append(f'"{read}" is no ore the game has: rename {ln.what} before saving.')
+                notes.append(
+                    did(
+                        '"{read}" is no ore the game has: rename Unknown ore (read {read}) '
+                        "before saving.",
+                        "capture.note_unknown_ore",
+                        read=read,
+                    )
+                )
         if ln.kind == "ore" and q is not None and q not in known.get(ln.what, set()):
             # Kept as read: in the first screenshots the read was the right one (302) and the
             # line the player had (382) wasn't. The player looks and decides.
             near = sorted(k for k in known.get(ln.what, set()) if _one_digit_off(q, k))
             if near:
-                had = " or ".join(str(k) for k in near)
                 notes.append(
-                    f"{ln.what} read as {q}, and you have {ln.what} {had}: "
-                    "check which the game shows."
+                    did(
+                        "{what} read as {quality}, and you have {what} {had}: "
+                        "check which the game shows.",
+                        "capture.note_one_digit_off",
+                        what=ln.what,
+                        quality=q,
+                        had=AnyOf(near),
+                    )
                 )
         if ln.amount is None:
             unread.append(ln)
@@ -315,10 +348,14 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
         key = (ln.what, ln.kind, q)
         lines[key] = round(lines.get(key, 0.0) + ln.amount, 2)
     if unread:
-        names = ", ".join(
-            f"{u.what}{'' if u.quality is None else ' ' + str(u.quality)}" for u in unread
+        names = [f"{u.what}{'' if u.quality is None else ' ' + str(u.quality)}" for u in unread]
+        notes.append(
+            did(
+                "Couldn't read the SCU of {lines}: type it in.",
+                "capture.note_scu_unread",
+                lines=Names(names, joined=", "),
+            )
         )
-        notes.append(f"Couldn't read the SCU of {names}: type it in.")
     missing = panel.missing
     # Complete only when the header's total was read and the lines make it up: then a line
     # the panel no longer shows can go to 0. Without the total nothing can be checked, and
@@ -331,24 +368,39 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
     )
     if panel.have is None:
         notes.append(
-            "Couldn't read the panel's total (CARGO … SCU), so nothing could be checked: "
-            "check every line against the game."
+            did(
+                "Couldn't read the panel's total (CARGO … SCU), so nothing could be checked: "
+                "check every line against the game.",
+                "capture.note_no_total",
+            )
         )
     if not panel.lines and panel.have != 0:
         notes.append(
-            "No cargo lines could be read. Take another screenshot with the list clearly in "
-            "view (a dark background reads best), or type the lines in."
+            did(
+                "No cargo lines could be read. Take another screenshot with the list clearly in "
+                "view (a dark background reads best), or type the lines in.",
+                "capture.note_no_lines",
+            )
         )
     if not complete and missing > 0:
         notes.append(
-            f"{missing:.2f} SCU of the {panel.have:.2f} aboard isn't in what was read: "
-            "check the list, or scroll it in the game and read again."
+            did(
+                "{missing_scu} SCU of the {aboard_scu} aboard isn't in what was read: "
+                "check the list, or scroll it in the game and read again.",
+                "capture.note_missing",
+                missing_scu=scu(missing),
+                aboard_scu=scu(panel.have),
+            )
         )
     return {
         "lines": [
-            {"what": w, "kind": k, "quality": q, "amount": a} for (w, k, q), a in lines.items()
+            {"what": w, "kind": k, "quality": q, "amount": a, **unknown_ore(w)}
+            for (w, k, q), a in lines.items()
         ],
-        "unread": [{"what": u.what, "kind": u.kind, "quality": u.quality} for u in unread],
+        "unread": [
+            {"what": u.what, "kind": u.kind, "quality": u.quality, **unknown_ore(u.what)}
+            for u in unread
+        ],
         "complete": complete,
         "have": panel.have,
         "capacity": panel.capacity,

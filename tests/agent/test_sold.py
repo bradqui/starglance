@@ -6,7 +6,7 @@ from starglance.buying import Sold
 from starglance.gamelog import private
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY, HAD, Source
-from starglance.toolstore import NotNow
+from starglance.toolstore import NOT_NOW, NotNow
 
 from .test_bought import ALLOY, COLA, COOLER, METAL, MIN, SELL, STATION, Book, answered, played
 from .test_buying import sold
@@ -211,7 +211,7 @@ def test_a_sale_seen_while_the_records_were_busy_is_kept_later(book, monkeypatch
     write = book.tools.store.write
 
     def busy(*a, **kw):
-        raise NotNow("busy")
+        raise NotNow.of(NOT_NOW["busy"])  # as the store says it, with its code
 
     monkeypatch.setattr(book.tools.store, "write", busy)
     book.sell()

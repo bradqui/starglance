@@ -184,12 +184,12 @@ def test_the_list_to_tick_from_says_whether_a_source_is_known(book):
 
 
 def test_what_couldnt_be_written_is_written_later(book, monkeypatch):
-    from starglance.toolstore import NotNow
+    from starglance.toolstore import NOT_NOW, NotNow
 
     write = ToolStore.write
 
     def busy(self, *, watching=False):
-        raise NotNow("busy")
+        raise NotNow.of(NOT_NOW["busy"])  # as the store says it, with its code
 
     monkeypatch.setattr(ToolStore, "write", busy)
     book.log("Test Rifle")

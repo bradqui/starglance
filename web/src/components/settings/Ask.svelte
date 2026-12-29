@@ -1,5 +1,6 @@
 <script lang="ts">
   import { zoomOf } from "../../lib/scale";
+  import { t } from "../../lib/lang/lang.svelte";
 
   // A button that asks before it acts, in place (docs/UI.md, "Buttons"; settings.css
   // .set-ask): the question opens beside the button, with the action named again and a way
@@ -11,7 +12,7 @@
     label,
     question,
     yes,
-    no = "Back",
+    no,
     danger = false,
     class: cls = "set-btn",
     role,
@@ -25,6 +26,7 @@
     question?: string | null;
     /** The button that does it (the action again, in the question's words). */
     yes?: string;
+    /** The way back: "Back" unless it's given. */
     no?: string;
     /** Removes something or can't be undone: the answer is a danger button. */
     danger?: boolean;
@@ -111,7 +113,7 @@
     <p>{question}</p>
     <div class="set-ask-btns">
       <button type="button" class={["set-btn", danger ? "danger" : "primary"]} onclick={() => (done(), void onyes())}>{yes ?? label}</button>
-      <button type="button" class="set-btn" bind:this={back} onclick={done}>{no}</button>
+      <button type="button" class="set-btn" bind:this={back} onclick={done}>{no ?? t("kit.back")}</button>
     </div>
   </div>
 {/if}

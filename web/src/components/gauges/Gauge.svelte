@@ -2,7 +2,9 @@
   import { onMount, untrack } from "svelte";
   import { useGauges } from "../../lib/designs";
   import type { DialLook } from "../../lib/dials";
+  import { pct } from "../../lib/format";
   import { glow } from "../../lib/glow.svelte";
+  import { t } from "../../lib/lang/lang.svelte";
   import { build, outline, ringAt, SHAPE, type Pieces, type Shape } from "../../lib/parts/gauge";
   import { glide } from "../../lib/parts/glide.svelte";
   import { asZeros, widthOf } from "../../lib/parts/size";
@@ -176,8 +178,9 @@
     return { x: 120, y, size: shape === "dial" ? size : size + 4, unit: y + (d === "holo" ? 20 : 22), word: shape === "arc" ? 184 : y + (look.mode ? 56 : 58), room: Math.min(room, d === "bold" ? 128 : 150) };
   });
   // A percent sign goes with its number.
-  const unit = $derived(look.unit === "%" ? "" : look.unit);
-  const shown = $derived(look.unit === "%" && look.value != null ? `${look.display}%` : look.display);
+  const percent = $derived(look.unit === t("unit.percent"));
+  const unit = $derived(percent ? "" : look.unit);
+  const shown = $derived(percent && look.value != null ? t("amount.percent", { n: look.display }) : look.display);
   // It shrinks to fit its room (1,399 m/s, a wide theme font).
   let big = $state<SVGTextElement>();
   let fit = $state(1);
@@ -201,7 +204,7 @@
   });
 
   const second = $derived(inner && inner.value != null && (shape === "dial" || (shape === "ring" && g.number === "middle")) ? { ...inner, value: Math.max(0, Math.min(1, inner.value)) } : null);
-  const secondPct = $derived(second ? `${Math.round(second.value * 100)}%` : "");
+  const secondPct = $derived(second ? pct(second.value) : "");
 </script>
 
 {#snippet number()}
@@ -228,7 +231,7 @@
   {:else if T.word && word}<text x="120" y={T.word} class={look.mode ? "mode display" : "sub"} class:small={shape !== "dial" || g.number !== "middle"} class:inst style:fill={look.mode ? c : null}>{look.mode && d === "holo" ? `[ ${word} ]` : word}</text>{/if}
 {/snippet}
 
-<div class="gauge {shape}" class:compact class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label="{label} {look.display} {look.unit}">
+<div class="gauge {shape}" class:compact class:round-face={shape === "dial" || shape === "ring"} style:--w={at.w} style:--h={at.h} role="img" aria-label={t("gauge.dial.label", { label, display: look.display, unit: look.unit })}>
   <!-- The face, and every word but a number the pointer passes under. -->
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <defs>
@@ -302,7 +305,7 @@
         <rect x="82" y={shape === "ring" ? 178 : 204} width="76" height="4" rx="2" style="fill:var(--line-2)" />
         <rect x="82" y={shape === "ring" ? 178 : 204} width={76 * second.value} height="4" rx="2" style="fill:{second.color}" />
       {/if}
-      {#if g.number !== "window"}<text x="120" y={shape === "ring" ? 196 : 224} class="tiny" class:inst>{second.name.toUpperCase()} {secondPct}</text>{/if}
+      {#if g.number !== "window"}<text x="120" y={shape === "ring" ? 196 : 224} class="tiny" class:inst>{t("gauge.inner", { name: second.name.toUpperCase(), percent: secondPct })}</text>{/if}
     {/if}
   </svg>
 

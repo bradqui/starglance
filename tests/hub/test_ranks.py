@@ -54,6 +54,14 @@ def test_ranks(tmp_path):
             assert (await call(admin, hub, "GET", "/api/admin/ranks"))[1] == ranks
             assert (await call(rook, hub, "GET", "/api/admin/ranks"))[0] == 403
 
+            # A key that looks like digits and isn't a number Python reads is refused in the
+            # hub's own words: Python's never go out in an answer.
+            odd = [{**LADDER[0], "key": "\u00b2"}, *LADDER[1:]]
+            status, told = await call(admin, hub, "PUT", "/api/admin/ranks", {"ranks": odd})
+            assert status == 409 and told["code"] == "rank.unreadable"
+            assert told["error"] == "One of the ranks has a key the hub can't read."
+            assert (await call(admin, hub, "GET", "/api/admin/ranks"))[1] == ranks, "unchanged"
+
             # A rank gives its level; setting a level directly clears the rank.
             async with rook.ws_connect(
                 ws_url(hub, "/ws/view"), headers={"Origin": hub.cfg.origin}

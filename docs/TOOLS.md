@@ -132,6 +132,7 @@ The Ledger's page has one set of filters (411.1), and a new kind joins it instea
 - **It stays yours** (380.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
 - **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (380.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
+- **`yours.aboard(id)`** is what's in one, at any depth (`toolships.Aboard`): bags, things and SCU. A sentence about it is a whole one for each of the seventeen ways that can be (`Aboard.shape`), each with its code (336.1), as `Destroyed.lost_said` has them. Where a page gets only the few English words (`aboard`: "4 bags, Example Shield and 6.00 SCU"), send the figures beside them (`aboard_told`, `Aboard.told`), so a page in another language says them itself.
 
 ## What happened: records and events
 
@@ -163,10 +164,12 @@ class Refinery(Tool):
         with self.store.write() as db:
             ...
             self.event(db, "started", "holding", job, {...}, t)
-        return self.done(["Started at ARC-L1."])
+        return self.done([did("Started at {place}.", "refinery.did_started_at", place=place)])
 ```
 
-- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`. Say what's wrong with `ValueError`, in words for the player.
+- **`do_<action>(ask)`** is each thing its page can ask. Read what was sent with `ask.text`, `ask.number`, `ask.ids`.
+- **Say what it did with `did`** (`errors.py`, decision 336.1): each line of `self.done([...])`, and a change's `Said`, is a literal sentence with named values and a literal code, so the English goes out as it is and the code beside it (`lines_told`, `said_told`). One whole sentence for each outcome (one pod or several, with a price or without, a thing that's counted or a commodity by the SCU, something nobody can name yet), never one put together from pieces; a line of several is `sentences(a, b)`. A count is a number; an amount is `scu(x)` under a name that ends in `scu`, money `auec(x)` under one that ends in `auec`, reputation `reputation(x)` under one that ends in `rep`; several names are `Names([...])`. Never one of the app's own words as a value: what's on you is "on you" in a sentence of its own, never the place "On me" as a value, and a name the app has for something (a kind of goods) goes by its id (`Own("kind", id, label)`, which a page gets as `{"kind": id}`). A few words a page shows as data are made the same way, with their codes beside them: where something you have is (`toolkit.where_said`: `at` and `at_told` in Spacedock's answer), and a name the app made up (`name` and `name_told`: a lot of a commodity among a ship's things, a pod the game's files haven't named yet).
+- **Say what's wrong with `Invalid`** (`errors.py`, decision 336.1): a whole sentence for the player, with named values, and a code beside it that a page in another language says it by: `raise Invalid("{ship} has {count} pods on its rack: stow or move some first.", "mining.rack_too_full", ship=name, count=n)`. One sentence for each outcome, never one put together from pieces; a limit is `{most}`; an amount in SCU is `scu(x)` under a name that ends in `scu`. Then write the list again: `uv run python -m tests.agent.test_error_codes`.
 - **`seen`, `session_started`, `session_ended`, `ship_destroyed`, `totals`** are there when it needs them. So are three about a ship of the player's: **`meant(ship, cls)`**, what it counts on that's for one ship, so that isn't put on another; **`awaits(ship, cls)`**, what it still wants for this one, which then counts; and **`wears(ship)`**, the parts it keeps itself as entries of its own.
 - **Tools never call each other.** What one leaves in the ledger, another finds there.
 - **An error is its own:** its part of the page says it can't be shown, and the rest carries on. Its part is sent by itself, only when it changed.
@@ -180,6 +183,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 
 - Its entry goes in `TOOLS` (`lib/tools.svelte.ts`) and `PAGES` (`components/tools/pages.ts`). It gets `state`, its own shape, and `host`, what every page gets.
 - Ask with `toolCall(id, body)`.
+- **What the agent said is kept as what to say, and worded where it's drawn** (decision 375.1; docs/UI.md, "Words in other languages"): `toolCall` throws an error that knows its words (`error = sayOf(e)`, drawn `error()`), a result's lines go through `didSayAll(result.lines, result.lines_told)`, a change's line and its Undo through `changeSaid` and `undoSaid`, and a name the app made up (inert, an ore that couldn't be named, "Pod 3", a band, and one it put together: a lot of a commodity, a ready-made kind of pod, "An item") through `lib/toolwords.ts`, by the id, the mark or the code (`name_told`, said with `madeName`) the agent sends beside it. A kind of goods is said by its id (`told.kind.<id>`, `kindName` in `lib/bought.ts`), and the place On me by `placeSaid` in `lib/cargo.ts`. Never show `.error`, `.said` or a line as it came, and never look for the agent's words in a name.
 - **`host` is new on every clock tick.** What an effect or a part of the page goes by is taken from it by value first: `const where = $derived(host.where)`. Read straight from it, the page asks for everything again each second.
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.

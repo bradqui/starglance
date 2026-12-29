@@ -1,10 +1,12 @@
 <script lang="ts">
   import FleetYardsMark from "./FleetYardsMark.svelte";
+  import T from "./T.svelte";
   import { onMount } from "svelte";
   import { useDesign } from "../lib/designs";
-  import type { Face, GunState, HoloView } from "../lib/holo/engine";
+  import type { Face, GunState, HoloNote, HoloView } from "../lib/holo/engine";
   import { answer } from "../lib/fleetyardsyes";
   import { modelsAllowed, modelsChoice } from "../lib/holo/support.svelte";
+  import { t } from "../lib/lang/lang.svelte";
   import { STYLE, tints } from "../lib/holo/tints";
   import type { Prefs } from "../lib/prefs.svelte";
   import type { Deployment } from "../lib/types";
@@ -48,7 +50,7 @@
     shieldsOff?: boolean;
     view?: "orbit" | "top";
     labels?: Partial<Record<Face, HTMLElement>> | null;
-    onNote?: (note: string) => void;
+    onNote?: (note: HoloNote | "") => void;
     /** FleetYards' model or nothing, never the generic ship (the fleet page's cards). */
     realOnly?: boolean;
     /** Whether a ship is on show. */
@@ -145,11 +147,12 @@
 <div class="holo" class:mini class:failed>
   <div class="view" bind:this={host}></div>
   {#if asking}
-    <div class="ask" role="group" aria-label="Show what comes from FleetYards">
-      <span class="q"><FleetYardsMark size={16} /> Show 3D ships and pictures of items from this community site? It sees your IP address and which ones you open.</span>
+    <div class="ask" role="group" aria-label={t("holo.ask.label")}>
+      <!-- (The site's own mark, linked, stands where the sentence names it.) -->
+      <span class="q"><T id="holo.ask.question">{#snippet site()}<FleetYardsMark size={16} />{/snippet}</T></span>
       <span class="btns">
-        <button type="button" class="set-btn small primary tap" onclick={() => answer(prefs, true)}>Show them</button>
-        <button type="button" class="set-btn small tap" onclick={() => answer(prefs, false)}>Not now</button>
+        <button type="button" class="set-btn small primary tap" onclick={() => answer(prefs, true)}>{t("holo.ask.yes")}</button>
+        <button type="button" class="set-btn small tap" onclick={() => answer(prefs, false)}>{t("holo.ask.no")}</button>
       </span>
     </div>
   {/if}
@@ -251,6 +254,13 @@
   .q :global(.fy) {
     vertical-align: middle;
     margin-right: 4px;
+  }
+  /* In another language the question runs longer, and over a small ship it reached past the
+     panel's top: closer lines and less air around them there (decision 343.1). */
+  :global(:root:not([lang="en"])) .ask {
+    gap: 4px 10px;
+    padding: 4px 8px;
+    line-height: 1.2;
   }
   .btns {
     display: inline-flex;

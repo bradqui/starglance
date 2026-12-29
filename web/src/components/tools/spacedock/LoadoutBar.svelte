@@ -1,9 +1,11 @@
 <script lang="ts">
   // The picked ship's loadouts (decision 383.2), a tab for each (396.1): as it comes, or one of yours. A new one starts from
   // what's on show, so the first change to a ship as it comes starts one by itself.
+  import { t } from "../../../lib/lang/lang.svelte";
   import { slides } from "../../../lib/motion";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import type { Loadout } from "../../../lib/spacedock";
+  import { toolName } from "../../../lib/tools.svelte";
 
   let {
     cls,
@@ -47,11 +49,11 @@
 </script>
 
 <div class="loads">
-  <div class="tabs" bind:this={row}>
-    <div class="view-tabs" use:slides={picked} role="tablist" aria-label="Loadouts">
-      {#each [{ id: "", name: "As it comes" }, ...loadouts] as l (l.id)}
+  <div class="tabs" data-fit="scroll" bind:this={row}>
+    <div class="view-tabs" use:slides={picked} role="tablist" aria-label={t("spacedock.loadouts.label")}>
+      {#each [{ id: "", name: t("spacedock.loadouts.stock") }, ...loadouts] as l (l.id)}
         <button type="button" role="tab" class:on={picked === l.id} aria-selected={picked === l.id} onclick={() => onpick(l.id)}
-          ><span class="called">{l.name}</span>{#if on === l.id}<span class="now" title="It's on your ship now">On it</span>{/if}</button
+          ><span class="called" data-fit="cut">{l.name}</span>{#if on === l.id}<span class="now" title={t("spacedock.loadouts.on_title")}>{t("spacedock.loadouts.on")}</span>{/if}</button
         >
       {/each}
     </div>
@@ -65,18 +67,18 @@
         }}
       >
         <!-- svelte-ignore a11y_autofocus -- it opened to be typed in -->
-        <input class="set-input" autofocus maxlength="60" autocomplete="off" spellcheck="false" aria-label="The loadout's name" bind:value={name} onkeydown={(e) => e.key === "Escape" && (e.preventDefault(), (naming = false))} />
-        <button type="submit" class="set-btn primary" disabled={dock.busy || !name.trim()}>Rename</button>
-        <button type="button" class="set-btn" onclick={() => (naming = false)}>Cancel</button>
+        <input class="set-input" autofocus maxlength="60" autocomplete="off" spellcheck="false" aria-label={t("spacedock.loadouts.name")} bind:value={name} onkeydown={(e) => e.key === "Escape" && (e.preventDefault(), (naming = false))} />
+        <button type="submit" class="set-btn primary" disabled={dock.busy || !name.trim()}>{t("spacedock.loadouts.rename")}</button>
+        <button type="button" class="set-btn" onclick={() => (naming = false)}>{t("kit.cancel")}</button>
       </form>
     {:else}
-      <button type="button" class="set-btn" disabled={dock.busy} title={at ? `Start another from ${at.name}` : "Start one from what it comes with"} onclick={make}>{at ? "Copy" : "New loadout"}</button>
+      <button type="button" class="set-btn" disabled={dock.busy} title={at ? t("spacedock.loadouts.copy_title", { name: at.name }) : t("spacedock.loadouts.new_title")} onclick={make}>{at ? t("spacedock.loadouts.copy") : t("spacedock.loadouts.new")}</button>
       <span class="does">
-        {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title="The game doesn't say what's fitted, so you do. Its parts are then on the ship in your Ledger" onclick={wear}>This is on it now</button>
-        {:else if on !== null && moves}<button type="button" class="set-btn" disabled={dock.busy} title={`Your Ledger doesn't have ${moves === 1 ? "one of its parts" : `${moves} of its parts`} where they are`} onclick={wear}>Update the Ledger</button>{/if}
+        {#if on !== null && on !== picked}<button type="button" class="set-btn" disabled={dock.busy} title={t("spacedock.loadouts.wear_title", { tool: toolName("cargo") })} onclick={wear}>{t("spacedock.loadouts.wear")}</button>
+        {:else if on !== null && moves}<button type="button" class="set-btn" disabled={dock.busy} title={t("spacedock.loadouts.update_title", { tool: toolName("cargo"), n: moves })} onclick={wear}>{t("spacedock.loadouts.update", { tool: toolName("cargo") })}</button>{/if}
         {#if at}
-          <button type="button" class="set-btn" onclick={() => ((naming = true), (name = at.name))}>Rename</button>
-          <button type="button" class="set-btn danger" disabled={dock.busy} onclick={remove}>Delete</button>
+          <button type="button" class="set-btn" onclick={() => ((naming = true), (name = at.name))}>{t("spacedock.loadouts.rename")}</button>
+          <button type="button" class="set-btn danger" disabled={dock.busy} onclick={remove}>{t("spacedock.loadouts.delete")}</button>
         {/if}
       </span>
     {/if}
@@ -147,5 +149,10 @@
     align-self: stretch; /* as tall as the buttons */
     flex: 0 1 260px;
     min-width: 0;
+  }
+  /* Another language's Rename and Cancel can be wider than a phone's column beside the name:
+     they go under it before a word leaves its button (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) form {
+    flex-wrap: wrap;
   }
 </style>

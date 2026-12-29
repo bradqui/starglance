@@ -1,6 +1,7 @@
 <script lang="ts">
   import { appWindow } from "../lib/appwin.svelte";
   import { TIP_URL } from "../lib/tip";
+  import { t } from "../lib/lang/lang.svelte";
 
   // A small "Tip" link to the project's Ko-fi page, in the app's and the hub's headers. Only
   // a link: nothing is loaded from Ko-fi and nothing is tracked. In the Windows app it opens
@@ -13,12 +14,12 @@
   }
 </script>
 
-<a class="tip tap" href={TIP_URL} target="_blank" rel="noopener noreferrer" onclick={open} title="Support Starglance on Ko-fi">
+<a class="tip tap" href={TIP_URL} target="_blank" rel="noopener noreferrer" onclick={open} title={t("tip.title")}>
   <svg viewBox="0 0 16 16" aria-hidden="true"
     ><path d="M2.5 5.5h8.5v4.25a3.25 3.25 0 0 1-3.25 3.25h-2a3.25 3.25 0 0 1-3.25-3.25z" /><path
       d="M11 6.5h1a1.75 1.75 0 0 1 0 3.5h-1.2"
     /><path class="heart" d="M6.75 8.9 5.4 7.6a.85.85 0 0 1 1.35-1.05.85.85 0 0 1 1.35 1.05z" /></svg
-  ><span>Tip</span>
+  ><span>{t("tip.label")}</span>
 </a>
 
 <style>

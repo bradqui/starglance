@@ -1,3 +1,4 @@
+import { t } from "./lang/lang.svelte";
 import { LiveConnection } from "./live.svelte";
 import { applyPatch } from "./patch";
 import type { ReplayIndex, Snapshot, TelemetryEvent } from "./types";
@@ -56,7 +57,7 @@ export class DemoLive extends LiveConnection {
 
   override start(): () => void {
     this.socket = "open";
-    this.agent = { type: "state", connected: true, streaming: true, port: null, message: "Replaying", since: Date.now() };
+    this.agent = { type: "state", connected: true, streaming: true, port: null, message: t("app.demo.replaying"), since: Date.now() };
     this.#jump(this.#pos);
     this.#status();
     this.#last = performance.now();

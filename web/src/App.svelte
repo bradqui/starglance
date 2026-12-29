@@ -34,6 +34,7 @@
   import { myOp } from "./lib/command";
   import LinkOffer from "./components/LinkOffer.svelte";
   import LooksQuestion from "./components/LooksQuestion.svelte";
+  import LanguageQuestion from "./components/LanguageQuestion.svelte";
   import DeviceActionNotice from "./components/actions/DeviceActionNotice.svelte";
   import CrewDialog from "./components/actions/CrewDialog.svelte";
   import { CREW_ACTIONS } from "./lib/actions/crew";
@@ -61,6 +62,15 @@
   import { usePageZoom } from "./lib/pagezoom.svelte";
   import { keepAwake } from "./lib/wakelock.svelte";
   import { phone, pickSheet } from "./lib/phone.svelte";
+  import { wordsBeside } from "./lib/lang/beside.svelte";
+  import { MINE, mineId } from "./lib/lang/choice";
+  import { chooseLanguage, followOwn } from "./lib/lang/choose";
+  import { maybe, t } from "./lib/lang/lang.svelte";
+  import { ENGLISH, language } from "./lib/lang/languages";
+  import { takesOwn } from "./lib/lang/mine";
+  import { languageStore } from "./lib/lang/mine.svelte";
+  import { beside } from "./lib/told";
+  import T from "./components/T.svelte";
 
   // The demo page (GitHub Pages) passes a recording player instead of the agent's socket,
   // and demo: no agent, so no Agent settings or problem reports, but the replay bar.
@@ -300,6 +310,54 @@
   $effect(() => {
     if (!demo && live.socket === "open") untrack(() => (void layoutStore.load(), void themeStore.load()));
   });
+  // A language of the player's own (decision 345.4) is the PC's to give, like those: a page
+  // that chose one asks for them, and follows what the PC has. Its words may have been
+  // replaced there, or the language removed, and then this page is in the supplied one it
+  // started from.
+  const ownLang = $derived(demo ? null : mineId(prefs.lang));
+  $effect(() => {
+    if (ownLang && live.socket === "open") untrack(() => void languageStore.want());
+  });
+  $effect(() => {
+    if (!ownLang || !languageStore.loaded) return;
+    const own = languageStore.get(ownLang);
+    untrack(() => void followOwn(prefs, own));
+  });
+  // The editor for one of them (decision 346.1), on the PC's own page only: no device
+  // changes the player's languages (decision 345.3). Changing one puts the page in it, and
+  // closing the editor leaves it there.
+  const canWord = $derived(!demo && !view.remote && !popout && takesOwn && languageStore.loaded);
+  let wording = $state<string | null>(null);
+  let wordMaking = $state(false);
+  /** The one the page is being put in, to change it. */
+  let wordNext: string | null = null;
+  async function word(id: string) {
+    wordMaking = false;
+    wordNext = id;
+    const shown = prefs.lang === MINE + id || (await chooseLanguage(prefs, MINE + id));
+    wordNext = null;
+    if (shown) wording = id;
+  }
+  // The page put in another language (in Settings, or the one being changed was removed):
+  // the editor has nothing to show its words on, and closes.
+  $effect(() => {
+    if (wording && prefs.lang !== MINE + wording && prefs.lang !== MINE + wordNext) wording = null;
+  });
+  // Beside the page, Settings stays open and shows its words changing. Where the editor
+  // covers the window (a narrow one, a phone), Settings shuts under it.
+  $effect(() => {
+    if (wording && !wordsBeside()) customizing = false;
+  });
+  onMount(() => {
+    const onWord = (e: Event) => {
+      if (!canWord) return;
+      const id = (e as CustomEvent<string | null>).detail;
+      if (id) void word(id);
+      else wordMaking = true;
+    };
+    addEventListener("sg:language", onWord);
+    return () => removeEventListener("sg:language", onWord);
+  });
   $effect(() => themeStore.wear(prefs.theme));
   const screen = $derived(screenOf(pageSize().w, pageSize().h, phoneOn));
   const mine = $derived(choices(layoutStore.all, screen));
@@ -348,7 +406,7 @@
   // never over another dialog, Settings or an editor.
   const askLooks = $derived(
     speaks &&
-      (layoutStore.all.some((l) => !l.private) || themeStore.all.some((t) => !t.private)) &&
+      (layoutStore.all.some((l) => !l.private) || themeStore.all.some((th) => !th.private)) &&
       !(customizing || reporting || crewOpen || whatsNew || live.offer || editing || making || themeEditing || themeMaking),
   );
   function editTheme(id: string) {
@@ -453,16 +511,15 @@
       if (actionsStore.catalog) void actionsStore.refreshCatalog();
     });
   });
-  const WHY: Record<string, string> = {
-    off: "Switch it on under Settings → Agent, then restart the game.",
-    not_served: "CIG has it switched off in this build, so there's nothing to fix on this PC.",
-    passphrase: "Paste it under Settings → Agent.",
-  };
-  const why = $derived(
-    live.agent?.reason === "passphrase" && view.remote
-      ? "Paste it into Starglance on the PC, under Settings → Agent."
-      : (WHY[live.agent?.reason ?? ""] ?? "Make sure telemetry is on and the game is running."),
-  );
+  // (The reasons with words of their own: `app.why.off` and the rest.)
+  const WHY = ["off", "not_served", "passphrase"];
+  /** What the agent says it's doing, by its code where it gave one (lib/told.ts). */
+  const agentSays = $derived(beside(live.agent, "message")?.() ?? live.agent?.message);
+  const why = $derived.by(() => {
+    const reason = live.agent?.reason ?? "";
+    if (reason === "passphrase" && view.remote) return t("app.why.passphrase_device", { settings: t("settings.title"), agent: t("settings.tab.agent") });
+    return (WHY.includes(reason) ? maybe(`app.why.${reason}`, { settings: t("settings.title"), agent: t("settings.tab.agent") }) : null) ?? t("app.why.other");
+  });
   // The Actions drawer beside the dashboard: this PC, and a device it lets.
   // (A phone has its Actions section instead.)
   const drawer = $derived(canAct && !phoneOn);
@@ -471,20 +528,20 @@
   // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
   const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
   const sections = $derived<PhoneSection[]>([
-    { id: "ship", label: "Ship", icon: ICONS.ship },
-    ...(canAct ? [{ id: "actions", label: "Actions", icon: ICONS.actions }] : []),
+    { id: "ship", label: t("nav.ship"), icon: ICONS.ship },
+    ...(canAct ? [{ id: "actions", label: t("nav.actions"), icon: ICONS.actions }] : []),
     // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
-    ...(hasTools ? [{ id: "tools", label: "Tools", icon: ICONS.tools }] : []),
+    ...(hasTools ? [{ id: "tools", label: t("nav.tools"), icon: ICONS.tools }] : []),
     // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
-    ...(inFleet ? [{ id: "fleet", label: "Fleet", icon: ICONS.fleet }] : []),
-    { id: "more", label: "More", icon: ICONS.more },
+    ...(inFleet ? [{ id: "fleet", label: t("nav.fleet"), icon: ICONS.fleet }] : []),
+    { id: "more", label: t("nav.more"), icon: ICONS.more },
   ]);
   // The quick row (decision 283.3): in the top bar if there's room for the names, else under it.
   const quick = $derived(mine.filter((l) => !l.hidden));
   const quickOn = $derived(shownMode === "custom" && prefs.quickRow !== "off" && quick.length + (mayAuto ? 1 : 0) > 1);
-  const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? ["Auto"] : []), ...quick.map((l) => l.name)], pageSize().w));
+  const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? [t("style.auto.name")] : []), ...quick.map((l) => l.name)], pageSize().w));
   // Why a layout's Actions buttons don't work here.
-  const noActions = $derived(demo ? "Not in the demo" : canAct ? null : "Off on this device");
+  const noActions = $derived(demo ? t("app.actions.demo") : canAct ? null : t("app.actions.off_device"));
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, now, wing } : null,
   );
@@ -594,27 +651,25 @@
       <Radar />
       {#if live.socket !== "open"}
         {#if view.remote}
-          <h1>Can't reach the PC</h1>
-          <p>Make sure Starglance is running there with Show on other devices on. This page will reconnect by itself.</p>
+          <h1>{t("app.waiting.pc.title")}</h1>
+          <p>{t("app.waiting.pc.how", { show: t("devices.show.label") })}</p>
         {:else}
-          <h1>Can't reach the agent</h1>
-          <p>Start it with <code>python -m starglance run</code>. This page reconnects by itself.</p>
+          <h1>{t("app.waiting.agent.title")}</h1>
+          <p><T id="app.waiting.agent.how" /></p>
         {/if}
       {:else if live.agent?.connected}
-        <h1>Connected to Star Citizen</h1>
-        <p>Load into the game and your telemetry will appear here.</p>
+        <h1>{t("app.waiting.connected.title")}</h1>
+        <p>{t("app.waiting.connected.how")}</p>
       {:else}
-        <h1>Waiting for Star Citizen</h1>
-        <p>{live.agent?.message ?? "Starting"}. {why}</p>
+        <h1>{t("app.waiting.game.title")}</h1>
+        <p>{t("app.waiting.game.detail", { message: agentSays ?? t("app.waiting.game.starting"), why })}</p>
       {/if}
     </section>
   {:else}
     {#if logOnly}
       <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
       <p class="focus-strip log-only" role="status">
-        <b>Game.log only.</b>
-        {live.agent?.message}. {why} You can still see what's in the game's log, like where you are,
-        your contracts, and what just happened. Actions work as usual.
+        <T id="app.log_only" values={{ message: agentSays ?? "", why }} />
       </p>
     {:else if strip && phase && !customizing}<FocusStrip {ctx} {phase} />{/if}
     <div class="dash-row dock-{prefs.actionsDock}" class:with-actions={drawer} class:open={drawer && prefs.actionsOpen}>
@@ -658,7 +713,7 @@
 
 {/if}
 
-{#if phoneOn && !editing && !themeEditing}
+{#if phoneOn && !editing && !themeEditing && !wording}
   <PhoneNav {sections} active={section === "hangar" || (section === "tools" && !hasTools) ? "more" : section === "ops" ? "fleet" : section} onPick={pickSection} />
 {/if}
 
@@ -668,6 +723,11 @@
 
 {#if askLooks}
   <LooksQuestion uplinks={live.uplinks} />
+{/if}
+<!-- Asked once, on the PC and on a paired device alike (each browser has its own language,
+     decision 344.2): never in the demo, the Actions pop-out or the fleet's own window. -->
+{#if !demo && !popout && !only}
+  <LanguageQuestion {prefs} hold={customizing || reporting || crewOpen || whatsNew || !!live.offer || !!editing || making || !!themeEditing || themeMaking || !!wording || wordMaking} />
 {/if}
 {#if live.offer && !view.remote && !demo && !only}
   <LinkOffer offer={live.offer} />
@@ -692,12 +752,23 @@
 {#if themeMaking}
   <NewTheme
     {prefs}
-    onMake={(t, side) => {
+    onMake={(made, side) => {
       prefs.scheme = side;
-      editTheme(t.id);
+      editTheme(made.id);
     }}
     onClose={() => (themeMaking = false)}
   />
+{/if}
+<!-- (Fetched when they're asked for: few players make a language, and none while flying.) -->
+{#if wordMaking}
+  {#await import("./components/lang/NewLanguage.svelte") then { default: NewLanguage }}
+    <NewLanguage base={language(prefs.lang)?.tag ?? ENGLISH} onMake={(made) => void word(made.id)} onClose={() => (wordMaking = false)} />
+  {/await}
+{/if}
+{#if wording && canWord}
+  {#await import("./components/lang/LanguageEditor.svelte") then { default: LanguageEditor }}
+    <LanguageEditor id={wording} onOpen={(id) => void word(id)} onClose={() => (wording = null)} />
+  {/await}
 {/if}
 {#if making}
   <NewLayout {screen} fleet={inFleet} onMake={(l) => edit(l.id)} onClose={() => (making = false)} />
@@ -796,7 +867,8 @@
     color: var(--text-2);
     max-width: 46ch;
   }
-  code {
+  /* (Drawn by T.svelte, so it's reached from here.) */
+  .waiting :global(code) {
     font-family: var(--mono);
     background: var(--bg-2);
     border: 1px solid var(--line);

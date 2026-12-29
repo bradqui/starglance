@@ -214,7 +214,7 @@ class KnownPlaces:
         return self._list
 
 
-def said(label: str, at: Location | None) -> str:
+def where_you_are(label: str, at: Location | None) -> str:
     """A place as it's kept, when that's where the game says you are: a gateway with its
     system."""
     here = at is not None and at.system and at.landing and fold(at.landing) == fold(label)

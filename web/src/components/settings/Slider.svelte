@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fold } from "../../lib/motion";
+  import { fixed, t } from "../../lib/lang/lang.svelte";
   // A number between two ends (settings.css): its label and value over the slider. With
   // `onreset` it may be left to whatever it's usually set to, and says so.
   let {
@@ -24,13 +25,15 @@
     onchange: (v: number) => void;
     onreset?: () => void;
   } = $props();
+  // The number as it always read (1, 1.5), with the language's own decimal sign.
+  const number = $derived(fixed(value, String(value).split(".")[1]?.length ?? 0));
 </script>
 
 <div class="set-row range" transition:fold>
   <span class="set-label">{label}</span>
   <span class="is">
-    {#if onreset && set}<button type="button" class="back" onclick={onreset} title="Put it back" aria-label="Put {label} back">↺</button>{/if}
-    <b class="num" class:own={set && !!onreset}>{value}{unit}</b>
+    {#if onreset && set}<button type="button" class="back" onclick={onreset} title={t("kit.slider.back")} aria-label={t("kit.slider.back_label", { label })}>↺</button>{/if}
+    <b class="num" class:own={set && !!onreset}>{number}{unit}</b>
   </span>
   <input
     class="set-range"
@@ -40,7 +43,7 @@
     {step}
     {value}
     aria-label={label}
-    aria-valuetext="{value}{unit}"
+    aria-valuetext="{number}{unit}"
     style:--at="{((value - min) / (max - min)) * 100}%"
     oninput={(e) => onchange(Number(e.currentTarget.value))}
   />

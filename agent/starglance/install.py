@@ -15,6 +15,12 @@ user. Settings, fleet links and logs stay in the agent's data folder, as before.
 source, not with ``STARGLANCE_HOME`` set (tests, portable use), not with ``--no-install``.
 A newer copy already installed wins over an older one started from elsewhere, except that a
 Stable release started with a beta installed asks whether to go back to it.
+
+Its questions and uninstall's boxes are in the language chosen in Settings (``words.py``,
+spec decision 344.4), and while nothing is chosen, as on a first install, in Windows' own
+display language (``words.say_first``, decision 374.3): they come up where no page could
+have asked. What ``uninstall`` prints is the command's own, in English like the rest of the
+command line.
 """
 
 from __future__ import annotations
@@ -34,6 +40,7 @@ from pathlib import Path
 from starglance_shared.versions import is_beta, newer, version_name
 
 from . import DISCORD_URL, __version__, winenv
+from .words import say_first
 
 log = logging.getLogger(__name__)
 
@@ -90,9 +97,11 @@ def replace_beta(installed_version: str, *, question: Callable[[str], bool] | No
     puts this PC on the Stable channel, or the beta would be offered again at once."""
     question = question or ask
     if not question(
-        f"Starglance {version_name(installed_version)} is installed. Do you want to replace it "
-        f"with {version_name(__version__)} and go back to Stable?\n\n"
-        "Your settings and fleet links stay. If you choose No, the installed beta opens."
+        say_first(
+            "appwin.replace_beta.ask",
+            installed=version_name(installed_version),
+            version=version_name(__version__),
+        )
     ):
         return False
     from .selfupdate import STABLE, save_channel
@@ -235,11 +244,7 @@ def offer_cleanup(
     delete the copy it was started from (it waits for that one to quit). True if deleted."""
     if not leftover(original, installed):
         return False
-    if not question(
-        f"Starglance is installed: it now runs from {installed.parent}, has a Start menu "
-        "entry, and updates itself there.\n\n"
-        f"Delete the copy you started it from?\n{original}"
-    ):
+    if not question(say_first("appwin.installed.ask", folder=installed.parent, file=original)):
         return False
     for _ in range(tries):
         try:
@@ -346,28 +351,37 @@ def _later(command: str) -> str:
     return f'"{cmd}" /s /c ""{ping}" 127.0.0.1 -n 3 >nul & {command}"'
 
 
-def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = ask) -> str:
+def uninstall(
+    *, running: Callable[[], bool], question: Callable[[str], bool] = ask
+) -> tuple[str, str]:
     """Settings -> Apps -> Starglance -> Uninstall (``starglance.exe uninstall``): remove
     the app, its Start menu entry, Start with Windows, starglance: links and its
-    installed-apps entry. Settings, fleet links and tool records stay in the data folder."""
+    installed-apps entry. Settings, fleet links and tool records stay in the data folder.
+
+    What happened, twice: in English for the command line, and as the box Windows' Settings
+    shows says it (``words.say_first``, decision 374.3). The question is a box too."""
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
-        return "Only the Windows app installs itself; there's nothing to uninstall."
+        only = "Only the Windows app installs itself; there's nothing to uninstall."
+        return only, only  # (the command line's alone: there's no box from source)
     from . import paths
     from .app import LINK_KEY, RUN_KEY
 
     if running():
         return (
             "Starglance is running. Right-click its tray icon and choose Quit, "
-            "then uninstall again."
+            "then uninstall again.",
+            say_first("appwin.uninstall.running"),
         )
     data = paths.data_dir()
     if not question(
-        "Remove Starglance from this PC?\n\n"
-        f"Your settings, fleet links and tool records stay in {data}, so installing it "
-        "again picks up where you left off. To remove them too, leave your fleets first "
-        "(Settings -> Agent) and then delete that folder."
+        say_first(
+            "appwin.uninstall.ask",
+            data=data,
+            settings=say_first("settings.title"),
+            agent=say_first("settings.tab.agent"),
+        )
     ):
-        return "Not removed."
+        return "Not removed.", say_first("appwin.uninstall.kept")
     import winreg
 
     with (
@@ -390,4 +404,4 @@ def uninstall(*, running: Callable[[], bool], question: Callable[[str], bool] = 
             creationflags=_DETACHED,
             close_fds=True,
         )
-    return "Starglance was removed."
+    return "Starglance was removed.", say_first("appwin.uninstall.removed")

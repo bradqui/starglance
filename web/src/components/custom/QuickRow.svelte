@@ -1,6 +1,7 @@
 <script lang="ts">
   import { slides } from "../../lib/motion";
   import { AUTO, type CustomLayout } from "../../lib/custom/model";
+  import { t } from "../../lib/lang/lang.svelte";
 
   // The player's layouts, one tap each (issue 249): in the top bar, or on a bar of its own
   // under it. Auto, first, shows the one for what you're doing.
@@ -26,9 +27,9 @@
   const isAuto = $derived(auto && picked === AUTO);
 </script>
 
-<div class="quick" class:own use:slides={isAuto || showing} role="radiogroup" aria-label="Layout">
+<div class="quick" class:own use:slides={isAuto || showing} role="radiogroup" aria-label={t("custom.quick.label")}>
   {#if auto}
-    <button type="button" role="radio" class="tap" class:on={isAuto} aria-checked={isAuto} title="Shows the layout that matches what you're doing" onclick={() => onPick(AUTO)}>Auto</button>
+    <button type="button" role="radio" class="tap" class:on={isAuto} aria-checked={isAuto} title={t("custom.auto.about")} onclick={() => onPick(AUTO)}>{t("style.auto.name")}</button>
   {/if}
   {#each list as l (l.id)}
     <button
