@@ -118,7 +118,7 @@
     {#each d.rows as p (p.id)}{@render row(p, "")}{/each}
   {/each}
   {#if found.length > most}
-    <div class="more"><button type="button" class="set-btn" onclick={() => (most += STEP)}>{t("ledger.more.show", { n: whole(Math.min(STEP, found.length - most)), of: whole(found.length - most) })}</button></div>
+    <div class="more"><button type="button" class="set-btn" onclick={() => (most += STEP)}>{found.length - most > STEP ? t("ledger.more.show", { n: whole(STEP), of: whole(found.length - most) }) : t("ledger.more.rest", { n: whole(found.length - most) })}</button></div>
   {/if}
   {#if none && (q || kind)}
     <p class="none">{kind === UNKNOWN && !q ? t("ledger.bought.none.kinds") : t("ledger.none.like")}</p>

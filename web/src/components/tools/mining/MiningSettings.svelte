@@ -99,7 +99,7 @@
 
 <Dialog title={t("quarryform.settings.title", { tool: t("tool.mining.name") })} wide onClose={close}>
   <div class="ms">
-    <div class="set-tabs" use:slides={tab} use:snug role="tablist" aria-label={t("quarryform.settings.title", { tool: t("tool.mining.name") })}>
+    <div class="set-tabs" use:slides={tab} use:snug={{ english: true }} role="tablist" aria-label={t("quarryform.settings.title", { tool: t("tool.mining.name") })}>
       {#each TABS as id (id)}
         <button type="button" role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => ((last = id), (error = null))}>{t(`quarryform.settings.tab.${id}`)}</button>
       {/each}

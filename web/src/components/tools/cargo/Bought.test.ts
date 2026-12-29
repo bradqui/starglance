@@ -15,6 +15,12 @@ describe("Bought", () => {
     expect(page({}, { past: 3 })).toMatch(/Nothing bought in the last 30 days[\s\S]*3 older purchases aren't shown\. Nothing is deleted\./);
     expect(page()).toContain("Nothing bought yet");
   });
+  it("says how many are left only while a press doesn't show them all", () => {
+    const many = (n: number) => page({ rows: Array.from({ length: n }, (_, i) => ({ ...p, id: `p${i}` })) });
+    expect(many(147)).toContain("Show 47 more<");
+    expect(many(200)).toContain("Show 100 more<");
+    expect(many(247)).toContain("Show 100 more of 147");
+  });
   it("says that there are more, where they can't be asked for or couldn't be got", () => {
     expect(page({ rows: [p], more: 140, asks: false })).toContain("140 older ones aren't here: they're on the PC.");
     expect(page({ rows: [p], more: 140, failed: true })).toContain("Try again");

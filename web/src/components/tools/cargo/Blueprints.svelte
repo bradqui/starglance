@@ -117,7 +117,7 @@
     {/each}
   {/each}
   {#if sorted.length > shown.length}
-    <div class="more"><button type="button" class="set-btn" onclick={() => (most += STEP)}>{t("ledger.blueprints.more", { n: String(Math.min(STEP, sorted.length - shown.length)), left: String(sorted.length - shown.length) })}</button></div>
+    <div class="more"><button type="button" class="set-btn" onclick={() => (most += STEP)}>{sorted.length - shown.length > STEP ? t("ledger.blueprints.more", { n: String(STEP), left: String(sorted.length - shown.length) }) : t("ledger.blueprints.rest", { n: String(sorted.length - shown.length) })}</button></div>
   {:else if waiting}
     <p class="none">{failed ? t("ledger.blueprints.failed") : t("ledger.blueprints.reading")}</p>
   {:else if !sorted.length && (ticking || tab === "get" || !unsure.length)}

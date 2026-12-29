@@ -42,6 +42,7 @@
   import { dialog, fold } from "../../../lib/motion";
   import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
+  import { edge } from "../../../lib/edge";
   import { phone } from "../../../lib/phone.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
@@ -711,7 +712,7 @@
         </div>
         {#if matrix.length}
           <!-- (It scrolls sideways when it holds more bands than fit, in English too.) -->
-          <div class="mx" data-fit="scroll">
+          <div class="mx" data-fit="scroll" use:edge>
             <table>
               <thead><tr><th scope="col">{t("quarry.ores.col.ore")}</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? t("quarry.ores.col.none") : bandName(mats.bands.find((x) => x.id === b) ?? { id: b, label: b })}</th>{/each}<th scope="col">{t("quarry.ores.col.total")}</th></tr></thead>
               <tbody>
@@ -884,6 +885,9 @@
   .mx {
     overflow-x: auto;
   }
+  .mx:global([data-more]) {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
   table {
     border-collapse: collapse;
     width: 100%;
@@ -921,10 +925,16 @@
     text-align: left;
     font-style: italic;
   }
-  /* In another language the words beside Inert take a second line before they push Total out of
-     sight on a phone (decision 343.1). */
-  :global(:root:not([lang="en"])) tr.inert td.z {
+  /* The words beside Inert take a second line before they push Total out of sight on a phone, in
+     another language on any screen (decision 343.1). */
+  :global(:is(html.phone, :root:not([lang="en"]))) tr.inert td.z {
     white-space: normal;
+  }
+  :global(html.phone) :is(th, td) {
+    padding-inline: 4px;
+  }
+  :global(html.phone) thead th {
+    letter-spacing: 0.02em;
   }
   /* The band holding the most ore (decision 289.1). */
   td.hi {
