@@ -323,7 +323,7 @@
     {#each groups as g (g.id)}
       <section class="group" aria-label={groupName(g.id)}>
         <h3 class="label">{groupName(g.id)}</h3>
-        {#each g.mounts as m (m.at)}<Mount mount={m} picked={pick.at} onpick={mount} />{/each}
+        {#each g.mounts as m (m.at)}<Mount mount={m} picked={pick.at} onpick={mount} boxed />{/each}
       </section>
     {:else}
       <p class="none">{t("spacedock.mounts.none")}</p>

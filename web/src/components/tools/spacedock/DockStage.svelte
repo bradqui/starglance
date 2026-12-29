@@ -18,7 +18,7 @@
   import { slides } from "../../../lib/motion";
   import { STYLE, tints } from "../../../lib/holo/tints";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { calledAt, findMount, meant, mountName, nearestOf, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
+  import { calledAt, findMount, lineTo, meant, mountName, nearestOf, pickable, placesOf, rowOf, sidesOf, wornOf, type DockMount, type DockShip, type Marks } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
 
   let {
@@ -96,19 +96,39 @@
   });
 
   // ---------------------------------------------------------------- the lines
-  /** Where each box's line starts, measured when the boxes move and never per frame. */
-  let ends: Record<string, [number, number]> = {};
+  /** Where each mount's line starts, and which way it goes, measured when the rows move and never per
+   * frame: from the first row that can be changed, or the one that's pointed at. What's part of the
+   * ship, with nothing on it to change, has none (decision 447.1). */
+  let ends: Record<string, { from: [number, number]; out: 1 | -1 }> = {};
+  /** The row that's pointed at, or has the focus. */
+  let hot = $state("");
+  const lit = $derived((hot || picked).split(".")[0]);
+  function point(e: Event) {
+    if (e instanceof PointerEvent && e.pointerType === "touch") return;
+    const at = (e.target as Element).closest<HTMLElement>("[data-at]")?.dataset.at ?? "";
+    if (at === hot) return;
+    hot = at;
+    measure();
+  }
+  function unpoint() {
+    if (!hot) return;
+    hot = "";
+    measure();
+  }
   function measure() {
     ends = {};
     const root = picked.split(".")[0];
     // Its page points at it, in place of its box.
-    if (focus && flank && host) ends[root] = [host.clientWidth, 40];
+    if (focus && flank && host) ends[root] = { from: [host.clientWidth, 40], out: -1 };
     for (const [col, inner] of [[left, true], [right, false]] as const) {
       if (!col || focus) continue;
       for (const box of col.children as HTMLCollectionOf<HTMLElement>) {
-        const y = box.offsetTop - col.scrollTop + 22;
+        const row = (hot && box.querySelector<HTMLElement>(`[data-at="${CSS.escape(hot)}"]`)) || box.querySelector<HTMLElement>("[data-at]");
+        if (!box.dataset.box || !row) continue;
+        let y = row.offsetHeight / 2 - col.scrollTop;
+        for (let e: HTMLElement | null = row; e && e !== col; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
         // One scrolled out of its column has no line.
-        if (box.dataset.box && y > 0 && y < col.clientHeight) ends[box.dataset.box] = [inner ? col.offsetLeft + col.offsetWidth : col.offsetLeft, col.offsetTop + y];
+        if (y > 0 && y < col.clientHeight) ends[box.dataset.box] = { from: [inner ? col.offsetLeft + col.offsetWidth : col.offsetLeft, col.offsetTop + y], out: inner ? 1 : -1 };
       }
     }
     draw();
@@ -128,9 +148,9 @@
         path.setAttribute("d", spots.map(ring).join(""));
         continue;
       }
-      const from = ends[at];
-      path.setAttribute("d", from ? spots.map(([x, y]) => `M${px(from[0])} ${px(from[1])}H${px(from[0] + (x > from[0] ? 12 : -12))}L${px(x)} ${px(y)}`).join("") : "");
-      dots.setAttribute("d", from ? spots.map(([x, y]) => `M${px(x)} ${px(y)}h0`).join("") : "");
+      const end = ends[at];
+      path.setAttribute("d", end ? lineTo(end.from, spots, end.out) : "");
+      dots.setAttribute("d", end ? spots.map(([x, y]) => `M${px(x)} ${px(y)}h0`).join("") : "");
     }
   }
 
@@ -244,8 +264,8 @@
 <div class="stage" class:flank class:focus class:stay class:shy bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
-    <svg bind:this={svg}>
-      {#each ship.mounts as m (m.at)}<g data-at={m.at} class:on={picked.split(".")[0] === m.at}><path /><path class="dot" /></g>{/each}
+    <svg bind:this={svg} class:quiet={!!lit}>
+      {#each ship.mounts as m (m.at)}<g data-at={m.at} class:on={lit === m.at}><path /><path class="dot" /></g>{/each}
       <g data-at={PICKED} class="ring"><path /></g>
       <g data-at={UNDER} class="ring under"><path /></g>
     </svg>
@@ -266,11 +286,11 @@
     {#if unpainted}<span class="note" role="status">{unpainted}</span>{/if}
   </div>
   {#if flank}
-    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} inert={focus} role="group" aria-label={t("spacedock.stage.left")}>
+    <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} onpointerover={point} onpointerleave={unpoint} onfocusin={point} onfocusout={unpoint} inert={focus} role="group" aria-label={t("spacedock.stage.left")}>
       {@render boxes(sides.left)}
       {#if livery}<div><Mount mount={livery} {picked} {onpick} coat={ship.livery?.id ?? ownPaint(ship.cls)} /></div>{/if}
     </div>
-    <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} inert={focus} role="group" aria-label={t("spacedock.stage.right")}>{@render boxes(sides.right)}</div>
+    <div class="col end" style:width="{column}px" bind:this={right} onscroll={measure} onpointerover={point} onpointerleave={unpoint} onfocusin={point} onfocusout={unpoint} inert={focus} role="group" aria-label={t("spacedock.stage.right")}>{@render boxes(sides.right)}</div>
   {:else if !focus}
     {@render list()}
   {/if}
@@ -354,23 +374,25 @@
     fill: none;
   }
   g {
-    stroke: var(--text-3);
+    stroke: var(--text-2);
     stroke-width: 1;
-    opacity: 0.55;
+    opacity: 0.45;
+    transition: opacity var(--quick);
+  }
+  .quiet g {
+    opacity: 0.25;
   }
   .dot {
     stroke-width: 5;
     stroke-linecap: round;
   }
-  g.on,
-  g.ring {
+  svg g.on,
+  svg g.ring {
     stroke: var(--accent);
+    stroke-width: 2;
     opacity: 1;
   }
-  g.ring {
-    stroke-width: 2;
-  }
-  g.under {
+  svg g.under {
     opacity: 0.6;
   }
   /* What's under the mouse, beside it and toward the middle, where there's room. */
@@ -388,15 +410,19 @@
   .tip.left {
     transform: translate(calc(-100% - 16px), -50%);
   }
+  /* One panel for a side, as high as what's in it (decision 447.1). Nearly solid as it is, so the words
+     are read whatever the ship does behind them. */
   .col {
+    box-sizing: border-box;
     position: absolute;
     left: 0;
-    top: 0;
-    bottom: 0;
+    top: 8px;
+    max-height: calc(100% - 16px);
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 10px 0;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--panel) 95%, transparent);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -419,8 +445,39 @@
     left: auto;
     right: 0;
   }
-  .col > div:not(:has(> :global(.fixed))) {
-    background: color-mix(in srgb, var(--panel) 82%, transparent);
-    border-radius: var(--radius-sm);
+  .col > div {
+    flex: none;
+    padding: 8px;
+  }
+  .col > div + div {
+    border-top: 1px solid var(--line-2);
+  }
+  /* The blur, and nothing else, hangs on these rules: without them the panels are nearly solid. It's
+     worked out for each frame the page shows (docs/PERFORMANCE.md), so only with effects on. At 76% the
+     small words have a contrast of 4.5 over the brightest part of a ship, in every design. */
+  :global(html.fx) .col {
+    background: color-mix(in srgb, var(--panel) 76%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  :global(html.fx[data-design="glass"]) .col,
+  :global(html.fx [data-design="glass"]) .col {
+    border-color: var(--glass-line);
+    backdrop-filter: blur(22px) saturate(150%);
+  }
+  /* Glass keeps each panel ready for a blur (designs.css), and nothing inside such a panel can blur what's
+     beside it there. The one around the ship is a layer of its own in another way. */
+  :global(html.fx[data-design="glass"] .panel-frame.panel-frame.panel-frame.panel-frame.panel-frame:has(> .stage)) {
+    will-change: transform;
+  }
+  /* Where Glass does blur that panel, for the lattice behind it, these are nearly solid again. */
+  :global(html.fx[data-deco~="hex"][data-design="glass"]) .col {
+    background: color-mix(in srgb, var(--panel) 95%, transparent);
+    backdrop-filter: none;
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    .col.col.col.col {
+      background: var(--panel);
+      backdrop-filter: none;
+    }
   }
 </style>

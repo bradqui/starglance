@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figureSaid, figures, findMount, groupName, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -241,5 +241,18 @@ describe("a ship's livery", () => {
     expect(coatOf(ship(dawn), at({ at: LIVERY }))).toBe("p1");
     expect(coatOf(ship(dawn), at({ at: LIVERY, part: FACTORY }))).toBe("");
     expect(coatOf(ship(dawn), at({ at: LIVERY, part: "p2" }))).toBe("p2");
+  });
+});
+
+describe("the line from a mount to the ship", () => {
+  it("goes straight out of its column, then to the place", () => {
+    expect(lineTo([100, 50], [[300, 90]], 1)).toBe("M100.0 50.0H114.0L300.0 90.0");
+    expect(lineTo([500, 50], [[300, 90]], -1)).toBe("M500.0 50.0H486.0L300.0 90.0");
+    expect(lineTo([100, 50], [], 1)).toBe("");
+  });
+  it("is one for several places, and parts near them", () => {
+    const d = lineTo([100, 50], [[300, 40], [300, 60]], 1);
+    expect(d.match(/H/g)).toHaveLength(1);
+    expect(d).toBe("M100.0 50.0H114.0L244.2 50.0M244.2 50.0L300.0 40.0M244.2 50.0L300.0 60.0");
   });
 });
