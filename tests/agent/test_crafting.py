@@ -81,6 +81,20 @@ def test_what_nobody_sells_goes_on_a_list_to_craft(shop):
     assert shop.view(lid)["met"] == 0, "materials are never lines of the list"
 
 
+def test_a_blueprint_goes_on_a_list_by_the_games_id(shop):
+    """The Ledger knows it by the game's id; the shops' lists may have a number of their own."""
+    game, catalog = "00000000-0000-0000-0000-00000000c01a", shop.desk.lists.catalog
+    assert catalog.find("", COLA).id != game and catalog.get(game) is None
+    catalog.craft({**made(), game: recipe(COLA, part("Can", ("Tin", 0.1, 0)))})
+    assert catalog.get(game).name == COLA
+    lid = shop.do("add", list=None, item=game, amount=2, way="craft")["list"]
+    assert shop.line(COLA)["how"] == {"t": "craft"} and material(shop, "Tin")["amount"] == 0.2
+    shop.add(COLA, 1, lid)
+    assert [x["amount"] for x in shop.view(lid)["lines"]] == [3], "one line, however it's added"
+    catalog.craft(made())
+    assert catalog.get(game) is None
+
+
 def test_two_crafts_share_one_material_and_it_follows_the_lines(shop):
     lid = gun(shop, 2)
     shop.add(SHIELD, 1, lid, way="craft")

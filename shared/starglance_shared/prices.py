@@ -177,8 +177,10 @@ class Catalog:
         self._twins: set[str] = set()
         """The ids of things that share their name with something of another kind (440.1)."""
         self._merged: dict[str, Thing] = {}
-        """The other ids of unsold things that are one here by their name. A line may have been
-        kept by one of them: which id is the thing's can change with a build of the game."""
+        """The game's other ids for things that are one here by their name, or that the shops'
+        lists have by a number of their own. A line may have been kept by one of them (which id
+        is the thing's can change with a build of the game), and the Ledger's blueprints go by
+        them."""
         self.old_days = old_days or {}
         self.patch = patch
         self._clock = clock
@@ -248,12 +250,15 @@ class Catalog:
                 return thing
             return thing if SHELVES.get(type_of(item), ("", ""))[1] == thing.category else None
 
+        self._merged = {}
         for known, crafted in ((self._made, True), (self._found, False)):
             for rid, item in known.items():
                 thing = sold(rid, item)
                 if thing is None:
                     unsold.append((rid, item, crafted))
                     continue
+                if thing.id != rid:
+                    self._merged[rid] = thing
                 if crafted:
                     recipes.setdefault(thing.id, item)
                 else:
@@ -263,7 +268,6 @@ class Catalog:
                     shelves.setdefault(like, Counter())[thing.section, thing.category] += 1
         self.unsold = {}
         self._unsold_named = {}
-        self._merged = {}
         named: dict[tuple[str, str], list[Thing]] = {}
         for rid, item, crafted in unsold:
             thing = self.unsold.get(rid)
