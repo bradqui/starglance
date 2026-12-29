@@ -6,7 +6,7 @@
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
 
-  let { models, onadded, ontype }: { models: number; onadded: (id: string | null) => void; ontype: () => void } = $props();
+  let { models, label, focused = true, onadded, ontype }: { models: number; label?: string; /** Its field is the first thing here to use. */ focused?: boolean; /** The thing, when it's one ship; and the class of each. */ onadded: (id: string | null, ships: string[]) => void; /** To type a name the files don't have, where that can be done. */ ontype?: () => void } = $props();
 
   const MOST = 60; // as the agent takes at once
   const SHOWN = 8;
@@ -26,7 +26,9 @@
     return () => (left = true);
   });
   let field: HTMLInputElement;
-  onMount(() => field.focus());
+  onMount(() => {
+    if (focused) field.focus();
+  });
 
   const found = $derived(findShips(all, q));
   const chosen = $derived(all.filter((m) => picked[m.cls]));
@@ -37,8 +39,9 @@
   }
   async function add() {
     if (!many || many > MOST || cargo.busy) return;
-    const id = await changeCargo({ action: "own", ships: chosen.flatMap((m) => Array<string>(picked[m.cls]).fill(m.cls)) });
-    if (id !== undefined) onadded(id);
+    const ships = chosen.flatMap((m) => Array<string>(picked[m.cls]).fill(m.cls));
+    const id = await changeCargo({ action: "own", ships });
+    if (id !== undefined) onadded(id, ships);
   }
 </script>
 
@@ -49,7 +52,7 @@
   }}
 >
   <label class="set-field">
-    <span>{t("ledger.ships.which")}</span>
+    <span>{label ?? t("ledger.ships.which")}</span>
     <input bind:this={field} class="set-input" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder={t("ledger.ships.find")} bind:value={q} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
   </label>
   <div class="ships" role="group" aria-label={t("ledger.where.ships")}>
@@ -78,7 +81,7 @@
     </div>
   {/if}
   <button type="submit" class="set-btn primary" disabled={cargo.busy || !many}>{many > 1 ? t("ledger.ships.add", { n: many }) : t("ledger.add.button")}</button>
-  <button type="button" class="other" onclick={ontype}>{t("ledger.ships.type")}</button>
+  {#if ontype}<button type="button" class="other" onclick={ontype}>{t("ledger.ships.type")}</button>{/if}
 </form>
 
 <style>

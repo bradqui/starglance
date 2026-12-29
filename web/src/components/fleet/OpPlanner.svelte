@@ -566,7 +566,7 @@
           {/each}
           {#each prepOf(w.key) as p, i (p.key)}
             <Row label={t("planner.team_prep.label", { n: i + 1 })} stack>
-              <div class="set-inline">
+              <div class="set-inline prep">
                 <select class="set-select" bind:value={p.slot} aria-label={t("planner.team_prep.for", { n: i + 1 })}>
                   <option value="">{t("planner.team_prep.team")}</option>
                   {#each slotsOf(w.key).filter((x) => x.role.trim()) as x (x.key)}<option value={x.key}>{t("planner.team_prep.only", { role: x.role.trim().toLowerCase() })}</option>{/each}
@@ -673,6 +673,10 @@
   }
   :global(html.phone) .slot .set-select {
     flex: 1 1 0;
+  }
+  /* Who a prep is for gives way to what it is: long words left that no room to type in. */
+  .prep .set-input {
+    min-width: 110px;
   }
   .set-btn.icon {
     flex: none;

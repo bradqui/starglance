@@ -84,13 +84,13 @@
 {/if}
 
 <style>
+  /* No margin of its own: Tools and Fleet both put the page's gap (`--gap`) around it (decision 417.2). */
   .pick {
     display: flex;
     align-items: center;
     gap: 10px;
     width: 100%;
     min-height: 48px;
-    margin-bottom: 14px;
     padding: 4px 14px;
     border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);

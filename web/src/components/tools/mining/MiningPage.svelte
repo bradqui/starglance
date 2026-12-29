@@ -42,10 +42,14 @@
   import { dialog, fold } from "../../../lib/motion";
   import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
+  import { edge } from "../../../lib/edge";
   import { phone } from "../../../lib/phone.svelte";
+  import { findModels } from "../../../lib/suggest.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import T from "../../T.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
@@ -498,7 +502,7 @@
                 <option value="station">{t("quarry.move.station")}</option>
               </select>
               {#if moveTo === "station"}
-                <input class="set-input place" aria-label={t("quarry.station.which")} placeholder={t("quarry.station.example")} bind:value={movePlace} />
+                <span class="place"><PlaceField bare bind:value={movePlace} label={t("quarry.station.which")} /></span>
               {:else if m.ships.find((s) => s.id === moveTo)?.role === "mining"}
                 <Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={moveHow} label={t("quarry.how.label")} />
               {/if}
@@ -591,7 +595,7 @@
               </div>
             {/if}
             {#if !shipOwn}
-              <label class="set-field">{t("quarry.ship.add.type")}<input class="set-input" bind:value={shipType} placeholder={t("quarry.ship.add.type_example")} /></label>
+              <Suggest bind:value={shipType} label={t("quarry.ship.add.type")} placeholder={t("quarry.ship.add.type_example")} find={findModels} />
             {/if}
             <label class="set-field">{t("quarry.ship.add.name")}<input class="set-input" bind:value={shipName} placeholder={t("quarry.ship.add.name_example")} /></label>
             <div class="set-field">{t("quarry.ship.add.role")}<Seg options={[{ id: "mining", label: t("quarry.role.mining") }, { id: "carrier", label: t("quarry.ship.add.carrying") }]} bind:value={shipRole} label={t("quarry.ship.add.role_label")} /></div>
@@ -639,7 +643,7 @@
               </select>
             </label>
             {#if bagWhere === "station"}
-              <label class="set-field">{t("quarry.station.which")}<input class="set-input" bind:value={bagPlace} placeholder={t("quarry.station.example")} /></label>
+              <PlaceField bind:value={bagPlace} label={t("quarry.station.which")} />
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">{t("quarry.bags.add.how")}<Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={bagHow} label={t("quarry.how.label")} /></div>
             {/if}
@@ -711,7 +715,7 @@
         </div>
         {#if matrix.length}
           <!-- (It scrolls sideways when it holds more bands than fit, in English too.) -->
-          <div class="mx" data-fit="scroll">
+          <div class="mx" data-fit="scroll" use:edge>
             <table>
               <thead><tr><th scope="col">{t("quarry.ores.col.ore")}</th>{#each shownBands as b (b)}<th scope="col">{b === "na" ? t("quarry.ores.col.none") : bandName(mats.bands.find((x) => x.id === b) ?? { id: b, label: b })}</th>{/each}<th scope="col">{t("quarry.ores.col.total")}</th></tr></thead>
               <tbody>
@@ -884,6 +888,9 @@
   .mx {
     overflow-x: auto;
   }
+  .mx:global([data-more]) {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
   table {
     border-collapse: collapse;
     width: 100%;
@@ -921,10 +928,16 @@
     text-align: left;
     font-style: italic;
   }
-  /* In another language the words beside Inert take a second line before they push Total out of
-     sight on a phone (decision 343.1). */
-  :global(:root:not([lang="en"])) tr.inert td.z {
+  /* The words beside Inert take a second line before they push Total out of sight on a phone, in
+     another language on any screen (decision 343.1). */
+  :global(:is(html.phone, :root:not([lang="en"]))) tr.inert td.z {
     white-space: normal;
+  }
+  :global(html.phone) :is(th, td) {
+    padding-inline: 4px;
+  }
+  :global(html.phone) thead th {
+    letter-spacing: 0.02em;
   }
   /* The band holding the most ore (decision 289.1). */
   td.hi {
@@ -1103,7 +1116,7 @@
     min-width: min-content;
   }
   .ptop .place {
-    width: 10em;
+    width: 15em;
   }
   .pclose {
     min-width: 32px;

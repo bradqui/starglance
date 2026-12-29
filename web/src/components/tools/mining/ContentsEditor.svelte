@@ -27,9 +27,11 @@
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
+  import { findNames } from "../../../lib/suggest.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
   import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
   import { parseAmount, typedAmount } from "../../../lib/typed";
+  import Suggest from "../../settings/Suggest.svelte";
 
   let {
     m,
@@ -191,6 +193,8 @@
 
   /** Inert was typed: by the page's name for it, or the one the records keep. */
   const typedInert = (what: string) => [mats.inert, t("tools.inert")].some((o) => !!o && o.toLowerCase() === what.trim().toLowerCase());
+  /** What there is to pick from. */
+  const ores = $derived([...mats.ores, t("tools.inert")]);
   /** A typed name as the game spells it, when it's one of its ores or inert. */
   const canonical = (what: string) => (typedInert(what) ? mats.inert : spelled(what, [...mats.ores, mats.inert]));
   // A line whose ore Capture Cargo couldn't read: the agent marks one.
@@ -420,7 +424,7 @@
       </div>
       {#if adding}
         <div class="adder" transition:fold>
-          <input class="set-input" list="sg-ores" placeholder={t("quarryform.contents.ore")} aria-label={t("quarryform.contents.ore")} bind:value={newWhat} />
+          <span class="ore"><Suggest bare bind:value={newWhat} label={t("quarryform.contents.ore")} placeholder={t("quarryform.contents.ore")} most={ores.length} find={(q) => findNames(ores, q)} /></span>
           <input
             class="set-input num q"
             inputmode="numeric"
@@ -477,7 +481,7 @@
       </div>
       {#if renaming === lineKey(l)}
         <div class="rename" transition:fold>
-          <input class="set-input" list="sg-ores" placeholder={unknown(l) ? whatName(l) : t("quarryform.contents.ore")} aria-label={t("quarryform.contents.ore")} bind:value={renWhat} />
+          <span class="ore"><Suggest bare bind:value={renWhat} label={t("quarryform.contents.ore")} placeholder={unknown(l) ? whatName(l) : t("quarryform.contents.ore")} most={ores.length} find={(q) => findNames(ores, q)} /></span>
           <input class="set-input num q" inputmode="numeric" placeholder={renInert ? "–" : t("quarryform.contents.quality")} aria-label={t("quarryform.contents.rename.quality")} disabled={renInert} bind:value={renQuality} onkeydown={(e) => e.key === "Enter" && applyRename(l)} />
           <button type="button" class="set-btn" onclick={() => (renaming = null)}>{t("kit.cancel")}</button>
           <button type="button" class="set-btn primary" disabled={!!renBad} onclick={() => applyRename(l)}>{t("quarryform.contents.rename.yes")}</button>
@@ -488,10 +492,6 @@
   </div>
   </div>
   {#if writes}
-    <datalist id="sg-ores">
-      {#each mats.ores as o (o)}<option value={o}></option>{/each}
-      <option value={t("tools.inert")}></option>
-    </datalist>
     {#if low}
       <div class="ed-foot">
         {@render says()}
@@ -804,7 +804,8 @@
     gap: 6px;
     align-items: center;
   }
-  .adder .set-input {
+  .adder .set-input,
+  .ore {
     width: 12em;
   }
   .adder .set-input.q,

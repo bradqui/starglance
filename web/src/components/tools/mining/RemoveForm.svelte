@@ -9,6 +9,7 @@
   import { fold } from "../../../lib/motion";
   import { alsoSaid } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import PlaceField from "../PlaceField.svelte";
 
   let {
     m,
@@ -167,7 +168,7 @@
       </select>
     </label>
     {#if fate === "station"}
-      <label class="set-field">{t("quarryform.remove.station.label")}<input class="set-input" bind:value={place} placeholder={t("quarryform.remove.station.example")} /></label>
+      <PlaceField bind:value={place} label={t("quarryform.remove.station.label")} />
     {/if}
   {/if}
   <p class="small" class:warn={dirty} aria-live="polite">{dirty ? t("quarryform.save_first", { contents: t("quarry.contents.update") }) : says}</p>

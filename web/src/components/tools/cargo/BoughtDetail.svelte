@@ -3,10 +3,12 @@
   // that can be said of any other thing of yours (`Changes`, 410.4). What's
   // about this one and what's about later ones are two headings, never mixed (408.2).
   import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, kindName, kindOf, muchOf, nameOf, sectionOf, trackedBy, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
-  import { amount, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
+  import { amount, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { toolName } from "../../../lib/tools.svelte";
+  import { findThings } from "../../../lib/suggest.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Changes from "./Changes.svelte";
   import TrackSwitch from "./TrackSwitch.svelte";
@@ -20,7 +22,6 @@
     back,
     writes,
     ships,
-    places,
     here,
     onthing,
     onclose,
@@ -34,7 +35,6 @@
     back: boolean;
     writes: boolean;
     ships: Thing[];
-    places: Spot[];
     here: string;
     /** Its own page in the Ledger. */
     onthing: (id: string) => void;
@@ -98,7 +98,7 @@
             if (name.trim()) void changeCargo({ action: "call", item: p.item, name: name.trim() });
           }}
         >
-          <input class="set-input" aria-label={t("ledger.buy.name.label")} maxlength="80" autocomplete="off" spellcheck="false" placeholder={t("ledger.add.name")} bind:value={name} />
+          <span class="name"><Suggest bare bind:value={name} label={t("ledger.buy.name.label")} placeholder={t("ledger.add.name")} wait={150} find={findThings} /></span>
           <button type="submit" class="set-btn" disabled={cargo.busy || !name.trim()}>{t("ledger.buy.name.save")}</button>
         </form>
       {/if}
@@ -130,7 +130,7 @@
       {#if p.left < p.n}<p>{t("ledger.buy.left", { left: muchOf(p, p.left), all: muchOf(p, p.n) })}</p>{/if}
       {#if one}
         {#if writes && one.free}
-          <Changes thing={one} from={p.place} {all} {ships} {places} {here} onchanged={() => {}} />
+          <Changes thing={one} from={p.place} {all} {ships} {here} onchanged={() => {}} />
         {:else}
           <p>{whereSaid(one, by)}</p>
         {/if}
@@ -235,7 +235,7 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .acts .set-input {
+  .name {
     flex: 1 1 160px;
   }
   .foot {

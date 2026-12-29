@@ -128,10 +128,14 @@
   .pickers {
     flex: 1 1 260px;
   }
-  /* Another language's choices are longer ("Todos los tipos"): the two pick lists take a row
-     each before either is cut. */
-  :global(:root:not([lang="en"])) .pickers {
+  /* What a kind is called is never cut: Where gives way first, as a long place name is cut
+     anyway, and where that isn't enough the two pick lists take a row each. */
+  .pickers {
     flex-wrap: wrap;
+  }
+  .pickers > select:first-child {
+    flex: 1 1 8.5em;
+    width: 0;
   }
   .part {
     margin: 6px 8px 0;

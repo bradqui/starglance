@@ -7,7 +7,7 @@
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
   import { likely, type Place } from "../../../lib/bought";
-  import { aboard, amount, holds, inside, onMe, placeSaid, title, weighed, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
+  import { aboard, amount, holds, inside, onMe, placeSaid, samePlace, title, weighed, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { andList } from "../../../lib/mining";
@@ -18,7 +18,7 @@
   import Amount from "../shopping/Amount.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
 
-  let { thing, all, ships, places, here, from, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; places: Spot[]; here: string; /** Where it was bought, null when nobody knows; left out when it wasn't. */ from?: string | null; onchanged: (id: string | null) => void } = $props();
+  let { thing, all, ships, here, from, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; here: string; /** Where it was bought, null when nobody knows; left out when it wasn't. */ from?: string | null; onchanged: (id: string | null) => void } = $props();
 
   type What = "move" | "rename" | "used" | "sold" | "lost" | "destroyed" | "forget";
   const ship = $derived(thing.kind === "ship");
@@ -39,7 +39,7 @@
   const bought = $derived(from !== undefined);
   const spots = $derived(bought ? likely(thing, from ?? null, ships.filter((s) => s.id !== thing.id)) : []);
   const elsewhere = $derived(bought && !spots.some((x) => x.on) && !!(thing.place || thing.in));
-  const unsaid = $derived(!!from && !thing.in && thing.place === from);
+  const unsaid = $derived(!!from && !thing.in && samePlace(thing.place, from));
 
   let open = $state<What | null>(null);
   let n = $state(1);
@@ -178,7 +178,7 @@
         {#if bySCU}
           <label class="set-field"><span>{t("ledger.count.scu_of", { amount: amount(thing, thing.n) })}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder={t("ledger.count.all")} bind:value={some} /></label>
         {:else if thing.n > 1}<span class="set-field"><span>{t("ledger.count.of", { n: String(thing.n) })}</span><Amount label={t("ledger.count.label")} max={thing.n} bind:value={n} /></span>{/if}
-        {#if open === "move"}<WhereTo bind:to ships={others} {places} label={t("ledger.change.where")} carried={!ship && !onMe(thing.place)} />{/if}
+        {#if open === "move"}<WhereTo bind:to ships={others} label={t("ledger.change.where")} carried={!ship && !onMe(thing.place)} />{/if}
         {#if open === "rename"}<label class="set-field"><span>{t("ledger.change.name")}</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
         {#if open === "sold"}<label class="set-field"><span>{bySCU ? t("ledger.change.paid.scu") : thing.n > 1 && n > 1 ? t("ledger.change.paid.all", { n: String(n) }) : t("ledger.change.paid.one")}</span><input class="set-input num" inputmode="numeric" placeholder={t("ledger.optional")} bind:value={paid} /></label>{/if}
       </div>
