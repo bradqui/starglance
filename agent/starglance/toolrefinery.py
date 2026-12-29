@@ -633,15 +633,13 @@ class Refinery(Selling):
         return out
 
     def _stock_state(self, collected: dict[str, int], ships: dict[str, str]) -> list[dict]:
-        """The refined material that came out of these jobs or that the game's log says you
-        bought, and that you still have. What you got for a list is Requisitions' to show."""
+        """The refined material you have, however you got it: out of these jobs, bought, or
+        entered by hand (``had``), for a list too (decision 0.1)."""
         out = []
         for h in self.ledger.entries("refined"):
             came = self.ledger.came(h["id"])
             times = [collected[s.via] for s in came if s.via in collected]
             bought = not times and any(s.kind == "purchase" for s in came)
-            if not times and (not bought or self.ledger.details(h, "shopping")):
-                continue
             out.append(
                 {
                     "id": h["id"],
@@ -653,6 +651,7 @@ class Refinery(Selling):
                     "place": h["place"],
                     "since": max(times, default=h["created"]),
                     "bought": bought,
+                    "had": not times and not bought,
                     "runs": self.runs(came),
                     **unknown_ore(h["what"]),
                 }

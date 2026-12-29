@@ -118,7 +118,7 @@ def test_a_material_a_refinery_makes_is_marked(g):
     itself = g.record("ResourceType.Self", "ResourceType", {}, rid=None)
     read = g.read()
     assert read[metal] == {"name": "Shinium", "kind": "trade", "refined": True}
-    assert read[ore] == {"name": "Shinium (Ore)", "kind": "trade"}
+    assert read[ore] == {"name": "Shinium (Ore)", "kind": "trade", "raw": metal}
     assert read[scrap] == {"name": "Bits", "kind": "trade"}
     assert itself not in read
 

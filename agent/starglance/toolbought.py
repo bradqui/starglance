@@ -31,6 +31,7 @@ from .errors import Invalid
 from .goods import SORTS
 from .toolblueprints import KEEPER, UUID
 from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
+from .toolmaterials import Materials
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -80,6 +81,8 @@ class Purchases:
         self.sessions = sessions
         self.goods: dict[str, dict] = {}
         """Name and kind of everything there is, by the game's id; empty until it's read."""
+        self.materials = Materials({})
+        """What any material is, in every tool's records."""
         self._told: dict[str, dict] | None = None
         """The same for what you bought, as it was last read: see ``good``."""
         self.read_goods: Callable[[], None] = lambda: None
@@ -93,6 +96,7 @@ class Purchases:
     def know(self, goods: dict[str, dict]) -> None:
         """What things are was read from the game's files."""
         self.goods, self._nameless = goods, False
+        self.materials = Materials(goods)
         self._remember()
         self._settle()
         self.sessions.changed()

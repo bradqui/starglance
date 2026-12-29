@@ -518,7 +518,7 @@
           </section>
         {:else if sel?.is === "add"}
           <section class="card panel-frame detail" aria-label={t("ledger.add.title")}>
-            <AddThing ships={holds} models={s.models} first={kind === "ship" ? "ship" : "item"} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
+            <AddThing ships={holds} models={s.models} first={kind === "ship" || kind === "material" ? kind : "item"} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
           </section>
         {:else if same}
           <section class="card panel-frame detail" aria-label={t("ledger.picked")}>

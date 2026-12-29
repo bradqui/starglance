@@ -261,7 +261,8 @@ def test_any_ship_you_have_can_be_refined_from_and_bought_material_isnt_a_jobs(t
         led.put(db, hull, ("Gold", "refined", 640), 96, {HAD: 96}, **kw)
     ship = next(s for s in r.state()["ships"] if s["id"] == hull)
     assert [(x["what"], x["amount"]) for x in ship["lines"]] == [("Gold", 7)]
-    assert r.state()["stock"] == []
+    (stock,) = r.state()["stock"]
+    assert (stock["ship"], stock["had"], stock["runs"][0]["id"]) == (hull, True, None)
     with pytest.raises(ValueError):
         r.remove(led.entries("ship")[0]["id"], "used")
     j = job(tools, hull, [{"what": "Gold", "quality": 640, "amount": 7}], cost=50)

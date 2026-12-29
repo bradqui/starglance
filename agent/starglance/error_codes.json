@@ -119,6 +119,7 @@
   "cargo.bad_kind": "Is it an item or a ship?",
   "cargo.cant_carry_ship": "You can't carry a ship. Where is it?",
   "cargo.did_added_many": "Added {count} × {name}.",
+  "cargo.did_added_scu": "Added {scu} SCU of {name}.",
   "cargo.did_list_still_counts": "Your list still counts it.",
   "cargo.did_list_wants_again": "A list in Requisitions wants it again.",
   "cargo.did_lost": "{name}: lost.",

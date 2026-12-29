@@ -242,6 +242,8 @@ def bought_samples(tools, c):
     yield {"action": "purchases", "before": rows()[odd]}
     yield {"action": "purchases", "of": ["thing"]}
     yield {"action": "gone", "most": 100}
+    yield {"action": "materials"}
+    yield {"action": "add", "name": "Gold", "kind": "refined", "amount": 1.5, "quality": 640}
     yield {"action": "show", "days": 7}
     yield {"action": "keep", "ids": [rows()[soda]]}
     yield {"action": "track", "item": soda, "on": True}
@@ -317,12 +319,13 @@ QUIET = {
         "purchases",
         "not_destroyed",
         "gone",
+        "materials",
         "show",
     },
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {
-    "refinery": {"ships"},
+    "refinery": {"ships", "stock"},
     "mining": {"owned"},
     "cargo": {"things", "gone", "places"},
 }

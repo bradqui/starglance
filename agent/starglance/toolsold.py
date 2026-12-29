@@ -175,9 +175,7 @@ class SalesSeen:
     def _stock(self, *kinds: str) -> Stock:
         led, by = self.sessions.ledger, {}
         for h in led.entries(*kinds):
-            # Requisitions runs what was got for a list there.
-            listed = h["kind"] == REFINED and "shopping" in json.loads(h["details"] or "{}")
-            if h["phase"] in ("available", "moving") and not listed:
+            if h["phase"] in ("available", "moving"):
                 tid, name = who(h)
                 by.setdefault(tid if games_own(tid) else name.casefold(), []).append(h)
         return Stock(by, led.counts())
