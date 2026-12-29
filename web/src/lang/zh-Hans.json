@@ -6739,6 +6739,8 @@
   "sell.after.alone.label": "未经询问就记录的销售",
   "sell.after.alone.title": "{n, plural, =1 {已根据游戏日志记录一笔销售} other {已根据游戏日志记录 # 笔销售}}",
   "sell.after.alone.ok": "好",
+  "sell.after.alone.show": "显示",
+  "sell.after.alone.hide": "隐藏",
   "sell.after.alone.row": "{many, select, yes {{n} × {name}} other {{name}}}，<amount>{got} aUEC</amount> <note>{placed, select, yes {{place}，{when}} other {{when}}}</note>",
   "sell.after.alone.still.label": "撤销 {name} 的销售：它仍是你的",
   "sell.after.alone.still.title": "它仍是你的",

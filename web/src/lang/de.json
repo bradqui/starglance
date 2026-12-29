@@ -6739,6 +6739,8 @@
   "sell.after.alone.label": "Ohne Nachfrage eingetragene Verkäufe",
   "sell.after.alone.title": "{n, plural, one {Verkauf aus dem Log des Spiels eingetragen} other {# Verkäufe aus dem Log des Spiels eingetragen}}",
   "sell.after.alone.ok": "OK",
+  "sell.after.alone.show": "Anzeigen",
+  "sell.after.alone.hide": "Ausblenden",
   "sell.after.alone.row": "{many, select, yes {{n} × {name}} other {{name}}}, <amount>{got} aUEC</amount> <note>{placed, select, yes {{place}, {when}} other {{when}}}</note>",
   "sell.after.alone.still.label": "Verkauf von {name} rückgängig machen: es gehört weiter dir",
   "sell.after.alone.still.title": "Es gehört weiter dir",

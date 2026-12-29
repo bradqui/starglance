@@ -174,18 +174,6 @@
     align-content: start;
     min-height: min(340px, 50dvh);
   }
-  /* Four tabs are a little more than a phone's width: closer together they fit, and only a row
-     that still doesn't scrolls and fades at its edge. */
-  :global(html.phone .ms > .set-tabs:not([data-snug="3"])) {
-    mask-image: none;
-  }
-  :global(html.phone .ms > .set-tabs[data-snug] button) {
-    padding-inline: 4px;
-  }
-  :global(html.phone .ms > .set-tabs:not([data-snug="3"]) button) {
-    flex: 1 1 auto;
-    margin-right: 0;
-  }
   .rates {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));

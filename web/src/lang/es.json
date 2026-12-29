@@ -6739,6 +6739,8 @@
   "sell.after.alone.label": "Ventas registradas sin preguntar",
   "sell.after.alone.title": "{n, plural, one {Venta registrada a partir del log del juego} other {# ventas registradas a partir del log del juego}}",
   "sell.after.alone.ok": "Aceptar",
+  "sell.after.alone.show": "Mostrar",
+  "sell.after.alone.hide": "Ocultar",
   "sell.after.alone.row": "{many, select, yes {{n} × {name}} other {{name}}}, <amount>{got} aUEC</amount> <note>{placed, select, yes {{place}, {when}} other {{when}}}</note>",
   "sell.after.alone.still.label": "Deshacer la venta de {name}: aún lo tienes",
   "sell.after.alone.still.title": "Aún lo tienes",

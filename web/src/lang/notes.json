@@ -3666,6 +3666,8 @@
   "sell.after.yes.count": { "note": "A button: all {n} items were sold." },
   "sell.after.part.price": { "note": "A button that opens a field for the price." },
   "sell.after.alone.title": { "note": "{n} is how many sales of items were recorded without asking." },
+  "sell.after.alone.show": { "max": 12, "note": "Beside '5 sales recorded from the game's log' and OK: shows each of those sales, to undo one." },
+  "sell.after.alone.hide": { "max": 12, "note": "The same button once they're shown." },
   "sell.after.alone.row": { "note": "A sale recorded without asking: '2 × Example Cooler, 341 aUEC Example Station, 18:02'. {name} is the item's name from the game, <amount> is what it brought in, <note> where and when, drawn smaller." },
   "sell.after.alone.still.label": { "note": "The Undo button beside a sale of {name}, for a screen reader." },
   "sell.after.alone.more": { "note": "{n} is how many more sales were recorded, {gone} the Ledger's page of what's gone: 'ledger.where.gone'." },

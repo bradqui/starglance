@@ -6739,6 +6739,8 @@
   "sell.after.alone.label": "묻지 않고 기록한 판매",
   "sell.after.alone.title": "{n, plural, other {게임 로그에서 판매 #건을 기록했습니다}}",
   "sell.after.alone.ok": "확인",
+  "sell.after.alone.show": "표시",
+  "sell.after.alone.hide": "숨기기",
   "sell.after.alone.row": "{many, select, yes {{n} × {name}} other {{name}}}, <amount>{got} aUEC</amount> <note>{placed, select, yes {{place}, {when}} other {{when}}}</note>",
   "sell.after.alone.still.label": "{name} 판매 실행 취소: 여전히 내 것입니다",
   "sell.after.alone.still.title": "여전히 내 것입니다",

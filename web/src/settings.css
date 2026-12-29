@@ -737,3 +737,16 @@ html.phone .set-tabs button {
 html.phone .set-tabs button:last-child {
   margin-right: 24px;
 }
+/* A row that doesn't fit closes up here too (lib/snug.svelte.ts, decision 420.1). Once it fits it's
+   whole: as wide as the page, with no fade. One that still doesn't scrolls and fades, as above. */
+html.phone .set-tabs[data-snug] button {
+  min-width: 44px;
+  padding-inline: 4px;
+}
+html.phone .set-tabs:is([data-snug="1"], [data-snug="2"]) {
+  mask-image: none;
+}
+html.phone .set-tabs:is([data-snug="1"], [data-snug="2"]) button {
+  flex: 1 0 auto;
+  margin-right: 0;
+}
