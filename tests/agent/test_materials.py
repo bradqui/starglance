@@ -56,6 +56,69 @@ def test_the_rule_always_has_an_answer(rule, asked, is_):
     assert m.known is (m.id is not None or m.name in ORES)
 
 
+@pytest.mark.parametrize("raw", ["{} (Ore)", "{} (Raw)", "Raw {}", "{} (R)"])
+@pytest.mark.parametrize("made", ["{}", "Pressed {}"])
+def test_an_ore_has_one_name_however_its_written(raw, made):
+    """Quarry has ore by these names already: the game's id, any of the ways the game and the
+    price lists write raw ore, and the bare name have to come to the same. What's made of it can
+    have a name of its own."""
+    ids = {
+        o: (f"{i:08x}-0000-4000-8000-000000000001", f"{i:08x}-0000-4000-8000-000000000002")
+        for i, o in enumerate(ORES)
+    }
+    files = {}
+    for o, (ore, metal) in ids.items():
+        files[ore] = {"name": raw.format(o), "kind": "trade", "raw": metal}
+        files[metal] = {"name": made.format(o), "kind": "trade", "refined": True}
+    for rule in (Materials(files), Materials({})):
+        for o, (ore, metal) in ids.items():
+            ways = [rule.of(w.format(o)) for w in ("{} (Ore)", "{} (Raw)", "Raw {}", "{} (R)")]
+            ways += [rule.of(o, kind="ore"), rule.of(o.lower(), kind="ore")]
+            if rule.of("", ore).id:
+                ways.append(rule.of("", ore))
+                assert rule.made_of(o)[:3] == ("refined", made.format(o), metal)
+                assert rule.of(o, kind="refined") == rule.of("", metal) == rule.made_of(o)
+            assert {(w.kind, w.name, w.what_id) for w in ways} == {("ore", o, f"ore:{o.lower()}")}
+
+
+def test_ores_that_become_the_same_thing_stay_apart():
+    """Issue: three kinds of scrap that one material is made of were one ore."""
+    ids = [f"{x * 8}-0000-4000-8000-000000000001" for x in "abcd"]
+    names = ("Example Rubble", "Example Pieces", "Example Salvage")
+    files = {
+        i: {"name": n, "kind": "trade", "raw": ids[3]} for i, n in zip(ids, names, strict=False)
+    }
+    files[ids[3]] = {"name": "Example Bricks", "kind": "trade", "refined": True}
+    rule = Materials(files)
+    assert [rule.of("", i)[:2] for i in ids[:3]] == [("ore", n) for n in names]
+    assert {(m.name, m.kind) for m in rule.every()} == {
+        *((n, "ore") for n in names),
+        ("Example Bricks", "refined"),
+    }
+    assert {rule.made_of(n).name for n in names} == {"Example Bricks"}
+
+
+def test_the_games_own_entries_arent_offered():
+    odd = ("Power", "Heat", "Cooler", "Life Support", "Mixed Mining", "Example_Holder")
+    files = {str(i): {"name": n, "kind": "trade"} for i, n in enumerate((*odd, "Example Gas"))}
+    assert [m.name for m in Materials(files).every()] == ["Example Gas"]
+
+
+def test_a_job_gives_what_the_game_makes_of_its_ore():
+    """Not always by the ore's name; as bought or added by hand, it's then the same thing."""
+    book = Book({**FILES, ORE: {"name": "Raw Glimmer", "kind": "trade", "raw": METAL}})
+    ship = book.do("add", name="Hull", kind="ship")["thing"]
+    add(book, "Glimmer", "ore", 4, quality=640, into=ship)
+    r = book.tools.tool("refinery")
+    lines = [{"what": "Glimmer", "quality": 640, "amount": 4}]
+    r.start(ship, STATION, "XCR Reaction", lines, 5)
+    (job,) = r.state()["jobs"]
+    add(book, "Shinium", "refined", 1, quality=640, place=STATION)
+    r.collect(job["id"], {job["lines"][0]["id"]: 2})
+    (metal,) = r.state()["stock"]
+    assert (metal["what"], metal["amount"], metal["place"]) == ("Shinium", 3, STATION)
+
+
 def test_the_id_of_an_entry_is_the_same_whatever_language_the_game_is_in(rule):
     assert rule.of("Gold").what_id == rule.of("Gold (Ore)").what_id == "ore:gold"
     assert rule.of("Example Scrap").what_id == f"uuid:{SCRAP}"

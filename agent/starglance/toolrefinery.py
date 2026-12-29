@@ -436,11 +436,12 @@ class Refinery(Selling):
                     s._replace(via=jid, what=ln["what"], quality=ln["quality"]): x
                     for s, x in led.came(ln["id"]).items()
                 }
-                key = (ln["what"], "refined", ln["quality"])
+                metal = self.sessions.bought.materials.made_of(ln["what"])
+                key = (metal.name, "refined", ln["quality"])
                 kept = {
                     "source": "entered",
                     "t": t,
-                    "what_id": ore_id(ln["what"]),
+                    "what_id": metal.what_id,
                     "whose": self.sessions.handle,
                 }
                 if ship:

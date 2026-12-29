@@ -173,3 +173,8 @@ def test_every_kind_is_one_the_player_can_choose():
     assert used == set(SORTS)
     off = {"ammo", "meds", "food", "wear", "decor", "trade", "rest"}
     assert {k for k, s in SORTS.items() if not s.on} == off
+
+
+def test_how_a_name_is_drawn_is_no_part_of_it(g):
+    gas = g.material("Ex<font size='8'>2</font> Gas")
+    assert g.read()[gas]["name"] == "Ex2 Gas"

@@ -143,6 +143,8 @@ HEALING = "Healing"
 
 _GRENADE = re.compile(r"(^|_)gren(ade)?(_|$)", re.IGNORECASE)
 """In the class of a real one: the game has light sticks under the same type."""
+_MARKUP = re.compile(r"</?[A-Za-z][^<>]*>")
+"""How a name is to be drawn, a small figure in it: no part of what it's called."""
 _HOLDER = re.compile(r"\[?PH\b")
 """The start of a name that only holds a place for one."""
 
@@ -158,7 +160,7 @@ def sort_of(type_: str, sub: str, cls: str) -> str:
 class _Reading(Look):
     def called(self, key: Any) -> str:
         """The name for a key, on one line; "" for none, or one that isn't real."""
-        name = " ".join(self.text(key).replace("\\n", " ").split())
+        name = " ".join(_MARKUP.sub("", self.text(key)).replace("\\n", " ").split())
         return "" if _HOLDER.match(name) else name
 
     def item(self, record: Record) -> dict | None:

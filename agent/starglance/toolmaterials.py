@@ -79,7 +79,7 @@ class Material(NamedTuple):
     kind: str
     """``ore``, ``refined``, or ``COMMODITY``: goods no refinery makes."""
     name: str
-    """Raw ore goes by the name of what's made of it, as in Quarry: its kind says it's raw."""
+    """Raw ore goes by its own name without the word for raw, as in Quarry: its kind says it."""
     id: str | None = None
     """The game's own, in lower case."""
     known: bool = True
@@ -92,7 +92,9 @@ class Material(NamedTuple):
         return ours or (f"uuid:{self.id}" if self.id else None)
 
 
-_ORE_NAME = re.compile(r"(?:raw )?(.+?)(?: \((?:ore|raw|unrefined)\))?", re.IGNORECASE)
+_ORE_NAME = re.compile(r"(?:raw )?(.+?)(?: \((?:ore|raw|r|unrefined)\))?", re.IGNORECASE)
+_NO_GOODS = {"power", "heat", "cooler", "life support", "mixed mining"}
+"""What the game has among its materials for its own use, by its English words: never offered."""
 
 
 _INERT = re.compile(r"inert materials?\b", re.IGNORECASE)
@@ -114,13 +116,17 @@ class Materials:
         self._by_id: dict[str, Material] = {}
         self._by_name: dict[str, list[Material]] = {}
         """By what it's called here, and by the game's own name for it."""
+        self._made: dict[str, str] = {}
+        """Of an ore here, by its name: the id of what a refinery makes of it."""
         for rid, own in goods.items():
             if own["kind"] != "trade":
                 continue
-            made = goods.get(own.get("raw") or "")
             ore = _of_ore(own["name"])
-            if made is not None or own.get("raw") or ore:
-                one = Material(ORE, spelled(made["name"] if made else ore or own["name"]), rid)
+            if own.get("raw") or ore:
+                # Not by what's made of it: that can have another name, or be made of several.
+                one = Material(ORE, spelled(ore or own["name"]), rid)
+                if own.get("raw"):
+                    self._made.setdefault(one.name.casefold(), own["raw"])
             elif own.get("refined"):
                 one = Material(REFINED, spelled(own["name"]), rid)
             else:
@@ -143,15 +149,27 @@ class Materials:
             hits = sorted(hits, key=lambda x: (REFINED, COMMODITY, ORE).index(x.kind))
             if hit := next((x for x in hits if want in ("", x.kind)), None):
                 return hit
+        if want == REFINED and (one := self.made_of(name)).id is not None:
+            return one
         called = spelled(ore if ore and want != COMMODITY else name)
         if called in ORES:
             return Material(want or REFINED, called)
         return Material(want or COMMODITY, called, known=False)
 
+    def made_of(self, ore: str) -> Material:
+        """What a refinery makes of an ore, by its name here: as the game's files say, else by the
+        ore's own name."""
+        one = self._by_id.get(self._made.get(ore.casefold(), ""))
+        return one if one is not None and one.kind == REFINED else Material(REFINED, ore)
+
     def every(self, names: Iterable[str] = ()) -> list[Material]:
         """All there are to offer, by name: the game's, and those a price list names besides.
         Without the game's files, the ores everybody has too."""
-        found = [*self._by_id.values()]
+        found = [
+            x
+            for x in self._by_id.values()
+            if x.name.casefold() not in _NO_GOODS and "_" not in x.name
+        ]
         if not found:
             found = [Material(kind, ore) for ore in ORES for kind in (REFINED, ORE)]
         found += [self.of(x)._replace(known=True) for x in names if not _INERT.match(x)]
