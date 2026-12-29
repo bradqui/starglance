@@ -319,7 +319,7 @@ export const nearestOf = (m: DockMount): string[][] =>
     return [...p, ...steps.slice(1).map((_, i) => steps.slice(0, steps.length - 1 - i).join("/"))];
   });
 
-/** The line from a mount's row to its places on the ship (decision 0.1): straight out of the column,
+/** The line from a mount's row to its places on the ship (decision 447.1): straight out of the column,
  * then there. Several places share it, and it parts near them, so no two leave one row side by side. */
 export function lineTo([x, y]: [number, number], spots: [number, number][], out: 1 | -1): string {
   if (!spots.length) return "";

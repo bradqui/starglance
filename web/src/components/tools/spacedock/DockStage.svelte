@@ -98,7 +98,7 @@
   // ---------------------------------------------------------------- the lines
   /** Where each mount's line starts, and which way it goes, measured when the rows move and never per
    * frame: from the first row that can be changed, or the one that's pointed at. What's part of the
-   * ship, with nothing on it to change, has none (decision 0.1). */
+   * ship, with nothing on it to change, has none (decision 447.1). */
   let ends: Record<string, { from: [number, number]; out: 1 | -1 }> = {};
   /** The row that's pointed at, or has the focus. */
   let hot = $state("");
@@ -410,7 +410,7 @@
   .tip.left {
     transform: translate(calc(-100% - 16px), -50%);
   }
-  /* One panel for a side, as high as what's in it (decision 0.1). Nearly solid as it is, so the words
+  /* One panel for a side, as high as what's in it (decision 447.1). Nearly solid as it is, so the words
      are read whatever the ship does behind them. */
   .col {
     box-sizing: border-box;

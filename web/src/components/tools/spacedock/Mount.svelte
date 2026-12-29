@@ -1,7 +1,7 @@
 <script lang="ts">
   // A mount and what's on it (decision 378.1): a gun on a gimbal is a row inside the gimbal's, as
   // deep as it goes. One you can change is a raised key with an arrow. One that's part of the ship is
-  // flat, with a lock, and has nothing to pick. They differ by shape and sign, not only by color (0.1).
+  // flat, with a lock, and has nothing to pick. They differ by shape and sign, not only by color (447.1).
   import { t } from "../../../lib/lang/lang.svelte";
   import { calledAt, figureSaid, mountName, timesName, whereName, whereOf, type DockMount } from "../../../lib/spacedock";
   import Mount from "./Mount.svelte";
