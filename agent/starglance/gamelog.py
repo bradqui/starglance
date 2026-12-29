@@ -51,7 +51,7 @@ from starglance_shared import (
 from starglance_shared.shipid import ship_words
 
 from . import buying
-from .buying import Bought, Sold, Till
+from .buying import Bought, OreSold, Sold, Till
 from .direct import UNNAMED
 from .gamelang import Notices
 from .normalize import model_name
@@ -181,6 +181,7 @@ _INTERESTING = (
     "planet cells:",
     "Projected Start Location",
     "<CEntityComponent",
+    "CShoppingKioskContextComponent::",
 )
 
 
@@ -674,7 +675,7 @@ class LogState:
         """Every one this log says you got, for tool records that are opened later."""
         self.bought: list[Bought] = []
         """Everything this log says you bought, for the same."""
-        self.sold: list[Sold] = []
+        self.sold: list[Sold | OreSold] = []
         """And everything it says you asked to sell."""
         self._till = Till()
         self.session = Session()

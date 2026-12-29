@@ -9,6 +9,9 @@ and 410.3).
   said, so the Ledger asks too. The player can have it recorded by itself instead (``AUTO``), and
   is still asked when it can't be told which one went (``_certain``). One recorded by itself is
   told until it's seen, with an Undo of its own, since the player was in the game then.
+- **Raw ore** was sold to a refinery, and the log says no more than that (``buying.OreSold``,
+  decision 446.1). So the question has nothing to offer, and Quarry's own form for a sale is the
+  answer to it: once one is recorded, whichever way, nothing is left to ask.
 
 For both:
 
@@ -35,7 +38,7 @@ from .toolsales import price_of
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
-    from .buying import Sold
+    from .buying import OreSold, Sold
     from .toolchanges import Touched
     from .toolkit import Ask
     from .toolsessions import ToolSessions
@@ -47,6 +50,9 @@ SEEN = "sale_seen"
 REFINED, ITEM, POD = "refined", "item", "bag"
 ON_IT = (FITTED, "attached")
 """How a ship has what's a part of it: sold last."""
+ORE_SEEN = "ore_sale_seen"
+"""The same for raw ore, which has no item and no money. A type of its own, so that a version
+from before it leaves it alone."""
 SOLD, KEPT, BY_ITSELF = "sold", "kept", "auto"
 """What became of a sale: recorded, not one of yours, or recorded by itself and not seen yet."""
 
@@ -86,29 +92,75 @@ class SalesSeen:
 
     def __init__(self, sessions: ToolSessions) -> None:
         self.sessions = sessions
-        self._waiting: list[Sold] = []
+        self._waiting: list[Sold | OreSold] = []
         """Seen while the records couldn't be written."""
 
     # ------------------------------------------------------------ what the log said
 
-    def came(self, *new: Sold) -> None:
+    def came(self, *new: Sold | OreSold) -> None:
         store = self.sessions.store
         if store.newer or not (new := [*self._waiting, *new]):
             return
         self._waiting = []
+        known = {r["t"] for r in self._ore()}
+        # Only a sale of ore has no item. That's asked about by Quarry, when there's ore in it.
+        ore = [x for x in dict.fromkeys(new) if not hasattr(x, "item") and x.t not in known]
+        new = [x for x in new if hasattr(x, "item")]
         kept = {(self._item(r), r["t"]) for r in self._select()}
         fresh = [x for x in dict.fromkeys(new) if (x.item, x.t) not in kept and self._yours(x.item)]
-        if not fresh:
+        if not fresh and not ore:
             return
         try:
             with store.write(watching=True) as db:
+                for x in ore:
+                    self._keep_ore(db, x)
                 for x in sorted(fresh, key=lambda x: x.t):
                     self._keep_record(db, x)
         except NotNow:
-            self._waiting = new
+            self._waiting = [*ore, *new]
             return
         self.sessions.bought.named(*(x.item for x in fresh))
         self.sessions.changed()
+
+    def _keep_ore(self, db: sqlite3.Connection, x: OreSold) -> None:
+        self.sessions.ledger.record(
+            db,
+            tool=KEEPER,
+            type=ORE_SEEN,
+            direction="in",
+            measure=ORE_SEEN,
+            amount=0,
+            unit="aUEC",
+            t=x.t,
+            whose=x.whose or self.sessions.handle,
+            source="seen",
+            details={"place": x.place},
+        )
+
+    def _ore(self) -> list[sqlite3.Row]:
+        """The sales of raw ore seen, the last first."""
+        return self.sessions.store.db.execute(
+            "SELECT rowid, * FROM records WHERE type = ? AND tool = ? ORDER BY t DESC, rowid DESC",
+            (ORE_SEEN, KEEPER),
+        ).fetchall()
+
+    def ore_open(self, since: int) -> list[sqlite3.Row]:
+        """Those that wait for an answer: none from before the last sale of ore that was
+        recorded (``since``), which was for them."""
+        return [r for r in self._ore() if r["t"] > since and "answer" not in self._own(r)]
+
+    def ore_place(self, row: sqlite3.Row) -> str | None:
+        return self._own(row).get("place")
+
+    def ore_kept(self, db: sqlite3.Connection, rid: str) -> None:
+        """No ore was sold: that one and those before it aren't asked about again."""
+        rows = self.ore_open(0)
+        last = next((r for r in rows if r["id"] == rid), None)
+        if last is None:
+            raise Invalid("That was answered already.", "sales.answered_already")
+        for r in rows:
+            if (r["t"], r["rowid"]) <= (last["t"], last["rowid"]):
+                self._set(db, r, answer=KEPT)
 
     def _keep_record(self, db: sqlite3.Connection, x: Sold) -> None:
         rid = self.sessions.ledger.record(
@@ -184,7 +236,7 @@ class SalesSeen:
             ):
                 tid, name = who(h)
                 by.setdefault(tid if games_own(tid) else name.casefold(), []).append(h)
-        return Stock(by, led.counts())
+        return Stock(by, self.sessions.counted())
 
     def _lots(
         self, item: str, stock: Stock, by: int | None = None, place: str | None = None

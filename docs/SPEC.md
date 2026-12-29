@@ -910,6 +910,13 @@ What Compact still did better was the top bar: in the app's window, under about 
 
 **420.2. Several sales recorded without asking are one line that opens (2026-12-29):** 410.3 lists them at the top of the Ledger, each with its Undo, until the player presses OK. After five sales the card and a question took so much of a small laptop's screen (1366×768) that the list had room for two rows. The maintainer chose **one line, "5 sales recorded from the game's log", with Show and OK.** A single sale shows in full, as before. Opened by the player, it stays open while some are undone and when another sale comes in; it's folded again the next time there are several. OK does what it did: all of them were seen. With the keyboard, Undo goes on to the next sale's. `SoldAlone.svelte`.
 
+**439.1. "On a list" is about the open lists, and a finished one only remembers (2026-12-29):** a player finished a shopping list, and its things in the Ledger still said **On a list** (issue #434). What was got for a list is a claim on the entry, and finishing the list leaves the claims, since a finished list still says what was got and what it cost, and what was got for which ship (393.1). So one claim meant two things: that this was got for a list, and that a list waits for it. Now a tool says which of its claims are only remembered (`Tool.remembers`), and each use goes by what it asks:
+
+- **Something waits for it: the open lists only** (`ToolSessions.counted`). The mark in the Ledger and in Bought, "A list in Requisitions wants it again" after a loss, and a sale in the game's log: what a finished list has can be the one that went, and it's no reason to ask (410.3).
+- **It was got for a list: every claim, as before** (`Ledger.counts`). What a finished list has isn't offered for a new one, and a loadout's part on it isn't counted for an open list as well: one thing is got for one list, and the finished one would forget it. Removing a ship or an item in the Ledger still asks, or leads to the list, as it was really yours: else what it cost would go with it (380.4).
+
+Opened again, a list counts on its things as before, with nothing to redo. So that nobody wonders why such a thing isn't offered for a new list, the opened thing says **On a finished list**, in gray, and a purchase says which list and that it's finished; there's nothing to take off there until the list is opened again.
+
 **442.1. Refined material and raw ore are changed in the Ledger like anything else (2026-12-29):** the owner had silicon and tin from a refinery job in the Ledger, with none of the buttons a trade good has: "Another tool keeps that" (issue #433). Their rule: things behave the same way however they were added. So what a thing is decides what can be said of it, not which tool made its entry (this changes 356.4). **Move, Used, Sold, Lost, Still there and Remove** are on refined material anywhere, and on raw ore in a ship's own hold or at a place. What's in a refinery's job stays Refinery's, as the terminal has it, and what's in a pod stays Quarry's, with the pod.
 
 - **One line for each place and quality still holds** (`Ledger.pour`): moved onto the same material, it joins it, with where it came from and what lists count on, and the answer names the line it's now. Undo parts them again as they were (`put_back` of an entry that ended). No change could end an entry before.
@@ -919,6 +926,17 @@ What Compact still did better was the top bar: in the app's window, under about 
 - **Refinery's own buttons** work on any refined material, bought too: those were shown and refused.
 
 Nothing changes in the file's format, and an older version reads and changes what this one wrote.
+
+**446.1. After raw ore is sold at the ore console, Quarry asks what it was (2026-12-29):** a player sold ore there and nothing happened (issue #429). The console writes other lines than a commodity's sale (410.1): that **Sell to Refinery** was pressed, that the game's own question was answered, and that a request was sent. None of them says which ore, how much, from which ship, for what, or whether it went through. So nothing is recorded by itself, and there's nothing to offer either: **Did you sell raw ore?** opens the form Quarry has for a sale (327.1), with where the log says it was and the ore of the ship you were in last, or of another that has some.
+
+- **One price for an ore, whatever its qualities.** The console adds them up, so the form asks what you got once for each ore and shares it by the SCU, here and on a ship's card. An ore of one quality is a single line, as before. A quality that stayed aboard is 0.
+- **All three lines, in that order, make a sale** (`buying.OreSold`). The seven requests seen, in 219 logs, were all sales, but nobody has shown yet that an order to refine ore doesn't write one too.
+- **It's asked in Quarry,** whose sales those are, **and at the top of the Ledger,** which leads there, since that's where a player looks after a sale. It's one question, however many sales wait.
+- **It's answered by a sale,** wherever that's entered: once one is recorded from after the log's, nothing is left to ask. If that sale is taken back, the question is there again. A handover for a contract isn't one. **No, I still have it** ends it for that sale and those before.
+- **Only with ore from before it** in a ship on Quarry's list. Otherwise there's nothing it could have been.
+- **It's kept as a record of its own type** (`ore_sale_seen`), so an older version leaves it alone.
+
+A screenshot of the sale could fill in the same form later (issue #428).
 
 **448.1. Material can be added by hand, and one rule says what it is (2026-12-29):** a player couldn't add gold to the Ledger (issue #424). Typed there it became an item, counted in pieces, that Refinery knew nothing of. The owner wants to add anything: "I may want to add things I mined and refined but didn't go through the quarry/refinery process. The goal is to be flexible." So **Add** has **Material** between Item and Ship: ore, refined or a commodity, by the SCU, with a quality for the first two if it's known, at a place, in a ship or on you. It makes the entry that a job, a ship's update or a purchase would, so it joins the same material there, and every tool treats it alike (442.1).
 

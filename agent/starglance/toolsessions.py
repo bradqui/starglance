@@ -25,7 +25,7 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
-from .buying import Bought, Sold
+from .buying import Bought, OreSold, Sold
 from .errors import Invalid, beside, said
 from .gamelog import Destroyed, Ended, Received
 from .runtime import GameState, now_ms
@@ -201,6 +201,15 @@ class ToolSessions:
             self._failed("sessions", "pods")
         self._taken = self.store.db.total_changes
 
+    def remembered(self) -> set[tuple[str, str]]:
+        """Every tool's claims that only remember what was got (``Tool.remembers``)."""
+        return {x for t in self.tools.values() for x in t.remembers()}
+
+    def counted(self) -> dict[str, float]:
+        """How much of each entry something still waits for or keeps, as ``Ledger.counts`` has
+        it, without what's only remembered."""
+        return self.ledger.counts(self.remembered())
+
     def activity(self) -> str | None:
         """What the running session is of."""
         return self._activity_of(self.running) if self.running else None
@@ -271,12 +280,16 @@ class ToolSessions:
         except Exception:
             self._failed("sessions", "purchases")
 
-    def sales(self, *said: Sold) -> None:
+    def sales(self, *said: Sold | OreSold) -> None:
         """The game's log says you asked to sell something, just now or before this was opened."""
         try:
             self.sold.came(*said)
         except Exception:
             self._failed("sessions", "sales")
+
+    def unsaid_sale(self) -> dict | None:
+        """The sale in the log a tool asks about since nothing says what was sold."""
+        return next((x for t in self.tools.values() if (x := t.unsaid_sale())), None)
 
     @property
     def place(self) -> str | None:

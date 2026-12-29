@@ -85,7 +85,8 @@
 {/if}
 
 {#snippet listed(x: Thing)}
-  {#if x.counted}<span class="chip waychip listed" title={t("ledger.listed.title", { tool: toolName("shopping") })}>{x.counted === x.n ? t("ledger.row.listed") : t("ledger.listed.some", { amount: amount(x, x.counted) })}</span>{/if}
+  {#if x.counted}<span class="chip waychip listed" title={t("ledger.listed.title", { tool: toolName("shopping") })}>{x.counted === x.n ? t("ledger.row.listed") : t("ledger.listed.some", { amount: amount(x, x.counted) })}</span>
+  {:else if x.finished}<span class="chip">{t("ledger.listed.finished")}</span>{/if}
 {/snippet}
 
 {#if it.name === null || same.parts.length > 1}

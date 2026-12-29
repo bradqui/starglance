@@ -16,11 +16,12 @@
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { snug } from "../../../lib/snug.svelte";
-  import { toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { pickTool, toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import "../shop.css";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
   import SoldAlone from "../SoldAlone.svelte";
+  import OreAsk from "../OreAsk.svelte";
   import SoldAsk from "../SoldAsk.svelte";
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
@@ -405,6 +406,10 @@
       </div>
     {/if}
     {#if listShown && !prints && !stands && !tracks}
+      {#if shop?.sold_ore}
+        {@const ore = shop.sold_ore}
+        <OreAsk seen={ore} {now} {writes} busy={cargo.busy} say={t("ledger.detail.open", { tool: toolName("mining") })} onsay={() => pickTool("mining")} onno={() => void changeCargo({ action: "not_sold", id: ore.id }, "mining")} />
+      {/if}
       <SoldAsk seen={shop?.sold ?? []} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
       <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
     {/if}

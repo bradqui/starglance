@@ -442,6 +442,7 @@
 {"told": [{"code": "cargo.did_still_have_thing_scu", "values": {"thing": "Example Shield", "scu": 3.2}}], "english": "You still have Example Shield and 3.20 SCU."},
 {"told": [{"code": "cargo.did_still_have_thing", "values": {"thing": "Example Shield"}}], "english": "You still have Example Shield."},
 {"told": [{"code": "cargo.did_list_still_counts"}], "english": "Your list still counts it."},
+{"told": [{"code": "sales.did_ore_still_yours"}], "english": "Your ore is still yours."},
 {"told": [{"code": "reputation.did_title_for", "values": {"title": "clear the depot", "faction": "Example Watch"}}], "english": "clear the depot: for Example Watch."},
 {"told": [{"code": "shopping.where_got_for", "values": {"list": "Shopping list"}}], "english": "got for Shopping list"},
 {"told": [{"code": "shopping.where_in", "values": {"holder": "Hauler"}}], "english": "in Hauler"},

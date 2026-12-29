@@ -23,6 +23,15 @@ export interface SaleSeen {
   lots?: string[];
 }
 
+/** Raw ore was sold, by the game's log, which doesn't say what, how much or for what (decision 446.1). */
+export interface OreSeen {
+  id: string;
+  t: number;
+  place: string | null;
+  /** The ships in Quarry that have ore from before it, the likeliest first. */
+  ships: string[];
+}
+
 /** An item's sale that was recorded without asking, and not seen yet. */
 export interface SoldAlone {
   id: string;

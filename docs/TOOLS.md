@@ -64,6 +64,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **What a material is, one rule says** (448.1): `sessions.bought.materials.of(name, item, kind)` gives its kind, its name in the records and its `what_id`, from the player's game files or from the name alone, and always has an answer (`known` is False for a name nobody knows). Enter none by a rule of your own: the same metal would be two things.
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
+- **A claim can be over:** a finished list keeps its claims, since it remembers what was got, but waits for nothing (439.1). Your tool says which those are in `remembers()`. Ask `sessions.counted()` whether something is still waited for (a mark, a warning), and `ledger.counts()` or `spare` whether it's free for something new.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
 - **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`. A part fitted to a ship (`how` is `FITTED`) is in use, so it's never spare. Only Spacedock fits one (`fitting.py`), and it goes along when its ship moves.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
@@ -112,6 +113,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined` or `crafted`.
 - **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
 - **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
+- **A sale that says nothing of what was sold** (raw ore, 446.1) is the question of the tool that keeps such sales: it answers `unsaid_sale()`, and the Ledger leads to it. Its own form is the answer, and a sale recorded since ends the question.
 - **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
 - **`unbuy` leaves these alone.** What the log told of is taken back in Bought only.
 

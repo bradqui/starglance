@@ -57,6 +57,8 @@
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
+  import OreAsk from "../OreAsk.svelte";
+  import SellForm from "./SellForm.svelte";
   import ShipCard from "./ShipCard.svelte";
   import Wanted from "./Wanted.svelte";
 
@@ -295,6 +297,12 @@
     }
   }
 
+  // Did you sell ore? The form for it is in the question itself (decision 446.1).
+  let soldOpen = $state(false);
+  let soldFrom = $state("");
+  const soldShips = $derived((m.sold_ore?.ships ?? []).map((id) => m.ships.find((s) => s.id === id)).filter((s) => !!s));
+  const soldShip = $derived(soldShips.find((s) => s.id === soldFrom) ?? soldShips[0]);
+
   // + Ship: one you own that isn't here yet (`shipPick`), or another, typed.
   const owned = $derived(m.owned ?? []);
   let shipPick = $state("");
@@ -530,6 +538,19 @@
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
+  {#if m.sold_ore && soldShip}
+    {@const seen = m.sold_ore}
+    <OreAsk {seen} {now} {writes} {busy} say={t("sell.ore.say")} open={soldOpen} onsay={() => (soldOpen = true)} onno={() => void call({ action: "not_sold", id: seen.id })}>
+      {#snippet form()}
+        {#if soldShips.length > 1}
+          <label class="set-field soldfrom"><span>{t("sell.ore.ship")}</span><select class="set-select" value={soldShip.id} onchange={(e) => (soldFrom = e.currentTarget.value)}>{#each soldShips as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
+        {/if}
+        {#key soldShip.id}
+          <SellForm ship={soldShip} lines={shipLines(m, soldShip)} {slots} dirty={open && dirty} at={seen.place} onclose={() => (soldOpen = false)} onresult={fail} />
+        {/key}
+      {/snippet}
+    </OreAsk>
+  {/if}
   <section class="card panel-frame summary" aria-label={t("quarry.now.title")}>
     <div class="nowrow">
       <span class="label">{t("quarry.now.title")}</span>
@@ -780,6 +801,9 @@
 {#if settings}<MiningSettings {m} {mats} {now} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
 
 <style>
+  .soldfrom {
+    max-width: 260px;
+  }
   .mining {
     display: flex;
     flex-direction: column;

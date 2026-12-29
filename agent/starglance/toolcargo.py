@@ -578,8 +578,18 @@ class Cargo(Changing):
         """What the tools that keep them call these, where that isn't what was entered."""
         return {i: n for t in self.sessions.tools.values() for i, n in t.titles(rows).items()}
 
-    def _thing(self, h: sqlite3.Row, counted: dict[str, float], titles: dict[str, str]) -> dict:
-        also = self.ledger.others(h, self.id)
+    def _things(self, rows: list[sqlite3.Row], titles: dict[str, str]) -> list[dict]:
+        counted, every = self.sessions.counted(), self.ledger.counts()
+        return [self._thing(h, counted, every, titles) for h in rows]
+
+    def _thing(
+        self,
+        h: sqlite3.Row,
+        counted: dict[str, float],
+        every: dict[str, float],
+        titles: dict[str, str],
+    ) -> dict:
+        also, n = self.ledger.others(h, self.id), counted.get(h["id"], 0.0)
         return {
             "id": h["id"],
             "what": titles.get(h["id"], h["what"]),
@@ -595,7 +605,8 @@ class Cargo(Changing):
             "ready": h["ready_at"],
             "source": h["source"],
             "t": h["last_known"],
-            "counted": rounded(counted.get(h["id"], 0.0)),
+            "counted": rounded(n),
+            "finished": every.get(h["id"], 0.0) - n > EPS,
             "also": also._asdict(),
             "free": self._changes(h, also),
             "removable": self._changes(h, also) and (self._yours(h) or self._removable(h, also)),
@@ -605,13 +616,12 @@ class Cargo(Changing):
 
     def state(self) -> dict:
         led, since = self.ledger, self._since()
-        counted = led.counts()
         have, gone = led.everything(), led.left(LEFT, RECENT, since)
         late, past = led.left_count(LEFT, since)
         titles = self._titles([*have, *gone])
         return {
-            "things": [self._thing(h, counted, titles) for h in have],
-            "gone": [self._thing(h, counted, titles) for h in gone],
+            "things": self._things(have, titles),
+            "gone": self._things(gone, titles),
             "gone_older": late - len(gone),
             "gone_past": past,
             "days": self.days,
@@ -663,8 +673,7 @@ class Cargo(Changing):
         """More of what's gone than the page gets by itself: the last ``most``."""
         most = int(min(max(ask.number("most"), 0), MOST_GONE))
         gone = self.ledger.left(LEFT, most, self._since())
-        counted, titles = self.ledger.counts(), self._titles(gone)
-        return {"rows": [self._thing(h, counted, titles) for h in gone]}
+        return {"rows": self._things(gone, self._titles(gone))}
 
     def do_look(self, ask: Ask) -> dict:
         """What the public price lists this PC has know of your items and ships: their section,
@@ -1444,7 +1453,11 @@ class Cargo(Changing):
     def _sales(self) -> dict:
         """What's asked about, and what was recorded without asking."""
         seen = self.sessions.sold
-        return {"sold": seen.asks(COMMODITY, ITEMS), "by_itself": seen.by_itself()}
+        return {
+            "sold": seen.asks(COMMODITY, ITEMS),
+            "by_itself": seen.by_itself(),
+            "sold_ore": self.sessions.unsaid_sale(),
+        }
 
     def do_sale(self, ask: Ask) -> dict:
         """Yes, that was sold: all of it, or as much as is said, for what the game's log has or
@@ -1621,7 +1634,7 @@ class Cargo(Changing):
             raise Invalid("That isn't a ship of yours.", "cargo.not_your_ship")
 
         def work(db, touched, t):
-            counted = self.ledger.counts()
+            counted = self.sessions.counted()
             gone = self.sessions.yours.destroyed(db, touched, h, t)
             said = gone.emptied_said()
             if any(r["id"] in counted for r in gone.lost):
@@ -1683,7 +1696,7 @@ class Cargo(Changing):
                 self._lost(db, [h, *full] if full else [h], n, t, gone)
                 if full:
                     said = sentences(said, *Destroyed(h, full, []).lost_said())
-            if why == "lost" and not self.ledger.counts().keys().isdisjoint(
+            if why == "lost" and not self.sessions.counted().keys().isdisjoint(
                 [gone, *(r["id"] for r in rows)]
             ):
                 said = sentences(said, _wanted_again())
@@ -1794,7 +1807,7 @@ class Cargo(Changing):
 
         def work(db, touched, t):
             touched("entry", eid)
-            data, counted = {}, led.counts()
+            data, counted = {}, self.sessions.counted()
             said = [did("{name} is no longer recorded as yours.", "tools.did_forgotten", name=name)]
             if stay:
                 self._stay(db, touched, h, self._things_in(eid), t)

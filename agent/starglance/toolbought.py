@@ -495,7 +495,7 @@ class Purchases:
     def shown(self, rows: list[sqlite3.Row], said: Said) -> list[dict]:
         led = self.sessions.ledger
         went = led.went([r["id"] for r in rows])
-        tools = self.sessions.tools.values()
+        tools, over = self.sessions.tools.values(), self.sessions.remembered()
         out = []
         for r in rows:
             own, item, back = self.own(r), self.item(r), r["type"] == BACK
@@ -507,7 +507,8 @@ class Purchases:
             for kind, line, n in led.claims_on(eids) if eids else ():
                 called = next((x for tool in tools if (x := tool.list_of(kind, line))), None)
                 if called is not None:
-                    counts.append({"need": line, "list": called, "n": rounded(n)})
+                    done = (kind, line) in over
+                    counts.append({"need": line, "list": called, "n": rounded(n), "done": done})
             became = next((s for s in reversed(gone) if s in WENT), None) if not live else None
             if own.get("answer") == RENTED:
                 became = RENTED

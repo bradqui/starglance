@@ -34,8 +34,10 @@ export interface Thing {
   ready: number | null;
   source: string;
   t: number | null;
-  /** How much of it a list counts on. */
+  /** How much of it an open list counts on. */
   counted: number;
+  /** Some of it was got for a list that's finished (decision 439.1). */
+  finished?: boolean;
   /** What else uses it: other tools' details, and lists. */
   also: Also;
   /** It's changed here: no other tool runs it (decision 356.4), or it's a ship of yours (380.4). */

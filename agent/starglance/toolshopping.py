@@ -1359,6 +1359,17 @@ class Shopping(Changing):
         ).fetchone()
         return row["name"] if row is not None else None
 
+    def remembers(self) -> set[tuple[str, str]]:
+        """What the finished lists have. Opened again, a list counts on it as before."""
+        return {
+            (FOR, r["id"])
+            for r in self.db.execute(
+                "SELECT n.id FROM needs n JOIN needs_lists l ON l.id = n.list_id "
+                "WHERE l.tool = ? AND l.state = 'done'",
+                (self.id,),
+            )
+        }
+
     def do_count(self, ask: Ask) -> dict:
         """A purchase counts for a line that wants it: the player's yes, where purchases are
         asked about. It goes in the Ledger if it isn't there. More than the line wants stays

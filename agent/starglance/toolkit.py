@@ -193,6 +193,11 @@ class Tool:
     def seen(self, ship: str | None, place: str | None, t: int) -> None:
         """The ship you're in and where, every frame; (None, None) as you leave the game."""
 
+    def unsaid_sale(self) -> dict | None:
+        """A sale in the game's log that doesn't say what was sold, and that this tool asks
+        about, as it keeps such sales: ``id``, ``t`` and ``place``."""
+        return None
+
     def session_started(self, ship: str | None) -> None:
         """One of its sessions started, with you in ``ship``."""
 
@@ -232,6 +237,11 @@ class Tool:
         """The name of the list a claim is for (its ``for_kind`` and ``for_id``), if it's one
         of this tool's."""
         return None
+
+    def remembers(self) -> set[tuple[str, str]]:
+        """Its claims (``for_kind`` and ``for_id``) that only remember what was got, for a list
+        that's finished: nothing waits for those things any more."""
+        return set()
 
     def wears(self, ship: str) -> list[Worn]:
         """The parts it keeps itself, as entries of its own, that are on a ship or could go on

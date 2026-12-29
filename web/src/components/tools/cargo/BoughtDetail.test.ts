@@ -41,6 +41,17 @@ describe("a purchase", () => {
       expect(buttons(html)).not.toContain("Move"); // one way to move it
     }
   });
+  it("leaves what a finished list has alone, and says that it's finished", () => {
+    const of = (done: boolean) => page({ entries: ["t"], left: 2, counts: [{ need: "n", list: "Hauler refit", n: 2, done }] }, true, [cola]);
+    expect(of(false)).toMatch(/2 counted for Hauler refit<[\s\S]*Not for this list/);
+    expect(of(true)).toContain("2 counted for Hauler refit (finished)");
+    expect(of(true)).not.toContain("Not for this list");
+    const thing = (o: Partial<Thing>) => render(ThingDetail, { props: { same: { first: { ...cola, ...o }, parts: [{ ...cola, ...o }], n: 2 } as unknown as Same, all: [cola], known: undefined, now: 0, prefs: {} as Prefs, back: false, writes: true, ships: [], here: "", bought: [], onpick() {}, onchanged() {}, onclose() {} } }).body;
+    expect(thing({ counted: 2 })).toContain("On a list");
+    expect(thing({ finished: true })).toContain("On a finished list");
+    expect(thing({ finished: true })).not.toContain("On a list");
+    expect(thing({ counted: 1, finished: true })).toContain("1 on a list");
+  });
   it("is only to read on a device that can't change it", () => {
     for (const o of [{}, { name: null, kind: null }, { asks: true, kind: "ships" }, { entries: ["t"], left: 2 }]) {
       const text = page(o, false, [cola]);
