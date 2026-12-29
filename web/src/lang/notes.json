@@ -3123,6 +3123,7 @@
   "sell.why.handed": { "note": "Handed in for a contract, not sold." },
   "sell.form.head.got": { "max": 14, "note": "A column's head: what a sale brought in." },
   "sell.form.head.paid": { "max": 14, "note": "A column's head: what a contract paid." },
+  "sell.form.qualities": { "note": "Beside an ore's name, over its lines: the player has it in {n} qualities (0 to 1000), and types one price for all of them." },
   "sell.list.row": { "note": "{when} is a time or a date, {what} an ore's name and quality." },
   "sell.runs.of": { "note": "A run is a mining session. {days} is a list of days: Sun 20 Dec and Mon 21 Dec." },
   "sell.list.older_where": { "locked": true },

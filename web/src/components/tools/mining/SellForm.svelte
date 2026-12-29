@@ -1,12 +1,14 @@
 <script lang="ts">
   // Raw ore and inert sold from a ship, or handed in for a contract (decision 327.1). A line is
-  // sold when what it got is typed: its amount starts as all of it.
+  // sold when what it got is typed: its amount starts as all of it. An ore of several qualities has one
+  // price, as the game's console has, shared by the SCU.
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { whatAt, whatName } from "../../../lib/toolwords";
   import { t, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, miningCall, oreColour, qualityLabel, scu, type MLine, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
+  import { shared } from "../../../lib/sales";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Seg from "../../settings/Seg.svelte";
   import PlaceField from "../PlaceField.svelte";
@@ -35,38 +37,49 @@
 
   let why = $state<"sold" | "handed in">("sold");
   let place = $state(untrack(() => at ?? (ship.aboard ? (ship.place ?? "") : "")));
-  let typed = $state<Record<string, { amount?: string; got?: string }>>({});
-  const set = (key: string, change: { amount?: string; got?: string }) => (typed = { ...typed, [key]: { ...typed[key], ...change } });
+  let typed = $state<Record<string, string>>({});
+  const set = (key: string, text: string) => (typed = { ...typed, [key]: text });
 
-  const rows = $derived(
-    lines
-      .filter((l) => l.amount >= 0.005)
-      .map((l) => {
-        const key = lineKey(l);
-        const amount = typed[key]?.amount ?? typedAmount(Math.round(l.amount * 100) / 100);
-        const got = typed[key]?.got ?? "";
-        const name = whatAt(l);
+  /** The lines of each ore, whatever their quality: the console pays for the ore. */
+  const ores = $derived.by(() => {
+    const by = new Map<string, MLine[]>();
+    for (const l of lines) if (l.amount >= 0.005) by.set(`${l.kind}|${l.what}`, [...(by.get(`${l.kind}|${l.what}`) ?? []), l]);
+    return [...by].map(([key, own]) => {
+      const name = own.length > 1 ? whatName(own[0]) : whatAt(own[0]);
+      const got = typed[key] ?? "";
+      const price = parseAmount(got);
+      const rows = own.map((l) => {
+        const k = lineKey(l);
+        const amount = typed[k] ?? typedAmount(Math.round(l.amount * 100) / 100);
         const x = parseAmount(amount);
-        const price = parseAmount(got);
-        const bad =
-          price == null
-            ? ""
-            : Number.isNaN(price)
-              ? t("sell.form.bad.price", { name })
-              : x == null || !(x >= 0.005) || x > l.amount + 0.006
-                ? t("sell.form.bad.amount", { name, amount: scu(l.amount) })
+        // One quality of several can stay: 0, or nothing.
+        const bad = x == null ? own.length === 1 : Number.isNaN(x) || (x < 0.005 && (own.length === 1 || x !== 0)) || x > l.amount + 0.006;
+        return { l, key: k, name: whatAt(l), amount, x: x ?? 0, bad };
+      });
+      const off = rows.find((r) => r.bad);
+      const bad =
+        price == null
+          ? ""
+          : Number.isNaN(price)
+            ? t("sell.form.bad.price", { name })
+            : off
+              ? t("sell.form.bad.amount", { name: off.name, amount: scu(off.l.amount) })
+              : rows.every((r) => r.x === 0)
+                ? t("sell.form.bad.amount", { name, amount: scu(own.reduce((a, l) => a + l.amount, 0)) })
                 : "";
-        return { l, key, name, amount, got, x: x ?? 0, price, bad };
-      }),
-  );
-  const going = $derived(rows.filter((r) => r.price != null));
-  const wrong = $derived(rows.find((r) => r.bad)?.bad ?? "");
+      const parts = shared(price || 0, rows.map((r) => r.x));
+      return { key, name, got, price, bad, rows: rows.map((r, n) => ({ ...r, price: parts[n] })) };
+    });
+  });
+  const sold = $derived(ores.filter((o) => o.price != null));
+  const going = $derived(sold.flatMap((o) => o.rows.filter((r) => r.x > 0)));
+  const wrong = $derived(ores.find((o) => o.bad)?.bad ?? "");
   const says = $derived.by(() => {
     if (dirty) return t("quarryform.save_first", { contents: t("quarry.contents.update") });
     if (wrong) return wrong;
     if (!going.length) return why === "sold" ? t("sell.form.hint.sold") : t("sell.form.hint.handed");
     const n = going.reduce((a, r) => a + r.x, 0);
-    const sum = going.reduce((a, r) => a + (r.price ?? 0), 0);
+    const sum = going.reduce((a, r) => a + r.price, 0);
     return t("sell.form.sum", { amount: scu(n), price: whole(sum) });
   });
 
@@ -91,12 +104,27 @@
     <PlaceField bind:value={place} label={t("sell.where")} placeholder={t("sell.not_entered")} />
   </div>
   <div class="ln head"><span>{t("sell.form.head.aboard")}</span><span class="r">{t("quarryform.unit.scu")}</span><span class="r">{why === "sold" ? t("sell.form.head.got") : t("sell.form.head.paid")}</span></div>
-  {#each rows as r (r.key)}
-    <div class="ln">
-      <span class="nm"><i class="sw" style:background={oreColour(r.l, slots)}></i><span>{whatName(r.l)}{#if r.l.kind !== "inert"} <span class="muted num q">{qualityLabel(r.l.quality)}</span>{/if}</span></span>
-      <input class="set-input num" inputmode="decimal" aria-label={t("sell.form.line.scu", { name: r.name })} value={r.amount} oninput={(e) => set(r.key, { amount: e.currentTarget.value })} />
-      <input class="set-input num" inputmode="numeric" aria-label={t("sell.form.line.auec", { name: r.name })} placeholder="–" value={r.got} oninput={(e) => set(r.key, { got: e.currentTarget.value })} />
-    </div>
+  {#snippet paid(o: (typeof ores)[number])}
+    <input class="set-input num got" inputmode="numeric" aria-label={t("sell.form.line.auec", { name: o.name })} placeholder="–" value={o.got} oninput={(e) => set(o.key, e.currentTarget.value)} />
+  {/snippet}
+  {#each ores as o (o.key)}
+    {#if o.rows.length > 1}
+      <div class="ln ore">
+        <span class="nm"><i class="sw" style:background={oreColour(o.rows[0].l, slots)}></i><span>{o.name} <span class="muted q">{t("sell.form.qualities", { n: o.rows.length })}</span></span></span>
+        {@render paid(o)}
+      </div>
+    {/if}
+    {#each o.rows as r (r.key)}
+      <div class="ln" class:one={o.rows.length > 1}>
+        {#if o.rows.length > 1}
+          <span class="nm num muted">{qualityLabel(r.l.quality)}</span>
+        {:else}
+          <span class="nm"><i class="sw" style:background={oreColour(r.l, slots)}></i><span>{whatName(r.l)}{#if r.l.kind !== "inert"} <span class="muted num q">{qualityLabel(r.l.quality)}</span>{/if}</span></span>
+        {/if}
+        <input class="set-input num" inputmode="decimal" aria-label={t("sell.form.line.scu", { name: r.name })} value={r.amount} oninput={(e) => set(r.key, e.currentTarget.value)} />
+        {#if o.rows.length === 1}{@render paid(o)}{/if}
+      </div>
+    {/each}
   {/each}
   <p class="small" class:warn={dirty || !!wrong} aria-live="polite">{says}</p>
   <span class="acts">
@@ -138,6 +166,15 @@
   .ln.head {
     font-size: 0.74rem; /* not a .label: its capitals would make aUEC AUEC */
     color: var(--text-3);
+  }
+  .got {
+    grid-column: 3;
+  }
+  .ore .nm {
+    grid-column: 1 / 3;
+  }
+  .one .nm {
+    padding-left: 16px; /* under its ore's name, past the color */
   }
   .r,
   .ln .set-input {
@@ -181,10 +218,10 @@
   }
   /* A phone: the name has a line of its own, over its numbers. */
   @container (max-width: 320px) {
-    .ln:not(.head) .nm {
+    .ln:not(.head, .one, .ore) .nm {
       grid-column: 1 / -1;
     }
-    .ln:not(.head) .nm + .set-input {
+    .ln:not(.head, .one, .ore) .nm + .set-input {
       grid-column: 2;
     }
   }

@@ -63,6 +63,8 @@
     flex-direction: column;
     gap: 10px;
     min-width: 0;
+  }
+  .form > :global(*) {
     max-width: 640px;
   }
 </style>

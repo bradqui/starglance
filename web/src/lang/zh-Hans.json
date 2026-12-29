@@ -6239,6 +6239,7 @@
   "sell.form.head.paid": "报酬，aUEC",
   "sell.form.line.scu": "{name}：SCU",
   "sell.form.line.auec": "{name}：aUEC",
+  "sell.form.qualities": "{n, plural, other {# 种品质}}",
   "sell.form.bad.price": "{name}：所得要填数字，比如 26000。",
   "sell.form.bad.amount": "{name}：最多 {amount} SCU。",
   "sell.form.hint.sold": "为你卖掉的每一种填上所得。",

@@ -6239,6 +6239,7 @@
   "sell.form.head.paid": "보수 aUEC",
   "sell.form.line.scu": "{name}: SCU",
   "sell.form.line.auec": "{name}: aUEC",
+  "sell.form.qualities": "{n, plural, other {품질 #종류}}",
   "sell.form.bad.price": "{name}: 받은 금액은 숫자로 입력합니다(예: 26000).",
   "sell.form.bad.amount": "{name}: 최대 {amount} SCU.",
   "sell.form.hint.sold": "판매한 것마다 받은 금액을 입력하세요.",

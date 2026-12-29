@@ -6132,6 +6132,7 @@
   "sell.form.head.paid": "Payé, aUEC",
   "sell.form.line.scu": "{name}\u00a0: SCU",
   "sell.form.line.auec": "{name}\u00a0: aUEC",
+  "sell.form.qualities": "{n, plural, one {# qualité} other {# qualités}}",
   "sell.form.bad.price": "{name}\u00a0: ce que vous en avez reçu est un nombre, 26000.",
   "sell.form.bad.amount": "{name}\u00a0: jusqu’à {amount}\u00a0SCU.",
   "sell.form.hint.sold": "Saisissez ce que vous avez reçu pour chacun de ceux que vous avez vendus.",

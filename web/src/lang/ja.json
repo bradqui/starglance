@@ -6239,6 +6239,7 @@
   "sell.form.head.paid": "報酬 aUEC",
   "sell.form.line.scu": "{name}：SCU",
   "sell.form.line.auec": "{name}：aUEC",
+  "sell.form.qualities": "{n, plural, other {品質#種類}}",
   "sell.form.bad.price": "{name}：受取額は数値で入力します（例：26000）。",
   "sell.form.bad.amount": "{name}：{amount} SCUまで。",
   "sell.form.hint.sold": "売却したものごとに、受け取った額を入力してください。",

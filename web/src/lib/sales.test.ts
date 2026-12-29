@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { MTotals } from "./mining";
-import { madeInAll, madeLabel, made, parseAmount, runsLabel, saleLine, type Sale } from "./sales";
+import { madeInAll, madeLabel, made, parseAmount, runsLabel, saleLine, shared, type Sale } from "./sales";
 
 const run = (money: MTotals["money"], value = 84000): MTotals => ({ ore: 10, inert: 0, value, unrated: 0, lines: [], money });
+
+it("shares one ore's price among its qualities by the SCU, to the last aUEC", () => {
+  expect(shared(100, [1, 1, 1])).toEqual([33, 34, 33]);
+  expect(shared(9000, [12.35, 0, 1.75]).reduce((a, x) => a + x)).toBe(9000);
+  expect(shared(9000, [5])).toEqual([9000]);
+  expect(shared(9000, [0, 0])).toEqual([0, 0]);
+});
 
 describe("what a run made", () => {
   it("is an estimate until something sells", () => {

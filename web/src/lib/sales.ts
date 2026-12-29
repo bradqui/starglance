@@ -104,3 +104,18 @@ export function madeLabel(run: MTotals, active = 0): string {
   if (m.left_unrated >= 0.005) out.push(t("sell.made.unrated", { amount: scu(m.left_unrated) }));
   return out.join(", ");
 }
+
+/** What one price covers, shared by how much there was of each, in whole aUEC that add up to it:
+ * the console pays for an ore, not for each quality of it (decision 446.1). */
+export function shared(price: number, amounts: number[]): number[] {
+  const total = amounts.reduce((a, x) => a + x, 0);
+  let seen = 0;
+  let given = 0;
+  return amounts.map((x) => {
+    seen += x;
+    const upto = total ? Math.round((price * seen) / total) : 0;
+    const part = upto - given;
+    given = upto;
+    return part;
+  });
+}

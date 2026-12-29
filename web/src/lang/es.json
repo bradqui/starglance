@@ -6239,6 +6239,7 @@
   "sell.form.head.paid": "Pagado, aUEC",
   "sell.form.line.scu": "{name}: UCE",
   "sell.form.line.auec": "{name}: aUEC",
+  "sell.form.qualities": "{n, plural, one {# calidad} other {# calidades}}",
   "sell.form.bad.price": "{name}: lo que recibiste es un número, 26000.",
   "sell.form.bad.amount": "{name}: hasta {amount} UCE.",
   "sell.form.hint.sold": "Escribe lo que recibiste por cada cosa que vendiste.",
