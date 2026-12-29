@@ -12,6 +12,7 @@
   import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
+  import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { snug } from "../../../lib/snug.svelte";
@@ -339,16 +340,11 @@
   const panel = $derived(!tracks && (sel?.is === "thing" ? !!same : !!sel));
   const listShown = $derived(!(single && panel));
 
-  // A phone shows one or the other: a thing opens at its top, and Back is at the row it was.
+  // A phone shows one or the other.
   let root = $state<HTMLElement | null>(null);
-  let opened: string | null = null;
-  $effect(() => {
-    const key = single && panel ? (sel?.is === "thing" ? same!.key : sel!.key) : null;
-    if (key === opened || !root) return;
-    const from = opened;
-    opened = key;
-    if (key) root.scrollIntoView({ block: "start" });
-    else if (from) (root.querySelector(`[data-row="${CSS.escape(from)}"]`) ?? root.querySelector(`[data-ids~="${CSS.escape(from)}"]`))?.scrollIntoView({ block: "center" });
+  leftOff({
+    open: () => (single && panel ? (sel?.is === "thing" ? same!.key : sel!.key) : null),
+    row: (key) => root?.querySelector(`[data-row="${CSS.escape(key)}"]`) ?? root?.querySelector(`[data-ids~="${CSS.escape(key)}"]`),
   });
 </script>
 

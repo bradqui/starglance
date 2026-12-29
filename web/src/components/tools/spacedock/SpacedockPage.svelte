@@ -19,6 +19,7 @@
   import { ownPaint } from "../../../lib/holo/swatch.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
+  import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -198,16 +199,12 @@
   const unpainted = (state: CoatState): string => (state === "none" || state === "big" || state === "failed" ? t(`spacedock.unpainted.${state}`) : "");
   let pageWidth = $state(0);
 
-  // On a phone a mount's page opens at its top, and Back is at the row it was.
+  // On a phone a mount's page takes the ship's place; its liveries are under the ship.
   let root = $state<HTMLElement>();
-  let last = "";
-  $effect(() => {
-    const key = single && coats ? LIVERY : single && panel ? `${pick.at} ${pick.part}` : "";
-    if (key === last || !root) return;
-    const from = last.split(" ")[0];
-    last = key;
-    if (key) (key === LIVERY ? (root.querySelector(".stage") ?? root) : root).scrollIntoView({ block: "start" });
-    else root.querySelector(`[data-at="${CSS.escape(from)}"]`)?.scrollIntoView({ block: "center" });
+  leftOff({
+    open: () => (single && coats ? LIVERY : single && panel ? `${pick.at} ${pick.part}` : null),
+    row: (key) => root?.querySelector(`[data-at="${CSS.escape(key.split(" ")[0])}"]`),
+    top: (key) => (key === LIVERY ? root?.querySelector(".stage") : null),
   });
 </script>
 

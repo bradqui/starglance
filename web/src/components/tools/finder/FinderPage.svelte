@@ -19,6 +19,7 @@
     query,
     recent,
     searchFinder,
+    searchRows,
     viewed,
     whereabouts,
     type FinderItem,
@@ -33,6 +34,7 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import { FLEETYARDS_URL, lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { lootLine } from "../../../lib/loot";
+  import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -153,7 +155,8 @@
     const timer = setTimeout(
       () => {
         lastAsked = next;
-        searchFinder({ ...query }, 0, stop.signal, listed).then(
+        // The same question again (a price came, you moved) keeps the rows Show more brought.
+        searchRows({ ...query }, changed ? PAGE : untrack(() => results?.rows.length ?? PAGE), stop.signal, listed).then(
           (r) => {
             results = r;
             searchFailed = null;
@@ -267,6 +270,8 @@
     shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
   });
   const listShown = $derived(!single || !picked.id);
+  // Not by its row in what you viewed last: that one is first there now.
+  leftOff({ open: () => (single ? picked.id : null), row: (id) => (query.shop === "recent" ? null : root?.querySelector(`[data-id="${CSS.escape(id)}"]`)) });
   // On a phone the filters fold behind a button, which says how many are on.
   let unfolded = $state(false);
   const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0) + (query.fits ? 1 : 0));

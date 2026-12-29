@@ -6,6 +6,7 @@
   import { age, price, trust, whereabouts } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
+  import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
@@ -132,6 +133,8 @@
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
   const listShown = $derived(!single || !(chosen || material));
+  let root = $state<HTMLElement>();
+  leftOff({ open: () => (listShown ? null : line), row: (id) => root?.querySelector(`[data-line="${CSS.escape(id)}"]`) });
   const PLANS: Plan[] = ["cheap", "fewest"];
   const plans = $derived(PLANS.map((id) => ({ id, label: t(`req.plan.${id}`) })));
 
@@ -177,7 +180,7 @@
 {/snippet}
 
 {#snippet lineRow(l: Line)}
-  <button type="button" class="item pictured" class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
+  <button type="button" class="item pictured" data-line={l.id} class:on={line === l.id} aria-pressed={line === l.id} onclick={() => (line = line === l.id ? null : l.id)}>
     <SectionTile section={l.section} />
     <span class="what">
       <span class="name">{l.what}</span>
@@ -196,7 +199,7 @@
   </button>
 {/snippet}
 
-<div class="shop" class:single class:page={framed} bind:clientWidth={width}>
+<div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed?.() || (socket === "open" ? t("req.wait.agent") : view.remote ? t("req.wait.no_pc") : t("req.wait.no_agent"))}</p>
   {:else}
