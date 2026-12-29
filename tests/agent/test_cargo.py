@@ -236,7 +236,7 @@ def test_what_is_in_a_ship_that_goes_is_asked_about(hold_):
         hold_.do("forget", id=ship)
     assert hold_.dump() == before
     done = hold_.do("forget", id=ship, aboard="along")
-    said = "Hull is no longer recorded as yours. 3 items lost. Rover is still yours, empty."
+    said = "Hull removed from your records. 3 items lost. You keep Rover, empty."
     assert done["said"] == said
     assert set(hold_.all()) == {inner}
     hold_.do("undo", rev=done["undo"])
@@ -342,7 +342,7 @@ def test_material_moved_onto_the_same_is_one_line_and_undo_parts_them(hold_):
         assert hold_.dump() == before
     moved = hold_.do("move", id=here, place="Area18")
     hold_.do("used", id=there, amount=1)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=moved["undo"])
 
 
@@ -407,7 +407,7 @@ def test_material_sold_here_is_its_own_tools_sale(hold_):
         assert not hold_.rows(INCOME), "nothing said of the price"
         page.unsell(sold["thing"])
         assert hold_.all()[eid]["n"] == 5
-        with pytest.raises(ValueError, match="changed since"):
+        with pytest.raises(ValueError, match="Changed since"):
             hold_.do("undo", rev=sold["undo"])
 
 
@@ -460,11 +460,11 @@ def test_undo_is_of_the_last_change_and_only_while_its_as_it_was_left(hold_):
     }
     release = {"action": "release", "need": need, "holding": got}
     ask(hold_.tools, "shopping", release)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=last["undo"])
     assert len(hold_.all()) == 1 and hold_.dump() != before
     again = hold_.do("known", id=got)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=last["undo"])
     hold_.do("undo", rev=again["undo"])
     assert hold_.c.state()["undo"] is None
@@ -557,7 +557,7 @@ def test_undo_never_puts_a_thing_in_a_ship_thats_gone(hold_, action, body):
     done = hold_.do(action, id=pens, **body)
     ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole, "still": False})
     before = hold_.dump()
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=done["undo"])
     assert hold_.dump() == before, "refused, it changed nothing"
 
@@ -601,7 +601,7 @@ def test_a_commodity_is_changed_by_the_scu_and_each_change_can_be_undone(hold_):
         ("lost", {}, "2.50 SCU of Example Scrap: lost."),
         ("sold", {"amount": 0.5, "price": 900}, "0.50 SCU of Example Scrap: sold for 900 aUEC."),
         ("known", {}, "Example Scrap: still there."),
-        ("forget", {}, "Example Scrap is no longer recorded as yours."),
+        ("forget", {}, "Example Scrap removed from your records."),
     ]:
         before = hold_.dump()
         hold_.tools.clock.t += 1000

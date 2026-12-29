@@ -1151,9 +1151,7 @@ class Ledger:
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):
             # As ``toolchanges`` says it: an Undo that came too late, whoever found out.
-            raise Invalid(
-                "Something else changed since, so that can't be undone.", "tools.changed_since"
-            )
+            raise Invalid("Changed since, so it can't be undone.", "tools.changed_since")
         if before is None:
             if self.inside(eid):
                 raise Invalid(

@@ -209,7 +209,7 @@ def test_a_ship_you_got_can_hold_things_and_each_is_its_own(shop):
     assert shop.line("Example Heron")["left"] == 0 and shop.view()["spent"] == 10
     with shop.store.write() as db:
         shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Pod 1", inside=ships[0]["id"])
-    with pytest.raises(ValueError, match="things in Example Heron"):
+    with pytest.raises(ValueError, match="Example Heron isn't empty"):
         shop.do("forget", holding=ships[0]["id"])
 
 
@@ -432,7 +432,7 @@ def test_undo_is_refused_when_what_it_touched_changed_since(shop):
         shop.do("undo", rev=out["undo"])
     with shop.store.write() as db:
         shop.led.set_details(db, eid, "mining", rack=2)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         shop.do("undo", rev=out["undo"])
     assert before["needs"] == everything(shop)["needs"] and shop.led.entry(eid)
 

@@ -179,7 +179,7 @@ class Shopping(Changing):
     def _holding(self, ask: Ask) -> sqlite3.Row:
         row = self.ledger.entry(ask.text("holding"))
         if row is None:
-            raise Invalid("That's not in your records any more.", "tools.not_in_records")
+            raise Invalid("Not found in your records.", "tools.not_in_records")
         return row
 
     def _item(self, ask: Ask) -> sqlite3.Row:
@@ -1443,7 +1443,7 @@ class Shopping(Changing):
             raise Invalid("Another tool keeps that. Take it off there.", "shopping.another_tools")
         if self.ledger.inside(h["id"]):
             raise Invalid(
-                "There are things in {holder}. Take them out first.",
+                "{holder} isn't empty. Take out its contents first.",
                 "tools.things_inside",
                 holder=h["name"],
             )
@@ -1455,9 +1455,7 @@ class Shopping(Changing):
             self.ledger.unbuy(db, eid)
             self.ledger.gone(db, eid, "entered wrong", t)
             data = {"what": h["what"], "amount": h["amount"], "place": h["place"]}
-            said = did(
-                "{name} is no longer recorded as yours.", "tools.did_forgotten", name=h["what"]
-            )
+            said = did("{name} removed from your records.", "tools.did_forgotten", name=h["what"])
             return Said(said, "holding", eid, data, None)
 
         return self._change("forgotten", work)

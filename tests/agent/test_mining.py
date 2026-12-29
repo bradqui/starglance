@@ -894,7 +894,7 @@ def test_ore_in_a_ship_inside_a_lost_one_is_a_loss_too(rig):
         m.ship_remove(lib, "ship", to=p, still=False)
     assert tools.ledger.entry(p), "refused, and nothing changed"
     said = m.ship_remove(lib, "lost", still=False)["said"]
-    assert said.endswith("Prospector is still yours, empty."), "you claim that one too"
+    assert said.endswith("You keep Prospector, empty."), "you claim that one too"
     assert m.state()["session"]["lost"] == 4.0 and names(m) == ["Prospector"]
 
 

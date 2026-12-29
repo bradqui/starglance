@@ -788,7 +788,7 @@ class Cargo(Changing):
     def _mine(self, ask: Ask) -> sqlite3.Row:
         row = self.ledger.entry(ask.text("id"))
         if row is None:
-            raise Invalid("That's not in your records any more.", "tools.not_in_records")
+            raise Invalid("Not found in your records.", "tools.not_in_records")
         if not self._changes(row):
             raise Invalid("Another tool keeps that. Change it there.", "cargo.another_tools")
         return row
@@ -858,7 +858,7 @@ class Cargo(Changing):
             have = h["amount"]
             n = have if n is None else rounded(ask.number("amount"))
             if not EPS < n <= have + EPS:
-                raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
+                raise Invalid("Enter {scu} SCU or less.", "tools.how_much", scu=scu(have))
             return have if n >= have - EPS else n
         have = int(h["amount"])
         if n is None:
@@ -1094,11 +1094,11 @@ class Cargo(Changing):
         if name := ask.text("name"):
             row = unsure.get(plain(name))
             if row is None:
-                raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+                raise Invalid("No longer in your records.", "tools.isnt_in_records")
             return self._know([], False, row["what"])
         ids = [tid for tid in dict.fromkeys(map(known.one, ask.ids("ids"))) if tid in have]
         if not ids:
-            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+            raise Invalid("No longer in your records.", "tools.isnt_in_records")
         return self._know(ids, False)
 
     def do_which(self, ask: Ask) -> dict:
@@ -1106,7 +1106,7 @@ class Cargo(Changing):
         known = self.sessions.blueprints
         row, tid = known.known().unsure.get(plain(ask.text("name"))), known.one(ask.text("id"))
         if row is None:
-            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+            raise Invalid("No longer in your records.", "tools.isnt_in_records")
         if tid not in known.recipes:
             raise Invalid(
                 "The game's files don't have that blueprint now. Open this again.",
@@ -1140,7 +1140,7 @@ class Cargo(Changing):
         none said, they're left out."""
         rep, title, track = self.sessions.reputation, ask.text("title"), ask.text("track")
         if not any(plain(u["title"]) == plain(title) for u in rep.state()["unsure"]):
-            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+            raise Invalid("No longer in your records.", "tools.isnt_in_records")
         if track and track not in rep.tracks:
             raise Invalid(
                 "The game's files don't have that faction now. Open this again.",
@@ -1271,7 +1271,7 @@ class Cargo(Changing):
         item = ask.text("item").lower()
         shop = self.sessions.bought
         if item not in shop.said().items and not shop.same(item):
-            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+            raise Invalid("No longer in your records.", "tools.isnt_in_records")
         return item
 
     def do_track(self, ask: Ask) -> dict:
@@ -1757,14 +1757,14 @@ class Cargo(Changing):
             data = {"what": h["what"], "amount": n, "place": h["place"]}
             if len(rows) > 1:
                 said = did(
-                    "{count} × {name} are no longer recorded as yours.",
+                    "{count} × {name} removed from your records.",
                     "tools.did_forgotten_many",
                     count=len(rows),
                     name=self._many(rows)["what"],
                 )
             else:
                 said = did(
-                    "{name} is no longer recorded as yours.",
+                    "{name} removed from your records.",
                     "tools.did_forgotten",
                     name=_called(h),
                 )
@@ -1809,7 +1809,7 @@ class Cargo(Changing):
         def work(db, touched, t):
             touched("entry", eid)
             data, counted = {}, self.sessions.counted()
-            said = [did("{name} is no longer recorded as yours.", "tools.did_forgotten", name=name)]
+            said = [did("{name} removed from your records.", "tools.did_forgotten", name=name)]
             if stay:
                 self._stay(db, touched, h, self._things_in(eid), t)
                 said.append(_still_have_said(aboard))

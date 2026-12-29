@@ -100,7 +100,7 @@ def test_everybody_has_the_ones_from_the_start_and_they_arent_kept(book):
     assert book.tools.blueprints.has("lamp") and book.rows() == 0
     with pytest.raises(ValueError, match="already"):
         book.do("learned", ids=["lamp"])
-    with pytest.raises(ValueError, match="isn't in your records"):
+    with pytest.raises(ValueError, match="No longer in your records"):
         book.do("unlearned", ids=["lamp"])
 
 

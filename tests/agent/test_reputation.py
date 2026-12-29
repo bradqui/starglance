@@ -133,7 +133,7 @@ def test_a_title_for_two_factions_is_asked_about_once(book):
     assert said["said"] == "clear the depot: for Example Watch."
     book.over("Clear the depot")
     assert book.gained() == {GUARD: 450} and not book.state["unsure"]
-    with pytest.raises(ValueError, match="isn't in your records"):
+    with pytest.raises(ValueError, match="No longer in your records"):
         book.do("faction", title="Clear the depot", track=HAUL)
     book.do("undo", rev=said["undo"])
     assert book.state["unsure"][0]["n"] == 3

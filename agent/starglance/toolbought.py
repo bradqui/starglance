@@ -143,7 +143,7 @@ class Purchases:
             (rid, KEEPER, PURCHASE, BACK),
         ).fetchone()
         if row is None:
-            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+            raise Invalid("No longer in your records.", "tools.isnt_in_records")
         return row
 
     @staticmethod
@@ -464,7 +464,7 @@ class Purchases:
         for w in live:
             if led.inside(w.id):
                 raise Invalid(
-                    "There are things in {holder}. Take them out first.",
+                    "{holder} isn't empty. Take out its contents first.",
                     "tools.things_inside",
                     holder=led.called(w.id),
                 )

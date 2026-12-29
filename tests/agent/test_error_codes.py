@@ -1035,7 +1035,7 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
     # An Undo that came too late is one sentence, whichever part of it found out.
     cargo = tools.tool("cargo")
     assert refused(tools, "cargo", {"action": "undo", "rev": cargo.rev - 1}) == {
-        "error": "Something else changed since, so that can't be undone.",
+        "error": "Changed since, so it can't be undone.",
         "code": "tools.changed_since",
     }
     with tools.store.write() as db, pytest.raises(errors.Invalid) as late:
@@ -1162,7 +1162,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
         "blueprints.not_in_files"
     )
     assert refused(tools, "cargo", {"action": "unlearned", "name": "Nobody's"}) == {
-        "error": "That isn't in your records any more.",
+        "error": "No longer in your records.",
         "code": "tools.isnt_in_records",
     }
     track = {"action": "rank", "track": "yards/haul"}
@@ -1217,7 +1217,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
         tools.ledger.set_came(db, lot, {})
     told = refused(tools, "cargo", {"action": "used", "id": lot, "amount": 9})
     assert told == {
-        "error": "How much? You have 2.50 SCU.",
+        "error": "Enter 2.50 SCU or less.",
         "code": "tools.how_much",
         "values": {"scu": 2.5},
     }

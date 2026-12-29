@@ -111,7 +111,7 @@ def test_a_ship_inside_a_destroyed_one_is_still_yours(rig):  # noqa: F811
     said = m.ship_lost(lib)["said"]
     assert said == (
         "Liberator was destroyed. 8 pods, Example Shield and 11.00 SCU lost. "
-        "What you mined still counts. Liberator and Prospector are still yours, empty."
+        "What you mined still counts. You keep Liberator and Prospector, empty."
     )
     assert names(m) == ["Prospector", "Liberator"]
     assert [tools.ledger.inside(s) for s in (p, lib)] == [[], []]
@@ -142,7 +142,7 @@ def test_the_ledger_only_destroys_a_ship_of_yours():
     mine = {t["id"]: t["mine"] for t in tools.tool("cargo").state()["things"]}
     assert mine == {friends: False, shield: False}
     # In Quarry a friend's ship can be emptied, and it goes off the list unasked.
-    assert "stays on the list" in tools.tool("mining").ship_lost(friends)["said"]
+    assert "stays in Quarry" in tools.tool("mining").ship_lost(friends)["said"]
     tools.tool("mining").ship_remove(friends)
     assert tools.ledger.entry(friends) is None
 
@@ -205,7 +205,7 @@ def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F81
     assert dump(tools) == before
     done = do(tools, "forget", id=p, still=False, aboard="along")
     assert done["said"] == (
-        "Prospector is no longer recorded as yours. 4 pods, Example Shield and 11.00 SCU lost. "
+        "Prospector removed from your records. 4 pods, Example Shield and 11.00 SCU lost. "
         "What you mined still counts."
     )
     assert names(m) == ["Liberator"] and m.state()["session"]["lost"] == 6.0

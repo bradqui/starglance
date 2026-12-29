@@ -361,7 +361,7 @@ class SalesSeen:
         have = rounded(sum(x.row["amount"] for x in lots))
         n = have if ask.body.get("amount") is None else rounded(ask.number("amount"))
         if not EPS < n <= have + EPS:
-            raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
+            raise Invalid("Enter {scu} SCU or less.", "tools.how_much", scu=scu(have))
         got = round(sum(r["amount"] for r in rows))
         parts, left = [], min(n, have)
         for x in lots:
@@ -374,7 +374,7 @@ class SalesSeen:
         """The same for items, and which one it was (``from``), where that was asked."""
         first, n = ask.text("from"), ask.body.get("amount")
         if first and all(x.row["id"] != first for x in lots):
-            raise Invalid("That's not in your records any more.", "tools.not_in_records")
+            raise Invalid("Not found in your records.", "tools.not_in_records")
         most = round(sum(x for _, x in self._taken(rows, stock)[0]))
         if n is None:
             n = most

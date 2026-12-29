@@ -124,17 +124,16 @@ def old_lost(lost: list[dict]) -> str:
 def old_kept(ships: list[dict]) -> str:
     """``Destroyed.kept_said``, as it was written."""
     names = old_and([r["name"] or r["what"] for r in ships]) if ships else ""
-    are = "are" if len(ships) > 1 else "is"
-    return f"{names} {are} still yours, empty." if names else ""
+    return f"You keep {names}, empty." if names else ""
 
 
 def old_emptied(row: dict, lost: list[dict], ships: list[dict], mine: bool) -> str:
     """``Destroyed.emptied_said``, as it was written."""
     if mine:
         names = old_and([r["name"] or r["what"] for r in (row, *ships)])
-        keep = f"{names} are still yours, empty." if ships else "It's still yours, empty."
+        keep = f"You keep {names}, empty." if ships else "It's still yours, empty."
     else:
-        keep = f"It stays on the list, empty. {old_kept(ships)}".strip()
+        keep = f"It stays in Quarry, empty. {old_kept(ships)}".strip()
     return " ".join(x for x in (f"{row['name']} was destroyed.", old_lost(lost), keep) if x)
 
 

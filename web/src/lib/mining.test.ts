@@ -142,9 +142,9 @@ describe("a ship you own already", () => {
   it("says what else uses it, in the tools' names", () => {
     expect(alsoSaid({ tools: [], claims: [] })).toBe("");
     expect(alsoSaid(undefined)).toBe("");
-    expect(alsoSaid({ tools: ["shopping"], claims: ["need"] })).toBe("Requisitions uses it too.");
-    expect(alsoSaid({ tools: ["refinery"], claims: ["need"] })).toBe("Refinery and Requisitions use it too.");
-    expect(alsoSaid({ tools: ["newer"], claims: [] })).toBe("Something else here uses it too.");
+    expect(alsoSaid({ tools: ["shopping"], claims: ["need"] })).toBe("Also used by Requisitions.");
+    expect(alsoSaid({ tools: ["refinery"], claims: ["need"] })).toBe("Also used by Refinery and Requisitions.");
+    expect(alsoSaid({ tools: ["newer"], claims: [] })).toBe("Also used by another tool.");
   });
   it("says what's aboard", () => {
     expect([undefined, [], [{ name: "Example Shield", amount: 1 }], [{ name: "Medpen", amount: 2 }, { name: "Crate", amount: 1 }]].map(thingsSaid)).toEqual(["", "", "Example Shield", "3 items"]);

@@ -220,7 +220,7 @@ def test_whats_entered_while_nobody_can_say_is_a_pod_once_the_files_are_read(yar
     assert not yard.pods and len(yard.things("item")) == 1
     yard.tools.know(yard.facts)
     assert len(yard.pods) == 2
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         yard.do("undo", rev=added["undo"])
     assert len(yard.pods) == 2
 
@@ -369,7 +369,7 @@ def test_empty_pods_alike_in_one_place_are_changed_together(yard):
         f"2 × {POD}: used.",
         f"6 × {POD}: lost.",
         "Pod 1, Pod 2, Pod 3, Pod 4 and Pod 5: still there.",
-        f"6 × {POD} are no longer recorded as yours.",
+        f"6 × {POD} removed from your records.",
     ]
     for bad in (0, 7, 1.5, True):
         with pytest.raises(ValueError):

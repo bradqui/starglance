@@ -14,27 +14,27 @@ describe("a part's figures", () => {
       Range: "1.9 km",
       "Shot speed": "1,480 m/s",
       "Rate of fire": "750 per minute",
-      "Fires for": "6 s, then out of charge",
-      "Back after": "5.7 s",
+      "Firing time": "6 s until depleted",
+      "Recovery time": "5.7 s",
       Spread: "0.6°",
       Mass: "200 kg",
     });
   });
   it("say which way a module goes, and how it's used", () => {
     expect(shown({ kind: "MiningModifier", size: 1, works: "active", uses: 5, lasts: 60, laser: 35, shatter: -30 })).toEqual({
-      Works: "When you use it, 5 times",
-      Lasts: "60 s",
+      Activation: "Active, 5 uses",
+      Duration: "60 s",
       "Laser power": "+35%",
       "Shatter damage": "−30%",
     });
-    expect(shown({ kind: "MiningModifier", size: 1, works: "passive" }).Works).toBe("All the time");
+    expect(shown({ kind: "MiningModifier", size: 1, works: "passive" }).Activation).toBe("Passive");
   });
   it("say both rates where the files don't agree", () => {
     expect(shown({ kind: "WeaponGun", size: 1, alpha: 39, rate: 500, rate_or: 900 })).toEqual({ "Damage per shot": "39", "Rate of fire": "500 or 900 per minute" });
   });
   it("say the least power it runs on where that's less", () => {
-    expect(shown({ kind: "Radar", size: 1, power: 5, power_least: 2, aim: 1028.5 })).toEqual({ "Aim assist to": "1 km", "Power used": "2 to 5" });
-    expect(shown({ kind: "MissileLauncher", size: 4, holds: 4, holds_size: 2 }).Holds).toBe("4 × S2");
+    expect(shown({ kind: "Radar", size: 1, power: 5, power_least: 2, aim: 1028.5 })).toEqual({ "Max. aim assist": "1 km", "Power draw": "2 to 5" });
+    expect(shown({ kind: "MissileLauncher", size: 4, holds: 4, holds_size: 2 }).Capacity).toBe("4 × S2");
   });
   it("are nothing for a kind it doesn't know", () => {
     expect(statRows({ kind: "Something", size: 1, odd: 3 })).toEqual({ does: [], ship: [] });

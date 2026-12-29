@@ -26,7 +26,7 @@ A session is one run: a few hours of mining, say.
 - **Ships and places** are noted as you go: a session can use a Prospector and the Liberator you unload into.
 - **Ending:** click **End session**. If you quit the game, the view suggests ending it; going back in carries it on. A session with nothing happening for 4 hours ends by itself.
 - **History:** your past sessions are in Quarry's **Settings**, under **History**.
-- **Forgot to start one?** Enter it afterwards there, with rough times.
+- **Add a past session** if you forgot to start one, with approximate times.
 - **Delete**, there too, removes a session you started by mistake.
 
 ## Quarry

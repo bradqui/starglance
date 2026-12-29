@@ -255,16 +255,14 @@ class Destroyed(NamedTuple):
         if len(names) > 1:
             return [_ships_kept(names)]
         if names:
-            return [
-                did("{ship} is still yours, empty.", "tools.did_ship_still_yours", ship=names[0])
-            ]
+            return [did("You keep {ship}, empty.", "tools.did_ship_still_yours", ship=names[0])]
         return []
 
     def emptied_said(self, mine: bool = True) -> Did:
         """Of a ship you're keeping, with those that were in it."""
         was = did("{ship} was destroyed.", "tools.did_ship_destroyed", ship=self.row["name"])
         if not mine:
-            stays = did("It stays on the list, empty.", "tools.did_stays_on_list")
+            stays = did("It stays in Quarry, empty.", "tools.did_stays_on_list")
             return sentences(was, *self.lost_said(), stays, *self.kept_said())
         if self.ships:
             keep = _ships_kept([r["name"] or r["what"] for r in (self.row, *self.ships)])
@@ -274,7 +272,7 @@ class Destroyed(NamedTuple):
 
 
 def _ships_kept(names: list[str]) -> Did:
-    return did("{ships} are still yours, empty.", "tools.did_ships_still_yours", ships=Names(names))
+    return did("You keep {ships}, empty.", "tools.did_ships_still_yours", ships=Names(names))
 
 
 class YourShips:
