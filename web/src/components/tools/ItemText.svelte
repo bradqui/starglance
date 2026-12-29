@@ -2,7 +2,9 @@
   // What the game says about an opened item or ship (decision 359.1): the facts it starts
   // with, then its words, a few lines until More. Nothing at all when there's none, or while
   // it's looked for. Whose words they are is said under them. For every tool that opens an item, under its name.
+  import { t } from "../../lib/lang/lang.svelte";
   import { fold } from "../../lib/motion";
+  import T from "../T.svelte";
   import { parts, textOf } from "../../lib/itemtext";
 
   let {
@@ -56,7 +58,7 @@
 </script>
 
 {#if it && (it.facts.length || it.words.length)}
-  <section class="text" aria-label="From the game" transition:fold>
+  <section class="text" aria-label={t("item.text.label")} transition:fold>
     {#if it.facts.length}
       <dl>
         {#each it.facts as f, i (i)}<div><dt>{f.label}</dt><dd>{f.value}</dd></div>{/each}
@@ -67,10 +69,10 @@
         {#each it.words as p, i (i)}<p>{p}</p>{/each}
       </div>
       {#if more || open}
-        <button type="button" class="set-btn small" aria-expanded={open} aria-controls="{uid}-words" onclick={() => (opened = open ? null : key)}>{open ? "Less" : "More"}</button>
+        <button type="button" class="set-btn small" aria-expanded={open} aria-controls="{uid}-words" onclick={() => (opened = open ? null : key)}>{open ? t("item.text.less") : t("kit.more")}</button>
       {/if}
     {/if}
-    <p class="note">Description © Cloud Imperium. <span class="fan">Unofficial fan project.</span></p>
+    <p class="note"><T id="item.text.credit">{#snippet fan(words: string)}<span class="fan">{words}</span>{/snippet}</T></p>
   </section>
 {/if}
 

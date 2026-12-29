@@ -38,7 +38,8 @@ from starglance_shared import (
 from starglance_shared.versions import BETA, is_beta, newer
 
 from . import __version__
-from .fleetlink import hub_session
+from .errors import beside, carried, said
+from .fleetlink import hub_session, unreachable
 from .selfupdate import load_channel
 
 log = logging.getLogger(__name__)
@@ -254,8 +255,19 @@ class Uplink:
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
 
-    def _set_status(self, **changes) -> None:
-        self.status = {**self.status, **changes}
+    def _set_status(self, *, told: dict | None = None, **changes) -> None:
+        """``told``: what the status says in words (``errors.said``, or a hub's own:
+        ``carried``): its ``message``, with ``message_code`` and ``message_values`` beside
+        it for a page in another language (spec decision 336.1). A status without words
+        (``message=None``) has none of the three."""
+        status = {**self.status, **changes}
+        if told is not None or "message" in changes:
+            status.pop("message_code", None)
+            status.pop("message_values", None)
+        if told is not None:
+            status["message"] = told["error"]
+            status.update(beside(told, "message"))
+        self.status = status
         if self.on_status:
             self.on_status(dict(self.status))
 
@@ -293,19 +305,25 @@ class Uplink:
                     if exc.status == 401:
                         self._set_status(
                             state="rejected",
-                            message="This PC isn't linked any more. Run: starglance link",
+                            told=said("This PC isn't linked any more.", "uplink.not_linked"),
                         )
                         log.warning("Hub refused the token; not retrying")
                         return
                     if exc.status == 403:
                         self._set_status(
-                            state="rejected", message="The hub says you're not an org member."
+                            state="rejected",
+                            told=said(
+                                "The hub says you're not an org member.", "uplink.not_member"
+                            ),
                         )
                         log.warning("Hub: not an org member; not retrying")
                         return
-                    self._set_status(state="offline", message=f"Hub error {exc.status}")
+                    self._set_status(
+                        state="offline",
+                        told=said("Hub error {status}", "uplink.hub_error", status=exc.status),
+                    )
                 except (TimeoutError, aiohttp.ClientError, OSError) as exc:
-                    self._set_status(state="offline", message=f"Can't reach the hub: {exc}")
+                    self._set_status(state="offline", told=unreachable(exc))
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2, 60.0)
 
@@ -387,7 +405,17 @@ class Uplink:
                         log.warning("Hub: %s", data.get("message"))
                         if data.get("code") in ("revoked", "version"):
                             stop_for_good = True
-                            self._set_status(state="rejected", message=data.get("message"))
+                            # The hub's own words, with the code it gave beside them.
+                            theirs = carried(
+                                {
+                                    "error": data.get("message"),
+                                    "code": data.get("error_code"),
+                                    "values": data.get("error_values"),
+                                }
+                            )
+                            self._set_status(
+                                state="rejected", told=theirs, message=data.get("message")
+                            )
 
         receiver = asyncio.create_task(receive())
         ships: asyncio.Task | None = None
@@ -483,5 +511,7 @@ class Uplink:
             with contextlib.suppress(asyncio.CancelledError):
                 await receiver
         if not stop_for_good:
-            self._set_status(state="offline", message="Disconnected from the hub")
+            self._set_status(
+                state="offline", told=said("Disconnected from the hub", "uplink.disconnected")
+            )
         return stop_for_good

@@ -3,6 +3,7 @@
   // capacity in its ore's colour, inert in the quiet ink, a surface gap between them, and
   // hatched when the split was worked out (assumed) rather than entered. The ores are named
   // on hover (and a tap, decision 85): a colour never stands alone.
+  import { t } from "../../../lib/lang/lang.svelte";
   import { segments, type MLine } from "../../../lib/mining";
 
   let {
@@ -13,7 +14,7 @@
   }: { lines: MLine[]; capacity: number; assumed?: boolean; slots: Record<string, number> } = $props();
 
   const segs = $derived(segments(lines, capacity, slots));
-  const title = $derived(segs.map((s) => s.label).join(" · ") || "Empty");
+  const title = $derived(segs.map((s) => s.label).join(" · ") || t("quarry.bar.empty"));
 </script>
 
 <span class="bar" class:assumed {title}>

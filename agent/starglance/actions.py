@@ -46,8 +46,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import bindings as bindings_mod
-from . import game50, paths
+from . import game50, gamelang, paths
 from . import keys as keys_mod
+from .errors import Coded
 from .gameapi import GameActions
 
 log = logging.getLogger(__name__)
@@ -197,6 +198,17 @@ def allowed(name: str) -> bool:
     return name not in NEVER_NAMES and not NEVER.search(name)
 
 
+LOCAL = ("label_local", "description_local", "category_local")
+"""An action's words in the game's language, in the catalog beside the English ones
+(decision 376.1): for this PC's pages and paired devices only."""
+
+
+def english_only(catalog: dict) -> dict:
+    """A catalog as a hub gets it: without the words in the game's language."""
+    actions = [{k: v for k, v in a.items() if k not in LOCAL} for a in catalog.get("actions", [])]
+    return {**catalog, "actions": actions}
+
+
 def listed(action: bindings_mod.Action) -> bool:
     """In the catalog: a labeled action, in a map about playing, not on the never list."""
     return (
@@ -255,6 +267,9 @@ class _Read:
     """The archive as last looked at."""
     not_before: float = 0.0
     fails: int = 0
+    language: str = ""
+    """The game's language and the player's language file ``bindings`` was read by
+    (``gamelang.mark``; "" is plain English)."""
 
     def due(self, archive: tuple[int, int] | None, now: float) -> bool:
         if archive != self.seen:  # it changed since the last look: let it settle
@@ -336,17 +351,33 @@ class Actions:
 
     def _read(self, key: Path, game_dir: Path) -> None:
         old, archive = self._bindings.get(key), _archive(game_dir)
+        language = gamelang.mark(game_dir)
         b = self._load(game_dir)
         if b is None:
             fails = old.fails + 1 if old else 1
             wait = min(READ_AGAIN_S * 2 ** min(fails - 1, 10), READ_AGAIN_MAX_S)
             kept = old.bindings if old else None
             of = old.archive if old else None
-            self._bindings[key] = _Read(kept, of, archive, self.clock() + wait, fails)
+            was = old.language if old else ""
+            self._bindings[key] = _Read(kept, of, archive, self.clock() + wait, fails, was)
             return
-        self._bindings[key] = _Read(b, archive, archive)
+        self._bindings[key] = _Read(b, archive, archive, language=language)
         if old is not None:
             self.reads += 1
+
+    def language_again(self) -> None:
+        """The game may be in another language now, or have another language file of the
+        player's: read the list again where it is, for its labels in that language
+        (decision 376.1). Called when the game starts a new session and when another
+        install is taken up, never on a timer: ``user.cfg`` and a file's size and time are
+        looked at, and the game's files read only when those changed. Off the event loop."""
+        for key, read in list(self._bindings.items()):
+            game_dir = read.bindings.game_dir if read.bindings is not None else None
+            if game_dir is None or gamelang.mark(game_dir) == read.language:
+                continue
+            with self._reading:
+                if self._bindings.get(key) is read:
+                    self._read(key, game_dir)
 
     def check_again(self) -> int:
         """Read the list again if it's due and somebody has asked for one: ``reads``, which
@@ -376,7 +407,12 @@ class Actions:
 
     def catalog(self, game_dir: Path | None = None) -> dict:
         """Every action a button can press, with its key and whether it can be pressed,
-        and the counts for the bindings report."""
+        and the counts for the bindings report.
+
+        Where the game isn't in plain English, an action also has its label, description
+        and category in the game's language (``LOCAL``, only those that differ; decision
+        376.1): for this PC's pages and paired devices to show, beside the English ones
+        that everything goes by. A hub gets it without them (``english_only``)."""
         game_dir = game_dir or self._front() or self.last_dir or self.install_dir
         b = self.bindings(game_dir)
         if b is None:
@@ -420,6 +456,9 @@ class Actions:
                     "maps": action.maps,
                 }
             )
+            for field in LOCAL:
+                if value := getattr(action, field, ""):
+                    out[-1][field] = value
         for action in OWN.values():
             if _game_has(b, action.name):
                 continue
@@ -665,8 +704,8 @@ MAX_PAGES = 40
 MAX_ITEMS = 300
 
 
-class DeckError(ValueError):
-    pass
+class DeckError(Coded, ValueError):
+    """Pages of Actions that can't be kept, with its code (spec decision 336.1)."""
 
 
 def deck_file() -> Path:
@@ -696,18 +735,20 @@ def save_deck(deck: object) -> dict | None:
         f.unlink(missing_ok=True)
         return None
     if not isinstance(deck, dict) or not isinstance(deck.get("pages"), list):
-        raise DeckError("A deck is an object with a list of pages.")
+        raise DeckError("A deck is an object with a list of pages.", "actions.deck_not_pages")
     pages = deck["pages"]
     if len(pages) > MAX_PAGES:
-        raise DeckError(f"At most {MAX_PAGES} pages.")
+        raise DeckError("At most {most} pages.", "actions.too_many_pages", most=MAX_PAGES)
     for page in pages:
         if not isinstance(page, dict) or not isinstance(page.get("items", []), list):
-            raise DeckError("A page is an object with a list of items.")
+            raise DeckError("A page is an object with a list of items.", "actions.page_not_items")
         if len(page.get("items", [])) > MAX_ITEMS:
-            raise DeckError(f"At most {MAX_ITEMS} buttons on a page.")
+            raise DeckError(
+                "At most {most} buttons on a page.", "actions.too_many_buttons", most=MAX_ITEMS
+            )
     text = json.dumps(deck, separators=(",", ":"))
     if len(text) > MAX_DECK_BYTES:
-        raise DeckError("Too big.")
+        raise DeckError("Too big.", "actions.deck_too_big")
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp")
     tmp.write_text(text, encoding="utf-8")

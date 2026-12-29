@@ -2,7 +2,8 @@
   import { ease } from "../../lib/motion";
   import { onMount } from "svelte";
   import { api } from "../../lib/api";
-  import { lengthText, myInvite, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, slotPeople, sortOps, STATE_NAMES, ANSWER_NAMES } from "../../lib/ops";
+  import { t } from "../../lib/lang/lang.svelte";
+  import { kindName, lengthText, myInvite, mySignup, opTime, opWhen, openPlaces, placesTotal, plansOps, regionName, slotPeople, sortOps, stateName } from "../../lib/ops";
   import type { Hangar } from "../../lib/fleetyards";
   import type { Account, MemberSummary, Op, Wing } from "../../lib/types";
   import LiveNow from "./LiveNow.svelte";
@@ -109,24 +110,24 @@
   <div class="ops" in:ease|global>
     <LiveNow ops={liveOps} {rows} {me} {now} {hangar} act={signupAct} {viewOnly} onOpen={(id) => (onOpenLive ? onOpenLive(id) : onOpenOp(id))} />
     <div class="head">
-      <span class="label">Upcoming ops</span>
-      {#if canPlan}<button class="set-btn primary tap" onclick={() => plan("new")}>+ Plan an op</button>{/if}
+      <span class="label">{t("ops.list.upcoming")}</span>
+      {#if canPlan}<button class="set-btn primary tap" onclick={() => plan("new")}>{t("ops.list.plan")}</button>{/if}
     </div>
     {#each groups.upcoming.filter((o) => o.state !== "live") as op (op.id)}
       {@render card(op)}
     {:else}
-      <p class="muted">No ops planned.{canPlan ? " Plan one for the fleet." : ""}</p>
+      <p class="muted">{canPlan ? t("ops.list.none_plan") : t("ops.list.none")}</p>
     {/each}
     {#if groups.drafts.length}
-      <span class="label sub">Drafts · only people who plan ops can see these</span>
+      <span class="label sub">{t("ops.list.drafts")}</span>
       {#each groups.drafts as op (op.id)}{@render card(op)}{/each}
     {/if}
     {#if groups.past.length}
-      <span class="label sub">Past ops</span>
+      <span class="label sub">{t("ops.list.past")}</span>
       {#each groups.past as op (op.id)}{@render card(op)}{/each}
     {/if}
     {#if onHub && !olderDone}
-      <button class="older tap" onclick={loadOlder}>Older ops and their reports</button>
+      <button class="older tap" onclick={loadOlder}>{t("ops.list.older")}</button>
     {/if}
   </div>
 {/if}
@@ -156,24 +157,24 @@
   {@const still = needs(op)}
   <button class="card panel-frame {op.state}" onclick={() => onOpenOp(op.id)}>
     <span class="top">
-      <span class="kind">{op.kind}</span>
+      <span class="kind">{kindName(op.kind)}</span>
       <b class="title">{op.title}</b>
-      {#if op.state !== "posted"}<span class="state {op.state}">{STATE_NAMES[op.state]}</span>{/if}
-      {#if op.report}<span class="state report">Report</span>{/if}
+      {#if op.state !== "posted"}<span class="state {op.state}">{stateName(op.state)}</span>{/if}
+      {#if op.report}<span class="state report">{t("ops.card.report")}</span>{/if}
       <span class="when">{opTime(op.starts_at)} · {opWhen(op, now)}</span>
     </span>
     <span class="meta">
-      {[op.meeting, op.region, lengthText(op.length_min), nameOf(op, op.commander) ? `Commander ${nameOf(op, op.commander)}` : null]
+      {[op.meeting, op.region ? regionName(op.region) : null, lengthText(op.length_min), nameOf(op, op.commander) ? t("ops.card.commander", { name: String(nameOf(op, op.commander)) }) : null]
         .filter(Boolean)
         .join(" · ")}
     </span>
     {#if total}
-      <span class="fill"><i style:--v={filled / total}></i><small>{filled} of {total} places</small></span>
+      <span class="fill"><i style:--v={filled / total}></i><small>{t("ops.card.places", { filled, total })}</small></span>
     {/if}
     <span class="foot">
-      {#if still.length && op.state !== "ended" && op.state !== "cancelled"}<span class="needs">Still needs: {still.slice(0, 3).join(", ")}</span>{/if}
-      {#if mine}<span class="you {mine.answer}">You: {mine.waitlist ? "waitlist" : ANSWER_NAMES[mine.answer]}</span>
-      {:else if myInvite(op, me.id)}<span class="you invited">You're invited</span>{/if}
+      {#if still.length && op.state !== "ended" && op.state !== "cancelled"}<span class="needs">{t("ops.card.needs", { roles: still.slice(0, 3).join(", ") })}</span>{/if}
+      {#if mine}<span class="you {mine.answer}">{t("ops.card.you", { answer: mine.waitlist ? "waitlist" : mine.answer })}</span>
+      {:else if myInvite(op, me.id)}<span class="you invited">{t("ops.card.invited")}</span>{/if}
     </span>
   </button>
 {/snippet}

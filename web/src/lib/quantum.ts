@@ -4,6 +4,7 @@
 // 4.x, which sends only that you're in a jump.
 
 import { duration, pct } from "./format";
+import { t } from "./lang/lang.svelte";
 import type { Flight, MemberSummary } from "./types";
 
 export interface Drive {
@@ -27,13 +28,21 @@ function driveOf(
 ): Drive | null {
   if (quantum) {
     const eta = q.eta == null ? null : duration(q.eta);
-    return { phase: "jump", text: eta ? `Jump ${eta}` : "Quantum", reading: eta ?? "QT", unit: eta ? "ETA" : "JUMP", progress: null, eta, remaining: q.remaining ?? null };
+    return {
+      phase: "jump",
+      text: eta ? t("quantum.text.jump", { eta }) : t("quantum.text.quantum"),
+      reading: eta ?? t("quantum.dial.qt"),
+      unit: eta ? t("quantum.dial.eta") : t("quantum.dial.jump"),
+      progress: null,
+      eta,
+      remaining: q.remaining ?? null,
+    };
   }
-  const part = (phase: "calibrating" | "spooling", v: number | null | undefined, name: string, short: string): Drive | null =>
+  const part = (phase: "calibrating" | "spooling", v: number | null | undefined): Drive | null =>
     v != null && v > 0 && v < 1
-      ? { phase, text: `${name} ${pct(v)}`, reading: pct(v), unit: short, progress: v, eta: null, remaining: null }
+      ? { phase, text: t(`quantum.text.${phase}`, { percent: pct(v) }), reading: pct(v), unit: t(`quantum.dial.${phase}`), progress: v, eta: null, remaining: null }
       : null;
-  return part("calibrating", q.calibration, "Calibrating", "CAL") ?? part("spooling", q.spool, "Spooling", "SPOOL");
+  return part("calibrating", q.calibration) ?? part("spooling", q.spool);
 }
 
 /** From a ship's own readings (the cockpit, a member's dashboard). */

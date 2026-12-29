@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../../lib/lang/lang.svelte";
   import { fade, USUAL } from "../../lib/motion";
   import { phone } from "../../lib/phone.svelte";
   import type { Snapshot } from "../../lib/types";
@@ -13,13 +14,13 @@
     snap,
     popout = false,
     replay = false,
-    back = "Cockpit",
+    back,
     onBack,
   }: {
     snap: Snapshot | null;
     popout?: boolean;
     replay?: boolean;
-    /** Where the back button goes (the cockpit, or a ship on the fleet page). */
+    /** Where the back button goes (a ship on the fleet page); without one, the cockpit. */
     back?: string;
     onBack: () => void;
   } = $props();
@@ -36,8 +37,8 @@
 <main class="page" in:fade={{ duration: USUAL }} class:popout class:replay class:section>
   {#if !popout && !section}
     <header>
-      <button type="button" class="back" onclick={onBack}>◀ {back}</button>
-      <h1 class="label">Actions</h1>
+      <button type="button" class="back" onclick={onBack}>◀ {back ?? t("view.cockpit.name")}</button>
+      <h1 class="label">{t("panel.actions.title")}</h1>
     </header>
   {/if}
   <div class="box">

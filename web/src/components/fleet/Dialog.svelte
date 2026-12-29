@@ -1,6 +1,7 @@
 <script lang="ts">
   import { dialog, fade, fold } from "../../lib/motion";
   import type { Snippet } from "svelte";
+  import { t } from "../../lib/lang/lang.svelte";
 
   let {
     title,
@@ -62,13 +63,13 @@
   <div class="dialog panel-frame" transition:dialog|global class:wide class:short class:footed={!!footer} class:leaving role="dialog" aria-modal="true" aria-label={title}>
     <header>
       <h2>{title}</h2>
-      <button class="x tap" style:--tap-x="10px" onclick={close} aria-label="Close">×</button>
+      <button class="x tap" style:--tap-x="10px" onclick={close} aria-label={t("kit.close")}>×</button>
     </header>
     {#if leaving}
-      <div class="unsaved set-alert warn" transition:fold role="alertdialog" aria-label="Your changes aren't saved">
-        <span>Your changes aren't saved.</span>
-        <button type="button" class="set-btn danger" onclick={onClose}>Discard them</button>
-        <button type="button" class="set-btn" bind:this={keepBtn} onclick={() => (leaving = false)}>Keep editing</button>
+      <div class="unsaved set-alert warn" transition:fold role="alertdialog" aria-label={t("dialog.unsaved.label")}>
+        <span>{t("dialog.unsaved.text")}</span>
+        <button type="button" class="set-btn danger" onclick={onClose}>{t("dialog.unsaved.discard")}</button>
+        <button type="button" class="set-btn" bind:this={keepBtn} onclick={() => (leaving = false)}>{t("dialog.unsaved.keep")}</button>
       </div>
     {/if}
     <div class="body">{@render children()}</div>
@@ -90,7 +91,7 @@
     top: calc(8dvh / var(--z, 1) + var(--safe-top));
     left: 50%;
     transform: translateX(-50%);
-    width: min(520px, calc(calc(100vw / var(--z, 1)) - 32px));
+    width: min(520px, calc(var(--page-w) - 32px));
     /* dvh: the screen as it is now, with Safari's bars showing (vh assumes they're gone) */
     max-height: calc(84vh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
     max-height: calc(84dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom));
@@ -155,7 +156,7 @@
     background: var(--panel-2);
   }
   .dialog.wide {
-    width: min(860px, calc(calc(100vw / var(--z, 1)) - 32px));
+    width: min(860px, calc(var(--page-w) - 32px));
   }
   .dialog.inline {
     position: static;

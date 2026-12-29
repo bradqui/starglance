@@ -6,6 +6,7 @@
   import { useDesign } from "../../lib/designs";
   import type { HoloView } from "../../lib/holo/engine";
   import { STYLE, tints } from "../../lib/holo/tints";
+  import { t } from "../../lib/lang/lang.svelte";
 
   let {
     url,
@@ -51,7 +52,7 @@
   $effect(() => void holo?.showItem(url, name, ship));
 </script>
 
-<div class="view" bind:this={host} role="img" aria-label="{name} in 3D: drag to turn it"></div>
+<div class="view" bind:this={host} role="img" aria-label={t("item.model.label", { name })}></div>
 
 <style>
   .view {

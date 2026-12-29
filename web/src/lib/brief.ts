@@ -6,6 +6,7 @@
 // instead. Nothing here is new data: it's the op's tab, made small.
 import { checksFor, inOp, isReady, myOp, needsYou, opShard, type Checks, type Fix } from "./command";
 import type { Hangar } from "./fleetyards";
+import { t } from "./lang/lang.svelte";
 import { autoText } from "./ops";
 import { prepCrew, prepLines, prepTallies, type PrepTally } from "./prep";
 import type { MemberSummary, Op, WingColour } from "./types";
@@ -57,7 +58,7 @@ export interface Brief {
   /** The one thing to do now: answer a ready check, or (the commander) Go. */
   now: { kind: "ready"; text: string } | { kind: "go"; text: string; sub: string; ask: string | null } | null;
   /** Your own worst failing check. */
-  check: { text: string; tone: "bad" | "warn" } | null;
+  check: { text: string; plain: string; tone: "bad" | "warn" } | null;
   /** Your prep left, while forming. */
   prepLeft: number;
   /** The team's current objective (none once its queue is done). */
@@ -68,6 +69,9 @@ export interface Brief {
   needsMore: number;
   /** The commander's: the op's numbers. */
   counts: { label: string; value: string; tone: "good" | "warn" | "bad" | null }[];
+  /** What tells each of `counts` from the others, in the same order, whatever the language
+   * its label is in. (Beside them and not in them: the counts are compared whole.) */
+  countIds: ("objectives" | "server" | "game")[];
   /** The commander's: a line per team. */
   teams: { team: BriefTeam; done: number; of: number; current: string | null; problem: "bad" | "warn" | null }[];
   /** You can act here (not a view-only device). */
@@ -77,13 +81,21 @@ export interface Brief {
 /** Your worst failing check, in words: game, then server, ship, meeting point (forming
  * only), fuel. Unknown never counts. */
 export function worstCheck(op: Op, slot: Op["slots"][number] | undefined, c: Checks): Brief["check"] {
-  if (c.game === "bad") return { text: "You: not in game", tone: "bad" };
-  if (c.srv === "bad") return { text: "You: on another server", tone: "bad" };
-  if (c.ship === "bad")
-    return { text: slot?.ship_kind === "crew" ? "You: not aboard the ship you crew" : `You: not in the ship for ${slot?.role ?? "your slot"}`, tone: "bad" };
-  if (c.ship === "warn") return { text: "You: in a ship, but your slot is on foot", tone: "warn" };
-  if (c.meet === "bad" && op.phase !== "running") return { text: `You: not at ${op.meeting ?? "the meeting point"}`, tone: "warn" };
-  if (c.fuel === "warn") return { text: "You: low on fuel", tone: "warn" };
+  // Said two ways, each a whole message for its check (a code, so no language has to cut
+  // "You: " back off a finished sentence): beside other people's lines (`text`), and under a
+  // heading that already says it's you (`plain`).
+  type Code = "game" | "server" | "crew" | "ship" | "slot" | "foot" | "meeting_at" | "meeting" | "fuel";
+  const said = (code: Code, tone: "bad" | "warn", values: { role?: string; place?: string } = {}) => ({
+    text: t(`brief.check.${code}.you`, values),
+    plain: t(`brief.check.${code}.plain`, values),
+    tone,
+  });
+  if (c.game === "bad") return said("game", "bad");
+  if (c.srv === "bad") return said("server", "bad");
+  if (c.ship === "bad") return slot?.ship_kind === "crew" ? said("crew", "bad") : slot?.role != null ? said("ship", "bad", { role: slot.role }) : said("slot", "bad");
+  if (c.ship === "warn") return said("foot", "warn");
+  if (c.meet === "bad" && op.phase !== "running") return op.meeting != null ? said("meeting_at", "warn", { place: op.meeting }) : said("meeting", "warn");
+  if (c.fuel === "warn") return said("fuel", "warn");
   return null;
 }
 
@@ -92,13 +104,16 @@ export function worstCheck(op: Op, slot: Op["slots"][number] | undefined, c: Che
 export function goQuestion(tallies: Map<string, PrepTally>, name: (id: string) => string | null): string | null {
   const left: string[] = [];
   const cants: string[] = [];
-  for (const [id, t] of tallies) {
-    const n = t.of - t.done - t.cant.length;
-    if (n > 0) left.push(`${name(id)} (${n === t.of ? `${n}` : `${n} left`})`);
-    for (const l of t.unacked) cants.push(`${name(id)} can't: ${l.item.text}`);
+  for (const [id, tally] of tallies) {
+    const who = String(name(id));
+    const n = tally.of - tally.done - tally.cant.length;
+    if (n > 0) left.push(n === tally.of ? t("brief.go.left_all", { name: who, n }) : t("brief.go.left", { name: who, n }));
+    for (const l of tally.unacked) cants.push(t("brief.go.cant", { name: who, item: l.item.text }));
   }
   if (!left.length && !cants.length) return null;
-  return `Go now? ${left.length ? `Prep isn't finished: ${left.join(", ")}.` : ""}${cants.length ? ` Not acknowledged: ${cants.join("; ")}.` : ""}`.trim();
+  if (!cants.length) return t("brief.go.ask.left", { left: left.join(", ") });
+  if (!left.length) return t("brief.go.ask.cants", { cants: cants.join("; ") });
+  return t("brief.go.ask.both", { left: left.join(", "), cants: cants.join("; ") });
 }
 
 const NEEDS_SHOWN = 2;
@@ -158,14 +173,16 @@ export function brief(
   const readyOpen = !!op.ready_check_at && op.ready_check_at >= since;
   const ready = people.filter((s) => isReady(op, s)).length;
   if (mine && readyOpen && !isReady(op, mine)) {
-    now = { kind: "ready", text: `Ready check${op.ready_check_by ? ` from ${name(op.ready_check_by)}` : ""}` };
+    now = { kind: "ready", text: op.ready_check_by ? t("brief.ready.from", { name: String(name(op.ready_check_by)) }) : t("brief.ready.check") };
   } else if (role === "command" && phase === "forming") {
     const tallies = prepTallies(op, roster);
-    const prepDone = [...tallies.values()].filter((t) => t.done === t.of).length;
+    const prepDone = [...tallies.values()].filter((x) => x.done === x.of).length;
     now = {
       kind: "go",
-      text: `Ready ${ready} of ${people.length}${tallies.size ? ` · prep ${prepDone} of ${tallies.size}` : ""}`,
-      sub: tallies.size && prepDone < tallies.size ? "Go asks first while prep isn't finished" : "Go starts the op",
+      text: tallies.size
+        ? t("brief.go.ready_prep", { ready, of: people.length, done: prepDone, people: tallies.size })
+        : t("brief.go.ready", { ready, of: people.length }),
+      sub: tallies.size && prepDone < tallies.size ? t("brief.go.sub.asks") : t("brief.go.sub.starts"),
       ask: goQuestion(tallies, name),
     };
   }
@@ -193,9 +210,14 @@ export function brief(
         n: i + 1,
         done: queue.filter((x) => x.done_at).length,
         of: queue.length,
-        sub: [auto ? `Ticks itself: ${auto}` : null, after ? `then: ${after.text}` : `Then ${team.name}'s queue is done`]
-          .filter(Boolean)
-          .join(" · "),
+        // (What ticks it and what comes after it, one message for each of the four cases.)
+        sub: auto
+          ? after
+            ? t("brief.objective.auto_then", { rule: auto, next: after.text })
+            : t("brief.objective.auto_last", { rule: auto, team: team.name })
+          : after
+            ? t("brief.objective.then", { next: after.text })
+            : t("brief.objective.last", { team: team.name }),
         // Those who run the op, the team's lead, and the team's people (decision 45).
         tick: acts && (commands || team.lead === me || slot?.wing === team.id),
       };
@@ -216,9 +238,9 @@ export function brief(
         const to = teamOf(r.wing);
         return {
           key: `ask:${r.member}`,
-          text: `${r.name} asks to join ${to?.name ?? op.title}${r.note ? ` · “${r.note}”` : ""}`,
+          text: t("brief.ask.join", { name: r.name, team: to?.name ?? op.title, noted: r.note ? "yes" : "no", note: r.note ?? "" }),
           tone: "ask",
-          fix: acts ? { label: "Accept", kind: "accept", member: r.member } : null,
+          fix: acts ? { label: t("ops.request.accept"), kind: "accept", member: r.member } : null,
         };
       });
     all = [
@@ -239,22 +261,24 @@ export function brief(
 
   // The commander's numbers and teams.
   const counts: Brief["counts"] = [];
+  const countIds: Brief["countIds"] = [];
+  const add = (id: Brief["countIds"][number], count: Brief["counts"][number]) => (countIds.push(id), counts.push(count));
   const teams: Brief["teams"] = [];
   if (role === "command") {
     const of = people.length;
     const count = (k: keyof Checks) => people.filter((s) => checks.get(s.member)?.[k] === "good").length;
     const tone = (n: number) => (n === of ? "good" : n === 0 ? "bad" : "warn");
     const objs = op.objectives ?? [];
-    if (phase === "running") counts.push({ label: "Objectives", value: `${objs.filter((o) => o.done_at).length}/${objs.length}`, tone: null });
-    counts.push({ label: "Server", value: `${count("srv")}/${of}`, tone: tone(count("srv")) });
-    if (phase === "running") counts.push({ label: "In game", value: `${count("game")}/${of}`, tone: tone(count("game")) });
+    if (phase === "running") add("objectives", { label: t("brief.count.objectives"), value: `${objs.filter((o) => o.done_at).length}/${objs.length}`, tone: null });
+    add("server", { label: t("brief.count.server"), value: `${count("srv")}/${of}`, tone: tone(count("srv")) });
+    if (phase === "running") add("game", { label: t("brief.count.game"), value: `${count("game")}/${of}`, tone: tone(count("game")) });
     // (While forming, Go's line says how many are ready and done with prep.)
     for (const w of op.wings) {
-      const t = teamOf(w.id)!;
+      const team = teamOf(w.id)!;
       const queue = objs.filter((o) => o.wing === w.id);
       const own = lines.filter((n) => n.team === w.id);
       teams.push({
-        team: t,
+        team,
         done: queue.filter((o) => o.done_at).length,
         of: queue.length,
         current: queue.find((o) => !o.done_at)?.text ?? null,
@@ -277,6 +301,7 @@ export function brief(
     needs,
     needsMore: Math.max(0, all.length - needs.length),
     counts,
+    countIds,
     teams,
     acts,
   };

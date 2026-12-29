@@ -1,6 +1,6 @@
 // Spacedock's changes (spec decision 383.2): each applies at once, and the last can be undone. What
 // it shows is in spacedock.ts.
-import { toolCall, toolPick, type ChangeSaid } from "./tools.svelte";
+import { changeFailed, changeSaid, toolCall, toolPick, type Changed, type ChangeSaid } from "./tools.svelte";
 
 export const dock = $state<{ said: ChangeSaid | null; busy: boolean }>({ said: null, busy: false });
 
@@ -11,11 +11,11 @@ export async function changeDock(body: Record<string, unknown>): Promise<string 
   dock.busy = true;
   const from = toolPick.id;
   try {
-    const out = await toolCall<{ said: string; undo: number | null; loadout: string | null }>("spacedock", body);
-    if (toolPick.id === from) dock.said = { text: out.said, undo: out.undo, error: false };
+    const out = await toolCall<Changed & { loadout: string | null }>("spacedock", body);
+    if (toolPick.id === from) dock.said = changeSaid(out);
     return out.loadout;
   } catch (e) {
-    dock.said = { text: (e as Error).message, undo: null, error: true };
+    dock.said = changeFailed(e);
     return undefined;
   } finally {
     dock.busy = false;

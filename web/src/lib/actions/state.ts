@@ -1,6 +1,7 @@
 // What a button can show about its action, from the telemetry: on or off, moving, and the
 // words either side of a toggle. Unknown stays unknown: a button never pretends.
 
+import { t, type Key } from "../lang/lang.svelte";
 import { modeOf } from "../mode";
 import type { OperatorMode, Snapshot } from "../types";
 
@@ -51,7 +52,12 @@ const operator: Rule = (s, name) => {
   return { on: mode === OPERATOR[word] };
 };
 
-const RULES: [RegExp, Rule, [string, string]][] = [
+// The words either side of each toggle, as keys, off first.
+type Sides = [off: Key, on: Key];
+const UP_DOWN: Sides = ["act.state.gear.up", "act.state.gear.down"];
+const OFF_ON: Sides = ["act.state.off", "act.state.on"];
+
+const RULES: [RegExp, Rule, Sides][] = [
   [
     /^v_(toggle|deploy|retract)_landing_system$/,
     (s) => {
@@ -62,63 +68,63 @@ const RULES: [RegExp, Rule, [string, string]][] = [
         onIcon: "down",
       };
     },
-    ["Up", "Down"],
+    UP_DOWN,
   ],
-  [/^v_power_(toggle|set_on|set_off)$/, (s) => ({ on: s.ship?.powered ?? null }), ["Off", "On"]],
-  [/^v_power_(toggle|set)_thrusters/, power("engines"), ["Off", "On"]],
+  [/^v_power_(toggle|set_on|set_off)$/, (s) => ({ on: s.ship?.powered ?? null }), OFF_ON],
+  [/^v_power_(toggle|set)_thrusters/, power("engines"), OFF_ON],
   [
     /^v_power_(toggle|set)_shields/,
     (s) => ({ on: s.ship?.shields?.powered ?? s.ship?.power?.shield_generators ?? null }),
-    ["Off", "On"],
+    OFF_ON,
   ],
-  [/^v_power_(toggle|set)_weapons/, power("weapons"), ["Off", "On"]],
+  [/^v_power_(toggle|set)_weapons/, power("weapons"), OFF_ON],
   [
     /^v_ifcs_vector_decoupling_/,
     (s) => ({ on: s.ship?.flight?.coupled == null ? null : !s.ship.flight.coupled }),
-    ["Coupled", "Decoupled"],
+    ["act.state.coupled", "act.state.decoupled"],
   ],
-  [/^v_ifcs_(toggle_gforce_safety|gsafe_)/, (s) => ({ on: s.ship?.flight?.g_safe ?? null }), ["Off", "On"]],
-  [/^v_ifcs_proximity_assist_/, (s) => ({ on: s.ship?.flight?.prox_assist ?? null }), ["Off", "On"]],
+  [/^v_ifcs_(toggle_gforce_safety|gsafe_)/, (s) => ({ on: s.ship?.flight?.g_safe ?? null }), OFF_ON],
+  [/^v_ifcs_proximity_assist_/, (s) => ({ on: s.ship?.flight?.prox_assist ?? null }), OFF_ON],
   [
     /^v_master_mode_(cycle|set_nav|set_scm)$/,
     (s) => {
       const mode = modeOf(s.ship);
       return { on: mode === "NAV" || mode === "SCM" ? mode === "SCM" : null };
     },
-    ["NAV", "SCM"],
+    ["mode.nav", "mode.scm"],
   ],
   [
     /^v_weapon_gimbals_state_/,
     (s) => ({ on: s.weapons?.gimbals_locked ?? null }),
-    ["Gimbal", "Locked"],
+    ["act.state.gimbals.free", "act.state.gimbals.locked"],
   ],
-  [/^v_(?:set|toggle)_(flight|guns|mining|scan|refuel|salvage|quantum)_mode$/, operator, ["Off", "On"]],
+  [/^v_(?:set|toggle)_(flight|guns|mining|scan|refuel|salvage|quantum)_mode$/, operator, OFF_ON],
   // Star Citizen 5.0 says these outright (4.x sends the lights and doors, but not as they are).
-  [/^v_lights(_on|_off)?$/, (s) => ({ on: s.ship?.exterior_lights ?? null }), ["Off", "On"]],
-  [/^v_(toggle|open|close)_all_doors$/, (s) => ({ on: s.ship?.doors_open ?? null }), ["Closed", "Open"]],
+  [/^v_lights(_on|_off)?$/, (s) => ({ on: s.ship?.exterior_lights ?? null }), OFF_ON],
+  [/^v_(toggle|open|close)_all_doors$/, (s) => ({ on: s.ship?.doors_open ?? null }), ["act.state.doors.closed", "act.state.doors.open"]],
   [
     /^v_(toggle_all_doorlocks|lock_all_doors|unlock_all_doors)$/,
     (s) => ({ on: s.ship?.doors_locked ?? null }),
-    ["Unlocked", "Locked"],
+    ["act.state.locks.unlocked", "act.state.locks.locked"],
   ],
-  [/^v_ifcs_toggle_esp$/, assist("esp"), ["Off", "On"]],
-  [/^v_vtol_(toggle|on|off)$/, folds("vtol"), ["Off", "VTOL"]],
-  [/^v_transform_(cycle|deploy|retract)$/, folds("transform"), ["Folded", "Open"]],
-  [/^v_ifcs_speed_limiter_(toggle|on|off)$/, assist("speed_limiter"), ["Off", "On"]],
-  [/^v_ifcs_gravity_compensation_(toggle|on|off)$/, assist("gravity_comp"), ["Off", "On"]],
-  [/^v_ifcs_wind_compensation_(toggle|on|off)$/, assist("wind_comp"), ["Off", "On"]],
-  [/^v_ifcs_stability_(toggle|on|off)$/, assist("stability"), ["Off", "On"]],
-  [/^v_ifcs_command_(toggle|on|off)$/, assist("command"), ["Off", "On"]],
-  [/^v_ifcs_core_(toggle|on|off)$/, assist("ifcs_core"), ["Off", "On"]],
-  [/^v_weapon_staggered_fire_(toggle|on|off)$/, (s) => ({ on: s.weapons?.staggered ?? null }), ["Off", "On"]],
-  [/^v_light_amplification_(toggle|on|off)$/, (s) => ({ on: s.ship?.flight?.night_vision ?? null }), ["Off", "On"]],
+  [/^v_ifcs_toggle_esp$/, assist("esp"), OFF_ON],
+  [/^v_vtol_(toggle|on|off)$/, folds("vtol"), ["act.state.off", "act.state.vtol"]],
+  [/^v_transform_(cycle|deploy|retract)$/, folds("transform"), ["act.state.fold.folded", "act.state.fold.open"]],
+  [/^v_ifcs_speed_limiter_(toggle|on|off)$/, assist("speed_limiter"), OFF_ON],
+  [/^v_ifcs_gravity_compensation_(toggle|on|off)$/, assist("gravity_comp"), OFF_ON],
+  [/^v_ifcs_wind_compensation_(toggle|on|off)$/, assist("wind_comp"), OFF_ON],
+  [/^v_ifcs_stability_(toggle|on|off)$/, assist("stability"), OFF_ON],
+  [/^v_ifcs_command_(toggle|on|off)$/, assist("command"), OFF_ON],
+  [/^v_ifcs_core_(toggle|on|off)$/, assist("ifcs_core"), OFF_ON],
+  [/^v_weapon_staggered_fire_(toggle|on|off)$/, (s) => ({ on: s.weapons?.staggered ?? null }), OFF_ON],
+  [/^v_light_amplification_(toggle|on|off)$/, (s) => ({ on: s.ship?.flight?.night_vision ?? null }), OFF_ON],
   [
     /^v_weapon_preset_guns[0-3]$/,
     (s, name) => {
       const group = s.weapons?.group;
       return { on: group == null ? null : group === Number(name.slice(-1)) };
     },
-    ["Off", "On"],
+    OFF_ON,
   ],
 ];
 
@@ -132,7 +138,9 @@ export function stateOf(name: string | null, snap: Snapshot | null): ActionState
   if (!name) return null;
   const rule = RULES.find(([re]) => re.test(name));
   if (!rule) return null;
-  const [, fn, [off, onLabel]] = rule;
+  const [, fn, sides] = rule;
+  const off = t(sides[0]);
+  const onLabel = t(sides[1]);
   if (!snap) return { on: null, off, onLabel };
   return { off, onLabel, ...fn(snap, name) };
 }

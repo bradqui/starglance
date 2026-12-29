@@ -1,13 +1,14 @@
 <script lang="ts">
   // One faction's kind of work as a row: your rank and how far the next one is, or what your
   // contracts gave. In Reputation, and where Everything has it.
-  import { age } from "../../../lib/finder.svelte";
+  import { age, days } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { count, signed, toNext, way, type Gained } from "../../../lib/reputation";
 
   let { x, now, on, onpick }: { x: Gained; now: number; on: boolean; onpick: () => void } = $props();
   const at = $derived(x.standing);
   const part = $derived(at && x.ranks ? way(x.ranks, at) : null);
-  const ago = (t: number) => (age(t, now) === "today" ? "today" : `${age(t, now)} ago`);
+  const ago = (at: number) => (days(at, now) < 1 ? age(at, now) : t("ledger.reputation.ago", { age: age(at, now) }));
 </script>
 
 <button type="button" class="item" data-row={x.id} class:on aria-pressed={on} onclick={onpick}>
@@ -16,7 +17,7 @@
     {#if at && x.ranks}
       <span class="name">{x.ranks[at.rank].name}</span><span class="sub num" class:late={at.should !== null}>{toNext(x.ranks, at)}</span>
     {:else if x.contracts.length}
-      <span class="price num">{signed(x.gained)}</span><span class="sub num">{x.shared ? `${count(x.shared)} shared` : "Rank not set"}</span>
+      <span class="price num">{signed(x.gained)}</span><span class="sub num">{x.shared ? t("ledger.reputation.row.shared", { n: count(x.shared) }) : t("ledger.reputation.row.unset")}</span>
     {/if}
   </span>
   {#if part !== null}<span class="way" aria-hidden="true"><i style:width="{part * 100}%"></i></span>{/if}

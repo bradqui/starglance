@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, firstRows, inAll, likely, mark, ofKind, trackedBy, untold, whyNot, type BoughtState, type Purchase } from "./bought";
+import en from "../lang/en.json";
+import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, firstRows, inAll, kindName, likely, mark, ofKind, trackedBy, untold, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
@@ -101,6 +102,14 @@ describe("from now on", () => {
     const own = [{ item: "a", name: "A", kind: "food", on: true }, { item: "b", name: "B", kind: "food", on: false }, { item: "c", name: null, kind: null, on: true }];
     expect(exceptions(state({ own }), "food").map((o) => o.item)).toEqual(["a"]);
     expect(exceptions(state({ own }), null).map((o) => o.item)).toEqual(["c"]);
+  });
+  it("has the words of every kind of goods: its name, the same inside a sentence, and its line", () => {
+    // (The agent's kinds, `goods.SORTS`: the page says each by its id, and one it doesn't know as the agent names it.)
+    const words = en as Record<string, string>;
+    for (const id of ["parts", "ships", "paint", "armor", "guns", "tools", "boxes", "ammo", "meds", "food", "wear", "decor", "trade", "rest"])
+      for (const key of [`told.kind.${id}`, `ledger.bought.within.${id}`, `ledger.bought.about.${id}`]) expect(words[key], key).toBeTruthy();
+    for (const id of ["ammo", "meds", "food"]) expect(words[`ledger.bought.about_used.${id}`], id).toContain(words[`ledger.bought.about.${id}`]);
+    expect([kindName({ id: "food", label: "As the agent says it", on: false }), kindName({ id: "new", label: "A new kind", on: false })]).toEqual(["Food and drinks", "A new kind"]);
   });
   it("says that the game doesn't tell when something is used, only while it's tracked", () => {
     expect(aboutKind({ id: "food", label: "", on: true })).toContain("press Used");

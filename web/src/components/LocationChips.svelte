@@ -5,8 +5,10 @@
   // bar has no room the system, then the jurisdiction, are left out whole (byPriority, as the
   // fleet's cards do: the row wraps onto a line it doesn't show, and the least important
   // leave until it doesn't). The server is there only where asked (the full bar's is in Live).
-  import { shardLabel } from "../lib/format";
+  import { destinationName, shardLabel } from "../lib/format";
+  import { asItCame } from "../lib/gamenames.svelte";
   import { byPriority } from "../lib/priority";
+  import { t } from "../lib/lang/lang.svelte";
 
   interface Where {
     armistice: boolean | null;
@@ -27,6 +29,7 @@
     place = null,
     route = null,
     bar = false,
+    named = asItCame,
   }: {
     loc: Where;
     server?: boolean;
@@ -36,67 +39,74 @@
     route?: { destination: string | null; state: string } | null;
     /** The cockpit's top bar (decision 278.1). */
     bar?: boolean;
+    /** How one of the game's own names is shown: your own game's in its language
+     * (lib/gamenames.svelte.ts), anybody else's as it came. */
+    named?: (name: string) => string;
   } = $props();
-  const ROUTE: Record<string, string> = { plotted: "plotted", en_route: "en route", arrived: "arrived", blocked: "obstructed" };
+  // Where the route goes and how far along it is, as one phrase: "Lorville · en route".
+  const routeText = (r: { destination: string | null; state: string }) =>
+    r.destination == null ? t("place.route.unnamed", { state: r.state }) : t("place.route.named", { destination: destinationName(named(r.destination)), state: r.state });
+  const wanted = $derived(loc.jurisdiction ? t("place.crimestat.wanted_by", { jurisdiction: named(loc.jurisdiction) }) : t("place.crimestat.wanted"));
+  const serverTitle = $derived(sameServer ? t("place.server.title_same", { shard: String(loc.shard) }) : t("place.server.title", { shard: String(loc.shard) }));
   const shard = $derived(shardLabel(loc.shard));
 </script>
 
 {#if bar}
-  <div class="where inbar" aria-label="Location" use:byPriority>
-    {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
+  <div class="where inbar" aria-label={t("place.label")} use:byPriority>
+    {#if place}<span class="place" data-fit="cut" title={t("place.title")}>{place}</span>{/if}
     {#if loc.system}
-      <span class="opt wsys" data-p="3" title="Star system">{place ? "· " : ""}{loc.system}</span>
+      <span class="opt wsys" data-p="3" data-fit="cut" title={t("place.system.title")}>{place ? "· " : ""}{named(loc.system)}</span>
     {/if}
     {#if route}
-      <span class="kv" title="Your quantum route, from the game's log"
-        ><b>Route</b><span>{route.destination ?? "Not named"} · {ROUTE[route.state] ?? route.state}</span></span
+      <span class="kv" title={t("place.route.title")}
+        ><b>{t("place.route.label")}</b><span>{routeText(route)}</span></span
       >
     {/if}
-    {#if loc.armistice}<span class="z good" title="Weapons are disabled in this armistice zone">Armistice</span>{/if}
-    {#if loc.crime_stat}<span class="z bad" title="Wanted{loc.jurisdiction ? ` by ${loc.jurisdiction}` : ''}">CrimeStat {loc.crime_stat}</span>{/if}
-    {#if loc.restricted}<span class="z bad" title="Restricted area">Restricted</span>{/if}
-    {#if loc.private}<span class="z warn" title="Private property">Private</span>{/if}
+    {#if loc.armistice}<span class="z good" data-fit="cut" title={t("place.armistice.title")}>{t("place.armistice.label")}</span>{/if}
+    {#if loc.crime_stat}<span class="z bad" data-fit="cut" title={wanted}>{t("place.crimestat.label", { level: String(loc.crime_stat) })}</span>{/if}
+    {#if loc.restricted}<span class="z bad" data-fit="cut" title={t("place.restricted.title")}>{t("place.restricted.label")}</span>{/if}
+    {#if loc.private}<span class="z warn" data-fit="cut" title={t("place.private.title")}>{t("place.private.label")}</span>{/if}
     {#if loc.comms === false}
-      <span class="z warn" title="The local comm array is down, so crimes aren't reported">Comms down</span>
+      <span class="z warn" data-fit="cut" title={t("place.comms.title")}>{t("place.comms.label")}</span>
     {:else if loc.monitored === false}
-      <span class="z warn" title="Outside monitored space">Unmonitored</span>
+      <span class="z warn" data-fit="cut" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
     {/if}
     {#if loc.jurisdiction}
-      <span class="opt wjur" data-p="2" title="Jurisdiction: whose laws apply here"
+      <span class="opt wjur" data-p="2" data-fit="cut" title={t("place.jurisdiction.title_bar")}
         ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11 M5 13.5h6 M3 4.5h10 M3 4.5 1.2 9h3.6Z M13 4.5 11.2 9h3.6Z" /></svg
-        >{loc.jurisdiction}</span
+        >{named(loc.jurisdiction)}</span
       >
     {/if}
     {#if server && shard}
-      <span class="kv srv" class:same={sameServer} title="Server {loc.shard}{sameServer ? ' (same as yours)' : ''}"
-        ><b>Server</b><span class="mono">{shard}</span></span
+      <span class="kv srv" class:same={sameServer} title={serverTitle}
+        ><b>{t("conn.server")}</b><span class="mono">{shard}</span></span
       >
     {/if}
   </div>
 {:else}
-<div class="where" aria-label="Location">
-  {#if place}<span class="place" title="Where you are, from the game's log">{place}</span>{/if}
+<div class="where" aria-label={t("place.label")}>
+  {#if place}<span class="place" data-fit="cut" title={t("place.title")}>{place}</span>{/if}
   {#if route}
-    <span class="kv" title="Your quantum route, from the game's log"
-      ><b>Route</b><span>{route.destination ?? "Not named"} · {ROUTE[route.state] ?? route.state}</span></span
+    <span class="kv" title={t("place.route.title")}
+      ><b>{t("place.route.label")}</b><span>{routeText(route)}</span></span
     >
   {/if}
-  {#if loc.armistice}<span class="z good" title="Weapons are disabled in this armistice zone">Armistice</span>{/if}
-  {#if loc.crime_stat}<span class="z bad" title="Wanted{loc.jurisdiction ? ` by ${loc.jurisdiction}` : ''}">CrimeStat {loc.crime_stat}</span>{/if}
-  {#if loc.restricted}<span class="z bad" title="Restricted area">Restricted</span>{/if}
-  {#if loc.private}<span class="z warn" title="Private property">Private</span>{/if}
+  {#if loc.armistice}<span class="z good" data-fit="cut" title={t("place.armistice.title")}>{t("place.armistice.label")}</span>{/if}
+  {#if loc.crime_stat}<span class="z bad" data-fit="cut" title={wanted}>{t("place.crimestat.label", { level: String(loc.crime_stat) })}</span>{/if}
+  {#if loc.restricted}<span class="z bad" data-fit="cut" title={t("place.restricted.title")}>{t("place.restricted.label")}</span>{/if}
+  {#if loc.private}<span class="z warn" data-fit="cut" title={t("place.private.title")}>{t("place.private.label")}</span>{/if}
   {#if loc.comms === false}
-    <span class="z warn" title="The local comm array is down, so crimes aren't reported">Comms down</span>
+    <span class="z warn" data-fit="cut" title={t("place.comms.title")}>{t("place.comms.label")}</span>
   {:else if loc.monitored === false}
-    <span class="z warn" title="Outside monitored space">Unmonitored</span>
+    <span class="z warn" data-fit="cut" title={t("place.unmonitored.title")}>{t("place.unmonitored.label")}</span>
   {/if}
-  {#if loc.system}<span class="kv sys" title="Star system"><b>System</b><span>{loc.system}</span></span>{/if}
+  {#if loc.system}<span class="kv sys" title={t("place.system.title")}><b>{t("place.system.label")}</b><span>{named(loc.system)}</span></span>{/if}
   {#if loc.jurisdiction}
-    <span class="kv jur" title="Whose laws apply here"><b>Jurisdiction</b><span>{loc.jurisdiction}</span></span>
+    <span class="kv jur" title={t("place.jurisdiction.title")}><b>{t("place.jurisdiction.label")}</b><span>{named(loc.jurisdiction)}</span></span>
   {/if}
   {#if server && shard}
-    <span class="kv srv" class:same={sameServer} title="Server {loc.shard}{sameServer ? ' (same as yours)' : ''}"
-      ><b>Server</b><span class="mono">{shard}</span></span
+    <span class="kv srv" class:same={sameServer} title={serverTitle}
+      ><b>{t("conn.server")}</b><span class="mono">{shard}</span></span
     >
   {/if}
 </div>

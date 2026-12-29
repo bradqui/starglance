@@ -2,9 +2,12 @@
   // What a loadout still takes, onto a list (decision 393.1): all of it, or what's at one mount and on
   // that. What's still to get is ticked; what you have, or have listed for this ship, is there too
   // and isn't.
+  import { didSay } from "../../../lib/didsay";
   import { price } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
+  import { andList } from "../../../lib/mining";
   import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
-  import { wantedAt, type DockShip, type Wanted } from "../../../lib/spacedock";
+  import { timesName, wantedAt, type DockShip, type Wanted } from "../../../lib/spacedock";
 
   let {
     ship,
@@ -49,29 +52,35 @@
     const parts = some.map((p) => ({ ...(p.cls ? { cls: p.cls } : { item: p.id }), n: many(p) }));
     if (await addParts(parts, of, onto === NEW ? null : onto, fresh)) picked = {};
   }
+  /** "a and b and c", two at a time. */
+  const both = (names: string[]): string => names.slice(1).reduce((a, b) => andList([a, b]), names[0] ?? "");
+  /** Where you have some, as the agent says each place: by its codes where the page has the
+   * words (`at_told`), else as it came. */
+  const places = (p: Wanted): string => both(p.at.map((at, i) => didSay(p.at_told?.[i], at)()));
   const where = (p: Wanted): string =>
     [
-      p.size ? `S${p.size}` : "",
-      p.have ? `You have ${p.have > 1 || p.get || p.listed ? p.have : "it"}${p.at.length ? `, ${p.at.join(" and ")}` : ""}` : "",
-      p.listed ? `${p.listed > 1 || p.get || p.have ? p.listed : "It's"} on ${p.lists.join(" and ")}` : "",
-      p.low === null && ship.wants?.priced ? "Sold in no shop UEX knows" : "",
+      p.size ? t("spacedock.size", { size: p.size }) : "",
+      // (Alone, it's "it"; beside what's listed or still to get, how many.)
+      p.have ? (p.at.length ? t("spacedock.toget.have_at", { it: p.have > 1 || p.get || p.listed ? "no" : "yes", n: p.have, at: places(p) }) : t("spacedock.toget.have", { it: p.have > 1 || p.get || p.listed ? "no" : "yes", n: p.have })) : "",
+      p.listed ? t("spacedock.toget.listed", { it: p.listed > 1 || p.get || p.have ? "no" : "yes", n: p.listed, lists: both(p.lists) }) : "",
+      p.low === null && ship.wants?.priced ? t("spacedock.toget.unsold") : "",
     ]
       .filter(Boolean)
       .join(" · ");
 </script>
 
-<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the ship" : "Close"}</button></div>
+<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("spacedock.fits.back") : t("kit.close")}</button></div>
 <p class="sub">{ship.name}, {loadout}</p>
-<h2 class="display">Add to a list</h2>
-{#if at.length}<p class="sub">Only what's at that mount. <button type="button" class="set-btn small" onclick={onall}>The whole loadout</button></p>{/if}
+<h2 class="display">{t("spacedock.toget.title")}</h2>
+{#if at.length}<p class="sub">{t("spacedock.toget.only")} <button type="button" class="set-btn small" onclick={onall}>{t("spacedock.toget.whole")}</button></p>{/if}
 {#if !rows.length}
-  <p class="none">Everything for it is on the ship already.</p>
+  <p class="none">{t("spacedock.toget.none")}</p>
 {:else}
   <label class="to">
-    <span class="label">List</span>
+    <span class="label">{t("spacedock.toget.list")}</span>
     <select class="set-select" value={onto} onchange={(e) => (to = e.currentTarget.value)}>
       {#each open as l (l.id)}<option value={l.id}>{l.name} ({l.lines.length})</option>{/each}
-      <option value={NEW}>A new one: {fresh}</option>
+      <option value={NEW}>{t("spacedock.toget.new", { name: fresh })}</option>
     </select>
   </label>
   <ul>
@@ -79,15 +88,15 @@
       <li>
         <label>
           <input class="set-check" type="checkbox" checked={ticked(p)} onchange={(e) => (picked = { ...picked, [key(p)]: e.currentTarget.checked })} />
-          <span class="what"><span class="name">{many(p) > 1 ? `${many(p)} × ` : ""}{p.name}</span><span class="sub">{where(p)}</span></span>
-          {#if p.low !== null}<span class="cost"><span class="price num">{price(p.low * many(p))}</span>{#if many(p) > 1}<span class="sub num">{price(p.low)} each</span>{/if}</span>{/if}
+          <span class="what"><span class="name">{timesName(many(p), p.name)}</span><span class="sub">{where(p)}</span></span>
+          {#if p.low !== null}<span class="cost"><span class="price num">{price(p.low * many(p))}</span>{#if many(p) > 1}<span class="sub num">{t("spacedock.toget.each", { price: price(p.low) })}</span>{/if}</span>{/if}
         </label>
       </li>
     {/each}
   </ul>
   <div class="foot">
-    <button type="button" class="set-btn primary" disabled={!n || shopping.busy} onclick={add}>{n ? `Add ${n} part${n === 1 ? "" : "s"}` : "Nothing is ticked"}</button>
-    {#if cost}<span class="sub num">{price(cost)} aUEC at the least</span>{/if}
+    <button type="button" class="set-btn primary" disabled={!n || shopping.busy} onclick={add}>{n ? t("spacedock.toget.add", { n }) : t("spacedock.toget.nothing")}</button>
+    {#if cost}<span class="sub num">{t("spacedock.toget.cost", { price: price(cost) })}</span>{/if}
   </div>
 {/if}
 

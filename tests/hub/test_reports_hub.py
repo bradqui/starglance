@@ -57,6 +57,21 @@ def test_the_hub_checks_what_it_is_sent():
         raise AssertionError("accepted a bad report")
 
 
+def test_a_huge_file_is_cut_for_the_page_and_says_where():
+    """A file too long to read on a page is cut, with the hub's note at its end as before.
+    Beside the texts, ``cut`` names the file and how long that note is, so a page in another
+    language takes it off and says it in its own words (decision 374.1)."""
+    long = "é\U0001f680" * hub_reports.PREVIEW_CHARS  # (and not one byte a character)
+    got = hub_reports.preview(a_report(**{"agent.log": long.encode()}))
+    assert set(got) == {"texts", "cut"}
+    note = "\n… (cut here; the download has it all)"
+    assert got["cut"] == {"agent.log": len(note)}
+    text = got["texts"]["agent.log"]
+    assert text.endswith(note) and text[: -len(note)] == long[: hub_reports.PREVIEW_CHARS]
+    assert got["texts"]["gamelog.txt"] == "<2026-11-24T18:16:27.354Z> a line\n"
+    assert hub_reports.texts(a_report()) == hub_reports.preview(a_report())["texts"]
+
+
 def test_a_report_goes_to_the_fleets_admins(tmp_path, monkeypatch):
     monkeypatch.setenv("STARGLANCE_HOME", str(tmp_path / "agent"))
     (tmp_path / "agent").mkdir()
@@ -98,6 +113,7 @@ def test_a_report_goes_to_the_fleets_admins(tmp_path, monkeypatch):
             assert r["agent_version"] and "zip" not in r
             one = await (await admin.get(f"{url}/api/admin/reports/{r['id']}")).json()
             assert json.loads(one["texts"]["report.json"])["what"] == r["what"]
+            assert one["cut"] == {}, "nothing was cut short"
             dl = await admin.get(f"{url}/api/admin/reports/{r['id']}/download")
             assert dl.status == 200 and dl.headers["Content-Type"] == "application/zip"
             assert "attachment" in dl.headers["Content-Disposition"]

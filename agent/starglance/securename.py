@@ -37,6 +37,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
 from . import __version__, paths, winenv
+from .errors import Coded, carried, said
 
 log = logging.getLogger(__name__)
 
@@ -49,8 +50,9 @@ CHECK_EVERY_S = 6 * 3600
 RENEWAL_CHECK_S = 86400
 
 
-class NameServiceError(Exception):
-    """The name service said no, or couldn't be reached."""
+class NameServiceError(Coded):
+    """The name service said no, or couldn't be reached: in words, with a code (spec
+    decision 336.1). What the service itself answered keeps the service's code."""
 
 
 @dataclass
@@ -177,21 +179,34 @@ def cert_valid_until(pem: bytes) -> int | None:
 
 
 def cert_problem(chain: bytes, name: str, key_pem: bytes) -> str | None:
-    """Why this certificate isn't the one that was asked for, or None: it must name this PC
-    and nothing else, and be for the key that was just made. The name service checks the
-    same before it hands a certificate over; this PC doesn't take its word, because a
-    certificate that doesn't fit the key would replace one that worked."""
+    """Why this certificate isn't the one that was asked for, or None (``cert_fault``, as
+    the sentence alone)."""
+    fault = cert_fault(chain, name, key_pem)
+    return fault["error"] if fault is not None else None
+
+
+def cert_fault(chain: bytes, name: str, key_pem: bytes) -> dict | None:
+    """Why this certificate isn't the one that was asked for (``errors.said``), or None: it
+    must name this PC and nothing else, and be for the key that was just made. The name
+    service checks the same before it hands a certificate over; this PC doesn't take its
+    word, because a certificate that doesn't fit the key would replace one that worked."""
     try:
         cert = x509.load_pem_x509_certificate(chain)
         names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         key = serialization.load_pem_private_key(key_pem, password=None)
     except (ValueError, TypeError, x509.ExtensionNotFound):
-        return "The name service sent no certificate."
+        return said("The name service sent no certificate.", "secure.no_certificate")
     if names.get_values_for_type(x509.DNSName) != [name] or len(list(names)) != 1:
-        return "The name service sent a certificate that isn't for this PC's name."
+        return said(
+            "The name service sent a certificate that isn't for this PC's name.",
+            "secure.other_name",
+        )
     spki = (serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
     if cert.public_key().public_bytes(*spki) != key.public_key().public_bytes(*spki):
-        return "The name service sent a certificate that isn't for this PC's key."
+        return said(
+            "The name service sent a certificate that isn't for this PC's key.",
+            "secure.other_key",
+        )
     return None
 
 
@@ -260,6 +275,8 @@ class SecureName:
         self.status = "ready" if self.ready else "idle"
         """idle | working | ready | error"""
         self.error: str | None = None
+        self.error_told: dict | None = None
+        """What ``error`` says, with its code (``errors.said``, or the service's own)."""
         self._lock = asyncio.Lock()
 
     @property
@@ -279,7 +296,7 @@ class SecureName:
     def _auth(self) -> dict[str, str]:
         secret = load_secret(self.state.id or "")
         if not self.state.id or not secret:
-            raise NameServiceError("not registered")
+            raise NameServiceError("not registered", "secure.not_registered")
         return {"Authorization": f"Bearer {self.state.id}.{secret}"}
 
     async def _call(self, http, method: str, path: str, *, auth: bool = True, body=None):
@@ -292,24 +309,29 @@ class SecureName:
                 if r.status == 401 and auth:
                     raise _Unknown()
                 if r.status >= 400:
-                    msg = data.get("error") if isinstance(data, dict) else None
-                    raise NameServiceError(msg or f"The name service said {r.status}.")
+                    theirs = carried(data)  # the service's own words, and its code
+                    if theirs is not None:
+                        raise NameServiceError.of(theirs)
+                    raise NameServiceError(
+                        "The name service said {status}.", "secure.service_said", status=r.status
+                    )
                 return data
         except (aiohttp.ClientError, TimeoutError, ValueError) as exc:
             log.info("Secure name: %s %s: %r", method, path, exc)
-            raise NameServiceError("Can't reach the name service.") from exc
+            raise NameServiceError("Can't reach the name service.", "secure.unreachable") from exc
 
     async def ensure(self) -> bool:
         """Registered, pointing at this PC, with a current certificate: get there if not.
         True when there's a certificate to serve."""
         async with self._lock:
-            self.status, self.error = "working", None
+            self.status, self.error, self.error_told = "working", None, None
             try:
                 async with self._session() as http:
                     await self._ensure(http)
                 self.status = "ready" if self.ready else "error"
             except NameServiceError as exc:
                 self.status, self.error = ("ready" if self.ready else "error"), str(exc)
+                self.error_told = exc.said
                 log.info("Secure name: %s", exc)
             return self.ready
 
@@ -320,7 +342,9 @@ class SecureName:
                 return
             except _Unknown:
                 if attempt:
-                    raise NameServiceError("The name service doesn't know this PC.") from None
+                    raise NameServiceError(
+                        "The name service doesn't know this PC.", "secure.unknown_pc"
+                    ) from None
                 log.info("Secure name: the service forgot this PC; registering again")
                 self._reset()
 
@@ -357,9 +381,9 @@ class SecureName:
         chain = str(got.get("certificate") or "").encode()
         # Checked before anything is replaced: the key and certificate in use stay until
         # there is a pair that fits (decision 269.4).
-        problem = cert_problem(chain, s.name, key_pem)
-        if problem is not None:
-            raise NameServiceError(problem)
+        fault = cert_fault(chain, s.name, key_pem)
+        if fault is not None:
+            raise NameServiceError.of(fault)
         _private(key_file(), key_pem)
         _private(cert_file(), chain)
         s.not_after = int(got.get("not_after") or cert_valid_until(chain) or 0)
@@ -386,7 +410,7 @@ class SecureName:
                 async with self._session() as http:
                     await self._call(http, "DELETE", "/v1/pcs/me")
         self._reset()
-        self.status, self.error = "idle", None
+        self.status, self.error, self.error_told = "idle", None, None
 
     async def resolves_here(self) -> bool | None:
         """Does this PC's name resolve to its address through this network's DNS (most

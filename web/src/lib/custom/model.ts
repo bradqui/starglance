@@ -6,6 +6,7 @@
 // This file is the shape of a layout and its rules: what fits where, what a part belongs to,
 // and what a layout read from anywhere is allowed to hold. Nothing read is ever used as it
 // came: every value is rebuilt from the lists and limits here (parseLayout).
+import { t } from "../lang/lang.svelte";
 import type { Deck } from "../layouts";
 import { KINDS, TREATMENTS, type ItemKind, type Treatment } from "../actions/model";
 import { PANEL_IDS, type PanelId } from "../panels";
@@ -18,8 +19,8 @@ import { isReading, READINGS, type ReadingId } from "../parts/readings";
 
 export type ScreenId = "desktop" | "ultrawide" | "tablet" | "tablet-upright" | "phone" | "phone-sideways";
 
+/** A screen. Its name is `screen.<id>.name` (`screenName`). */
 export interface Screen {
-  name: string;
   /** In the page's own pixels: what the editor draws the layout at. */
   w: number;
   h: number;
@@ -34,15 +35,21 @@ export interface Screen {
 }
 
 export const SCREENS: Record<ScreenId, Screen> = {
-  desktop: { name: "Desktop", w: 1920, h: 1080, cols: 48, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
-  ultrawide: { name: "Ultrawide", w: 2560, h: 1080, cols: 64, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
-  tablet: { name: "Tablet", w: 1180, h: 820, cols: 30, rows: 19, bar: 60, nav: 0, touch: true, phone: false },
-  "tablet-upright": { name: "Tablet, upright", w: 820, h: 1180, cols: 20, rows: 28, bar: 60, nav: 0, touch: true, phone: false },
-  phone: { name: "Phone", w: 390, h: 844, cols: 12, rows: 22, bar: 82, nav: 62, touch: true, phone: true },
-  "phone-sideways": { name: "Phone, sideways", w: 844, h: 390, cols: 24, rows: 9, bar: 48, nav: 0, touch: true, phone: true },
+  desktop: { w: 1920, h: 1080, cols: 48, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
+  ultrawide: { w: 2560, h: 1080, cols: 64, rows: 25, bar: 60, nav: 0, touch: false, phone: false },
+  tablet: { w: 1180, h: 820, cols: 30, rows: 19, bar: 60, nav: 0, touch: true, phone: false },
+  "tablet-upright": { w: 820, h: 1180, cols: 20, rows: 28, bar: 60, nav: 0, touch: true, phone: false },
+  phone: { w: 390, h: 844, cols: 12, rows: 22, bar: 82, nav: 62, touch: true, phone: true },
+  "phone-sideways": { w: 844, h: 390, cols: 24, rows: 9, bar: 48, nav: 0, touch: true, phone: true },
 };
 export const SCREEN_IDS = Object.keys(SCREENS) as ScreenId[];
 const isScreen = (v: unknown): v is ScreenId => typeof v === "string" && Object.hasOwn(SCREENS, v);
+
+/** A screen's id as its keys have it: a key has no hyphen (`screen.tablet_upright.name`,
+ * and `style.made_for`'s choices). */
+export const screenKey = (id: ScreenId) => id.replace("-", "_") as "desktop" | "ultrawide" | "tablet" | "tablet_upright" | "phone" | "phone_sideways";
+/** A screen's name in the language on show. */
+export const screenName = (id: ScreenId): string => t(`screen.${screenKey(id)}.name`);
 
 /** Which of them a page this size is. */
 export function screenOf(w: number, h: number, phone: boolean): ScreenId {
@@ -435,7 +442,7 @@ function partOf(raw: Record<string, unknown>): NewPart | null {
   const title = cleanText(raw.title);
   if (title) base.title = title;
   if (typeof raw.frame === "boolean") base.frame = raw.frame;
-  const text = TEXT_SIZES.find((t) => t === raw.text);
+  const text = TEXT_SIZES.find((s) => s === raw.text);
   if (text) base.text = text;
   const align = ALIGNS.find((a) => a === raw.align);
   if (align) base.align = align;
@@ -455,8 +462,8 @@ function partOf(raw: Record<string, unknown>): NewPart | null {
       if (button === "rocker") p.action2 = actionName(raw.action2);
       const icon = typeof raw.icon === "string" && /^[a-z0-9-]{1,40}$/i.test(raw.icon) ? raw.icon : null;
       if (icon) p.icon = icon;
-      const t = TREATMENTS.find((x) => x.id === raw.treatment)?.id;
-      if (t && button !== "guarded") p.treatment = t;
+      const how = TREATMENTS.find((x) => x.id === raw.treatment)?.id;
+      if (how && button !== "guarded") p.treatment = how;
       return p;
     }
     case "group":

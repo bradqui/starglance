@@ -4,6 +4,8 @@
   import { auec, timeLeft } from "../../lib/format";
   import { keyed } from "../../lib/keys";
   import { currentObjective, objectiveCount } from "../../lib/missions";
+  import { maybe, t } from "../../lib/lang/lang.svelte";
+  import T from "../T.svelte";
 
   // Current contract (from Game.log), its objectives, and how the session's going.
   let { ctx }: { ctx: PanelCtx } = $props();
@@ -12,32 +14,31 @@
   const main = $derived(missions?.[0] ?? null);
   const others = $derived(missions?.slice(1) ?? []);
   const session = $derived(ctx.snap.session ?? null);
-  const STATE: Record<string, string> = {
-    active: "Active",
-    complete: "Complete",
-    failed: "Failed",
-    abandoned: "Abandoned",
-  };
+  // (Nothing for a state this page doesn't know, as before.)
+  const stateName = (state: string) => maybe(`contract.state.${state}`) ?? "";
   const count = $derived(main ? objectiveCount(main) : null);
 </script>
 
+<!-- A message's bold figure, drawn here so this panel's own styles reach it. -->
+{#snippet figure(words: string)}<b class="num">{words}</b>{/snippet}
+
 {#if missions === null}
-  <p class="muted">Contracts come from the game's log, and Starglance can't read it here.</p>
+  <p class="muted">{t("contract.unread")}</p>
 {:else if !main}
   <div class="none">
-    <span class="title">No active contract</span>
-    <span class="muted">Accept one from your mobiGlas, and it'll show up here.</span>
+    <span class="title">{t("contract.none.title")}</span>
+    <span class="muted">{t("contract.none.hint")}</span>
   </div>
 {:else}
   <div class="main {main.state}">
     <div class="head">
-      <span class="badge">{STATE[main.state]}</span>
-      {#if main.tracked}<span class="badge tracked">Tracked</span>{/if}
-      {#if main.shared}<span class="badge shared">Shared</span>{/if}
+      <span class="badge">{stateName(main.state)}</span>
+      {#if main.tracked}<span class="badge tracked">{t("contract.tracked")}</span>{/if}
+      {#if main.shared}<span class="badge shared">{t("contract.shared")}</span>{/if}
       {#each keyed(main.tags, (x) => x) as { e: tag, key } (key)}<span class="tag">{tag}</span>{/each}
     </div>
-    <span class="title display">{main.title ?? "Objective"}</span>
-    {#if main.giver}<span class="giver">From {main.giver}</span>{/if}
+    <span class="title display">{main.title ?? t("contract.untitled")}</span>
+    {#if main.giver}<span class="giver">{t("contract.from", { giver: main.giver })}</span>{/if}
     {#if main.objectives.length}
       <ul class="objectives">
         {#each main.objectives as o, i (o.id ?? i)}
@@ -54,9 +55,11 @@
     {/if}
     {#if (count && count.total > 1) || (main.ends_at && main.state === "active")}
       <span class="count">
-        {#if count && count.total > 1}<span><b class="num">{count.done}/{count.total}</b> objectives done</span>{/if}
+        {#if count && count.total > 1}<span><T id="contract.objectives_done" values={{ done: String(count.done), total: String(count.total) }} b={figure} /></span>{/if}
         {#if main.ends_at && main.state === "active"}
-          <span class="left" class:soon={main.ends_at - ctx.now < 300_000}><b class="num">{timeLeft(main.ends_at, ctx.now)}</b> left</span>
+          <span class="left" class:soon={main.ends_at - ctx.now < 300_000}
+            ><T id={main.ends_at <= ctx.now ? "contract.time.up" : "contract.time.left"} values={{ time: timeLeft(main.ends_at, ctx.now) }} b={figure} /></span
+          >
         {/if}
       </span>
     {/if}
@@ -64,7 +67,7 @@
   {#if others.length}
     <ul class="others">
       {#each others as m, i (i)}
-        <li class={m.state} in:ease><span class="dot"></span>{m.title ?? currentObjective(m)?.text}<em>{STATE[m.state]}</em></li>
+        <li class={m.state} in:ease><span class="dot"></span>{m.title ?? currentObjective(m)?.text}<em>{stateName(m.state)}</em></li>
       {/each}
     </ul>
   {/if}
@@ -72,9 +75,9 @@
 
 {#if session && (session.contracts || session.failed || session.earned)}
   <div class="tally">
-    <span><b class="num">{session.contracts}</b> done</span>
-    {#if session.failed}<span class="bad"><b class="num">{session.failed}</b> failed</span>{/if}
-    {#if session.earned}<span class="earned"><b class="num">+{auec(session.earned)}</b> aUEC</span>{/if}
+    <span><T id="contract.tally.done" values={{ n: String(session.contracts) }} b={figure} /></span>
+    {#if session.failed}<span class="bad"><T id="contract.tally.failed" values={{ n: String(session.failed) }} b={figure} /></span>{/if}
+    {#if session.earned}<span class="earned"><T id="contract.tally.earned" values={{ amount: `+${auec(session.earned)}` }} b={figure} /></span>{/if}
   </div>
 {/if}
 

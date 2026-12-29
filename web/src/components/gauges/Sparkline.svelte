@@ -1,5 +1,6 @@
 <script lang="ts">
   import { useGauges } from "../../lib/designs";
+  import { t } from "../../lib/lang/lang.svelte";
   import { WINDOW_S, type Sample } from "../../lib/trends.svelte";
 
   // One series over the trend window, with a hover crosshair and readout.
@@ -115,7 +116,7 @@
     onpointermove={onMove}
     onpointerleave={() => (hover = null)}
     role="img"
-    aria-label="{label} over the last {WINDOW_S / 60} minutes"
+    aria-label={t("gauge.spark.label", { label, minutes: WINDOW_S / 60 })}
   >
     <svg {width} {height} aria-hidden="true" class={d}>
       {#if d === "instrument"}
@@ -138,7 +139,7 @@
     {#if extent}<span class="max num">{format(extent[1])}</span>{/if}
     {#if hover != null && hover < inView.length}
       <span class="tip num" style:left="{Math.min(Math.max(hx, 50), width - 50)}px">
-        {hv == null ? "no data" : `${format(hv)} ${unit}`} · {Math.round((end - inView[hover].t) / 1000)}s ago
+        {t("gauge.spark.tip", { has: hv == null ? "no" : "yes", value: hv == null ? "" : format(hv), unit, seconds: Math.round((end - inView[hover].t) / 1000) })}
       </span>
     {/if}
   </div>

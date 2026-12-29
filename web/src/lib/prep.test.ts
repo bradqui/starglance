@@ -57,6 +57,14 @@ describe("who prep asks", () => {
       ["Fighter pilot · Escort", 2],
     ]);
   });
+  it("keeps everyone's group apart from a team somebody named Everyone", () => {
+    const o = op();
+    const named = { ...o, wings: o.wings.map((w) => ({ ...w, name: "Everyone" })), slots: o.slots.map((x) => ({ ...x, role: "" })) };
+    const groups = prepGroups(named, prepLines(named, "vale", {}));
+    expect(groups.map((g) => g.id)[0]).toBe("everyone");
+    expect(new Set(groups.map((g) => g.id)).size).toBe(groups.length);
+    expect(groups.length).toBeGreaterThan(1);
+  });
 });
 
 describe("the game's reading", () => {
