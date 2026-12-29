@@ -225,7 +225,7 @@ export interface MiningState {
   sales?: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
-  /** Raw ore was sold, by the game's log, and no sale was entered since (decision 0.1). */
+  /** Raw ore was sold, by the game's log, and no sale was entered since (decision 446.1). */
   sold_ore?: OreSeen | null;
   result: ToolResult | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never

@@ -6788,7 +6788,7 @@
   "sell.after.alone.still.title": "It's still yours",
   "sell.after.alone.more": "and {n} before that, under {gone}",
   "sell.ore.ask": "Did you sell raw ore?",
-  "sell.ore.log": "The game's log shows a sale{placed, select, yes { at {place}} other {}}, {when}. It doesn't say which ore, how much, or for how much.",
+  "sell.ore.log": "The game's log shows a sale{placed, select, yes { at {place}} other {}}, {when}. It doesn't say which ore, how much, or what you got.",
   "sell.ore.say": "Say what I sold",
   "sell.ore.ship": "From which ship?",
   "ledger.blueprints.title": "Blueprints",

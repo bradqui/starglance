@@ -23,7 +23,7 @@ export interface SaleSeen {
   lots?: string[];
 }
 
-/** Raw ore was sold, by the game's log, which doesn't say what, how much or for what (decision 0.1). */
+/** Raw ore was sold, by the game's log, which doesn't say what, how much or for what (decision 446.1). */
 export interface OreSeen {
   id: string;
   t: number;

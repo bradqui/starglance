@@ -1,6 +1,6 @@
 <script lang="ts">
   // Did you sell raw ore? At the top of Quarry, whose sales those are, and of the Ledger, which leads
-  // there (decision 0.1). The game's log says no more than that some was sold, so the answer is
+  // there (decision 446.1). The game's log says no more than that some was sold, so the answer is
   // Quarry's own form for a sale: once one is recorded, the question is gone.
   import type { Snippet } from "svelte";
   import { t } from "../../lib/lang/lang.svelte";
@@ -63,5 +63,6 @@
     flex-direction: column;
     gap: 10px;
     min-width: 0;
+    max-width: 640px;
   }
 </style>

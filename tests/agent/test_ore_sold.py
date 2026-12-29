@@ -1,4 +1,4 @@
-"""Raw ore sold to a refinery, by the game's log, which says no more than that (decision 0.1).
+"""Raw ore sold to a refinery, by the game's log, which says no more than that (decision 446.1).
 Everything is made up."""
 
 import pytest

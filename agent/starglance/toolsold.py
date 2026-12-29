@@ -10,7 +10,7 @@ and 410.3).
   is still asked when it can't be told which one went (``_certain``). One recorded by itself is
   told until it's seen, with an Undo of its own, since the player was in the game then.
 - **Raw ore** was sold to a refinery, and the log says no more than that (``buying.OreSold``,
-  decision 0.1). So the question has nothing to offer, and Quarry's own form for a sale is the
+  decision 446.1). So the question has nothing to offer, and Quarry's own form for a sale is the
   answer to it: once one is recorded, whichever way, nothing is left to ask.
 
 For both:

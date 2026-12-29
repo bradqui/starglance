@@ -295,7 +295,7 @@
     }
   }
 
-  // Did you sell ore? The form for it is in the question itself (decision 0.1).
+  // Did you sell ore? The form for it is in the question itself (decision 446.1).
   let soldOpen = $state(false);
   let soldFrom = $state("");
   const soldShips = $derived((m.sold_ore?.ships ?? []).map((id) => m.ships.find((s) => s.id === id)).filter((s) => !!s));
