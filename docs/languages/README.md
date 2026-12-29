@@ -41,7 +41,7 @@ The strings marked `locked` in `notes.json` are never taken from a file of your 
 - A choice keeps its case names: `{kind, select, mine {…} other {…}}`. Translate the text inside.
 - A string with a `max` in `web/src/lang/notes.json` has only that much room. The notes there also say what a string is for.
 - A string marked `locked` asks the player to trust something or says what a switch lets others do. Translate it exactly, no softer and no stronger.
-- The game's own words for the game's things. Starglance, makers' and ships' names stay as they are.
+- The game's own words for the game's things. Starglance, makers' and ships' names stay as they are. So do the tools' names: Quarry, Refinery, Market, Requisitions, Spacedock and Ledger are the same in every language, with no article in front (decision 422.1).
 
 ## The pages
 

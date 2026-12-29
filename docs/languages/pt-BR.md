@@ -47,9 +47,9 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | nav point / point of interest | ponto de navegação / ponto de interesse |
 | camera (a phone's) | câmera |
 | Tools / a tool | Ferramentas / ferramenta |
-| Quarry / Refinery / Market | Pedreira / Refinaria / Mercado |
-| Requisitions / Ledger | Requisições / Livro-razão |
-| Spacedock | Doca espacial |
+| Quarry / Refinery / Market | Quarry / Refinery / Market: the tools' names, the same in every language (decision 422.1). A refinery in the game is a refinaria |
+| Requisitions / Ledger | Requisitions / Ledger, the same way |
+| Spacedock | Spacedock, the same way |
 | run, session | sessão |
 | records | registros |
 | mining / to mine / mined | mineração / minerar / minerado |
@@ -119,7 +119,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | to get (a part a loadout still takes) | a conseguir |
 | salvo | salva |
 
-A tool's name goes into a sentence without an article, as a name: "Abrir Mercado", "em Pedreira", "Adicionar a Livro-razão". A string that writes a name out itself uses one ("no Mercado"). UEX takes "o", as FleetYards does ("do UEX").
+A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Abrir Market", "em Quarry", "Adicionar a Ledger", and the same where a string writes the name out ("em Market"). Where the English says "your Ledger" it's "o seu Ledger". UEX takes "o", as FleetYards does ("do UEX").
 
 NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM three different ways. The designs are Precisão, Holo, Vidro, Instrumento, Arrojado.
 
@@ -134,11 +134,11 @@ NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM thre
 7. **Windows' and Discord's own words,** which were written from memory of their Portuguese interfaces.
 8. **Gender after a member's name:** verbs are used where they could be (Pousou, Morreu), and two follow the game's own "(a)" form ("Morto(a) por").
 
-The Tools pages (Pedreira, Refinaria, Mercado, Requisições, Livro-razão) were added on 2026-12-26, by a machine too:
+The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2026-12-26, by a machine too:
 
-9. **"Livro-razão" for the Ledger.** "Registro" was the other choice, but records are "registros".
-10. **"Pedreira" for Quarry,** where a miner might expect "Mina".
-11. **Tools' names without an article:** "Abrir Mercado", "em Pedreira", "Sair de Refinaria?". The name is filled in, so the sentence can't fit an article to it.
+9. **The tools' names** were Pedreira, Refinaria, Mercado, Requisições, Doca espacial and Livro-razão until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Records are "registros".
+10. (This was the question of "Pedreira" for Quarry: the name stays Quarry, by decision 422.1.)
+11. **Tools' names without an article:** "Abrir Market", "em Quarry", "Sair de Refinery?". The name is filled in, so the sentence can't fit an article to it.
 12. **"cápsula" for a mining pod** and "suporte" for the rack it sits on. The game says "cápsula de minérios" for an ore pod. (Until 2026-12-28 the app said "bag", and this file "saco".)
 13. **"ordem" for a refinery job,** short for "ordem de refino".
 14. **"cotações" for your rates,** what an SCU of each ore is worth to you.
@@ -159,12 +159,12 @@ What the tools say back was added on 2026-12-26, by a machine too: the line a to
 26. **"Material inerte" and "minério desconhecido"** in a tool's line. The game says "Materiais inertes". The list on the page shows a line's name as it was saved, so these two may still read "Inert material" and "Unknown ore" there.
 27. **What a list says to do with a thing** is an infinitive, as on the page: "comprar em {shop}", "alugar", "conseguir", "fabricar", "minerar em {place}".
 28. **A sentence that follows another** in the same line: "O conteúdo dela, {scu} SCU, foi perdido; o que você minerou continua contando." after "Removido: Cápsula 1.", where "dela" is the pod, and "{count} cápsula perdida." after the ship's own sentence.
-29. **What a device did,** in the PC's notice: "alterou o seu Livro-razão", "alterou os seus registros de Pedreira", "alterou as suas listas de Requisições".
+29. **What a device did,** in the PC's notice: "alterou o seu Ledger", "alterou os seus registros de Quarry", "alterou as suas listas em Requisitions".
 
-Spacedock (Doca espacial), a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
+Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
 
 30. **"engate" for a mount,** the place on a ship where a gun, a rack, a shield or a cooler goes. It is the game's word ("Engate para arma" for a gun mount), and "encaixe" is a mining pod's slot. Players may say "hardpoint", and "ponto de montagem" was the other choice.
-31. **"Doca espacial" for Spacedock.** It goes into sentences without an article, like the other tools.
+31. **Spacedock goes into sentences without an article,** like the other tools.
 32. **"Saquear" for loot,** the game's own word, and "saque" for the noun ("Saque: {places}", "aparece como saque").
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Portuguese has no names for them yet, so these are this file's: "Zonas contestadas", "Centros de distribuição", "Instalações Onyx", "Plataformas de laser orbital", "Centros de dados Farro", "Complexos Lazarus", "Estações QV Breaker", "Estações de extração QV", "Estações de logística QV", "Cerco de Orison".
 34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Ele então vê o seu endereço IP e quais naves você escolhe aqui." These ask for trust and must say exactly what the English says.
@@ -183,7 +183,7 @@ Spacedock's loadouts, liveries, a loadout's totals and the one question about Fl
 44. **"pintura" for a livery and for paint alike,** as the game says: "A pintura de fábrica" for the paint a ship is sold in, "Pintada" for the 3D ship in its colors, "Colocar na nave" to put one on.
 45. **"categoria" for a part's grade and "classe" for its class,** as the game's part descriptions say. The game's one "Grade" label says "Classe".
 46. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Um sim vale para tudo o que o Starglance mostra de lá", "O FleetYards.net então vê o seu endereço IP e quais naves e itens você abre." These ask for trust and must say exactly what the English says.
-47. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: instalada a peça {part}.", "A peça {part} saiu junto com o que estava ali.", "{count} peça movida para a nave, mais {added} no seu Livro-razão." where the second number may be one or several, "O que vem de fábrica está em {ship}."
+47. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: instalada a peça {part}.", "A peça {part} saiu junto com o que estava ali.", "{count} peça movida para a nave, mais {added} no seu Ledger." where the second number may be one or several, "O que vem de fábrica está em {ship}."
 48. **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`): "em {holder}", "instalada em {ship}", "conseguida para {list}", "local não informado".
 49. **"a conseguir" for what's still to get** ("3 peças a conseguir", "{n} a conseguir" on a ship's small tag), where "para conseguir" didn't fit the tag.
 50. **A loadout's totals** (`spacedock.total.*`): "Dano por salva", "Sustentado", "Energia consumida no máximo", "Preparação", "Minério que comporta", and "Dano deles" and "Dano delas" under missiles and bombs.
@@ -240,7 +240,7 @@ Read these first:
 1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("O Star Citizen não é a janela que está na frente.", "Rápido demais. Você pode usar no máximo 10 ações por segundo."). Actions' own sentences are the `act.status.` keys, and both must say the same.
 2. **SCU.** The game's Portuguese writes UCP. The file already said SCU on the ops pages, so the errors do too.
 3. **Mining's words** are the Tools pages' own: "cápsula", "encaixe de cápsulas", "no suporte", "no porão", and "cotação" for a rate in aUEC per SCU. "Cápsula" is the game's word for a ship's ore pod ("cápsula de minérios").
-4. **"Capturar carga"** is the tool's name here too, as on Pedreira's page.
+4. **"Capturar carga"** is the tool's name here too, as on Quarry's page.
 5. **"Ferramenta de Captura"** for Windows' Snipping Tool (`error.capture.none_appeared`), and **"fornecedor"** for a program's publisher (`error.update.other_publisher`), both from memory of Windows in Portuguese.
 6. **"Ao vivo" and "em andamento"** for an op that is live and one that is running, as the pages say them ("Ela não está ao vivo.", "Ela não está em andamento.").
 7. **Who may do what.** These are short on purpose and may not be softened: "Só quem planeja operações as cancela.", "Só o comandante e o subcomandante tiram pessoas da operação."

@@ -45,8 +45,8 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | armistice zone | 停战区 | 停戰區 |
 | incapacitated | 失去行动能力 | 喪失行動能力 |
 | replay | 回放 | 重播 |
-| Quarry / Refinery / Market | 矿场 / 精炼厂 / 市场 | 礦場 / 精煉廠 / 市場 |
-| Requisitions / Ledger | 军需处 / 账本 | 軍需處 / 帳本 |
+| Quarry / Refinery / Market | Quarry / Refinery / Market: the tools' names, the same in every language (decision 422.1). A refinery in the game is 精炼厂 | The same. A refinery in the game is 精煉廠 |
+| Requisitions / Ledger | Requisitions / Ledger, the same way | The same |
 | run, session / records | 作业 / 记录 | 作業 / 記錄 |
 | job (at a refinery) | 工单 | 工單 |
 | pod (a mining ship's ore pod) / rack / pod slots | 矿舱 / 挂架 / 矿舱槽位 | 礦艙 / 掛架 / 礦艙槽位 |
@@ -72,7 +72,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | Mined: / Already had: / Corrected: | 已采： / 原本就有： / 已更正： | 已採： / 原本就有： / 已更正： |
 | not mined | 不计为已采 | 不計為已採 |
 | loose ore / Unknown ore | 散装矿石 / 未知矿石 | 散裝礦石 / 未知礦石 |
-| Spacedock | 船坞 | 船塢 |
+| Spacedock | Spacedock, the same way | The same |
 | mount (the place on a ship a part goes on) | 挂点 | 掛載點 |
 | a ship's part / as it comes / comes with | 部件 / 出厂状态 / 出厂自带 | 組件 / 原廠狀態 / 原廠配備 |
 | gun / gun mount (a gimbal) / turret | 枪炮 / 武器支架 / 炮塔 | 槍炮 / 武器支架 / 炮塔 |
@@ -118,7 +118,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | undersuit / backpack / magazine / attachment | 基底服 / 背包 / 弹匣 / 挂件 | 連體衫 / 背包 / 彈匣 / 附加組件 |
 | to pick (a row that waits for an answer) | 待选 | 待選 |
 
-Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stands in quotes where a sentence names it (“矿场”, 「礦場」), so the sentence reads right whatever the name is. Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
+Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stays as English has it (decision 422.1) and stands in quotes where a sentence names it (“Quarry”, 「Quarry」). Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 
 ## What to read first
 
@@ -129,14 +129,14 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 5. **The trust questions:** linking a fleet, Other devices and Full control, Actions from a fleet's page, Discord sign-in, the update channel.
 6. **Windows' and Discord's own words**, which were written from memory of their Chinese interfaces.
 7. **Tight labels:** the roster's two-character tags (停战, 管制, 同服, 受伤) and the landing gear chip.
-8. **Tools' names and words made up here:** 军需处 (Requisitions), 账本 (Ledger), 作业 (a run or session), 工单 (a refinery job), 矿舱 and 挂架 (mining pods and their rack), 已收纳 (stowed), 截取货物 (Capture Cargo), 更新装载 (Update contents), 已不在手上 (Gone), 停靠点 (a plan's stop).
+8. **Words made up here** (the tools' own names were 矿场, 精炼厂, 市场, 军需处, 船坞 and 账本 until decision 422.1, and stay English now): 作业 (a run or session), 工单 (a refinery job), 矿舱 and 挂架 (mining pods and their rack), 已收纳 (stowed), 截取货物 (Capture Cargo), 更新装载 (Update contents), 已不在手上 (Gone), 停靠点 (a plan's stop).
 9. **The game's own words in Tools:** 掠夺 for loot is the game's Simplified word, and many players say 搜刮, which the Traditional file uses because the game's Traditional file has none. 物品栏 (Simplified) and 庫存 (Traditional) for a station's inventory, and 太空站 for a station in Traditional. Traditional also says 輸入 and 補登 where Simplified says 录入 and 补录 (entered, entered afterwards), 租用 for rent, 組件 for a ship's parts and 回報 for the prices players report.
 10. **Times in Tools** are written out (1 小时 31 分) where English has 1h 31m: look at the Now card, a session's line in History and a refinery job's time left.
 11. **The Market's section tiles**, two characters each in place of three letters: 舰载 (vehicle weapons), 摆件 (flair), 基底 and 連體 (undersuits).
 12. **Tools' trust and can't-undo strings:** UEX's price lists (what UEX sees), pictures from FleetYards, starting new records, removing a ship or a pod and what is lost with it, deleting Capture Cargo's screenshots.
 13. **What a tool says it did** (`error.mining.did_*`, `error.cargo.did_*`, `error.refinery.did_*`, `error.sales.did_*`, `error.shopping.did_*`), each a line under the page after a change. Read the ones that follow another in the same line with it: 已移除 Prospector。船上的 4.00 SCU 已损失；你已采的量仍然算数。 The lines for what was left at a station put the place first (已留在 {place}：…), so they read the same for one pod and for a list of them. 原本就有 (Already had) and 它当时没有在装矿 (it wasn't being filled) are the ones most worth a second look.
 14. **未知矿石 / 未知礦石 for "Unknown ore"** in `error.capture.note_unknown_ore*`. The line itself is still named in English in the list (`Unknown ore (read …)`), so the note and the list don't match until that name is translated.
-15. **Spacedock's words made up here:** 船坞 / 船塢 (Spacedock), and 挂点 / 掛載點 for a mount, the place on a ship a part goes on: Simplified has the military word, and Traditional the longer one because 掛點 is slang in Taiwan for dying or breaking down. It stands for a shield's or a cooler's place too, where players may say 组件槽. A mining ship's pod is 矿舱 / 礦艙 there too, as in Quarry. Also 武器支架 for a gun mount (the game's word for a weapon mount), 工具炮塔 and 工具臂, 模块 in Simplified for a ship's module beside 模组 for a mining laser's, and 实用工具 / 實用工具 for the Utility group: the game's Traditional file says 工具 there, which is the Tools view's name here.
+15. **Spacedock's words made up here:** 挂点 / 掛載點 for a mount, the place on a ship a part goes on: Simplified has the military word, and Traditional the longer one because 掛點 is slang in Taiwan for dying or breaking down. It stands for a shield's or a cooler's place too, where players may say 组件槽. A mining ship's pod is 矿舱 / 礦艙 there too, as in Quarry. Also 武器支架 for a gun mount (the game's word for a weapon mount), 工具炮塔 and 工具臂, 模块 in Simplified for a ship's module beside 模组 for a mining laser's, and 实用工具 / 實用工具 for the Utility group: the game's Traditional file says 工具 there, which is the Tools view's name here.
 16. **The game's words that were chosen between:** 扭曲 for distortion, as in the weapons' names (the shop's own figure says 失真 in Simplified); 炸弹架 for a bomb rack, where the game's Simplified file says 炮架; 护盾健康值, the game's own, and 護盾生命值; 电磁信号 and 红外信号, the game's own, and 電磁訊號 and 紅外線訊號, where the game's old Traditional file only has 電磁排放 for emissions; 机头 and 船首 for the nose, each from its own game file; 飛行模片, the Simplified game's word in Traditional characters. The mining figures (阻力, 不稳定性, 最佳充能窗口, 最佳充能率, 聚集度, 粉碎伤害, 过载率 / 過充率) are the mining screen's own.
 17. **Where loot turns up** (`market.loot.kind.*`): the game has no Chinese for any of them. 争夺区, 配送中心 and 轨道激光平台 are what players say; Onyx, Farro, Lazarus, QV and Breaker stay in Latin letters; 采掘站 and 物流站 are made up here; 奥瑞森围攻战 has the game's name for Orison.
 18. **The figures** (`item.stat.*`, `spacedock.fig.*`): a label comes before its number (每秒伤害 350, 锁定时间 2.5 s), and a rate of fire reads 每分钟 600 发. Look at 持续开火 and 恢复时间 (Fires for, Back after), 武装延迟 (Arms after), 失效后延迟 (Delay once down), 全力距离 (Full force to), 模组位 (Module places), 扭曲承受量 (Distortion it takes) and 提取 (Extraction), which were made up here.
@@ -145,7 +145,7 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 21. **装备配置 / 裝備配置 for a loadout.** 装备配置 is the game's Simplified word. The game's Traditional file only says 裝備, which is any equipment, so the Traditional file has the Simplified game's word in its own characters. Many players say 配装 / 配裝.
 22. **"On it", "On it now", "Fitted" and "This is on it now"** (`spacedock.loadouts.on`, `spacedock.part.now`, `spacedock.fits.now`, `item.stat.fitted`, `spacedock.fit.fitted`, `ledger.row.fitted`, `spacedock.loadouts.wear`): 当前装着 / 目前裝著 for what is there now, 已装上 / 已裝上 for fitted, and 现在装的就是这套 on the button. A livery says 当前涂装 / 目前塗裝 instead, because a paint isn't 装 on a ship. 卸下 stands for "take out", "taken off" and "came off" alike.
 23. **The one question about FleetYards** (`fleetyards.ask.text.pc`, `.device`, `holo.ask.question`, `display.fleetyards.hint.*`, all locked): 选“是”即适用于 Starglance 显示的所有来自那里的内容 for "A yes is for everything Starglance shows from there", and FleetYards.net 随后会看到你的 IP 地址，以及你打开了哪些飞船和物品。 Check that neither reads narrower or wider than the English. The bold question that starts it ends in ？ and the next sentence follows with no space.
-24. **What Spacedock says it did** (`error.spacedock.did_*`): several follow each other in one line. Read them together: Kite 上现在装的是 PvP。2 个部件已移到船上，1 个已添加到你的“账本”。已卸下 1 个部件，现在位于 Lorville。 The ship comes first in `did_on` and `did_stock_on`, the reverse of the English. One part and many read the same.
+24. **What Spacedock says it did** (`error.spacedock.did_*`): several follow each other in one line. Read them together: Kite 上现在装的是 PvP。2 个部件已移到船上，1 个已添加到你的“Ledger”。已卸下 1 个部件，现在位于 Lorville。 The ship comes first in `did_on` and `did_stock_on`, the reverse of the English. One part and many read the same.
 25. **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`), a few words that are joined into a list after 你已经有了，: 装在 {ship} 上, 在 {holder} 里, 为 {list} 拿到的, 未说明地点.
 26. **Words made up here for the 3D ship:** 带涂装 / 含塗裝 for "Painted", 斜上方, 上方 and 侧面 for the Angle, Top and Side views, 齐射伤害 for damage per salvo (the game has no word for a salvo), and 舰载机 for a snub, after the game's 舰载战斗机. The sides of several mounts alike are 左侧, 右侧, 顶部, 底部, 前部 and 后部, joined by a space (左侧 顶部).
 27. **矿舱 / 礦艙 for a pod.** Until 2026-12-28 the app said bag and the files 矿袋 / 礦袋. 矿舱 is the game's Simplified word for an ore pod; the game's Traditional file has none, so the Traditional file here has it in its own characters. It sits close to 货舱 / 貨艙, a ship's hold: read `error.mining.did_ship_added_seen` and `error.sales.did_back_in_hold`, which say both.
@@ -217,5 +217,5 @@ A short refusal that the English writes without a capital or a full stop (`no su
 8. **Windows' own names**, from memory of its Chinese interfaces: 截图工具 / 剪取工具, 以系統管理員身分執行, 安全性原則, 已連線網路磁碟機, “文档” / 「文件」 for Documents.
 9. **Certificates in Traditional:** 憑證授權單位 is Microsoft's term, and 憑證要求 for a certificate request, where many would say 憑證簽署要求.
 10. **The locked strings about who may do what** (`*_not_allowed`): "The commander, the deputy and the team's lead add objectives." became 目标由指挥官、副指挥和该队伍的队长添加。, and "Only those who plan ops cancel them." 只有策划行动的人才能取消行动。 Check that none reads softer or stronger than the English.
-11. **The tools' locked strings:** the screenshots Capture Cargo deleted (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`), `error.lists.uex_refuses_version`, and what a device changed (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`: 更改了你的“军需处”清单 for "changed your shopping lists").
+11. **The tools' locked strings:** the screenshots Capture Cargo deleted (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`), `error.lists.uex_refuses_version`, and what a device changed (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`: 更改了你的“Requisitions”清单 for "changed your shopping lists").
 12. **One and many:** where English has two codes for one pod and several (`did_its_bag_lost` and `did_its_bags_lost`, `rack_too_full_one` and `rack_too_full`), both Chinese strings read the same. That is meant.
