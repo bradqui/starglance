@@ -9,6 +9,7 @@
   // Spacedock's page (decision 378.1), in the Market's frame: your ships and all others, the picked
   // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
   // picking one is what may have FleetYards asked for its mounts (370.1).
+  import { tick } from "svelte";
   import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { chooseModels } from "../../../lib/fleetyardsyes";
@@ -31,6 +32,7 @@
   import NameList from "../shopping/NameList.svelte";
   import Said from "../Said.svelte";
   import "../shop.css";
+  import AddShip from "./AddShip.svelte";
   import DockStage from "./DockStage.svelte";
   import FitPanel from "./FitPanel.svelte";
   import LiveryPanel from "./LiveryPanel.svelte";
@@ -170,8 +172,11 @@
   $effect(() => void (shopping.said && (latest = "shopping")));
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key !== "Escape" || !pick.at || e.defaultPrevented) return;
+    if (e.defaultPrevented || walk(e)) return;
+    if (e.key !== "Escape") return;
     if (e.target instanceof HTMLInputElement && e.target.value) return;
+    if (adding || (instead && pick.cls)) return void leave();
+    if (!pick.at) return;
     if (pick.part) pick.part = "";
     else Object.assign(pick, { at: "", spot: "" });
   }
@@ -179,6 +184,60 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
+  // ---------------------------------------------------------------- finding and adding one
+  // The field is over the list of ships at every width (decision 413.1). Without room for a column beside
+  // the ship, the list takes the ship's place while one is picked, and so does Add ship.
+  let listing = $state(false);
+  let adding = $state(false);
+  let finder = $state<HTMLElement>();
+  let ships = $state<HTMLElement>();
+  let result = $state<HTMLElement>();
+  const listShown = $derived(aside || listing || !pick.cls);
+  const instead = $derived(!aside && (adding || listShown));
+  const nothing = $derived(!yours.length && !plans.length && !all.length);
+  const found = $derived(words.length ? new Set([...yours, ...plans, ...all].map((x) => x.cls)).size : null);
+  /** The page goes back to the ship, which is where the keyboard is then too. */
+  async function show() {
+    const was = instead || adding;
+    listing = adding = false;
+    if (!was) return;
+    q = "";
+    await tick();
+    if (single) root?.scrollIntoView({ block: "start" });
+    result?.focus({ preventScroll: true });
+  }
+  function choose(cls: string, ship = "") {
+    open(cls, ship);
+    void show();
+  }
+  async function leave() {
+    const back = adding ? "[data-add]" : "input";
+    listing = adding = false;
+    await tick();
+    finder?.querySelector<HTMLElement>(back)?.focus();
+  }
+  function added(ships: string[], id: string | null) {
+    if (ships.length === 1) choose(ships[0], id ?? "");
+    else void leave();
+  }
+  /** Down from the field into the list, and up and down in it. Enter in the field opens the first. */
+  function walk(e: KeyboardEvent): boolean {
+    const inField = e.target instanceof HTMLInputElement && !!finder?.contains(e.target);
+    if (!inField && !ships?.contains(e.target as Node)) return false;
+    const rows = () => [...(ships?.querySelectorAll<HTMLElement>("button.ship, button.sec") ?? [])];
+    if (inField && e.key === "Enter" && words.length) rows()[0]?.click();
+    else if (e.key === "ArrowDown" || (e.key === "ArrowUp" && !inField)) {
+      if (inField) listing = true;
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      void tick().then(() => {
+        const at = rows().indexOf(document.activeElement as HTMLElement) + step;
+        (at < 0 ? finder?.querySelector<HTMLElement>("input") : rows()[at])?.focus();
+      });
+    } else return false;
+    e.preventDefault();
+    return true;
+  }
+
   /** Its liveries are open: beside the ship where there's room, else under it, never instead. */
   const coats = $derived(!!shown && pick.at === LIVERY);
 
@@ -211,6 +270,19 @@
 
 <svelte:window {onkeydown} />
 
+{#snippet find()}
+  <div class="find" bind:this={finder}>
+    <input class="set-input" type="search" placeholder={t("spacedock.ships.find")} aria-label={t("spacedock.ships.find")} autocomplete="off" spellcheck="false" bind:value={q} oninput={() => ((listing = !aside), (adding = false))} onclick={() => ((listing = !aside), (adding = false))} />
+    <span class="presses">
+      {#if !aside && pick.cls}
+        <button type="button" class="set-btn" aria-expanded={listing && !adding} onclick={() => ((listing = !listing || adding), (adding = false))}>{t("spacedock.ships.label")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+      {/if}
+      {#if owns}<button type="button" class="set-btn" class:small={aside} data-add aria-expanded={adding} onclick={() => ((adding = !adding), (listing = false))}>{t("spacedock.add.button")}</button>{/if}
+    </span>
+    <span class="heard" role="status">{found === null ? "" : t("spacedock.ships.found", { n: found })}</span>
+  </div>
+{/snippet}
+
 {#snippet waits()}
   {#if shown}<div class="waits"><MountsNote cls={shown.cls} prefs={host.prefs} {mounts} kept={loadouts.length} /></div>{/if}
 {/snippet}
@@ -219,7 +291,7 @@
 {#snippet card(x: { cls: string; id: string; name: string; model: string; in: boolean }, on: boolean)}
   {@const g = toGet(x.cls, x.id)}
   {@const many = loadoutsSaid(loadoutsOf(part?.loadouts ?? [], x.cls, x.id).length)}
-  <button type="button" class="ship" class:on aria-current={on} onclick={() => open(x.cls, x.id)}>
+  <button type="button" class="ship" class:on aria-current={on} onclick={() => choose(x.cls, x.id)}>
     <span class="name">{x.name}</span>
     {#if x.in}<span class="tag in" title={t("spacedock.ships.in")}>{t("spacedock.ship.aboard")}</span>{:else if g}<span class="tag num" title={t("spacedock.ship.to_get_for", { name: g.name })}>{t("spacedock.ship.to_get", { n: g.n })}</span>{/if}
     <span class="sub">{[x.name !== x.model && !x.model.endsWith(x.name) ? x.model : makers.get(x.cls), many].filter(Boolean).join(" · ")}</span>
@@ -272,24 +344,21 @@
     <p class="wait">{t("spacedock.wait.files", { tool: toolName("spacedock"), remote: view.remote ? "yes" : "no" })}</p>
   {:else}
     {#if !aside && !(single && panel)}
-      <select class="set-select" aria-label={t("spacedock.pick.label")} value={pick.ship ? `${pick.cls} ${pick.ship}` : pick.cls} onchange={(e) => open(...(e.currentTarget.value.split(" ") as [string, string?]))}>
-        <option value="">{t("spacedock.pick.none")}</option>
-        {#if fleet.yours.length}
-          <optgroup label={t("spacedock.ships.yours")}>{#each fleet.yours as x (x.id)}<option value="{x.cls} {x.id}">{x.in ? t("spacedock.pick.in", { model: x.name }) : x.name}</option>{/each}</optgroup>
-        {/if}
-        {#if plans.length}<optgroup label={t("spacedock.ships.planned")}>{#each plans as x (x.cls)}<option value={x.cls}>{x.name}</option>{/each}</optgroup>{/if}
-        <optgroup label={t("spacedock.ships.all")}>{#each fleet.ships as x (x.cls)}{#if !plans.some((y) => y.cls === x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}</optgroup>
-      </select>
+      {@render find()}
     {/if}
-    <div class="cols" class:aside class:open={panel && !single && !flank} class:beside={panel && flank}>
-      {#if aside}
-        <nav class="card panel-frame side" aria-label={t("spacedock.ships.label")}>
-          <input class="set-input" type="search" placeholder={t("spacedock.ships.find")} aria-label={t("spacedock.ships.find")} autocomplete="off" spellcheck="false" bind:value={q} />
+    <div class="cols" class:aside class:open={panel && !single && !flank && !instead} class:beside={panel && flank}>
+      {#if adding && !(single && panel)}
+        <AddShip open={shown} have={have.length} models={known} back={!aside} onadded={added} onclose={() => void leave()} />
+      {:else if listShown && !(single && panel)}
+        <nav class="card panel-frame side" aria-label={t("spacedock.ships.label")} bind:this={ships}>
+          {#if aside}{@render find()}{/if}
           {#if yours.length}
             <div class="field">
               <span class="label">{t("spacedock.ships.yours")}</span>
               {#each yours as x (x.id)}{@render card(x, mine === x.id)}{/each}
             </div>
+          {:else if owns && !fleet.yours.length && !words.length}
+            <div class="field"><span class="label">{t("spacedock.ships.yours")}</span><p class="note">{t("spacedock.ships.own_none", { add: t("spacedock.add.button") })}</p></div>
           {/if}
           {#if plans.length}
             <div class="field">
@@ -297,15 +366,18 @@
               {#each plans as x (x.cls)}{@render card({ ...x, id: "", model: x.name, in: false }, pick.cls === x.cls)}{/each}
             </div>
           {/if}
-          <div class="field">
-            <span class="label">{t("spacedock.ships.all")}</span>
-            {#each all as x (x.cls)}<button type="button" class="sec far" class:on={pick.cls === x.cls && !mine} aria-current={pick.cls === x.cls && !mine} onclick={() => open(x.cls)}><span>{x.name}</span></button>{:else}<p class="note">{t("spacedock.ships.none")}</p>{/each}
-          </div>
+          {#if all.length}
+            <div class="field">
+              <span class="label">{t("spacedock.ships.all")}</span>
+              {#each all as x (x.cls)}<button type="button" class="sec far" class:on={pick.cls === x.cls && !mine} aria-current={pick.cls === x.cls && !mine} onclick={() => choose(x.cls)}><span>{x.name}</span></button>{/each}
+            </div>
+          {/if}
+          {#if nothing}<p class="note">{t("spacedock.ships.none")}</p>{/if}
         </nav>
       {/if}
 
-      {#if !(single && panel)}
-        <section class="card panel-frame results" aria-label={shown?.name ?? t("spacedock.ship.label")}>
+      {#if !(single && panel) && !instead}
+        <section class="card panel-frame results" aria-label={shown?.name ?? t("spacedock.ship.label")} tabindex="-1" bind:this={result}>
           {#if !pick.cls}
             <p class="none">{t("spacedock.ship.pick")}</p>
           {:else if shipFailed}
@@ -337,7 +409,7 @@
           {/if}
         </section>
       {/if}
-      {#if panel && shown}
+      {#if panel && shown && (single || !instead)}
         {#if flank}
           <!-- A column while it's open. As it leaves it's over the ship, which has the room already. -->
           <div
@@ -394,6 +466,63 @@
   }
   .dock:not(.page) :global(.stage.flank) {
     min-height: 520px;
+  }
+  .find {
+    display: flex;
+    gap: 8px;
+    flex: none;
+  }
+  .find .set-input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .presses {
+    display: flex;
+    flex: none;
+    gap: 8px;
+  }
+  .presses:empty {
+    display: none;
+  }
+  /* Longer words than English: the buttons go under the field where they don't fit beside it. */
+  :global(:root:not([lang="en"])) .find {
+    flex-wrap: wrap;
+  }
+  :global(:root:not([lang="en"])) .find .set-input {
+    flex-basis: 150px;
+  }
+  :global(:root:not([lang="en"])) .side .find .set-input {
+    flex-basis: 120px;
+  }
+  .find svg {
+    width: 12px;
+    height: 12px;
+    margin-left: 4px;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    fill: none;
+  }
+  /* In the ship's place there's room for more than one column. */
+  .cols:not(.aside) > nav .field {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+    gap: 3px 8px;
+  }
+  .cols:not(.aside) > nav :is(.label, .note) {
+    grid-column: 1 / -1;
+  }
+  .cols:not(.aside) .ship + .ship {
+    margin-top: 0;
+  }
+  .heard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .results:focus {
+    outline: none; /* only where the keyboard is after a pick: nothing to press */
   }
   .far {
     content-visibility: auto;
