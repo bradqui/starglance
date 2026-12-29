@@ -5462,7 +5462,6 @@
   "ledger.detail.bought.before": "{n, plural, other {and # times before that}}",
   "ledger.add.what": "What is it?",
   "ledger.add.name": "Its name",
-  "ledger.add.offered": "From the price lists",
   "ledger.add.kind": "Kind",
   "ledger.add.where": "Where is it?",
   "ledger.to.place": "At a place",

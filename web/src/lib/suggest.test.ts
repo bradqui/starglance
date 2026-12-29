@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askPlaces, findPlaces, OFFERED, type KnownPlaces } from "./suggest.svelte";
+import { lists } from "./lists.svelte";
+import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, type KnownPlaces } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -49,5 +50,45 @@ describe("asking the PC", () => {
     expect(asked).toBe(2);
     await askPlaces(70_000);
     expect(asked).toBe(3);
+  });
+});
+
+describe("names that aren't places", () => {
+  let asked: string[] = [];
+  const stub = (answer: (url: string) => unknown) => {
+    asked = [];
+    vi.stubGlobal("fetch", (url: string) => (asked.push(url), Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(answer(url)) })));
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    lists.state = null;
+  });
+  const stop = new AbortController().signal;
+
+  it("are all of a short list, and those that start with what's typed first", () => {
+    const ores = ["Copper", "Iron", "Tin", "Titanium"];
+    expect(findNames(ores, "").length).toBe(4);
+    expect(findNames(ores, " TI").map((c) => c.label)).toEqual(["Tin", "Titanium"]);
+    expect(findNames(ores, "p").map((c) => c.label)).toEqual(["Copper"]);
+    expect(findNames(["Lead", "Alloy"], "l").map((c) => c.label)).toEqual(["Lead", "Alloy"]);
+    expect(findNames(ores, "gold")).toEqual([]);
+  });
+  it("are the price lists' only while they're on, and downloads none", async () => {
+    stub((url) => (url.includes("/api/lists") ? { ready: false } : { rows: [] }));
+    expect(await findThings("shield", stop)).toEqual([]);
+    expect(asked).toEqual(["/api/lists?for=cargo"]);
+    stub((url) => (url.includes("/api/lists") ? { ready: true } : { rows: [{ id: "i1", name: "Small Shield", category: "Shields", section: "Systems" }] }));
+    lists.state = null;
+    expect(await findThings("s", stop)).toEqual([]);
+    expect(asked).toEqual([]);
+    expect(await findThings("shield", stop)).toEqual([{ label: "Small Shield", sub: "Shields", id: "i1", section: "Systems" }]);
+  });
+  it("are the game's ships, asked for once they're read", async () => {
+    stub(() => ({ result: { ships: [] } }));
+    expect(await findModels("kite")).toEqual([]);
+    stub(() => ({ result: { ships: [{ cls: "K", name: "Test Kite", have: 0 }, { cls: "B", name: "Test Barge", have: 1 }] } }));
+    expect(await findModels("kite")).toEqual([{ label: "Test Kite", id: "K" }]);
+    await findModels("barge");
+    expect(asked.length).toBe(1);
   });
 });

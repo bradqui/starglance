@@ -1,8 +1,10 @@
 // What a field offers while a name is typed (spec decision 416.1): places from the PC's own list
 // (`placelist.py`), for the field in components/settings/Suggest.svelte. Whatever is typed is fine
 // without any of it.
-import { placeKey } from "./cargo";
+import { askShips, findShips, placeKey, type Model } from "./cargo";
+import { searchFinder } from "./finder.svelte";
 import { t } from "./lang/lang.svelte";
+import { lists, openLists } from "./lists.svelte";
 import { toolCall } from "./tools.svelte";
 
 /** One match to offer. */
@@ -13,6 +15,8 @@ export interface Choice {
   sub?: string;
   /** Its id, where a pick keeps one. */
   id?: string;
+  /** The section it's in, for its picture. */
+  section?: string;
 }
 
 /** A place the PC knows by name. */
@@ -68,6 +72,35 @@ export function findPlaces(all: KnownPlaces | null, q: string, here = "", first:
     .sort((a, b) => a.r - b.r) // yours stay before the rest: sorting keeps their order
     .slice(0, OFFERED)
     .map((x) => say(x.p));
+}
+
+/** A short list's own names: all of them with nothing typed, those that start with it first. */
+export function findNames(names: string[], q: string): Choice[] {
+  const typed = q.trim().toLowerCase();
+  const at = (name: string) => name.toLowerCase().indexOf(typed);
+  return names
+    .filter((name) => at(name) >= 0)
+    .sort((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
+    .map((label) => ({ label }));
+}
+
+/** Items and ships by the price lists, while the player has them on: none is downloaded for this. */
+export async function findThings(q: string, stop: AbortSignal): Promise<Choice[]> {
+  if (q.length < 2) return [];
+  if (!lists.state) await openLists("cargo");
+  if (!lists.state?.ready) return [];
+  const found = await searchFinder({ q, section: "", category: "", way: "", shop: "", fits: "", sort: "name" }, 0, stop);
+  return found.rows.map((r) => ({ label: r.name, sub: r.category, id: r.id, section: r.section }));
+}
+
+let ships: Promise<Model[]> | null = null;
+/** Every ship the game's files know, by the game's own name for it. */
+export async function findModels(q: string): Promise<Choice[]> {
+  if (q.length < 2) return [];
+  ships ??= askShips();
+  const all = await ships.catch(() => []);
+  if (!all.length) ships = null; // not read yet, so it's asked again
+  return findShips(all, q).map((m) => ({ label: m.name, id: m.cls }));
 }
 
 const KEEP_MS = 60_000;

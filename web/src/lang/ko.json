@@ -5525,7 +5525,6 @@
   "ledger.detail.bought.before": "{n, plural, other {그 전에도 #번}}",
   "ledger.add.what": "무엇인가요?",
   "ledger.add.name": "이름",
-  "ledger.add.offered": "가격표에서",
   "ledger.add.kind": "종류",
   "ledger.add.where": "어디에 있나요?",
   "ledger.to.place": "장소에 있음",

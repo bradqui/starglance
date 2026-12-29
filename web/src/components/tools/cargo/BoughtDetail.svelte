@@ -7,6 +7,8 @@
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { toolName } from "../../../lib/tools.svelte";
+  import { findThings } from "../../../lib/suggest.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Changes from "./Changes.svelte";
   import TrackSwitch from "./TrackSwitch.svelte";
@@ -96,7 +98,7 @@
             if (name.trim()) void changeCargo({ action: "call", item: p.item, name: name.trim() });
           }}
         >
-          <input class="set-input" aria-label={t("ledger.buy.name.label")} maxlength="80" autocomplete="off" spellcheck="false" placeholder={t("ledger.add.name")} bind:value={name} />
+          <span class="name"><Suggest bare bind:value={name} label={t("ledger.buy.name.label")} placeholder={t("ledger.add.name")} wait={150} find={findThings} /></span>
           <button type="submit" class="set-btn" disabled={cargo.busy || !name.trim()}>{t("ledger.buy.name.save")}</button>
         </form>
       {/if}
@@ -233,7 +235,7 @@
     flex-wrap: wrap;
     gap: 8px;
   }
-  .acts .set-input {
+  .name {
     flex: 1 1 160px;
   }
   .foot {

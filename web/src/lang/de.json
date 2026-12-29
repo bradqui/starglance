@@ -5525,7 +5525,6 @@
   "ledger.detail.bought.before": "{n, plural, one {und # Mal davor} other {und # Mal davor}}",
   "ledger.add.what": "Was ist es?",
   "ledger.add.name": "Der Name",
-  "ledger.add.offered": "Aus den Preislisten",
   "ledger.add.kind": "Art",
   "ledger.add.where": "Wo ist es?",
   "ledger.to.place": "An einem Ort",

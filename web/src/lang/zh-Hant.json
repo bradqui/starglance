@@ -5525,7 +5525,6 @@
   "ledger.detail.bought.before": "{n, plural, other {在那之前還有 # 次}}",
   "ledger.add.what": "它是什麼？",
   "ledger.add.name": "名稱",
-  "ledger.add.offered": "來自價格表",
   "ledger.add.kind": "類型",
   "ledger.add.where": "它在哪裡？",
   "ledger.to.place": "在某個地點",

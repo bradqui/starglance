@@ -5,11 +5,11 @@
   import { untrack } from "svelte";
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { searchFinder, type FinderRow } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { lists, openLists } from "../../../lib/lists.svelte";
   import { SHIPS } from "../../../lib/sections";
+  import { findThings, type Choice } from "../../../lib/suggest.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import SectionTile from "../SectionTile.svelte";
   import Amount from "../shopping/Amount.svelte";
   import PickShips from "./PickShips.svelte";
@@ -18,13 +18,12 @@
   let { ships, models, first, here, into, back, onadded, onclose }: { ships: Thing[]; models: number; first: "item" | "ship"; here: string; into: To | null; back: boolean; onadded: (id: string | null) => void; onclose: () => void } = $props();
 
   let name = $state("");
-  let item = $state<FinderRow | null>(null);
+  let item = $state.raw<Choice | null>(null);
   let kind = $state<"item" | "ship">(untrack(() => first));
   let typing = $state(false); // a ship the files don't have
   const picking = $derived(kind === "ship" && models > 0 && !typing && !name);
   let n = $state(1);
   let to = $state<To>(untrack(() => into ?? { into: null, place: here }));
-  let offered = $state.raw<FinderRow[]>([]);
   const isShip = $derived(item ? item.section === SHIPS : kind === "ship");
   const most = $derived(isShip ? 20 : 9999);
 
@@ -33,34 +32,10 @@
     if (kind === "ship") void fetch("/api/shipfacts", { cache: "no-store" }).catch(() => {});
   });
 
-  // Whether there are price lists to offer names from. For the Ledger none is ever downloaded.
-  if (!lists.state) openLists("cargo").catch(() => {});
-  const looked = $derived(item ? "" : name.trim());
-  $effect(() => {
-    const q = looked;
-    if (q.length < 2 || !lists.state?.ready) {
-      offered = [];
-      return;
-    }
-    const stop = new AbortController();
-    const wait = setTimeout(
-      () =>
-        searchFinder({ q, section: "", category: "", way: "", shop: "", fits: "", sort: "name" }, 0, stop.signal).then(
-          (r) => (offered = r.rows.slice(0, 6)),
-          () => {}, // the name can be typed all the same
-        ),
-      150,
-    );
-    return () => {
-      clearTimeout(wait);
-      stop.abort();
-    };
-  });
-  function choose(r: FinderRow) {
-    item = r;
-    name = r.name;
-    offered = [];
-    if (r.section === SHIPS) n = Math.min(n, 20);
+  /** One was picked from the price lists; null: its name was typed over. */
+  function choose(c: Choice | null) {
+    item = c;
+    if (c?.section === SHIPS) n = Math.min(n, 20);
   }
   async function add() {
     if (!name.trim() || cargo.busy) return;
@@ -81,18 +56,9 @@
     void add();
   }}
 >
-  <label class="set-field">
-    <span>{t("ledger.add.what")}</span>
-    <!-- svelte-ignore a11y_autofocus -- it opened to be typed in -->
-    <input class="set-input" autofocus maxlength="80" autocomplete="off" spellcheck="false" placeholder={t("ledger.add.name")} value={name} oninput={(e) => ((name = e.currentTarget.value), (item = null))} />
-  </label>
-  {#if offered.length}
-    <div class="offered" role="group" aria-label={t("ledger.add.offered")}>
-      {#each offered as r (r.id)}
-        <button type="button" class="offer" onclick={() => choose(r)}><SectionTile section={r.section} /><span><b>{r.name}</b><span class="sub">{r.category}</span></span></button>
-      {/each}
-    </div>
-  {/if}
+  <Suggest bind:value={name} label={t("ledger.add.what")} placeholder={t("ledger.add.name")} focus wait={150} find={findThings} onpick={choose}>
+    {#snippet mark(c)}<SectionTile section={c.section ?? ""} />{/snippet}
+  </Suggest>
   <div class="fields">
     <span class="set-field"><span>{t("ledger.count.label")}</span><Amount label={t("ledger.count.label")} max={most} bind:value={n} /></span>
     <WhereTo bind:to {ships} label={t("ledger.add.where")} optional carried={!isShip} />
@@ -125,35 +91,5 @@
   }
   .kind {
     margin-bottom: 12px;
-  }
-  .offered {
-    display: flex;
-    flex-direction: column;
-  }
-  .offer {
-    all: unset;
-    box-sizing: border-box;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    padding: 5px 8px;
-    border-radius: var(--radius-sm);
-    font-size: 0.86rem;
-    cursor: pointer;
-  }
-  .offer > span {
-    display: flex;
-    flex-direction: column;
-    overflow-wrap: anywhere;
-  }
-  .offer:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-  @media (hover: hover) {
-    .offer:hover {
-      background: var(--panel-2);
-    }
   }
 </style>

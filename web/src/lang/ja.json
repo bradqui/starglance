@@ -5525,7 +5525,6 @@
   "ledger.detail.bought.before": "{n, plural, other {それ以前にも#回}}",
   "ledger.add.what": "何ですか？",
   "ledger.add.name": "名前",
-  "ledger.add.offered": "価格表から",
   "ledger.add.kind": "種類",
   "ledger.add.where": "どこにありますか？",
   "ledger.to.place": "場所に置いてある",

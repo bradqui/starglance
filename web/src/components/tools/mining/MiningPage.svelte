@@ -43,10 +43,12 @@
   import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
   import { phone } from "../../../lib/phone.svelte";
+  import { findModels } from "../../../lib/suggest.svelte";
   import PlaceField from "../PlaceField.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import T from "../../T.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
@@ -592,7 +594,7 @@
               </div>
             {/if}
             {#if !shipOwn}
-              <label class="set-field">{t("quarry.ship.add.type")}<input class="set-input" bind:value={shipType} placeholder={t("quarry.ship.add.type_example")} /></label>
+              <Suggest bind:value={shipType} label={t("quarry.ship.add.type")} placeholder={t("quarry.ship.add.type_example")} find={findModels} />
             {/if}
             <label class="set-field">{t("quarry.ship.add.name")}<input class="set-input" bind:value={shipName} placeholder={t("quarry.ship.add.name_example")} /></label>
             <div class="set-field">{t("quarry.ship.add.role")}<Seg options={[{ id: "mining", label: t("quarry.role.mining") }, { id: "carrier", label: t("quarry.ship.add.carrying") }]} bind:value={shipRole} label={t("quarry.ship.add.role_label")} /></div>
