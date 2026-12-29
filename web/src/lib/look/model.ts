@@ -18,36 +18,37 @@ export { isThemeId, NAME_LEN };
 // -- colors
 
 export type ColorKey = keyof Palette;
+/** (A color's name and what it's for are words: `color.<key>.name`, `color.<key>.hint`.) */
 interface ColorInfo {
-  name: string;
-  hint: string;
-  group: "Surfaces" | "Text" | "Highlights" | "Status";
+  /** Which group it's listed in (COLOR_GROUPS): an id, never the group's name. */
+  group: "surfaces" | "text" | "highlights" | "status";
   /** May be see-through. The page, text and warnings may not. */
   clear?: boolean;
 }
 export const COLORS: Record<ColorKey, ColorInfo> = {
-  bg: { name: "Background", hint: "The page behind everything.", group: "Surfaces" },
-  panel: { name: "Panels", hint: "The panels on your cockpit. Settings and dialogs use it too, but there it's always solid.", group: "Surfaces", clear: true },
-  panel2: { name: "Raised", hint: "The top of a panel, menus, and buttons.", group: "Surfaces", clear: true },
-  bg2: { name: "Sunken", hint: "Tiles, boxes, and the empty part of a bar.", group: "Surfaces" },
-  line: { name: "Lines", hint: "Borders around panels and tiles.", group: "Surfaces", clear: true },
-  line2: { name: "Strong lines", hint: "Borders around buttons and boxes, and the marks on a gauge.", group: "Surfaces", clear: true },
-  text: { name: "Text", hint: "Numbers and names.", group: "Text" },
-  text2: { name: "Quieter text", hint: "Labels and hints.", group: "Text" },
-  text3: { name: "Faint text", hint: "Units, and anything that's switched off.", group: "Text" },
-  accent: { name: "Accent", hint: "Gauges, titles, and whatever you've picked.", group: "Highlights", clear: true },
-  accent2: { name: "Second accent", hint: "Small details.", group: "Highlights", clear: true },
-  data: { name: "Healthy", hint: "Shields, fuel, and oxygen while they're fine.", group: "Highlights", clear: true },
-  boost: { name: "Boost", hint: "Boost and what's left of it.", group: "Highlights", clear: true },
-  nav: { name: "NAV", hint: "NAV mode and quantum travel.", group: "Highlights", clear: true },
-  stripe: { name: "Stripes", hint: "The stripes on hazard and safety details.", group: "Highlights" },
-  stripe2: { name: "Between stripes", hint: "The other color in those stripes.", group: "Highlights" },
-  good: { name: "Good", hint: "Connected, ready, and on.", group: "Status" },
-  warn: { name: "Caution", hint: "Something needs a look.", group: "Status" },
-  bad: { name: "Alarm", hint: "Something's wrong right now.", group: "Status" },
+  bg: { group: "surfaces" },
+  panel: { group: "surfaces", clear: true },
+  panel2: { group: "surfaces", clear: true },
+  bg2: { group: "surfaces" },
+  line: { group: "surfaces", clear: true },
+  line2: { group: "surfaces", clear: true },
+  text: { group: "text" },
+  text2: { group: "text" },
+  text3: { group: "text" },
+  accent: { group: "highlights", clear: true },
+  accent2: { group: "highlights", clear: true },
+  data: { group: "highlights", clear: true },
+  boost: { group: "highlights", clear: true },
+  nav: { group: "highlights", clear: true },
+  stripe: { group: "highlights" },
+  stripe2: { group: "highlights" },
+  good: { group: "status" },
+  warn: { group: "status" },
+  bad: { group: "status" },
 };
 export const COLOR_KEYS = Object.keys(COLORS) as ColorKey[];
-export const COLOR_GROUPS = ["Surfaces", "Text", "Highlights", "Status"] as const;
+/** (Their names: `color.group.<id>`.) */
+export const COLOR_GROUPS = [{ id: "surfaces" }, { id: "text" }, { id: "highlights" }, { id: "status" }] as const;
 
 // -- what's behind the page and in its panels
 
@@ -65,13 +66,14 @@ export const MAX_STOPS = 4;
 
 // -- shadows
 
+/** (Their names: `shadow.kind.<id>`.) */
 export const SHADOWS = {
-  none: { name: "None", distance: 0, blur: 0, spread: 0 },
-  soft: { name: "Soft", distance: 6, blur: 24, spread: 0 },
-  raised: { name: "Raised", distance: 4, blur: 10, spread: 0 },
-  recessed: { name: "Recessed", distance: 3, blur: 8, spread: 0 },
-  hard: { name: "Hard edge", distance: 5, blur: 0, spread: 0 },
-  glow: { name: "Glow", distance: 0, blur: 18, spread: 0 },
+  none: { distance: 0, blur: 0, spread: 0 },
+  soft: { distance: 6, blur: 24, spread: 0 },
+  raised: { distance: 4, blur: 10, spread: 0 },
+  recessed: { distance: 3, blur: 8, spread: 0 },
+  hard: { distance: 5, blur: 0, spread: 0 },
+  glow: { distance: 0, blur: 18, spread: 0 },
 } as const;
 export type ShadowKind = keyof typeof SHADOWS;
 export const SHADOW_KINDS = Object.keys(SHADOWS) as ShadowKind[];
@@ -82,11 +84,13 @@ export interface Shadow {
   blur?: number;
   spread?: number;
 }
+/** What casts one: panels, Actions buttons, round gauges, big numbers. (Each one's title:
+ * `shadow.on.<id>`, "Panel shadow".) */
 export const SHADOW_ON = {
-  panel: { name: "Panels", most: { distance: 30, blur: 60, spread: 20 } },
-  button: { name: "Actions buttons", most: { distance: 20, blur: 40, spread: 12 } },
-  face: { name: "Round gauges", most: { distance: 20, blur: 40, spread: 12 } },
-  text: { name: "Big numbers", most: { distance: 6, blur: 20, spread: 0 } },
+  panel: { most: { distance: 30, blur: 60, spread: 20 } },
+  button: { most: { distance: 20, blur: 40, spread: 12 } },
+  face: { most: { distance: 20, blur: 40, spread: 12 } },
+  text: { most: { distance: 6, blur: 20, spread: 0 } },
 } as const;
 export type ShadowOn = keyof typeof SHADOW_ON;
 export const SHADOW_ONS = Object.keys(SHADOW_ON) as ShadowOn[];
@@ -95,26 +99,9 @@ export const kindsFor = (on: ShadowOn): ShadowKind[] => (on === "text" ? ["none"
 
 // -- the maker details (data-deco, designs.css), one at a time
 
-export const DETAILS = {
-  hazard: "Hazard stripes",
-  band: "Colored band",
-  mark: "Red mark",
-  circle: "Ring markers",
-  diamond: "Diamonds",
-  glyph: "Carved glyph",
-  pill: "Titles on pills",
-  speed: "Racing stripes",
-  rule: "Line after titles",
-  ruled: "Ruled headers",
-  hairline: "Red hairline",
-  stripe: "Safety band",
-  stitch: "Stitching",
-  rivets: "Rivets",
-  hex: "Honeycomb page",
-  glow: "Soft glow",
-} as const;
-export type DetailId = keyof typeof DETAILS;
-export const DETAIL_IDS = Object.keys(DETAILS) as DetailId[];
+/** (Their names: `detail.<id>`, "Hazard stripes".) */
+export const DETAIL_IDS = ["hazard", "band", "mark", "circle", "diamond", "glyph", "pill", "speed", "rule", "ruled", "hairline", "stripe", "stitch", "rivets", "hex", "glow"] as const;
+export type DetailId = (typeof DETAIL_IDS)[number];
 
 // -- the theme
 

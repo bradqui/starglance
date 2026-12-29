@@ -1,14 +1,15 @@
 <script lang="ts">
   // One blueprint: whether you have it and how that's known, and what crafting the item takes;
   // or a name in the game's log that the player has to say which one it was (400.2, 400.3).
-  import { age, picked } from "../../../lib/finder.svelte";
+  import { age, days, picked } from "../../../lib/finder.svelte";
   import { askRecipe, findBlueprints, type Blueprint, type BlueprintsState } from "../../../lib/blueprints";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import type { Recipe as Made } from "../../../lib/recipes";
   import { asPC } from "../../../lib/remote.svelte";
-  import { pickTool } from "../../../lib/tools.svelte";
+  import { pickTool, toolName } from "../../../lib/tools.svelte";
   import Recipe from "../finder/Recipe.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -36,8 +37,8 @@
 
   let q = $state("");
   const choices = $derived(unsure?.which.length ? unsure.which : q.trim().length > 1 ? findBlueprints(all ?? [], q).slice(0, 12) : []);
-  const ago = (t: number) => (age(t, now) === "today" ? "today" : `${age(t, now)} ago`);
-  const known = $derived(!have ? "" : have.by === "start" ? "Everybody has it from the start." : `${have.by === "seen" ? "The game's log says you got it" : "You added it"} ${ago(have.t!)}.`);
+  const today = (at: number) => days(at, now) < 1;
+  const known = $derived(!have ? "" : have.by === "start" ? t("ledger.blueprints.known.start") : today(have.t!) ? t("ledger.blueprints.known.today", { by: have.by ?? "" }) : t("ledger.blueprints.known.ago", { by: have.by ?? "", age: age(have.t!, now) }));
   async function which(name: string, id: string) {
     if ((await changeCargo({ action: "which", name, id })) !== undefined) onpick(id);
   }
@@ -46,32 +47,32 @@
   }
 </script>
 
-<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back" : "Close"}</button></div>
+<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button></div>
 {#if unsure}
   <h2 class="display">{unsure.name}</h2>
-  <p>The game's log said you got a blueprint by this name {ago(unsure.t)}. {!s.read ? "Which one it is can be told once your game's files are read." : unsure.which.length ? "More than one is called that, so pick the one you have." : "Your game's files have none by this name. Pick it here if you know which one it is."}</p>
+  <p>{today(unsure.t) ? t("ledger.blueprints.unsure.said.today") : t("ledger.blueprints.unsure.said.ago", { age: age(unsure.t, now) })} {!s.read ? t("ledger.blueprints.unsure.why.unread") : unsure.which.length ? t("ledger.blueprints.unsure.why.several") : t("ledger.blueprints.unsure.why.none")}</p>
   {#if writes && s.read}
     {#if !unsure.which.length}
-      <input class="set-input" type="search" placeholder="Find the blueprint" aria-label="Find the blueprint" autocomplete="off" spellcheck="false" bind:value={q} />
+      <input class="set-input" type="search" placeholder={t("ledger.blueprints.unsure.find")} aria-label={t("ledger.blueprints.unsure.find")} autocomplete="off" spellcheck="false" bind:value={q} />
     {/if}
-    <div role="group" aria-label="Which one was it?">
+    <div role="group" aria-label={t("ledger.blueprints.unsure.title")}>
       {#each choices as c (c.id)}
         <button type="button" class="choice" disabled={cargo.busy} onclick={() => which(unsure.name, c.id)}><SectionTile section={c.section} /><span><b>{c.name}</b><span class="sub">{c.section}{c.category !== c.section ? ` › ${c.category}` : ""}</span></span></button>
       {:else}
-        {#if q.trim().length > 1}<p class="sub">Nothing like that.</p>{/if}
+        {#if q.trim().length > 1}<p class="sub">{t("ledger.blueprints.none.like")}</p>{/if}
       {/each}
     </div>
   {/if}
-  {#if writes}<div class="does"><button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => drop(unsure.name)}>Take it off this list</button></div>{/if}
+  {#if writes}<div class="does"><button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => drop(unsure.name)}>{t("ledger.blueprints.unsure.drop")}</button></div>{/if}
 {:else if b}
   <ItemPicture item={b} {prefs}>
     <p class="sub">{b.section}{b.category !== b.section ? ` › ${b.category}` : ""}</p>
     <h2 class="display">{b.name}</h2>
   </ItemPicture>
-  <p class="state"><span class="chip" class:on={!!have} class:good={!!have}>{have ? "You have the blueprint" : "Still to get"}</span>{#if known}<span class="sub">{known}</span>{/if}</p>
+  <p class="state"><span class="chip" class:on={!!have} class:good={!!have}>{have ? t("ledger.blueprints.state.have") : t("ledger.blueprints.state.get")}</span>{#if known}<span class="sub">{known}</span>{/if}</p>
   {#if writes && have?.by !== "start"}
     <div class="does">
-      <button type="button" class="set-btn" class:primary={!have} disabled={cargo.busy} onclick={() => changeCargo({ action: have ? "unlearned" : "learned", ids: [b.id] })}>{have ? "I don't have this" : "I have this"}</button>
+      <button type="button" class="set-btn" class:primary={!have} disabled={cargo.busy} onclick={() => changeCargo({ action: have ? "unlearned" : "learned", ids: [b.id] })}>{have ? t("ledger.blueprints.mine.no") : t("ledger.blueprints.mine.yes")}</button>
     </div>
   {/if}
   <ItemText name={b.name} id={b.id} ship={false} />
@@ -84,12 +85,12 @@
         onclick={() => {
           picked.id = b.id;
           pickTool("finder");
-        }}>See it in the Market</button
+        }}>{t("ledger.detail.market", { tool: toolName("finder") })}</button
       >
     </div>
   {/if}
 {:else if all}
-  <p class="sub">That isn't in your records any more.</p>
+  <p class="sub">{t("ledger.blueprints.gone")}</p>
 {/if}
 
 <style>

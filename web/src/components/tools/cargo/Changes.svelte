@@ -7,12 +7,13 @@
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
   import { likely, type Place } from "../../../lib/bought";
-  import { aboard, amount, holds, inside, onMe, samePlace, title, weighed, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
+  import { aboard, amount, holds, inside, onMe, placeSaid, samePlace, title, weighed, whereSaid, type Spot, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { andList } from "../../../lib/mining";
   import { calm, fold } from "../../../lib/motion";
   import { parsePrice, parseScu } from "../../../lib/shopping.svelte";
-  import { alsoSaid } from "../../../lib/tools.svelte";
+  import { alsoSaid, toolName } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Amount from "../shopping/Amount.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
@@ -24,7 +25,7 @@
   const inIt = $derived(aboard(thing, all));
   /** A list counts on it, or another tool runs the ship: removing it asks first, in the words every
    * tool uses (decision 357.1). */
-  const also = $derived(alsoSaid({ tools: ship ? thing.also.tools.filter((t) => t !== "shopping") : [], claims: thing.also.claims }));
+  const also = $derived(alsoSaid({ tools: ship ? thing.also.tools.filter((x) => x !== "shopping") : [], claims: thing.also.claims }));
   /** A ship that goes: everything in it, at any depth, is asked about. */
   const load = $derived(inside(thing, all));
   const full = $derived(holds(load));
@@ -106,40 +107,36 @@
     open = null;
     onchanged(id);
   }
-  const names = $derived(inIt.length === 1 ? title(inIt[0]) : `the ${inIt.length} things`);
-  const CHOICES: { what: What; label: string; go: string }[] = [
-    { what: "move", label: "Move", go: "Move" },
-    { what: "rename", label: "Rename", go: "Rename" },
-    { what: "used", label: "Used", go: "Used" },
-    { what: "sold", label: "Sold", go: "Sold" },
-    { what: "lost", label: "Lost", go: "Lost" },
-    { what: "destroyed", label: "Destroyed", go: "Destroyed" },
-  ];
+  /** "What about Bag 1 in it?", "What about the 3 things in it?" */
+  const restAsk = $derived(inIt.length === 1 ? t("ledger.change.rest.one", { name: title(inIt[0]) }) : t("ledger.change.rest.many", { n: inIt.length }));
+  /** What can be said of it that asks something first, or (destroyed) is done at once. A button
+   * and the one that answers its question say the same word: `ledger.change.<what>`. */
+  const CHOICES = ["move", "rename", "used", "sold", "lost", "destroyed"] as const;
   /** The game has no way to sell a ship, and one that's destroyed is claimed again (decision 380.2). */
-  const choices = $derived(CHOICES.filter((c) => !(bought && c.what === "move") && (ship ? c.what === "move" || c.what === "rename" || (c.what === "destroyed" && thing.mine) : c.what !== "rename" && c.what !== "destroyed")));
-  const removing = $derived(ship ? "It's gone in every tool: you no longer have it, or it was entered by mistake" : bought ? "It's no longer in the Ledger. The purchase stays in Bought" : "Entered by mistake: it's no longer recorded as yours");
-  const goes = $derived(
-    rest === "along"
-      ? [lost && `${lost} lost.`, kept.length && `${andList(kept)} ${kept.length > 1 ? "stay" : "stays"} yours, empty.`].filter(Boolean).join(" ")
-      : rest === "stay"
-        ? loose
-          ? "Material loose in its hold can't stay behind. In Quarry, Remove… can move it to another ship."
-          : `You still have ${full}${thing.place ? `, at ${thing.place}` : ""}.`
-        : "",
-  );
+  const choices = $derived(CHOICES.filter((c) => !(bought && c === "move") && (ship ? c === "move" || c === "rename" || (c === "destroyed" && thing.mine) : c !== "rename" && c !== "destroyed")));
+  const removing = $derived(ship ? t("ledger.change.remove.title_ship") : bought ? t("ledger.change.remove.title_bought", { tool: toolName("cargo"), bought: t("ledger.bought.title") }) : t("ledger.change.remove.title"));
+  /** What becomes of what's in a ship that goes: one whole sentence for each outcome. */
+  const goes = $derived.by(() => {
+    if (rest === "along") {
+      const names = andList(kept);
+      return lost && kept.length ? t("ledger.change.goes.lost_kept", { things: lost, n: kept.length, names }) : lost ? t("ledger.change.goes.lost", { things: lost }) : kept.length ? t("ledger.change.goes.kept", { n: kept.length, names }) : "";
+    }
+    if (rest !== "stay") return "";
+    if (loose) return t("ledger.change.goes.loose", { tool: toolName("mining"), remove: t("quarry.remove.open") });
+    return thing.place ? t("ledger.change.goes.still_at", { things: full, place: placeSaid(thing.place) }) : t("ledger.change.goes.still", { things: full });
+  });
   /** On a phone the result line stays over the foot of the page: a question opens clear of it. */
   const clear = (e: Event) => (e.currentTarget as HTMLElement).scrollIntoView({ block: "nearest", behavior: calm() ? "auto" : "smooth" });
-  const go = $derived(CHOICES.find((c) => c.what === open)?.go);
 </script>
 
 {#snippet mover()}
-  <button type="button" class="set-btn small" class:primary={elsewhere} aria-expanded={open === "move"} disabled={cargo.busy} onclick={() => ask("move")}>{elsewhere ? whereSaid(thing, new Map(all.map((t) => [t.id, t]))) : bySCU ? "Some of it, or somewhere else…" : thing.n > 1 ? "Some of them, or somewhere else…" : "Somewhere else…"}</button>
+  <button type="button" class="set-btn small" class:primary={elsewhere} aria-expanded={open === "move"} disabled={cargo.busy} onclick={() => ask("move")}>{elsewhere ? whereSaid(thing, new Map(all.map((x) => [x.id, x]))) : bySCU ? t("ledger.change.else.scu") : thing.n > 1 ? t("ledger.change.else.some") : t("ledger.change.else.one")}</button>
 {/snippet}
 
 <section>
   {#if bought}
-    <p class="sub">{unsaid ? "Where is it? The game doesn't say, so this is where you bought it." : "Where is it?"}</p>
-    <div class="acts spots" role="group" aria-label="Where is it?">
+    <p class="sub">{unsaid ? t("ledger.change.spots.unsaid") : t("ledger.add.where")}</p>
+    <div class="acts spots" role="group" aria-label={t("ledger.add.where")}>
       {#each spots as x (x.label)}
         <button type="button" class="set-btn small" class:primary={x.on} aria-pressed={x.on} disabled={cargo.busy} onclick={() => void put(x)}>{x.label}</button>
       {/each}
@@ -147,25 +144,25 @@
     </div>
   {/if}
   <div class="acts">
-    {#each choices as c (c.what)}
-      <button type="button" class="set-btn small" title={c.what === "destroyed" ? "You'll claim it again: what was in it is lost, and it's still yours" : undefined} aria-expanded={c.what === "destroyed" ? undefined : open === c.what} disabled={cargo.busy} onclick={() => ask(c.what)}>{c.label}</button>
+    {#each choices as c (c)}
+      <button type="button" class="set-btn small" title={c === "destroyed" ? t("ledger.change.destroyed_title") : undefined} aria-expanded={c === "destroyed" ? undefined : open === c} disabled={cargo.busy} onclick={() => ask(c)}>{t(`ledger.change.${c}`)}</button>
     {/each}
-    <button type="button" class="set-btn small" title="You just saw it there" disabled={cargo.busy} onclick={() => say("known")}>Still there</button>
-    {#if thing.removable}<button type="button" class="set-btn small danger" title={removing} disabled={cargo.busy} aria-expanded={also || full ? open === "forget" : undefined} onclick={() => ask("forget")}>{bought && !ship ? "Remove from the Ledger" : "Remove"}</button>{/if}
+    <button type="button" class="set-btn small" title={t("ledger.change.still.title")} disabled={cargo.busy} onclick={() => say("known")}>{t("ledger.change.still.button")}</button>
+    {#if thing.removable}<button type="button" class="set-btn small danger" title={removing} disabled={cargo.busy} aria-expanded={also || full ? open === "forget" : undefined} onclick={() => ask("forget")}>{bought && !ship ? t("ledger.change.remove.button_bought", { tool: toolName("cargo") }) : t("ledger.change.remove.button")}</button>{/if}
   </div>
   {#if open === "forget"}
-    <div class="still" transition:fold onintroend={clear} role="group" aria-label="Do you still have it?">
-      <p>Do you still have it? {also}</p>
+    <div class="still" transition:fold onintroend={clear} role="group" aria-label={t("ledger.change.forget.ask")}>
+      <p>{t("ledger.change.forget.ask")} {also}</p>
       {#if full}
         <div class="set-field rest">
-          <span>If not, what about {full} in it?</span>
-          <Seg options={[{ id: "along", label: "Gone too" }, { id: "stay", label: "Still have it" }]} bind:value={rest} label="What about {full} in it?" />
+          <span>{t("ledger.change.forget.rest", { things: full })}</span>
+          <Seg options={[{ id: "along", label: t("ledger.change.rest.along.gone") }, { id: "stay", label: t("ledger.change.rest.stay.kept") }]} bind:value={rest} label={t("ledger.change.forget.rest_label", { things: full })} />
         </div>
         {#if goes}<p class="sub" class:warn={rest === "stay" && loose} aria-live="polite">{goes}</p>{/if}
       {/if}
       <div class="acts end">
-        <button type="button" class="set-btn small" onclick={() => (open = null)}>Yes, keep it</button>
-        <button type="button" class="set-btn small danger" disabled={cargo.busy || (!!full && (!rest || (rest === "stay" && loose)))} onclick={() => say("forget")}>No, remove it</button>
+        <button type="button" class="set-btn small" onclick={() => (open = null)}>{t("ledger.change.forget.keep")}</button>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy || (!!full && (!rest || (rest === "stay" && loose)))} onclick={() => say("forget")}>{t("ledger.change.forget.remove")}</button>
       </div>
     </div>
   {:else if open}
@@ -179,23 +176,23 @@
     >
       <div class="fields">
         {#if bySCU}
-          <label class="set-field"><span>SCU, of {amount(thing, thing.n)}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder="All of it" bind:value={some} /></label>
-        {:else if thing.n > 1}<span class="set-field"><span>How many, of {thing.n}</span><Amount label="How many" max={thing.n} bind:value={n} /></span>{/if}
-        {#if open === "move"}<WhereTo bind:to ships={others} {places} label="Where is it now?" carried={!ship && !onMe(thing.place)} />{/if}
-        {#if open === "rename"}<label class="set-field"><span>Your name for it</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
-        {#if open === "sold"}<label class="set-field"><span>Got for {bySCU ? "all of that" : thing.n > 1 && n > 1 ? `all ${n}` : "it"}, aUEC</span><input class="set-input num" inputmode="numeric" placeholder="Optional" bind:value={paid} /></label>{/if}
+          <label class="set-field"><span>{t("ledger.count.scu_of", { amount: amount(thing, thing.n) })}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder={t("ledger.count.all")} bind:value={some} /></label>
+        {:else if thing.n > 1}<span class="set-field"><span>{t("ledger.count.of", { n: String(thing.n) })}</span><Amount label={t("ledger.count.label")} max={thing.n} bind:value={n} /></span>{/if}
+        {#if open === "move"}<WhereTo bind:to ships={others} {places} label={t("ledger.change.where")} carried={!ship && !onMe(thing.place)} />{/if}
+        {#if open === "rename"}<label class="set-field"><span>{t("ledger.change.name")}</span><input class="set-input" maxlength="80" autocomplete="off" spellcheck="false" bind:value={called} /></label>{/if}
+        {#if open === "sold"}<label class="set-field"><span>{bySCU ? t("ledger.change.paid.scu") : thing.n > 1 && n > 1 ? t("ledger.change.paid.all", { n: String(n) }) : t("ledger.change.paid.one")}</span><input class="set-input num" inputmode="numeric" placeholder={t("ledger.optional")} bind:value={paid} /></label>{/if}
       </div>
       {#if asks}
         <div class="set-field rest">
-          <span>What about {names} in it?</span>
-          <Seg options={[{ id: "along", label: "Goes along" }, { id: "stay", label: "Stays there" }]} bind:value={rest} label="What about {names} in it?" />
+          <span>{restAsk}</span>
+          <Seg options={[{ id: "along", label: t("ledger.change.rest.along.move") }, { id: "stay", label: t("ledger.change.rest.stay.move") }]} bind:value={rest} label={restAsk} />
         </div>
       {/if}
-      {#if badMuch}<p class="set-alert warn">You have {amount(thing, thing.n)} of it.</p>{/if}
-      {#if badPrice}<p class="set-alert warn">What you got is a whole number, or nothing.</p>{/if}
+      {#if badMuch}<p class="set-alert warn">{t("ledger.change.bad_amount", { amount: amount(thing, thing.n) })}</p>{/if}
+      {#if badPrice}<p class="set-alert warn">{t("ledger.change.bad_price")}</p>{/if}
       <div class="acts end">
-        <button type="button" class="set-btn small" onclick={() => (open = null)}>Cancel</button>
-        <button type="submit" class="set-btn small primary" disabled={!ready}>{go}</button>
+        <button type="button" class="set-btn small" onclick={() => (open = null)}>{t("kit.cancel")}</button>
+        <button type="submit" class="set-btn small primary" disabled={!ready}>{t(`ledger.change.${open}`)}</button>
       </div>
     </form>
   {/if}
@@ -244,6 +241,11 @@
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     align-items: end;
     gap: 8px 10px;
+  }
+  /* Another language's hint in the place's field is longer: on a phone each field takes a
+     row of its own. */
+  :global(:root:not([lang="en"])) .fields {
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   }
   .rest {
     justify-items: start;

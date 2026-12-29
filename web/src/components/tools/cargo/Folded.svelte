@@ -2,6 +2,7 @@
   // A part of Everything that starts folded, with its name and how many are in it (decision
   // 411.1). A search opens it, as it only shows then when something in it was found.
   import type { Snippet } from "svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
 
   let { label, n, of, asks, searching, onanswer, children }: { label: string; n: number; /** How many there are, when a search leaves `n`. */ of: number; /** How many wait for an answer. */ asks: number; searching: boolean; onanswer: () => void; children: Snippet } = $props();
 
@@ -16,9 +17,9 @@
 
 <div class="line">
   <h3>
-    <button type="button" class="fold" aria-expanded={open} aria-controls="{uid}-rows" onclick={() => (searching ? (shut = !shut) : (opened = !opened))}><span class="caret" class:open aria-hidden="true">▸</span>{label}<span class="n num">{searching ? `${n} of ${of}` : of}</span></button>
+    <button type="button" class="fold" aria-expanded={open} aria-controls="{uid}-rows" onclick={() => (searching ? (shut = !shut) : (opened = !opened))}><span class="caret" class:open aria-hidden="true">▸</span>{label}<span class="n num">{searching ? t("ledger.fold.of", { n: String(n), of: String(of) }) : of}</span></button>
   </h3>
-  {#if asks}<button type="button" class="set-btn small asks" aria-label="{label}: {asks} to answer" onclick={onanswer}>{asks} to answer</button>{/if}
+  {#if asks}<button type="button" class="set-btn small asks" aria-label={t("ledger.fold.asks_label", { name: label, n: String(asks) })} onclick={onanswer}>{t("ledger.fold.asks", { n: String(asks) })}</button>{/if}
 </div>
 <div class="rows" id="{uid}-rows">{#if open}{@render children()}{/if}</div>
 

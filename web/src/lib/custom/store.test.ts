@@ -65,7 +65,7 @@ describe("the player's layouts", () => {
     answer = () => new Response(JSON.stringify({ error: "They're too big to keep." }), { status: 400 });
     s.put({ ...one(), id: "l-two" });
     await vi.runAllTimersAsync();
-    expect(s.error).toContain("too big");
+    expect(s.error?.()).toContain("too big");
   });
 
   it("never leave the page in the demo", async () => {

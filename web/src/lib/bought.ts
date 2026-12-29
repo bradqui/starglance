@@ -1,8 +1,10 @@
 // What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
 // the live feed with the rest of the Ledger; older purchases are asked for.
-import { kindRow, ME, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
+import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
+import { maybe, t, when, whole } from "./lang/lang.svelte";
+import { SECTIONS } from "./sections";
 import type { SaleSeen, SoldAlone } from "./sold";
-import { toolCall } from "./tools.svelte";
+import { toolCall, toolName } from "./tools.svelte";
 
 export interface Purchase {
   /** The record's id. */
@@ -46,6 +48,8 @@ export interface Counted {
 }
 export interface Kind {
   id: string;
+  /** The agent's English name for it (`goods.SORTS`): the page says `told.kind.<id>`
+   * (`kindName`), and this only for a kind it doesn't know. */
   label: string;
   on: boolean;
 }
@@ -96,67 +100,68 @@ export async function askOlder(s: BoughtState): Promise<Purchase[]> {
 /** These purchases, and the ones these things of yours came from, however long ago. */
 export const askBehind = (of: string[]) => toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", of }).then((r) => r.rows);
 
-/** What goes under each kind, in a few words. The labels are the agent's. */
-const ABOUT: Record<string, string> = {
-  parts: "Coolers, shields, guns, missile racks",
-  ships: "Asks first: it could be a rental",
-  paint: "For ships",
-  armor: "Helmets, cores, backpacks",
-  guns: "With sights and other attachments, not magazines",
-  tools: "Hand tools, mining heads and modules",
-  boxes: "Cargo containers, fabricators",
-  ammo: "What gets fired, magazines included",
-  meds: "Pens and refills",
-  food: "Whatever you eat or drink",
-  wear: "Without armor",
-  decor: "For hangars and ships",
-  trade: "What you haul and sell, by the SCU",
-  rest: "Glowsticks and other small things",
-};
+/** What a kind of goods is called (`told.kind.<id>`): parts, ships, paint, armor, guns,
+ * tools, boxes, ammo, meds, food, wear, decor, trade, rest. One this page doesn't know is said
+ * as the agent names it. */
+export const kindName = (k: Kind): string => maybe(`told.kind.${k.id}`) ?? k.label;
+/** The same inside a sentence (`ledger.bought.within.<id>`): "food and drinks". */
+const kindWithin = (k: Kind): string => maybe(`ledger.bought.within.${k.id}`) ?? k.label;
 /** Kinds that get used up, which the game's log doesn't say. */
 const USED_UP = ["ammo", "meds", "food"];
-export const aboutKind = (k: Kind): string => [ABOUT[k.id], k.on && USED_UP.includes(k.id) ? "The game doesn't say when you use one, so press Used in the Ledger" : ""].filter(Boolean).join(". ");
+/** What goes under a kind, in a few words (`ledger.bought.about.<id>`), and for one that gets used
+ * up while it's tracked, that you say so yourself (`ledger.bought.about_used.<id>`). "" for a
+ * kind this page doesn't know. */
+export function aboutKind(k: Kind): string {
+  const used = k.on && USED_UP.includes(k.id) ? maybe(`ledger.bought.about_used.${k.id}`, { used: t("ledger.change.used"), tool: toolName("cargo") }) : null;
+  return used ?? maybe(`ledger.bought.about.${k.id}`) ?? "";
+}
 
-/** The price lists' section with the drawing for a kind (`sections.ts`). */
+/** The price lists' section with the drawing for a kind, by the section's id (`sections.ts`). */
 const DRAWN: Record<string, string> = {
-  parts: "Systems",
-  ships: "Ships and vehicles",
-  paint: "Liveries",
-  armor: "Armor",
-  guns: "Personal Weapons",
-  tools: "Utility",
-  boxes: "Miscellaneous",
-  ammo: "Miscellaneous",
-  meds: "Miscellaneous",
-  food: "Miscellaneous",
-  wear: "Clothing",
-  decor: "Decorations",
-  trade: "Commodities",
-  rest: "Miscellaneous",
+  parts: "systems",
+  ships: "ships",
+  paint: "liveries",
+  armor: "armor",
+  guns: "personal_weapons",
+  tools: "utility",
+  boxes: "miscellaneous",
+  ammo: "miscellaneous",
+  meds: "miscellaneous",
+  food: "miscellaneous",
+  wear: "clothing",
+  decor: "decorations",
+  trade: "commodities",
+  rest: "miscellaneous",
 };
-export const sectionOf = (p: Purchase): string => DRAWN[p.kind ?? "rest"] ?? "Miscellaneous";
+/** A section's name, as the price lists have it, for its id. */
+const sectionNamed = (id: string): string => Object.keys(SECTIONS).find((name) => SECTIONS[name].id === id) ?? "";
+export const sectionOf = (p: Purchase): string => sectionNamed(DRAWN[p.kind ?? "rest"] ?? DRAWN.rest);
 
-export const nameOf = (p: { name: string | null }): string => p.name ?? "Something from a shop";
+export const nameOf = (p: { name: string | null }): string => p.name ?? t("ledger.bought.unnamed");
 export const kindOf = (s: BoughtState, id: string | null): Kind | undefined => s.kinds.find((k) => k.id === id);
 /** "6", "10.00 SCU". */
-export const muchOf = (p: Pick<Purchase, "unit">, n: number): string => (p.unit === "SCU" ? `${n.toFixed(2)} SCU` : n.toLocaleString("en-US"));
-export const aUEC = (n: number): string => `${Math.round(n).toLocaleString("en-US")} aUEC`;
+export const muchOf = (p: Pick<Purchase, "unit">, n: number): string => amount(p, n);
+export const aUEC = (n: number): string => t("ledger.amount.auec", { n: whole(Math.round(n)) });
 /** "2 × 2,100", "10.00 SCU", or what the money is in when there's one of it. */
 export function eachOf(p: Purchase): string {
   if (p.unit === "SCU") return muchOf(p, p.n);
-  return p.n > 1 ? `${p.n} × ${Math.round(p.paid / p.n).toLocaleString("en-US")}` : "aUEC";
+  return p.n > 1 ? t("ledger.bought.each", { n: String(p.n), price: whole(Math.round(p.paid / p.n)) }) : t("ledger.unit.auec");
 }
 
-export const clock = (t: number): string => new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-export function dayOf(t: number, now: number): string {
-  const d = new Date(t);
+export const clock = (at: number): string => when(at, { hour: "2-digit", minute: "2-digit" });
+export function dayOf(at: number, now: number): string {
+  const d = new Date(at);
   const was = new Date(now);
-  if (d.toDateString() === was.toDateString()) return "Today";
+  if (d.toDateString() === was.toDateString()) return t("ledger.bought.day.today");
   was.setDate(was.getDate() - 1);
-  if (d.toDateString() === was.toDateString()) return "Yesterday";
+  if (d.toDateString() === was.toDateString()) return t("ledger.bought.day.yesterday");
   const year = d.getFullYear() === new Date(now).getFullYear() ? {} : { year: "numeric" as const };
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", ...year });
+  return when(d, { weekday: "short", day: "numeric", month: "short", ...year });
 }
+/** "27 Dec", for one from before the days that are listed. */
+export const dated = (at: number): string => when(at, { day: "numeric", month: "short" });
+/** "Today, 14:05". */
+export const whenSaid = (at: number, now: number): string => t("ledger.bought.when", { day: dayOf(at, now), time: clock(at) });
 export interface Day {
   key: string;
   label: string;
@@ -182,7 +187,7 @@ export function byDay(rows: Purchase[], now: number, every: Purchase[] = rows): 
   return [...out.values()];
 }
 /** "12,930 aUEC", and of how much when a filter leaves something out. */
-export const daySaid = (d: Day): string => (d.paid === d.all ? aUEC(d.all) : `${Math.round(d.paid).toLocaleString("en-US")} of ${aUEC(d.all)}`);
+export const daySaid = (d: Day): string => (d.paid === d.all ? aUEC(d.all) : t("ledger.bought.day.of", { paid: whole(Math.round(d.paid)), all: whole(Math.round(d.all)) }));
 /** The first `most` rows, still under their days, whose sums stay the whole day's. */
 export function firstRows(days: Day[], most: number): Day[] {
   let left = most;
@@ -202,17 +207,17 @@ export function ofKind(p: Purchase, kind: string): boolean {
   if (kind.startsWith(UNDER)) return p.thing === "item" && p.kind === kind.slice(UNDER.length);
   return !!p.thing && !!SORTS.find((x) => x.id === kind)?.kinds?.includes(p.thing);
 }
-/** The filter in Bought. `whole` false: not every purchase is here, so there are no numbers. */
-export function boughtKinds(s: BoughtState, rows: Purchase[], whole: boolean): KindRow[] {
-  const line = (id: string, label: string, under = false) => kindRow({ id, label, group: "Things" }, whole ? rows.filter((p) => ofKind(p, id)).length : null, { under });
+/** The filter in Bought. `all` false: not every purchase is here, so there are no numbers. */
+export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean): KindRow[] {
+  const line = (id: string, label?: string, under = false) => kindRow({ id, label, group: "things" }, all ? rows.filter((p) => ofKind(p, id)).length : null, { under });
   const some = (id: string) => rows.some((p) => ofKind(p, id));
   const out: KindRow[] = [];
   for (const x of SORTS.filter((x) => ["item", "ship", "material"].includes(x.id))) {
-    out.push(line(x.id, x.label));
+    out.push(line(x.id));
     // (a suit is a thing here, and with the ships in What's tracked: under Items it's only an item)
-    if (x.id === "item") out.push(...s.kinds.filter((k) => k.id !== "ships" && some(UNDER + k.id)).map((k) => line(UNDER + k.id, k.label, true)));
+    if (x.id === "item") out.push(...s.kinds.filter((k) => k.id !== "ships" && some(UNDER + k.id)).map((k) => line(UNDER + k.id, kindName(k), true)));
   }
-  return some(UNKNOWN) ? [...out, line(UNKNOWN, "Kind not known")] : out;
+  return some(UNKNOWN) ? [...out, line(UNKNOWN, t("ledger.bought.kind_unknown"))] : out;
 }
 /** How many a kind leaves out because nobody can say what they are. */
 export const untold = (rows: Purchase[], kind: string): number => (kind && kind !== UNKNOWN ? rows.filter((p) => p.kind === null && !ofKind(p, kind)).length : 0);
@@ -222,19 +227,21 @@ export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchas
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return rows;
   return rows.filter((p) => {
-    const text = [nameOf(p), kindOf(s, p.kind)?.label, p.place].filter(Boolean).join(" ").toLowerCase();
+    const kind = kindOf(s, p.kind);
+    // (By what the page calls them: the name it gives one nobody can name, and the kind's.)
+    const text = [nameOf(p), kind && kindName(kind), p.place].filter(Boolean).join(" ").toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
 
 /** What a row says of it, what waits for an answer first; null when there's nothing to say. */
 export function mark(p: Purchase): { text: string; tone: "warn" | "on" | "waychip listed" | "" } | null {
-  if (p.asks) return { text: "Is it yours?", tone: "warn" };
-  if (p.wanted.length) return { text: "A list wants it", tone: "warn" };
-  if (p.counts.length) return { text: "On a list", tone: "waychip listed" };
-  if (p.entries.length) return { text: "In the Ledger", tone: "on" };
-  if (p.became) return { text: p.became[0].toUpperCase() + p.became.slice(1), tone: "" };
-  return p.name === null ? { text: "No name yet", tone: "warn" } : null;
+  if (p.asks) return { text: t("ledger.bought.mark.asks"), tone: "warn" };
+  if (p.wanted.length) return { text: t("ledger.bought.mark.wanted"), tone: "warn" };
+  if (p.counts.length) return { text: t("ledger.row.listed"), tone: "waychip listed" };
+  if (p.entries.length) return { text: t("ledger.bought.mark.in", { tool: toolName("cargo") }), tone: "on" };
+  if (p.became) return { text: goneSaid(p.became), tone: "" };
+  return p.name === null ? { text: t("ledger.bought.mark.unnamed"), tone: "warn" } : null;
 }
 
 /** Not in the Ledger, and it can be: it has a name, and nothing became of it. */
@@ -255,24 +262,24 @@ export function every(s: BoughtState, older: Purchase[]): { dated: Purchase[]; w
 /** How many are within the days that are shown, or wait. */
 export const inAll = (s: BoughtState): number => s.rows.length + s.waiting.length + s.older;
 
-const low = (label: string) => label[0].toLowerCase() + label.slice(1);
-const isAre = (k: Kind) => (["wear", "rest"].includes(k.id) ? "is" : "are");
 /** Why one that isn't in the Ledger isn't. */
 export function whyNot(s: BoughtState, p: Purchase): string {
   const k = kindOf(s, p.kind);
-  if (p.tracked) return "It isn't in the Ledger."; // tracked since, or removed there
-  if (!k) return "Nobody knows what kind of thing it is, so it isn't in the Ledger.";
-  if (k.on) return "You chose not to track it, so it isn't in the Ledger.";
-  return `${k.label} ${isAre(k)}n't tracked, so it isn't in the Ledger.`;
+  const tool = toolName("cargo");
+  if (p.tracked) return t("ledger.buy.why.plain", { tool }); // tracked since, or removed there
+  if (!k) return t("ledger.buy.why.unknown", { tool });
+  if (k.on) return t("ledger.buy.why.chosen", { tool });
+  return t("ledger.buy.why.kind", { kind: k.id, name: kindName(k), tool });
 }
-/** What the switch for one item goes by now. */
+/** What the switch for one item goes by now: whole sentences, one after the other. */
 export function trackedBy(s: BoughtState, p: Purchase): string {
   const k = kindOf(s, p.kind);
   const own = s.own.find((o) => o.item === p.item);
+  const name = k ? kindWithin(k) : "";
   return [
-    "Counts from the next one you buy.",
-    !k ? (p.name === null ? "It goes in once it has a name." : "") : own ? `Your choice for this item: ${low(k.label)} ${isAre(k)} ${k.on ? "on" : "off"}.` : `Now as for ${k.id === "rest" ? "" : "all "}${low(k.label)}.`,
-    k?.id === "ships" ? "It asks each time, as it could be a rental." : "",
+    t("ledger.buy.by.next"),
+    !k ? (p.name === null ? t("ledger.buy.by.name") : "") : own ? (k.on ? t("ledger.buy.by.own_on", { kind: k.id, name }) : t("ledger.buy.by.own_off", { kind: k.id, name })) : t("ledger.buy.by.kind", { kind: k.id, name }),
+    k?.id === "ships" ? t("ledger.buy.by.asks") : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -285,6 +292,7 @@ export const exceptions = (s: BoughtState, kind: string | null): Own[] => s.own.
 
 /** One press for where a thing is. */
 export interface Place {
+  /** What its button says, in the language it was made in: made while the page is drawn. */
   label: string;
   into: string | null;
   place: string;
@@ -293,13 +301,13 @@ export interface Place {
 }
 /** Where something bought most likely is: where it was bought, on you, or in a ship of yours that's
  * there. The page can't tell which of them you flew, so it offers the last two seen. */
-export function likely(t: Thing, from: string | null, ships: Thing[]): Place[] {
+export function likely(x: Thing, from: string | null, ships: Thing[]): Place[] {
   const out: Place[] = [];
-  const at = (place: string) => ({ label: place, into: null, place, on: !t.in && samePlace(t.place, place) });
+  const at = (place: string) => ({ label: placeSaid(place), into: null, place, on: !x.in && samePlace(x.place, place) });
   if (from) out.push(at(from));
-  if (t.kind === "ship") return out;
+  if (x.kind === "ship") return out;
   out.push(at(ME));
-  const there = ships.filter((s) => s.id !== t.in && !!from && !s.in && samePlace(s.place, from)).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
-  for (const s of [...ships.filter((s) => s.id === t.in), ...there].slice(0, 2)) out.push({ label: `In ${title(s)}`, into: s.id, place: "", on: t.in === s.id });
+  const there = ships.filter((s) => s.id !== x.in && !!from && !s.in && samePlace(s.place, from)).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
+  for (const s of [...ships.filter((s) => s.id === x.in), ...there].slice(0, 2)) out.push({ label: t("ledger.to.ship", { ship: title(s) }), into: s.id, place: "", on: x.in === s.id });
   return out;
 }

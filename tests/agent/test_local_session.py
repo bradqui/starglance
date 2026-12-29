@@ -65,6 +65,8 @@ def test_every_route_but_the_page_needs_a_session():
     for route, status in open_.items():
         assert out.pop(route) == status, route
     assert len(out) > 40
+    for kept in ("layouts", "themes", "languages"):  # what the player made (decision 345.2)
+        assert ("GET", f"/api/{kept}") in out and ("POST", f"/api/{kept}") in out
     assert set(out.values()) == {401}, {r: s for r, s in out.items() if s != 401}
 
 

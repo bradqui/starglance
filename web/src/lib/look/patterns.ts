@@ -18,8 +18,8 @@ export interface Pattern {
   fade?: FadeId;
 }
 
+/** (A pattern's name is a word: `backdrop.pattern.<id>`.) */
 interface PatternKind {
-  name: string;
   /** Usual, least and most. */
   size: [number, number, number];
   weight?: [number, number, number];
@@ -41,30 +41,31 @@ interface PatternKind {
 }
 
 export const PATTERNS = {
-  grid: { name: "Grid", size: [24, 8, 120], weight: [1, 0.5, 6], angle: 0, faint: 0.2 },
-  dots: { name: "Dots", size: [22, 6, 120], weight: [1.5, 0.5, 12], faint: 0.22 },
-  hexagons: { name: "Hexagons", size: [44, 14, 200], weight: [1, 0.5, 6], faint: 0.18 },
-  lines: { name: "Diagonal lines", size: [14, 4, 120], weight: [1, 0.5, 40], angle: 45, faint: 0.14 },
-  scan: { name: "Scan lines", size: [4, 2, 24], weight: [1, 0.5, 12], angle: 0, faint: 0.12 },
-  brushed: { name: "Brushed metal", size: [20, 10, 60], angle: 0, turn: 45, material: true, faint: 0.5, quiet: 0.18 },
-  plate: { name: "Metal plate", size: [100, 50, 200], material: true, faint: 0.5, quiet: 0.24, one: true },
-  carbon: { name: "Carbon weave", size: [6, 4, 24], material: true, most: 0.32, faint: 0.5, quiet: 0.32 },
-  contours: { name: "Contour lines", size: [560, 200, 1200], weight: [1, 0.5, 4], faint: 0.2 },
-  stars: { name: "Stars", size: [520, 200, 1000], weight: [1.2, 0.5, 4], faint: 0.8, page: true },
-  nebula: { name: "Nebula", size: [100, 40, 200], faint: 0.5, page: true },
-  tunnel: { name: "Tunnel", size: [72, 40, 200], weight: [1, 0.5, 4], faint: 0.2, page: true },
+  grid: { size: [24, 8, 120], weight: [1, 0.5, 6], angle: 0, faint: 0.2 },
+  dots: { size: [22, 6, 120], weight: [1.5, 0.5, 12], faint: 0.22 },
+  hexagons: { size: [44, 14, 200], weight: [1, 0.5, 6], faint: 0.18 },
+  lines: { size: [14, 4, 120], weight: [1, 0.5, 40], angle: 45, faint: 0.14 },
+  scan: { size: [4, 2, 24], weight: [1, 0.5, 12], angle: 0, faint: 0.12 },
+  brushed: { size: [20, 10, 60], angle: 0, turn: 45, material: true, faint: 0.5, quiet: 0.18 },
+  plate: { size: [100, 50, 200], material: true, faint: 0.5, quiet: 0.24, one: true },
+  carbon: { size: [6, 4, 24], material: true, most: 0.32, faint: 0.5, quiet: 0.32 },
+  contours: { size: [560, 200, 1200], weight: [1, 0.5, 4], faint: 0.2 },
+  stars: { size: [520, 200, 1000], weight: [1.2, 0.5, 4], faint: 0.8, page: true },
+  nebula: { size: [100, 40, 200], faint: 0.5, page: true },
+  tunnel: { size: [72, 40, 200], weight: [1, 0.5, 4], faint: 0.2, page: true },
 } satisfies Record<string, PatternKind>;
 export type PatternId = keyof typeof PATTERNS;
 export const PATTERN_IDS = Object.keys(PATTERNS) as PatternId[];
 export const patternKind = (id: PatternId): PatternKind => PATTERNS[id];
 export const isPattern = (v: unknown): v is PatternId => typeof v === "string" && Object.hasOwn(PATTERNS, v);
 
+/** Where a pattern fades out (`backdrop.fade.<id>`). */
 export const FADES = {
-  none: { name: "None", mask: "" },
-  middle: { name: "Middle", mask: "radial-gradient(ellipse 70% 68% at 50% 50%, transparent 30%, #000 100%)" },
-  edges: { name: "Edges", mask: "radial-gradient(ellipse 70% 70% at 50% 50%, #000 35%, transparent 100%)" },
-  down: { name: "Bottom", mask: "linear-gradient(180deg, #000 20%, transparent 95%)" },
-  up: { name: "Top", mask: "linear-gradient(0deg, #000 20%, transparent 95%)" },
+  none: { mask: "" },
+  middle: { mask: "radial-gradient(ellipse 70% 68% at 50% 50%, transparent 30%, #000 100%)" },
+  edges: { mask: "radial-gradient(ellipse 70% 70% at 50% 50%, #000 35%, transparent 100%)" },
+  down: { mask: "linear-gradient(180deg, #000 20%, transparent 95%)" },
+  up: { mask: "linear-gradient(0deg, #000 20%, transparent 95%)" },
 } as const;
 export type FadeId = keyof typeof FADES;
 export const FADE_IDS = Object.keys(FADES) as FadeId[];

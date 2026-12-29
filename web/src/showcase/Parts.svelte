@@ -7,10 +7,11 @@
   import { DEFAULT_DESIGN, provideDesign } from "../lib/designs";
   import type { LayoutPart, NewPart } from "../lib/custom/model";
   import { sizeOf } from "../lib/custom/model";
-  import { DISPLAYS, displaysFor, type DisplayId } from "../lib/parts/displays";
-  import { GROUPS, READING_IDS, READINGS, type ReadingId } from "../lib/parts/readings";
+  import { displayName, DISPLAYS, displaysFor, type DisplayId } from "../lib/parts/displays";
+  import { groupName, GROUPS, READING_IDS, readingName, READINGS, type ReadingId } from "../lib/parts/readings";
   import { KINDS } from "../lib/actions/model";
-  import { PANEL_IDS, PANELS } from "../lib/panels";
+  import { t } from "../lib/lang/lang.svelte";
+  import { PANEL_IDS } from "../lib/panels";
   import { defaultPrefs } from "../lib/prefs.svelte";
   import { applyTheme, forcedTheme, THEME_BY_ID } from "../lib/themes";
   import { Trends } from "../lib/trends.svelte";
@@ -49,10 +50,10 @@
   const NOTE: NewPart = { kind: "note", title: "Mining run, stay off comms" };
   const only = q.get("only")?.split(",");
   const tries: { name: string; part: NewPart }[] = [
-    ...EACH.map(([reading, display]) => ({ name: `${READINGS[reading].name}: ${DISPLAYS[display].name}`, part: { kind: "reading", reading, display } as NewPart })),
+    ...EACH.map(([reading, display]) => ({ name: `${readingName(reading)}: ${displayName(display)}`, part: { kind: "reading", reading, display } as NewPart })),
     { name: "Text", part: NOTE },
     { name: "Text, in a panel", part: { ...NOTE, frame: true } as NewPart },
-    ...PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((panel) => ({ name: PANELS[panel].title, part: { kind: "panel", panel } as NewPart })),
+    ...PANEL_IDS.filter((p) => p !== "heading" && p !== "actions").map((panel) => ({ name: t(`panel.${panel}.title`), part: { kind: "panel", panel } as NewPart })),
     ...KINDS.map((k) => ({ name: `Actions: ${k.kind}`, part: { kind: "action", button: k.kind, action: "v_toggle_landing_system", action2: "v_lights", title: "Landing gear" } as NewPart })),
   ].filter((t) => !only || only.includes(t.part.kind === "reading" ? t.part.display : t.part.kind) || (t.part.kind === "panel" && only.includes(t.part.panel)));
   const sizesFor = (p: NewPart) => (p.kind === "panel" ? [...new Set([sizeOf(p).least, sizeOf(p).size, [7, 5], [9, 9], [16, 5], [16, 12]].map((x) => x.join(" ")))].map((x) => x.split(" ").map(Number) as [number, number]) : TRY).filter(([w, h]) => w >= sizeOf(p).least[0] && h >= sizeOf(p).least[1]);
@@ -122,25 +123,25 @@
 {#if ctx}
   <main style:--cell="{cell}px">
     {#if q.has("sizes")}
-      {#each tries as t (t.name)}
-        <h2 class="label">{t.name}</h2>
+      {#each tries as one (one.name)}
+        <h2 class="label">{one.name}</h2>
         <div class="wall">
-          {#each sizesFor(t.part) as [w, h] (`${w}x${h}`)}
+          {#each sizesFor(one.part) as [w, h] (`${w}x${h}`)}
             <div class="try" title="{w} by {h}" style:width="calc(var(--cell) * {w} - var(--gap))" style:height="calc(var(--cell) * {h} - var(--gap))">
-              <Placed part={{ ...t.part, ...(q.has("bare") ? { frame: false } : {}), ...(q.has("unnamed") ? { unnamed: true } : {}), id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
+              <Placed part={{ ...one.part, ...(q.has("bare") ? { frame: false } : {}), ...(q.has("unnamed") ? { unnamed: true } : {}), id: "x", x: 0, y: 0, w, h } as LayoutPart} {ctx} />
             </div>
           {/each}
         </div>
       {/each}
     {:else}{#each groups as g (g.id)}
-      <h2 class="label">{g.name}</h2>
+      <h2 class="label">{groupName(g.id)}</h2>
       <div class="wall">
         {#each READING_IDS.filter((id) => READINGS[id].group === g.id) as id (id)}
           {#each displaysFor(id) as d (d)}
             <section
               class="panel-frame"
               data-part="{id}/{d}"
-              title="{READINGS[id].name}: {DISPLAYS[d].name}"
+              title="{readingName(id)}: {displayName(d)}"
               style:width="calc(var(--cell) * {DISPLAYS[d][size][0]})"
               style:height="calc(var(--cell) * {DISPLAYS[d][size][1]})"
             >

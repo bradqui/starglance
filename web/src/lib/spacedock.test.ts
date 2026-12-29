@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figureSaid, figures, findMount, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figureSaid, figures, findMount, groupName, howMany, inOrder, inShort, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -14,7 +14,7 @@ describe("a ship's mounts", () => {
     expect(mountName(mount("1", "MiningModifier", { least: 0, most: 0, n: 2 }))).toBe("Laser modules");
   });
   it("are in groups, and none is left out", () => {
-    expect(mountGroups(mounts).map((g) => [g.name, g.mounts.map((m) => m.at)])).toEqual([
+    expect(mountGroups(mounts).map((g) => [groupName(g.id), g.mounts.map((m) => m.at)])).toEqual([
       ["Weapons", ["0", "5"]],
       ["Systems", ["3"]],
       ["Other", ["4"]],
@@ -86,12 +86,14 @@ describe("a mount's figure in a few words", () => {
 describe("what a list is narrowed to", () => {
   const does = (kinds: string) => gun(kinds, 1, { stats: { kind: "WeaponGun", size: 3, kinds } });
   const made = (name: string, make: string) => gun(name, 1, { make, stats: { kind: "Shield", size: 1 } });
+  // (The choices are ids, said by `sortName`.)
+  const named = (s: ReturnType<typeof sortsOf>) => s && { any: s.any, all: s.all.map(sortName) };
   it("is a gun's damage, the most first, and a system's class", () => {
-    expect(sortsOf([does("energy"), does("distortion, energy"), does("energy")])).toEqual({ any: "Any damage", all: ["Distortion", "Energy"] });
-    expect(sortsOf([made("a", "Military"), made("b", "Civilian"), made("c", "")])).toEqual({ any: "Any class", all: ["Civilian", "Military"] });
+    expect(named(sortsOf([does("energy"), does("distortion, energy"), does("energy")]))).toEqual({ any: "Any damage", all: ["Distortion", "Energy"] });
+    expect(named(sortsOf([made("a", "Military"), made("b", "Civilian"), made("c", "")]))).toEqual({ any: "Any class", all: ["Civilian", "Military"] });
     const gimbal = gun("gimbal", 1, { stats: { kind: "Turret", size: 3 } });
     expect(sortsOf([gimbal, does("energy"), does("physical")])?.any, "a gimbal goes there too").toBe("Any damage");
-    expect(sortOf(gun("m", 1, { stats: { kind: "Missile", size: 1, follows: "CrossSection" } }))).toBe("Cross section");
+    expect(sortName(sortOf(gun("m", 1, { stats: { kind: "Missile", size: 1, follows: "CrossSection" } })))).toBe("Cross section");
   });
   it("isn't there when it tells nothing apart", () => {
     expect(sortsOf([does("energy"), does("energy")])).toBeNull();
@@ -112,7 +114,7 @@ describe("the parts that go there", () => {
     expect(figures(shield(2), own)[0].beside, "nothing to compare with").toBe(0);
   });
   it("have shorter names where there's little room", () => {
-    expect(["Damage per second", "Damage per shot", "Range"].map(inShort)).toEqual(["Damage/sec", "Damage/shot", "Range"]);
+    expect([{ key: "dps", label: "Damage per second" }, { key: "alpha", label: "Damage per shot" }, { key: "range", label: "Range" }].map(inShort)).toEqual(["Damage/sec", "Damage/shot", "Range"]);
   });
   it("are sorted by a figure, a price or a name, what has none last", () => {
     const parts = [gun("B", 90, { sold: sold(500, 0) }), gun("C", 200), gun("A", 90, { sold: sold(100, 2) }), { ...gun("D", 0), stats: null }];

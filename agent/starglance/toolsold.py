@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from starglance_shared.prices import games_own
 
+from .errors import Invalid, did, scu
 from .placelist import alike
 from .toolblueprints import KEEPER as LEDGER
 from .toolblueprints import UUID
@@ -291,7 +292,7 @@ class SalesSeen:
         open_ = self._open().get(self._item(last), []) if last is not None else []
         upto = [r for r in open_ if (r["t"], r["rowid"]) <= (last["t"], last["rowid"])]
         if not (rows := self._about(upto, kind, stock)):
-            raise ValueError("That was answered already.")
+            raise Invalid("That was answered already.", "sales.answered_already")
         return rows, self._lots(self._item(last), stock, last["t"], self._own(last).get("place"))
 
     def sold(self, ask: Ask, kind: str) -> Answer:
@@ -304,7 +305,7 @@ class SalesSeen:
         have = rounded(sum(x.row["amount"] for x in lots))
         n = have if ask.body.get("amount") is None else rounded(ask.number("amount"))
         if not EPS < n <= have + EPS:
-            raise ValueError(f"How much? You have {have:.2f} SCU.")
+            raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
         got = round(sum(r["amount"] for r in rows))
         parts, left = [], min(n, have)
         for x in lots:
@@ -317,12 +318,16 @@ class SalesSeen:
         """The same for items, and which one it was (``from``), where that was asked."""
         first, n = ask.text("from"), ask.body.get("amount")
         if first and all(x.row["id"] != first for x in lots):
-            raise ValueError("That's not in your records any more.")
+            raise Invalid("That's not in your records any more.", "tools.not_in_records")
         most = round(sum(x for _, x in self._taken(rows, stock)[0]))
         if n is None:
             n = most
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
-            raise ValueError(f"How many? A whole number, up to the {most} that can be yours.")
+            raise Invalid(
+                "How many? A whole number, up to the {most} that can be yours.",
+                "sales.bad_count",
+                most=most,
+            )
         parts, got = self._taken(rows, stock, n, first)
         return self._answer(ask, rows, parts, n, got)
 
@@ -415,9 +420,13 @@ class SalesSeen:
         out, gone = [], {h["id"]: h["what"] for h in self.sessions.ledger.past(ITEM, SOLD)}
         for r in rows:
             own, good = self._own(r), self.sessions.bought.good(self._item(r))
-            name = good["name"] if good else gone.get(own["took"][0]["id"], "An item")
+            name = good["name"] if good else gone.get(own["took"][0]["id"])
             got = {"place": own.get("place"), "got": round(r["amount"]), "n": own["n"]}
-            out.append({"id": r["id"], "name": name, "t": r["t"], **got})
+            called = {"name": name}
+            if name is None:  # with the code a page says that by beside it (``name_told``)
+                unnamed = did("An item", "sales.an_item")
+                called = {"name": str(unnamed), "name_told": list(unnamed.told)}
+            out.append({"id": r["id"], **called, "t": r["t"], **got})
         return out
 
     def told(self, db: sqlite3.Connection, rid: str) -> None:
@@ -435,7 +444,7 @@ class SalesSeen:
         gone = {h["id"]: h for h in led.past(ITEM, SOLD)}
         took = [(x, gone.get(x["id"])) for x in own.get("took", ())]
         if own.get("answer") != BY_ITSELF or any(h is None for _, h in took):
-            raise ValueError("That changed since, so it can't be undone.")
+            raise Invalid("That changed since, so it can't be undone.", "sales.changed_since")
         touched("records", rid)
         for x, h in took:
             eid, into = touched("entry", x["id"]), h["container_id"]

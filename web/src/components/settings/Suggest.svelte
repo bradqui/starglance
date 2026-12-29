@@ -2,11 +2,13 @@
   // A text field that offers matches while a name is typed (decision 416.1). They're only offered:
   // whatever is typed is what the field has, and nothing is picked unless it's picked. The matches
   // are in the page under the field, never over it, so no panel or phone keyboard cuts them off.
-  import { OFFERED, WORDS, type Choice } from "../../lib/suggest";
+  import { t } from "../../lib/lang/lang.svelte";
+  import { OFFERED, type Choice } from "../../lib/suggest";
 
   let {
     value = $bindable(""),
     label,
+    bare = false,
     placeholder = "",
     max = 80,
     disabled = false,
@@ -17,6 +19,8 @@
   }: {
     value: string;
     label: string;
+    /** The row it's in says the label already: only a screen reader gets it. */
+    bare?: boolean;
     placeholder?: string;
     max?: number;
     disabled?: boolean;
@@ -115,10 +119,11 @@
 </script>
 
 <div class="set-field">
-  <label for={id}>{label}</label>
+  {#if !bare}<label for={id}>{label}</label>{/if}
   <input
     {id}
     class="set-input"
+    aria-label={bare ? label : undefined}
     role="combobox"
     aria-autocomplete="list"
     aria-expanded={shown}
@@ -154,7 +159,7 @@
       {/each}
     {/if}
   </ul>
-  <span class="says" role="status">{shown ? WORDS.many(offered.length) : ""}</span>
+  <span class="says" role="status">{shown ? t("kit.suggest.many", { n: offered.length }) : ""}</span>
 </div>
 
 <style>

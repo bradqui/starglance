@@ -1,7 +1,8 @@
 // What a field offers while a name is typed (spec decision 416.1): places from the PC's own list
-// (`placelist.py`), for the field in components/tools/Suggest.svelte. Whatever is typed is fine
+// (`placelist.py`), for the field in components/settings/Suggest.svelte. Whatever is typed is fine
 // without any of it.
 import { placeKey } from "./cargo";
+import { t } from "./lang/lang.svelte";
 import { toolCall } from "./tools.svelte";
 
 /** One match to offer. */
@@ -27,11 +28,6 @@ export interface KnownPlaces {
 }
 
 export const OFFERED = 6;
-/** The words the field says: every one of them is here. */
-export const WORDS = {
-  here: "You're here",
-  many: (n: number): string => (n === 1 ? "1 match" : `${n} matches`),
-};
 
 const where = (p: KnownPlace): string => [p.body && placeKey(p.body) !== placeKey(p.label) ? p.body : "", p.system ?? ""].filter(Boolean).join(", ");
 
@@ -44,7 +40,7 @@ export function findPlaces(all: KnownPlaces | null, q: string, here = ""): Choic
   const isHere = (p: KnownPlace) => !!at && (placeKey(p.label) === placeKey(at) || (placeKey(p.label) === placeKey(`${at} (${system})`) && p.system === system));
   const every = [...(all?.yours ?? []), ...(all?.rest ?? [])];
   const mine = every.find(isHere) ?? (at ? { label: at, body: body || null, system: system || null } : null);
-  const say = (p: KnownPlace): Choice => ({ label: p.label, sub: [p === mine ? WORDS.here : "", where(p)].filter(Boolean).join(" · ") });
+  const say = (p: KnownPlace): Choice => ({ label: p.label, sub: [p === mine ? t("kit.suggest.here") : "", where(p)].filter(Boolean).join(" · ") });
   const typed = placeKey(q);
   if (!typed) return [...(mine ? [mine] : []), ...(all?.yours ?? []).filter((p) => p !== mine)].slice(0, OFFERED).map(say);
   if (typed.length < 2) return [];

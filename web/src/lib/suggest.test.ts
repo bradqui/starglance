@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askPlaces, findPlaces, OFFERED, WORDS, type KnownPlaces } from "./suggest";
+import { askPlaces, findPlaces, OFFERED, type KnownPlaces } from "./suggest";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -11,7 +11,7 @@ const names = (q: string, here = "") => findPlaces(all, q, here).map((c) => c.la
 describe("the places to offer", () => {
   it("are where you are and yours, with nothing typed", () => {
     expect(names("")).toEqual(["My rock", "Quiet Town"]);
-    expect(findPlaces(all, "", "Alpha||First")[0]).toEqual({ label: "Alpha", sub: `${WORDS.here} · First` });
+    expect(findPlaces(all, "", "Alpha||First")[0]).toEqual({ label: "Alpha", sub: `Current location · First` });
     expect(names("", "quiet-town|Alpha|First")).toEqual(["Quiet Town", "My rock"]);
     expect(names("", "Far Gateway||Second")).toEqual(["Far Gateway (Second)", "My rock", "Quiet Town"]);
     expect(names("", "Somewhere new||First")[0]).toBe("Somewhere new");

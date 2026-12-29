@@ -11,7 +11,7 @@ from starglance.runtime import Pipeline
 from starglance.toolkit import Ask, Wanted
 from starglance.toolledger import Source
 from starglance.toolsessions import ToolSessions
-from starglance.toolstore import NotNow
+from starglance.toolstore import NOT_NOW, NotNow
 
 from .test_buying import (
     ALLOY,
@@ -275,7 +275,7 @@ def test_its_kept_until_the_records_can_be_written(book, monkeypatch):
     write = book.tools.store.write
 
     def busy(**kw):
-        raise NotNow("busy")
+        raise NotNow.of(NOT_NOW["busy"])  # as the store says it, with its code
 
     monkeypatch.setattr(book.tools.store, "write", busy)
     book.tools.purchased(Bought(T0 - 9, COOLER, "thing", 1, "count", 4200, True))

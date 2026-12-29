@@ -21,6 +21,12 @@ Resolving an id (``Names.place``), first match wins:
    (``HDMSPinewood`` is "HDMS-Pinewood", ``Shubin_SM0_18`` is "Shubin Mining Facility
    SM0-18");
 5. nothing: the caller falls back to the planet or moon in the id.
+
+Those names are English, and stay so in everything Starglance keeps or sends. A game in
+another language (or with a language file of the player's in its folder) shows its own, so
+the same keys are read from that language's file as well (``gamelang.py``), and the
+player's own pages get a table of the names given here with each one's name in the game's
+language (``Names.shown``, decision 376.1): for showing, never for comparing.
 """
 
 from __future__ import annotations
@@ -30,7 +36,7 @@ import json
 import logging
 import re
 import struct
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -190,16 +196,122 @@ def body_key(raw: str) -> str | None:
     return (m.group(1) + (m.group(2) or "")).lower()
 
 
+MAX_SHOWN = 4096
+"""The most names the table for the player's pages holds (``Names.shown``)."""
+
+
 class Names:
-    def __init__(self, names: dict[str, str]) -> None:
+    """The game's names by key, in English: what snapshots, events and hubs get.
+
+    And beside them, for the player's own pages only (decision 376.1), the same names in the
+    game's language: ``local`` has them by key where they differ, and ``shown`` is the table
+    the pages get, each English name this gave with the name its own key has in that
+    language. By the key and not the text: two keys can share an English name. Nothing here
+    changes what a name is anywhere else."""
+
+    def __init__(
+        self,
+        names: dict[str, str],
+        local: dict[str, str] | None = None,
+        language: str | None = None,
+    ) -> None:
         self.names = names
+        self.local = local or {}
+        """Names in the game's language by key, those that differ from the English."""
+        self.language = language if self.local else None
+        """That language, as the game spells it; None when every name is as in English."""
+        self.source = ""
+        """Which language and file ``local`` was read by (``gamelang.mark``)."""
+        self.shown: dict[str, str] = {}
+        self.on_shown: Callable[[], None] | None = None
+        """Told when ``shown`` gains a name or changes one."""
         self._words = {k: set(_words(v)) for k, v in names.items()}
         self._places: dict[str, str | None] = {}
+        self._texts: dict[str, set[str]] | None = None
+        self._seen: set[str] = set()
+        self._ship: str | None = None
+        if self.local:
+            self._list_ships()
+
+    # -- in the game's language, for the player's pages
+
+    def _show(self, name: str | None, *keys: str, anew: bool = False) -> None:
+        """``name`` was given, found under ``keys``: its name in the game's language is the
+        first of those keys' that has one. Where two keys share an English name, the first
+        to give it keeps it, unless this one was found ``anew``: a landing area or a ship,
+        looked up once and then remembered. (A planet is asked for at every reading: were
+        the latest to win there, two keys could set the table flapping.)"""
+        if not name or not self.local:
+            return
+        for key in keys:
+            local = self.local.get(key)
+            if local:
+                have = self.shown.get(name)
+                if have is None and len(self.shown) >= MAX_SHOWN:
+                    return
+                if have is None or (anew and have != local):
+                    self.shown[name] = local
+                    if self.on_shown is not None:
+                        self.on_shown()
+                return
+
+    def _list_ships(self) -> None:
+        """Every ship ``ship_names`` lists, by its own key."""
+        for key, value in self.names.items():
+            if _is_ship(key) and (local := self.local.get(key)):
+                self.shown.setdefault(value.strip(), local)
+
+    def named(self, key: str, *, anew: bool = False) -> str | None:
+        """The name under a key (lower case), noted for the player's pages."""
+        name = self.names.get(key)
+        self._show(name, key, anew=anew)
+        return name
+
+    def seen(self, text: str | None) -> None:
+        """A name that came without its key (the stream's own in 5.0, a system from the log):
+        for the pages when the game's files have that very name in English and every key
+        that has it reads the same in the game's language."""
+        if not text or not self.local or text in self._seen:
+            return
+        if len(self._seen) < MAX_SHOWN:
+            self._seen.add(text)
+        if self._texts is None:
+            self._texts = {}
+            for key, local in self.local.items():
+                if (name := self.names.get(key)) is not None:
+                    self._texts.setdefault(name, set()).add(local)
+        found = self._texts.get(text)
+        if found is None or len(found) != 1 or text in self.shown:
+            return
+        if len(self.shown) < MAX_SHOWN:
+            self.shown[text] = next(iter(found))
+            if self.on_shown is not None:
+                self.on_shown()
+
+    def ship(self, cls: str | None, model: str | None) -> None:
+        """The ship you're in, shown by a name made from its class (``normalize.model_name``,
+        "Gladius"): for the pages, the game's short name for that class in its language.
+        Only where that made-up name is the game's own short name in English, so it's the
+        same name in two languages; and not where the other language's is an abbreviation
+        for a narrow screen ("Constellation Andr.", "Const. Andromeda"), which would read
+        worse than the English it replaces."""
+        if not self.local or not cls or not model or cls == self._ship:
+            return
+        self._ship = cls
+        key = f"vehicle_name{cls.lower()}_short"
+        english, local = self.names.get(key, ""), self.local.get(key, "")
+        if not local or _NOT_A_SHIP.search(cls) or english.casefold() != model.casefold():
+            return
+        if ("." in local and "." not in english) or english.casefold().startswith(local.casefold()):
+            return
+        self._show(model, key, anew=True)
+
+    # -- names
 
     def body(self, raw: str) -> str | None:
         """The planet, moon or system an id is at (``Stanton2b_...`` → Daymar)."""
         key = body_key(raw)
-        return self.names.get(key) if key else None
+        return self.named(key) if key else None
 
     def place(self, raw: str) -> str | None:
         """The name of the place an id is. Asked for every frame while you're there, and an
@@ -216,7 +328,7 @@ class Names:
     def _find(self, raw: str) -> str | None:
         parts = raw.split("_")
         for n in range(len(parts), 1, -1):
-            hit = self.names.get("_".join(parts[:n]).lower())
+            hit = self.named("_".join(parts[:n]).lower(), anew=True)
             if hit:
                 return hit
         if m := re.fullmatch(r"RR_JP_([A-Z][a-z]+)([A-Z][a-z]+)", raw):
@@ -230,11 +342,18 @@ class Names:
             if not words or not any(len(w) >= 4 and not w.isdigit() for w in words):
                 continue
             want = set(words)
-            hits = {self.names[k] for k in pool if want <= self._words[k]}
+            hits: dict[str, list[str]] = {}  # each name, with the keys that have it
+            for k in pool:
+                if want <= self._words[k]:
+                    hits.setdefault(self.names[k], []).append(k)
             if not hits:  # filed under another prefix (Levski): only an exact name will do
-                hits = {self.names[k] for k in self.names if self._words[k] == want}
+                for k in self.names:
+                    if self._words[k] == want:
+                        hits.setdefault(self.names[k], []).append(k)
             if hits:
-                return min(hits, key=len)
+                name = min(hits, key=len)
+                self._show(name, *hits[name], anew=True)
+                return name
         return None
 
     def _leo(self, planet: str) -> str | None:
@@ -243,8 +362,10 @@ class Names:
         shape = re.compile(rf"^{planet}_transfer(_[a-z0-9]+)?$")
         rooms = re.compile(r"clinic|medical|hospital|hangar|office|lobby|bar\b|shop", re.I)
         found = {k: v for k, v in self.names.items() if shape.match(k) and not rooms.search(v)}
-        newer = [v for k, v in found.items() if k != f"{planet}_transfer" and v.endswith("Station")]
-        return newer[0] if newer else found.get(f"{planet}_transfer")
+        newer = [k for k, v in found.items() if k != f"{planet}_transfer" and v.endswith("Station")]
+        key = newer[0] if newer else f"{planet}_transfer"
+        self._show(found.get(key), key, anew=True)
+        return found.get(key)
 
 
 # ---------------------------------------------------------------- ships
@@ -254,17 +375,21 @@ _NOT_A_SHIP = re.compile(r"_dead$|_pu_|hijacked", re.I)
 """Story and AI variants that share a ship's name space but aren't ships players fly."""
 
 
+def _is_ship(key: str) -> bool:
+    """A key of ``global.ini`` (lower case) that names a ship players fly, in full."""
+    if not key.startswith("vehicle_name") or key.endswith("_short"):
+        return False
+    return not _NOT_A_SHIP.search(key)
+
+
 def ship_names(names: Names) -> list[str]:
     """Every ship and vehicle in the game, by its full name ("Aegis Gladius"), from the
     same text file as the places: for ops' ship requests and sign-ups (spec decision 37).
     Keys are ``vehicle_name<class>``; ``..._short`` ones are the short forms."""
     out = set()
     for key, value in names.names.items():
-        if not key.startswith("vehicle_name") or key.endswith("_short"):
-            continue
-        if _NOT_A_SHIP.search(key) or not value.strip():
-            continue
-        out.add(value.strip())
+        if _is_ship(key) and value.strip():
+            out.add(value.strip())
     return sorted(out, key=str.casefold)
 
 
@@ -276,6 +401,13 @@ def cache_file(p4k: Path) -> Path:
     return paths.data_dir() / "names" / f"names-{st.st_size}-{st.st_mtime_ns}.json.gz"
 
 
+def local_cache_file(p4k: Path, mark: str) -> Path:
+    """Where the names in the game's language are kept: per game build, language and the
+    player's own file (``mark``: ``gamelang.Language.mark``)."""
+    st = p4k.stat()
+    return paths.data_dir() / "names" / f"local-{st.st_size}-{st.st_mtime_ns}-{mark}.json.gz"
+
+
 def load(game_dir: Path) -> Names | None:
     """The names for the game in ``game_dir`` (its channel folder), from the cache or the
     game's archive. None when it can't be read; places then show by their ids."""
@@ -285,18 +417,69 @@ def load(game_dir: Path) -> Names | None:
     try:
         cache = cache_file(p4k)
         if cache.is_file():
-            return Names(json.loads(gzip.decompress(cache.read_bytes())))
-        entry = p4k_find(p4k, GLOBAL_INI).get(GLOBAL_INI)
-        if entry is None:
-            log.warning("Places: no %s in %s", GLOBAL_INI, p4k)
-            return None
-        names = parse_ini(p4k_read(p4k, entry).decode("utf-8-sig", "replace"))
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        for old in cache.parent.glob("names-*.json.gz"):
-            old.unlink(missing_ok=True)
-        cache.write_bytes(gzip.compress(json.dumps(names, separators=(",", ":")).encode()))
-        log.info("Places: %d names from %s", len(names), p4k)
-        return Names(names)
+            names = json.loads(gzip.decompress(cache.read_bytes()))
+        else:
+            entry = p4k_find(p4k, GLOBAL_INI).get(GLOBAL_INI)
+            if entry is None:
+                log.warning("Places: no %s in %s", GLOBAL_INI, p4k)
+                return None
+            names = parse_ini(p4k_read(p4k, entry).decode("utf-8-sig", "replace"))
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            for old in cache.parent.glob("names-*.json.gz"):
+                old.unlink(missing_ok=True)
+            cache.write_bytes(gzip.compress(json.dumps(names, separators=(",", ":")).encode()))
+            log.info("Places: %d names from %s", len(names), p4k)
     except (OSError, P4kError, ValueError, ImportError):
         log.warning("Places: can't read names from %s", p4k, exc_info=True)
         return None
+    local, language, mark = _local(game_dir, p4k, names)
+    found = Names(names, local, language)
+    found.source = mark
+    return found
+
+
+def local_names(game_dir: Path, lang, names: dict[str, str]) -> dict[str, str]:
+    """``names`` (by key, in English) in a language (``gamelang.Language``), as the game
+    in ``game_dir`` would show them: those the language has and that differ, as plain text
+    (``gamelang.clean``). Read from the game's files, nothing kept."""
+    from . import gamelang
+
+    local = {}
+    for key, value in gamelang.read(game_dir, lang, frozenset(names)).items():
+        text = gamelang.clean(value)
+        if text and text != " ".join(names[key].split()):  # (the same but for its spaces)
+            local[key] = text
+    return local
+
+
+def _local(game_dir: Path, p4k: Path, names: dict[str, str]) -> tuple[dict | None, str | None, str]:
+    """The same names in the game's language (decision 376.1), those that differ, by key;
+    the language; and what tells it from the next (``gamelang.mark``). A game in English
+    with no file of the player's has none and opens nothing; neither does one whose files
+    can't be read, whose names then stay English."""
+    from . import gamelang
+
+    mark = ""
+    try:
+        lang = gamelang.of(game_dir)
+        if lang is None:
+            return None, None, mark
+        mark = lang.mark
+        cache = local_cache_file(p4k, mark)
+        if cache.is_file():
+            return json.loads(gzip.decompress(cache.read_bytes())), lang.name, mark
+        local = local_names(game_dir, lang, names)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        for old in cache.parent.glob("local-*.json.gz"):
+            old.unlink(missing_ok=True)
+        cache.write_bytes(gzip.compress(json.dumps(local, separators=(",", ":")).encode()))
+        log.info(
+            "Places: %d names in the game's language (%s%s)",
+            len(local),
+            lang.name,
+            ", the player's own file first" if lang.loose else "",
+        )
+        return local, lang.name, mark
+    except (OSError, P4kError, ValueError, ImportError):
+        log.warning("Places: can't read the names in the game's language", exc_info=True)
+        return None, None, mark

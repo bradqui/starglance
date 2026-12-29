@@ -2,7 +2,7 @@
   // The field that offers matches, to try with a keyboard, a finger and a screen reader before any
   // form has it: `npm run suggest`. Every name is made up, and nothing is asked of a PC.
   import Dialog from "../components/fleet/Dialog.svelte";
-  import Suggest from "../components/tools/Suggest.svelte";
+  import Suggest from "../components/settings/Suggest.svelte";
   import { DEFAULT_DESIGN, provideDesign, type DesignId } from "../lib/designs";
   import { findPlaces, type Choice, type KnownPlaces } from "../lib/suggest";
   import { applyTheme, forcedTheme, THEME_BY_ID } from "../lib/themes";
@@ -46,7 +46,7 @@
     <button type="submit" class="set-btn primary">Send</button>
   </form>
   <div class="card"><Suggest bind:value={slow} label="What is it? (answers slowly)" wait={150} find={later} onpick={(c) => (one = c)} /><p class="sub">Its id: {one?.id ?? "none"}</p></div>
-  <div class="card"><Suggest bind:value={bare} label="A place, with no list" find={() => Promise.reject(new Error("no PC"))} /></div>
+  <div class="card"><Suggest bind:value={bare} bare label="A place, with no list" find={() => Promise.reject(new Error("no PC"))} /></div>
   <div class="card"><Suggest value="Big Town" label="Can't be changed" disabled find={() => []} /></div>
   <button type="button" class="set-btn" onclick={() => (asking = true)}>In a dialog</button>
   {#if asking}<Dialog title="In a dialog" onClose={() => (asking = false)}><Suggest bind:value={inside} label="Where" find={(q) => findPlaces(PLACES, q, HERE)} /></Dialog>{/if}

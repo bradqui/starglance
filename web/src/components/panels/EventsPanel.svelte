@@ -6,6 +6,7 @@
   import {
     auec,
     CATEGORIES,
+    categoryName,
     clock,
     eventCategory,
     eventText,
@@ -14,9 +15,11 @@
     since,
     type EventCategory,
   } from "../../lib/format";
+  import { namesFor } from "../../lib/gamenames.svelte";
   import ActivityHistory from "../ActivityHistory.svelte";
   import EventIcon from "../EventIcon.svelte";
   import { keyedEvents } from "../../lib/keys";
+  import { t, whole } from "../../lib/lang/lang.svelte";
 
   // The Activity panel: session counts, the latest thing that happened, and a
   // filterable timeline colored by category. History opens all of it in a pop-up.
@@ -29,8 +32,9 @@
   let w = $state(0);
   let h = $state(0);
   // On the fleet page, "You" means the member being shown.
-  const label = (id: EventCategory) =>
-    id === "you" && ctx.who ? ctx.who : (CATEGORIES.find((c) => c.id === id)?.label ?? id);
+  const label = (id: EventCategory) => (id === "you" && ctx.who ? ctx.who : categoryName(id));
+  // The game's own names in an event, in your game's language (decision 376.1).
+  const named = $derived(namesFor(ctx));
   const session = $derived(ctx.snap.session ?? null);
   const events = $derived(
     ctx.events.filter((e) => e.kind !== "game_start" && destroyedShown(e.kind, e.data, ctx.prefs.destroyed)),
@@ -58,26 +62,27 @@
   const stats = $derived(
     session
       ? [
-          { label: "Kills", value: session.kills, tone: session.kills ? "good" : "" },
-          { label: "Contracts", value: session.contracts, tone: session.contracts ? "good" : "" },
-          { label: "Quantum", value: session.quantum_trips, tone: "" },
-          ...(session.system_jumps ? [{ label: "Jumps", value: session.system_jumps, tone: "" }] : []),
+          { id: "kills", label: t("activity.stat.kills"), value: session.kills, tone: session.kills ? "good" : "" },
+          { id: "contracts", label: t("activity.stat.contracts"), value: session.contracts, tone: session.contracts ? "good" : "" },
+          { id: "quantum", label: t("activity.stat.quantum"), value: session.quantum_trips, tone: "" },
+          ...(session.system_jumps ? [{ id: "jumps", label: t("activity.stat.jumps"), value: session.system_jumps, tone: "" }] : []),
           // Your wallet, with what this session brought in beside the label; without a
           // balance (not shared, or not in the stream), what was earned, as before.
           ctx.snap.uec != null
             ? {
-                label: "Wallet",
+                id: "wallet",
+                label: t("activity.stat.wallet"),
                 value: auec(ctx.snap.uec),
                 tone: "",
                 plus: session.earned ? `+${auec(session.earned)}` : "",
-                title:
-                  `Wallet: ${ctx.snap.uec.toLocaleString()} aUEC` +
-                  (session.earned ? ` · earned this session: ${session.earned.toLocaleString()} aUEC` : ""),
+                title: session.earned
+                  ? t("activity.wallet.title_earned", { amount: whole(ctx.snap.uec), earned: whole(session.earned) })
+                  : t("activity.wallet.title", { amount: whole(ctx.snap.uec) }),
               }
-            : { label: "aUEC earned", value: auec(session.earned), tone: session.earned ? "good" : "" },
-          ...(session.ships_lost ? [{ label: "Ships lost", value: session.ships_lost, tone: "bad" }] : []),
+            : { id: "earned", label: t("activity.stat.earned"), value: auec(session.earned), tone: session.earned ? "good" : "" },
+          ...(session.ships_lost ? [{ id: "ships_lost", label: t("activity.stat.ships_lost"), value: session.ships_lost, tone: "bad" }] : []),
           ...(session.incaps + session.deaths
-            ? [{ label: "Downed", value: session.incaps + session.deaths, tone: "bad" }]
+            ? [{ id: "downed", label: t("activity.stat.downed"), value: session.incaps + session.deaths, tone: "bad" }]
             : []),
         ]
       : [],
@@ -93,9 +98,9 @@
 <div class="activity" class:fill={ctx.fill} class:own={ctx.own} class:tight class:cols bind:clientWidth={w} bind:clientHeight={h}>
   <div class="left">
   {#if pinned}
-    <div class="pinned {pinned.state}" title={pinned.title ?? "Contract"}>
-      <span class="badge">{pinned.state === "active" ? "Contract" : pinned.state}</span>
-      <span class="ptitle">{pinned.title ?? "Objective"}</span>
+    <div class="pinned {pinned.state}" title={pinned.title ?? t("activity.pinned.title")}>
+      <span class="badge">{t("activity.pinned.badge", { state: pinned.state })}</span>
+      <span class="ptitle">{pinned.title ?? t("contract.untitled")}</span>
       {#if pinnedObjective}
         <span class="pobj" class:done={pinnedObjective.state === "complete"}
           >{pinnedObjective.state === "complete" ? "✓" : "▢"} {pinnedObjective.text}</span
@@ -107,18 +112,18 @@
   {/if}
   {#if stats.length}
     <div class="stats">
-      {#each stats as s (s.label)}
+      {#each stats as s (s.id)}
         <div class="stat {s.tone}" title={"title" in s ? s.title : undefined}>
           <span class="n num display">{s.value}</span>
           <span class="label"
-            >{s.label}{#if "plus" in s && s.plus}<span class="sep">·</span><b class="plus num">{s.plus}</b><span class="sess">session</span>{/if}</span
+            >{s.label}{#if "plus" in s && s.plus}<span class="sep">·</span><b class="plus num">{s.plus}</b><span class="sess">{t("activity.stat.session")}</span>{/if}</span
           >
         </div>
       {/each}
       {#if histInStats}
-        <button class="stat hist-tile" onclick={() => (history = true)} title="Everything that happened, newest first" aria-haspopup="dialog">
+        <button class="stat hist-tile" onclick={() => (history = true)} title={t("activity.history.hint")} aria-haspopup="dialog">
           <span class="n num display">{events.length}</span>
-          <span class="label">History</span>
+          <span class="label">{t("activity.history.button")}</span>
         </button>
       {/if}
     </div>
@@ -129,7 +134,7 @@
       <div class="latest {eventTone(latest.kind, latest.data)}" in:pop={{ from: "top", by: 10, scale: 1, duration: LARGE }}>
         <span class="big-icon"><EventIcon kind={latest.kind} size={20} /></span>
         <div class="what">
-          <span class="text">{eventText(latest.kind, latest.data)}</span>
+          <span class="text">{eventText(latest.kind, latest.data, named)}</span>
           <span class="meta">
             {label(eventCategory(latest.kind))} · {since(latest.t, ctx.now)}
           </span>
@@ -141,10 +146,10 @@
   {#if latest}
   <div class="right">
     {#if !histInStats || filter !== "all"}
-    <div class="filters" role="tablist" aria-label="Filter activity">
+    <div class="filters" role="tablist" aria-label={t("activity.filter.label")}>
       {#if !tight}
       <button class:on={filter === "all"} onclick={() => (filter = "all")} role="tab" aria-selected={filter === "all"}>
-        All
+        {t("activity.filter.all")}
       </button>
       {/if}
       {#each CATEGORIES as c (c.id)}
@@ -162,14 +167,14 @@
         {/if}
       {/each}
       {#if !histInStats}
-        <button class="hist" onclick={() => (history = true)} title="Everything that happened, newest first" aria-haspopup="dialog">
-          History<b class="num">{events.length}</b>
+        <button class="hist" onclick={() => (history = true)} title={t("activity.history.hint")} aria-haspopup="dialog">
+          {t("activity.history.button")}<b class="num">{events.length}</b>
         </button>
       {/if}
     </div>
     {/if}
 
-    <ol>
+    <ol data-fit="scroll">
       {#each keyedEvents(shown) as { e, key } (key)}
         <li
           class="c-{eventCategory(e.kind)} {eventTone(e.kind, e.data)}"
@@ -177,22 +182,22 @@
           in:pop={{ from: "top", scale: 1 }}
         >
           <span class="icon"><EventIcon kind={e.kind} size={12} /></span>
-          <span class="text">{eventText(e.kind, e.data)}</span>
+          <span class="text" data-fit="cut">{eventText(e.kind, e.data, named)}</span>
           <time class="num" title={clock(e.t)}>{since(e.t, ctx.now)}</time>
         </li>
       {:else}
-        <li class="none">Nothing else {filter === "all" ? "yet" : "in this category"}.</li>
+        <li class="none">{t(filter === "all" ? "activity.list.none" : "activity.list.none_here")}</li>
       {/each}
     </ol>
   </div>
   {:else}
     <p class="empty">
-      Nothing has happened yet. Contracts, kills, quantum jumps, warnings, and more show up here as they happen.
+      {t("activity.empty")}
     </p>
   {/if}
 </div>
 {#if history}
-  <ActivityHistory {events} now={ctx.now} {label} bind:filter onClose={() => (history = false)} />
+  <ActivityHistory {events} now={ctx.now} {label} {named} bind:filter onClose={() => (history = false)} />
 {/if}
 
 <style>

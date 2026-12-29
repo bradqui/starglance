@@ -47,7 +47,7 @@ interface AppApi {
   pick_folder(): Promise<string | null>;
   /** Windows' save dialog, for a layout, a theme or a backup (lib/share), as base64. No name:
    * they changed their mind. An app from before it has none. */
-  save_file?(name: string, data: string): Promise<{ name?: string; error?: string }>;
+  save_file?(name: string, data: string): Promise<{ name?: string; error?: string; code?: string; values?: Record<string, string | number> }>;
 }
 
 declare global {

@@ -1,18 +1,21 @@
 <script lang="ts">
   // The ship's livery (decision 386.1): every one FleetYards lists for it. Picking one is only a
   // look, on the 3D ship where there is one; putting it on keeps it in the loadout.
+  import { sayOf, type Said } from "../../../lib/actions/said";
   import { FLEETYARDS_URL } from "../../../lib/fleetyards";
   import { picturesShown } from "../../../lib/fleetyardsyes";
   import { finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { liveriesOf } from "../../../lib/holo/models";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { findSwatches, ownPaint } from "../../../lib/holo/swatch.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { didntLoad, fileOf } from "../../../lib/pictures";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockLiveries, FACTORY, type DockShip, type Livery } from "../../../lib/spacedock";
+  import { dockLiveries, FACTORY, kindName, LIVERY_KIND, type DockShip, type Livery } from "../../../lib/spacedock";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
+  import T from "../../T.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
   import Swatch from "./Swatch.svelte";
@@ -49,7 +52,8 @@
     now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onfit: (loadout: string) => void; onclose: () => void } = $props();
 
   let made = $state.raw<{ prices: boolean; liveries: Livery[] } | null>(null);
-  let failed = $state("");
+  /** What the agent said went wrong, as what to say (and so for the one below). */
+  let failed = $state.raw<Said | null>(null);
   const cls = $derived(ship.cls);
   const name = $derived(ship.name);
   const spot = $derived(where);
@@ -60,8 +64,8 @@
     void rev;
     const stop = new AbortController();
     dockLiveries(cls, loadout, stop.signal).then(
-      (x) => ((made = x), (failed = "")),
-      (e: Error) => e.name !== "AbortError" && (failed = e.message),
+      (x) => ((made = x), (failed = null)),
+      (e: Error) => e.name !== "AbortError" && (failed = sayOf(e)),
     );
     return () => stop.abort();
   });
@@ -94,17 +98,23 @@
 
   const on = $derived(ship.livery?.id ?? FACTORY);
   const at = $derived(look || on);
-  const rows = $derived([{ id: FACTORY, name: "The paint it comes in", now: on === FACTORY, thing: null, sold: null } as Livery, ...(made?.liveries ?? [])]);
+  const rows = $derived([{ id: FACTORY, name: t("spacedock.livery.factory"), now: on === FACTORY, thing: null, sold: null } as Livery, ...(made?.liveries ?? [])]);
   const picked = $derived(rows.find((r) => r.id === at) ?? null);
   /** One that was put on and FleetYards doesn't list any more. */
   const gone = $derived(!!made && !!ship.livery && !made.liveries.some((l) => l.id === ship.livery!.id));
-  const NOTE: Record<CoatState, string> = {
-    "": "",
-    on: "",
-    none: "FleetYards can't show this one on the 3D ship.",
-    big: "This ship is too big to show painted on this device.",
-    failed: "The painted ship didn't load from FleetYards.",
-  };
+  /** Why the one that's looked at isn't on the 3D ship (`spacedock.livery.note.<state>`), "" when it is. */
+  const note = (state: CoatState): string => (state === "none" || state === "big" || state === "failed" ? t(`spacedock.livery.note.${state}`) : "");
+  /** What it wears now, under its name. */
+  const wears = $derived(!ship.livery ? t("spacedock.livery.now_factory") : gone ? t("spacedock.livery.now_gone", { name: ship.livery.name }) : t("spacedock.livery.now", { name: ship.livery.name }));
+  /** A livery in a line, under its name. */
+  const about = (r: Livery): string =>
+    [
+      r.now ? t("spacedock.livery.on") : "",
+      drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted ? t("spacedock.livery.not_3d") : "",
+      r.sold?.near ? t("spacedock.livery.sold", { price: price(r.sold.near.price), shop: r.sold.near.shop, where: whereabouts(r.sold.near) }) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   async function put(id: string) {
     const lid = await changeDock({ action: "livery", livery: id === FACTORY ? "" : id, ...(loadout ? { id: loadout } : { cls, ...(mine ? { ship: mine } : {}) }) });
     if (lid) onfit(lid);
@@ -112,17 +122,17 @@
 
   let shop = $state("");
   let item = $state.raw<FinderItem | null>(null);
-  let itemFailed = $state("");
+  let itemFailed = $state.raw<Said | null>(null);
   $effect(() => {
     void spot;
     void fetched;
     item = null;
-    itemFailed = "";
+    itemFailed = null;
     if (!shop) return;
     const stop = new AbortController();
     finderItem(shop, stop.signal).then(
       (i) => (item = i),
-      (e: Error) => e.name !== "AbortError" && (itemFailed = e.message),
+      (e: Error) => e.name !== "AbortError" && (itemFailed = sayOf(e)),
     );
     return () => stop.abort();
   });
@@ -132,17 +142,17 @@
   {#if adds}<div class="top"><AddingTo /></div>{/if}
   <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (shop = "")} />
 {:else}
-  <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? "Back to the mounts" : "Close"}</button></div>
+  <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("spacedock.livery.back") : t("kit.close")}</button></div>
   <p class="sub">{ship.name}</p>
-  <h2 class="display">Livery</h2>
-  <p class="sub">On it now: {ship.livery?.name ?? "the paint it comes in"}{gone ? ". FleetYards doesn't list it any more." : ""}</p>
-  <p class="note said" aria-live="polite">{drawn ? NOTE[coat] || "Pick one to see it on the ship." : "With the ship in 3D, you can see them on it."}</p>
+  <h2 class="display">{kindName(LIVERY_KIND, 1)}</h2>
+  <p class="sub">{wears}</p>
+  <p class="note said" aria-live="polite">{drawn ? note(coat) || t("spacedock.livery.pick") : t("spacedock.livery.needs_3d")}</p>
   {#if prefs.fleetyards === "ask" && made?.liveries.length}
-    <div class="ask"><FleetYardsAsk what="Show pictures of them?" {prefs} /></div>
+    <div class="ask"><FleetYardsAsk what={t("spacedock.livery.ask")} {prefs} /></div>
   {/if}
-  {#if failed}<p class="set-alert warn">{failed}</p>{/if}
+  {#if failed}<p class="set-alert warn">{failed()}</p>{/if}
   {#if !made && !failed}
-    <p class="note">Looking them up…</p>
+    <p class="note">{t("spacedock.livery.looking")}</p>
   {:else}
     <div class="coats" class:pictures>
       {#each rows as r (r.id)}
@@ -154,19 +164,19 @@
             {/if}
             <span class="name"><span>{r.name}</span>{#if drawn && !(pictures && !url)}<Swatch id={paint(r.id)} />{/if}</span>
             {#if r.now || r.sold?.near || (drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted)}
-              <span class="sub">{[r.now ? "On it now" : "", drawn && shown && r.id !== FACTORY && !shown.get(r.id)?.painted ? "Not in 3D" : "", r.sold?.near ? `${price(r.sold.near.price)} aUEC, ${r.sold.near.shop}, ${whereabouts(r.sold.near)}` : ""].filter(Boolean).join(" · ")}</span>
+              <span class="sub">{about(r)}</span>
             {/if}
           </button>
           {#if r === picked && ((fitting && !r.now) || r.thing)}
             <span class="acts">
-              {#if fitting && !r.now}<button type="button" class="set-btn small primary" disabled={dock.busy} onclick={() => put(r.id)}>Put it on</button>{/if}
-              {#if r.thing}<button type="button" class="set-btn small" onclick={() => (shop = r.thing!)}>Where to buy it</button>{/if}
+              {#if fitting && !r.now}<button type="button" class="set-btn small primary" disabled={dock.busy} onclick={() => put(r.id)}>{t("spacedock.livery.put")}</button>{/if}
+              {#if r.thing}<button type="button" class="set-btn small" onclick={() => (shop = r.thing!)}>{t("spacedock.livery.buy")}</button>{/if}
             </span>
           {/if}
         </div>
       {/each}
     </div>
-    <p class="note">Liveries from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>. Artwork © Cloud Imperium.{made?.prices ? " Few are sold in the game's shops: a price shows where UEX knows one." : ""}</p>
+    <p class="note"><T id="spacedock.livery.credit">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>{made?.prices ? ` ${t("spacedock.livery.few")}` : ""}</p>
   {/if}
 {/if}
 
