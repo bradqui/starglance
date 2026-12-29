@@ -25,7 +25,14 @@ SPARE = {"id": "t-2", "name": "Spare", "design": "bold", "dark": {}, "light": {}
 FLYING = {"id": "l1", "name": "Flying", "parts": []}
 MINING = {"id": "l2", "name": "Mining", "parts": []}
 CARD = [{"reading": "speed", "display": "arc"}]
-SHOWING = {"follow": False, "theme": "t-1", "design": "holo", "custom": "l1", "shows": ["l1"]}
+SHOWING = {
+    "follow": False,
+    "theme": "t-1",
+    "design": "holo",
+    "layout": "custom",
+    "custom": "l1",
+    "shows": ["l1"],
+}
 
 
 def body(level: str, **showing) -> dict:
@@ -80,7 +87,7 @@ def test_the_fleet_sees_what_is_showing_and_no_more(tmp_path):
             assert (await until(ws, lambda d: d["type"] == "own_look"))["look"] is None
             await ws.send_json({"type": "focus", "member": rid})
             page = await until(ws, lambda d: d["type"] == "member_look")
-            assert page["look"] == {"custom": "l1", "layouts": [FLYING]}
+            assert page["look"] == {"layout": "custom", "custom": "l1", "layouts": [FLYING]}
             # Nobody may take copies of these.
             r = await ace.get(f"{hub.cfg.hub_url}/api/looks/{rid}")
             assert r.status == 404
@@ -92,6 +99,32 @@ def test_the_fleet_sees_what_is_showing_and_no_more(tmp_path):
         assert "look" not in hub.fleet.roster[rid]
 
     fleet_test(tmp_path, run)
+
+
+def test_a_ready_made_layout_is_said_to_who_opens_them(tmp_path):
+    """Issue #436: their page was in the viewer's own layout, since only layouts somebody made
+    were sent."""
+
+    async def run(hub, token, rook, ace, rid):
+        assert await give(hub, token, body("fleet", layout="deck", shows=[])) == 200
+        async with await view(ace, hub) as ws:
+            assert (await until(ws, lambda d: d["type"] == "looks"))["looks"][rid]["page"]
+            await ws.send_json({"type": "focus", "member": rid})
+            page = await until(ws, lambda d: d["type"] == "member_look")
+            assert page["look"] == {"layout": "deck", "custom": "l1", "layouts": []}
+            # A change to Grid reaches the page that's open, with how it's arranged.
+            grid = [{"id": "flight", "span": 6}]
+            now = body("fleet", layout="grid", shows=[], grid=grid)
+            assert await give(hub, token, now) == 200
+            page = await until(ws, lambda d: d["type"] == "member_look")
+            assert page["look"] == {"layout": "grid", "custom": "l1", "layouts": [], "grid": grid}
+
+    fleet_test(tmp_path, run)
+
+
+def test_a_layout_kept_to_themselves_isnt_named_on_the_card():
+    level, look = looks.checked(body("fleet", custom="l9", shows=[]))
+    assert looks.for_card(level, look, 1)["page"] is False
 
 
 def test_only_me_is_only_for_its_owner(tmp_path):

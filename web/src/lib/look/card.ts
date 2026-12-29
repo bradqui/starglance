@@ -7,7 +7,8 @@
 // here and by the readers a shared file goes through (`parseTheme`, `readingOf`).
 import { AUTO, autoLayout, choices, parseLayout, picked, readingOf, SCREEN_IDS, type CustomLayout, type ReadingPart, type ScreenId } from "../custom/model";
 import { isDesign, type DesignId } from "../designs";
-import type { Deck } from "../layouts";
+import { DEFAULT_LAYOUT, isLayout, type Deck, type LayoutMode } from "../layouts";
+import { PRESETS, repairLayout, type Layout } from "../panels";
 import { DISPLAYS, type DisplayId } from "../parts/displays";
 import type { ReadingId } from "../parts/readings";
 import type { PanelCtx } from "../context";
@@ -31,7 +32,7 @@ export interface CardLook {
   theme: Theme | null;
   design: DesignId | null;
   card: Map<ReadingId, CardPart>;
-  /** Their page has a layout of their own. */
+  /** Which layout their page has is known: the hub says it once they're opened. */
   page: boolean;
   /** How many of each they let the fleet keep copies of. */
   save: { layouts: number; themes: number } | null;
@@ -87,14 +88,42 @@ export function memberLook(prefs: Prefs, shipClass: string | null | undefined, t
 // -- what a page gets of the member it has open
 
 export interface PageLook {
-  /** Which layout they picked, or "auto". */
+  /** Which kind of layout they have on. */
+  layout: LayoutMode;
+  /** How they arranged Grid; null when it isn't on, or their version doesn't say. */
+  grid: Layout | null;
+  /** With `custom`: which they picked, or "auto". */
   custom: string;
   layouts: CustomLayout[];
 }
 export function parsePageLook(raw: unknown): PageLook | null {
   if (!record(raw) || !Array.isArray(raw.layouts)) return null;
   const layouts = raw.layouts.slice(0, MOST_SHOWN).flatMap((l) => parseLayout(l, false) ?? []);
-  return layouts.length ? { custom: typeof raw.custom === "string" ? raw.custom : AUTO, layouts } : null;
+  // A hub before PR.1 says only which of their own layouts, so without one nothing is known.
+  const layout = isLayout(raw.layout) ? raw.layout : "custom";
+  if (layout === "custom" && !layouts.length) return null;
+  const grid = layout === "grid" && Array.isArray(raw.grid) ? repairLayout(raw.grid, PRESETS[0].layout) : null;
+  return { layout, grid, custom: typeof raw.custom === "string" ? raw.custom : AUTO, layouts };
+}
+
+/** An opened member's dashboard (PR.1): the layout it's in, Grid's arrangement, and whether
+ * it's known to be theirs. Yours is never shown as theirs: what isn't known is the layout
+ * everybody starts with, and `note` says so. */
+export interface PageLayout {
+  mode: LayoutMode;
+  grid: Layout;
+  /** "yours": they share no look, so it's in your layout. "standard": they do, but not which
+   * layout they have on, or it can't be shown here. */
+  note: "yours" | "standard" | null;
+}
+export function pageLayout(prefs: Prefs, isMe: boolean, theirs: CardLook | null, page: PageLook | null): PageLayout {
+  const yours = { mode: prefs.layout, grid: prefs.full };
+  if (isMe) return { ...yours, note: null };
+  if (!theirs?.theme && !theirs?.page && !page) return { ...yours, note: "yours" };
+  if (!prefs.theirView) return { ...yours, note: null };
+  if (page) return { mode: page.layout, grid: page.grid ?? PRESETS[0].layout, note: null };
+  // The hub knows it and is about to say so.
+  return { mode: DEFAULT_LAYOUT, grid: PRESETS[0].layout, note: theirs?.page ? null : "standard" };
 }
 
 // -- what this PC says it's showing (POST /api/looks/showing, agent/starglance/looks.py)
@@ -105,6 +134,8 @@ export interface Showing {
   theme: string;
   design: DesignId;
   layout: Prefs["layout"];
+  /** Grid's arrangement, while that's on. */
+  grid?: Layout;
   custom: string;
   /** The layouts that can be on their screen, or on another kind of screen in its place. */
   shows: string[];
@@ -144,7 +175,7 @@ export function showingOf(prefs: Prefs, all: CustomLayout[], themes: CustomTheme
   }
   shows = [...new Set(shows)].slice(0, MOST_SHOWN);
   const theme = isThemeId(prefs.theme) && themes.find((t) => t.id === prefs.theme)?.private ? "" : prefs.theme;
-  return { follow: prefs.matchShip, theme, design: prefs.design, layout: prefs.layout, custom: prefs.custom, shows: shows.map((l) => l.id), card: cardParts(shows) };
+  return { follow: prefs.matchShip, theme, design: prefs.design, layout: prefs.layout, ...(prefs.layout === "grid" ? { grid: prefs.full } : {}), custom: prefs.custom, shows: shows.map((l) => l.id), card: cardParts(shows) };
 }
 
 /** Your own card: your instruments (what `showingOf` says, or what your PC told the hub), and
