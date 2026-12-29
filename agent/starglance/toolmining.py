@@ -729,6 +729,7 @@ class Mining(Selling, Changing):
     label = "Quarry"
     activity = Activity("mining", "Mining", operator="mining")
     sells = CARGO
+    keeps = ("bag",)
     about = "ship"
 
     def __init__(self, sessions: ToolSessions) -> None:
@@ -1350,6 +1351,154 @@ class Mining(Selling, Changing):
                         db, sid, key, amount, t=t, details={"ship": about}, lost=True, about=about
                     )
 
+    def material_lost(self, db, lost, t, about) -> None:
+        if sid := self.session():
+            for key, amount in lost.items():
+                if key[1] == "ore":
+                    self._record(db, sid, key, amount, t=t, details={}, lost=True, about=about)
+
+    # ------------------------------------------------------------ pods entered elsewhere
+
+    def _game_id(self, bag: Bag) -> str | None:
+        """The game's own id for a kind of pod, as a purchase and a list have it."""
+        part = self.sessions.ships.part(bag.cls.lower()) if self.sessions.ships else None
+        return f"uuid:{part.id}" if part is not None and part.id else None
+
+    def _pod_of(self, row: sqlite3.Row) -> Bag | None:
+        """The kind of pod an item is: by the game's id, else by the very name the game has for
+        one, as it has several records of some. None: it isn't, or the game's files aren't read,
+        so nobody can say."""
+        if row["kind"] != "item" or not 1 <= row["amount"] <= MAX_BAGS_AT_ONCE:
+            return None
+        bags = self.sessions.ships.bags.values() if self.sessions.ships is not None else ()
+        if (row["what_id"] or "").startswith("uuid:"):
+            its = row["what_id"].lower()
+            if one := next((b for b in bags if (self._game_id(b) or "").lower() == its), None):
+                return one
+        name = row["what"].casefold()
+        return next((b for b in bags if b.name.casefold() == name), None)
+
+    def takes_up(self, db, touched, eid) -> bool:
+        row = self.ledger.entry(eid)
+        bag = self._pod_of(row) if row is not None else None
+        if bag is None:
+            return False
+        cls = {t["cls"]: t["id"] for t in self.bag_types()}
+        kind = cls.get(bag.cls) or self._bag_type_put(db, bag.name, bag.scu, cls=bag.cls)
+        into = self.ledger.entry(row["container_id"]) if row["container_id"] else None
+        n, t = int(row["amount"]), self._now()
+        first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
+        # The entry itself is the first of them: it's the last to be left when the others are off.
+        made = [(first + i % n, self._turned(db, eid, bag, first + i % n)) for i in range(1, n + 1)]
+        for _, one in sorted(made):
+            if touched is not None:
+                touched("entry", one, new=True)
+            self.ledger.start_details(db, one, self.id, {"type": kind})
+            if row["what_id"] is None and self._game_id(bag):
+                self.ledger.identify(db, one, self._game_id(bag))
+            if into is not None:
+                how = "attached" if self._rack_free(into) else "stowed"
+                self.ledger.move(db, one, into=into["id"], how=how, t=t)
+            data = {"kind": "bag", "in": row["container_id"], "how": _how(self.ledger.entry(one))}
+            self.event(db, "added", "container", one, data, t)
+        return True
+
+    def _turned(self, db: sqlite3.Connection, eid: str, bag: Bag, n: int) -> str:
+        return self.ledger.turn(db, eid, "bag", bag.name, f"Pod {n}", bag.scu)
+
+    def strays(self) -> list[dict]:
+        """Pods that are still items, from before Quarry had every pod (decision 0.2)."""
+        return [
+            {
+                "id": r["id"],
+                "what": bag.name,
+                "n": int(r["amount"]),
+                "ship": self.ledger.called(r["container_id"]) if r["container_id"] else None,
+                "place": r["place"],
+            }
+            for r in self.ledger.entries("item")
+            if r["phase"] in ("available", "moving") and (bag := self._pod_of(r)) is not None
+        ]
+
+    def do_pods(self, ask: Ask) -> dict:
+        """What the player says of those (``strays``): ``there``, how many of each entry are in
+        Quarry already, none where it isn't said. Those entries go, and what they cost and that
+        a list has them stays, as the pods are the player's; the others are real pods now."""
+        there, ids = ask.body.get("there") or {}, ask.ids("ids")
+        now = {x["id"]: x["n"] for x in self.strays()}
+        if not ids or not isinstance(there, dict):
+            raise Invalid("Bad request.", "request.bad")
+        if any(i not in now for i in ids):
+            raise Invalid("That was answered already.", "sales.answered_already")
+        for i in ids:
+            k = there.get(i, 0)
+            if isinstance(k, bool) or not isinstance(k, int) or not 0 <= k <= now[i]:
+                raise Invalid("How many? A whole number.", "cargo.bad_count")
+        dropped = sum(there.get(i, 0) for i in ids)
+        made = sum(now[i] for i in ids) - dropped
+
+        def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
+            for i in ids:
+                touched("entry", i)
+                if k := there.get(i, 0):
+                    touched("entry", self.ledger.part(db, i, k, "removed", t), new=True)
+                if k < now[i]:
+                    self.takes_up(db, touched, i)
+            said = []
+            if made == 1:
+                said.append(did("The pod is in Quarry now.", "mining.did_pod_taken_up"))
+            elif made:
+                said.append(
+                    did("{count} pods are in Quarry now.", "mining.did_pods_taken_up", count=made)
+                )
+            if dropped == 1:
+                said.append(
+                    did(
+                        "The extra entry is gone: that pod was in Quarry already.",
+                        "mining.did_pod_dropped",
+                    )
+                )
+            elif dropped:
+                said.append(
+                    did(
+                        "{count} extra entries are gone: those pods were in Quarry already.",
+                        "mining.did_pods_dropped",
+                        count=dropped,
+                    )
+                )
+            return Said(
+                sentences(*said), "container", ids[0], {"made": made, "gone": dropped}, None
+            )
+
+        return self._change("pods", work)
+
+    def _rack_free(self, ship: sqlite3.Row) -> bool:
+        """There's room on its rack: as Quarry has it set, else as the model comes."""
+        d = self.details(ship)
+        if d:
+            rack = self._rack(ship) if d.get("role") == "mining" else 0
+        else:
+            model = self.sessions.yours.model(ship)
+            rack = model.slots if model is not None else 0
+        used = sum(b["how"] == "attached" for b in self.ledger.entries("bag", within=ship["id"]))
+        return rack is None or used < rack
+
+    def put(self, db, h, ship, place, t) -> None:
+        """On a mining ship's rack while there's room, else stowed, as ``ship_remove`` has it."""
+        was = self.ledger.entry(h["container_id"], "ship") if h["container_id"] else None
+        if ship is not None:
+            how = "attached" if self._rack_free(self.ledger.entry(ship)) else "stowed"
+            self.ledger.move(db, h["id"], into=ship, how=how, t=t)
+            self.set_details(db, h["id"], came_from=None)
+        else:
+            how = "station"
+            self.ledger.move(db, h["id"], place=place, state="stored", phase="available", t=t)
+            self.ledger.known(db, h["id"], t, place, self.sessions.where)
+            if was is not None:
+                self.set_details(db, h["id"], came_from=was["name"])
+        data = {"from": h["container_id"], "from_how": _how(h), "to": ship, "how": how}
+        self.event(db, "moved", "container", h["id"], data, t)
+
     def wears(self, ship: str) -> list[Worn]:
         """Pods: this ship's, and those on no other's rack."""
         cls = {t["id"]: t["cls"] for t in self.bag_types()}
@@ -1361,7 +1510,8 @@ class Mining(Selling, Changing):
                 inside = self.ledger.called(into) if into else None
                 at = where_said(None if into else b["place"], inside)
                 kind = cls.get(self.details(b).get("type")) or ""
-                out.append(Worn(kind, b["capacity"] or 0, on, at))
+                spare = not on and self.ledger.fill(b["id"]) <= EPS
+                out.append(Worn(kind, b["capacity"] or 0, on, at, b["id"] if spare else ""))
         return out
 
     def ship_remove(
@@ -1659,6 +1809,17 @@ class Mining(Selling, Changing):
     def bag_type_save(
         self, name: str, capacity: float, tid: str | None = None, *, cls: str | None = None
     ) -> str:
+        with self.store.write() as db:
+            return self._bag_type_put(db, name, capacity, tid, cls)
+
+    def _bag_type_put(
+        self,
+        db: sqlite3.Connection,
+        name: str,
+        capacity: float,
+        tid: str | None = None,
+        cls: str | None = None,
+    ) -> str:
         name = name.strip()
         if not name or not 0 < capacity <= 1000:
             raise Invalid("A pod type has a name and a capacity in SCU.", "mining.bad_bag_type")
@@ -1667,13 +1828,12 @@ class Mining(Selling, Changing):
         own = {"typed": True} if tid else {}  # called something else by the player
         tid = tid or uuid.uuid4().hex[:12]
         data = {"name": name, "capacity": capacity, **({"cls": cls} if cls else {}), **own}
-        with self.store.write() as db:
-            db.execute(
-                "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
-                "VALUES ('mine', 'mining', 'bag_type', ?, ?, ?)",
-                (tid, json.dumps(data), self.sessions.clock()),
-            )
-            self.event(db, "bag_type_set", "ref", f"mining.bag_type.{tid}", data, self._now())
+        db.execute(
+            "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+            "VALUES ('mine', 'mining', 'bag_type', ?, ?, ?)",
+            (tid, json.dumps(data), self.sessions.clock()),
+        )
+        self.event(db, "bag_type_set", "ref", f"mining.bag_type.{tid}", data, self._now())
         return tid
 
     def _bag_type(self, tid: str) -> dict:
@@ -1765,6 +1925,10 @@ class Mining(Selling, Changing):
                     "Where are they? Pick a ship or name the station.", "mining.where_are_they"
                 )
         bag_type = self._own_type(bag_type) or bag_type
+        # The game's id for it, so that a purchase in its log is known to be of these.
+        facts = self.sessions.ships
+        game = facts.bags.get(self._bag_type(bag_type)["cls"] or "") if facts is not None else None
+        its_id = self._game_id(game) if game is not None else None
         t = self._now()
         first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
         with self.store.write() as db:
@@ -1785,7 +1949,9 @@ class Mining(Selling, Changing):
                     capacity=kind["capacity"],
                     tool="mining",
                     details={"type": bag_type},
+                    what_id=its_id,
                 )
+                self.ledger.set_came(db, cid, {})
                 self.event(
                     db, "added", "container", cid, {"kind": "bag", "in": ship, "how": how}, t
                 )
@@ -2767,6 +2933,7 @@ class Mining(Selling, Changing):
             "result": self.result,
             "undo": self.undo_state(),
             **self.sales_state(),
+            "strays": self.strays(),
             "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

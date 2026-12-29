@@ -311,8 +311,8 @@ def test_new_bags_say_what_they_always_said():
 
 def test_the_ledger_and_selling_say_what_they_always_said():
     h = "Example Shield"
-    shield = {"name": None, "what": h, "unit": "count"}
-    lot = {"name": None, "what": "Example Scrap", "unit": "SCU"}
+    shield = {"name": None, "what": h, "unit": "count", "kind": "item"}
+    lot = {"name": None, "what": "Example Scrap", "unit": "SCU", "kind": "commodity"}
     some = ((1, shield), (3, shield), (2.5, lot))
 
     def old_many(n: float, row: dict) -> str:

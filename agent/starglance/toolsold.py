@@ -44,7 +44,9 @@ KEEPER = "sales"
 """Whose the records are: no tool's, since the one that runs the material answers."""
 SEEN = "sale_seen"
 """A record of one, and its measure: never money, which only its being sold makes."""
-REFINED, ITEM = "refined", "item"
+REFINED, ITEM, POD = "refined", "item", "bag"
+ON_IT = (FITTED, "attached")
+"""How a ship has what's a part of it: sold last."""
 SOLD, KEPT, BY_ITSELF = "sold", "kept", "auto"
 """What became of a sale: recorded, not one of yours, or recorded by itself and not seen yet."""
 
@@ -174,8 +176,12 @@ class SalesSeen:
 
     def _stock(self, *kinds: str) -> Stock:
         led, by = self.sessions.ledger, {}
+        # A pod is an item to a shop. One with ore in it can't be what was sold.
+        kinds = (*kinds, POD) if ITEM in kinds else kinds
         for h in led.entries(*kinds):
-            if h["phase"] in ("available", "moving"):
+            if h["phase"] in ("available", "moving") and not (
+                h["kind"] == POD and led.fill(h["id"])
+            ):
                 tid, name = who(h)
                 by.setdefault(tid if games_own(tid) else name.casefold(), []).append(h)
         return Stock(by, led.counts())
@@ -193,7 +199,7 @@ class SalesSeen:
             for h in sorted([*stock.by.get(item, []), *named], key=lambda h: h["created"])
             if by is None or h["created"] <= by
         ]
-        return sorted(out, key=lambda x: (x.row["how"] == FITTED, x.counted, not x.here))
+        return sorted(out, key=lambda x: (x.row["how"] in ON_IT, x.counted, not x.here))
 
     def _where(self, h: sqlite3.Row) -> str | None:
         """Where it is, or what it's in."""
@@ -386,7 +392,7 @@ class SalesSeen:
         lots = self._lots(item, stock, row["t"])
         if (
             len({(x.row["container_id"], x.row["place_id"]) for x in lots}) != 1
-            or any(x.counted or x.row["how"] == FITTED for x in lots)
+            or any(x.counted or x.row["how"] in ON_IT for x in lots)
             or [r["id"] for r in self._about(self._open()[item], ITEM, stock)] != [rid]
         ):
             return None
@@ -415,7 +421,10 @@ class SalesSeen:
         """The sales recorded by themselves that weren't seen yet, the last first."""
         if not (rows := self._answers(BY_ITSELF)):
             return []
-        out, gone = [], {h["id"]: h["what"] for h in self.sessions.ledger.past(ITEM, SOLD)}
+        out, gone = (
+            [],
+            {h["id"]: h["what"] for k in (ITEM, POD) for h in self.sessions.ledger.past(k, SOLD)},
+        )
         for r in rows:
             own, good = self._own(r), self.sessions.bought.good(self._item(r))
             name = good["name"] if good else gone.get(own["took"][0]["id"])

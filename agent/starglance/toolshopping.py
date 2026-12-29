@@ -905,6 +905,7 @@ class Shopping(Changing):
                 "entry", self._bought(db, need, amount, place, None, t, by=CRAFTED), new=True
             )
             self.ledger.claim(db, FOR, need["id"], eid, amount, t)
+            self.sessions.take_up(db, touched, eid)
             if amount > 1:
                 said = did(
                     "Crafted {count} × {what}.",
@@ -1114,6 +1115,7 @@ class Shopping(Changing):
                 if (use := min(n, over)) > EPS:
                     self.ledger.claim(db, FOR, need["id"], eid, use, t)
                     over -= use
+                self.sessions.take_up(db, touched, eid)
             said = self._got_said(need["what"], amount, weighed, place)
             if weighed and amount - left > EPS:
                 rest = did(
@@ -1372,9 +1374,10 @@ class Shopping(Changing):
         def work(db, touched, t):
             touched("records", row["id"])
             if shop.left_out(row) > EPS:
-                eid = shop.keep(db, touched, row["id"], t)
-                for kind, line, _ in self.ledger.claims_on([eid]):  # it's for this line instead
-                    self.ledger.unclaim(db, kind, line, eid)
+                shop.keep(db, touched, row["id"], t)
+                for w in self.ledger.went([row["id"]]).get(row["id"], []):
+                    for kind, line, _ in self.ledger.claims_on([w.id]):  # for this line instead
+                        self.ledger.unclaim(db, kind, line, w.id)
             went = self.ledger.went([row["id"]]).get(row["id"], [])
             its = {w.id: w.amount for w in went if w.phase != "gone"}
             left = most = self._left(need)

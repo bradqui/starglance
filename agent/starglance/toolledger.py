@@ -619,6 +619,15 @@ class Ledger:
         db.execute("INSERT INTO containers VALUES (?,?,?)", (one, name, capacity))
         return one
 
+    def turn(
+        self, db, eid: str, kind: str, what: str, name: str, capacity: float | None = None
+    ) -> str:
+        """The same for one that's of another ``kind`` than it was entered as, called ``what``:
+        with where it is, what it cost and what counts on it."""
+        one = self.hold_things(db, eid, name, capacity)
+        db.execute("UPDATE holdings SET kind = ?, what = ? WHERE id = ?", (kind, what, one))
+        return one
+
     # ------------------------------------------------------------ material
 
     def lines(self, cid: str, *kinds: str) -> dict[Key, sqlite3.Row]:
@@ -1129,6 +1138,12 @@ class Ledger:
                 rows = [{k: v for k, v in r.items() if k != "what_id"} for r in rows]
             return rows
 
+        # It couldn't hold anything before, so what's in it came since.
+        turned = before is not None and after["containers"] and not before["containers"]
+        if turned and self.inside(eid):
+            raise Invalid(
+                "There's something in it now, so that can't be undone.", "ledger.not_empty_now"
+            )
         now = self.picture(eid)
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):

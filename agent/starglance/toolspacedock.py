@@ -152,7 +152,15 @@ class Spacedock(Changing):
         paint = Dock(lists).paint(cls, livery) if livery and lists is not None else None
         # Every tool is asked the same: none knows another.
         sid, tools = ship["id"], self.sessions.tools.values()
-        new, pods = self._pods(new, [w[:2] for t in tools for w in t.wears(sid) if w.on])
+        worn = [w for t in tools for w in t.wears(sid)]
+        new, pods = self._pods(new, [w[:2] for w in worn if w.on])
+        # Those it has elsewhere, empty and on no rack, are the ones that are on it now.
+        free, spare = [w for w in worn if w.spare], []
+        for p in list(pods):
+            if (one := next((w for w in free if w.cls.lower() == p.cls), None)) is not None:
+                free.remove(one)
+                pods.remove(p)
+                spare.append(one.spare)
         catalog = getattr(lists, "catalog", None)
 
         def named(p: Part) -> loadout.Who:
@@ -168,6 +176,7 @@ class Spacedock(Changing):
             [m for t in tools for m in t.meant(sid, cls)],
             [a for t in tools for a in t.awaits(sid, cls)],
             [named(p) for p in pods],
+            tuple(spare),
         )
 
     def _pods(self, new: list[Part], worn: list[tuple[str, float]]) -> tuple[list, list]:
@@ -467,7 +476,9 @@ class Spacedock(Changing):
                 )
                 said = sentences(said, not_moved)
             else:
+                keeper = self.sessions.keeper("bag")
                 mine = {"tool": self.id, "whose": self.sessions.handle}
+                mine["put"] = keeper.put if keeper is not None else None
                 new = fitting.move(db, touched, self.ledger, whose, todo, t, **mine)
                 said = sentences(said, *todo.says(*self._where(whose)))
                 data |= {"on": [[x.row["id"], x.n] for x in todo.on], "added": new}

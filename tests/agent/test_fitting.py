@@ -407,6 +407,24 @@ def test_other_bags_stay_and_its_pods_are_for_quarry(digger):
     assert digger.behind(digger.kite, lid) == 0, "nothing to press again for"
 
 
+def test_pods_you_have_elsewhere_go_on_with_it(digger):
+    """Bought ones are Quarry's too (decision 0.2), so they go on as any part does."""
+    quarry = digger.tools.tool("mining")
+    bags(digger, "game:pod_b", 1)
+    quarry.bags_add("game:pod_b", 2, place="Lorville")
+    first, second = (b["id"] for b in quarry.state()["bags"][1:])
+    with digger.tools.store.write() as db:
+        digger.led.put(db, first, ("Gold", "ore", 1), 1, {}, source="entered", t=1)
+    lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
+    before = {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]}
+    said = digger.on(lid, digger.kite)
+    assert said == "Loadout 1 is on Kite now. 1 part moved onto it."
+    now = {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]}
+    assert now == before | {second: (digger.kite, "attached")}, "the full one stays"
+    digger.dock.do_undo(Ask({"action": "undo", "rev": digger.dock.rev}, None))
+    assert {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]} == before
+
+
 def test_pods_you_have_arent_to_get(digger):
     """For a loadout that isn't on the ship: those on it, or on no other's rack."""
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))

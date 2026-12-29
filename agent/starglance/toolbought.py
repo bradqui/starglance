@@ -443,6 +443,7 @@ class Purchases:
                 if (use := min(n, w.n)) > EPS:
                     led.claim(db, w.kind, w.line, eid, use, t)
                     n -= use
+        self.sessions.take_up(db, touched, eid)
         return eid
 
     def _model(self, cls: str, name: str) -> str:

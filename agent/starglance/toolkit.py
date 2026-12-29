@@ -17,6 +17,7 @@ from .errors import Coded, Did, Invalid, Value, did, telling
 from .toolledger import ME
 
 if TYPE_CHECKING:
+    from .toolchanges import Touched
     from .toolledger import Key, Ledger
     from .toolsessions import ToolSessions
     from .toolstore import ToolStore
@@ -79,6 +80,8 @@ class Worn(NamedTuple):
     """On the ship that was asked about."""
     at: Did
     """Where it is, in words, with their code (``where_said``)."""
+    spare: str = ""
+    """Its entry, while it's on no rack and there's nothing in it: it can go on this ship."""
 
 
 def where_said(place: str | None, inside: str | None) -> Did:
@@ -166,6 +169,10 @@ class Tool:
     sells: ClassVar[tuple[str, ...]] = ()
     """The kinds whose sales are its to keep: on its page, and taken back there."""
 
+    keeps: ClassVar[tuple[str, ...]] = ()
+    """The kinds that are its own, so that every one you have is on its page, whichever tool it
+    was entered in (decision 0.2)."""
+
     def __init__(self, sessions: ToolSessions) -> None:
         self.sessions = sessions
         self.store: ToolStore = sessions.store
@@ -227,6 +234,27 @@ class Tool:
         """The parts it keeps itself, as entries of its own, that are on a ship or could go on
         it: none that's on another."""
         return []
+
+    def takes_up(self, db: sqlite3.Connection, touched: Touched | None, eid: str) -> bool:
+        """An item that's one of its kinds after all becomes that, each an entry of its own:
+        this one, and others split off it. False: it isn't."""
+        return False
+
+    def strays(self) -> list[dict]:
+        """Items from before that are of its kinds, and that it asks about (``takes_up``)."""
+        return []
+
+    def put(
+        self, db: sqlite3.Connection, h: sqlite3.Row, ship: str | None, place: str | None, t: int
+    ) -> None:
+        """One of its kinds goes in a ship or to a place, said in another tool."""
+        raise NotImplementedError
+
+    def material_lost(
+        self, db: sqlite3.Connection, lost: dict[Key, float], t: int, about: str
+    ) -> None:
+        """This was lost, said in another tool. What's written of it is ``about`` that entry, so
+        it's undone with the change."""
 
     def sold(self, db: sqlite3.Connection, h: sqlite3.Row, n: float, price: int, t: int) -> str:
         """``n`` of one of those was sold, said in another tool, for ``price`` in all (0: nobody

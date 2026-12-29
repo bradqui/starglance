@@ -8,6 +8,7 @@ are recorded as fitted to that ship, and those they took the place of are where 
   then another, and is added.
 - **An open list that wants one for this ship** has it now, moved or added.
 - **Pods are Quarry's** (``Tool.wears``), with what's in them, so they're never added here.
+  Empty ones on no rack go on the ship, by Quarry's own rule (``Tool.put``).
 - **Fitted isn't carried** (``how``): a spare gun in the hold is nobody's to take off.
 """
 
@@ -56,19 +57,22 @@ class Moves(NamedTuple):
     """The names of those you have that were passed over, as another ship's, one for each."""
     pods: int
     """Those on it that aren't among its bags in Quarry."""
+    spare: tuple[str, ...] = ()
+    """Pods Quarry has, empty and on no rack, that go on it: their entries."""
 
     def parts(self) -> int:
         """How many aren't where they should be."""
-        return sum(x.n for x in (*self.on, *self.add)) + sum(n for _, n in self.off)
+        n = sum(x.n for x in (*self.on, *self.add)) + sum(n for _, n in self.off)
+        return n + len(self.spare)
 
     def __bool__(self) -> bool:
-        return bool(self.on or self.off or self.add)
+        return bool(self.on or self.off or self.add or self.spare)
 
     def says(self, inside: str | None, place: str | None) -> list[Did]:
         """For the page: a whole sentence for each thing that happened, with its code (spec
         decision 336.1). Where the ship is: what it's in (``inside``), or its ``place``; neither
         when nobody said."""
-        on, off = sum(x.n for x in self.on), sum(n for _, n in self.off)
+        on, off = sum(x.n for x in self.on) + len(self.spare), sum(n for _, n in self.off)
         add = sum(x.n for x in self.add)
         out = []
         if on:
@@ -191,10 +195,12 @@ def moves(
     meant: Iterable[Meant],
     awaited: Iterable[Awaited] = (),
     pods: Iterable[Who] = (),
+    spare: tuple[str, ...] = (),
 ) -> Moves:
     """``parts``: what's on the ship that it doesn't come with, one for each. ``maybe``: the
     same, for what isn't added when the ledger has none (a livery, which most got elsewhere).
     ``pods``: those that aren't among its bags: one entered as an item moves, and none is added.
+    ``spare``: those of Quarry's that go on it.
     ``meant``: what other tools say is for a ship. ``awaited``: what's still wanted for this one."""
     rows = [r for r in ledger.entries("item") if r["phase"] in ("available", "moving")]
     here = [[r, int(r["amount"])] for r in rows if _on(r, ship)]
@@ -270,6 +276,7 @@ def moves(
         [Added(part, n, counts(part, n)) for part, n in add.items()],
         kept,
         bags,
+        spare,
     )
 
 
@@ -282,10 +289,20 @@ def _first(piles: list[list], part: Who) -> list | None:
 
 
 def move(
-    db, touched, ledger: Ledger, ship: sqlite3.Row, todo: Moves, t: int, *, tool: str, whose
+    db,
+    touched,
+    ledger: Ledger,
+    ship: sqlite3.Row,
+    todo: Moves,
+    t: int,
+    *,
+    tool: str,
+    whose,
+    put=None,
 ) -> list[str]:
     """Do it, in a change that can be undone. What counts on a part goes along with it. What was
-    added is ``tool``'s to say, under the name you play by (``whose``): their ids."""
+    added is ``tool``'s to say, under the name you play by (``whose``): their ids. ``put``: how
+    the tool that has the pods puts one on a ship."""
 
     def count(eid: str, some: Counts) -> None:
         for a, n in some:
@@ -297,6 +314,8 @@ def move(
             eid = touched("entry", ledger.split(db, eid, x.n, x.lines), new=True)
         ledger.move(db, eid, into=ship["id"], how=FITTED, t=t)
         count(eid, x.counts)
+    for eid in todo.spare:
+        put(db, ledger.entry(touched("entry", eid)), ship["id"], None, t)
     for r, n in todo.off:
         eid = touched("entry", r["id"])
         if n < r["amount"]:

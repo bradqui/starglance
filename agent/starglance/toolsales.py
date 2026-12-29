@@ -60,7 +60,14 @@ class Selling(Tool):
     asks = frozenset({"sales"})
 
     def sold(self, db: sqlite3.Connection, h: sqlite3.Row, n: float, price: int, t: int) -> str:
-        sale = Sale(h["what"], h["kind"], h["quality"], [(h["id"], n)], price, h["container_id"])
+        # What's in a pod is taken back into its ship, when the pod is gone by then.
+        into = self.ledger.entry(h["container_id"]) if h["container_id"] else None
+        ship = (
+            into["container_id"]
+            if into is not None and into["kind"] == "bag"
+            else h["container_id"]
+        )
+        sale = Sale(h["what"], h["kind"], h["quality"], [(h["id"], n)], price, ship)
         return self._sell(db, sale, why="sold", place=None, t=t)
 
     def do_unsell(self, ask: Ask) -> dict:

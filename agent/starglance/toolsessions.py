@@ -172,6 +172,19 @@ class ToolSessions:
     def tool(self, tid: str) -> Tool:
         return self.tools[tid]
 
+    def keeper(self, kind: str) -> Tool | None:
+        """The tool every one of these is on the page of."""
+        return next((t for t in self.tools.values() if kind in t.keeps), None)
+
+    def take_up(self, db, touched, eid: str) -> None:
+        """Something was just entered as an item: when it's a kind that a tool keeps, it's
+        that from the start."""
+        any(t.takes_up(db, touched, eid) for t in self.tools.values())
+
+    def strays(self) -> list[dict]:
+        """What tools ask about, since it was entered as an item before."""
+        return [x for t in self.tools.values() for x in t.strays()]
+
     def activity(self) -> str | None:
         """What the running session is of."""
         return self._activity_of(self.running) if self.running else None
