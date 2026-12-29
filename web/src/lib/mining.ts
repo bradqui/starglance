@@ -303,10 +303,10 @@ export const sameBag = (kind: Pick<BagKind, "name" | "cls">, preset: Pick<BagKin
 
 /** An ore the app had by another spelling than the game's: a color is still kept under it, and it
  * can be typed (`RESPELLED` in the agent's toolledger.py). */
-const ONCE = { was: "Quantanium", is: "Quantainium" };
+const ONCE = { was: "quantanium", is: "quantainium" };
 const plainOre = (s: string): string => {
   const low = s.trim().toLowerCase();
-  return low === ONCE.was.toLowerCase() ? ONCE.is.toLowerCase() : low;
+  return low === ONCE.was ? ONCE.is : low;
 };
 export const sameOre = (a: string, b: string): boolean => plainOre(a) === plainOre(b);
 
@@ -412,10 +412,10 @@ export function loadSlots(): Record<string, number> {
   try {
     const v = JSON.parse(localStorage.getItem(COLOUR_KEY) ?? "{}");
     if (!v || typeof v !== "object") return {};
-    const old = v[ONCE.was];
-    if (old && !v[ONCE.is]) v[ONCE.is] = old;
-    delete v[ONCE.was];
-    return v;
+    const now = Object.entries(v as Record<string, number>).filter(([ore]) => ore.toLowerCase() !== ONCE.was);
+    const has = now.some(([ore]) => sameOre(ore, ONCE.is));
+    const old = Object.entries(v as Record<string, number>).filter(([ore]) => !has && ore.toLowerCase() === ONCE.was);
+    return Object.fromEntries([...now, ...old.map(([, slot]) => [ONCE.is[0].toUpperCase() + ONCE.is.slice(1), slot])]);
   } catch {
     return {};
   }
