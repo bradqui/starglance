@@ -8,7 +8,7 @@ import { defaultPrefs, parsePrefs, type Prefs } from "../prefs.svelte";
 import { fromText, toText } from "../share/file";
 import { CARD_READINGS, cardParts, fitOn, memberLook, MOST_SHOWN, ownCard, parseCardLook, parsePageLook, showingOf, wordless } from "./card";
 import { PcLook, wornOn } from "./hub.svelte";
-import { LOOKS_LEVELS, looksHint } from "./levels";
+import { levelHint, LOOKS_LEVELS } from "./levels";
 import { blankTheme, parseTheme, type CustomTheme } from "./model";
 import { asFile, parseTheirs } from "./theirs";
 
@@ -153,6 +153,6 @@ describe("copies", () => {
     expect([back.layouts[0].private, back.themes[0].private]).toEqual([undefined, undefined]);
   });
   it("every answer has its words", () => {
-    for (const l of LOOKS_LEVELS) expect(looksHint(l.id, "Example Org")).toMatch(/\.$/);
+    for (const l of LOOKS_LEVELS) expect(levelHint(l.id, "Example Org")).toMatch(/\.$/);
   });
 });

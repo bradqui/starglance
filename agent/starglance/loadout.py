@@ -17,6 +17,7 @@ from collections.abc import Iterable, Iterator
 
 from starglance_shared.prices import same
 
+from .errors import Invalid
 from .shipfacts import Mount, Part, Ship, ShipFacts
 
 Parts = dict[str, str]
@@ -56,28 +57,32 @@ def fit(
     facts: ShipFacts, ship: Ship, mounts: tuple[Mount, ...], parts: Parts, at: str, cls: str
 ) -> tuple[Parts, list[str]]:
     """``parts`` with ``cls`` at a place ("": nothing), and the classes that came off with what
-    was there. ``ValueError`` when it doesn't go there."""
+    was there. ``Invalid`` (a ``ValueError`` with its code) when it doesn't go there."""
     now = {p: (m, given) for p, m, given in walk(facts, worn(facts, mounts, parts), ship.tags)}
     if at not in now:
-        raise ValueError("That place isn't on this ship.")
+        raise Invalid("That place isn't on this ship.", "spacedock.no_such_place")
     here, given = now[at]
     if here.has == cls:
-        raise ValueError("That's in it already.")
+        raise Invalid("That's in it already.", "spacedock.in_it_already")
     comes = {p: m.has for p, m, _ in walk(facts, mounts, ship.tags)}
     # On a part the ship doesn't come with, every place is empty to begin with.
     steps = at.split("/")
     own = not any("/".join(steps[:i]) in parts for i in range(1, len(steps)))
     if facts.stays(here):
-        raise ValueError("That's part of the ship.")
+        raise Invalid("That's part of the ship.", "spacedock.part_of_ship")
     rest = {p: c for p, c in parts.items() if p not in _under(parts, at)}
     was = [(p, m.has) for p, (m, _) in now.items() if p.startswith(f"{at}/") and m.has]
     if own and comes[at] == cls:
         return rest, [c for p, c in was if comes.get(p) != c]
     part = facts.part(cls)
     if not cls and here.kinds == {"FlightController"}:
-        raise ValueError("A ship can't fly without its blade. Swap it for another.")
-    if cls and (part is None or part not in facts.choices(here, given)):
-        raise ValueError(f"{part.name if part else 'That'} doesn't go there.")
+        raise Invalid(
+            "A ship can't fly without its blade. Swap it for another.", "spacedock.needs_blade"
+        )
+    if cls and part is None:
+        raise Invalid("That doesn't go there.", "spacedock.doesnt_go_there")
+    if cls and part not in facts.choices(here, given):
+        raise Invalid("{part} doesn't go there.", "spacedock.part_doesnt_go_there", part=part.name)
     new = {**rest, at: cls}
     if part is None:
         return new, [c for _, c in was]

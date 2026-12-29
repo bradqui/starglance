@@ -2,6 +2,7 @@
   // Where an item can be looted (decision 369.2): a certain place only where the game's own files
   // single it out for one. Never how likely it is: they don't say. A place's sites by name (379.1):
   // the item can be at any of them.
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lootSites, type Loot, type LootPlace } from "../../../lib/loot";
 
   let { loot }: { loot: Loot } = $props();
@@ -19,14 +20,14 @@
 {/snippet}
 
 <section>
-  <h3><span class="chip waychip loot">Loot</span>{#if loot.rarity}<span class="sub">{loot.rarity}</span>{/if}</h3>
+  <h3><span class="chip waychip loot">{t("market.way.loot")}</span>{#if loot.rarity}<span class="sub">{loot.rarity}</span>{/if}</h3>
   {#if places.length}
     <ul>
       {#each places as at (at.id)}
         <li>
           {#if at.count && !OPEN.includes(at.id)}
             <details>
-              <summary><b>{at.name}</b><span class="sub">{at.count} of them</span></summary>
+              <summary><b>{at.name}</b><span class="sub">{t("market.loot.count", { n: at.count })}</span></summary>
               {@render names(at)}
             </details>
           {:else}
@@ -36,10 +37,10 @@
         </li>
       {/each}
     </ul>
-    <p class="sub">It can turn up here{places.some((at) => at.count > 1) ? ", at any of them" : ""}. Your game files don't say how often.</p>
+    <p class="sub">{places.some((at) => at.count > 1) ? t("market.loot.here_any") : t("market.loot.here")}</p>
   {:else}
-    <p>It can turn up as loot in many places.</p>
-    <p class="sub">Your game files don't single one out, or say how often.</p>
+    <p>{t("market.loot.many")}</p>
+    <p class="sub">{t("market.loot.many_note")}</p>
   {/if}
 </section>
 

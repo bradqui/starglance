@@ -2,6 +2,8 @@
 // size yourself. The agent keeps them on the PC (GET/POST /api/actions/deck) so every
 // window showing the cockpit has the same pages; until you change anything, the
 // ready-made pages (defaults.ts) are used.
+import en from "../../lang/en.json";
+import type { Key } from "../lang/lang.svelte";
 
 /** What an item is drawn as. A button presses one action; a toggle shows an on/off state
  * with its two labels either side (or the current one, at 1×1); a rocker has two halves
@@ -35,6 +37,7 @@ export interface DeckItem {
 
 export interface DeckPage {
   id: string;
+  /** As it's kept. Shown through `pageName` (defaults.ts). */
   name: string;
   cols: number;
   rows: number;
@@ -42,6 +45,9 @@ export interface DeckPage {
   /** Items of a kind this version doesn't know (saved by a newer one, before going back from
    * a beta): not drawn, and saved again as they are. */
   other?: unknown[];
+  /** A page Starglance names itself, which is never kept (a crewmate's pages, crew.ts): the
+   * key of its name and what goes into it, for `pageName`. */
+  named?: { key: string; values?: Record<string, string> };
 }
 
 export interface ActionDeck {
@@ -49,19 +55,24 @@ export interface ActionDeck {
   pages: DeckPage[];
 }
 
-export const KINDS: { kind: ItemKind; name: string; short: string; blurb: string; w: number; h: number }[] = [
-  { kind: "button", name: "Button", short: "Button", blurb: "One action", w: 1, h: 1 },
-  { kind: "toggle", name: "Toggle switch", short: "Toggle", blurb: "Turns something on and off, and shows which it is", w: 2, h: 1 },
-  { kind: "rocker", name: "Rocker", short: "Rocker", blurb: "Has one action for up and one for down", w: 1, h: 2 },
-  { kind: "guarded", name: "Guarded switch", short: "Guarded", blurb: "Has a cover to lift, then you hold it", w: 1, h: 1 },
+/** The kinds, and the size each starts at. Their words are the keys `act.kind.<kind>.name`,
+ * `.short` and `.blurb`. */
+export const KINDS: { kind: ItemKind; w: number; h: number }[] = [
+  { kind: "button", w: 1, h: 1 },
+  { kind: "toggle", w: 2, h: 1 },
+  { kind: "rocker", w: 1, h: 2 },
+  { kind: "guarded", w: 1, h: 1 },
 ];
 
-export const TREATMENTS: { id: Treatment; name: string; blurb: string }[] = [
-  { id: "tap", name: "Tap", blurb: "Uses the action right away" },
-  { id: "hold", name: "Hold", blurb: "Holds the key while your finger is down" },
-  { id: "repeat", name: "Repeat", blurb: "Repeats while you hold it" },
-  { id: "arm", name: "Hold to arm", blurb: "Uses the action after you hold it for 0.6 seconds" },
-];
+/** Their words are the keys `act.behavior.<id>.name` and `.blurb`. */
+export const TREATMENTS: { id: Treatment }[] = [{ id: "tap" }, { id: "hold" }, { id: "repeat" }, { id: "arm" }];
+
+/** The English of a key, whatever language the page is in. Only for the names Starglance
+ * gives that are kept in the player's own file as if they had typed them (a ready-made
+ * page's, a new page's): those were English before the page came in languages, and they
+ * still are, so a file made then and one made now hold the same. Where they're shown, they
+ * go through `pageName` and `itemLabel` (defaults.ts). */
+export const english = (key: Key): string => en[key];
 
 export const MAX_COLS = 12;
 export const MAX_ROWS = 12;
@@ -102,7 +113,7 @@ const int = (v: unknown, lo: number, hi: number, d: number) =>
   typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : d;
 const str = (v: unknown, max = 80) => (typeof v === "string" ? v.slice(0, max) : undefined);
 const KIND_IDS = new Set(KINDS.map((k) => k.kind));
-const TREATMENT_IDS = new Set(TREATMENTS.map((t) => t.id));
+const TREATMENT_IDS = new Set(TREATMENTS.map((x) => x.id));
 
 /** A deck as stored, checked item by item: anything malformed is dropped, overlaps too. */
 export function parseDeck(raw: unknown): ActionDeck | null {
@@ -115,7 +126,7 @@ export function parseDeck(raw: unknown): ActionDeck | null {
     const rp = p as Record<string, unknown>;
     const page: DeckPage = {
       id: str(rp.id, 40) || newId("p"),
-      name: str(rp.name, 40) ?? "Page",
+      name: str(rp.name, 40) ?? english("actions.page.unnamed"),
       cols: int(rp.cols, 1, MAX_COLS, 6),
       rows: int(rp.rows, 1, MAX_ROWS, 4),
       items: [],

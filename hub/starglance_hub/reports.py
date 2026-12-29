@@ -12,6 +12,8 @@ import io
 import json
 import zipfile
 
+from .errors import Coded
+
 MAX_BYTES = 4 * 1024 * 1024
 """The zip as uploaded (a 10-minute report is well under 1 MB)."""
 MAX_UNPACKED = 64 * 1024 * 1024
@@ -23,32 +25,32 @@ PREVIEW_CHARS = 400_000
 STATUSES = ("new", "forwarded", "not_a_bug")
 
 
-class BadReport(ValueError):
-    pass
+class BadReport(Coded, ValueError):
+    """Not a report the hub keeps: the sentence with its code (decision 331.1)."""
 
 
 def check(data: bytes) -> dict:
     """The summary of a valid report (from its report.json), or BadReport."""
     if len(data) > MAX_BYTES:
-        raise BadReport("The report is too big.")
+        raise BadReport("The report is too big.", "report.too_big")
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
         infos = z.infolist()
     except (zipfile.BadZipFile, ValueError, OSError):
-        raise BadReport("That isn't a Starglance report.") from None
+        raise BadReport("That isn't a Starglance report.", "report.not_one") from None
     names = {i.filename for i in infos}
     if "report.json" not in names or not names <= FILES or len(infos) != len(names):
-        raise BadReport("That isn't a Starglance report.")
+        raise BadReport("That isn't a Starglance report.", "report.not_one")
     if sum(i.file_size for i in infos) > MAX_UNPACKED:
-        raise BadReport("The report is too big.")
+        raise BadReport("The report is too big.", "report.too_big")
     try:
         report = json.loads(z.read("report.json").decode("utf-8"))
         for name in names:
             z.read(name)  # every file opens and its checksum matches
     except (ValueError, UnicodeDecodeError, zipfile.BadZipFile, OSError):
-        raise BadReport("The report is damaged.") from None
+        raise BadReport("The report is damaged.", "report.damaged") from None
     if not isinstance(report, dict) or not isinstance(report.get("format"), int):
-        raise BadReport("That isn't a Starglance report.")
+        raise BadReport("That isn't a Starglance report.", "report.not_one")
     return summary(report)
 
 
@@ -77,15 +79,29 @@ def summary(report: dict) -> dict:
     }
 
 
-def texts(data: bytes) -> dict[str, str]:
-    """The report's text files, for reading on the page (cut short if huge)."""
+CUT_NOTE = "\n… (cut here; the download has it all)"
+"""Ends a file's text that was cut short for the page."""
+
+
+def preview(data: bytes) -> dict:
+    """The report's text files, for reading on the page (cut short if huge): ``texts``, and
+    ``cut``, which names each file that was cut with how many characters at its end are the
+    hub's own note saying so. A page in another language takes those off and says it in its
+    own words (decision 374.1); an older page shows the text as it is."""
     out: dict[str, str] = {}
+    cut: dict[str, int] = {}
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = set(z.namelist())
         for name in TEXT_FILES:
             if name in names:
                 text = z.read(name).decode("utf-8", errors="replace")
                 if len(text) > PREVIEW_CHARS:
-                    text = text[:PREVIEW_CHARS] + "\n… (cut here; the download has it all)"
+                    text = text[:PREVIEW_CHARS] + CUT_NOTE
+                    cut[name] = len(CUT_NOTE)
                 out[name] = text
-    return out
+    return {"texts": out, "cut": cut}
+
+
+def texts(data: bytes) -> dict[str, str]:
+    """The report's text files alone."""
+    return preview(data)["texts"]

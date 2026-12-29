@@ -6,12 +6,14 @@
   // The Hide button at the end of a dock's title bar (spec decision 69): the same in the
   // fleet page's roster and the docked Actions. Its icon is a panel folding toward the edge
   // the dock sits on; the word goes when there's no room for it.
-  let { edge, what, onHide }: { edge: DockEdge; what: string; onHide: () => void } = $props();
+  import { t } from "../lib/lang/lang.svelte";
+
+  let { edge, title, onHide }: { edge: DockEdge; /** The tooltip, a whole sentence of the caller's own: "Hide the roster". */ title: string; onHide: () => void } = $props();
 </script>
 
-<button type="button" class="dock-hide tap edge-{edge}" onclick={onHide} title="Hide {what}" aria-label="Hide {what}">
+<button type="button" class="dock-hide tap edge-{edge}" onclick={onHide} {title} aria-label={title}>
   <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h11v11h-11z M10.5 2.5v11 M5.25 5.75 7.5 8l-2.25 2.25" /></svg>
-  <span class="word">Hide</span>
+  <span class="word">{t("dock.hide.word")}</span>
 </button>
 
 <style>

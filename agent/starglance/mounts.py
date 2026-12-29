@@ -36,6 +36,7 @@ from urllib.parse import urlencode
 import aiohttp
 
 from . import __version__, paths, publiclists
+from .errors import said
 from .shipfacts import DEEPEST, KINDS, Mount, Ship
 
 log = logging.getLogger(__name__)
@@ -211,8 +212,9 @@ class Mounts:
         self._busy = ""
         """The class being asked for."""
         self._next: Ship | None = None
-        self._why: dict[str, str] = {}
-        """Why there's none, or no newer one, by class."""
+        self._why: dict[str, dict] = {}
+        """Why there's none, or no newer one, by class: what ``said`` made, so each has its
+        code (spec decision 336.1)."""
         self._none: dict[str, float] = {}
         """Ships it hasn't, and until when that's taken for granted."""
         self._wait_until = 0.0
@@ -227,7 +229,10 @@ class Mounts:
             "on": self.on,
             "fetching": self._busy or None,
             "known": sorted(self.ships),
-            "errors": dict(self._why),
+            "errors": {cls: told["error"] for cls, told in self._why.items()},
+            # Each one's code beside its English, as the price lists' own failures have theirs
+            # (``error_code``, ``errors.beside``): by class here, for a page in another language.
+            "errors_code": {cls: told["code"] for cls, told in self._why.items()},
         }
 
     async def start(self) -> None:
@@ -302,9 +307,10 @@ class Mounts:
         self._task = asyncio.get_running_loop().create_task(self._fetch(ship))
         self._notify()
 
-    def _unreached(self) -> str:
-        told = self._clock() < self._told_until
-        return "FleetYards asked for a break" if told else "FleetYards can't be reached"
+    def _unreached(self) -> dict:
+        if self._clock() < self._told_until:
+            return said("FleetYards asked for a break", "mounts.asked_for_break")
+        return said("FleetYards can't be reached", "mounts.unreachable")
 
     def again(self, ship: Ship) -> None:
         """Try again, as somebody asked: now, but for a wait that FleetYards asked for."""
@@ -341,7 +347,9 @@ class Mounts:
             self._fails = 0
         except NotThere:
             self._none[cls] = self._clock() + DAY
-            self._why[cls] = "FleetYards doesn't have this ship's mounts yet"
+            self._why[cls] = said(
+                "FleetYards doesn't have this ship's mounts yet", "mounts.not_there"
+            )
         except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError) as exc:
             # The last three: an answer in another shape, or none that can be read.
             log.warning("Mounts: FleetYards: %s", exc.__class__.__name__)
@@ -351,7 +359,7 @@ class Mounts:
             self._wait_until = max(self._wait_until, self._clock() + wait)
         except OSError:
             log.exception("Mounts: they can't be saved")
-            self._why[cls] = "The mounts can't be saved on this PC"
+            self._why[cls] = said("The mounts can't be saved on this PC", "mounts.cant_be_kept")
             self._wait_until = max(self._wait_until, self._clock() + RETRY_S)
         finally:
             if self._task is me:

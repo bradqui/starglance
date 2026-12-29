@@ -3,15 +3,20 @@
  * a caution (minor), for each header. A light shows in a header only at a level ticked
  * for it there. The Warnings panel always shows every light, as the game does. */
 
+import { maybe } from "./lang/lang.svelte";
+
 /** The game's ten warning lights, in the order the Warnings panel shows them. */
 export const LIGHTS = ["hit", "radr", "misl", "prox", "shld", "thr", "wpn", "pwr", "cool", "qdrv"] as const;
 
 /** Lights that are never a caution: getting hit is always a warning, and WPN is amber for
- * as long as the guns have less than full power, which is a setting, not a fault. */
-export const NO_CAUTION: Record<string, string> = {
-  hit: "Getting hit is always a warning",
-  wpn: "Amber only means your guns have less than full power",
-};
+ * as long as the guns have less than full power, which is a setting, not a fault. Why, in
+ * words, is `warn.no_caution.<light>` (`whyNoCaution`). */
+export const NO_CAUTION: Record<string, true> = { hit: true, wpn: true };
+
+/** Why a light is never a caution, in the language on show; null for one that can be. */
+export function whyNoCaution(light: string): string | null {
+  return light in NO_CAUTION ? maybe(`warn.no_caution.${light}`) : null;
+}
 
 export interface AlertPick {
   /** Lights shown as a warning when they're major. */

@@ -20,6 +20,7 @@ from typing import NamedTuple
 
 from starglance_shared.prices import games_own, same
 
+from .errors import Did, did
 from .toolkit import Awaited, Meant
 from .toolledger import EPS, FITTED, Ledger, who
 
@@ -63,32 +64,123 @@ class Moves(NamedTuple):
     def __bool__(self) -> bool:
         return bool(self.on or self.off or self.add)
 
-    def said(self, at: str) -> str:
-        """For the page. ``at``: where the ship is, in words, "" when nobody said."""
+    def says(self, inside: str | None, place: str | None) -> list[Did]:
+        """For the page: a whole sentence for each thing that happened, with its code (spec
+        decision 336.1). Where the ship is: what it's in (``inside``), or its ``place``; neither
+        when nobody said."""
         on, off = sum(x.n for x in self.on), sum(n for _, n in self.off)
         add = sum(x.n for x in self.add)
         out = []
         if on:
-            more = f", {add} added to your Ledger" if add else ""
-            out.append(f"{_parts(on)} moved onto it{more}.")
+            out.append(_moved_on(on, add))
+        elif add == 1:
+            out.append(did("{count} part added to your Ledger.", "spacedock.did_added", count=add))
         elif add:
-            out.append(f"{_parts(add)} added to your Ledger.")
+            out.append(
+                did("{count} parts added to your Ledger.", "spacedock.did_added_many", count=add)
+            )
         if off:
-            out.append(f"{_parts(off)} taken off, now {at or 'with no place said'}.")
+            out.append(_taken_off(off, inside, place))
         if len(self.kept) == 1:
-            out.append(f"The {self.kept[0]} you had is another ship's, and stays there.")
+            out.append(
+                did(
+                    "The {part} you had is another ship's, and stays there.",
+                    "spacedock.did_kept_for_another",
+                    part=self.kept[0],
+                )
+            )
         elif self.kept:
-            out.append(f"{len(self.kept)} you had are other ships', and stay there.")
-        if n := sum(k for x in (*self.on, *self.add) for _, k in x.counts):
-            out.append(f"{n} of them count{'s' if n == 1 else ''} for your list.")
-        if self.pods:
-            its = "Its pod isn't" if self.pods == 1 else f"{self.pods} of its pods aren't"
-            out.append(f"{its} in Quarry: add {'it' if self.pods == 1 else 'them'} there.")
-        return " ".join(out)
+            out.append(
+                did(
+                    "{count} you had are other ships', and stay there.",
+                    "spacedock.did_kept_for_others",
+                    count=len(self.kept),
+                )
+            )
+        n = sum(k for x in (*self.on, *self.add) for _, k in x.counts)
+        if n == 1:
+            out.append(
+                did("{count} of them counts for your list.", "spacedock.did_counts", count=n)
+            )
+        elif n:
+            out.append(
+                did("{count} of them count for your list.", "spacedock.did_count_many", count=n)
+            )
+        if self.pods == 1:
+            out.append(did("Its pod isn't in Quarry: add it there.", "spacedock.did_pod_missing"))
+        elif self.pods:
+            out.append(
+                did(
+                    "{count} of its pods aren't in Quarry: add them there.",
+                    "spacedock.did_pods_missing",
+                    count=self.pods,
+                )
+            )
+        return out
 
 
-def _parts(n: int) -> str:
-    return f"{n} part{'' if n == 1 else 's'}"
+def _moved_on(on: int, add: int) -> Did:
+    """Parts the ledger had that are on the ship now, one or several, and how many it hadn't."""
+    if add and on == 1:
+        return did(
+            "{count} part moved onto it, {added} added to your Ledger.",
+            "spacedock.did_moved_on_and_added",
+            count=on,
+            added=add,
+        )
+    if add:
+        return did(
+            "{count} parts moved onto it, {added} added to your Ledger.",
+            "spacedock.did_moved_on_many_and_added",
+            count=on,
+            added=add,
+        )
+    if on == 1:
+        return did("{count} part moved onto it.", "spacedock.did_moved_on", count=on)
+    return did("{count} parts moved onto it.", "spacedock.did_moved_on_many", count=on)
+
+
+def _taken_off(off: int, inside: str | None, place: str | None) -> Did:
+    """Parts that came off the ship, one or several, and where they are now: where it is."""
+    if inside and off == 1:
+        return did(
+            "{count} part taken off, now in {holder}.",
+            "spacedock.did_taken_off_in",
+            count=off,
+            holder=inside,
+        )
+    if inside:
+        return did(
+            "{count} parts taken off, now in {holder}.",
+            "spacedock.did_taken_off_many_in",
+            count=off,
+            holder=inside,
+        )
+    if place and off == 1:
+        return did(
+            "{count} part taken off, now at {place}.",
+            "spacedock.did_taken_off_at",
+            count=off,
+            place=place,
+        )
+    if place:
+        return did(
+            "{count} parts taken off, now at {place}.",
+            "spacedock.did_taken_off_many_at",
+            count=off,
+            place=place,
+        )
+    if off == 1:
+        return did(
+            "{count} part taken off, now with no place said.",
+            "spacedock.did_taken_off_nowhere",
+            count=off,
+        )
+    return did(
+        "{count} parts taken off, now with no place said.",
+        "spacedock.did_taken_off_many_nowhere",
+        count=off,
+    )
 
 
 def moves(

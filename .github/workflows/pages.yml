@@ -21,6 +21,9 @@ on:
     branches: [main]
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, agent/**, shared/**, hub/**, .github/workflows/pages.yml]
   pull_request:
+    # Marking a draft ready starts the checks too: a draft that's based on another pull
+    # request's branch isn't checked before then (decision 326.6; the `what` job).
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: [site/**, web/**, tools/demo_*.py, fixtures/**, .github/workflows/pages.yml]
   workflow_run: # this file as it is on main, whatever the release's own copy says
     workflows: [Release]
@@ -50,12 +53,21 @@ jobs:
     name: what to check
     # After a Release run: only one that a pushed Stable tag started and that succeeded.
     # (Every other job needs this one, so none of them runs for any other.)
+    # A pull request: not a draft that's based on another pull request's branch (decision
+    # 326.6). In a stack of drafts only the lowest shows what will merge, and a push to the
+    # stack would start all of this for every one of them at once. Each is checked when
+    # it's marked ready, which it must be to merge, and on every push from then on. By hand:
+    # gh workflow run pages.yml --ref <its branch> -f check_only=true
     if: >-
-      github.event_name != 'workflow_run' || (
+      (github.event_name != 'pull_request' ||
+      !github.event.pull_request.draft ||
+      github.event.pull_request.base.ref == 'main' ||
+      startsWith(github.event.pull_request.base.ref, 'stable/')) &&
+      (github.event_name != 'workflow_run' || (
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       startsWith(github.event.workflow_run.head_branch, 'v') &&
-      !contains(github.event.workflow_run.head_branch, '-'))
+      !contains(github.event.workflow_run.head_branch, '-')))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -153,10 +165,15 @@ jobs:
       fail-fast: false
       matrix:
         # Every size site/scripts/phone.mjs has (tests/test_release_path.py holds the two
-        # together). A language's legs go here too, with LANG_TAG for the script.
+        # together). Each leg checks its size in English, then again in the made-up
+        # language, each page beside itself in English: words a third longer may not be
+        # cut off, leave their box or scroll out of sight (decision 343.1). The language is
+        # checked in the same leg, not in one of its own: setting a machine up takes as
+        # long as the check, and every job more stands in line for one.
         size: [390x844, 360x740, 844x390, 820x1180, 1180x820]
+    name: phones (${{ matrix.size }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -194,17 +211,31 @@ jobs:
       - name: Demos
         working-directory: site
         run: npm run demo
-      - name: Phones (spec decision 67)
+      # English first and whole, the ops on a test hub included. Then the made-up language,
+      # also when English failed, so each says what's wrong with it; the language checks
+      # the demo pages only (the ops' pages are run in a language by hand).
+      - name: Phones (spec decision 67), then in the made-up language (decision 343.1)
         working-directory: site
         env:
           PHONE_SIZE: ${{ matrix.size }}
-        run: npm run phone
+        run: |
+          failed=0
+          echo "::group::In English"
+          npm run phone || failed=1
+          echo "::endgroup::"
+          echo "::group::In the made-up language"
+          LANG_TAG=en-XA PHONE_OPS=0 npm run phone || failed=1
+          echo "::endgroup::"
+          exit $failed
 
+  # The big screens, and again in the made-up language (decision 343.1), where the check
+  # also visits the cockpit's layouts and Settings at the four desktop sizes: in the same
+  # job, as the phones do.
   screens:
     needs: what
     if: needs.what.outputs.demos == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -242,9 +273,17 @@ jobs:
       - name: Demos
         working-directory: site
         run: npm run demo
-      - name: Big screens, big fleets (spec decision 81)
+      - name: Big screens, big fleets (spec decision 81), then in the made-up language (decision 343.1)
         working-directory: site
-        run: npm run screens
+        run: |
+          failed=0
+          echo "::group::In English"
+          npm run screens || failed=1
+          echo "::endgroup::"
+          echo "::group::In the made-up language"
+          LANG_TAG=en-XA npm run screens || failed=1
+          echo "::endgroup::"
+          exit $failed
 
   # The site itself, with the demos in it, and the screenshots and clips or their stand-ins.
   build:

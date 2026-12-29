@@ -2,6 +2,7 @@
 // material, and never that it went through: the Ledger asks about a commodity, Refinery about refined
 // material. Of an item it says it was sold, but not which of yours it was, so the Ledger asks too.
 import { whereSaid, isFitted, type Thing } from "./cargo";
+import { fixed, t } from "./lang/lang.svelte";
 import { parseAmount } from "./sales";
 import { parseScu } from "./shopping.svelte";
 
@@ -26,29 +27,36 @@ export interface SaleSeen {
 export interface SoldAlone {
   id: string;
   name: string;
+  /** Beside "An item", the app's name for one whose name isn't known (`madeName`). */
+  name_told?: unknown;
   t: number;
   place: string | null;
   got: number;
   n: number;
 }
 
-/** What's typed for some of it: how much and for what, or why that can't be. */
+/** What's typed for some of it: how much and for what, or why that can't be, in the language on
+ * show (so ask while drawing). */
 export function some(s: SaleSeen, amount: string, got: string): { amount: number; price: number } | string {
   const n = s.n ? Number(amount) : parseScu(amount);
-  if (s.n && !(Number.isInteger(n) && n >= 1 && n <= s.n)) return `A whole number, up to ${s.n}.`;
-  if (!(n <= s.have + 0.0005)) return `You have ${s.have.toFixed(2)} SCU of it.`;
+  if (s.n && !(Number.isInteger(n) && n >= 1 && n <= s.n)) return t("sell.after.bad.count", { n: String(s.n) });
+  if (!(n <= s.have + 0.0005)) return t("sell.after.bad.scu", { amount: fixed(s.have, 2) });
   const price = got.trim() ? parseAmount(got) : 0;
-  return price == null || Number.isNaN(price) ? "What you got is a number, 9100." : { amount: n, price: Math.round(price) };
+  return price == null || Number.isNaN(price) ? t("sell.after.bad.price") : { amount: n, price: Math.round(price) };
 }
 
-/** Where the ones it can have been are, each place once: `id` stands for all that's there. */
+/** Where the ones it can have been are, each place once: `id` stands for all that's there. A
+ * place is one by what it's in, else by where it is, and by whether it's fitted or on a list,
+ * never by the words for it; the label is in the language on show (so ask while drawing). */
 export function spots(s: SaleSeen, by: Map<string, Thing>): { id: string; label: string }[] {
   const out = new Map<string, { id: string; label: string }>();
   for (const id of s.lots ?? []) {
-    const t = by.get(id);
-    if (!t) continue;
-    const label = [whereSaid(t, by), isFitted(t) ? "fitted" : "", t.counted ? "on a list" : ""].filter(Boolean).join(", ");
-    if (!out.has(label)) out.set(label, { id, label });
+    const thing = by.get(id);
+    if (!thing) continue;
+    const fitted = isFitted(thing);
+    const counted = !!thing.counted;
+    const at = JSON.stringify([thing.in ?? null, thing.in ? null : thing.place, fitted, counted]);
+    if (!out.has(at)) out.set(at, { id, label: t("sell.after.spot", { where: whereSaid(thing, by), fitted: fitted ? "yes" : "no", counted: counted ? "yes" : "no" }) });
   }
   return [...out.values()];
 }
@@ -56,7 +64,7 @@ export function spots(s: SaleSeen, by: Map<string, Thing>): { id: string; label:
 /** Why it's asked about while sales are recorded by themselves; "" when nobody can say. */
 export function whyAsked(s: SaleSeen, by: Map<string, Thing>): string {
   const lots = (s.lots ?? []).flatMap((id) => by.get(id) ?? []);
-  if (lots.some(isFitted)) return "You're asked because one is fitted to a ship.";
-  if (lots.some((t) => t.counted)) return "You're asked because a list counts on it.";
-  return spots(s, by).length > 1 ? "You're asked because you have it in more than one place." : "";
+  if (lots.some(isFitted)) return t("sell.after.why.fitted");
+  if (lots.some((lot) => lot.counted)) return t("sell.after.why.counted");
+  return spots(s, by).length > 1 ? t("sell.after.why.places") : "";
 }

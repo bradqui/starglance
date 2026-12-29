@@ -1,14 +1,18 @@
 import { flushSync } from "svelte";
 import { actionsStore } from "./actions/store.svelte";
 import { layoutStore } from "./custom/store.svelte";
+import { languageStore } from "./lang/mine.svelte";
 import { themeStore } from "./look/store.svelte";
 import { onNextBeat } from "./beat";
+import { setGameNames } from "./gamenames.svelte";
 import { checkPaired, view } from "./remote.svelte";
 import { whileSeen } from "./seen";
 import { lists, type ListsState } from "./lists.svelte";
 import type { ToolPart, ToolsProblem, ToolsState } from "./tools.svelte";
 import type {
   AgentState,
+  DeviceAction,
+  GameNamesMessage,
   LinkOffer,
   ReplayIndex,
   ReplayStatus,
@@ -55,7 +59,7 @@ export class LiveConnection {
   /** A "Link this PC" link from a hub's page, for the person to confirm (this PC only). */
   offer = $state.raw<LinkOffer | null>(null);
   /** The latest action a paired device used (the PC's own notice, spec decision 63). */
-  deviceAction = $state.raw<{ device: string; action?: string; text?: string; at: number } | null>(null);
+  deviceAction = $state.raw<DeviceAction | null>(null);
   /** Crew on this ship, per fleet (spec decision 65); null until the agent says. */
   crew = $state.raw<CrewState | null>(null);
   /** Your tool records (decisions 271.1, 271.2); null until the agent says. */
@@ -77,6 +81,8 @@ export class LiveConnection {
   #stopped = false;
   /** Nobody can see the page (seen.ts): ship readings aren't taken in. */
   #away = false;
+  /** This connection has said what the game's names are in its language, or has none. */
+  #named = false;
   #unwatch: (() => void) | null = null;
   readonly url: string;
 
@@ -177,6 +183,7 @@ export class LiveConnection {
   #handle(msg: { type: string } & Record<string, unknown>): void {
     switch (msg.type) {
       case "hello":
+        this.#named = false;
         this.agentVersion = (msg.agent_version as string) ?? null;
         this.replay = msg.replay === true;
         view.remote = msg.remote === true;
@@ -191,7 +198,17 @@ export class LiveConnection {
         if (!this.agent.streaming && !this.agent.log_only) this.snapshot = null;
         break;
       case "snapshot":
+        // An agent whose game is in plain English sends no table: one left from before
+        // this connection (the agent was started again, the game set back) goes now.
+        if (!this.#named) {
+          this.#named = true;
+          setGameNames(null);
+        }
         this.snapshot = msg as unknown as Snapshot;
+        break;
+      case "game_names":
+        this.#named = true;
+        setGameNames((msg as unknown as GameNamesMessage).names);
         break;
       case "history":
         this.events = (msg.events as TelemetryEvent[]).slice(-MAX_EVENTS).reverse();
@@ -254,20 +271,29 @@ export class LiveConnection {
       case "themes":
         themeStore.fromAgent(msg.themes);
         break;
+      case "languages": // the player's own changed on the PC: a page that uses them asks
+        languageStore.heard();
+        break;
       case "crew":
         this.crew = msg as unknown as CrewState;
         break;
       case "crew_notice":
         this.crewNotice = { names: (msg.names as string[]) ?? [], at: Date.now() };
         break;
-      case "device_action":
+      case "device_action": {
+        // (With the codes for its words, which the notice says them by: lib/told.ts.)
+        const coded = msg as unknown as DeviceAction;
         this.deviceAction = {
           device: String(msg.device),
+          device_code: coded.device_code,
+          device_values: coded.device_values,
           action: typeof msg.action === "string" ? msg.action : undefined,
           text: typeof msg.text === "string" ? msg.text : undefined,
+          text_code: coded.text_code,
           at: Date.now(),
         };
         break;
+      }
       case "replay_index":
         this.replayIndex = msg as unknown as ReplayIndex;
         break;

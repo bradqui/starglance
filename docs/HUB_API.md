@@ -21,7 +21,36 @@ Deleting the key on the same page cuts it off immediately.
 
 Base address: the hub's public address (e.g. `https://fleet.example.org`). A bot on the same machine as the hub can use `http://127.0.0.1:8100` and skip the proxy.
 
-Errors are JSON with an HTTP status: `{"error": "unknown API key"}` (401), `{"error": "this key lacks the 'invites' scope"}` (403), and so on.
+## Errors
+
+Errors are JSON with an HTTP status:
+
+```json
+{"error": "unknown API key", "code": "key.unknown"}
+{"error": "this key lacks the 'invites' scope", "code": "key.scope", "values": {"scope": "invites"}}
+```
+
+- `error` is an English sentence, for people and logs. Show it or log it, but don't go by its words.
+- `code` says what went wrong, and is what to branch on: lowercase words joined by dots. A code is never renamed or given another meaning; new ones may be added.
+- `values` is there when the sentence has something filled in (a name, a number, what's allowed), each under its name, as strings and numbers. Translating? Write your own sentence for the code and put the values in.
+
+A hub from before codes sends `error` alone, so treat `code` as optional if you talk to hubs you don't run.
+
+The codes a key can meet:
+
+| Status | Code | `error` | Values |
+|---|---|---|---|
+| 401 | `key.unknown` | unknown API key | |
+| 403 | `key.scope` | this key lacks the '{scope}' scope | `scope`: the scope the request needs |
+| 404 | `member.not_found` | no such member | |
+| 400 | `request.not_number` | expected a number | |
+| 400 | `request.not_json` | expected JSON | |
+| 400 | `request.not_object` | expected a JSON object | |
+| 400 | `role.member_only` | role must be member | |
+| 400 | `invite.bad_days` | days is one of {options} or null | `options`: what's allowed, as text |
+| 400 | `invite.bad_uses` | uses is one of {options} or null | `options`: what's allowed, as text |
+
+Every code the hub has, with its English, is in [`hub/starglance_hub/error_codes.json`](../hub/starglance_hub/error_codes.json): the fleet page and the agents meet the rest.
 
 ## Endpoints
 
@@ -182,9 +211,9 @@ Useful kinds for alerts:
 |---|---|
 | `warning_on` / `warning_off` | `light` (pwr, wpn, thr, shld, cool, qdrv, radr, prox, hit, misl), `level` |
 | `hull_threshold` / `fuel_threshold` | `ship`, `below` (the threshold crossed; the lowest, when one drop crosses several), `hull` / `fuel` |
-| `kill` | `target` (ship model), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
-| `ship_lost` | `ship`, `by`, `reason`, `vehicle` |
-| `vehicle_destroyed` (a ship destroyed near them, by someone else: usually not fleet business) | `target`, `npc`, `by`, `reason`, `vehicle`. Every member who saw it reports it: `vehicle` (the game's id for the ship, the same in every report and in the shooter's `kill`) tells them apart. Older agents leave it out |
+| `kill` | `target` (ship model; for someone on foot their handle, or `an NPC`, `a defence turret` or `unknown` with `target_kind` beside it), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
+| `ship_lost` | `ship`, `by` (a player's handle, or `an NPC`, `a defence turret` or `unknown`), `by_kind` (`npc`, `turret` or `unknown` when `by` isn't a player; left out for a player, and by older agents: go by it rather than by `by`'s words), `reason`, `vehicle` |
+| `vehicle_destroyed` (a ship destroyed near them, by someone else: usually not fleet business) | `target`, `npc`, `by` and `by_kind` (as for `ship_lost`), `reason`, `vehicle`. Every member who saw it reports it: `vehicle` (the game's id for the ship, the same in every report and in the shooter's `kill`) tells them apart. Older agents leave it out |
 | `injury` | `part`, `severity` (minor, moderate, severe), `tier` |
 | `incapacitated`, `healed` (a medical bed cleared their injuries) | |
 | `quantum_route`, `quantum_arrived`, `quantum_blocked` | `destination` |
@@ -245,7 +274,39 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 }]
 ```
 
-An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`, the line as an English sentence; `code` and `values`, see below) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+
+A line of the timeline is written once, when the op ends, and kept: `text` is the whole sentence in English, and is all a bot needs. Beside it, for pages in other languages, are the `code` that names the sentence and the `values` that were filled in (a report written before the hub kept them has `text` alone, and so may any line):
+
+```json
+{"t": 1790000060000, "kind": "kill", "text": "Rook destroyed a hostile Cutlass Black",
+ "code": "kill_hostile", "values": {"who": "Rook", "target": "Cutlass Black"}}
+{"t": 1790000120000, "kind": "contract", "text": "Rook, Ace and Kestrel: Defend Operative done",
+ "code": "contract_titled", "values": {"who": ["Rook", "Ace", "Kestrel"], "title": "Defend Operative"}}
+```
+
+| `kind` | `code` | `text` |
+|---|---|---|
+| `kill` | `kill` | {who} made a kill |
+| | `kill_ship` | {who} destroyed {target} |
+| | `kill_hostile` | {who} destroyed a hostile {target} |
+| | `kill_person` | {who} killed {target} |
+| `lost` | `lost` | {who} lost a ship |
+| | `lost_ship` | {who} lost {ship} |
+| `downed` | `died` | {who} died |
+| | `downed` | {who} was downed |
+| `quantum` | `arrived` | {who} arrived at the destination |
+| | `arrived_at` | {who} arrived at {place} |
+| `contract` | `contract` | {who}: contract done |
+| | `contract_titled` | {who}: {title} done |
+| `objective` | `objective` | {team}: {objective} done |
+| | `objective_noted` | {team}: {objective} done ({note}) |
+| | `objective_auto` | {team}: {objective} done (by the game) |
+| | `objective_noted_auto` | {team}: {objective} done ({note}) (by the game) |
+| `phase` | `phase_running` | {by}: Go, running |
+| | `phase_forming` | {by}: back to forming |
+
+A value is text, except `who` in the two contract lines, which is a list of names (one, or everyone a shared contract was done by; the text joins them). A code is never renamed and its values never change; new codes may come, so go by `text` for one you don't know. When a member deletes their account their name leaves the reports: in `text`, and in `commander` or `deputy`, it becomes "a former member", in `values` it becomes `null` (inside a list too), and the report's `former` lists which of `commander` and `deputy` it was (`["commander"]`; absent when neither).
 
 A plan sent to the hub (by the app, the page or anything else that plans ops) may carry `prep` the way it carries `objectives`: each item with a `key` (an existing item's id keeps it and its answers), `wing` and `slot` as the keys of the plan's teams and slots, `text` and `auto`; a plan without `prep` leaves it as it was. Prep sends no events.
 

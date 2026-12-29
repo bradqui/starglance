@@ -2,6 +2,7 @@
   // What your lists still need that you'll mine (decision 366.1): the last panel of Quarry's
   // left column, so a run never needs another tool. The needs are Requisitions'. It only keeps
   // track: ore entered in Update contents shows here by itself, and nothing is entered here.
+  import { t } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
   import { byPlace, changeShopping, much, shopping, toMine, towards, workOn, type Dig, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { pickTool, toolCall, type ToolHostInfo } from "../../../lib/tools.svelte";
@@ -54,43 +55,43 @@
 </script>
 
 {#if digs.length || shopping.said}
-  <section class="card panel-frame wanted" aria-label="For your lists">
+  <section class="card panel-frame wanted" aria-label={t("quarry.wanted.title")}>
     <div class="head">
-      <span class="label">For your lists</span>
-      <span class="muted">What Requisitions still needs that you'll mine or find</span>
+      <span class="label">{t("quarry.wanted.title")}</span>
+      <span class="muted">{t("quarry.wanted.sub", { tool: t("tool.shopping.name") })}</span>
     </div>
     {#each places as p (p.place)}
       <div class="place">
-        <h3>{p.place || "Place not said"}</h3>
+        <h3>{p.place || t("quarry.wanted.no_place")}</h3>
         {#each p.digs as d (d.dig.key)}
           {@const id = `${p.place}|${d.dig.key}`}
-          {@const t = towards(d.dig)}
+          {@const got = towards(d.dig)}
           <button type="button" class="need" aria-expanded={open === id} onclick={() => (picked = open === id ? null : { place: p.place, key: d.dig.key })}>
             <span class="what"
               ><b>{d.dig.what}</b><span class="muted">{d.parts.map((x) => `${x.name}${d.parts.length > 1 ? ` ${much(x.m.left, "count")}` : ""}${x.m.quality ? ` (${x.m.quality}+)` : ""}`).join(" · ")}</span></span
             >
             <b class="num">{much(d.left, d.dig.unit)}</b>
-            {#if t.ore || t.refining}
-              <span class="bar" aria-hidden="true"><span class="refining" style:width="{Math.min(100, (t.refining / d.dig.left) * 100)}%"></span><span class="ore" style:width="{Math.min(100, (t.ore / d.dig.left) * 100)}%"></span></span>
+            {#if got.ore || got.refining}
+              <span class="bar" aria-hidden="true"><span class="refining" style:width="{Math.min(100, (got.refining / d.dig.left) * 100)}%"></span><span class="ore" style:width="{Math.min(100, (got.ore / d.dig.left) * 100)}%"></span></span>
             {/if}
-            {#if t.ore || t.refining || t.refined}
+            {#if got.ore || got.refining || got.refined}
               <span class="have num"
-                >{[t.ore ? `${much(t.ore, "SCU")} of ore` : "", t.refining ? `${much(t.refining, "SCU")} refining` : "", t.best && (t.ore || t.refining) ? `${much(t.good, "SCU")} of that is ${t.best}+` : "", t.refined ? `${much(t.refined, d.dig.unit)} refined, not counted yet` : ""].filter(Boolean).join(" · ")}</span
+                >{[got.ore ? t("quarry.wanted.ore", { amount: much(got.ore, "SCU") }) : "", got.refining ? t("quarry.wanted.refining", { amount: much(got.refining, "SCU") }) : "", got.best && (got.ore || got.refining) ? t("quarry.wanted.good", { amount: much(got.good, "SCU"), quality: String(got.best) }) : "", got.refined ? t("quarry.wanted.refined", { amount: much(got.refined, d.dig.unit) }) : ""].filter(Boolean).join(" · ")}</span
               >
             {/if}
           </button>
           {#if open === id}
             <div class="more" transition:fold>
               <label class="set-field"
-                ><span>Where to mine it{d.dig.parts.length > 1 ? ", for all these lists" : ""}</span><input class="set-input" maxlength="80" placeholder={placesOf(d.dig).length > 1 ? "Several places" : "Optional"} disabled={!writes || shopping.busy} value={placesOf(d.dig).length > 1 ? "" : placesOf(d.dig)[0]} onchange={(e) => setPlace(d.dig, e.currentTarget.value)} /></label
+                ><span>{t("quarry.wanted.place.label", { several: d.dig.parts.length > 1 ? "yes" : "no" })}</span><input class="set-input" maxlength="80" placeholder={placesOf(d.dig).length > 1 ? t("quarry.wanted.place.several") : t("quarry.wanted.place.optional")} disabled={!writes || shopping.busy} value={placesOf(d.dig).length > 1 ? "" : placesOf(d.dig)[0]} onchange={(e) => setPlace(d.dig, e.currentTarget.value)} /></label
               >
-              <span class="opens">{#each d.dig.parts as x (x.m.id)}<button type="button" class="set-btn small" onclick={() => openAt(x.list, x.m.id)}>Open {x.name}</button>{/each}</span>
+              <span class="opens">{#each d.dig.parts as x (x.m.id)}<button type="button" class="set-btn small" onclick={() => openAt(x.list, x.m.id)}>{t("quarry.wanted.open", { list: x.name })}</button>{/each}</span>
             </div>
           {/if}
         {/each}
       </div>
     {/each}
-    {#if digs.some((d) => d.coming.length)}<p class="muted foot">Refining gives less than the ore, so mine more than a list needs. It counts once it's refined.</p>{/if}
+    {#if digs.some((d) => d.coming.length)}<p class="muted foot">{t("quarry.wanted.foot")}</p>{/if}
     {#if writes && shopping.said}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   </section>
 {/if}

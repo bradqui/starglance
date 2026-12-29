@@ -156,6 +156,29 @@ def test_new_decisions_carry_the_pull_requests_number():
     assert check(pr=None, body=None, spec=spec("999.1")) == []
 
 
+def test_a_pull_request_that_gathers_others_keeps_their_decisions_numbers():
+    def spec(*added):
+        return SPEC + "".join(f"\n**{n}. Title (2026-02-01):** words.\n" for n in added)
+
+    def gathers(*pulls):
+        listed = "".join(f"- #{n}: a part.\n" for n in pulls)
+        return f"## Brings together\n\n{listed}\n## Changelog\n\n{NOTE}\n"
+
+    # Decision 419.1: the ones it lists, and its own.
+    assert pullreq.together(gathers(228, 230)) == {228, 230}
+    assert check(body=gathers(228, 230), spec=spec("228.1", "230.1", "230.2", "231.1")) == []
+    # One it doesn't list is still wrong, and so is one with nothing listed at all.
+    assert any("229.1" in p for p in check(body=gathers(228), spec=spec("228.1", "229.1")))
+    assert any("230.1" in p for p in check(spec=spec("230.1")))
+    # A number written anywhere else in the description gathers nothing.
+    said = f"Follows #230.\n\n## Changelog\n\n{NOTE} (#230)\n"
+    assert any("230.1" in p for p in check(body=said, spec=spec("230.1")))
+    # Only an earlier pull request: nobody takes a number that doesn't exist yet.
+    assert any("240.1" in p for p in check(body=gathers(240), spec=spec("240.1")))
+    # The same number twice is still twice.
+    assert any("twice" in p for p in check(body=gathers(230), spec=spec("230.1", "230.1")))
+
+
 def test_the_numbered_list_is_closed(monkeypatch):
     monkeypatch.setattr(pullreq, "LAST_LISTED", 2)
     grown = SPEC + "3. **Third (2026-02-01):** three.\n"

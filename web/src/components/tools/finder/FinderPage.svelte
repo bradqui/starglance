@@ -7,6 +7,7 @@
   import { untrack } from "svelte";
   import {
     age,
+    days,
     finderItem,
     finderShips,
     forgetRecent,
@@ -28,16 +29,20 @@
     type Shop,
     type Sort,
   } from "../../../lib/finder.svelte";
+  import { sayOf, type Said as Words } from "../../../lib/actions/said";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { FLEETYARDS_URL, lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
   import { lootLine } from "../../../lib/loot";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { beside } from "../../../lib/told";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import T from "../../T.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import NameList from "../shopping/NameList.svelte";
   import MountsNote from "../MountsNote.svelte";
@@ -56,7 +61,9 @@
   const socket = $derived(host.socket);
 
   const s = $derived(lists.state);
-  let failed = $state("");
+  /** What the agent said went wrong, kept as what to say: by its code where the page has the
+   * words, and it follows the language. */
+  let failed = $state.raw<Words | null>(null);
   /** How many things are crafted: more to find once the PC has read them. */
   const recipes = $derived(s?.recipes ?? 0);
   /** And how many are loot, the same way. */
@@ -67,8 +74,8 @@
   $effect(() => {
     if (socket !== "open") return;
     openLists("finder").then(
-      () => (failed = ""),
-      (e: Error) => (failed = e.message),
+      () => (failed = null),
+      (e: unknown) => (failed = sayOf(e)),
     );
   });
 
@@ -99,7 +106,7 @@
   let switching = $state(false);
   async function set(on: boolean) {
     switching = true;
-    failed = "";
+    failed = null;
     try {
       await switchUex(on, "finder");
       if (!on) {
@@ -107,7 +114,7 @@
         query.shop = "";
       }
     } catch (e) {
-      failed = (e as Error).message;
+      failed = sayOf(e);
     } finally {
       switching = false;
     }
@@ -115,7 +122,7 @@
 
   // ---------------------------------------------------------------- results
   let results = $state.raw<FinderResults | null>(null);
-  let searchFailed = $state("");
+  let searchFailed = $state.raw<Words | null>(null);
   let more = $state(false);
   let list = $state<HTMLElement>();
   /** What's on your open lists, for its badges and its place in the Shop group. */
@@ -150,7 +157,7 @@
         searchFinder({ ...query }, 0, stop.signal, listed).then(
           (r) => {
             results = r;
-            searchFailed = "";
+            searchFailed = null;
             if (changed) list?.scrollTo({ top: 0 });
             if (filters === answered) return;
             answered = filters;
@@ -159,7 +166,7 @@
             if (next !== null) section(next);
           },
           (e: Error) => {
-            if (e.name !== "AbortError") searchFailed = e.message;
+            if (e.name !== "AbortError") searchFailed = sayOf(e);
           },
         );
       },
@@ -180,7 +187,7 @@
       // Only when nothing else was asked for meanwhile.
       if (results === from) results = { ...from, total: next.total, rows: [...from.rows, ...next.rows] };
     } catch (e) {
-      searchFailed = (e as Error).message;
+      searchFailed = sayOf(e);
     } finally {
       more = false;
     }
@@ -210,7 +217,7 @@
 
   // ---------------------------------------------------------------- the picked item
   let item = $state.raw<FinderItem | null>(null);
-  let itemFailed = $state("");
+  let itemFailed = $state.raw<Words | null>(null);
   $effect(() => {
     const id = picked.id;
     void where;
@@ -221,19 +228,19 @@
     void mounts?.known.length;
     if (!id) {
       item = null;
-      itemFailed = "";
+      itemFailed = null;
       return;
     }
     const stop = new AbortController();
     finderItem(id, stop.signal).then(
       (i) => {
         item = i;
-        itemFailed = "";
+        itemFailed = null;
       },
       (e: Error) => {
         if (e.name === "AbortError") return;
         item = null;
-        itemFailed = e.message;
+        itemFailed = sayOf(e);
       },
     );
     return () => stop.abort();
@@ -265,61 +272,74 @@
   let unfolded = $state(false);
   const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0) + (query.fits ? 1 : 0));
 
-  const SORTS: { id: Sort; label: string }[] = [
-    { id: "near", label: "Nearest" },
-    { id: "price", label: "Cheapest" },
-    { id: "name", label: "A–Z" },
-  ];
+  // (Made while drawing, so their words follow the language.)
+  const SORTS = $derived<{ id: Sort; label: string }[]>([
+    { id: "near", label: t("market.sort.near") },
+    { id: "price", label: t("market.sort.price") },
+    { id: "name", label: t("market.sort.name") },
+  ]);
   const WAYS = $derived<{ id: "" | Get; label: string }[]>([
-    { id: "", label: "Any" },
-    { id: "buy", label: "Buy" },
-    { id: "rent", label: "Rent" },
-    ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: "Craft" }] : []),
-    ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: "Loot" }] : []),
+    { id: "", label: t("market.way.any") },
+    { id: "buy", label: t("market.way.buy") },
+    { id: "rent", label: t("market.way.rent") },
+    ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: t("market.way.craft") }] : []),
+    ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: t("market.way.loot") }] : []),
   ]);
   /** How + Add puts it on a list: the way that's looked for, else a shop, else what's left. */
   function addBy(r: FinderRow): "craft" | "loot" | undefined {
     if (query.way === "craft" || query.way === "loot") return query.way;
     return r.near ? undefined : r.ways.includes("craft") ? "craft" : "loot";
   }
-  const CHIPS: Record<Get, string> = { buy: "Buy", rent: "Rent", craft: "Craft", loot: "Loot" };
   /** The place's name once an answer said it, so the button says where "here" is. */
   const here = $derived(results?.here ?? null);
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
-    { id: "", label: "Everything", short: "Everything" },
-    { id: "here", label: here ? `Sold here · ${here}` : "Sold here", short: "Sold here" },
-    ...(listed.length || query.shop === "lists" ? [{ id: "lists" as const, label: "On your lists", short: "On lists" }] : []),
-    { id: "recent", label: "Recently viewed", short: "Recent" },
+    { id: "", label: t("market.shop.all"), short: t("market.shop.all") },
+    { id: "here", label: here ? t("market.shop.here_at", { place: here }) : t("market.shop.here"), short: t("market.shop.here") },
+    ...(listed.length || query.shop === "lists" ? [{ id: "lists" as const, label: t("market.shop.lists"), short: t("market.shop.lists_short") }] : []),
+    { id: "recent", label: t("market.shop.recent"), short: t("market.shop.recent_short") },
   ]);
   const crumb = $derived(
     [
       query.shop || !query.section ? SHOPS.find((x) => x.id === query.shop)?.label : "",
       query.section,
       query.category !== query.section ? query.category : "",
-      fitsOn && `Fits ${fitsOn}`,
+      fitsOn && t("market.crumb.fits", { ship: fitsOn }),
     ]
       .filter(Boolean)
       .join(" › "),
   );
   const nothing = $derived(
     fitsOn
-      ? `Nothing like that is known to go on the ${fitsOn}.`
+      ? t("market.none.fits", { ship: fitsOn })
       : query.shop === "recent" && !recent.ids.length
-      ? "Nothing viewed yet. What you open shows here."
+      ? t("market.none.recent_empty")
       : query.shop === "here" && !located
-        ? "Starglance doesn't know where you are right now."
+        ? t("market.none.unlocated")
         : query.shop === "here"
-          ? "Nothing like that is sold where you are."
+          ? t("market.none.here")
           : query.shop === "recent"
-            ? "Nothing like that among what you viewed."
+            ? t("market.none.recent")
             : query.shop === "lists"
-              ? "Nothing like that on your open lists."
+              ? t("market.none.lists")
             : query.way === "craft"
-              ? "Nothing like that can be crafted, as far as your game files say."
+              ? t("market.none.craft")
               : query.way === "loot"
-              ? "Nothing like that turns up as loot, as far as your game files say."
-              : "Nobody sells anything like that, as far as UEX knows.",
+              ? t("market.none.loot")
+              : t("market.none.sold"),
   );
+  /** Why the last download failed, in the agent's sentence: by its code where the page has the
+   * words (`lists.uex_busy`), else as it came. It starts the page's own sentence, so it has no
+   * full stop of its own. */
+  const uexError = $derived(beside(s?.uex, "error"));
+  /** It, as the start of a sentence: without a full stop, should one come with it. */
+  const uexSaid = () => (uexError?.() ?? "").trim().replace(/[.。]$/u, "");
+  /** Why there are no price lists yet. */
+  const noLists = $derived.by(() => {
+    const tool = t("tool.finder.name");
+    const error = uexSaid();
+    if (error) return s?.uex.refused ? t("market.lists.failed_hint_newer", { error, tool }) : t("market.lists.failed_hint", { error, tool });
+    return s?.uex.refused ? t("market.lists.none_hint_newer", { tool }) : t("market.lists.none_hint", { tool });
+  });
   const chosen = $derived(query.section ? `${query.section}|${query.category}` : "");
 </script>
 
@@ -327,18 +347,18 @@
 
 {#snippet filters()}
   <div class="field">
-    <span class="label">Get it by</span>
-    <Seg label="Get it by" options={WAYS} bind:value={query.way} fill />
+    <span class="label">{t("market.way.label")}</span>
+    <Seg label={t("market.way.label")} options={WAYS} bind:value={query.way} fill />
   </div>
   {#if fleet.ships.length}
     <div class="field">
-      <label class="label" for="finder-fits">Fits my ship</label>
+      <label class="label" for="finder-fits">{t("market.fits.label")}</label>
       <select class="set-select" id="finder-fits" bind:value={query.fits}>
-        <option value="">Any ship</option>
+        <option value="">{t("market.fits.any")}</option>
         {#if yours.length}
-          <optgroup label="Yours">{#each yours as x (x.cls)}<option value={x.cls}>{x.name}</option>{/each}</optgroup>
+          <optgroup label={t("market.fits.yours")}>{#each yours as x (x.cls)}<option value={x.cls}>{x.name}</option>{/each}</optgroup>
         {/if}
-        <optgroup label={yours.length ? "Other ships" : "Ships"}>
+        <optgroup label={yours.length ? t("market.fits.others") : t("market.fits.ships")}>
           {#each fleet.ships as x (x.cls)}{#if !fleet.yours.includes(x.cls)}<option value={x.cls}>{x.name}</option>{/if}{/each}
         </optgroup>
       </select>
@@ -349,41 +369,35 @@
 {#snippet off()}
   <Ask
     class="set-btn small"
-    label="Switch UEX's prices off"
-    question="Stop using UEX's price lists, in every tool, and delete them from this PC?"
-    yes="Switch it off"
+    label={t("market.uex.off_label")}
+    question={t("market.uex.off_ask")}
+    yes={t("market.uex.off")}
     onyes={() => set(false)}
   />
 {/snippet}
 
 <div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
-    <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
+    <p class="wait">{failed?.() || (socket === "open" ? t("market.wait.agent") : view.remote ? t("market.wait.no_pc") : t("market.wait.no_agent"))}</p>
   {:else if !s.uex.on}
     <div class="set-page intro">
-      <Group title="Market" note="Search ship parts, weapons, armor, and ships, and see where each one is sold or rented, nearest to you first.">
-        <Row
-          label="Public price lists from UEX"
-          hint="Your PC downloads the public price lists of uexcorp.space, a community site where players report prices, and searches them itself. UEX sees your IP address, and that a PC running this version of Starglance took a list. Starglance's maintainers see only totals there, like how many requests were made. Nobody sees what you look for or where you are. Other tools that show prices will use the same lists."
-        >
+      <Group title={t("tool.finder.name")} note={t("market.intro.note")}>
+        <Row label={t("market.uex.label")} hint={t("market.uex.hint")}>
           {#if !view.remote}
-            <button type="button" class="set-btn primary" disabled={switching} onclick={() => set(true)}>Switch it on</button>
+            <button type="button" class="set-btn primary" disabled={switching} onclick={() => set(true)}>{t("market.uex.on")}</button>
           {/if}
           {#snippet more()}
-            {#if view.remote}<p class="note">You can switch this on at the PC.</p>{/if}
-            {#if failed}<p class="set-alert warn">{failed}</p>{/if}
+            {#if view.remote}<p class="note">{t("market.uex.at_pc")}</p>{/if}
+            {#if failed}<p class="set-alert warn">{failed()}</p>{/if}
           {/snippet}
         </Row>
       </Group>
     </div>
   {:else if !s.ready}
     <div class="set-page intro">
-      <Group title="Market">
-        <Row
-          label={s.uex.fetching ? "Downloading the price lists…" : "No price lists yet"}
-          hint={s.uex.fetching ? "This takes a few seconds." : `${s.uex.error ?? "They haven't been downloaded"}. ${s.uex.refused ? "A newer version can bring them. " : ""}Starglance tries again in a while, when you open the Market.`}
-        >
-          {#if !view.remote}<button type="button" class="set-btn" disabled={switching} onclick={() => set(false)}>Switch it off</button>{/if}
+      <Group title={t("tool.finder.name")}>
+        <Row label={s.uex.fetching ? t("market.lists.fetching") : t("market.lists.none")} hint={s.uex.fetching ? t("market.lists.fetching_hint") : noLists}>
+          {#if !view.remote}<button type="button" class="set-btn" disabled={switching} onclick={() => set(false)}>{t("market.uex.off")}</button>{/if}
         </Row>
       </Group>
     </div>
@@ -393,15 +407,17 @@
         <input
           class="set-input search"
           type="search"
-          placeholder="Search items and ships"
-          aria-label="Search items and ships"
+          placeholder={t("market.search")}
+          aria-label={t("market.search")}
           autocomplete="off"
           spellcheck="false"
           bind:value={query.q}
         />
         <p class="source note">
-          Prices from <a href={UEX_URL} target="_blank" rel="noopener noreferrer">UEX</a>, reported by players{#if s.uex.fetched}. Downloaded {age(s.uex.fetched, now) === "today" ? "today" : `${age(s.uex.fetched, now)} ago`}{/if}.
-          {#if s.uex.fetching}Updating…{:else if s.uex.error}<span class="late">{s.uex.error}, so this copy stays for now.{s.uex.refused ? " A newer version can bring new ones." : ""}</span>{/if}
+          <T id={!s.uex.fetched ? "market.source.plain" : days(s.uex.fetched, now) < 1 ? "market.source.today" : "market.source.ago"} values={{ age: s.uex.fetched ? age(s.uex.fetched, now) : "" }}>
+            {#snippet a(words: string)}<a href={UEX_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}
+          </T>
+          {#if s.uex.fetching}{t("market.source.updating")}{:else if uexError}<span class="late">{s.uex.refused ? t("market.source.late_newer", { error: uexSaid() }) : t("market.source.late", { error: uexSaid() })}</span>{/if}
         </p>
         {#if adds}<AddingTo />{/if}
         {#if !aside && !view.remote}{@render off()}{/if}
@@ -410,9 +426,9 @@
 
     <div class="cols" class:aside class:open={!!picked.id && !single}>
       {#if aside}
-        <nav class="card panel-frame side" aria-label="Sections and filters">
+        <nav class="card panel-frame side" aria-label={t("market.filters.aria")}>
           <div class="field">
-            <span class="label">Shop</span>
+            <span class="label">{t("market.shop.label")}</span>
             {#each SHOPS as x (x.id)}
               <button type="button" class="sec" class:on={query.shop === x.id} aria-pressed={query.shop === x.id} onclick={() => (query.shop = x.id)}
                 ><span>{x.label}</span>{#if x.id === "recent" && recent.ids.length}<span class="n num">{recent.ids.length}</span>{:else if x.id === "lists"}<span class="n num">{listed.length}</span>{/if}</button
@@ -421,8 +437,8 @@
           </div>
           {@render filters()}
           <div class="field">
-            <span class="label">Sections</span>
-            <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>All sections</span></button>
+            <span class="label">{t("market.sections.label")}</span>
+            <button type="button" class="sec" class:on={!query.section} aria-current={!query.section} onclick={() => section("")}><span>{t("market.sections.all")}</span></button>
             {#each sections as sec (sec.name)}
               <button
                 type="button"
@@ -445,12 +461,12 @@
       {/if}
 
       {#if listShown}
-        <section class="card panel-frame results" aria-label="Results">
+        <section class="card panel-frame results" aria-label={t("market.results.aria")}>
           <div class="head">
             {#if !aside}
               <div class="pickers">
-                <select class="set-select" aria-label="Section" value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
-                  <option value="">All sections</option>
+                <select class="set-select" aria-label={t("market.sections.pick")} value={chosen} onchange={(e) => section(...(e.currentTarget.value.split("|") as [string, string?]))}>
+                  <option value="">{t("market.sections.all")}</option>
                   {#each sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
                     {#if parted(sec)}
@@ -460,15 +476,15 @@
                 </select>
                 {#if single}
                   <button type="button" class="set-btn fold" class:on={filtersOn > 0} aria-expanded={unfolded} aria-controls="finder-filters" onclick={() => (unfolded = !unfolded)}
-                    >{filtersOn ? `Filters: ${filtersOn} on` : "Filters"}</button
+                    >{filtersOn ? t("market.filters.fold_on", { n: filtersOn }) : t("market.filters.fold")}</button
                   >
                 {/if}
               </div>
               {#if !single || unfolded}
                 <div class="tight" id="finder-filters">
                   <div class="field">
-                    <span class="label">Shop</span>
-                    <Seg label="Shop" options={SHOPS.map((x) => ({ id: x.id, label: x.short, title: x.label }))} bind:value={query.shop} fill />
+                    <span class="label">{t("market.shop.label")}</span>
+                    <Seg label={t("market.shop.label")} options={SHOPS.map((x) => ({ id: x.id, label: x.short, title: x.label }))} bind:value={query.shop} fill />
                   </div>
                   {@render filters()}
                 </div>
@@ -476,19 +492,19 @@
             {/if}
             <div class="row">
               <h2 class="title">{crumb} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              {#if !browse && !kept}<Seg label="Sort by" options={SORTS} bind:value={query.sort} />{/if}
+              {#if !browse && !kept}<Seg label={t("market.sort.label")} options={SORTS} bind:value={query.sort} />{/if}
             </div>
             {#if results?.rows.length && !browse && !located && query.sort === "near" && !kept}
-              <p class="note">Starglance doesn't know where you are right now, so the lowest price comes first.</p>
+              <p class="note">{t("market.note.unlocated")}</p>
             {/if}
             {#if fitsOn}
               {#if mounted}
                 <p class="note">
-                  What goes on it as it comes, by its mounts from <a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">FleetYards.net</a>. Liveries aren't in it.
+                  <T id="market.mounts.note.known">{#snippet a(words: string)}<a href={FLEETYARDS_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>
                 </p>
               {:else}<MountsNote cls={query.fits} prefs={host.prefs} {mounts} goes />{/if}
             {/if}
-            {#if searchFailed}<p class="set-alert warn">{searchFailed}</p>{/if}
+            {#if searchFailed}<p class="set-alert warn">{searchFailed()}</p>{/if}
           </div>
           <div class="list" bind:this={list}>
             {#if browse}
@@ -520,30 +536,30 @@
                     <span class="what">
                       <span class="name">{r.name}</span>
                       <span class="sub">{r.category}</span>
-                      <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? `${r.near.shop}, ${whereabouts(r.near)}` : r.loot ? lootLine(r.loot) : "Not sold in any shop"}</span>
-                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{CHIPS[w]}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => `${x.list}: ${x.amount}`).join(", ")}>On list × {on.reduce((n, x) => n + x.amount, 0)}</span>{/if}</span>
+                      <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: String(x.amount) })).join(", ")}>{t("market.row.listed", { n: String(on.reduce((n, x) => n + x.amount, 0)) })}</span>{/if}</span>
                     </span>
                     {#if r.near}
                       <span class="cost">
                         <span class="price num">{price(r.near.price)}</span>
                         <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
-                        {#if r.low !== null && r.low < r.near.price}<span class="sub num">from {price(r.low)}</span>{/if}
+                        {#if r.low !== null && r.low < r.near.price}<span class="sub num">{t("market.row.from", { price: price(r.low) })}</span>{/if}
                       </span>
                     {/if}
                   </button>
-                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label="Add {r.name}" title={by ? `Add one, to ${by}` : "Add one, from any shop"} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>+ Add</button>{/if}
+                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}
                   <p class="none">
                     {nothing}
-                    {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>Start over</button>{/if}
+                    {#if narrowed}<button type="button" class="set-btn small" onclick={clear}>{t("market.none.clear")}</button>{/if}
                   </p>
                 {/if}
               {/each}
               {#if results && results.rows.length < results.total}
                 <div class="more">
-                  <button type="button" class="set-btn" disabled={more} onclick={showMore}>Show {Math.min(PAGE, results.total - results.rows.length)} more</button>
+                  <button type="button" class="set-btn" disabled={more} onclick={showMore}>{t("market.more", { n: String(Math.min(PAGE, results.total - results.rows.length)) })}</button>
                 </div>
               {/if}
             {/if}
@@ -552,7 +568,7 @@
       {/if}
 
       {#if picked.id}
-        <section class="card panel-frame detail" aria-label="The picked item">
+        <section class="card panel-frame detail" aria-label={t("market.item.aria")}>
           <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} way={query.way} onclose={() => (picked.id = null)} />
         </section>
       {/if}
