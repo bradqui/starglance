@@ -2848,6 +2848,7 @@
   "ledger.how.ago": { "note": "How a thing's place is known. {age} is short, like '3 d' or '2 mo'." },
   "ledger.listed.title": { "note": "{tool} is a tool's name." },
   "ledger.listed.some": { "note": "A small mark: {amount} is a number, or a number of SCU." },
+  "ledger.listed.finished": { "note": "A small gray mark on an opened thing: it was got for a shopping list that is finished now." },
   "ledger.change.move": { "note": "A button: says the thing is somewhere else now. The form it opens ends in the same word." },
   "ledger.change.used": { "note": "A button: says you used it up." },
   "ledger.change.sold": { "note": "A button: says you sold it." },

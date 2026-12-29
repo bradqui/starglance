@@ -180,7 +180,7 @@ class SalesSeen:
             if h["phase"] in ("available", "moving") and not listed:
                 tid, name = who(h)
                 by.setdefault(tid if games_own(tid) else name.casefold(), []).append(h)
-        return Stock(by, led.counts())
+        return Stock(by, self.sessions.counted())
 
     def _lots(
         self, item: str, stock: Stock, by: int | None = None, place: str | None = None

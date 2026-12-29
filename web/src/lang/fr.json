@@ -5405,6 +5405,7 @@
   "ledger.how.ago": "{source, select, seen {Vu en jeu il y a {age}} assumed {Déduit il y a {age}} other {Saisi il y a {age}}}",
   "ledger.listed.title": "Compté pour une liste dans {tool}",
   "ledger.listed.some": "{amount} sur une liste",
+  "ledger.listed.finished": "Sur une liste terminée",
   "ledger.change.move": "Déplacer",
   "ledger.change.used": "Utilisé",
   "ledger.change.sold": "Vendu",

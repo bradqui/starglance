@@ -5468,6 +5468,7 @@
   "ledger.how.ago": "{source, select, seen {{age}에 게임에서 확인} assumed {{age}에 추정} other {{age}에 입력}}",
   "ledger.listed.title": "{tool}의 목록에 반영됨",
   "ledger.listed.some": "{amount} 목록에 반영",
+  "ledger.listed.finished": "완료된 목록에 반영",
   "ledger.change.move": "이동",
   "ledger.change.used": "사용함",
   "ledger.change.sold": "판매함",

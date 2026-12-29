@@ -571,7 +571,7 @@ def test_a_list_that_wants_it_counts_it(book):
     book.buy(COOLER, n=3)
     assert book.things()["Brightwater Cooler"][1] == 3, "tracked or not"
     assert book.led.claimed("need", "line-1") == 2
-    assert book.row["counts"] == [{"need": "line-1", "list": "Hauler refit", "n": 2}]
+    assert book.row["counts"] == [{"need": "line-1", "list": "Hauler refit", "n": 2, "done": False}]
 
 
 def test_or_it_asks(book):

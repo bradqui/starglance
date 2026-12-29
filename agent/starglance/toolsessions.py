@@ -172,6 +172,15 @@ class ToolSessions:
     def tool(self, tid: str) -> Tool:
         return self.tools[tid]
 
+    def remembered(self) -> set[tuple[str, str]]:
+        """Every tool's claims that only remember what was got (``Tool.remembers``)."""
+        return {x for t in self.tools.values() for x in t.remembers()}
+
+    def counted(self) -> dict[str, float]:
+        """How much of each entry something still waits for or keeps, as ``Ledger.counts`` has
+        it, without what's only remembered."""
+        return self.ledger.counts(self.remembered())
+
     def activity(self) -> str | None:
         """What the running session is of."""
         return self._activity_of(self.running) if self.running else None

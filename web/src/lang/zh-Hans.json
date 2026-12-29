@@ -5468,6 +5468,7 @@
   "ledger.how.ago": "{source, select, seen {{age}前在游戏中看到} assumed {{age}前推算得出} other {{age}前录入}}",
   "ledger.listed.title": "已计入“{tool}”里的一份清单",
   "ledger.listed.some": "{amount} 在清单上",
+  "ledger.listed.finished": "在已完成的清单上",
   "ledger.change.move": "移动",
   "ledger.change.used": "用掉了",
   "ledger.change.sold": "卖掉了",

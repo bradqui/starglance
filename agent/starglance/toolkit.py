@@ -221,6 +221,11 @@ class Tool:
         of this tool's."""
         return None
 
+    def remembers(self) -> set[tuple[str, str]]:
+        """Its claims (``for_kind`` and ``for_id``) that only remember what was got, for a list
+        that's finished: nothing waits for those things any more."""
+        return set()
+
     def wears(self, ship: str) -> list[Worn]:
         """The parts it keeps itself, as entries of its own, that are on a ship or could go on
         it: none that's on another."""

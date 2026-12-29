@@ -22,7 +22,7 @@ import json
 import logging
 import sqlite3
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable
 from typing import NamedTuple
 
 from starglance_shared import Location
@@ -341,14 +341,17 @@ class Ledger:
         )
         return [Place(r["label"], **self._located(r)) for r in rows]
 
-    def counts(self) -> dict[str, float]:
-        """How much of each entry something counts on: a list, an op."""
-        return {
-            r["holding_id"]: float(r["n"])
-            for r in self.db.execute(
-                "SELECT holding_id, SUM(amount) AS n FROM claims GROUP BY holding_id"
-            )
-        }
+    def counts(self, but: Container[tuple[str, str]] = ()) -> dict[str, float]:
+        """How much of each entry something counts on: a list, an op. Every claim there is, so
+        nothing is counted for two; ``but``: without these (``for_kind``, ``for_id``)."""
+        out: dict[str, float] = {}
+        for r in self.db.execute(
+            "SELECT holding_id, for_kind, for_id, SUM(amount) AS n FROM claims "
+            "GROUP BY holding_id, for_kind, for_id"
+        ):
+            if (r["for_kind"], r["for_id"]) not in but:
+                out[r["holding_id"]] = out.get(r["holding_id"], 0.0) + float(r["n"])
+        return out
 
     def names(self, kind: str) -> list[str]:
         """Every name one of this kind has had, gone ones' too."""

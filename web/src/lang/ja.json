@@ -5468,6 +5468,7 @@
   "ledger.how.ago": "{source, select, seen {{age}にゲームで確認} assumed {{age}に推定} other {{age}に入力}}",
   "ledger.listed.title": "{tool}のリストに計上されています",
   "ledger.listed.some": "{amount}がリストに計上",
+  "ledger.listed.finished": "完了したリストに計上",
   "ledger.change.move": "移動",
   "ledger.change.used": "使用した",
   "ledger.change.sold": "売却した",
