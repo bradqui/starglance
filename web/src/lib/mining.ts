@@ -6,6 +6,7 @@
 
 import type { Sentence } from "./didsay";
 import { fixed, t, whole } from "./lang/lang.svelte";
+import type { OreSeen } from "./sold";
 import type { Sale } from "./sales";
 import { toolCall, type Also, type Materials, type ToolResult, type UndoState } from "./tools.svelte";
 import { madeName, whatAt, type Named } from "./toolwords";
@@ -224,6 +225,8 @@ export interface MiningState {
   sales?: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
+  /** Raw ore was sold, by the game's log, and no sale was entered since (decision 0.1). */
+  sold_ore?: OreSeen | null;
   result: ToolResult | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */

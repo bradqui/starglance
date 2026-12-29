@@ -798,6 +798,45 @@ class Mining(Selling, Changing):
             ask.text("ship"), ask.items("lines"), ask.text("why") or "sold", ask.text("place")
         )
 
+    def do_not_sold(self, ask: Ask) -> dict:
+        """No ore was sold, whatever the game's log has: it isn't asked again."""
+        t = self._now()
+        with self.store.write() as db:
+            self.sessions.sold.ore_kept(db, ask.text("id"))
+            self.event(db, "not_sold", self.id, "", {}, t)
+        return self.done([did("Your ore is still yours.", "sales.did_ore_still_yours")])
+
+    def unsaid_sale(self) -> dict | None:
+        """Raw ore sold, by the game's log, while a ship here had some and no sale was said
+        since. ``ships``: those with ore from before it, the one you're in or were in last
+        first."""
+        # The last sale recorded, whichever tool it was said in.
+        said = max(
+            (d["t"] for r, d in self._sales() if (r["kind"], r["state"]) == ("ore", "sold")),
+            default=0,
+        )
+        if not (rows := self.sessions.sold.ore_open(said)):
+            return None
+        last, aboard = rows[0], self._aboard[0] if self._aboard else None
+        ships = [
+            s
+            for s in self._yours("ship")
+            if any(
+                h["created"] <= last["t"]
+                for cid in (s["id"], *(b["id"] for b in self._bags_in(s["id"])))
+                for h in self.ledger.lines(cid, "ore").values()
+            )
+        ]
+        ships.sort(key=lambda s: (s["id"] != aboard, -(s["last_known"] or 0)))
+        if not ships:
+            return None
+        return {
+            "id": last["id"],
+            "t": last["t"],
+            "place": self.sessions.sold.ore_place(last),
+            "ships": [s["id"] for s in ships],
+        }
+
     def do_rate(self, ask: Ask) -> dict:
         return self.rate_set(ask.text("what"), ask.maybe_number("rate"))
 
@@ -2764,6 +2803,7 @@ class Mining(Selling, Changing):
             "result": self.result,
             "undo": self.undo_state(),
             **self.sales_state(),
+            "sold_ore": self.unsaid_sale(),
             "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

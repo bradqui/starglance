@@ -3,7 +3,7 @@
 import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
 import { maybe, t, when, whole } from "./lang/lang.svelte";
 import { SECTIONS } from "./sections";
-import type { SaleSeen, SoldAlone } from "./sold";
+import type { OreSeen, SaleSeen, SoldAlone } from "./sold";
 import { toolCall, toolName } from "./tools.svelte";
 
 export interface Purchase {
@@ -83,6 +83,8 @@ export interface BoughtState {
   sales?: "ask" | "auto";
   /** Those recorded by themselves that weren't seen yet, the last first. */
   by_itself?: SoldAlone[];
+  /** Raw ore that was sold: Quarry's to ask about, and the Ledger leads there. */
+  sold_ore?: OreSeen | null;
 }
 
 /** The page was opened: the agent reads the names from the game's files, once per build. */

@@ -2,7 +2,18 @@
 things, prices and ids in them are made up."""
 
 import pytest
-from starglance.buying import BOXES_MS, MAX_WAITING, SHELF_MS, Bought, Sold, Till, parse
+from starglance.buying import (
+    BOXES_MS,
+    MAX_WAITING,
+    ORE_SENT_MS,
+    ORE_YES_MS,
+    SHELF_MS,
+    Bought,
+    OreSold,
+    Sold,
+    Till,
+    parse,
+)
 
 TS = "<2026-12-01T20:14:05.120Z> [Notice] "
 END = " [Team_CoreGameplayFeatures][Shops][UI]"
@@ -71,6 +82,17 @@ SELL = (
     f"amount[9100.000000] resourceGUID[{ALLOY.upper()}] autoLoading[0] quantity[1] "
     f"transactionMode[Entities] Cargo Box Data:{END}"
 )
+
+
+POPUP = f"{TS}<CShoppingKioskContextComponent::OnConfirmPopupReturned> Example{END}"
+ORE_SALE = (
+    f"{TS}<CShoppingKioskContextComponent::FlashCallback_OnSellToRefineryPressed> Example{END}",
+    POPUP,
+    f"{TS}<CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest "
+    f"- playerId[{ME}] shopId[34] shopName[SCShop_Example_4] kioskId[3] request[] "
+    f"currencyType[UEC]{END}",
+)
+"""Raw ore sold to a refinery: the button, the game's question answered, and the request."""
 
 
 def sold(item=COOLER, n=1, price=341, at="7", shop="31"):
@@ -234,8 +256,28 @@ def test_the_account_number_is_never_read():
         boxes(),
         SELL,
         sold(),
+        *ORE_SALE,
     ):
         assert ME not in repr(parse(text))
+
+
+def test_raw_ore_sold_is_three_lines_and_says_nothing_of_what_it_was():
+    pressed, yes, sent = ORE_SALE
+    assert came((pressed, 0), (yes, 14_000), (sent, 14_100)) == [OreSold(T + 14_100)]
+    for other in (
+        [(sent, 0)],  # an order to refine it may be this line alone
+        [(yes, 0), (sent, 100)],
+        [(pressed, 0), (sent, 100)],
+        [(pressed, 0), (yes, ORE_YES_MS + 1), (sent, ORE_YES_MS + 100)],
+        [(pressed, 0), (yes, 5_000), (sent, 5_001 + ORE_SENT_MS)],
+        [(pressed, 0), (yes, 5_000), (yes, 6_000), (sent, 6_100)],
+    ):
+        assert came(*other) == []
+    till = Till()
+    till.take(parse(pressed), T)
+    till.new_log()
+    assert not till.take(parse(yes), T + 1) and not till.take(parse(sent), T + 2)
+    assert not came((kiosk(), 0), (pressed, 1), (yes, 2)), "it answers nothing else"
 
 
 def test_a_new_log_ends_the_wait():

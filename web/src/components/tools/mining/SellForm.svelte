@@ -16,6 +16,7 @@
     lines,
     slots,
     dirty = false,
+    at,
     onclose,
     onresult,
   }: {
@@ -25,13 +26,15 @@
     slots: Record<string, number>;
     /** Update contents has changes not saved: they'd be of what's sold too. */
     dirty?: boolean;
+    /** Where it was sold, when the game's log says so. */
+    at?: string | null;
     onclose: () => void;
     /** What went wrong, as what to say (it follows the language); null for nothing. */
     onresult: (error: Said | null) => void;
   } = $props();
 
   let why = $state<"sold" | "handed in">("sold");
-  let place = $state(untrack(() => (ship.aboard ? (ship.place ?? "") : "")));
+  let place = $state(untrack(() => at ?? (ship.aboard ? (ship.place ?? "") : "")));
   let typed = $state<Record<string, { amount?: string; got?: string }>>({});
   const set = (key: string, change: { amount?: string; got?: string }) => (typed = { ...typed, [key]: { ...typed[key], ...change } });
 

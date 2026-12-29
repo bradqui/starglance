@@ -226,6 +226,11 @@ class Tool:
         it: none that's on another."""
         return []
 
+    def unsaid_sale(self) -> dict | None:
+        """A sale in the game's log that doesn't say what was sold, and that this tool asks
+        about, as it keeps such sales: ``id``, ``t`` and ``place``."""
+        return None
+
     def titles(self, rows: list[sqlite3.Row]) -> dict[str, str]:
         """What those of these entries that it keeps are called, by their id, where that isn't
         their ``what``: a pod is what the installed game calls it."""

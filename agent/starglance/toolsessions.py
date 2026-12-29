@@ -25,7 +25,7 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
-from .buying import Bought, Sold
+from .buying import Bought, OreSold, Sold
 from .errors import Invalid, beside, said
 from .gamelog import Destroyed, Ended, Received
 from .runtime import GameState, now_ms
@@ -242,12 +242,16 @@ class ToolSessions:
         except Exception:
             self._failed("sessions", "purchases")
 
-    def sales(self, *said: Sold) -> None:
+    def sales(self, *said: Sold | OreSold) -> None:
         """The game's log says you asked to sell something, just now or before this was opened."""
         try:
             self.sold.came(*said)
         except Exception:
             self._failed("sessions", "sales")
+
+    def unsaid_sale(self) -> dict | None:
+        """The sale in the log a tool asks about since nothing says what was sold."""
+        return next((x for t in self.tools.values() if (x := t.unsaid_sale())), None)
 
     @property
     def place(self) -> str | None:

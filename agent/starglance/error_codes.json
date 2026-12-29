@@ -552,6 +552,7 @@
   "sales.did_items_asked": "An item you sell is asked about from now on.",
   "sales.did_items_by_themselves": "An item you sell is recorded by itself from now on.",
   "sales.did_next_by_themselves": "The next ones are recorded by themselves.",
+  "sales.did_ore_still_yours": "Your ore is still yours.",
   "sales.did_sold": "Sold {scu} SCU of {what} for {auec} aUEC.",
   "sales.did_sold_lines": "Sold {scu} SCU of {count} lines for {auec} aUEC.",
   "sales.did_still_yours": "{name}: still yours.",

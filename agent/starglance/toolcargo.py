@@ -1278,7 +1278,11 @@ class Cargo(Changing):
     def _sales(self) -> dict:
         """What's asked about, and what was recorded without asking."""
         seen = self.sessions.sold
-        return {"sold": seen.asks(COMMODITY, ITEMS), "by_itself": seen.by_itself()}
+        return {
+            "sold": seen.asks(COMMODITY, ITEMS),
+            "by_itself": seen.by_itself(),
+            "sold_ore": self.sessions.unsaid_sale(),
+        }
 
     def do_sale(self, ask: Ask) -> dict:
         """Yes, that was sold: all of it, or as much as is said, for what the game's log has or
