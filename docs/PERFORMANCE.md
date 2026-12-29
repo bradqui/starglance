@@ -26,7 +26,7 @@ How the pages stay light, and what every change to them must keep to. The reason
 2. **What changes often has a layer of its own, no bigger than itself**: `transform: translateZ(0)` on a box with `overflow: hidden` (not `will-change: transform`). The dial's parts, a bar's track, a tank, the heart trace.
 3. **Text stays out of such layers and out from under them.** The browser draws text painted after an overlapping layer without its sub-pixel smoothing, which changes how it looks.
 4. **A glow or shadow that follows something moving is drawn in a canvas** (`lib/glow.svelte.ts`), never by an SVG filter.
-5. **`backdrop-filter` only where something can be behind the element.**
+5. **`backdrop-filter` only where something can be behind the element.** Inside a panel that has one, or `will-change: backdrop-filter`, it can't reach past that panel, or blur what's beside it there (decision 0.1).
 6. **Readings are taken in on the beat, each message all the way through before the next** (`onNextBeat` and `flushSync` in `live.svelte.ts` and `fleet.svelte.ts`).
 
 ### Layout
