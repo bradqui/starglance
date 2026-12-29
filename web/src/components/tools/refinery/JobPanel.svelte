@@ -2,6 +2,7 @@
   // The job or the refined material picked (decision 309.1). A job: what went in, what's
   // expected, and collecting what came back, in cSCU as the terminal shows it. Before it's
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
+  import { onMe, placeSaid } from "../../../lib/cargo";
   import Ask from "../../settings/Ask.svelte";
   import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
@@ -132,7 +133,7 @@
   <p class="big num">{scu(stock.amount)} <small>{t("refinery.stock.refined")}</small></p>
   <p class="meta small">
     {[
-      stock.ship ? t("refinery.stock.in_hold", { ship: stock.ship_name ?? t("refinery.place.a_ship") }) : stock.place ? t("refinery.stock.at", { place: stock.place }) : t("refinery.place.somewhere"),
+      stock.ship ? t("refinery.stock.in_hold", { ship: stock.ship_name ?? t("refinery.place.a_ship") }) : onMe(stock.place) ? placeSaid(stock.place!) : stock.place ? t("refinery.stock.at", { place: stock.place }) : t("refinery.place.somewhere"),
       cameSaid(stock, when(stock.since, now)),
       stock.bought ? "" : runsLabel(stock.runs),
     ]

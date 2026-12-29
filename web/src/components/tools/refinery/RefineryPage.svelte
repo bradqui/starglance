@@ -3,6 +3,7 @@
   // summary; a card for each refinery with its jobs, the soonest first, and what's been
   // collected there; by material and quality; and one editor on what's picked, beside them
   // where there's room, else a dialog (a sheet on a phone). A standing tool: no session.
+  import { placeSaid } from "../../../lib/cargo";
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { didSayAll } from "../../../lib/didsay";
@@ -200,9 +201,9 @@
         </div>
         {#if !r.jobs.length && !r.stock.length}<p class="muted small">{t("refinery.places.empty")}</p>{/if}
         {#each groups.places as p (p.name.trim().toLowerCase())}
-          <article class="place" class:here={p.here} aria-label={p.name}>
+          <article class="place" class:here={p.here} aria-label={placeSaid(p.name)}>
             <header class="band">
-              <span class="pname">{p.name}</span>
+              <span class="pname">{placeSaid(p.name)}</span>
               {#if p.here}<span class="chip">{t("refinery.place.here")}</span>{/if}
               <span class="num cnt">{#if p.ready}<b class="good">{t("refinery.place.ready", { n: p.ready })}</b>{#if p.jobs.length > p.ready} · {/if}{/if}{#if p.jobs.length > p.ready}{t("refinery.place.running", { n: p.jobs.length - p.ready })}{/if}</span>
               {#if p.here && writes}<button type="button" class="set-btn small" disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ore")} onclick={() => newAt(p.name)}>{t("refinery.new.here")}</button>{/if}

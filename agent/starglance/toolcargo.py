@@ -7,7 +7,7 @@ thing there, and which of them keep something about it.
 
 - **It changes the items no other tool runs** (decision 356.4), **and any ship of yours,**
   whichever tool added it (380.4), and refined material and raw ore that's in no pod or job
-  (437.1). Pods with what's in them, and jobs, are changed by the tool that runs them, whose
+  (442.1). Pods with what's in them, and jobs, are changed by the tool that runs them, whose
   rules a bare change here would skip.
 - **What's in a ship that's moved or gone is asked about,** never dropped silently.
 """
