@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A blueprint to get, picked on a list (decision 452.1): whether you have it, and who gives it.
+  // A blueprint to get, picked on a list (decision 453.1): whether you have it, and who gives it.
   import { t } from "../../../lib/lang/lang.svelte";
   import type { Recipe } from "../../../lib/recipes";
   import { changeShopping, lineName, shopping, type Line } from "../../../lib/shopping.svelte";

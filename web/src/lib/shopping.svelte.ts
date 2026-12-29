@@ -75,7 +75,7 @@ export interface Crafting {
 export interface Line {
   id: string;
   what: string;
-  /** "item", "ship", a material's kind, or "blueprint" for the blueprint itself (452.1). */
+  /** "item", "ship", a material's kind, or "blueprint" for the blueprint itself (453.1). */
   kind: string;
   /** "count", or "SCU" for material. */
   unit: string;

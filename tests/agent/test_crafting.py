@@ -98,7 +98,7 @@ def test_a_blueprint_goes_on_a_list_by_the_games_id(shop):
 
 
 def test_a_craft_says_that_its_blueprint_is_missing(shop):
-    """It doesn't wait for it: the records may just not have it (decision 452.2)."""
+    """It doesn't wait for it: the records may just not have it (decision 453.2)."""
     lid = gun(shop)
     assert "blueprint" not in shop.line("Kestrel Carbine"), "the game's files aren't read"
     prints = shop.tools.blueprints

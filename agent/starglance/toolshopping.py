@@ -25,7 +25,7 @@ spaceport ``product/tools.md``, "Needs").
   unless the player says it's for this list alone (``loose``, on the material's own line).
 - **A line can be looted** (decision 369.3), at a place the Market or the player names, or
   anywhere. The plan has no shop for it.
-- **A line can be a blueprint to get** (decisions 452.1, 452.2), of kind ``blueprint`` and always
+- **A line can be a blueprint to get** (decisions 453.1, 453.2), of kind ``blueprint`` and always
   one. It isn't a thing: nothing in the ledger counts for it, no shop has it, and it's met while
   the Ledger's blueprints have it. The plan says which contracts give it.
 - **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the

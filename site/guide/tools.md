@@ -110,6 +110,7 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **Fill a material up.** Each one shows how much of it you have so far, like 0.3 of 0.42 SCU, and there are two ways to add to it:
   - **Use what I have** counts material from your Ledger, all of it or as much as you type. What you count for one list isn't offered to another, until you choose **Not for this list**.
   - **Enter what I got** takes any amount, with its quality if you know it, and whether you bought, looted or mined it. If you got more than the list needs, the rest stays yours. Switch off **Add to Ledger** if you only want it to count for this list. The rest isn't kept then.
+- **A blueprint** can be on a list too. An item to craft says so when you don't have its blueprint, and **Add blueprint to list** adds it. You can also add one from its page in the [Ledger](#ledger). **How** shows which contracts give it, if the game's files say. It counts as soon as the game's log says you got it, or when you click **I have this**.
 - **What you'll mine** for all your lists is together in [Quarry](#quarry), under **For your lists**, so you don't have to switch tools while you're mining.
 - **On its way** shows ore you have that turns into the material, and what's being refined. It counts once you've collected it from the refinery.
 - **Crafted** records the item as yours and takes the materials counted for the list off your records. If you got the item some other way, use **Got it another way**.
