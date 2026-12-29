@@ -12,6 +12,7 @@
   import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
+  import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { snug } from "../../../lib/snug.svelte";
@@ -339,16 +340,11 @@
   const panel = $derived(!tracks && (sel?.is === "thing" ? !!same : !!sel));
   const listShown = $derived(!(single && panel));
 
-  // A phone shows one or the other: a thing opens at its top, and Back is at the row it was.
+  // A phone shows one or the other.
   let root = $state<HTMLElement | null>(null);
-  let opened: string | null = null;
-  $effect(() => {
-    const key = single && panel ? (sel?.is === "thing" ? same!.key : sel!.key) : null;
-    if (key === opened || !root) return;
-    const from = opened;
-    opened = key;
-    if (key) root.scrollIntoView({ block: "start" });
-    else if (from) (root.querySelector(`[data-row="${CSS.escape(from)}"]`) ?? root.querySelector(`[data-ids~="${CSS.escape(from)}"]`))?.scrollIntoView({ block: "center" });
+  leftOff({
+    open: () => (single && panel ? (sel?.is === "thing" ? same!.key : sel!.key) : null),
+    row: (key) => root?.querySelector(`[data-row="${CSS.escape(key)}"]`) ?? root?.querySelector(`[data-ids~="${CSS.escape(key)}"]`),
   });
 </script>
 
@@ -461,7 +457,7 @@
               {/each}
             {:else if gone}
               {#each left.slice(0, mostGone) as x (x.id)}{@render row({ key: x.id, first: x, n: x.n, parts: [x] }, false)}{:else}<p class="none">{none}</p>{/each}
-              {#if left.length > mostGone}<div class="more"><button type="button" class="set-btn" onclick={() => (mostGone += STEP)}>{t("ledger.more.show", { n: written(Math.min(STEP, left.length - mostGone)), of: written(left.length - mostGone) })}</button></div>{/if}
+              {#if left.length > mostGone}<div class="more"><button type="button" class="set-btn" onclick={() => (mostGone += STEP)}>{left.length - mostGone > STEP ? t("ledger.more.show", { n: written(STEP), of: written(left.length - mostGone) }) : t("ledger.more.rest", { n: written(left.length - mostGone) })}</button></div>{/if}
               {#if went.length < goneN}
                 <p class="note full" class:late={goneFailed}>
                   {#if goneFailed}{t("ledger.older.failed")}<button type="button" class="set-btn small again" onclick={() => again++}>{t("ledger.again")}</button>
@@ -510,7 +506,7 @@
       {#if panel}
         {#if sel?.is === "buy"}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.purchase")}>
-            <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} places={s.places} {here} onthing={openThing} onclose={() => (sel = null)} />
+            <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} {here} onthing={openThing} onclose={() => (sel = null)} />
           </section>
         {:else if sel?.is === "faction" && reps}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.faction")}>
@@ -522,11 +518,11 @@
           </section>
         {:else if sel?.is === "add"}
           <section class="card panel-frame detail" aria-label={t("ledger.add.title")}>
-            <AddThing ships={holds} models={s.models} first={kind === "ship" ? "ship" : "item"} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
+            <AddThing ships={holds} models={s.models} first={kind === "ship" ? "ship" : "item"} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
           </section>
         {:else if same}
           <section class="card panel-frame detail" aria-label={t("ledger.picked")}>
-            <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} bought={everyPurchase.filter((p) => same.parts.some((x) => p.entries.includes(x.id)))} onbought={openPurchase} onchanged={changed} onpick={(x: Thing) => (sel = { is: "thing", key: x.id })} onclose={() => (sel = null)} />
+            <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} {here} bought={everyPurchase.filter((p) => same.parts.some((x) => p.entries.includes(x.id)))} onbought={openPurchase} onchanged={changed} onpick={(x: Thing) => (sel = { is: "thing", key: x.id })} onclose={() => (sel = null)} />
           </section>
         {/if}
       {/if}

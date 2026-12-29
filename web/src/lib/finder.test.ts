@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, noteSaid, pickable, price, recent, savedRecent, shopsFor, toParams, trust, viewed, whereabouts, type Offer } from "./finder.svelte";
+import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, noteSaid, pickable, price, recent, savedRecent, searchRows, shopsFor, toParams, trust, viewed, whereabouts, type FinderQuery, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -156,6 +156,41 @@ describe("which ships a part goes on", () => {
     const some = { size: 3, all: false, have: 2, yours: [{ name: "Test Kite", places: 4 }], others: ["Test Barge"] };
     expect(fitLine(some)).toBe("Test Kite (4), Test Barge");
     expect(fitLine({ ...some, yours: [], others: [] })).toBe("No ship you've picked so far");
+  });
+});
+
+describe("the same search again", () => {
+  const query: FinderQuery = { q: "", section: "Armor", category: "", way: "", shop: "", fits: "", sort: "near" };
+  const asked: string[] = [];
+  const stub = (total: number) => {
+    asked.length = 0;
+    vi.stubGlobal("fetch", (url: string) => {
+      const p = new URL(url, "http://x").searchParams;
+      const [from, n] = [Number(p.get("offset") ?? 0), Number(p.get("limit"))];
+      asked.push(`${from}+${n}`);
+      const rows = Array.from({ length: Math.max(0, Math.min(total - from, n)) }, (_, i) => ({ id: `r${from + i}` }));
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ total, rows }) });
+    });
+  };
+  afterEach(() => vi.unstubAllGlobals());
+  const go = async (rows: number) => (await searchRows(query, rows, new AbortController().signal)).rows.map((r) => r.id);
+
+  it("has every row Show more brought, in as few answers as it takes", async () => {
+    stub(500);
+    expect((await go(40)).length).toBe(40);
+    expect(asked).toEqual(["0+40"]);
+    stub(500);
+    const rows = await go(240);
+    expect([rows.length, new Set(rows).size, rows[239]]).toEqual([240, 240, "r239"]);
+    expect(asked).toEqual(["0+100", "100+100", "200+40"]);
+  });
+  it("ends where there's no more, and starts with a page", async () => {
+    stub(70);
+    expect((await go(120)).length).toBe(70);
+    expect(asked).toEqual(["0+100"]);
+    stub(0);
+    expect(await go(0)).toEqual([]);
+    expect(asked).toEqual(["0+40"]);
   });
 });
 

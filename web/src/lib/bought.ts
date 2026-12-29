@@ -1,6 +1,6 @@
 // What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
 // the live feed with the rest of the Ledger; older purchases are asked for.
-import { amount, goneSaid, kindRow, ME, placeSaid, SORTS, title, type KindRow, type Thing } from "./cargo";
+import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
 import { maybe, t, when, whole } from "./lang/lang.svelte";
 import { SECTIONS } from "./sections";
 import type { SaleSeen, SoldAlone } from "./sold";
@@ -299,16 +299,15 @@ export interface Place {
   /** It's there now. */
   on: boolean;
 }
-const alikeText = (a: string | null, b: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
 /** Where something bought most likely is: where it was bought, on you, or in a ship of yours that's
  * there. The page can't tell which of them you flew, so it offers the last two seen. */
 export function likely(x: Thing, from: string | null, ships: Thing[]): Place[] {
   const out: Place[] = [];
-  const at = (place: string) => ({ label: placeSaid(place), into: null, place, on: !x.in && alikeText(x.place, place) });
+  const at = (place: string) => ({ label: placeSaid(place), into: null, place, on: !x.in && samePlace(x.place, place) });
   if (from) out.push(at(from));
   if (x.kind === "ship") return out;
   out.push(at(ME));
-  const there = ships.filter((s) => s.id !== x.in && !!from && !s.in && alikeText(s.place, from)).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
+  const there = ships.filter((s) => s.id !== x.in && !!from && !s.in && samePlace(s.place, from)).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));
   for (const s of [...ships.filter((s) => s.id === x.in), ...there].slice(0, 2)) out.push({ label: t("ledger.to.ship", { ship: title(s) }), into: s.id, place: "", on: x.in === s.id });
   return out;
 }

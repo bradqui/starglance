@@ -349,13 +349,14 @@ class Shopping(Changing):
         return {"t": way, "at": shop, **{k: s[k] for k in ("shop", "place", "system")}}
 
     def do_add(self, ask: Ask) -> dict:
+        """One thing onto a list. ``list``: none is a new one called ``name`` (414.1)."""
         catalog = self._catalog(ask)
         thing = catalog.get(ask.text("item")) if catalog is not None else None
         if thing is None:
             raise Invalid("The Market doesn't list that any more.", "shopping.not_listed")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         row, ship = self._onto(ask), self._ship_for(ask)
-        name = row["name"] if row is not None else FIRST_LIST
+        name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         what = self._listed_as(thing, catalog)
 
         def work(db, touched, t):

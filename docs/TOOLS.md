@@ -17,6 +17,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
 | Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
+| Places | `placelist.py` | Every place this PC knows by name, and the one rule for when two spellings are one place |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
 | A tool | `toolmining.py` (Quarry) | One class |

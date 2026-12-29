@@ -9,6 +9,7 @@
   import { fold } from "../../../lib/motion";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Seg from "../../settings/Seg.svelte";
+  import PlaceField from "../PlaceField.svelte";
 
   let {
     ship,
@@ -84,7 +85,7 @@
 <div class="sell" transition:fold role="group" aria-label={t("sell.form.label", { name: ship.name })}>
   <div class="top">
     <div class="set-field how">{t("sell.form.why")}<Seg options={[{ id: "sold", label: t("sell.why.sold") }, { id: "handed in", label: t("sell.why.handed") }]} bind:value={why} label={t("sell.form.why")} /></div>
-    <label class="set-field">{t("sell.where")}<input class="set-input" bind:value={place} placeholder={t("sell.not_entered")} maxlength="80" /></label>
+    <PlaceField bind:value={place} label={t("sell.where")} placeholder={t("sell.not_entered")} />
   </div>
   <div class="ln head"><span>{t("sell.form.head.aboard")}</span><span class="r">{t("quarryform.unit.scu")}</span><span class="r">{why === "sold" ? t("sell.form.head.got") : t("sell.form.head.paid")}</span></div>
   {#each rows as r (r.key)}
@@ -117,7 +118,7 @@
     flex-wrap: wrap;
     gap: 8px 14px;
   }
-  .top > label {
+  .top > :global(.suggest) {
     flex: 1 1 9em;
   }
   .how {

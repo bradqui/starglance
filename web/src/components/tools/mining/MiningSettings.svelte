@@ -14,6 +14,7 @@
   import { addUp, miningCall, rateOf, sameOre, spelled, type MiningState } from "../../../lib/mining";
   import { slides } from "../../../lib/motion";
   import { snug } from "../../../lib/snug.svelte";
+  import { findNames } from "../../../lib/suggest.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
   import { whatName, type Named } from "../../../lib/toolwords";
   import { parseAmount, typedAmount } from "../../../lib/typed";
@@ -21,6 +22,7 @@
   import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import Sales from "../Sales.svelte";
   import type { SalesPart } from "../../../lib/sales";
@@ -99,7 +101,7 @@
 
 <Dialog title={t("quarryform.settings.title", { tool: t("tool.mining.name") })} wide onClose={close}>
   <div class="ms">
-    <div class="set-tabs" use:slides={tab} use:snug role="tablist" aria-label={t("quarryform.settings.title", { tool: t("tool.mining.name") })}>
+    <div class="set-tabs" use:slides={tab} use:snug={{ english: true }} role="tablist" aria-label={t("quarryform.settings.title", { tool: t("tool.mining.name") })}>
       {#each TABS as id (id)}
         <button type="button" role="tab" aria-selected={tab === id} class:on={tab === id} onclick={() => ((last = id), (error = null))}>{t(`quarryform.settings.tab.${id}`)}</button>
       {/each}
@@ -134,8 +136,7 @@
                   addOre();
                 }}
               >
-                <input class="set-input" list="sg-rate-ores" placeholder={t("quarryform.settings.rate.another")} aria-label={t("quarryform.settings.rate.another")} bind:value={newRateOre} />
-                <datalist id="sg-rate-ores">{#each mats.ores as o (o)}<option value={o}></option>{/each}</datalist>
+                <Suggest bare bind:value={newRateOre} label={t("quarryform.settings.rate.another")} placeholder={t("quarryform.settings.rate.another")} most={mats.ores.length} find={(q) => findNames(mats.ores, q)} />
                 <button type="submit" class="set-btn" disabled={!newRateOre.trim()}>{t("quarryform.add")}</button>
               </form>
             {/if}

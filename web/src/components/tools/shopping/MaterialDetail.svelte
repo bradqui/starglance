@@ -11,6 +11,7 @@
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import T from "../../T.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import JustBought from "./JustBought.svelte";
   import Shops from "./Shops.svelte";
   import Yours from "./Yours.svelte";
@@ -204,7 +205,7 @@
     <div class="form">
       <label class="set-field"><span>{weighed ? t("req.unit.scu") : t("req.form.how_many")}</span><input bind:this={amountField} class="set-input num" inputmode="decimal" maxlength="9" placeholder={t("req.material.to_go", { amount: much(m.left, "count") })} bind:value={n} /></label>
       {#if weighed}<label class="set-field"><span>{t("req.form.quality")}</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? t("req.form.quality_min", { quality: String(m.quality) }) : t("req.form.optional")} bind:value={quality} /></label>{/if}
-      <label class="set-field"><span>{t("req.form.where_it")}</span><input class="set-input" maxlength="80" placeholder={t("req.form.optional")} bind:value={place} /></label>
+      <PlaceField bind:value={place} label={t("req.form.where_it")} placeholder={t("req.form.optional")} />
       {#if priced}<label class="set-field"><span>{weighed ? t("req.form.paid_all") : t("req.form.paid_each")}</span><input class="set-input num" inputmode="numeric" placeholder={t("req.form.optional")} bind:value={paid} /></label>{/if}
     </div>
     <div class="keep"><Toggle label={t("req.enter.ledger", { tool: t("tool.cargo.name") })} hint={ledger ? t("req.enter.kept") : t("req.enter.loose")} bind:checked={ledger} /></div>
@@ -222,16 +223,7 @@
     <h3>{m.met ? t("req.how.get_rest") : t("req.how.get_it")}</h3>
     <Seg label={t("req.how.get_it")} options={HOWS} value={how} disabled={!writes || shopping.busy} fill onchange={setHow} />
     {#if how === "mine"}
-      <label class="set-field spot"
-        ><span>{t("req.how.spot")}</span><input
-          class="set-input"
-          maxlength="80"
-          placeholder={t("req.form.optional")}
-          disabled={!writes}
-          bind:value={spot}
-          onchange={setSpot}
-        /></label
-      >
+      <div class="spot"><PlaceField bind:value={spot} label={t("req.how.spot")} placeholder={t("req.form.optional")} disabled={!writes} onsave={setSpot} /></div>
       <button type="button" class="set-btn small" onclick={() => pickTool("mining")}>{t("req.open.mining", { tool: t("tool.mining.name") })}</button>
     {:else if m.quality && weighed}
       <p class="sub">{t("req.how.no_quality", { quality: String(m.quality) })}</p>

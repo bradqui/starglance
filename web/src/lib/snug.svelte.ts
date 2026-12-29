@@ -8,8 +8,9 @@
 // as scrolling with a fade). The rules are beside each row's own (`.set-tabs` in
 // settings.css, `.view-tabs` in app.css).
 //
-// English is never touched: a page in English has no `data-snug` and nothing here watches
-// it, so it looks exactly as it did. In another language the row is measured when its box
+// English isn't touched: a page in English has no `data-snug` and nothing here watches it, so it
+// looks exactly as it did. The one exception asks for it (`{ english: true }`): a row that is too
+// long for a phone in English too. In another language the row is measured when its box
 // or its words change, never per reading (docs/PERFORMANCE.md, rule 7).
 import { lang } from "./lang/lang.svelte";
 import { ENGLISH } from "./lang/languages";
@@ -30,9 +31,9 @@ function fits(row: HTMLElement): boolean {
 }
 
 /** Svelte action: `<div class="set-tabs" use:snug>`. */
-export function snug(row: HTMLElement) {
+export function snug(row: HTMLElement, too: { english?: boolean } = {}) {
   $effect(() => {
-    if (lang.tag === ENGLISH) return;
+    if (lang.tag === ENGLISH && !too.english) return;
     let asked = 0;
     const settle = () => {
       asked = 0;

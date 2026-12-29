@@ -6,7 +6,7 @@
   import { price } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { andList } from "../../../lib/mining";
-  import { addParts, shopping, target, type ForShip } from "../../../lib/shopping.svelte";
+  import { addParts, addsTo, shopping, type ForShip } from "../../../lib/shopping.svelte";
   import { timesName, wantedAt, type DockShip, type Wanted } from "../../../lib/spacedock";
 
   let {
@@ -46,7 +46,7 @@
 
   const open = $derived((shopping.part?.lists ?? []).filter((l) => !l.done));
   let to = $state("");
-  const onto = $derived(to === NEW || !open.length ? NEW : open.some((l) => l.id === to) ? to : (target(shopping.part, shopping.list)?.id ?? NEW));
+  const onto = $derived(to === NEW || !open.length ? NEW : open.some((l) => l.id === to) ? to : (addsTo()?.id ?? NEW));
   const fresh = $derived(`${name}, ${loadout}`.slice(0, 60));
   async function add() {
     const parts = some.map((p) => ({ ...(p.cls ? { cls: p.cls } : { item: p.id }), n: many(p) }));

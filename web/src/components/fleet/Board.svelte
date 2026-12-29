@@ -923,9 +923,6 @@
   main.phone .body.picking {
     grid-template-rows: auto minmax(0, 1fr);
   }
-  main.phone .body > :global(.pick.pick) {
-    margin-bottom: 0;
-  }
   main.phone .rail.rail {
     display: none;
   }

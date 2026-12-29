@@ -36,6 +36,7 @@
   import { auec, scu } from "../../lib/mining";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { madeInAll, madeLabel } from "../../lib/sales";
+  import { nowAt } from "../../lib/suggest.svelte";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -65,6 +66,9 @@
     socket: "connecting" | "open" | "closed";
     prefs: Prefs;
   } = $props();
+
+  // For the fields that ask for a place.
+  $effect(() => void (nowAt.where = where));
 
   const tool = $derived(TOOLS.find((x) => x.id === toolPick.id) ?? TOOLS[0]);
   const name = $derived(toolName(tool.id));
@@ -402,6 +406,15 @@
     max-width: 1280px;
     margin: 14px auto 24px;
     padding: 0 12px;
+  }
+  /* On a phone: the page's own margins and no more, as Fleet has them (decision 417.2). */
+  :global(html.phone) .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
   }
   /* Framed, a tool with a page of its own lays it out to the screen; another scrolls here. */
   .tools.framed {

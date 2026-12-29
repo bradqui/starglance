@@ -3,6 +3,7 @@
   // expected, and collecting what came back, in cSCU as the terminal shows it. Before it's
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
   import Ask from "../../settings/Ask.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { t, whole } from "../../../lib/lang/lang.svelte";
@@ -142,7 +143,7 @@
     <div class="fields" role="group" aria-label={t("refinery.stock.sell.label")}>
       <label class="set-field">{t("refinery.stock.sell.amount")}<input class="set-input num" inputmode="decimal" value={soldAmount} oninput={(e) => (form.amount = e.currentTarget.value)} autocomplete="off" /></label>
       <label class="set-field">{t("refinery.stock.sell.got")}<input class="set-input num" inputmode="numeric" bind:value={form.got} placeholder={typedExample(26000)} autocomplete="off" /></label>
-      <label class="set-field">{t("sell.where")}<input class="set-input" value={soldAt} oninput={(e) => (form.at = e.currentTarget.value)} placeholder={t("sell.not_entered")} maxlength="80" /></label>
+      <PlaceField bind:value={() => soldAt, (v) => (form.at = v)} label={t("sell.where")} placeholder={t("sell.not_entered")} />
     </div>
     <div class="foot">
       <span class="said small" class:warn={!!(error || sellWrong)} aria-live="polite">{error?.() || sellWrong || (got != null && amount ? t("refinery.stock.sell.rate", { price: whole(Math.round(got / amount)) }) : "")}</span>
@@ -158,7 +159,7 @@
           {#each ships.filter((s) => s.id !== stock.ship) as s (s.id)}<option value={s.id}>{t("refinery.hold_of", { ship: s.name })}</option>{/each}
         </select>
       </label>
-      {#if form.to === "station"}<label class="set-field">{t("refinery.stock.move.which")}<input class="set-input" bind:value={form.place} placeholder={t("refinery.stock.move.example")} maxlength="80" /></label>{/if}
+      {#if form.to === "station"}<PlaceField bind:value={form.place} label={t("refinery.stock.move.which")} />{/if}
     </div>
     <div class="foot">
       <span class="btns">

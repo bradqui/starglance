@@ -20,6 +20,7 @@ from starglance_shared.prices import SHIPS, games_own
 from .errors import Did, Invalid, Own, auec, did, reputation, scu, sentences
 from .errors import plain as short
 from .goods import SORTS
+from .placelist import alike, fold
 from .toolblueprints import plain
 from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
@@ -674,6 +675,14 @@ class Cargo(Changing):
         facts, yours = self.sessions.ships, self.sessions.yours.models()
         ships = sorted(facts.ships.values(), key=lambda s: s.name.casefold()) if facts else []
         return {"ships": [{"cls": s.cls, "name": s.name, "have": yours[s.cls]} for s in ships]}
+
+    def do_places(self, ask: Ask) -> dict:
+        """Every place this PC knows by name, for a field that asks for one (decision 415.1):
+        those you've used, the last first, then the rest, each with where it is."""
+        yours = self.ledger.used_places()
+        have = {fold(p.label) for p in yours}
+        rest = [p for p in self.ledger.known_places().all() if fold(p.label) not in have]
+        return {"yours": [p._asdict() for p in yours], "rest": [p._asdict() for p in rest]}
 
     def do_blueprints(self, ask: Ask) -> dict:
         """Every blueprint the player's game files have. Asking is when they're read, once per
@@ -1391,7 +1400,7 @@ class Cargo(Changing):
         if into is None and place is None:
             raise Invalid("Where is it now?", "cargo.where_now")
         there = into["id"] if into is not None else None
-        if h["container_id"] == there and (there or h["place"] == place):
+        if h["container_id"] == there and (there or alike(h["place"], place)):
             raise Invalid("It's there already.", "cargo.there_already")
         own = [x for x in self.ledger.things(h["id"]) if x["how"] != FITTED and self._changes(x)]
         stay = self._answer(ask, h, own)

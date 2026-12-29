@@ -19,15 +19,19 @@ Nothing here knows any tool. Callers run changes inside ``ToolStore.write`` and 
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import uuid
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from starglance_shared import Location
 
 from .errors import Invalid
+from .placelist import Place, PlaceList, fold, where_you_are
 from .toolstore import ToolStore
+
+log = logging.getLogger(__name__)
 
 EPS = 0.0005
 """Amounts are SCU to three places; anything smaller is nothing."""
@@ -111,7 +115,7 @@ def rounded(x: float) -> float:
 def placed(label: str | None) -> str:
     """A place as it's kept: what's on you is ``ME``, however it was typed."""
     label = (label or "").strip()
-    return ME if label.casefold() == ME.casefold() else label
+    return ME if fold(label) == fold(ME) else label
 
 
 def merge(a: Came, b: Came) -> Came:
@@ -153,6 +157,10 @@ def shares(amount: int, parts: dict[str | None, float]) -> dict[str | None, int]
 class Ledger:
     def __init__(self, store: ToolStore) -> None:
         self.store = store
+        self.known_places: Callable[[], PlaceList] = PlaceList
+        """The places there are, as far as this PC can tell (``placelist``)."""
+        self.here: Location | None = None
+        """Where the game says you are."""
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -161,21 +169,101 @@ class Ledger:
     # ------------------------------------------------------------ places
 
     def place(self, db: sqlite3.Connection, label: str | None, at: Location | None = None):
-        """The place shown as ``label``, new or known (typed twice, it's one). ``at``: where
-        the game says you are, kept with it when that's the place it names."""
-        label = placed(label)
+        """The place shown as ``label``, new or known: one of yours however it's spelled
+        (``fold``), else as the list of places has it. ``at``: where the game says you are, kept
+        with it when that's the place it names, in the game's own spelling."""
+        label = where_you_are(placed(label), at or self.here)
         if not label:
             return None
-        db.execute("INSERT INTO places (label) VALUES (?) ON CONFLICT (label) DO NOTHING", (label,))
         row = db.execute("SELECT * FROM places WHERE label = ?", (label,)).fetchone()
-        if at is not None and label == (at.landing or at.body):
+        if row is None:
+            same = (
+                r
+                for r in db.execute("SELECT * FROM places ORDER BY id")
+                if fold(r["label"]) == fold(label)
+            )
+            row = next(same, None)
+        if row is None:
+            new = self.known_places().get(label)
+            label, *facts = new if new is not None else (label, None, None)
+            db.execute("INSERT INTO places (label, system, body) VALUES (?, ?, ?)", (label, *facts))
+            row = db.execute("SELECT * FROM places WHERE label = ?", (label,)).fetchone()
+        named = where_you_are(at.landing or at.body or "", at) if at is not None else ""
+        if named and fold(label) == fold(named):
             facts = (at.system or row["system"], at.body or row["body"], at.landing)
             if facts != (row["system"], row["body"], row["landing"]):
                 db.execute(
                     "UPDATE places SET system = ?, body = ?, landing = ? WHERE id = ?",
                     (*facts, row["id"]),
                 )
+            if named != row["label"]:  # not when another has it: they're joined at the next start
+                db.execute("UPDATE OR IGNORE places SET label = ? WHERE id = ?", (named, row["id"]))
         return row["id"]
+
+    def join_places(self, t: int) -> int:
+        """Places from before one spelling was kept: those that differ only by ``fold`` become
+        one, and how many went is returned (decision 415.2). What you have and what's gone point
+        at the one that stays. Nothing else changes: two lines of a material stay two, since each
+        has its own origins and claims. What a join did is in its event, enough to part them."""
+        rows = self.db.execute(
+            "SELECT p.*, (SELECT COUNT(*) FROM holdings WHERE place_id = p.id) AS n FROM places p"
+        ).fetchall()
+        same: dict[str, list[sqlite3.Row]] = {}
+        for r in rows:
+            same.setdefault(fold(r["label"]), []).append(r)
+        groups = [
+            g for g in same.values() if len(g) > 1 and len({r["system"] for r in g} - {None}) < 2
+        ]
+        if not groups or self.store.newer:
+            return 0
+        went = 0
+        with self.store.write() as db:
+            for group in groups:
+                known = self.known_places().get(group[0]["label"])
+                own = known.label if known is not None else None
+                stays, *others = sorted(
+                    group, key=lambda r: (r["landing"] is None, r["label"] != own, -r["n"], r["id"])
+                )
+                gone = []
+                for r in others:
+                    held = [
+                        h["id"]
+                        for h in db.execute(
+                            "SELECT id FROM holdings WHERE place_id = ?", (r["id"],)
+                        )
+                    ]
+                    db.execute(
+                        "UPDATE holdings SET place_id = ? WHERE place_id = ?",
+                        (stays["id"], r["id"]),
+                    )
+                    db.execute("DELETE FROM places WHERE id = ?", (r["id"],))
+                    was = {k: r[k] for k in ("id", "label", "system", "body", "landing")}
+                    gone.append({**was, "holdings": held})
+                facts = {
+                    k: next((r[k] for r in (stays, *others) if r[k] is not None), None)
+                    for k in ("system", "body", "landing")
+                }
+                db.execute(
+                    "UPDATE places SET system = ?, body = ?, landing = ? WHERE id = ?",
+                    (*facts.values(), stays["id"]),
+                )
+                self.store.event(
+                    db,
+                    tool="ledger",
+                    t=t,
+                    subject="place",
+                    subject_id=str(stays["id"]),
+                    kind="joined",
+                    source="assumed",
+                    data={
+                        "label": stays["label"],
+                        "was": {k: stays[k] for k in facts},
+                        "joined": gone,
+                    },
+                )
+                went += len(others)
+        log.info("Tool records: %d places spelled in two ways are one now", went)
+        return went
 
     # ------------------------------------------------------------ entries
 
@@ -229,14 +317,29 @@ class Ledger:
         return late, every - late
 
     def places(self) -> list[dict]:
-        """Where the things you have are, and what the game said of each place, if it has."""
-        return [
-            dict(r)
-            for r in self.db.execute(
-                "SELECT label, system, body, landing FROM places WHERE id IN "
-                "(SELECT place_id FROM holdings WHERE phase != 'gone') ORDER BY label"
-            )
-        ]
+        """Where the things you have are, and where each place is: as the game said when you
+        were there, else as the list of places has it."""
+        rows = self.db.execute(
+            "SELECT label, system, body, landing FROM places WHERE id IN "
+            "(SELECT place_id FROM holdings WHERE phase != 'gone') ORDER BY label"
+        )
+        return [{**dict(r), **self._located(r)} for r in rows]
+
+    def _located(self, r: sqlite3.Row) -> dict:
+        known = self.known_places().get(r["label"]) if r["system"] is None else None
+        if known is not None:
+            return {"system": known.system, "body": known.body}
+        return {"system": r["system"], "body": r["body"]}
+
+    def used_places(self) -> list[Place]:
+        """Every place you've had something at, the last first."""
+        rows = self.db.execute(
+            "SELECT p.label, p.system, p.body FROM places p LEFT JOIN holdings h "
+            "ON h.place_id = p.id WHERE p.label != ? GROUP BY p.id "
+            "ORDER BY MAX(h.last_known) DESC, p.id DESC",
+            (ME,),
+        )
+        return [Place(r["label"], **self._located(r)) for r in rows]
 
     def counts(self) -> dict[str, float]:
         """How much of each entry something counts on: a list, an op."""

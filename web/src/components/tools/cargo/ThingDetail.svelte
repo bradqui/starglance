@@ -2,7 +2,7 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Spot, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
@@ -24,14 +24,13 @@
     back,
     writes,
     ships,
-    places,
     here,
     bought = [],
     onbought,
     onpick,
     onchanged,
     onclose,
-  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; places: Spot[]; here: string; /** The purchases it came from. */ bought?: Purchase[]; onbought?: (id: string) => void; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
+  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; here: string; /** The purchases it came from. */ bought?: Purchase[]; onbought?: (id: string) => void; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
 
   const it = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
@@ -115,7 +114,7 @@
 </section>
 
 {#if writes && it.free && !gone && same.parts.length === 1}
-  <Changes thing={it} {all} {ships} {places} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
+  <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
 {/if}
 
 {#if bought.length}
