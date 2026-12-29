@@ -116,6 +116,7 @@ describe("what the agent says to a tool's page (decisions 336.1 and 375.1)", () 
     // The tool a sentence names is said by the page's own name for it, by the part's id.
     const named = partSaid({ id: "cargo", error: "Ledger can't show its records right now. They're safe.", error_code: "tools.tool_cant_show", error_values: { tool: "Ledger" } });
     expect(named?.()).toBe("Ledger can't show its records right now. They're safe.");
+    // (No supplied language renames a tool, decision 422.1: a language of the player's own may.)
     showWords("de", [{ "tool.cargo.name": "Hauptbuch", "error.tools.tool_cant_show": "{tool} kann seine Daten gerade nicht anzeigen." }]);
     expect(named?.()).toBe("Hauptbuch kann seine Daten gerade nicht anzeigen.");
     french();

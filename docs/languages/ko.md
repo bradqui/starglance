@@ -43,7 +43,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | contract / objective | 계약 / 목표 |
 | incapacitated | 행동 불능 |
 | Tools | 도구 |
-| Quarry / Refinery / Market / Requisitions / Ledger (the tools' names) | 채광장 / 정제소 / 마켓 / 조달 / 장부 |
+| Quarry / Refinery / Market / Requisitions / Ledger | The same: the tools' names, the same in every language (decision 422.1). A particle follows the way the name is said (Ledger를, Market을), and where a sentence takes any tool as `{tool}` it keeps to particles that don't change (에, 에서, 의) or says "{tool} 도구". A refinery in the game is 정제소 |
 | session, run (a mining session) | 세션 (채광 세션) |
 | records / history (in Tools) | 기록 / 내역 |
 | job (a refinery job) | 작업 |
@@ -72,7 +72,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | Gone (what left your hands) | 이제 없는 것 |
 | on its way (ore that becomes a material) | 확보 예정 |
 | entered / assumed / seen in the game | 입력 / 추정 / 게임에서 확인 |
-| Spacedock (the tool's name) | 우주 도크 |
+| Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | 마운트 (never 거치대, a rack, or 슬롯, a mining pod's or a module's) |
 | a ship's part | 부품 |
 | as it comes / comes with it / comes empty | 기본 상태 / 기본 장착 / 기본은 비어 있음 |
@@ -129,14 +129,14 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 6. **Windows' and Discord's own words,** which were written from memory of their Korean interfaces.
 7. **Colors:** 황색, 적색 and 녹색 for status, while the wing colors use 호박색 and 초록.
 8. **Tight labels:** the roster's tags (휴전, 금지, 서버, 부상) and 방어막 on a narrow card.
-9. **The tools' names:** 채광장 (Quarry), 정제소 (Refinery), 마켓 (Market), 조달 (Requisitions) and 장부 (Ledger). They stand in the top bar's pick list and inside sentences.
+9. **The tools' names** were 채광장, 정제소, 마켓, 조달, 우주 도크 and 장부 until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Does a sentence read right with one in Latin letters (Ledger에 넣었습니다.)?
 10. **포드 for a mining ship's pod,** everywhere in Quarry, the Ledger and Spacedock. The game's item is 광물 포드 (Ore Pod), and that is what a ready-made kind without a name is called here. It was 가방 until the app took the game's word. The Ledger's small tile says POD.
 11. **재료 for material.** The game has 원료, 소재 and 자원 in different places; 재료 is what crafting games usually say.
 12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 반영 (counted for a list), 경유지 (stop), 내 단가 (your rates).
 13. **What can't be undone in Tools:** removing a ship or pods with what's aboard (the sentences that end 채광한 양은 그대로 집계됩니다), starting new records, and switching UEX's price lists on and off.
 14. **내역 for History inside Tools,** because 기록 there is your records. Elsewhere history is still 기록.
 15. **The one switch and the one question for everything from FleetYards.net** (`display.fleetyards.*`, `fleetyards.ask.*`, `holo.ask.question`, `spacedock.model.show_title`): they are locked. A yes is “예”는 Starglance가 거기서 가져와 표시하는 모든 것에 해당합니다, and what FleetYards sees is 내 IP 주소와 내가 어떤 함선과 아이템을 여는지 알게 됩니다.
-16. **우주 도크 (Spacedock) and 마운트 (mount).** The game writes 마운트 for a fixed or gimbal mount and 거치대 for a rack, so a mount is never 거치대 here.
+16. **마운트 (mount).** The game writes 마운트 for a fixed or gimbal mount and 거치대 for a rack, so a mount is never 거치대 here.
 17. **The parts' names against the game's own.** 기총 (gun), 포탑 (turret), 방어막 생성 장치, 동력 장치, 인양 헤드 and 퀀텀 저지 장치 are the game's. 폭탄 거치대 (bomb rack) is not: the game says 대포 거치대, which reads as a cannon's. 도구 암, 유틸리티 포탑 and 인양 모듈 have no name in the game's Korean.
 18. **A destroyed ship** (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 파괴됨, 다시 청구, and what's lost after a label (잃는 것: 포드 4개, …), because the list can be one thing or several.
 19. **습득 for loot,** now a way to get a line too (3개 습득 예정), and the ten places under `market.loot.kind.*`. The game's Korean has none of them yet and shows their English names: this file says 분쟁 지대 (Contested zones), 유통 센터 (Distribution centers), 궤도 레이저 플랫폼, QV 브레이커 스테이션, QV 추출 스테이션, QV 물류 스테이션 and 오리슨 공성전, and keeps Onyx, Farro, Lazarus and QV in Latin letters. Players may say 루팅 and 컨테스티드 존.
@@ -240,4 +240,4 @@ Read these first, because the translator wasn't sure:
 14. `error.mining.did_difference_shared` (차이는 {bag}의 몫을 함께 나누던 포드들에서 가져왔거나 그 포드들에 되돌렸습니다.): "the pods that shared with it" are the pods on the same rack.
 15. `error.shopping.did_*` after a colon: what a line's way of getting it is now (아무 상점에서 구매합니다, {shop}, {place}에서 구합니다, 제작합니다, 품질은 상관없습니다).
 16. `error.lists.*` without a full stop (UEX에 연결할 수 없습니다, UEX가 혼잡합니다): they stand before a full stop in `market.lists.failed_hint`.
-17. `error.shopping.price_needs_purchase` (지불한 금액은 장부에서 구매한 것으로 기록된 것에 붙습니다.) and `error.cargo.did_list_wants_again` (조달의 한 목록에 다시 필요해졌습니다.): the English is short and the Korean guesses.
+17. `error.shopping.price_needs_purchase` (지불한 금액은 Ledger에서 구매한 것으로 기록된 것에 붙습니다.) and `error.cargo.did_list_wants_again` (Requisitions의 한 목록에 다시 필요해졌습니다.): the English is short and the Korean guesses.

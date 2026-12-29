@@ -44,8 +44,8 @@ The form of address is "du", as the game's German uses.
 | refined material | raffiniertes Material |
 | uninstall | deinstallieren, and „entfernen“ where Windows' box says remove |
 | tool, Tools (the view) | Werkzeug, Werkzeuge |
-| Quarry / Refinery / Market | Steinbruch / Raffinerie / Markt |
-| Requisitions / Ledger | Beschaffung / Hauptbuch |
+| Quarry / Refinery / Market | Quarry / Refinery / Market: the tools' names, the same in every language (decision 422.1). A refinery in the game is a Raffinerie |
+| Requisitions / Ledger | Requisitions / Ledger, the same way |
 | session / run | Sitzung / Tour |
 | records | Aufzeichnungen |
 | mining / mined | Bergbau / abgebaut |
@@ -74,7 +74,7 @@ The form of address is "du", as the game's German uses.
 | used / sold / handed in / lost / gone | verbraucht / verkauft / abgegeben / verloren / weg |
 | process (a refinery's) | Verfahren |
 | reputation | Ruf |
-| Spacedock | Raumdock |
+| Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | Steckplatz |
 | ship part | Teil |
 | as it comes, comes with / inside it | ab Werk / verbaut |
@@ -122,7 +122,7 @@ The form of address is "du", as the game's German uses.
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
 
-The tools' names go into sentences as `{tool}`. Where the English names one tool, the German takes its gender: "den {tool}", "im {tool}" and "aus dem {tool}" for Markt, "im {tool}" for Steinbruch, "die {tool}" for Beschaffung, "ins {tool}" for Hauptbuch, "das {tool}" for Raumdock ("Das {tool} liest seine Schiffe"). Where it can be any tool, the sentence needs no article: "unter {tool}", "{tool} öffnen". A new name for a tool has to fit those, or they change with it.
+The tools' names stay as English has them (decision 422.1) and go into a sentence without an article, as an app's name does: "in Ledger", "aus Market", "{tool} öffnen", "wenn du {tool} öffnest", "{tool} liest seine Schiffe". Most sentences take the name as `{tool}`, so none can fit an article to it. Where the English says "your Ledger" it's "dein Ledger".
 
 Short times are "{h} h {m} min" and "3 Tg.", "5 Mon.", "2 J." for a price's age. The price lists' sections keep their English letters (SHIP, FPS, ARM), since the section's English name stands beside them.
 
@@ -140,16 +140,16 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 8. **A ship takes "die"** ("an Bord der {ship}"), which is wrong for a ground vehicle.
 9. **What you share** (`agent.share.*`), the pairing page (`pair.*`) and the hub's sign-in messages (`hubpage.*`): they say what is shared and who is let in, so they must say exactly what the English says. `hubpage.no_account.text` names the invite page's button as this file has it, „Mit Discord beitreten“.
 10. **An op report's lines** (`opreport.line.*`): they start with a name and have no full stop. A hostile ship is "{who} hat einen Feind zerstört: {target}", so that the ship's name needs no article.
-11. **The tools' names:** Steinbruch, Beschaffung and Hauptbuch are this file's own. Would "Mine", "Bedarf" or "Bestand" be expected?
+11. **The tools' names** were Steinbruch, Raffinerie, Markt, Beschaffung, Raumdock and Hauptbuch until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Does a sentence read right with one and no article ("Es steht nicht in Ledger.", "In Market ansehen")?
 12. **"Kapsel" for a mining pod,** after the game's "Erzkapsel" for an ore pod (it was "Sack" while the app said bag), "Kapselplatz" for its slot, "KAPS." on the Ledger's small tile, and "Halterung" for the rack the pods sit on.
 13. **"Raffinieren" and "raffiniert",** where the game's own terminal says "Erz verarbeiten", and "Job" for a refinery job, since "Auftrag" is a contract.
 14. **"Herstellen" for craft, "Bauplan" for blueprint and "erbeutet" for looted:** the game's German has no settled word for them yet. "Ausleihen" for rent is the game's own.
 15. **"Posten" for a line** of a list or of a ship's contents, and "Tour" for a mining run.
-16. **"Deine Preise" for your rates** in Steinbruch, beside the shops' prices in Markt.
+16. **"Deine Preise" for your rates** in Quarry, beside the shops' prices in Market.
 17. **Short ones made to fit:** "ITEM" on a tile, "+ Dazu" for + Add, "Nachtrag" for a session entered afterwards, "Ohne Angabe" for Not entered, "In Arbeit" for Refining, "Minimal" and "Maximal" for the lowest and best quality.
 18. **The trust questions in the tools:** UEX's price lists, pictures from FleetYards, Capture Cargo's screenshots, starting new records, and what removing a ship or a pod loses.
 19. **"Steckplatz" for a ship's mount,** for guns and racks as for shields and coolers, where players may say "Hardpoint". "Waffenhalterung" is the game's own word for a gun mount, and "Halterung" alone stays the rack a mining pod sits on.
-20. **"Raumdock" for Spacedock,** "ab Werk" for a ship as it comes and "verbaut" for what's inside it.
+20. **"ab Werk" for a ship as it comes,** and "verbaut" for what's inside it.
 21. **What FleetYards sees and what a destroyed ship loses:** `market.mounts.*`, `spacedock.ship.whole`, `fetching` and `inside_ask`, `spacedock.mounts.get`, `spacedock.model.*`, `quarryform.remove.says.*`. They must say exactly what the English says.
 22. **"Bei der Versicherung wieder einfordern" for claiming a ship again** (`ledger.change.destroyed_title`), after the game's "Fahrzeugversicherung einfordern". Players say "claimen".
 23. **The game's own words for parts and figures, where they sound odd:** "Schildleistung" for shield health, "Raketenständer" beside "Bombenhalter", "Flugadapter" for a flight blade, "Quantenverzögerungsgerät" for an interdiction device, "Bergbaumodul" for a mining laser's module, "Kapsel" for a pod on a ship's mount and for a mining pod alike, and "Streuung" for a gun's spread and for a rock's cluster alike.
@@ -228,12 +228,12 @@ Read these first:
 10. **The lines that follow another** and lean on it: "{count} Kapsel verloren." (with the ship) and "Seine Kosten wurden auch zurückgenommen." (the job's), "{bags} darin verstaut, mit dem, was drin ist.", "{scu} SCU darin sind verloren; …" for one pod and for several.
 11. **`error.mining.did_had_*_not_filling`,** "(wurde nicht befüllt, also nicht abgebaut)": the English "it" is whatever the ore was in, so the German names nothing.
 12. **`error.shopping.did_not_all_counted`,** "Nicht das ganze Material dafür ({materials}) wurde hier gezählt.", and **`error.shopping.did_had_counted`,** "{amount} aus deinem Bestand gezählt."
-13. **What a device did to a tool** (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "hat dein Hauptbuch geändert", "hat deine Steinbruch-Aufzeichnungen geändert", "hat deine Listen in der Beschaffung geändert".
+13. **What a device did to a tool** (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "hat dein Ledger geändert", "hat deine Quarry-Aufzeichnungen geändert", "hat deine Listen in Requisitions geändert".
 14. **The screenshots Capture Cargo deletes** (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says.
-15. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: {part} montiert.", "{loadout} ist jetzt an {ship}.", "An {ship} ist, was ab Werk kommt.", "{count} Teil ans Schiff verschoben, {added} zu deinem Hauptbuch hinzugefügt.", "{count} Teile abgenommen, jetzt ohne Ortsangabe." They stand with a participle, so one and many read alike, and "{part} aus deinem Bestand gehört zu einem anderen Schiff und bleibt dort." needs no article for the part.
+15. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: {part} montiert.", "{loadout} ist jetzt an {ship}.", "An {ship} ist, was ab Werk kommt.", "{count} Teil ans Schiff verschoben, {added} zu deinem Ledger hinzugefügt.", "{count} Teile abgenommen, jetzt ohne Ortsangabe." They stand with a participle, so one and many read alike, and "{part} aus deinem Bestand gehört zu einem anderen Schiff und bleibt dort." needs no article for the part.
 16. **Where a part is, in a few words** (`error.shopping.where_*`, `error.spacedock.where_on`): "in {holder}", "an {ship}", "für {list} erhalten", "ohne Ortsangabe". They follow "Du hast es, " on the page.
 17. **`error.spacedock.needs_blade`** says "Flugadapter", this file's word for a flight blade, and **`error.notice.changed_loadout`** "hat die Ausrüstung eines Schiffs geändert".
-18. **What the Ledger says about a purchase** (`error.bought.*`): "{name}: im Hauptbuch.", "{name}: zurückgenommen." followed by "Es gehört dir nicht und hat nichts gekostet.", "{kind}: ab jetzt verbucht." with a participle, so that a kind in the singular or the plural reads alike, and "Etwas: …" for a purchase with no name yet.
+18. **What the Ledger says about a purchase** (`error.bought.*`): "{name}: in Ledger.", "{name}: zurückgenommen." followed by "Es gehört dir nicht und hat nichts gekostet.", "{kind}: ab jetzt verbucht." with a participle, so that a kind in the singular or the plural reads alike, and "Etwas: …" for a purchase with no name yet.
 19. **Sentences that follow another in one line:** "{faction}: weiterhin {rank}." then "Gezählt wird ab hier."; "„Gekauft“ und „Weg“ zeigen die letzten {days} Tage." then "Nichts wird gelöscht."
 20. **Where a thing is, with On me** (`error.shopping.where_on_me`, `where_in_on_me`): "Bei mir" keeps its capital as the place's label, "in {holder}, Bei mir".
 21. **`error.sales.did_items_asked`** ("Nach einem Gegenstand, den du verkaufst, wird ab jetzt gefragt.") and **`error.bought.did_lists_ask`** ("Nach dem, was eine Liste verlangt, wird ab jetzt gefragt."): the English passive is terse, and the German follows it.

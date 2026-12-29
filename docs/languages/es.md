@@ -46,7 +46,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | refined material | material refinado |
 | remove (uninstall) | quitar |
 | Tools / tool | Utilidades / utilidad |
-| Quarry / Refinery / Market / Requisitions / Ledger | Cantera / Refinería / Mercado / Requisiciones / Libro mayor |
+| Quarry / Refinery / Market / Requisitions / Ledger | The same: the tools' names, the same in every language (decision 422.1). A refinery in the game is a refinería |
 | session, run | sesión (one word for both) |
 | records / history | registros / historial |
 | mining / to mine / mined | minería / minar / minado |
@@ -72,7 +72,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | entered / worked out, assumed / seen | introducido / deducido, supuesto / visto en el juego |
 | station / inventory / terminal | estación / inventario / el terminal |
 | coolers / power plants / quantum drives / jump drives / missile racks | radiadores / generadores / motores cuánticos / vinculadores de salto / portamisiles |
-| Spacedock | Astillero |
+| Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | anclaje, after the game's "punto de anclaje"; never "ranura", which is a pod's slot |
 | gun mount (a gimbal) / turret | afuste de armas / torreta |
 | ship part | componente |
@@ -137,14 +137,14 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 7. For Latin America: whether "la PC" and "Advertencia / Turbo / Ruido" read right.
 8. What you share (`agent.share.*`), the pairing page (`pair.*`) and the hub's sign-in messages (`hubpage.*`): they say what is shared and who is let in, so they must say exactly what the English says. `hubpage.no_account.text` names the invite page's button as this file has it, «Unirme con Discord», and `hubpage.suspended.title` is "Pertenencia suspendida", so that it fits anybody.
 9. An op report's lines (`opreport.line.*`), in the simple past in both files: "{who} consiguió una baja", "{who} cayó" for downed, "{who} destruyó un hostil: {target}" so that the ship's name needs no article.
-10. The five tools' names, "Requisiciones" and "Libro mayor" most of all, and "Utilidades" for Tools.
+10. "Utilidades" for Tools. (The tools' own names were Cantera, Refinería, Mercado, Requisiciones, Astillero and Libro mayor until decision 422.1, and stay English now.)
 11. "mena" for ore, the game's own word (REFINAR MENA), and "minar / minado" for mining it, where the game also says "extraer".
 12. "UCE" and "cUCE" for SCU and cSCU, as the game's Spanish writes them, against what the cargo panel and the refinery terminal show.
 13. "trabajo" for a refinery job, "soporte" for the rack a mining ship's pods sit on, "ranuras" for its slots, and "en la bodega" for stowed.
 14. "sesión" for both session and run, and "cubierta" for a line of a list that is met.
 15. Tight labels in Tools: "TRAB.", "OBJ.", "Rend., cUCE", "Manual" for a session entered afterwards, "Capturas" for the Screenshots tab.
-16. A tool's name inside a sentence has no article ("Termínala antes en Cantera", "Abrir Mercado").
-17. "Astillero" for Spacedock, and "anclaje" for a mount: the game says "punto de anclaje" for a fixed mount and "afuste" for a gun's.
+16. A tool's name inside a sentence has no article ("Termínala antes en Quarry", "Abrir Market").
+17. "anclaje" for a mount: the game says "punto de anclaje" for a fixed mount and "afuste" for a gun's.
 18. A size is "S3" (`spacedock.size`, `spacedock.mount.sized`, `spacedock.mount.sized_range`, `item.stat.value.holds`), as players write it, while the game's Spanish writes "T3" ("Cañón XIAN T3"). Which should it be?
 19. "Cápsula" for a pod, the game's word ("Cápsula de minería"), in Quarry, the Ledger and Spacedock: "Cápsula 3", "+ Cápsulas", "ranuras para cápsulas", and "CÁPS." on the Ledger's small tile.
 20. A part's figures (`item.stat.*`, `spacedock.fig.*`) against the game's own screens: "Daño por segundo", "Cadencia", "Fija en", "Guiado por", "Integridad del escudo", "Se carga en", "Vuelve tras", and "Utilitarios" for the Utility group.
@@ -220,7 +220,7 @@ What a tool says after a change (`error.<tool>.did_*`), Capture Cargo's notes (`
 
 In those lines a name that comes from the page (a pod, a thing, a list, a place) has nothing that agrees with it: a word and a colon in front ("Quitado: {bags}."), a verb that fits one and many ("Se queda en {place}: {bags}."), or no verb at all ("{bags} en la bodega de {ship}."). Only a ship is feminine, as on the page ("Sigue siendo tuya."), and a thing sold, used or lost is masculine ("{name}: vendido.", "{count} × {name}: vendidos."). Where both files can say the same, the line has no perfect and no simple past, so most of them are in `es.json` only.
 
-Spacedock's lines (`error.spacedock.*`, added on 2026-12-26 with the thirteen `error.shopping.*` about parts for a ship) keep to the same rule: a loadout's, a part's, a ship's or a livery's name has nothing that agrees with it ("{ship} lleva ahora {loadout}.", "Ya tenías {part}, pero es de otra nave y se queda ahí.", "También se quita {part}, junto con lo que había ahí."), and where a second number can be one or many it stands after a colon ("{count} componente movido a la nave; añadidos a tu Libro mayor: {added}."). None of them has a perfect or a simple past, so all are in `es.json` only.
+Spacedock's lines (`error.spacedock.*`, added on 2026-12-26 with the thirteen `error.shopping.*` about parts for a ship) keep to the same rule: a loadout's, a part's, a ship's or a livery's name has nothing that agrees with it ("{ship} lleva ahora {loadout}.", "Ya tenías {part}, pero es de otra nave y se queda ahí.", "También se quita {part}, junto con lo que había ahí."), and where a second number can be one or many it stands after a colon ("{count} componente movido a la nave; añadidos a tu Ledger: {added}."). None of them has a perfect or a simple past, so all are in `es.json` only.
 
 An answer to a program that asked wrongly keeps the field's name and translates around it ("grants es una lista", "role es member, officer o admin"). The lines a device's name goes in front of are in the simple past in both files, as "usó" is on the page ("cambió tus disposiciones").
 
@@ -242,9 +242,9 @@ Read these first:
 14. The lines that follow another and lean on it: "Sigue siendo tuya, con {count} cápsulas dentro." and "Su coste también se anula." (the ship's, the job's), "{bags}: en su bodega, con lo que haya dentro.", "La nave sigue siendo tuya, vacía."
 15. The questions about what is inside something (`error.cargo.aboard_*`): "¿Van con ello, o se quedan donde están?" after the page's "Va con ello", and for a ship that goes "¿Tampoco lo tienes ya, o aún lo tienes?" after the page's "Tampoco lo tengo" and "Aún lo tengo".
 16. `error.shopping.did_had_counted` ("{what}: {amount} de lo que ya tenías, para esta lista."), `did_counted_here` ("{what}: {amount}, solo para esta lista.") and `did_rest_is_yours` ("Aquí solo cuenta una parte, {amount} UCE, y el resto es tuyo para usarlo."): each says less literally what the English says, so that no verb has to agree with the amount.
-17. What a device did to a tool (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "cambió tu Libro mayor", "cambió tus registros de Cantera", "cambió tus listas de Requisiciones".
+17. What a device did to a tool (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "cambió tu Ledger", "cambió tus registros de Quarry", "cambió tus listas de Requisitions".
 18. The screenshots Capture Cargo deletes (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says. "CARGO … SCU" in `error.capture.note_no_total` is the game's panel as the English has it: does a game in Spanish show "UCE" there?
-19. What the Ledger says after a purchase (`error.bought.*`): "{name}: en tu Libro mayor.", "{name}: compra retirada." followed by "No es tuyo, y no costó nada.", "{name}: de alquiler, así que no es una de tus naves.", and "Algo" where a purchase has no name yet ("Algo: de nuevo en «Compras».").
+19. What the Ledger says after a purchase (`error.bought.*`): "{name}: en tu Ledger.", "{name}: compra retirada." followed by "No es tuyo, y no costó nada.", "{name}: de alquiler, así que no es una de tus naves.", and "Algo" where a purchase has no name yet ("Algo: de nuevo en «Compras».").
 20. An amount in UCE is feminine and plural, as elsewhere in the file: "{scu} UCE de {name}: vendidas.", "perdidas", "usadas", beside "{name}: vendido." for a thing.
 21. `error.shopping.did_counted` is "Contado para {list}: {amount} × {what}.", a word and a colon in front so that nothing agrees with the amount, and `error.reputation.did_rank_again` and `did_counting_from_here` are two sentences in one line: "{faction}: tu rango sigue siendo {rank}." "Se cuenta desde aquí."
 22. Where a thing is, with the place On me as a label with its capital (`error.shopping.where_on_me`, `where_in_on_me`): "Conmigo", "en {holder}, Conmigo".

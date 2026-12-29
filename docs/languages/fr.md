@@ -36,7 +36,7 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | gimbals | cardans |
 | kills | éliminations |
 | GitHub issue | ticket GitHub |
-| Quarry / Refinery / Market / Requisitions / Ledger | la Carrière / la Raffinerie / le Marché / les Réquisitions / le Registre |
+| Quarry / Refinery / Market / Requisitions / Spacedock / Ledger | The same: the tools' names, the same in every language (decision 422.1), with no article ("dans Ledger", "Ouvrir Market", "votre Ledger"). A refinery in the game is "une raffinerie" |
 | pod (a mining pod; "bag" before) / rack / stowed / hold | nacelle (féminin) / support / en soute / soute |
 | mining ship / carrier | vaisseau de minage / vaisseau de transport |
 | refinery job / process / yield | tâche / procédé / rendement |

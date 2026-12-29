@@ -22,7 +22,7 @@ import { asks, fits, parse, pluralCases } from "./src/lib/lang/message";
 // room a short word is given, and nothing in it but text.
 const DIR = resolve(__dirname, "src/lang");
 const english = en as Record<string, string>;
-const about = notes as Record<string, { note?: string; max?: number; locked?: boolean }>;
+const about = notes as Record<string, { note?: string; max?: number; locked?: boolean; same?: boolean }>;
 const tags = readdirSync(DIR).filter((f) => f.endsWith(".json") && f !== "notes.json").map((f) => f.slice(0, -5));
 const read = (tag: string) => JSON.parse(readFileSync(resolve(DIR, `${tag}.json`), "utf8")) as Record<string, unknown>;
 const length = (s: string) => [...new Intl.Segmenter().segment(s)].length;
@@ -51,7 +51,7 @@ describe("the English file", () => {
 
   it("has notes only for keys there are", () => {
     expect(Object.keys(about).filter((k) => !(k in english))).toEqual([]);
-    for (const [k, n] of Object.entries(about)) expect(Object.keys(n).every((f) => ["note", "max", "locked"].includes(f)), k).toBe(true);
+    for (const [k, n] of Object.entries(about)) expect(Object.keys(n).every((f) => ["note", "max", "locked", "same"].includes(f)), k).toBe(true);
   });
 
   it("has the words of every table that holds only ids", () => {
@@ -98,6 +98,28 @@ describe("the strings only a supplied language may word", () => {
   });
 });
 
+// A name is said the same in every language (decision 422.1): the tools' names, marked
+// `same` in the notes. Alone it's the English word, and a sentence whose English writes one
+// out has it too.
+const same = Object.keys(about).filter((k) => about[k].same);
+const names = [...new Set(same.map((k) => english[k]))];
+const says = (text: string, name: string) => new RegExp(`\\b${name}\\b`).test(text);
+// English that has one of those words and means something else, so it's translated.
+const NOT_THE_NAME = new Set([
+  "refinery.new.place.label", // A refinery in the game: the place a job is at.
+  "ledger.name.job", // A job at one of them.
+]);
+
+describe("a name every language says as English does", () => {
+  it("is every tool's, and nothing that isn't a name", () => {
+    expect(Object.keys(english).filter((k) => /^tool\.[a-z]+\.name$/.test(k))).toEqual(expect.arrayContaining(same));
+    expect(Object.keys(english).filter((k) => /^tool\.[a-z]+\.name$/.test(k) && !about[k]?.same)).toEqual([]);
+    // (One word, or a few, with nothing a sentence has: no values, no tags, no full stop.)
+    for (const k of same) expect(english[k], k).toMatch(/^[A-Z][A-Za-z]*( [A-Z][A-Za-z]*)*$/);
+    for (const k of NOT_THE_NAME) expect(names.some((name) => says(english[k] ?? "", name)), k).toBe(true);
+  });
+});
+
 describe("every other language's file", () => {
   it("is one of the languages Starglance comes in", () => {
     expect(tags).toContain("en");
@@ -122,6 +144,16 @@ describe("every other language's file", () => {
         const base = language(tag)?.base;
         const lacks = base ? [] : Object.keys(english).filter((k) => !(k in words));
         if (lacks.length) console.warn(`${tag}: ${lacks.length} to translate, in English until then (uv run python tools/words.py missing ${tag})`);
+      });
+
+      it("says a name as English does, alone and in a sentence", () => {
+        const wrong: string[] = [];
+        for (const k of same) if (k in words && words[k] !== english[k]) wrong.push(`${k}: a name, so "${english[k]}" here too`);
+        for (const [k, text] of Object.entries(words)) {
+          if (!(k in english) || same.includes(k) || NOT_THE_NAME.has(k) || typeof text !== "string") continue;
+          for (const name of names) if (says(english[k], name) && !says(text, name)) wrong.push(`${k}: the English names ${name}, a tool, and this doesn't`);
+        }
+        expect(wrong).toEqual([]);
       });
 
       it("has messages that fit the English ones", () => {

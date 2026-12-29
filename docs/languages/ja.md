@@ -46,7 +46,7 @@ One word for one thing. If you change a term, change it everywhere.
 | in a ship / aboard / on foot | 搭乗中 / 乗船中 / 徒歩 |
 | warning / caution | 警告 / 注意 |
 | Tools | ツール |
-| Quarry / Refinery / Market / Requisitions / Ledger (the tools' names) | 採掘場 / 精製所 / マーケット / 調達 / 台帳 |
+| Quarry / Refinery / Market / Requisitions / Ledger | The same: the tools' names, the same in every language (decision 422.1), written in Latin letters with no space before a particle (Ledgerに, Quarryで). A refinery in the game is 精製所 |
 | session, run (a mining session) | セッション (採掘セッション) |
 | records | 記録 |
 | job (a refinery job) | ジョブ |
@@ -74,7 +74,7 @@ One word for one thing. If you change a term, change it everywhere.
 | Gone (what left your hands) | 手元にないもの |
 | on its way (ore that becomes a material) | 入手見込み |
 | entered / assumed / seen in the game | 入力 / 推定 / ゲームで確認 |
-| Spacedock (the tool's name) | 宇宙ドック |
+| Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | マウント (never スロット, which is a mining pod's or a module's) |
 | a ship's part | パーツ |
 | as it comes / comes with it / comes empty | 標準状態 / 標準装備 / 標準では空 |
@@ -149,13 +149,13 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 3. Ops words: 作戦, 枠, 予備, レディチェック, 準備.
 4. Tight labels on the real pages: fleet cards, the roster's tags, the Command view's chips, the Power panel, Actions buttons.
 5. Spacing: there is no space between Japanese and Latin letters (このPC), only between a label and its value.
-6. The tools' names: 採掘場 (Quarry), 精製所 (Refinery), マーケット (Market), 調達 (Requisitions) and 台帳 (Ledger). They stand in the top bar's pick list and inside sentences.
+6. The tools' names were 採掘場, 精製所, マーケット, 調達, 宇宙ドック and 台帳 until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Does a sentence read right with one in Latin letters (Ledgerに入れました。)?
 7. 不活性素材 for inert material, where the game's own panel says 未精製素材. If players expect the game's word, change it everywhere, and then 未精製 for unrefined ore needs another word.
 8. Tools' words a miner would know better: 荷降ろし (unload), 格納 (stowed), ラックに装着 (on the rack), 運搬船 (carrier), 収量 (yield), 精製方式 (process), 拾得 (looted), 確保済み (met), 立ち寄り先 (stop).
 9. What can't be undone in Tools: removing a ship or pods with what's aboard (the sentences that end 採掘した分は、引き続き採掘量に数えられます), starting new records, and switching UEX's price lists on and off.
 10. Ages and times: 3日前, 2か月前 beside a price, and 1時間31分 for how long.
 11. The one switch and the one question for everything from FleetYards.net (`display.fleetyards.*`, `fleetyards.ask.*`, `holo.ask.question`, `spacedock.model.show_title`): they are locked. A yes is 「はい」は、Starglanceがそこから表示するものすべて…に適用されます, and what FleetYards sees is あなたのIPアドレスと、あなたがどの船やアイテムを開いたかが伝わります.
-12. 宇宙ドック (Spacedock) and マウント (mount), and the parts' names against the game's own: 銃, 銃マウント, 量子実行装置, シールドジェネレーター.
+12. マウント (mount), and the parts' names against the game's own: 銃, 銃マウント, 量子実行装置, シールドジェネレーター.
 13. A destroyed ship (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 破壊された, 再請求, and 空の状態で引き続きあなたのものです for "stays yours, empty".
 14. 拾得 for loot, now a way to get a line too (拾得する, 残り3を拾得), and the ten places under `market.loot.kind.*`. Players may say ルート or the English names.
 15. A part's figures (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (毎秒ダメージ 350), units stay as they are (s, m, km, kN), and a rate of fire is 毎分750発. The short ones a pilot would know better: 持続時 (sustained), 復帰まで (back after), 安全解除まで (arms after), 全力が届く距離 (full force to), ディストーション耐久 (distortion it takes).
@@ -248,4 +248,4 @@ Read these first, because the translator wasn't sure:
 13. 喪失しました in the Ledger's lines (`error.cargo.did_lost`, the page's button says 喪失した) beside が失われました in Quarry's (`error.mining.did_ship_lost_*`, as the page's questions say 失われます).
 14. `error.shopping.did_*` after a colon: what a line's way of getting it is now (ショップを問わず購入します, {shop}（{place}）で入手します, クラフトします, 品質は問いません).
 15. `error.mining.cant_be_left_at_station`: バラ積みの鉱石 for loose ore, a ship's ore that is in no pod.
-16. `error.shopping.price_needs_purchase` (支払額は、台帳で購入として記録したものに付けられます。) and `error.shopping.did_list_added` ({list}を用意しました。中身を追加できます。): the English is short and the Japanese says more.
+16. `error.shopping.price_needs_purchase` (支払額は、Ledgerで購入として記録したものに付けられます。) and `error.shopping.did_list_added` ({list}を用意しました。中身を追加できます。): the English is short and the Japanese says more.

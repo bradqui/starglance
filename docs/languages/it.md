@@ -45,9 +45,9 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | nav point / point of interest | punto di navigazione / punto d’interesse |
 | camera (a phone's) | fotocamera |
 | Tools / a tool | Strumenti / strumento |
-| Quarry / Refinery / Market | Cava / Raffineria / Mercato |
-| Requisitions / Ledger | Requisizioni / Libro mastro |
-| Spacedock | Bacino spaziale |
+| Quarry / Refinery / Market | Quarry / Refinery / Market: the tools' names, the same in every language (decision 422.1). A refinery in the game is a raffineria |
+| Requisitions / Ledger | Requisitions / Ledger, the same way |
+| Spacedock | Spacedock, the same way |
 | run, session | sessione |
 | records | registri |
 | mining / to mine / mined | estrazione / estrarre / estratto |
@@ -114,7 +114,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | grade / class (a part's) | grado / classe |
 | salvo | salva |
 
-A tool's name goes into a sentence without an article, as a name: "Apri Mercato", "in Cava", "Aggiungi a Libro mastro". A string that writes a name out itself uses one ("nel Mercato").
+A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Apri Market", "in Quarry", "Aggiungi a Ledger", and the same where a string writes the name out ("in Market"). Where the English says "your Ledger" it's "il tuo Ledger".
 
 The game's Italian HUD has its own short forms, and this file uses them: MCS (SCM), VQ (QT), AEV (EVA), PLA (ESP). NAV stays NAV. The warning codes (PWR, WPN, SHLD) stay as they are, since the game's Italian has its own for only four of the ten. The designs are Precisione, Holo, Vetro, Strumento, Audace.
 
@@ -131,10 +131,10 @@ The game's Italian HUD has its own short forms, and this file uses them: MCS (SC
 9. **Masculine forms for the player:** "Sono pronto", "Ricercato", "Seduto".
 10. **Windows' own words,** which were written from memory of its Italian interface.
 
-The Tools pages (Cava, Raffineria, Mercato, Requisizioni, Libro mastro) were added on 2026-12-26, by a machine too:
+The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2026-12-26, by a machine too:
 
-11. **"Libro mastro" for the Ledger and "Requisizioni" for Requisitions.** "Registro" was the other choice for the first, but records are "registri". "Requisizioni" can also mean a seizure, and "Forniture" was the other choice.
-12. **Tools' names without an article:** "Apri Mercato", "in Cava", "Lasciare Raffineria?". The name is filled in, so the sentence can't fit an article to it.
+11. **The tools' names** were Cava, Raffineria, Mercato, Requisizioni, Bacino spaziale and Libro mastro until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Records are "registri".
+12. **Tools' names without an article:** "Apri Market", "in Quarry", "Lasciare Refinery?". The name is filled in, so the sentence can't fit an article to it.
 13. **"lavorazione" for a refinery job,** and whether players say "ordine" or just "job".
 14. **"capsula" and "rastrelliera"** for a mining pod and the rack it sits on. The game says "capsula per minerali" for an ore pod and "rastrelliera" only for missiles. (Until 2026-12-28 the app said "bag", and this file "sacca".)
 15. **"quotazioni" for your rates,** what an SCU of each ore is worth to you. "Tariffe" was the other choice.
@@ -154,11 +154,11 @@ What the tools say back was added on 2026-12-26, by a machine too: the line a to
 26. **What a list says to do with a thing:** "da acquistare", "da noleggiare", "da ottenere", "da fabbricare", "da estrarre", and "ne vuoi {amount}" for how many are wanted, as the page asks "Quanti ne vuoi".
 27. **"{amount} da ciò che avevi già"** for what a list counted from what you already had, and "Dei suoi materiali ({materials}) non tutto è stato contato qui."
 28. **A sentence that follows another** in the same line: "Il suo contenuto, {scu} SCU, è andato perso; ciò che hai estratto conta ancora." after "Rimosso: Capsula 1.", "{count} capsula persa." after the ship's own sentence.
-29. **What a device did,** in the PC's notice: "ha modificato il tuo Libro mastro", "ha modificato i tuoi registri di Cava", "ha modificato le tue liste di Requisizioni".
+29. **What a device did,** in the PC's notice: "ha modificato il tuo Ledger", "ha modificato i tuoi registri di Quarry", "ha modificato le tue liste in Requisitions".
 
-Spacedock (Bacino spaziale), a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
+Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
 
-30. **"Bacino spaziale" for Spacedock.** "Cantiere" was the other choice. It goes into sentences without an article, like the other tools.
+30. **Spacedock goes into sentences without an article,** like the other tools.
 31. **"alloggiamento" for a mount,** the place on a ship where a gun, a rack, a shield or a cooler goes. "Slot" is a mining pod's and an op's, and "attacco" also reads as an attack. The game says "Supporto per armamento" for a gun mount, and that is kept for the gimbal itself.
 32. **"Bottino" on the two small chips** (`market.way.loot`, `req.way.loot`), where "Saccheggiare" is too long beside "Acquistare", "Noleggiare" and "Fabbricare". Sentences use the verb: "da saccheggiare", "Saccheggialo ovunque". The game's own "Loot" is "Perquisisci".
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Italian has no names for them yet, so these are this file's: "Zone contese", "Centri di distribuzione", "Strutture Onyx", "Piattaforme laser orbitali", "Centri dati Farro", "Complessi Lazarus", "Stazioni QV Breaker", "Stazioni di estrazione QV", "Stazioni logistiche QV", "Assedio di Orison".
@@ -167,7 +167,7 @@ Spacedock (Bacino spaziale), a part's figures, loot, ships' mounts from FleetYar
 36. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Fuoco continuo" for Sustained, "Danni per colpo", "Riprende dopo", "Guida" for what a missile follows, "Sezione radar" for cross section, "A regime in" for a quantum drive's spool and "Recupero" for its cooldown, "Energia prodotta" and "Energia consumata" for power, "Salute propria" for a part's own health.
 37. **What a mining laser changes about a rock** (`item.stat.rock.*`) follows the game's mining screen: "Finestra di carica", "Indice di carica", "Aggregamento", "Danno da frantumazione", "Indice di sovraccarico".
 38. **Where a mount is** (`spacedock.where.*`): "muso", "mento", "punta alare", "fusoliera", "ventre", and "prua" and "poppa" for front and rear.
-39. **"elenco" for Quarry's list of ships** ("Fuori elenco", "resta nell’elenco"), since "lista" is a list in Requisizioni.
+39. **"elenco" for Quarry's list of ships** ("Fuori elenco", "resta nell’elenco"), since "lista" is a list in Requisitions.
 
 Spacedock's loadouts, liveries, a loadout's totals and the one question about FleetYards were added on 2026-12-26, by a machine too:
 
@@ -176,7 +176,7 @@ Spacedock's loadouts, liveries, a loadout's totals and the one question about Fl
 42. **Three ways to say "on it now",** by what is on the ship: "Montato ora" for a part, "Applicata ora" for a livery ("Applicala" puts it on), and "Sulla nave" for the loadout your real ship has ("Ora sulla nave c’è questo", "È sulla tua nave ora").
 43. **"livrea" for a livery and "verniciatura" for paint:** "La verniciatura di serie" for the paint a ship is sold in, "Verniciata" for the 3D ship in its colors. The game's label for the paint slot is "Verniciatura", and its descriptions say "livrea".
 44. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Un sì vale per tutto ciò che Starglance mostra da lì", "FleetYards.net vede così il tuo indirizzo IP e quali navi e oggetti apri." These ask for trust and must say exactly what the English says.
-45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Il componente {part} è venuto via con ciò che c’era lì.", "{count} componente spostato sulla nave, {added} in più nel tuo Libro mastro." where the second number may be one or several, "Su {ship} c’è ciò che ha di serie."
+45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Il componente {part} è venuto via con ciò che c’era lì.", "{count} componente spostato sulla nave, {added} in più nel tuo Ledger." where the second number may be one or several, "Su {ship} c’è ciò che ha di serie."
 46. **A loadout's totals** (`spacedock.total.*`): "Danni per salva", "Fuoco continuo", "Energia consumata al massimo", "A regime in", "Minerale che contiene".
 47. **A mining module's figures** (`spacedock.fig.*`) use the game's mining words after "di": "di finestra di carica", "di indice di carica", "di aggregamento", "di danno da frantumazione", "di indice di sovraccarico".
 48. **Views of the 3D ship:** "Angolata", "Dall’alto", "Di lato", and "Ologramma" beside "Verniciata".
@@ -230,7 +230,7 @@ Read these first:
 1. **Why a key couldn't be used.** The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` begin with the sentence Actions shows ("Star Citizen non è la finestra in primo piano.", "Troppo veloce. Puoi usare al massimo 10 azioni al secondo."). Actions' own sentences are the `act.status.` keys, and both must say the same.
 2. **SCU.** The game's Italian writes UCS. The file already said SCU on the ops pages, so the errors do too.
 3. **Mining's words** are the Tools pages' own: "capsula", "slot per capsule", "sulla rastrelliera", "in stiva", "quotazione". "Capsula" is the game's word for a ship's ore pod ("capsula per minerali").
-4. **"Cattura carico"** is the tool's name here too, as on Cava's page.
+4. **"Cattura carico"** is the tool's name here too, as on Quarry's page.
 5. **"Stamp" for Print Screen** and "Strumento di cattura" for Windows' Snipping Tool (`error.capture.none_appeared`).
 6. **"autore" for publisher** (`error.update.other_publisher`), as Windows' Italian says of a signed program, and "con la firma del codice" for code-signed.
 7. **Who may do what.** These are short on purpose and may not be softened: "Solo chi pianifica le operazioni le annulla.", "Le persone le invitano il comandante, il vice e i capisquadra."
