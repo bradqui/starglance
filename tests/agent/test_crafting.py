@@ -1,9 +1,11 @@
 """Crafting on a shopping list (decisions 361.1 to 361.3): the list works its materials out.
 Every recipe, shop and price is made up."""
 
+import asyncio
 import json
 
 import pytest
+from starglance.toolkit import Ask
 from starglance.toolledger import Source
 from starglance.toolshopping import takes
 from starglance_shared import uex
@@ -93,6 +95,27 @@ def test_a_blueprint_goes_on_a_list_by_the_games_id(shop):
     assert [x["amount"] for x in shop.view(lid)["lines"]] == [3], "one line, however it's added"
     catalog.craft(made())
     assert catalog.get(game) is None
+
+
+def test_a_craft_says_that_its_blueprint_is_missing(shop):
+    """It doesn't wait for it: the records may just not have it (decision 452.2)."""
+    lid = gun(shop)
+    assert "blueprint" not in shop.line("Kestrel Carbine"), "the game's files aren't read"
+    prints = shop.tools.blueprints
+    prints.know(made())
+    before = shop.line("Kestrel Carbine")
+    assert before["blueprint"] == GUN
+    shop.do("add", list=lid, item=GUN, amount=1, way="blueprint")
+    assert [(x["kind"], x["amount"]) for x in shop.view(lid)["lines"]] == [
+        ("item", 1),
+        ("blueprint", 1),
+    ]
+    gun(shop, 2, lid)
+    assert [x["amount"] for x in shop.view(lid)["lines"]] == [3, 1], "each on its own line"
+    asyncio.run(shop.tools.tool("cargo").act(Ask({"action": "learned", "ids": [GUN]}, shop.desk)))
+    assert "blueprint" not in shop.line("Kestrel Carbine") and shop.view(lid)["met"] == 1
+    shop.do("way", need=shop.line("Kestrel Carbine")["id"], way="loot")
+    assert shop.view(lid)["materials"] == []
 
 
 def test_two_crafts_share_one_material_and_it_follows_the_lines(shop):

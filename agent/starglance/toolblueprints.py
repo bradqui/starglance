@@ -180,6 +180,22 @@ class Blueprints:
         tid = self.one(tid)
         return self.from_start(tid) or tid in self.known().have
 
+    def missing(self, tid: str, name: str, category: str, known: Known | None = None) -> str | None:
+        """The blueprint that crafting something on a list wants and you haven't got, by the
+        game's id. None as well when that can't be told: the files don't say which it is, or a
+        name in the log that might be it still waits for an answer."""
+        tid = self.one(tid)
+        if tid not in self.recipes:  # a number of the shops' own
+            ids = self._named.get(plain(name), ())
+            if len(ids) > 1:
+                ids = [i for i in ids if self.shown(i)["category"] == category]
+            if len(ids) != 1:
+                return None
+            tid = ids[0]
+        have, unsure = known or self.known()
+        got = tid in have or self.from_start(tid) or plain(self.recipes[tid]["name"]) in unsure
+        return None if got else tid
+
     # ------------------------------------------------------------ for the page
 
     def shown(self, tid: str, name: str = "") -> dict:

@@ -11,7 +11,9 @@
   import { snug } from "../../../lib/snug.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { lootPlaceSaid } from "../../../lib/loot";
-  import { forShips, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, forName, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { who } from "../../../lib/recipes";
+  import { forShips, isPrint, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, forName, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -21,6 +23,7 @@
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
   import MaterialDetail from "./MaterialDetail.svelte";
+  import PrintDetail from "./PrintDetail.svelte";
   import Said from "../Said.svelte";
 
   let { state: part, host }: { state: ShoppingPart | undefined; host: ToolHostInfo } = $props();
@@ -103,8 +106,24 @@
   const crafts = $derived(toGet.filter((l) => l.craft));
   const gather = $derived(materials.filter((m) => m.left));
   const yours = $derived([...toGet, ...gather].filter((l) => l.have.length));
+  /** Blueprints to get, each with who gives it, the first few. */
+  const prints = $derived(toGet.filter(isPrint));
+  const GIVERS = 2;
+  function givers(l: Line): string {
+    const how = known?.gives?.[l.id];
+    if (!how) return "";
+    const by = how.from.slice(0, GIVERS).map(who).join(" · ");
+    if (by) return how.from.length > GIVERS ? t("req.print.givers", { who: by, n: String(how.from.length - GIVERS) }) : by;
+    return how.event ? t("market.recipe.event") : t("market.recipe.nowhere");
+  }
+  /** What you know is the Ledger's to keep (decision 400.1). */
+  const own = $derived(host.may("cargo") && !!host.part("cargo") ? (id: string) => void changeCargo({ action: "learned", ids: [id] }) : null);
+  // One line says what the last change did, whichever tool it was.
+  let spoke = $state("");
+  $effect(() => void (shopping.said && (spoke = "shopping")));
+  $effect(() => void (cargo.said && (spoke = "cargo")));
   const route = $derived(stops([...toGet, ...gather]));
-  const nowhere = $derived([...toGet.filter((l) => !l.offer && !l.craft && l.how?.t !== "loot"), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
+  const nowhere = $derived([...toGet.filter((l) => !l.offer && !l.craft && !isPrint(l) && l.how?.t !== "loot"), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
   /** To mine or pick up: what was picked to be, and what no shop has. By place, where one was said. */
   const mines = $derived(byPicked(gather.filter((m) => !m.offer && m.how?.t !== "buy")));
   const loots = $derived(byPicked(toGet.filter((l) => l.how?.t === "loot")));
@@ -147,6 +166,7 @@
   function status(l: Line): string {
     if (!l.left) return t("req.status.have");
     const n = String(l.left);
+    if (isPrint(l)) return t("req.print.to_get");
     if (l.craft) {
       const waits = waitsFor(l, materials);
       return waits.length ? t("req.status.craft_waiting", { n, materials: waits.join(", ") }) : t("req.status.craft_ready", { n });
@@ -187,6 +207,7 @@
       <span class="name">{lineName(l)}</span>
       <span class="sub">{l.category}</span>
       <span class="sub">{status(l)}</span>
+      {#if l.blueprint}<span class="sub">{t("req.print.missing")}</span>{/if}
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
       {#if l.left && (l.offer || l.how)}
         {@const way = l.offer?.way ?? l.how!.t}
@@ -335,6 +356,18 @@
                   {/each}
                 </section>
               {/if}
+              {#if prints.length}
+                <section class="step print">
+                  <h3>{t("req.print.title")}</h3>
+                  {#each prints as l (l.id)}
+                    <div class="go" class:two={!own || !edits}>
+                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
+                      <span class="note">{givers(l)}</span>
+                      {#if own && edits}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => own(l.ref)}>{t("ledger.blueprints.mine.yes")}</button>{/if}
+                    </div>
+                  {/each}
+                </section>
+              {/if}
               {#each route as stop, i (`${stop.system}|${stop.place}`)}
                 <section class="step" class:here={stop.ring === 0}>
                   <h3>
@@ -431,13 +464,18 @@
         <section class="card panel-frame detail" aria-label={t("req.detail.material")}>
           <MaterialDetail m={material} purchases={bought} {now} here={known?.here ?? null} writes={edits} asks={socket === "open" && priced && (!view.remote || writes)} back={single} {where} bind:enter onpick={(id) => (line = id)} onclose={() => (line = null)} />
         </section>
+      {:else if chosen && isPrint(chosen)}
+        <section class="card panel-frame detail" aria-label={t("req.detail.line")}>
+          <PrintDetail line={chosen} how={known?.gives?.[chosen.id]} writes={edits} onown={own && edits ? () => own(chosen.ref) : null} back={single} onclose={() => (line = null)} />
+        </section>
       {:else if chosen}
         <section class="card panel-frame detail" aria-label={t("req.detail.line")}>
-          <LineDetail line={chosen} {materials} purchases={bought} renew={known?.renew.includes(chosen.id) ?? false} onpick={(id) => (line = id)} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
+          <LineDetail line={chosen} list={summary!.id} printed={lines.some((l) => isPrint(l) && l.ref === chosen.blueprint)} onown={own && edits ? own : null} {materials} purchases={bought} renew={known?.renew.includes(chosen.id) ?? false} onpick={(id) => (line = id)} {now} here={known?.here ?? null} prefs={host.prefs} writes={edits} back={single} {where} onclose={() => (line = null)} />
         </section>
       {/if}
     </div>
-    {#if writes}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
+    {#if own && spoke === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
+    {:else if writes}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}
 </div>
 
