@@ -99,13 +99,14 @@ it("leads to the tool that runs a thing, and to none for the rest", () => {
   expect(s.things.map(runs)).toEqual(["mining", "mining", "mining", "mining", null, null, null]);
   expect(runs(thing("s", { kind: "ship", also: { tools: ["shopping"], claims: [] } }))).toBeNull();
   expect(runs(thing("r", { kind: "refined" }))).toBe("refinery");
+  expect(runs(thing("o", { kind: "ore", place: "Area18" })), "Quarry has what's in a ship").toBeNull();
   expect([amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["1.50 SCU", "1,200"]);
 });
 
 describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
-    const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
-    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+    const all = [thing("hull", { kind: "ship" }), thing("bars", { kind: "refined", unit: "SCU", in: "hull" }), thing("raw", { kind: "ore", unit: "SCU", in: "hull" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
+    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["bars", "pen", "rover"]); // no station takes raw ore
   });
   it("isn't asked about when it's fitted to the ship", () => {
     expect([isFitted(thing("gun", { how: "fitted" })), isFitted(thing("pen", { how: "stowed" }))]).toEqual([true, false]);

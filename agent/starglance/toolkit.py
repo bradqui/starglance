@@ -221,6 +221,14 @@ class Tool:
         of this tool's."""
         return None
 
+    sells: ClassVar[tuple[str, ...]] = ()
+    """The kinds whose sales are its to keep: on its page, and taken back there."""
+
+    def sold(self, db: sqlite3.Connection, h: sqlite3.Row, n: float, price: int, t: int) -> str:
+        """``n`` of one of those was sold, said in another tool, for ``price`` in all (0: nobody
+        said). The entry that's gone."""
+        raise NotImplementedError
+
     def wears(self, ship: str) -> list[Worn]:
         """The parts it keeps itself, as entries of its own, that are on a ship or could go on
         it: none that's on another."""

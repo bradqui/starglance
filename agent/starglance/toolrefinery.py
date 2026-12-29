@@ -193,9 +193,9 @@ class Refinery(Selling):
         return mine(self.ledger.entries("job")), mine(self.ledger.past("job", "collected"))
 
     def _stock(self, hid: str) -> sqlite3.Row:
+        """Some refined material, however you got it."""
         row = self.ledger.entry(hid, "refined")
-        ids = {r["id"] for r in self._jobs()[1]}
-        if row is None or not any(s.via in ids for s in self.ledger.came(hid)):
+        if row is None:
             raise Invalid("No such material.", "ledger.no_material")
         return row
 

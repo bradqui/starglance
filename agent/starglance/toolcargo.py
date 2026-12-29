@@ -6,8 +6,9 @@ for it, with no store of its own: what it shows is what's in that one, whichever
 thing there, and which of them keep something about it.
 
 - **It changes the items no other tool runs** (decision 356.4), **and any ship of yours,**
-  whichever tool added it (380.4). Ore, bags, jobs and refined material are changed by the tool
-  that runs them, whose rules a bare change here would skip.
+  whichever tool added it (380.4), and refined material and raw ore that's in no pod or job
+  (437.1). Pods with what's in them, and jobs, are changed by the tool that runs them, whose
+  rules a bare change here would skip.
 - **What's in a ship that's moved or gone is asked about,** never dropped silently.
 """
 
@@ -50,7 +51,11 @@ KEEPERS = {"shopping", "spacedock"}
 only say it was got for a list, and Spacedock's that it was on a ship when it was added (395.1).
 Any other tool runs what it keeps."""
 MATERIAL = ("ore", "refined")
-"""Kinds whose name can be an ore Capture Cargo couldn't name (``unknown_ore``)."""
+"""Kinds one line of which is all there is of it in one place (``Ledger.pour``). They're changed
+here like anything else, but in a pod or a refinery's job, which Quarry and Refinery run. Their
+name can be an ore Capture Cargo couldn't name (``unknown_ore``)."""
+RAW = ("ore", "inert")
+"""What no place takes: loose in a ship, it goes where the ship goes."""
 MAX_AMOUNT = 9999
 MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
@@ -721,7 +726,13 @@ class Cargo(Changing):
     def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""
         also = self.ledger.others(h, self.id) if also is None else also
-        return h["kind"] in OWN and KEEPERS.issuperset(also.tools)
+        ours = self._loose(h) if h["kind"] in MATERIAL else h["kind"] in OWN
+        return ours and KEEPERS.issuperset(also.tools)
+
+    def _loose(self, h: sqlite3.Row) -> bool:
+        """It's in no pod or job: in a ship's own hold, or at a place."""
+        into = h["container_id"]
+        return into is None or self.ledger.entry(into, "ship") is not None
 
     def _yours(self, h: sqlite3.Row) -> bool:
         return h["kind"] == "ship" and self.sessions.yours.mine(h)
@@ -776,14 +787,30 @@ class Cargo(Changing):
             raise Invalid("That ship isn't in your records any more.", "cargo.ship_gone")
         return ship, None
 
-    def _put(self, db, eid: str, kind: str, ship: str | None, place: str | None, t: int) -> None:
-        """Into a ship, or to a place (none: nobody said)."""
+    def _put(
+        self, db, touched: Touched, eid: str, kind: str, ship: str | None, place: str | None, t: int
+    ) -> str:
+        """Into a ship, or to a place (none: nobody said). The entry it's now: material joins
+        what's there of the same."""
+        if kind in MATERIAL:
+            if (there := self.ledger.joins(db, eid, ship, place=place)) is not None:
+                touched("entry", there)
+            eid = self.ledger.pour(db, eid, ship, t, place=place)
+            if ship is None:
+                self.ledger.known(db, eid, t, place, self.sessions.where)
+            return eid
         if ship is not None:
             self.ledger.move(db, eid, into=ship, how="stowed", t=t)
-            return
+            return eid
         state = "owned" if kind == "ship" else "stored"
         self.ledger.move(db, eid, place=place, state=state, phase="available", t=t)
         self.ledger.known(db, eid, t, place, self.sessions.where)
+        return eid
+
+    def _things_in(self, ship: str) -> list[sqlite3.Row]:
+        """What's directly in a ship that could stay where it is: refined material too, which a
+        station takes, but no raw ore."""
+        return [*self.ledger.things(ship), *self.ledger.lines(ship, "refined").values()]
 
     @staticmethod
     def _answer(ask: Ask, h: sqlite3.Row, own: list[sqlite3.Row]) -> bool:
@@ -799,7 +826,8 @@ class Cargo(Changing):
     def _stay(self, db, touched: Touched, h: sqlite3.Row, own: list[sqlite3.Row], t: int) -> None:
         """What was in a ship is where the ship is."""
         for x in own:
-            self._put(db, touched("entry", x["id"]), x["kind"], h["container_id"], h["place"], t)
+            eid = touched("entry", x["id"])
+            self._put(db, touched, eid, x["kind"], h["container_id"], h["place"], t)
 
     # ------------------------------------------------------------ changes
 
@@ -830,7 +858,7 @@ class Cargo(Changing):
             what_id = f"uuid:{thing.id}" if own else None
             for count in [1] * n if kind == "ship" else [n]:
                 eid = self._enter(db, touched, t, kind, name, what_id, count, **details)
-                self._put(db, eid, kind, into["id"] if into else None, place, t)
+                self._put(db, touched, eid, kind, into["id"] if into else None, place, t)
             data = {"what": name, "kind": kind, "amount": n, **self._to(into, place)}
             if n > 1:
                 said = did("Added {count} × {name}.", "cargo.did_added_many", count=n, name=name)
@@ -1402,7 +1430,7 @@ class Cargo(Changing):
         there = into["id"] if into is not None else None
         if h["container_id"] == there and (there or alike(h["place"], place)):
             raise Invalid("It's there already.", "cargo.there_already")
-        own = [x for x in self.ledger.things(h["id"]) if x["how"] != FITTED and self._changes(x)]
+        own = [x for x in self._things_in(h["id"]) if x["how"] != FITTED and self._changes(x)]
         stay = self._answer(ask, h, own)
 
         def work(db, touched, t):
@@ -1411,7 +1439,7 @@ class Cargo(Changing):
                 eid = touched("entry", self.ledger.split(db, eid, n), new=True)
             if stay:
                 self._stay(db, touched, h, own, t)
-            self._put(db, eid, h["kind"], there, place, t)
+            eid = self._put(db, touched, eid, h["kind"], there, place, t)
             holder = _title(into) if into is not None else None
             data = {"what": h["what"], "amount": n, "stay": stay, **self._to(into, place)}
             return Said(_moved_said(n, h, holder, place), "holding", eid, data, eid)
@@ -1469,9 +1497,14 @@ class Cargo(Changing):
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
-            gone = self.ledger.part(db, eid, n, why, t)
+            # The sale of some material is kept by its own tool, wherever it's said.
+            keeps = [x for x in self.sessions.tools.values() if h["kind"] in x.sells]
+            if why == "sold" and keeps:
+                gone = keeps[0].sold(db, h, n, price, t)
+            else:
+                gone = self.ledger.part(db, eid, n, why, t)
             touched("entry", gone, new=True)  # when it was split off; else it's named already
-            if price:
+            if price and not keeps:
                 self.ledger.money(
                     db,
                     tool=self.id,
@@ -1555,7 +1588,7 @@ class Cargo(Changing):
         if aboard and ask.body.get("aboard") not in ("along", "stay"):
             raise _gone_too_asked(aboard, name)
         stay = bool(aboard) and ask.body["aboard"] == "stay"
-        if stay and led.lines(eid):
+        if stay and led.lines(eid, *RAW):
             raise Invalid(
                 "The material loose in {holder}'s hold can't stay behind. In Quarry, Remove… can "
                 "move it to another ship.",
@@ -1568,7 +1601,7 @@ class Cargo(Changing):
             data, counted = {}, led.counts()
             said = [did("{name} is no longer recorded as yours.", "tools.did_forgotten", name=name)]
             if stay:
-                self._stay(db, touched, h, led.things(eid), t)
+                self._stay(db, touched, h, self._things_in(eid), t)
                 said.append(_still_have_said(aboard))
             elif aboard:
                 gone = self.sessions.yours.destroyed(db, touched, h, t)

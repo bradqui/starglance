@@ -48,10 +48,11 @@ export function runsLabel(runs: RRun[]): string {
   return t(had ? "sell.runs.of_and_had" : "sell.runs.of", { n: days.length, days: listed(days) });
 }
 
-/** A sale in a line: "4.40 SCU for 26,000 aUEC at Area18 · run of Sun 20 Dec". */
+/** A sale in a line: "4.40 SCU for 26,000 aUEC at Area18 · run of Sun 20 Dec". One said in the Ledger
+ * can be without a price, and then it's only how much. */
 export const saleLine = (s: Sale) =>
   [
-    t(s.why === "handed in" ? "sell.line.handed" : "sell.line.sold", { amount: scu(s.amount), price: whole(s.price), placed: s.place ? "yes" : "no", place: s.place ?? "" }),
+    !s.price && !s.place ? t("ledger.amount.scu", { n: scu(s.amount) }) : t(s.why === "handed in" ? "sell.line.handed" : "sell.line.sold", { amount: scu(s.amount), price: whole(s.price), placed: s.place ? "yes" : "no", place: s.place ?? "" }),
     runsLabel(s.runs),
   ]
     .filter(Boolean)

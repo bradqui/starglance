@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from starglance.toolkit import Ask
-from starglance.toolledger import COMMODITY, HAD, ME
+from starglance.toolledger import COMMODITY, HAD, ME, session
 from starglance_shared import Location
 
 from .test_tool_contract import SHELF, THING, ask, new, refinery_samples, shopping_samples
@@ -269,9 +269,12 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
         quarrys = led.add(
             db, "ship", "Mole", t=T0, source="entered", name="Mole", tool="mining", details={"a": 1}
         )
-        led.put(db, ship, ("Gold", "refined", 640), 3, {HAD: 3}, source="entered", t=T0)
+        led.put(db, ship, ("Copper", "ore", 640), 3, {HAD: 3}, source="entered", t=T0)
         bag = led.add(db, "bag", "Bag", t=T0, source="entered", name="Pod 1", inside=quarrys)
-    gold = next(t["id"] for t in hold_.all().values() if t["what"] == "Gold")
+        led.put(db, bag, ("Gold", "ore", 640), 3, {HAD: 3}, source="entered", t=T0)
+    gold, copper = (
+        next(t["id"] for t in hold_.all().values() if t["what"] == x) for x in ("Gold", "Copper")
+    )
     assert not any(hold_.all()[i]["free"] for i in (gold, bag))
     before = hold_.dump()
     for action in ("move", "used", "sold", "lost", "known", "forget"):
@@ -289,7 +292,123 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
     pens = hold_.add("Medpen", into=quarrys)
     assert hold_.all()[pens]["in"] == quarrys and hold_.all()[pens]["free"]
     hold_.do("move", id=ship, place="Lorville")
-    assert hold_.all()[gold]["in"] == ship, "it goes along, and there's nothing to ask"
+    assert hold_.all()[copper]["in"] == ship, "raw ore goes along, and there's nothing to ask"
+
+
+METAL = ("Gold", "refined", 640)
+
+
+def metal(hold_, amount=3.0, place="Lorville", key=METAL, came=None) -> str:
+    """Material as a refinery's job leaves it: a line at a place."""
+    with hold_.tools.store.write() as db:
+        came = came or {HAD: amount}
+        hold_.led.put_at(db, place, key, amount, came, source="entered", t=T0)
+        return hold_.led._line_at(hold_.led.place(db, place), key)["id"]
+
+
+def test_material_changes_here_like_anything_else(hold_):
+    """Issue #433: refined metal had none of the buttons a trade good has."""
+    ship = hold_.add("Hull", kind="ship", place="Area18")
+    for key in (METAL, ("Copper", "ore", None)):
+        eid = metal(hold_, 6, key=key)
+        assert hold_.all()[eid]["free"] and hold_.all()[eid]["removable"]
+        moved = hold_.do("move", id=eid, amount=2, into=ship)
+        assert moved["said"] == f"2.00 SCU of {key[0]}: now in Hull."
+        assert hold_.all()[moved["thing"]]["in"] == ship and hold_.all()[eid]["n"] == 4
+        hold_.do("move", id=moved["thing"], place=ME)
+        assert hold_.all()[moved["thing"]]["place"] == ME
+        for action, said in (("used", "used"), ("lost", "lost")):
+            assert hold_.do(action, id=eid, amount=1)["said"] == f"1.00 SCU of {key[0]}: {said}."
+        assert hold_.do("known", id=eid)["thing"] == eid
+        hold_.do("forget", id=eid)
+        assert eid not in hold_.all()
+
+
+def test_material_moved_onto_the_same_is_one_line_and_undo_parts_them(hold_):
+    """It's one line for each place and quality, so a move can end an entry."""
+    here, there = metal(hold_, 3), metal(hold_, 2, "Area18")
+    other = metal(hold_, 5, "Area18", ("Gold", "refined", 700))
+    with hold_.tools.store.write() as db:
+        hold_.led.claim(db, "need", "bars", here, 2.5, T0)
+        hold_.led.claim(db, "need", "bars", there, 1, T0)
+    before = hold_.dump()
+    for some, left in (({}, None), ({"amount": 1}, 2)):
+        moved = hold_.do("move", id=here, place="area18 ", **some)
+        things = hold_.all()
+        assert moved["thing"] == there and things[there]["n"] == 2 + some.get("amount", 3)
+        assert things.get(here, {}).get("n") == left and things[other]["n"] == 5
+        assert hold_.led.claimed("need", "bars") == 3.5, "what counts on it goes along"
+        hold_.do("undo", rev=moved["undo"])
+        assert hold_.dump() == before
+    moved = hold_.do("move", id=here, place="Area18")
+    hold_.do("used", id=there, amount=1)
+    with pytest.raises(ValueError, match="changed since"):
+        hold_.do("undo", rev=moved["undo"])
+
+
+def test_a_ships_refined_material_can_stay_where_the_ship_was(hold_):
+    ship, dock = (hold_.add(x, kind="ship", place="Area18") for x in ("Hull", "Dock"))
+    with hold_.tools.store.write() as db:
+        for key in (METAL, ("Copper", "ore", 640)):
+            hold_.led.put(db, ship, key, 3, {HAD: 3}, source="entered", t=T0)
+    there = metal(hold_, 1, "Area18")
+    before = hold_.dump()
+    with pytest.raises(ValueError, match="There's Gold in Hull"):
+        hold_.do("move", id=ship, place="Lorville")
+    moved = hold_.do("move", id=ship, place="Lorville", aboard="stay")
+    by = {(t["what"], t["in"]): t["n"] for t in hold_.all().values() if t["unit"] == "SCU"}
+    assert by == {("Gold", None): 4, ("Copper", ship): 3}
+    assert hold_.all()[there]["n"] == 4
+    hold_.do("undo", rev=moved["undo"])
+    assert hold_.dump() == before
+    hold_.do("move", id=ship, into=dock, aboard="along")
+    hold_.do("move", id=ship, place="Lorville", aboard="stay")
+    assert {t["in"] for t in hold_.all().values() if t["what"] == "Gold"} == {None, dock}
+
+
+def test_material_nobody_knows_the_place_of_can_be_changed_too(hold_):
+    ship = hold_.add("Hull", kind="ship")
+    with hold_.tools.store.write() as db:
+        hold_.led.put(db, ship, METAL, 3, {HAD: 3}, source="entered", t=T0)
+    before = hold_.dump()
+    left = hold_.do("forget", id=ship, aboard="stay")
+    (gold,) = hold_.all().values()
+    assert (gold["in"], gold["place"], gold["n"], gold["free"]) == (None, None, 3, True)
+    hold_.do("undo", rev=left["undo"])
+    assert hold_.dump() == before
+
+
+def test_material_sold_here_is_its_own_tools_sale(hold_):
+    """One sale, wherever it's said: Refinery or Quarry lists it and can take it back, and the
+    session it was mined in gets the money."""
+    ship = hold_.add("Hull", kind="ship")
+    with hold_.tools.store.write() as db:
+        db.execute(
+            "INSERT INTO sessions (id, activity, started, source) VALUES ('run', 'mining', ?, 'x')",
+            (T0,),
+        )
+        mined = {session("run"): 4, HAD: 1}
+        hold_.led.put(db, ship, ("Copper", "ore", 640), 5, mined, source="entered", t=T0)
+    ore = next(i for i, t in hold_.all().items() if t["what"] == "Copper")
+    for eid, tool, kind in (
+        (metal(hold_, 5, came=mined), "refinery", "refined"),
+        (ore, "mining", "ore"),
+    ):
+        page, before = hold_.tools.tool(tool), hold_.dump()
+        sold = hold_.do("sold", id=eid, amount=2.5, price=1000)
+        assert "sold for 1,000 aUEC." in sold["said"]
+        ((sale,), n) = page.sales_state().values()
+        assert (sale["amount"], sale["price"], sale["kind"], n) == (2.5, 1000, kind, 1)
+        money = [r[:3] for r in hold_.rows(INCOME)]
+        assert sorted(money, key=repr) == [(200, None, tool), (800, "run", tool)]
+        hold_.do("undo", rev=sold["undo"])
+        assert hold_.dump() == before and page.sales_state()["sales"] == []
+        sold = hold_.do("sold", id=eid)
+        assert not hold_.rows(INCOME), "nothing said of the price"
+        page.unsell(sold["thing"])
+        assert hold_.all()[eid]["n"] == 5
+        with pytest.raises(ValueError, match="changed since"):
+            hold_.do("undo", rev=sold["undo"])
 
 
 def test_a_ship_isnt_used_and_a_mistake_is_only_of_what_was_entered_here(hold_):

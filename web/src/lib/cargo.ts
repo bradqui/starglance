@@ -319,7 +319,8 @@ export function runs(t: Thing): ToolId | null {
   // Material bought for a list is that list's: the Refinery shows what its own jobs made.
   if (t.kind === "refined" && t.also.tools.includes("shopping")) return "shopping";
   if (t.kind === "refined" || t.kind === "job") return "refinery";
-  if (["ore", "inert", "bag"].includes(t.kind)) return "mining";
+  if (["ore", "inert"].includes(t.kind)) return t.in ? "mining" : null; // Quarry has what's in a ship
+  if (t.kind === "bag") return "mining";
   return t.also.tools.includes("mining") ? "mining" : null;
 }
 
@@ -370,8 +371,8 @@ export function tileWord(x: Thing): string {
 export const isFitted = (it: Thing): boolean => it.how === "fitted";
 
 /** What's directly in it that's the player's to say about when it moves: what another tool
- * runs goes along, and so does what's fitted to it. */
-export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && !isFitted(x));
+ * runs goes along, and so do what's fitted to it and raw ore, which no station takes. */
+export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && x.kind !== "ore" && !isFitted(x));
 
 /** Everything in it, at any depth. */
 export function inside(it: Thing, all: Thing[]): Thing[] {

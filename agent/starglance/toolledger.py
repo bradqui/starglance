@@ -633,11 +633,11 @@ class Ledger:
             (cid, what, kind, quality),
         ).fetchone()
 
-    def _line_at(self, pid: int, key: Key) -> sqlite3.Row | None:
+    def _line_at(self, pid: int | None, key: Key) -> sqlite3.Row | None:
         """The line of material that's at a place and in nothing."""
         what, kind, quality = key
         return self.db.execute(
-            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id = ? AND what = ? "
+            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id IS ? AND what = ? "
             "AND kind = ? AND quality IS ? AND phase = 'available' AND unit = 'SCU'",
             (pid, what, kind, quality),
         ).fetchone()
@@ -781,6 +781,25 @@ class Ledger:
             if h > EPS
         }
 
+    def joins(
+        self, db: sqlite3.Connection, eid: str, into: str | None, *, place: str | None = None
+    ) -> str | None:
+        """The line there that ``pour`` would join it to, for a change that can be undone to
+        name first. None: there's none, or it's there already."""
+        row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
+        there = self._there(db, row, into, place)
+        return there["id"] if there is not None and there["id"] != eid else None
+
+    def _there(self, db, row: sqlite3.Row, into: str | None, place: str | None):
+        """The line of the same material in a container, or at a place (none: nobody said)."""
+        key = (row["what"], row["kind"], row["quality"])
+        if into is not None:
+            return self._line(into, key)
+        pid = self.place(db, place)
+        if pid is None and place is not None:
+            raise Invalid("Name the place.", "ledger.name_place")
+        return self._line_at(pid, key)
+
     def pour(
         self,
         db: sqlite3.Connection,
@@ -790,17 +809,11 @@ class Ledger:
         *,
         place: str | None = None,
     ) -> str:
-        """Move a whole line of material into another container, or to a ``place``, joining the
-        line that's there, with where it came from and what counts on it. The line it's now."""
+        """Move a whole line of material into another container, or to a ``place`` (none: nobody
+        said), joining the line that's there, with where it came from and what counts on it. The
+        line it's now."""
         row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
-        key = (row["what"], row["kind"], row["quality"])
-        if into is not None:
-            there = self._line(into, key)
-        else:
-            pid = self.place(db, place)
-            if pid is None:
-                raise Invalid("Name the place.", "ledger.name_place")
-            there = self._line_at(pid, key)
+        there = self._there(db, row, into, place)
         if there is not None and there["id"] == eid:
             return eid  # it's there already
         if there is None:
@@ -1058,11 +1071,24 @@ class Ledger:
             },
         }
 
-    def put_back(self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict) -> None:
+    def put_back(
+        self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict | None
+    ) -> None:
         """Take one change to an entry back: only what it changed (``before`` against
         ``after``), and refused when that isn't as the change left it. What's in the entry
         is never touched. The game naming a ship since (``identify``) isn't a change to it, so
-        that stays."""
+        that stays. ``after`` None: the change poured it into another line, so it's a line of
+        its own again."""
+        if after is None:
+            for table in ("holdings", *(t for t, _, _ in self._ABOUT)):
+                for r in before[table]:
+                    # What's about it by no more than its id (a record) outlived it.
+                    db.execute(
+                        f"INSERT OR IGNORE INTO {table} ({', '.join(r)}) "
+                        f"VALUES ({', '.join('?' * len(r))})",
+                        tuple(r.values()),
+                    )
+            return
 
         def kept(picture: dict, part: str) -> list[dict]:
             rows = picture[part]

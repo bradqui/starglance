@@ -44,7 +44,7 @@ from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, 
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn, where_said
-from .toolledger import EPS, Came, Key, merge, rounded, session
+from .toolledger import EPS, WRONG, Came, Key, merge, rounded, session
 from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, portions, price_of
 from .toolships import Aboard, as_thing
@@ -2566,7 +2566,7 @@ class Mining(Selling, Changing):
         what became of it (decision 327.2): what it sold for and cost, and the estimate of the
         rest, without what was sold or lost."""
         lines = []
-        parted = self.ledger.parted(sid, "sold", "handed in", "lost")
+        parted = self.ledger.parted(sid, "sold", "handed in", "lost", WRONG)
         left = left_unrated = 0.0
         ore = inert = value = unrated = 0.0
         for r in self.db.execute(

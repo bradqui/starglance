@@ -59,7 +59,9 @@ class Selling(Tool):
 
     asks = frozenset({"sales"})
 
-    sells: tuple[str, ...] = ()
+    def sold(self, db: sqlite3.Connection, h: sqlite3.Row, n: float, price: int, t: int) -> str:
+        sale = Sale(h["what"], h["kind"], h["quality"], [(h["id"], n)], price, h["container_id"])
+        return self._sell(db, sale, why="sold", place=None, t=t)
 
     def do_unsell(self, ask: Ask) -> dict:
         return self.unsell(ask.text("id"))
@@ -73,7 +75,8 @@ class Selling(Tool):
 
     def _sell(
         self, db: sqlite3.Connection, sale: Sale, *, why: str, place: str | None, t: int
-    ) -> None:
+    ) -> str:
+        """The first of the entries that are gone, which the sale is kept on."""
         if why not in WHYS:
             raise Invalid("Was it sold, or handed in?", "sales.bad_why")
         led = self.ledger
@@ -103,6 +106,7 @@ class Selling(Tool):
         )
         data = {**d, "what": sale.what, "kind": sale.kind, "quality": sale.quality, "why": why}
         self.event(db, "sold", "holding", gone[0], data, t)
+        return gone[0]
 
     @staticmethod
     def _sold_said(why: str, total: float, whats: list[str], got: int) -> Did:

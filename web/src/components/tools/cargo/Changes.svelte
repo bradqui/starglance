@@ -29,7 +29,7 @@
   /** A ship that goes: everything in it, at any depth, is asked about. */
   const load = $derived(inside(thing, all));
   const full = $derived(holds(load));
-  const loose = $derived(load.some((x) => x.in === thing.id && x.unit === "SCU"));
+  const loose = $derived(load.some((x) => x.in === thing.id && ["ore", "inert"].includes(x.kind)));
   const lost = $derived(holds(load.filter((x) => x.kind !== "ship")));
   const kept = $derived(load.filter((x) => x.kind === "ship").map(title));
   /** The ships it can go in: never itself. One it's inside of already is where it is. */
