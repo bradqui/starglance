@@ -4,8 +4,9 @@
   import { onMount } from "svelte";
   import { askShips, findShips, type Model } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
 
-  let { models, label = "Which ships are yours?", focused = true, onadded, ontype }: { models: number; label?: string; /** Its field is the first thing here to use. */ focused?: boolean; /** The thing, when it's one ship; and the class of each. */ onadded: (id: string | null, ships: string[]) => void; /** To type a name the files don't have, where that can be done. */ ontype?: () => void } = $props();
+  let { models, label, focused = true, onadded, ontype }: { models: number; label?: string; /** Its field is the first thing here to use. */ focused?: boolean; /** The thing, when it's one ship; and the class of each. */ onadded: (id: string | null, ships: string[]) => void; /** To type a name the files don't have, where that can be done. */ ontype?: () => void } = $props();
 
   const MOST = 60; // as the agent takes at once
   const SHOWN = 8;
@@ -51,36 +52,36 @@
   }}
 >
   <label class="set-field">
-    <span>{label}</span>
-    <input bind:this={field} class="set-input" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder="Find a ship" bind:value={q} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
+    <span>{label ?? t("ledger.ships.which")}</span>
+    <input bind:this={field} class="set-input" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder={t("ledger.ships.find")} bind:value={q} onkeydown={(e) => e.key === "Enter" && e.preventDefault()} />
   </label>
-  <div class="ships" role="group" aria-label="Ships">
+  <div class="ships" role="group" aria-label={t("ledger.where.ships")}>
     {#each found.slice(0, SHOWN) as m (m.cls)}
       <button type="button" class="ship" aria-pressed={!!picked[m.cls]} disabled={many >= MOST && !picked[m.cls]} onclick={() => set(m, picked[m.cls] ? 0 : 1)}>
-        <span class="name">{m.name}{#if m.have}<span class="sub">You have {m.have}</span>{/if}</span>
+        <span class="name">{m.name}{#if m.have}<span class="sub">{t("ledger.ships.have", { n: String(m.have) })}</span>{/if}</span>
         <span class="mark" aria-hidden="true">{picked[m.cls] ? "✓" : "+"}</span>
       </button>
     {:else}
-      <p class="sub">{failed ? "The list of ships can't be read right now." : all.length ? "No ship is called that." : "Reading the ships…"}</p>
+      <p class="sub">{failed ? t("ledger.ships.failed") : all.length ? t("ledger.ships.none") : t("ledger.ships.reading")}</p>
     {/each}
-    {#if found.length > SHOWN}<p class="sub">{found.length - SHOWN} more. Type a name to find one.</p>{/if}
+    {#if found.length > SHOWN}<p class="sub">{t("ledger.ships.more", { n: found.length - SHOWN })}</p>{/if}
   </div>
   {#if chosen.length}
-    <div class="picked" role="group" aria-label="Picked">
+    <div class="picked" role="group" aria-label={t("ledger.ships.picked")}>
       {#each chosen as m (m.cls)}
         <div class="one">
           <span class="name">{m.name}</span>
-          <span class="count" role="group" aria-label="How many {m.name}">
-            <button type="button" class="set-btn small" aria-label="Fewer" onclick={() => set(m, picked[m.cls] - 1)}>−</button>
+          <span class="count" role="group" aria-label={t("ledger.ships.count", { ship: m.name })}>
+            <button type="button" class="set-btn small" aria-label={t("req.amount.fewer")} onclick={() => set(m, picked[m.cls] - 1)}>−</button>
             <span class="num" aria-live="polite">{picked[m.cls]}</span>
-            <button type="button" class="set-btn small" aria-label="More" disabled={many >= MOST} onclick={() => set(m, picked[m.cls] + 1)}>+</button>
+            <button type="button" class="set-btn small" aria-label={t("req.amount.more")} disabled={many >= MOST} onclick={() => set(m, picked[m.cls] + 1)}>+</button>
           </span>
         </div>
       {/each}
     </div>
   {/if}
-  <button type="submit" class="set-btn primary" disabled={cargo.busy || !many}>{many > 1 ? `Add ${many} ships` : "Add"}</button>
-  {#if ontype}<button type="button" class="other" onclick={ontype}>Not in the list? Type its name</button>{/if}
+  <button type="submit" class="set-btn primary" disabled={cargo.busy || !many}>{many > 1 ? t("ledger.ships.add", { n: many }) : t("ledger.add.button")}</button>
+  {#if ontype}<button type="button" class="other" onclick={ontype}>{t("ledger.ships.type")}</button>{/if}
 </form>
 
 <style>

@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, misfit, podKind, podShort, oreColour, ownedTwin, parseQuality, roomOf, scu, segments, shipChanges, thingsSaid, type MBag } from "./mining";
+import { afterEach, describe, expect, it } from "vitest";
+import { showDefault, showWords } from "./lang/lang.svelte";
+import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, podKind, podShort, oreColour, sameBag, ownedTwin, parseQuality, rateOf, roomOf, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -18,6 +19,18 @@ const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   mates: [],
   entered: null,
   ...extra,
+});
+
+describe("an ore's name, however it's typed", () => {
+  it("is the game's when it's one of its ores", () => {
+    expect(spelled(" gold", ["Tin", "Gold"])).toBe("Gold");
+    expect(spelled(" Newstone ", ["Tin", "Gold"])).toBe("Newstone");
+  });
+  it("finds its rate", () => {
+    expect(rateOf({ Gold: 100, newstone: 0 }, "Gold")).toBe(100);
+    expect(rateOf({ Gold: 100, newstone: 0 }, "Newstone")).toBe(0);
+    expect(rateOf({ Gold: 100 }, "Tin")).toBeUndefined();
+  });
 });
 
 describe("bagRows", () => {
@@ -155,7 +168,56 @@ describe("what the game's files say of a ship", () => {
   });
 });
 
+describe("what the agent says beside a name (decision 375.1)", () => {
+  afterEach(showDefault);
+  const odd = { what: "Unknown ore (read Jheph)", kind: "ore", quality: 510, amount: 2, unknown: true, read: "Jheph" };
+  it("stays with a line that's added up or made from another", () => {
+    const [sum] = addUp([[odd], [{ ...odd, amount: 1 }]]);
+    expect(sum).toMatchObject({ amount: 3, unknown: true, read: "Jheph" });
+    expect(marks(odd)).toEqual({ unknown: true, read: "Jheph" });
+    // Any other line, and every line of an older agent, is as it always was.
+    expect(marks({ what: "Gold" })).toEqual({});
+    expect(addUp([[{ what: "Gold", kind: "ore", quality: 640, amount: 1 }]])[0]).toEqual({ what: "Gold", kind: "ore", quality: 640, amount: 1, basis: undefined });
+  });
+  it("names a bar's parts in the page's words, and in English as before", () => {
+    const lines = [odd, { what: "Inert material", kind: "inert", quality: null, amount: 1 }];
+    expect(segments(lines, 12, {}).map((x) => x.label)).toEqual(["Unknown ore (read Jheph) 510 2.00", "Inert material 1.00"]);
+    showWords("fr", [{ "tools.inert": "Matière inerte", "tools.ore.unknown_read": "Minerai inconnu (lu {read})" }]);
+    expect(segments(lines, 12, {}).map((x) => x.label)).toEqual(["Minerai inconnu (lu Jheph) 510 2,00", "Matière inerte 1,00"]);
+  });
+  it("knows a ready-made bag from one of yours by the game's class, and by name from an older agent", () => {
+    const yours = { name: "Sac MOLE", cls: "cargo_shipmining_pod_mole" };
+    expect(sameBag(yours, { name: "MOLE bag", cls: "cargo_shipmining_pod_mole" })).toBe(true);
+    expect(sameBag(yours, { name: "MOLE bag", cls: "cargo_shipmining_pod_prospector" })).toBe(false);
+    expect(sameBag({ name: "MOLE bag" }, { name: "MOLE bag" })).toBe(true);
+    expect(sameBag({ name: "MOLE bag", cls: null }, { name: "Prospector bag" })).toBe(false);
+  });
+});
+
+describe("what's aboard a ship, from the agent's figures (decision 375.1)", () => {
+  afterEach(showDefault);
+  const told = { bags: 4, things: [{ name: "Medpen", amount: 1 }], scu: 6 };
+  it("reads in English exactly as the agent's own phrase", () => {
+    expect(aboardSaid("4 pods, Medpen and 6.00 SCU", told)).toBe("4 pods, Medpen and 6.00 SCU");
+    expect(aboardSaid("1 pod and 3 items", { bags: 1, things: [{ name: "Medpen", amount: 2 }, { name: "Cola", amount: 1 }], scu: 0 })).toBe("1 pod and 3 items");
+    expect(aboardSaid("12.50 SCU", { bags: 0, things: [], scu: 12.5 })).toBe("12.50 SCU");
+    expect(aboardSaid("", { bags: 0, things: [], scu: 0 })).toBe("");
+  });
+  it("is said in the page's language, and what an older agent sent stays as it came", () => {
+    showWords("fr", [{ "ledger.holds.bags": "{n, plural, one {# nacelle} other {# nacelles}}", "ledger.holds.scu": "{amount}\u00a0SCU", "quarry.list.and": "{rest} et {last}" }]);
+    expect(aboardSaid("4 pods, Medpen and 6.00 SCU", told)).toBe("4 nacelles, Medpen et 6,00\u00a0SCU");
+    expect(aboardSaid("4 bags, Medpen and 6.00 SCU", undefined)).toBe("4 bags, Medpen and 6.00 SCU");
+    expect(aboardSaid(undefined, undefined)).toBe("");
+  });
+});
+
 it("names a kind of pod with its size once, and shortly", () => {
-  expect([podKind("Kite Ore Pod", 16), podKind("Ore pod, 12 SCU", 12)]).toEqual(["Kite Ore Pod · 16 SCU", "Ore pod, 12 SCU"]);
+  expect([podKind({ name: "Kite Ore Pod", capacity: 16 }), podKind({ name: "Ore pod, 12 SCU", capacity: 12 })]).toEqual(["Kite Ore Pod · 16 SCU", "Ore pod, 12 SCU"]);
+  // A name the app made up comes with its code, and is said in the page's language.
+  const plain = { name: "Ore pod, 12 SCU", capacity: 12, name_told: [{ code: "mining.pod_plain", values: { size: 12 } }] };
+  expect(podKind(plain)).toBe("Ore pod, 12 SCU");
+  showWords("fr", [{ "error.mining.pod_plain": "Nacelle de minerai, {size}\u00a0SCU" }]);
+  expect(podKind(plain)).toBe("Nacelle de minerai, 12\u00a0SCU");
+  showDefault();
   expect(["Kite Ore Pod", "Kite pod", "My bag", "Ore pod, 12 SCU", "Mine"].map(podShort)).toEqual([" · Kite", " · Kite", " · My", "", " · Mine"]);
 });

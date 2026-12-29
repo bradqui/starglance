@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 
 from . import kept, paths
+from .errors import Coded
 
 LEVELS = ("off", "me", "fleet", "save")
 MAX_SHOWING = 20_000
@@ -21,8 +22,8 @@ MAX_BYTES = 780_000
 """Just under what a hub takes (hub/starglance_hub/looks.py)."""
 
 
-class ShowingError(ValueError):
-    pass
+class ShowingError(Coded, ValueError):
+    """What the page says it's showing can't be kept, with its code (decision 336.1)."""
 
 
 def _file():
@@ -40,10 +41,10 @@ def load_showing() -> dict:
 def save_showing(showing: object) -> bool:
     """Whether it's any different from what was known."""
     if not isinstance(showing, dict):
-        raise ShowingError("showing is an object")
+        raise ShowingError("showing is an object", "looks.showing_not_object")
     text = json.dumps(showing, separators=(",", ":"))
     if len(text) > MAX_SHOWING:
-        raise ShowingError("showing is too big")
+        raise ShowingError("showing is too big", "looks.showing_too_big")
     if showing == load_showing():
         return False
     f = _file()

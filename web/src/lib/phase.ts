@@ -7,13 +7,7 @@ import type { Snapshot } from "./types";
 export type Phase = "foot" | "landing" | "cruise" | "quantum" | "combat";
 export type Focus = "off" | "spot" | "strip" | "both";
 
-export const PHASE_NAMES: Record<Phase, string> = {
-  foot: "On foot",
-  landing: "Takeoff and landing",
-  cruise: "Cruise",
-  quantum: "Quantum",
-  combat: "Combat",
-};
+// (A phase's name is the key `phase.<id>`, looked up where it's drawn.)
 
 /** The panels Spotlight lights in each phase. */
 export const SPOTLIGHT: Record<Phase, PanelId[]> = {

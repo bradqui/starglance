@@ -13,6 +13,9 @@ import sqlite3
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, NamedTuple
 
+from .errors import Coded, Did, Invalid, Value, did, telling
+from .toolledger import ME
+
 if TYPE_CHECKING:
     from .toolledger import Key, Ledger
     from .toolsessions import ToolSessions
@@ -55,6 +58,17 @@ class Awaited(NamedTuple):
     n: int
 
 
+class Wanted(NamedTuple):
+    """Something still wanted that may just have been bought (``Tool.wants``)."""
+
+    kind: str
+    line: str
+    """A claim's ``for_kind`` and ``for_id``: what counts it once it's there."""
+    name: str
+    """The list's, for the page."""
+    n: float
+
+
 class Worn(NamedTuple):
     """A part of a ship's that a tool keeps itself (``Tool.wears``)."""
 
@@ -63,16 +77,43 @@ class Worn(NamedTuple):
     holds: float
     on: bool
     """On the ship that was asked about."""
-    at: str
-    """Where it is, in words."""
+    at: Did
+    """Where it is, in words, with their code (``where_said``)."""
 
 
-class Refused(RuntimeError):
-    """What was asked can't be done, in words for the player, with the answer's status."""
+def where_said(place: str | None, inside: str | None) -> Did:
+    """Where something you have is, in a few words, the same in every tool: what it's in, the
+    place, or both. With their code (``errors.did``), which goes on to a page beside the words
+    (``at_told``). The codes are Requisitions', which said it first. What you carry is at the one
+    place whose name is the app's own (``ME``, decision 405.1): that's in the sentence, never a
+    value."""
+    if inside and place == ME:
+        return did("in {holder}, On me", "shopping.where_in_on_me", holder=inside)
+    if place == ME:
+        return did("On me", "shopping.where_on_me")
+    if inside and place:
+        return did("in {holder}, {place}", "shopping.where_in_at", holder=inside, place=place)
+    if inside:
+        return did("in {holder}", "shopping.where_in", holder=inside)
+    if place:
+        return did("{place}", "shopping.where_at", place=place)
+    return did("place not said", "shopping.where_not_said")
 
-    def __init__(self, status: int, message: str) -> None:
-        super().__init__(message)
+
+class Refused(Coded, RuntimeError):
+    """What was asked can't be done, in words for the player, with the answer's status and
+    the sentence's code (spec decision 336.1, errors.py)."""
+
+    def __init__(self, status: int, template: str, code: str, /, **values: Value) -> None:
+        super().__init__(template, code, **values)
         self.status = status
+
+    @classmethod
+    def saying(cls, status: int, told: dict) -> Refused:
+        """With that status, what another error said already, code and all."""
+        exc = cls.of(told)
+        exc.status = status
+        return exc
 
 
 class Ask:
@@ -81,7 +122,7 @@ class Ask:
 
     def __init__(self, body: object, desk: object = None) -> None:
         if not isinstance(body, dict) or not isinstance(body.get("action"), str):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         self.body = body
         self.action: str = body["action"]
         self.desk = desk
@@ -97,7 +138,7 @@ class Ask:
     def number(self, name: str) -> float:
         v = self.body.get(name)
         if isinstance(v, bool) or not isinstance(v, int | float):
-            raise ValueError(f"{name}: a number.")
+            raise Invalid("{name}: a number.", "tools.not_a_number", name=name)
         return float(v)
 
     def maybe_number(self, name: str) -> float | None:
@@ -106,13 +147,14 @@ class Ask:
     def items(self, name: str) -> list:
         v = self.body.get(name)
         if not isinstance(v, list):
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         return v
 
 
 class Tool:
     """One tool. ``do_<action>(ask)`` is each thing its page can ask for, and what it returns
-    is the answer; ``ValueError`` says what's wrong, for the player."""
+    is the answer; ``Invalid`` says what's wrong, for the player, with its code (spec decision
+    336.1)."""
 
     id: ClassVar[str]
     """In its route, its events, its details and the page: never changed or used again."""
@@ -127,7 +169,8 @@ class Tool:
         self.store: ToolStore = sessions.store
         self.ledger: Ledger = sessions.ledger
         self.result: dict | None = None
-        """What the last change did, in plain words, for the page's result line."""
+        """What the last change did, in plain words, for the page's result line, and the
+        codes for them (``done``)."""
 
     @property
     def db(self) -> sqlite3.Connection:
@@ -167,6 +210,17 @@ class Tool:
         """What it still wants for a ship of yours (a ``cls``)."""
         return []
 
+    def wants(self, what: tuple[str, str], unit: str) -> list[Wanted]:
+        """What it still wants of a thing that was bought (its id and name), in the order it
+        counts. By the game's id only, and nothing that wants a certain quality: a purchase
+        doesn't say one."""
+        return []
+
+    def list_of(self, kind: str, line: str) -> str | None:
+        """The name of the list a claim is for (its ``for_kind`` and ``for_id``), if it's one
+        of this tool's."""
+        return None
+
     def wears(self, ship: str) -> list[Worn]:
         """The parts it keeps itself, as entries of its own, that are on a ship or could go on
         it: none that's on another."""
@@ -188,7 +242,7 @@ class Tool:
     async def act(self, ask: Ask) -> object:
         do = getattr(self, f"do_{ask.action}", None) if ask.action.isidentifier() else None
         if do is None:
-            raise ValueError("Bad request.")
+            raise Invalid("Bad request.", "request.bad")
         out = do(ask)
         return await out if inspect.isawaitable(out) else out
 
@@ -230,8 +284,10 @@ class Tool:
         """Something its page shows changed."""
         self.sessions.changed()
 
-    def done(self, lines: list[str]) -> dict:
-        """A change was made: say what it did."""
-        self.result = {"t": self.sessions.clock(), "lines": lines}
+    def done(self, lines: list[Did]) -> dict:
+        """A change was made: say what it did. Each line is made with ``did``, so the English
+        goes out as it always did (``lines``) with every line's sentences as codes and values
+        beside it (``lines_told``), for a page in another language (spec decision 336.1)."""
+        self.result = {"t": self.sessions.clock(), **telling("lines", lines)}
         self.changed()
         return self.result

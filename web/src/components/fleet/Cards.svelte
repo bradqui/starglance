@@ -5,7 +5,8 @@
   import { touch } from "../../lib/touch.svelte";
   import { zoomOf } from "../../lib/scale";
   import type { Prefs } from "../../lib/prefs.svelte";
-  import { ROLE_NAMES } from "../../lib/format";
+  import { roleName } from "../../lib/format";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { FleetEvent, MemberSummary, Rank, Wing } from "../../lib/types";
   import type { CardLook } from "../../lib/look/card";
   import MemberCard from "./MemberCard.svelte";
@@ -71,7 +72,7 @@
   });
   function crewOf(m: MemberSummary): string[] {
     if (!m.ship) return [];
-    return (aboardBy.get(m.ship.id) ?? []).filter((r) => r.id !== m.id).map((r) => (r.role ? `${r.name} (${ROLE_NAMES[r.role]})` : r.name));
+    return (aboardBy.get(m.ship.id) ?? []).filter((r) => r.id !== m.id).map((r) => (r.role ? t("cards.crew_role", { name: r.name, role: roleName(r.role) }) : r.name));
   }
 
   const storeKey = $derived(`ft.cards.order.${orderKey}`);
@@ -287,30 +288,30 @@
 
 <div class="cardsview" in:ease>
 <div class="tools">
-  <span class="label">{custom ? "Your order" : "A to Z"}</span>
-  <span class="hint">{touch.on ? "Arrange to move cards" : "Drag a card to move it"}</span>
-  {#if custom}<button class="az tap" onclick={alphabetical} title="Back to A to Z">A–Z</button>{/if}
+  <span class="label">{custom ? t("cards.order.yours") : t("cards.order.az")}</span>
+  <span class="hint">{touch.on ? t("cards.hint.touch", { arrange: t("cards.arrange.start") }) : t("cards.hint.drag")}</span>
+  {#if custom}<button class="az tap" onclick={alphabetical} title={t("cards.az.title")}>{t("cards.az.label")}</button>{/if}
   {#if wings.length}
-    <select class="wingpick" bind:value={wingFilter} aria-label="Which wing">
-      <option value="all">Every wing</option>
-      {#if myWing != null}<option value="mine">Your wing</option>{/if}
+    <select class="wingpick" bind:value={wingFilter} aria-label={t("cards.wing.label")}>
+      <option value="all">{t("cards.wing.every")}</option>
+      {#if myWing != null}<option value="mine">{t("cards.wing.yours")}</option>{/if}
       {#each wings as w (w.id)}<option value={String(w.id)}>{w.tag} · {w.name}</option>{/each}
     </select>
   {/if}
   {#if touch.on}
     <span class="hides">
-      <label class="hide">Hide offline <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOffline} /></label>
-      <label class="hide">Hide not in game <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOutOfGame} /></label>
+      <label class="hide">{t("cards.hide.offline")} <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOffline} /></label>
+      <label class="hide">{t("cards.hide.out_of_game")} <input class="set-switch" type="checkbox" role="switch" bind:checked={hideOutOfGame} /></label>
     </span>
     {#if listed.length > 1}
       <button class="set-btn" class:primary={arranging} aria-pressed={arranging} onclick={() => (arranging = !arranging)}
-        >{arranging ? "Done" : "Arrange"}</button
+        >{arranging ? t("kit.done") : t("cards.arrange.start")}</button
       >
     {/if}
   {:else}
     <span class="hides">
-      <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> Hide offline</label>
-      <label class="hide"><input type="checkbox" bind:checked={hideOutOfGame} /> Hide not in game</label>
+      <label class="hide"><input type="checkbox" bind:checked={hideOffline} /> {t("cards.hide.offline")}</label>
+      <label class="hide"><input type="checkbox" bind:checked={hideOutOfGame} /> {t("cards.hide.out_of_game")}</label>
     </span>
   {/if}
   {#if !phone.on}
@@ -320,9 +321,9 @@
       aria-pressed={focusing}
       disabled={!pinned.length}
       onclick={() => (focus = !focus)}
-      title={pinned.length ? "Show only the pinned players, with bigger cards" : "Pin up to six players with the pin on their cards to focus on them"}
+      title={pinned.length ? t("cards.focus.title") : t("cards.focus.title_none")}
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5h4.5v4.5H2.5z M9 2.5h4.5v4.5H9z M2.5 9h4.5v4.5H2.5z M9 9h4.5v4.5H9z" /></svg
-      >Focus{#if pinned.length}<b class="num">{pinned.length}</b>{/if}</button
+      >{t("cards.focus.label")}{#if pinned.length}<b class="num">{pinned.length}</b>{/if}</button
     >
   {/if}
 </div>
@@ -361,14 +362,18 @@
       aria-pressed={pins.includes(m.id)}
       disabled={!pins.includes(m.id) && pins.length >= MAX_PINS}
       onclick={() => togglePin(m.id)}
-      title={pins.includes(m.id) ? `Unpin ${m.name}` : pins.length >= MAX_PINS ? "You've pinned six, so unpin one first" : `Pin ${m.name} to keep them first and in Focus`}
-      aria-label={pins.includes(m.id) ? `Unpin ${m.name}` : `Pin ${m.name}`}
+      title={pins.includes(m.id)
+        ? t("cards.pin.unpin", { name: m.name })
+        : pins.length >= MAX_PINS
+          ? t("cards.pin.full")
+          : t("cards.pin.title", { name: m.name, focus: t("cards.focus.label") })}
+      aria-label={pins.includes(m.id) ? t("cards.pin.unpin", { name: m.name }) : t("cards.pin.label", { name: m.name })}
       ><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2 14 6.5l-2 .5-2.5 2.5.5 3-1.5 1.5-2.6-2.6L3 14.5l-.5-.5 3-2.9L2.9 8.5 4.4 7l3 .5L10 5z" /></svg></button
     >
     {#if arranging}
-      <div class="move" role="group" aria-label="Move {m.name}">
-        <button class="set-btn" disabled={!neighbor(m.id, -1)} onclick={() => moveCard(m.id, -1)}>◀ Earlier</button>
-        <button class="set-btn" disabled={!neighbor(m.id, 1)} onclick={() => moveCard(m.id, 1)}>Later ▶</button>
+      <div class="move" role="group" aria-label={t("cards.move.label", { name: m.name })}>
+        <button class="set-btn" disabled={!neighbor(m.id, -1)} onclick={() => moveCard(m.id, -1)}>{t("cards.move.earlier")}</button>
+        <button class="set-btn" disabled={!neighbor(m.id, 1)} onclick={() => moveCard(m.id, 1)}>{t("cards.move.later")}</button>
       </div>
     {/if}
   </div>
@@ -389,11 +394,11 @@
     <p class="empty">
       {rows.length
         ? filtering
-          ? "Nobody from that wing here."
+          ? t("cards.empty.wing")
           : hideOutOfGame
-            ? "Nobody's in the game right now."
-            : "Nobody's online right now."
-        : "Nobody in this fleet yet."}
+            ? t("cards.empty.game")
+            : t("cards.empty.online")
+        : t("cards.empty.fleet")}
     </p>
   {/each}
 </div>

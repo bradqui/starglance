@@ -264,7 +264,11 @@ def test_a_destroyed_ship_is_asked_about_and_never_recorded_by_itself(told):
     before = dump(tools)
     tools.on_pipeline("destroyed", Destroyed(T0, "TEST_Kite", True))
     (one,) = tools.core()["destroyed"]
-    assert one["ships"] == [{"id": kite, "name": "Test Kite", "aboard": "Example Shield"}]
+    # What's in it, in English as it always was, and as figures for another language's page.
+    shield = {"bags": 0, "things": [{"name": "Example Shield", "amount": 1}], "scu": 0}
+    assert one["ships"] == [
+        {"id": kite, "name": "Test Kite", "aboard": "Example Shield", "aboard_told": shield}
+    ]
     assert one["t"] == T0 and one["of"] == 2, "which of the two it was isn't known"
     assert dump(tools) == before
     do(tools, "not_destroyed", asked=one["id"])

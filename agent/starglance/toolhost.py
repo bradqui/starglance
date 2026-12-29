@@ -14,6 +14,7 @@ import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from .errors import Invalid, beside
 from .shipfacts import ShipFacts
 from .toolsessions import ToolSessions
 from .toolstore import CantOpen, ToolStore, universe
@@ -39,6 +40,9 @@ class ToolHost:
         """What can be crafted, from the same files."""
         self.contracts: dict = {}
         """The game's contracts and what they give, from the same files."""
+        self.goods: dict[str, dict] = {}
+        """What the things a shop sells are, from the same files."""
+        self.read_goods: Callable[[], None] = lambda: None
         self.again = False
         """They couldn't be opened, and trying again later may work."""
         self._stop_watching: Callable[[], None] | None = None
@@ -71,7 +75,11 @@ class ToolHost:
                 raise CantOpen("failed") from exc
         except CantOpen as exc:
             self.again = exc.retry
-            told = {"problem": str(exc), "can_start_new": exc.why == "other"}
+            told = {
+                "problem": str(exc),
+                **beside(exc.said, "problem"),  # its code, for a page in another language
+                "can_start_new": exc.why == "other",
+            }
             if server.tools_problem != told:
                 server.tools_problem = told
                 pipeline._notify("tools", told)
@@ -81,9 +89,13 @@ class ToolHost:
         tools.know(self.ships)
         tools.blueprints.know(self.recipes)
         tools.reputation.know(self.contracts)
+        tools.bought.read_goods = lambda: self.read_goods()
+        tools.bought.know(self.goods)
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
         tools.received(*pipeline.blueprints)  # the log is read from its start before this
         tools.over(*pipeline.over)
+        tools.purchased(*pipeline.bought)
+        tools.sales(*pipeline.sold)
         tools.changed()
 
     def know(self, read: dict) -> None:
@@ -103,6 +115,12 @@ class ToolHost:
         self.contracts = read
         if self.server.tools is not None:
             self.server.tools.reputation.know(read)
+
+    def sort(self, goods: dict[str, dict]) -> None:
+        """Another build's things were read (``goods``)."""
+        self.goods = goods
+        if self.server.tools is not None:
+            self.server.tools.bought.know(goods)
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None
@@ -142,6 +160,6 @@ class ToolHost:
         Only then: any other file that can't be opened now may open later."""
         async with self._one:
             if not (self.server.tools_problem or {}).get("can_start_new"):
-                raise ValueError("Your records are fine as they are.")
+                raise Invalid("Your records are fine as they are.", "tools.records_fine")
             await asyncio.to_thread(ToolStore.set_other_aside, self.universe)
             await self._open()

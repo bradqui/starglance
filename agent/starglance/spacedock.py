@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any
 from starglance_shared.prices import MAX_ROWS, SHIPS, Thing, games_own, same
 
 from . import loadout
+from .errors import telling
 from .shipfacts import Mount, Part, Ship, ShipFacts
 
 if TYPE_CHECKING:
@@ -56,7 +57,8 @@ class Yours:
     livery: dict | None = None
     """The one that's on it."""
     have: tuple[tuple[loadout.Who, int, str], ...] = ()
-    """What you have that nothing counts on, how many, and where it is."""
+    """What you have that nothing counts on, how many, and where it is, in words: with their
+    code where a tool made them (``errors.did``), which goes on to the page (``at_told``)."""
     listed: tuple[tuple[loadout.Who, int, str], ...] = ()
     """What the open lists have for this ship, how many, and on which."""
     on: tuple[tuple[loadout.Who, int, str], ...] = ()
@@ -274,9 +276,13 @@ class Dock:
 
     @staticmethod
     def _whereabouts(who: loadout.Who, yours: Yours) -> dict:
-        """Where you have some of a thing, and the lists it's on for this ship."""
+        """Where you have some of a thing, and the lists it's on for this ship. Where is a few
+        words of English each ("in Hauler, Lorville", "got for Bounties"), as it always was, with
+        the codes a page in another language says them by beside them (``at_told``, as a tool's
+        lines have theirs: spec decision 336.1); a list is by its name."""
+        at = list(dict.fromkeys(p for w, _, p in yours.have if same(w, who)))
         return {
-            "at": list(dict.fromkeys(p for w, _, p in yours.have if same(w, who))),
+            **telling("at", at),
             "lists": list(dict.fromkeys(p for w, _, p in yours.listed if same(w, who))),
         }
 

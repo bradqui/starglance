@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from starglance_shared import Location
 
+from .errors import Invalid
 from .toolstore import ToolStore
 
 EPS = 0.0005
@@ -42,7 +43,8 @@ ME = "On me"
 Key = tuple[str, str, int | None]
 """A line of material: (what, kind, quality), quality as the game shows it."""
 
-NEVER_MET = ("lost", "entered wrong")
+WRONG = "entered wrong"
+NEVER_MET = ("lost", WRONG)
 """How something left that means it did nothing for what counted on it. One that was used,
 sold or installed did what it was got for, so it still counts."""
 
@@ -74,6 +76,15 @@ class Source(NamedTuple):
     what: str = ""
     """What the source was, when that isn't what the line is (the ore of a refined line)."""
     quality: int | None = None
+
+
+class Went(NamedTuple):
+    """What became of some of a purchase: an entry it's in, and how much of that it is."""
+
+    id: str
+    amount: float
+    phase: str
+    state: str
 
 
 class Users(NamedTuple):
@@ -197,14 +208,25 @@ class Ledger:
             ENTRY + "WHERE h.phase != 'gone' ORDER BY h.created, h.rowid"
         ).fetchall()
 
-    def left(self, whys: Iterable[str], most: int) -> list[sqlite3.Row]:
-        """What left your hands in one of these ways, whatever it is, the last first."""
+    def left(self, whys: Iterable[str], most: int, since: int = 0) -> list[sqlite3.Row]:
+        """What left your hands in one of these ways since then, whatever it is, the last
+        first."""
         whys = [*whys]
         return self.db.execute(
             ENTRY + f"WHERE h.phase = 'gone' AND h.state IN ({','.join('?' * len(whys))}) "
-            "ORDER BY h.last_known DESC, h.rowid DESC LIMIT ?",
-            (*whys, most),
+            "AND h.last_known >= ? ORDER BY h.last_known DESC, h.rowid DESC LIMIT ?",
+            (*whys, since, most),
         ).fetchall()
+
+    def left_count(self, whys: Iterable[str], since: int) -> tuple[int, int]:
+        """How many did since then, and how many before."""
+        whys = [*whys]
+        late, every = self.db.execute(
+            "SELECT COALESCE(SUM(last_known >= ?), 0), COUNT(*) FROM holdings "
+            f"WHERE phase = 'gone' AND state IN ({','.join('?' * len(whys))})",
+            (since, *whys),
+        ).fetchone()
+        return late, every - late
 
     def places(self) -> list[dict]:
         """Where the things you have are, and what the game said of each place, if it has."""
@@ -266,7 +288,7 @@ class Ledger:
         A ``name`` makes it one that can hold things, so it's a single one. ``known``: where it
         is was known at ``t``. ``ready_at``: when a pending one is ready."""
         if name is not None and amount != 1:
-            raise ValueError("One that holds things is a single one.")
+            raise Invalid("One that holds things is a single one.", "tools.holder_is_single")
         eid = uuid.uuid4().hex
         db.execute(
             "INSERT INTO holdings (id, what, what_id, kind, quality, amount, unit, whose, how, "
@@ -408,7 +430,7 @@ class Ledger:
     ) -> None:
         """Put an entry, with everything in it, into another or at a place."""
         if into is not None and (into == eid or into in self.inside(eid)):
-            raise ValueError("It can't go inside itself.")
+            raise Invalid("It can't go inside itself.", "tools.inside_itself")
         db.execute(
             "UPDATE holdings SET container_id = ?, how = ?, place_id = ?, state = ?, phase = ?, "
             "last_known = ? WHERE id = ?",
@@ -439,7 +461,7 @@ class Ledger:
         while that's enough, but for what's counted for ``first`` (``for_id``): that goes."""
         row = self.entry(eid)
         if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
-            raise ValueError("That can't be split.")
+            raise Invalid("That can't be split.", "tools.cant_split")
         new = uuid.uuid4().hex
         cols = [k for k in row.keys() if k not in ("name", "capacity", "place", "id", "amount")]  # noqa: SIM118
         db.execute(
@@ -461,7 +483,7 @@ class Ledger:
         """An entry becomes one that can hold things. One of several is split off first."""
         row = self.entry(eid)
         if row is None:
-            raise ValueError("No such thing.")
+            raise Invalid("No such thing.", "tools.no_such_thing")
         one = eid if row["amount"] == 1 else self.split(db, eid, 1)
         db.execute("INSERT INTO containers VALUES (?,?,?)", (one, name, capacity))
         return one
@@ -533,7 +555,7 @@ class Ledger:
         """Add material to a place's own inventory (a station's), joining the line there."""
         pid = self.place(db, place)
         if pid is None:
-            raise ValueError("Name the place.")
+            raise Invalid("Name the place.", "ledger.name_place")
         self._join(db, self._line_at(pid, key), key, amount, came, source, t, what_id, whose, pid)
 
     def put(
@@ -674,7 +696,7 @@ class Ledger:
         else:
             pid = self.place(db, place)
             if pid is None:
-                raise ValueError("Name the place.")
+                raise Invalid("Name the place.", "ledger.name_place")
             there = self._line_at(pid, key)
         if there is not None and there["id"] == eid:
             return eid  # it's there already
@@ -700,7 +722,7 @@ class Ledger:
         gone, which keeps where it was and what it came from."""
         row = self.entry(eid)
         if row is None or amount <= 0:
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         amount = rounded(amount)
         one = eid if amount >= row["amount"] - EPS else self.split(db, eid, amount)
         self.gone(db, one, why, t)
@@ -711,12 +733,12 @@ class Ledger:
         in ``spare`` when what it was in is gone itself. How much went in the spare one."""
         row = self.db.execute(ENTRY + "WHERE h.id = ? AND h.phase = 'gone'", (eid,)).fetchone()
         if row is None:
-            raise ValueError("No such material.")
+            raise Invalid("No such material.", "ledger.no_material")
         into = row["container_id"]
         moved = into is not None and self.entry(into) is None
         if moved:
             if spare is None or self.entry(spare) is None:
-                raise ValueError("What it was in isn't on your list any more.")
+                raise Invalid("What it was in isn't on your list any more.", "ledger.holder_gone")
             into = spare
         self.pour(db, eid, into, t, place=row["place"])
         return row["amount"] if moved else 0.0
@@ -948,10 +970,15 @@ class Ledger:
         now = self.picture(eid)
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):
-            raise ValueError("That changed since, so it can't be undone.")
+            # As ``toolchanges`` says it: an Undo that came too late, whoever found out.
+            raise Invalid(
+                "Something else changed since, so that can't be undone.", "tools.changed_since"
+            )
         if before is None:
             if self.inside(eid):
-                raise ValueError("There's something in it now, so that can't be undone.")
+                raise Invalid(
+                    "There's something in it now, so that can't be undone.", "ledger.not_empty_now"
+                )
             db.execute("DELETE FROM records WHERE subject_id = ?", (eid,))
             db.execute("DELETE FROM holdings WHERE id = ?", (eid,))
             return
@@ -1095,23 +1122,104 @@ class Ledger:
             )
         ]
 
+    @staticmethod
+    def _unspend(db: sqlite3.Connection, rid: str, amount: float) -> None:
+        """``amount`` of what a purchase entered by hand brought was never bought with it."""
+        whole = db.execute(
+            "SELECT SUM(amount) FROM origins WHERE kind = 'purchase' AND source_id = ?", (rid,)
+        ).fetchone()[0]
+        if whole - amount <= EPS:
+            db.execute("DELETE FROM records WHERE id = ? AND source = 'entered'", (rid,))
+        else:
+            db.execute(
+                "UPDATE records SET amount = ROUND(amount * ?) WHERE id = ? AND source = 'entered'",
+                ((whole - amount) / whole, rid),
+            )
+
+    def went(self, purchases: list[str]) -> dict[str, list[Went]]:
+        """The entries each purchase is in: the ones you have, then the gone ones as they went."""
+        out: dict[str, list[Went]] = {}
+        for r in self.db.execute(
+            "SELECT o.source_id, h.id, SUM(o.amount) AS amount, h.phase, h.state FROM origins o "
+            "JOIN holdings h ON h.id = o.holding_id WHERE o.kind = 'purchase' AND o.source_id IN "
+            f"({', '.join('?' * len(purchases))}) GROUP BY o.source_id, h.id "
+            "ORDER BY h.phase = 'gone', CASE h.phase WHEN 'gone' THEN h.last_known END, h.rowid",
+            purchases,
+        ):
+            went = Went(r["id"], rounded(r["amount"]), r["phase"], r["state"])
+            out.setdefault(r["source_id"], []).append(went)
+        return out
+
+    def by_hand(self, ids: list[str], unit: str, since: int, never: Iterable[str]) -> list[str]:
+        """What was entered by hand since then as one of these (by the game's ids for it), the
+        oldest first, gone ones too, while a purchase in the log doesn't stand behind all of it.
+        Not what was got in one of the ways of ``never``."""
+        out = []
+        for r in self.db.execute(
+            "SELECT id, details FROM holdings "
+            "WHERE source = 'entered' AND created >= ? AND unit = ? "
+            f"AND LOWER(what_id) IN ({', '.join('?' * len(ids))}) AND state != ? "
+            "AND EXISTS (SELECT 1 FROM origins o LEFT JOIN records r ON r.id = o.source_id "
+            "WHERE o.holding_id = holdings.id AND o.kind IN ('had', 'purchase') "
+            "AND COALESCE(r.source, 'entered') = 'entered') "
+            "ORDER BY created, rowid",
+            (since, unit, *(x.lower() for x in ids), WRONG),
+        ):
+            own = [d for d in json.loads(r["details"] or "{}").values() if isinstance(d, dict)]
+            if not any(d.get("by") in never for d in own):
+                out.append(r["id"])
+        return out
+
+    def confirm(self, db, eid: str, purchase: str, most: float, each: float) -> float:
+        """Up to ``most`` of what was entered by hand is what a purchase in the log brought: it
+        came from that, which has its Expense, and not from what was said. How much it was."""
+        came, left = self.came(eid), most
+        told = {
+            r["id"]
+            for s in came
+            if s.kind == "purchase"
+            for r in db.execute(
+                "SELECT id FROM records WHERE id = ? AND source != 'entered'", (s.id,)
+            )
+        }
+        for s, amount in list(came.items()):
+            if left > EPS and s.kind in ("had", "purchase") and s.id not in told:
+                use = min(amount, left)
+                if s.kind == "purchase":
+                    self._unspend(db, s.id, use)
+                came[s] = amount - use
+                left -= use
+        used = most - left
+        if used > EPS:
+            self.set_came(db, eid, {**came, Source("purchase", purchase): used})
+            row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+            for tool, own in json.loads(row["details"] or "{}").items():
+                if isinstance(own, dict) and "got" in own and own.get("price") is None:
+                    self.set_details(db, eid, tool, price=round(each, 4))
+        return used
+
+    def claims_on(self, eids: list[str]) -> list[tuple[str, str, float]]:
+        """What counts on these entries, and how much of them: ``for_kind``, ``for_id``."""
+        return [
+            (r["for_kind"], r["for_id"], float(r["n"]))
+            for r in self.db.execute(
+                "SELECT c.for_kind, c.for_id, SUM(c.amount) AS n FROM claims c "
+                "JOIN holdings h ON h.id = c.holding_id "
+                f"WHERE c.holding_id IN ({', '.join('?' * len(eids))}) "
+                f"AND h.state NOT IN ({', '.join('?' * len(NEVER_MET))}) "
+                "GROUP BY c.for_kind, c.for_id ORDER BY MIN(c.created), MIN(c.rowid)",
+                (*eids, *NEVER_MET),
+            )
+        ]
+
     def unbuy(self, db: sqlite3.Connection, eid: str) -> None:
         """What was entered as bought never was: its Expense goes, whichever tool wrote it, but
-        for the share of what was split off it, which was."""
+        for the share of what was split off it, which was. One the game's log told of was bought
+        whatever is said of the entry, so its Expense stays: ``toolbought`` takes those back."""
         for s, amount in self.came(eid).items():
             if s.kind != "purchase":
                 continue
-            whole = db.execute(
-                "SELECT SUM(amount) FROM origins WHERE kind = 'purchase' AND source_id = ?",
-                (s.id,),
-            ).fetchone()[0]
-            if whole - amount <= EPS:
-                db.execute("DELETE FROM records WHERE id = ?", (s.id,))
-            else:
-                db.execute(
-                    "UPDATE records SET amount = ROUND(amount * ?) WHERE id = ?",
-                    ((whole - amount) / whole, s.id),
-                )
+            self._unspend(db, s.id, amount)
             db.execute(
                 "UPDATE origins SET kind = 'had', source_id = '' WHERE holding_id = ? "
                 "AND kind = 'purchase' AND source_id = ?",

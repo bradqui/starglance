@@ -23,6 +23,8 @@ import json
 import zlib
 from typing import Any
 
+from .errors import Coded
+
 LEVELS = ("off", "me", "fleet", "save")
 SEEN = ("fleet", "save")
 MOST = 40
@@ -36,8 +38,10 @@ MAX_SHOWS = 12
 MAX_CARD = 24
 
 
-class LookError(ValueError):
-    pass
+class LookError(Coded, ValueError):
+    """Not something the hub keeps: the sentence with its code (decision 331.1). A list is
+    named by its key in what was sent (``layouts``, ``themes``), which is the same in every
+    language."""
 
 
 def _size(value: Any) -> int:
@@ -47,12 +51,12 @@ def _size(value: Any) -> int:
 def _objects(body: dict, key: str) -> list[dict]:
     items = body.get(key, [])
     if not isinstance(items, list) or len(items) > MOST:
-        raise LookError(f"{key} is a list, at most {MOST}")
+        raise LookError("{key} is a list, at most {most}", "looks.bad_list", key=key, most=MOST)
     for one in items:
         if not isinstance(one, dict) or not isinstance(one.get("id"), str):
-            raise LookError(f"each of {key} is an object with an id")
+            raise LookError("each of {key} is an object with an id", "looks.bad_item", key=key)
         if _size(one) > MAX_ONE:
-            raise LookError(f"one of {key} is too big")
+            raise LookError("one of {key} is too big", "looks.item_too_big", key=key)
     return items
 
 
@@ -60,22 +64,22 @@ def checked(body: dict) -> tuple[str, dict]:
     """What a PC sent, as (level, what to keep)."""
     level = body.get("level")
     if level not in LEVELS:
-        raise LookError(f"level is one of {', '.join(LEVELS)}")
+        raise LookError("level is one of {options}", "looks.bad_level", options=", ".join(LEVELS))
     if level == "off":
         return "off", {}
     showing = body.get("showing") or {}
     try:
         if not isinstance(showing, dict) or _size(showing) > MAX_SHOWING:
-            raise LookError("showing is a small object")
+            raise LookError("showing is a small object", "looks.bad_showing")
         look = {
             "showing": showing,
             "layouts": _objects(body, "layouts"),
             "themes": _objects(body, "themes"),
         }
         if _size(look) > MAX_BYTES:
-            raise LookError("together they're too big")
+            raise LookError("together they're too big", "looks.too_big")
     except RecursionError:
-        raise LookError("nothing goes that deep") from None
+        raise LookError("nothing goes that deep", "looks.too_deep") from None
     return level, look
 
 

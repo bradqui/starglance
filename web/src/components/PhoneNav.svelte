@@ -31,11 +31,12 @@
   // The phone layout's sections (spec decision 67): a bar along the bottom of the screen,
   // or a rail down the left edge with the phone on its side. Each is a whole screen.
   import { phone } from "../lib/phone.svelte";
+  import { t } from "../lib/lang/lang.svelte";
 
   let { sections, active, onPick }: { sections: PhoneSection[]; active: string; onPick: (id: string) => void } = $props();
 </script>
 
-<nav class="phone-nav topbar" class:side={phone.sideways} use:slides={active} aria-label="Sections">
+<nav class="phone-nav topbar" class:side={phone.sideways} use:slides={active} aria-label={t("nav.sections")}>
   {#each sections as s (s.id)}
     <button
       type="button"

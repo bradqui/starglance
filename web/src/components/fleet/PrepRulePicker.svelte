@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "../../lib/lang/lang.svelte";
   import { PREP_RULES } from "../../lib/prep";
 
   // How a prep item is answered (decision 104): by the person, or by a reading the game
@@ -18,11 +19,11 @@
 </script>
 
 <span class="rule">
-  <select class="set-select" bind:value={kind} aria-label={label}>
-    <option value="">Checked off by hand</option>
-    {#each PREP_RULES as r (r.kind)}<option value={r.kind}>Checks itself off: {r.label.toLowerCase()}</option>{/each}
+  <select class="set-select" data-fit="cut" bind:value={kind} aria-label={label}>
+    <option value="">{t("ops.auto.by_hand")}</option>
+    {#each PREP_RULES as r (r.kind)}<option value={r.kind}>{t(`prep.rule.${r.kind}.pick`)}</option>{/each}
   </select>
-  {#if rule}<input class="set-input num" type="number" min="1" max={rule.max} bind:value placeholder={rule.hint} aria-label="{rule.label}, {rule.unit}" />{rule.unit}{/if}
+  {#if rule}<input class="set-input num" type="number" min="1" max={rule.max} bind:value placeholder={rule.hint} aria-label={t(`prep.rule.${rule.kind}.value`)} />{t(rule.unit)}{/if}
 </span>
 
 <style>

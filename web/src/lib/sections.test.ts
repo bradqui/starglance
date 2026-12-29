@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import settings from "../components/Customize.svelte?raw";
 import credits from "../assets/sections/CREDITS.md?raw";
+import en from "../lang/en.json";
 import { drawing, DRAWINGS, SECTIONS, shortLabel } from "./sections";
 
 const files = import.meta.glob("../assets/sections/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -33,8 +34,11 @@ describe("the drawings' credit", () => {
     }
   });
   it("names every author in the settings", () => {
-    const said = /Item icons<\/a> by ([^<]+)/.exec(settings)?.[1] ?? "";
-    for (const author of new Set(lines.map((l) => l[3]))) expect(said).toContain(author);
+    // The names are the page's own and go into the sentence as a value, in every language.
+    const said = /ICON_AUTHORS = \[([^\]]+)\]/.exec(settings)?.[1] ?? "";
+    for (const author of new Set(lines.map((l) => l[3]))) expect(said).toContain(`"${author}"`);
+    expect(settings).toContain('id="settings.credit.icons" values={{ authors: listed(ICON_AUTHORS) }}');
+    expect(en["settings.credit.icons"]).toContain("{authors}");
   });
   it("covers files that are a shape in the page's color and nothing more", () => {
     for (const [path, svg] of Object.entries(files)) {

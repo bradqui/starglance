@@ -95,33 +95,49 @@ def cmd_uninstall(args) -> None:
         mode = localcall.ask(8740, "/api/mode")  # what anyone may ask: nothing of ours in it
         return bool(mode and mode.get("mode") == "local")
 
-    result = uninstall(running=running)
-    print(result)
+    result, shown = uninstall(running=running)
+    print(result)  # English, like the rest of the command line
     if sys.platform == "win32" and getattr(sys, "frozen", False) and sys.stdout is None:
         import ctypes
 
-        ctypes.windll.user32.MessageBoxW(None, result, "Starglance", 0x40)
+        # Windows' Settings ran it: a box, in the player's language (decision 374.3).
+        ctypes.windll.user32.MessageBoxW(None, shown, "Starglance", 0x40)
 
 
-def _follow(pipeline, loop, install: Install, watch=None, still=lambda: True):
+def _follow(pipeline, loop, install: Install, watch=None, still=lambda: True, again=None):
     """Game.log and the place names for ``install``: the log's lines into the pipeline, and
     every line past the game's watcher (``gamewatch.py``). ``still``: this install is the
-    one being read; lines on their way when another took its place are dropped."""
+    one being read; lines on their way when another took its place are dropped. ``again``:
+    told when the game starts a new session (its language may be another now)."""
     from .gamelog import GameLogTail
 
     pipeline.attach_log()
-    _load_place_names(pipeline, loop, install.path)
+    _load_place_names(pipeline, loop, install.path, still)
 
     def new_log() -> None:
         if watch is not None:
             watch.on_new_log()
         loop.call_soon_threadsafe(lambda: still() and pipeline.on_new_log())
+        # The game was started again: its names are read again if its language, or the
+        # player's language file, is another now (decision 376.1). Never on a timer.
+        _load_place_names(pipeline, loop, install.path, still, changed=True)
+        if again is not None:
+            again()
 
     def line(text: str, quiet: bool) -> None:
         loop.call_soon_threadsafe(lambda: still() and pipeline.on_log(text, None, quiet))
 
+    def notices():
+        # (On the follower's own thread, before its first line: the first time after a game
+        # update this opens the game's archive, which takes a few seconds.)
+        from . import gamelang
+
+        found = gamelang.load(install.path)
+        loop.call_soon_threadsafe(lambda: still() and pipeline.set_notices(found))
+        return found
+
     return GameLogTail(
-        install.game_log, line, new_log, watch.on_line if watch is not None else None
+        install.game_log, line, new_log, watch.on_line if watch is not None else None, notices
     )
 
 
@@ -207,6 +223,17 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     server.secret = await asyncio.to_thread(local_key)
     await server.start()
     loop = asyncio.get_running_loop()
+
+    def language_again() -> None:
+        """The game started a new session, or another install was taken up: its language
+        may be another now, so the actions' labels in it are looked at again (decision
+        376.1; the names are by ``_follow``). On a thread of its own: it reads files."""
+        import threading
+
+        if server.actions is not None:
+            work = server.actions.language_again
+            threading.Thread(target=work, name="game-language", daemon=True).start()
+
     if playhead is not None:
         reader = ReplaySource(pipeline, loop, playhead, log_only=getattr(args, "log_only", False))
         rec = playhead.rec
@@ -221,7 +248,14 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         watch = GameWatch(install)
         reader = GameReader(pipeline, loop, install=install, port=args.game_port, watch=watch)
         if install is not None:
-            tail = _follow(pipeline, loop, install, watch, lambda i=install: reader.install is i)
+            tail = _follow(
+                pipeline,
+                loop,
+                install,
+                watch,
+                lambda i=install: reader.install is i,
+                language_again,
+            )
         game = f"port {args.game_port}" if args.game_port else "port from Game.log"
         source = f"Game: {install.channel if install else 'no install found'}, {game}."
     reader.start()
@@ -284,6 +318,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     await lists.start()
     if playhead is None:  # from the game's own files (359.1, 360.1, 363.1 and 369.1)
         from .contracts import Contracts
+        from .goods import Goods
         from .itemtext import Descriptions
         from .loot import Loot
         from .mounts import Mounts
@@ -301,6 +336,9 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         server.recipes.recall()  # which blueprint a name in the game's log is
         server.contracts = Contracts(folder, tools.offer)
         server.contracts.recall()  # who a contract in the game's log is for
+        server.goods = Goods(folder, lambda read: tools.sort(read["goods"]))
+        server.goods.recall()  # what something bought is
+        tools.read_goods = server.goods.touch
         server.loot = Loot(folder, lambda read: lists.loot(read["items"], read["sites"]))
 
         # Ships' mounts from FleetYards (decision 370.1): off until the player says yes too.
@@ -353,6 +391,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             nonlocal tail
             reader.install = control.install = reports.install = new
             actions.install_dir = new.path
+            language_again()  # (its place names, in its language too, are read by _follow)
             if tail is not None:
                 tail.stop()
             watch.use(new)
@@ -361,9 +400,11 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
             moving = loop.create_task(tools.follow(new.channel))
             tools_moving.add(moving)
             moving.add_done_callback(tools_moving.discard)
-            tail = _follow(pipeline, loop, new, watch, lambda: reader.install is new)
+            tail = _follow(
+                pipeline, loop, new, watch, lambda: reader.install is new, language_again
+            )
             tail.start()
-            for reading in (server.ships, server.recipes, server.contracts):
+            for reading in (server.ships, server.recipes, server.contracts, server.goods):
                 if reading is not None:
                     reading.recall()
 
@@ -474,6 +515,18 @@ def _ask_name(default: str | None) -> str:
             return answer[:32]
 
 
+def _at_a_terminal(exc) -> str:
+    """A fleet's error (a ``LinkError``) as the command line says it. The error's own
+    sentence says only what's wrong, since a page in any language may show it by its code;
+    what to type next is the command line's to add, so a terminal reads as it always did."""
+    told = exc.said
+    if told.get("code") == "fleetlink.no_fleet":
+        return f"{told['error']} Join one with: starglance link <invite link>"
+    if told.get("code") == "fleetlink.which_fleet":
+        return f"You're in more than one fleet: say which with --hub. {told['values']['names']}"
+    return str(exc)
+
+
 def cmd_open(args) -> None:
     import asyncio
     import webbrowser
@@ -487,7 +540,7 @@ def cmd_open(args) -> None:
             sys.exit(f"This PC's key for {fleet.label} is missing: link it again.")
         url = asyncio.run(login_link(fleet.hub_url, token))
     except LinkError as exc:
-        sys.exit(str(exc))
+        sys.exit(_at_a_terminal(exc))
     webbrowser.open(url)
     print(f"Opened {fleet.label} ({fleet.hub_url}) in your browser.")
 
@@ -517,7 +570,7 @@ def cmd_unlink(args) -> None:
     try:
         fleets = settings.fleets if args.all else [settings.pick(args.hub)]
     except LinkError as exc:
-        sys.exit(str(exc))
+        sys.exit(_at_a_terminal(exc))
     for fleet in fleets:
         unlink(fleet.hub_url)
         print(f"Done: this PC no longer sends to {fleet.label} ({fleet.hub_url}).")
@@ -538,7 +591,7 @@ def cmd_share(args) -> None:
     try:
         fleets = [settings.pick(args.hub)] if (changes or args.hub) else settings.fleets
     except LinkError as exc:
-        sys.exit(str(exc))
+        sys.exit(_at_a_terminal(exc))
     if changes:
         for name, value in changes:
             fleets[0].share[name] = value
@@ -577,6 +630,9 @@ def cmd_status(args) -> None:
 
     port = client.port_from_log(inst.game_log)
     print(f"  port in last Game.log: {port or '(none: telemetry was off, or no game run yet)'}")
+    from . import gamelang
+
+    print(f"  game language: {gamelang.in_words(inst.path)}")
     build = gamebuild.build_of(inst.exe)
     if build.new_switch:  # Star Citizen 5.0 (spec decision 87)
         print("  this build has its own telemetry switch (Star Citizen 5.0):")
@@ -668,17 +724,28 @@ def cmd_probe(args) -> None:
     print(schema.describe())
 
 
-def _load_place_names(pipeline, loop, game_dir: Path) -> None:
+def _load_place_names(
+    pipeline, loop, game_dir: Path, still=lambda: True, *, changed: bool = False
+) -> None:
     """Place names from the game's own files, read in the background (a few seconds the
-    first time after a patch, then from the cache)."""
+    first time after a patch, then from the cache), in English and, where the game isn't in
+    plain English, in its language too (decision 376.1). ``changed``: only if the game's
+    language or the player's language file is another than the names in use were read by.
+    ``still``: this install is the one being read."""
     import threading
 
-    from . import places
+    from . import gamelang, places
 
     def work() -> None:
-        names = places.load(game_dir)
-        if names is not None and not loop.is_closed():
-            loop.call_soon_threadsafe(pipeline.set_names, names)
+        try:
+            have = pipeline.names
+            if changed and have is not None and gamelang.mark(game_dir) == have.source:
+                return
+            names = places.load(game_dir)
+            if names is not None and not loop.is_closed():
+                loop.call_soon_threadsafe(lambda: still() and pipeline.set_names(names))
+        except Exception:  # never the end of the thread without a word
+            logging.getLogger(__name__).exception("Reading the game's names")
 
     threading.Thread(target=work, name="place-names", daemon=True).start()
 

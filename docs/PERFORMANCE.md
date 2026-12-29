@@ -64,6 +64,7 @@ Every change to a page:
 - **Sizes**: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, and **2560×1440 with the page zoomed** (the fleet's Cards above all). Phones: 390×844, 360×740, 844×390, and a tablet at 820×1180.
 - **`npm run demo`, then `npm run phone` and `npm run screens`** in `site/` (CI runs all three). `screens` puts 20 members on Cards at 1080p, 1440p, 4K and in a small window, and fails when cards that should fit don't, when the page lays itself out more than 90 times a second, or when most of the layout time is a scrollbar's doing.
 - **All five designs, dark and light.**
+- **In another language** when words or their room changed: `LANG_TAG=en-XA npm run phone` and `LANG_TAG=en-XA npm run screens` (the made-up language; then `de` and `ja`), which also fail on text that's cut off where English shows it whole ([UI.md](UI.md), "Fitting them").
 
 A change to what moves, to layers, or to anything drawn many times a second, also:
 

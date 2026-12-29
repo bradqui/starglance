@@ -9,13 +9,13 @@ const kite = { cls: "TEST_Kite", name: "Test Kite" };
 describe("Add ship in Spacedock", () => {
   it("offers the one that's open before any search", () => {
     const html = page(kite);
-    expect(html).toContain("Add the Test Kite");
-    expect(html.indexOf("Add the Test Kite")).toBeLessThan(html.indexOf("Or pick others"));
-    expect(html).not.toContain("already");
+    expect(html).toContain("Add Test Kite");
+    expect(html.indexOf("Add Test Kite")).toBeLessThan(html.indexOf("Other ships"));
+    expect(html).not.toContain("You have");
   });
   it("says you have one, and still adds another", () => {
-    expect(page(kite, 1)).toMatch(/Add another Test Kite.*You have one already/s);
-    expect(page(kite, 2)).toContain("You have 2 already");
+    expect(page(kite, 1)).toMatch(/Add another Test Kite.*You have 1/s);
+    expect(page(kite, 2)).toContain("You have 2");
   });
   it("is only the Ledger's picker with no ship open, without typing a name the files don't have", () => {
     const html = page(null);

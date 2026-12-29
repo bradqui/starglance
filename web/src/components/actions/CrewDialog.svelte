@@ -1,8 +1,12 @@
 <script lang="ts">
   import { fade } from "../../lib/motion";
   import { onMount } from "svelte";
-  import { ROLE_NAMES, type CrewRole } from "../../lib/actions/crew";
+  import type { CrewRole } from "../../lib/actions/crew";
+  import { sayOf, Told, type Said } from "../../lib/actions/said";
+  import { told } from "../../lib/told";
+  import { t } from "../../lib/lang/lang.svelte";
   import type { CrewGrant, CrewState } from "../../lib/live.svelte";
+  import T from "../T.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
   import Seg from "../settings/Seg.svelte";
@@ -24,7 +28,7 @@
   let hub = $state<string | null>(null);
   let members = $state<Candidate[]>([]);
   let busy = $state<string | null>(null);
-  let error = $state<string | null>(null);
+  let error = $state.raw<Said | null>(null);
   let loading = $state(false);
 
   const fleets = $derived((live ?? fetched)?.fleets ?? []);
@@ -40,8 +44,11 @@
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const data = (await r.json().catch(() => ({}))) as { error?: string };
-    if (!r.ok) throw new Error(data.error ?? `Refused (${r.status}).`);
+    const data: unknown = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const status = String(r.status);
+      throw new Told(told(data, () => t("actions.error.refused", { status })));
+    }
     return data;
   }
 
@@ -53,7 +60,7 @@
       members = got.members;
     } catch (e) {
       members = [];
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       loading = false;
     }
@@ -63,7 +70,7 @@
     try {
       fetched = (await call("/api/crew")) as CrewState;
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     }
   });
 
@@ -82,7 +89,7 @@
           ? ((await call("/api/crew/revoke", { hub: fleet.hub, member: m.id })) as CrewState)
           : ((await call("/api/crew/grant", { hub: fleet.hub, member: m.id, name: m.name, role })) as CrewState);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = null;
     }
@@ -93,23 +100,32 @@
     try {
       fetched = (await call("/api/crew/revoke", {})) as CrewState;
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = null;
     }
   }
 
-  const OPTIONS = [
-    { id: "off", label: "Off" },
-    { id: "copilot", label: "Co-pilot", title: "Flight systems like gear, quantum, docking, lights, doors, scanning, and decoys" },
-    { id: "engineer", label: "Engineer", title: "Power, shields, and coolers" },
-    { id: "captain", label: "Captain", title: "Every ship system" },
-  ] as const;
+  const OPTIONS = $derived([
+    { id: "off", label: t("crew.role.off") },
+    { id: "copilot", label: t("crew.role.copilot"), title: t("crew.does.copilot") },
+    { id: "engineer", label: t("crew.role.engineer"), title: t("crew.does.engineer") },
+    { id: "captain", label: t("crew.role.captain"), title: t("crew.does.captain") },
+  ]);
+  const GROUPS = ["aboard", "others"] as const;
 
   function hint(m: Candidate): string {
-    const where = m.aboard ? (m.seat ? `Aboard, ${m.seat}` : "Aboard your ship") : m.presence === "live" ? "In game" : m.presence === "idle" ? "Starglance on, not in game" : "Not in game";
+    const where = m.aboard
+      ? m.seat
+        ? t("crew.where.seat", { seat: m.seat })
+        : t("crew.where.aboard")
+      : m.presence === "live"
+        ? t("crew.where.live")
+        : m.presence === "idle"
+          ? t("crew.where.idle")
+          : t("crew.where.away");
     const g = grants.get(m.id);
-    return g?.role === "custom" ? `${where} · Custom: ${g.actions.length} actions` : where;
+    return g?.role === "custom" ? t("crew.where.custom", { where, n: g.actions.length }) : where;
   }
 
   function keydown(e: KeyboardEvent) {
@@ -119,20 +135,16 @@
 
 <svelte:window onkeydown={keydown} />
 
-<div class="sheet" transition:fade role="dialog" aria-modal="true" aria-label="Crew">
+<div class="sheet" transition:fade role="dialog" aria-modal="true" aria-label={t("crew.title")}>
   <div class="box set-page">
     <header>
-      <h2 class="title">Crew</h2>
-      <button type="button" class="set-btn primary" onclick={onClose}>Done</button>
+      <h2 class="title">{t("crew.title")}</h2>
+      <button type="button" class="set-btn primary" onclick={onClose}>{t("kit.done")}</button>
     </header>
-    <p class="set-note">
-      Give fleet members a role, and they can use those Actions on your ship from their fleet page, even if they aren't in the
-      game. It works as if you pressed the keys from your seat, so they only get ship systems and never eject, exit seat, or
-      respawn. Grants end when you take them back or close the game.
-    </p>
+    <p class="set-note">{t("crew.about")}</p>
 
     {#if fleets.length > 1}
-      <div class="set-tabs" role="tablist" aria-label="Fleets">
+      <div class="set-tabs" role="tablist" aria-label={t("crew.fleets")}>
         {#each fleets as f (f.hub)}
           <button role="tab" class:on={f.hub === fleet?.hub} aria-selected={f.hub === fleet?.hub} onclick={() => (hub = f.hub)}
             >{f.org ?? f.hub}</button
@@ -141,26 +153,27 @@
       </div>
     {/if}
 
-    {#if error}<p class="set-alert" role="alert">{error}</p>{/if}
+    {#if error}<p class="set-alert" role="alert">{error()}</p>{/if}
 
     {#if !fleet}
-      <p class="set-note">Crew are members of your fleet, so join one first under Settings → Agent.</p>
+      <p class="set-note">{t("crew.no_fleet", { settings: t("settings.title"), agent: t("settings.tab.agent") })}</p>
     {:else if !fleet.connected}
-      <p class="set-note">Not connected to {fleet.org ?? "that fleet"}'s hub right now.</p>
+      <p class="set-note">{fleet.org == null ? t("crew.offline.unnamed") : t("crew.offline.named", { fleet: fleet.org })}</p>
     {:else if loading && !members.length}
-      <p class="set-note">Loading your fleet…</p>
+      <p class="set-note">{t("crew.loading")}</p>
     {:else}
-      {#each [["On your ship", aboard], ["Everyone else in the fleet", others]] as [title, list] (title)}
-        {#if (list as Candidate[]).length}
-          <Group title={title as string}>
-            {#each list as Candidate[] as m (m.id)}
+      {#each GROUPS as group (group)}
+        {@const list = group === "aboard" ? aboard : others}
+        {#if list.length}
+          <Group title={t(`crew.group.${group}`)}>
+            {#each list as m (m.id)}
               <Row label={m.name} hint={hint(m)} stack>
                 <Seg
-                  label="Role for {m.name}"
+                  label={t("crew.role_for", { name: m.name })}
                   fill
                   disabled={busy === m.id}
                   value={(grants.get(m.id)?.role ?? "off") as string}
-                  options={grants.get(m.id)?.role === "custom" ? [...OPTIONS, { id: "custom", label: "Custom" }] : [...OPTIONS]}
+                  options={grants.get(m.id)?.role === "custom" ? [...OPTIONS, { id: "custom", label: t("crew.role.custom") }] : [...OPTIONS]}
                   onchange={(v) => v !== "custom" && setRole(m, v as CrewRole | "off")}
                 />
               </Row>
@@ -168,18 +181,18 @@
           </Group>
         {/if}
       {:else}
-        <p class="set-note">Nobody else is in this fleet yet.</p>
+        <p class="set-note">{t("crew.nobody")}</p>
       {/each}
     {/if}
 
     {#if anyGrant}
       <Group>
-        <Row label="Revoke all" hint="Ends every crew grant in every fleet. You can also do this from the tray.">
-          <button type="button" class="set-btn danger" disabled={busy === "all"} onclick={revokeAll}>Revoke all</button>
+        <Row label={t("crew.revoke.all")} hint={t("crew.revoke.hint")}>
+          <button type="button" class="set-btn danger" disabled={busy === "all"} onclick={revokeAll}>{t("crew.revoke.all")}</button>
         </Row>
       </Group>
     {/if}
-    <p class="set-note">Roles: <b>{ROLE_NAMES.copilot}</b> flight systems · <b>{ROLE_NAMES.engineer}</b> power, shields and coolers · <b>{ROLE_NAMES.captain}</b> every ship system.</p>
+    <p class="set-note"><T id="crew.roles" values={{ copilot: t("crew.role.copilot"), engineer: t("crew.role.engineer"), captain: t("crew.role.captain") }} /></p>
   </div>
 </div>
 

@@ -10,9 +10,11 @@
   // one's mounts as it comes, and what goes on the picked mount. No ship is picked for the player:
   // picking one is what may have FleetYards asked for its mounts (370.1).
   import { tick } from "svelte";
+  import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { chooseModels } from "../../../lib/fleetyardsyes";
   import { price } from "../../../lib/finder.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { lists, openLists } from "../../../lib/lists.svelte";
   import { canDraw, modelsAllowed, modelsChoice } from "../../../lib/holo/support.svelte";
   import { ownPaint } from "../../../lib/holo/swatch.svelte";
@@ -21,9 +23,9 @@
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { aboutSaid, aimedFor, coatOf, dockShip, dockShips, findMount, LIVERY, liveryBox, loadoutsOf, loadoutsSaid, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
+  import { aboutSaid, aimedFor, coatOf, dockShip, dockShips, findMount, groupName, kindName, LIVERY, LIVERY_KIND, liveryBox, loadoutsOf, loadoutsSaid, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import type { ToolHostInfo } from "../../../lib/tools.svelte";
+  import { toolName, type ToolHostInfo } from "../../../lib/tools.svelte";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
   import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
@@ -44,20 +46,21 @@
   const where = $derived(host.where);
   const s = $derived(lists.state);
   const mounts = $derived(s?.mounts ?? null);
-  let failed = $state("");
+  /** What the agent said went wrong, as what to say (and so for the two below). */
+  let failed = $state.raw<Words | null>(null);
 
   $effect(() => {
     if (socket !== "open") return;
     openLists("spacedock").then(
-      () => (failed = ""),
-      (e: Error) => (failed = e.message),
+      () => (failed = null),
+      (e: unknown) => (failed = sayOf(e)),
     );
   });
 
   // ---------------------------------------------------------------- the ships
   let fleet = $state.raw<DockShips | null>(null);
   /** The ships in the records: when they change, yours are asked for again. */
-  const kept = $derived(JSON.stringify(((host.part("cargo") as { things?: { kind: string; id: string; name: string | null; place: string | null }[] } | undefined)?.things ?? []).filter((t) => t.kind === "ship").map((t) => [t.id, t.name, t.place])));
+  const kept = $derived(JSON.stringify(((host.part("cargo") as { things?: { kind: string; id: string; name: string | null; place: string | null }[] } | undefined)?.things ?? []).filter((x) => x.kind === "ship").map((x) => [x.id, x.name, x.place])));
   /** What's on the open lists, and the loadouts: what's still to get goes by them. */
   const lines = $derived(JSON.stringify(((host.part("shopping") as ShoppingPart | undefined)?.lists ?? []).filter((l) => !l.done).map((l) => [l.id, l.lines.map((x) => [x.id, x.amount, x.left, x.ships])])));
   const made = $derived(JSON.stringify(part?.loadouts ?? []));
@@ -86,7 +89,7 @@
 
   // ---------------------------------------------------------------- the picked one
   let ship = $state.raw<DockShip | null>(null);
-  let shipFailed = $state("");
+  let shipFailed = $state.raw<Words | null>(null);
   const listed = $derived(!!fleet);
   const have = $derived((fleet?.yours ?? []).filter((x) => x.cls === pick.cls));
   /** The ship of yours it's about: the one picked, or the only one of that model. */
@@ -116,9 +119,9 @@
         // Rows part and join as parts change: what's open is the place, wherever that is now.
         else if (pick.spot) pick.at = rowOf(x.mounts, pick.spot);
         ship = x;
-        shipFailed = "";
+        shipFailed = null;
       },
-      (e: Error) => e.name !== "AbortError" && ((ship = null), (shipFailed = e.message)),
+      (e: Error) => e.name !== "AbortError" && ((ship = null), (shipFailed = sayOf(e))),
     );
     return () => stop.abort();
   });
@@ -249,8 +252,9 @@
   const livery = $derived(shown ? liveryBox(shown) : null);
   const coat = $derived(shown ? coatOf(shown, pick) : null);
   let coatState = $state<CoatState>("");
-  /** Beside the switch to the painted ship, so it's never pressed for nothing. */
-  const UNPAINTED: Record<CoatState, string> = { "": "", on: "", none: "FleetYards can't show it painted", big: "Too big to show painted on this device", failed: "The painted ship didn't load" };
+  /** Beside the switch to the painted ship, so it's never used for nothing: why it's a hologram
+   * all the same (`spacedock.unpainted.<state>`), "" when it isn't. */
+  const unpainted = (state: CoatState): string => (state === "none" || state === "big" || state === "failed" ? t(`spacedock.unpainted.${state}`) : "");
   let pageWidth = $state(0);
 
   // On a phone a mount's page opens at its top, and Back is at the row it was.
@@ -270,12 +274,14 @@
 
 {#snippet find()}
   <div class="find" bind:this={finder}>
-    <input class="set-input" type="search" placeholder="Find a ship" aria-label="Find a ship" autocomplete="off" spellcheck="false" bind:value={q} oninput={() => ((listing = !aside), (adding = false))} onclick={() => ((listing = !aside), (adding = false))} />
-    {#if !aside && pick.cls}
-      <button type="button" class="set-btn" aria-expanded={listing && !adding} onclick={() => ((listing = !listing || adding), (adding = false))}>Ships<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
-    {/if}
-    {#if owns}<button type="button" class="set-btn" class:small={aside} data-add aria-expanded={adding} onclick={() => ((adding = !adding), (listing = false))}>Add ship</button>{/if}
-    <span class="heard" role="status">{found === null ? "" : found === 1 ? "1 ship" : `${found} ships`}</span>
+    <input class="set-input" type="search" placeholder={t("spacedock.ships.find")} aria-label={t("spacedock.ships.find")} autocomplete="off" spellcheck="false" bind:value={q} oninput={() => ((listing = !aside), (adding = false))} onclick={() => ((listing = !aside), (adding = false))} />
+    <span class="presses">
+      {#if !aside && pick.cls}
+        <button type="button" class="set-btn" aria-expanded={listing && !adding} onclick={() => ((listing = !listing || adding), (adding = false))}>{t("spacedock.ships.label")}<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+      {/if}
+      {#if owns}<button type="button" class="set-btn" class:small={aside} data-add aria-expanded={adding} onclick={() => ((adding = !adding), (listing = false))}>{t("spacedock.add.button")}</button>{/if}
+    </span>
+    <span class="heard" role="status">{found === null ? "" : t("spacedock.ships.found", { n: found })}</span>
   </div>
 {/snippet}
 
@@ -289,7 +295,7 @@
   {@const many = loadoutsSaid(loadoutsOf(part?.loadouts ?? [], x.cls, x.id).length)}
   <button type="button" class="ship" class:on aria-current={on} onclick={() => choose(x.cls, x.id)}>
     <span class="name">{x.name}</span>
-    {#if x.in}<span class="tag in" title="You're in it now">In it</span>{:else if g}<span class="tag num" title="For {g.name}">{g.n} to get</span>{/if}
+    {#if x.in}<span class="tag in" title={t("spacedock.ships.in")}>{t("spacedock.ship.aboard")}</span>{:else if g}<span class="tag num" title={t("spacedock.ship.to_get_for", { name: g.name })}>{t("spacedock.ship.to_get", { n: g.n })}</span>{/if}
     <span class="sub">{[x.name !== x.model && !x.model.endsWith(x.name) ? x.model : makers.get(x.cls), many].filter(Boolean).join(" · ")}</span>
   </button>
 {/snippet}
@@ -316,17 +322,17 @@
 
 {#snippet allMounts()}
   <div class="mounts">
-    {#each groups as g (g.name)}
-      <section class="group" aria-label={g.name}>
-        <h3 class="label">{g.name}</h3>
+    {#each groups as g (g.id)}
+      <section class="group" aria-label={groupName(g.id)}>
+        <h3 class="label">{groupName(g.id)}</h3>
         {#each g.mounts as m (m.at)}<Mount mount={m} picked={pick.at} onpick={mount} />{/each}
       </section>
     {:else}
-      <p class="none">Your game files don't say what's inside this one.</p>
+      <p class="none">{t("spacedock.mounts.none")}</p>
     {/each}
     {#if livery}
-      <section class="group" aria-label="Livery">
-        <h3 class="label">Livery</h3>
+      <section class="group" aria-label={kindName(LIVERY_KIND, 1)}>
+        <h3 class="label">{kindName(LIVERY_KIND, 1)}</h3>
         <Mount mount={livery} picked={pick.at} onpick={mount} coat={three && shown ? (shown.livery?.id ?? ownPaint(shown.cls)) : ""} />
       </section>
     {/if}
@@ -335,9 +341,9 @@
 
 <div class="shop dock" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
-    <p class="wait">{failed || (socket === "open" ? "Waiting for the agent…" : view.remote ? "Can't reach the PC." : "Can't reach the agent.")}</p>
+    <p class="wait">{failed?.() || (socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none"))}</p>
   {:else if !fleet}
-    <p class="wait">Spacedock reads its ships from your game's files. They aren't read yet: it takes a few seconds, and Star Citizen has to be installed on {view.remote ? "the" : "this"} PC.</p>
+    <p class="wait">{t("spacedock.wait.files", { tool: toolName("spacedock"), remote: view.remote ? "yes" : "no" })}</p>
   {:else}
     {#if !aside && !(single && panel)}
       {@render find()}
@@ -346,62 +352,62 @@
       {#if adding && !(single && panel)}
         <AddShip open={shown} have={have.length} models={known} back={!aside} onadded={added} onclose={() => void leave()} />
       {:else if listShown && !(single && panel)}
-        <nav class="card panel-frame side" aria-label="Ships" bind:this={ships}>
+        <nav class="card panel-frame side" aria-label={t("spacedock.ships.label")} bind:this={ships}>
           {#if aside}{@render find()}{/if}
           {#if yours.length}
             <div class="field">
-              <span class="label">Yours</span>
+              <span class="label">{t("spacedock.ships.yours")}</span>
               {#each yours as x (x.id)}{@render card(x, mine === x.id)}{/each}
             </div>
           {:else if owns && !fleet.yours.length && !words.length}
-            <div class="field"><span class="label">Yours</span><p class="note">None yet. <b>Add ship</b> is for the ones you have.</p></div>
+            <div class="field"><span class="label">{t("spacedock.ships.yours")}</span><p class="note">{t("spacedock.ships.own_none", { add: t("spacedock.add.button") })}</p></div>
           {/if}
           {#if plans.length}
             <div class="field">
-              <span class="label">Planned</span>
+              <span class="label">{t("spacedock.ships.planned")}</span>
               {#each plans as x (x.cls)}{@render card({ ...x, id: "", model: x.name, in: false }, pick.cls === x.cls)}{/each}
             </div>
           {/if}
           {#if all.length}
             <div class="field">
-              <span class="label">All ships</span>
+              <span class="label">{t("spacedock.ships.all")}</span>
               {#each all as x (x.cls)}<button type="button" class="sec far" class:on={pick.cls === x.cls && !mine} aria-current={pick.cls === x.cls && !mine} onclick={() => choose(x.cls)}><span>{x.name}</span></button>{/each}
             </div>
           {/if}
-          {#if nothing}<p class="note">No ship is called that.</p>{/if}
+          {#if nothing}<p class="note">{t("spacedock.ships.none")}</p>{/if}
         </nav>
       {/if}
 
       {#if !(single && panel) && !instead}
-        <section class="card panel-frame results" aria-label={shown?.name ?? "The picked ship"} tabindex="-1" bind:this={result}>
+        <section class="card panel-frame results" aria-label={shown?.name ?? t("spacedock.ship.label")} tabindex="-1" bind:this={result}>
           {#if !pick.cls}
-            <p class="none">Pick a ship to see what's on it, and what else fits.</p>
+            <p class="none">{t("spacedock.ship.pick")}</p>
           {:else if shipFailed}
-            <p class="set-alert warn">{shipFailed}</p>
+            <p class="set-alert warn">{shipFailed()}</p>
           {:else if shown}
             <div class="head">
               <div class="row">
                 <h2 class="display">{shown.name}</h2>
-                {#if have.length}<span class="chip on">{have.length > 1 ? `You have ${have.length}` : "Yours"}</span>
-                {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>I have this ship</button>{/if}
+                {#if have.length}<span class="chip on">{have.length > 1 ? t("spacedock.ship.have", { n: have.length }) : t("spacedock.ship.yours")}</span>
+                {:else if owns}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void changeCargo({ action: "own", ships: [shown.cls] })}>{t("spacedock.ship.own")}</button>{/if}
               </div>
               <p class="about">{#each aboutSaid(shown.about, price) as x (x)}<span class="num">{x}</span>{/each}</p>
               {#if part && (shown.whole || waiting)}<LoadoutBar cls={shown.cls} ship={mine} moves={shown.moves} {loadouts} picked={onShow} writes={writes && shown.whole} onpick={wear} />{/if}
               <Totals ship={shown} waits={shown.whole ? null : waits} onlist={adds && chosen ? () => onlist([]) : null} />
               {#if !shown.whole && !view.remote && mounts && !mounts.on}<!-- what's above asks for both -->
               {:else if drawable && host.prefs.fleetyards !== "on"}
-                <FleetYardsAsk what="Show the ship in 3D, with where each mount is?" prefs={host.prefs} />
+                <FleetYardsAsk what={t("spacedock.model.what")} prefs={host.prefs} />
               {:else if drawable && choice !== "real"}
-                <div><button type="button" class="set-btn small" title="With FleetYards' models, which sees your IP address and which ships you open" onclick={() => chooseModels(host.prefs, "real")}>Show it in 3D</button></div>
+                <div><button type="button" class="set-btn small" title={t("spacedock.model.show_title")} onclick={() => chooseModels(host.prefs, "real")}>{t("spacedock.model.show")}</button></div>
               {:else if missing.includes(shown.cls)}
-                <p class="note">FleetYards' 3D ship can't be shown right now.</p>
+                <p class="note">{t("spacedock.model.missing")}</p>
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? UNPAINTED[coatState] : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
-            <p class="none">Looking it up…</p>
+            <p class="none">{t("spacedock.ship.looking")}</p>
           {/if}
         </section>
       {/if}
@@ -421,10 +427,10 @@
               e.currentTarget.classList.remove("leaving");
             }}
           >
-            <section class="card panel-frame detail" aria-label={coats ? "Its livery" : "What fits there"}>{#if coats}{@render liveries(shown)}{:else}{@render fits(shown)}{/if}</section>
+            <section class="card panel-frame detail" aria-label={coats ? t("spacedock.livery.label") : t("spacedock.fits.label")}>{#if coats}{@render liveries(shown)}{:else}{@render fits(shown)}{/if}</section>
           </div>
         {:else}
-          <section class="card panel-frame detail" aria-label="What fits there">{@render fits(shown)}</section>
+          <section class="card panel-frame detail" aria-label={t("spacedock.fits.label")}>{@render fits(shown)}</section>
         {/if}
       {/if}
     </div>
@@ -471,8 +477,23 @@
     flex: 1 1 0;
     min-width: 0;
   }
-  .find .set-btn {
+  .presses {
+    display: flex;
     flex: none;
+    gap: 8px;
+  }
+  .presses:empty {
+    display: none;
+  }
+  /* Longer words than English: the buttons go under the field where they don't fit beside it. */
+  :global(:root:not([lang="en"])) .find {
+    flex-wrap: wrap;
+  }
+  :global(:root:not([lang="en"])) .find .set-input {
+    flex-basis: 150px;
+  }
+  :global(:root:not([lang="en"])) .side .find .set-input {
+    flex-basis: 120px;
   }
   .find svg {
     width: 12px;

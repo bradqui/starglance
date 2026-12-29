@@ -25,16 +25,20 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
+from .buying import Bought, Sold
+from .errors import Invalid, beside, said
 from .gamelog import Destroyed, Ended, Received
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
 from .toolblueprints import Blueprints
+from .toolbought import Purchases
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
 from .toolregistry import TOOLS
 from .toolreputation import Reputation
 from .toolships import YourShips
+from .toolsold import SalesSeen
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
 log = logging.getLogger(__name__)
@@ -42,6 +46,7 @@ log = logging.getLogger(__name__)
 IDLE_END_MS = 4 * 3600 * 1000
 """A session with nothing active for this long ends by itself (forgotten)."""
 QUIET_MS = 60 * 1000
+HOUR_MS = 3600 * 1000
 """No frames for this long: the active span closes where the frames stopped."""
 RECENT_SESSIONS = 20
 
@@ -95,6 +100,7 @@ class ToolSessions:
         self.end_offer = False
         self.handle: str | None = None
         self._last_t: int | None = None
+        self._swept = 0
         """The last frame's time while in the game."""
         self._seen: tuple[str | None, str | None] = (None, None)
         """The ship and place the last frame in the game named."""
@@ -124,6 +130,10 @@ class ToolSessions:
         """The blueprints you have (decision 400.1)."""
         self.reputation = Reputation(self)
         """What you gained with each faction (decision 401.1)."""
+        self.bought = Purchases(self)
+        """What you bought, as the game's log told it."""
+        self.sold = SalesSeen(self)
+        """And what it says you asked to sell, which only you can say you did."""
         self.asked: list[dict] = []
         """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
@@ -185,6 +195,10 @@ class ToolSessions:
             self.received(payload)  # type: ignore[arg-type]
         elif kind == "over":
             self.over(payload)  # type: ignore[arg-type]
+        elif kind == "bought":
+            self.purchased(payload)  # type: ignore[arg-type]
+        elif kind == "sold":
+            self.sales(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -212,6 +226,25 @@ class ToolSessions:
         except Exception:
             self._failed("sessions", "reputation")
 
+    def purchased(self, *said: Bought) -> None:
+        """The game's log says you bought something, just now or before this was opened."""
+        try:
+            self.bought.came(*said)
+        except Exception:
+            self._failed("sessions", "purchases")
+
+    def sales(self, *said: Sold) -> None:
+        """The game's log says you asked to sell something, just now or before this was opened."""
+        try:
+            self.sold.came(*said)
+        except Exception:
+            self._failed("sessions", "sales")
+
+    @property
+    def place(self) -> str | None:
+        """Where you are, as the last frame in the game named it."""
+        return self._seen[1]
+
     def _destroyed(self, one: Destroyed) -> None:
         """The game's log says a ship of yours was destroyed (decision 380.3): whether what was
         in it is lost is asked, never recorded by itself. The log can't tell two of a model
@@ -227,7 +260,11 @@ class ToolSessions:
         out = []
         for one in self.asked:
             has = [(r, self.yours.aboard(r["id"])) for r in self.yours.of(one["cls"])]
-            ships = [{"id": r["id"], "name": r["name"], "aboard": x} for r, x in has if x]
+            ships = [
+                {"id": r["id"], "name": r["name"], "aboard": x.words(), "aboard_told": x.told()}
+                for r, x in has
+                if x
+            ]
             if ships:
                 said = {"what": has[0][0]["what"], "of": len(has), "ships": ships}
                 out.append({"id": one["id"], "t": one["t"], **said})
@@ -387,6 +424,11 @@ class ToolSessions:
         self._name()  # one added while the game isn't running
         self.blueprints.again()
         self.reputation.again()
+        self.bought.again()
+        self.sold.again()
+        if now - self._swept >= HOUR_MS:  # what a page shows for so many days gets too old
+            self._swept = now
+            self.changed()
         if self.running is not None and not self.replay and not self.store.newer:
             if (
                 "active" in self._open
@@ -409,9 +451,11 @@ class ToolSessions:
 
     def start(self, activity: str) -> dict:
         if activity not in self.activities:
-            raise ValueError(f"Unknown activity: {activity}")
+            raise Invalid(
+                "Unknown activity: {activity}", "tools.unknown_activity", activity=activity
+            )
         if self.running is not None:
-            raise ValueError("A session is already running: end it first.")
+            raise Invalid("A session is already running: end it first.", "tools.session_running")
         t = self._now()
         sid = uuid.uuid4().hex
         with self.store.write() as db:
@@ -490,9 +534,13 @@ class ToolSessions:
     def enter(self, activity: str, started: int, ended: int) -> dict:
         """A session entered afterwards: its times are approximate, and all of it active."""
         if activity not in self.activities:
-            raise ValueError(f"Unknown activity: {activity}")
+            raise Invalid(
+                "Unknown activity: {activity}", "tools.unknown_activity", activity=activity
+            )
         if not 0 < started < ended <= self.clock() + 60_000:
-            raise ValueError("A session ends after it starts, and not in the future.")
+            raise Invalid(
+                "A session ends after it starts, and not in the future.", "tools.bad_session_times"
+            )
         sid = uuid.uuid4().hex
         with self.store.write() as db:
             db.execute(
@@ -526,7 +574,7 @@ class ToolSessions:
             self.ledger.forget_session(db, sid)
             db.execute("DELETE FROM records WHERE session_id = ? AND measure != 'aUEC'", (sid,))
             if db.execute("DELETE FROM sessions WHERE id = ?", (sid,)).rowcount == 0:
-                raise ValueError("No such session.")
+                raise Invalid("No such session.", "tools.session_not_found")
             self.store.event(
                 db,
                 tool="sessions",
@@ -553,8 +601,12 @@ class ToolSessions:
             part = {"id": tool.id, "state": tool.state()}
         except Exception:
             self._failed(tool.id, "state")
-            error = f"{tool.label} can't show its records right now. They're safe."
-            return {"id": tool.id, "error": error}
+            told = said(
+                "{tool} can't show its records right now. They're safe.",
+                "tools.tool_cant_show",
+                tool=tool.label,
+            )
+            return {"id": tool.id, "error": told["error"], **beside(told)}
         self._broken.discard((tool.id, "state"))
         return part
 

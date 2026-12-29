@@ -365,6 +365,47 @@ def test_a_rate_is_kept_with_the_record():
     assert m.state()["bags"][0]["lines"][0]["basis"] == "entered", "one bag: nothing assumed"
 
 
+def kept_rates(m):
+    rows = m.db.execute("SELECT key, value FROM refs WHERE name = 'rate'")
+    return {r["key"]: r["value"] for r in rows}
+
+
+def test_a_rate_is_the_ores_however_its_name_is_typed(rig):
+    tools, m, ships, _ = rig
+    tools.feed(snap(T0))
+    tools.start("mining")
+    m.rate_set(" quantanium ", 100)
+    assert m.state()["rates"] == {"Quantanium": 100}
+    m.update(ships["Prospector"], [line(Q7, 2.0)])
+    assert m.state()["session"]["value"] == 200
+    m.rate_set("newstone", 7)  # not on the list: as it was typed last
+    m.rate_set("Newstone", 8)
+    assert m.state()["rates"] == {"Newstone": 8, "Quantanium": 100}
+    assert m.rate("NEWSTONE") == 8
+    with pytest.raises(ValueError):
+        m.rate_set("inert material", 5)
+
+
+def test_rates_kept_in_another_case_work_and_become_one(rig):
+    _, m, _, _ = rig
+    old = [("Gold", "10", 1), ("gold", "20", 2), ("tin", "5", 1), ("Tin", "6", 1)]
+    with m.store.write() as db:
+        db.executemany(
+            "INSERT INTO refs (scope, tool, name, key, value, updated) "
+            "VALUES ('mine', 'mining', 'rate', ?, ?, ?)",
+            old,
+        )
+    assert m.rates() == {"Gold": 20, "Tin": 6}, "the one set last"
+    assert m.rate("Gold") == 20 and m.rate("Quantanium") is None
+    assert len(kept_rates(m)) == 4, "looking changes nothing"
+    with pytest.raises(ValueError):
+        m.rate_set("Gold", -1)
+    assert m.rate("Gold") == 20
+    m.rate_set("Gold", 30)
+    m.rate_set("Tin", None)
+    assert kept_rates(m) == {"Gold": "30"}, "cleared is cleared: no older spelling comes back"
+
+
 def test_bad_input_is_refused(rig):
     _, m, ships, _ = rig
     with pytest.raises(ValueError):
@@ -762,7 +803,8 @@ def test_a_ship_you_own_joins_quarry_as_itself(rig):
     bought(tools, "RSI Aurora", phase="pending")  # not here yet
     (own,) = m.state()["owned"]
     said = {"name": "Drake Cutter", "type": "Drake Cutter", "place": "Area18"}
-    assert own == {"id": cid, **said, "room": None, "aboard": "", "bags": 0}
+    nothing = {"aboard": "", "aboard_told": {"bags": 0, "things": [], "scu": 0}}
+    assert own == {"id": cid, **said, "room": None, **nothing, "bags": 0}
     with pytest.raises(ValueError, match="needs a name"):
         m.ship_take(cid, " ", "carrier", 0, None)
     assert m.ship_take(cid, "Cutter", "carrier", 0, None)["lines"] == ["Added Cutter."]

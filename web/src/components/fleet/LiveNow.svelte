@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { sayOf, type Said } from "../../lib/actions/said";
   import Ask from "../settings/Ask.svelte";
   import { api } from "../../lib/api";
   import { checksFor, needsYou, onOp, opShard } from "../../lib/command";
   import type { Hangar } from "../../lib/fleetyards";
   import { myInvite, opWhen, slotPeople } from "../../lib/ops";
   import type { Account, MemberSummary, Op } from "../../lib/types";
+  import { t } from "../../lib/lang/lang.svelte";
+  import T from "../T.svelte";
   import WingTag from "./WingTag.svelte";
 
   // Live now (spec decision 47), on top of the Ops tab: every live op you can see, with its
@@ -39,7 +42,7 @@
   const compact = $derived(ops.length > 3);
   let opened = $state<number | null>(null);
   let team = $state<Record<number, string>>({});
-  let error = $state("");
+  let error = $state.raw<Said | null>(null);
   /** The op the last thing tried was on, so its card says what went wrong. */
   let failed = $state<number | null>(null);
   let busy = $state(false);
@@ -48,7 +51,7 @@
   const onNow = $derived(ops.find((o) => onOp(o, me.id) && !(o.away ?? []).includes(me.id)));
 
   async function call(action: string, op: Op, extra: Record<string, unknown> = {}) {
-    error = "";
+    error = null;
     failed = op.id;
     busy = true;
     try {
@@ -59,7 +62,7 @@
       else if (action === "decline") await api("DELETE", `/api/ops/${op.id}/invite`);
       else if (action === "signup") await api("PUT", `/api/ops/${op.id}/signup`, extra);
     } catch (e) {
-      error = (e as Error).message;
+      error = sayOf(e);
     } finally {
       busy = false;
     }
@@ -88,16 +91,17 @@
     const obj = op.objectives ?? [];
     return {
       problems,
-      needs: [...needs].map(([role, n]) => `${n > 1 ? `${n} × ` : ""}${role}`),
-      objectives: obj.length ? `${obj.filter((o) => o.done_at).length}/${obj.length}` : null,
+      // (Roles are the planner's own words. A list of places, not a sentence: commas.)
+      needs: [...needs].map(([role, n]) => (n > 1 ? t("live.need_many", { n, role }) : role)),
+      objectives: obj.length ? { done: obj.filter((o) => o.done_at).length, total: obj.length } : null,
       people: op.signups.filter((s) => s.answer !== "cant" && !s.waitlist).length,
     };
   }
 </script>
 
 {#if ops.length}
-  <section class="live" aria-label="Live now">
-    <span class="label">Live now</span>
+  <section class="live" aria-label={t("live.title")}>
+    <span class="label">{t("live.title")}</span>
     {#each ops as op (op.id)}
       {@const sum = summary(op)}
       {@const inIt = onOp(op, me.id)}
@@ -111,14 +115,14 @@
             <button class="expand tap" aria-expanded={full} onclick={() => (opened = opened === op.id ? null : op.id)}>{full ? "▾" : "▸"}</button>
           {/if}
           <b class="title">{op.title}</b>
-          <span class="phase {op.phase ?? 'running'}">{op.phase === "forming" ? "Forming" : "Running"}</span>
+          <span class="phase {op.phase ?? 'running'}">{op.phase === "forming" ? t("op.phase.forming") : t("op.phase.running")}</span>
           <small>{opWhen(op, now)}</small>
-          {#if sum.objectives}<small>Objectives <b>{sum.objectives}</b></small>{/if}
-          {#if sum.problems}<small class="bad">{sum.problems} problem{sum.problems === 1 ? "" : "s"}</small>{/if}
-          {#if sum.needs.length}<small class="needs">Needs {sum.needs.join(", ")}</small>{/if}
+          {#if sum.objectives}<small><T id="live.objectives" values={sum.objectives} /></small>{/if}
+          {#if sum.problems}<small class="bad">{t("live.problems", { n: sum.problems })}</small>{/if}
+          {#if sum.needs.length}<small class="needs">{t("live.needs", { roles: sum.needs.join(", ") })}</small>{/if}
           <span class="grow"></span>
-          {#if inIt && !away}<span class="you">You're on it</span>{/if}
-          <button class="set-btn tap" onclick={() => onOpen(op.id)}>Open</button>
+          {#if inIt && !away}<span class="you">{t("live.on_it")}</span>{/if}
+          <button class="set-btn tap" onclick={() => onOpen(op.id)}>{t("live.open")}</button>
         </div>
         {#if full}
           <div class="teams">
@@ -130,46 +134,47 @@
                 <small>{slots.reduce((n, s) => n + slotPeople(op, s).in.length, 0)}/{slots.reduce((n, s) => n + s.count, 0)}</small></span
               >
             {/each}
-            <small class="muted">{sum.people} on it</small>
+            <small class="muted">{t("live.people", { n: sum.people })}</small>
           </div>
           {#if !viewOnly}<div class="acts">
             {#if away}
               <Ask
                 class="set-btn primary tap"
-                label="Switch to this one"
-                question={onNow && onNow.id !== op.id ? `Switch from ${onNow.title} to ${op.title}? Your minutes so far stay in its report.` : null}
-                yes="Switch"
+                label={t("live.switch.label")}
+                question={onNow && onNow.id !== op.id ? t("live.switch.question", { from: onNow.title, to: op.title }) : null}
+                yes={t("live.switch.yes")}
                 disabled={busy}
                 onyes={() => switchTo(op)}
               />
             {:else if inIt}
               <!-- nothing to do here: open it -->
             {:else if inv}
-              <span>You're invited{inv.wing ? ` to ${op.wings.find((w) => w.id === inv.wing)?.name ?? "a team"}` : ""}.</span>
+              {@const invitedTo = inv.wing ? op.wings.find((w) => w.id === inv.wing)?.name : null}
+              <span>{invitedTo != null ? t("live.invited_to", { team: invitedTo }) : inv.wing ? t("live.invited_team") : t("live.invited")}</span>
               <Ask
                 class="set-btn primary tap"
-                label="Join"
-                question={onNow && onNow.id !== op.id ? `You're on ${onNow.title}. Switch to ${op.title}?` : null}
-                yes="Switch"
+                label={t("live.join.label")}
+                question={onNow && onNow.id !== op.id ? t("live.join.question", { current: onNow.title, to: op.title }) : null}
+                yes={t("live.switch.yes")}
                 disabled={busy}
                 onyes={() => join(op)}
               />
-              <button class="set-btn tap" disabled={busy} onclick={() => call("decline", op)}>Not now</button>
+              <button class="set-btn tap" disabled={busy} onclick={() => call("decline", op)}>{t("live.join.not_now")}</button>
             {:else if asked}
-              <span>You asked to join.</span>
-              <button class="set-btn tap" disabled={busy} onclick={() => call("cancel_ask", op)}>Cancel</button>
+              <span>{t("live.ask.sent")}</span>
+              <button class="set-btn tap" disabled={busy} onclick={() => call("cancel_ask", op)}>{t("live.ask.cancel")}</button>
             {:else}
-              <select class="set-select" bind:value={team[op.id]} aria-label="Which team">
-                <option value="">Any team</option>
+              <select class="set-select" bind:value={team[op.id]} aria-label={t("live.ask.team")}>
+                <option value="">{t("live.ask.any")}</option>
                 {#each op.wings as w (w.id)}<option value={String(w.id)}>{w.name}</option>{/each}
               </select>
               <button class="set-btn primary tap" disabled={busy} onclick={() => call("ask", op, { wing: team[op.id] ? Number(team[op.id]) : null })}
-                >Ask to join</button
+                >{t("live.ask.button")}</button
               >
             {/if}
           </div>{/if}
         {/if}
-        {#if error && failed === op.id}<p class="set-alert" role="alert">{error}</p>{/if}
+        {#if error && failed === op.id}<p class="set-alert" role="alert">{error()}</p>{/if}
       </div>
     {/each}
   </section>

@@ -2,6 +2,7 @@
   // What a ship's part does, in figures (decision 372.1): what it's for first, then what it is on
   // the ship, which is opened when asked for. In Spacedock each figure is beside that of the part
   // that's fitted (decision 397.1).
+  import { t } from "../../lib/lang/lang.svelte";
   import { statRows, type PartStats } from "../../lib/partstats";
   import { compared, type Compared } from "../../lib/spacedock";
 
@@ -20,13 +21,13 @@
 {#snippet table(rows: Compared[], head: boolean)}
   <table>
     <colgroup><col class="named" /><col /><col /></colgroup>
-    <thead class:quiet={!head}><tr><th></th><th scope="col">This one</th><th scope="col">{other?.name}<span class="sub">On it now</span></th></tr></thead>
+    <thead class:quiet={!head}><tr><th></th><th scope="col">{t("item.stat.this")}</th><th scope="col">{other?.name}<span class="sub">{t("item.stat.fitted")}</span></th></tr></thead>
     <tbody>
       {#each rows as r (r.key)}
         <tr>
           <th scope="row">{r.label}</th>
           <td class="num" class:good={r.beside > 0} class:bad={r.beside < 0}
-            >{r.value || "–"}<span class="mark" role={r.beside ? "img" : undefined} aria-label={r.beside > 0 ? "better" : r.beside < 0 ? "worse" : undefined}>{r.beside > 0 ? "▲" : r.beside < 0 ? "▼" : ""}</span></td
+            >{r.value || "–"}<span class="mark" role={r.beside ? "img" : undefined} aria-label={r.beside > 0 ? t("item.stat.better") : r.beside < 0 ? t("item.stat.worse") : undefined}>{r.beside > 0 ? "▲" : r.beside < 0 ? "▼" : ""}</span></td
           >
           <td class="num was">{r.other || "–"}</td>
         </tr>
@@ -36,20 +37,20 @@
 {/snippet}
 
 {#if both}
-  {#if both.does.length}<section class="stats" aria-label="What it does, beside what's fitted">{@render table(both.does, true)}</section>{/if}
+  {#if both.does.length}<section class="stats" aria-label={t("item.stat.does_beside")}>{@render table(both.does, true)}</section>{/if}
   {#if both.ship.length}
     <details class="stats">
-      <summary class="label">On the ship</summary>
+      <summary class="label">{t("item.stat.on_ship")}</summary>
       {@render table(both.ship, false)}
     </details>
   {/if}
 {:else}
   {#if shown.does.length}
-    <section class="stats" aria-label="What it does">{@render list(shown.does)}</section>
+    <section class="stats" aria-label={t("item.stat.does")}>{@render list(shown.does)}</section>
   {/if}
   {#if shown.ship.length}
     <details class="stats">
-      <summary class="label">On the ship</summary>
+      <summary class="label">{t("item.stat.on_ship")}</summary>
       {@render list(shown.ship)}
     </details>
   {/if}
@@ -115,6 +116,11 @@
     color: var(--text-2);
     overflow-wrap: anywhere;
     vertical-align: bottom;
+  }
+  /* A figure's name in another language can be one word wider than its column: it breaks
+     before it runs under the numbers (never in English: spec decision 343.1). */
+  :global(:root:not([lang="en"])) tbody th {
+    overflow-wrap: anywhere;
   }
   thead .sub {
     display: block;

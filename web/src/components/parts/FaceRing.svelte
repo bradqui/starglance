@@ -2,7 +2,8 @@
   // The four shield faces round the ship, each where it is (issue 249): an arc that fills
   // from its middle, or just the numbers.
   import { useGauges } from "../../lib/designs";
-  import { FACE_LABEL, shieldTone } from "../../lib/shields";
+  import { t } from "../../lib/lang/lang.svelte";
+  import { shieldTone } from "../../lib/shields";
   import type { faceList } from "../../lib/shields";
   import { pct } from "../../lib/format";
   import DialFace from "./DialFace.svelte";
@@ -10,14 +11,18 @@
   const design = useGauges();
   const d = $derived(design());
   const MID = { front: -90, right: 0, rear: 90, left: 180, all: -90 };
-  const P = (r: number, a: number) => { const t = (a * Math.PI) / 180; return `${(120 + r * Math.cos(t)).toFixed(1)} ${(120 + r * Math.sin(t)).toFixed(1)}`; };
+  const P = (r: number, a: number) => { const turn = (a * Math.PI) / 180; return `${(120 + r * Math.cos(turn)).toFixed(1)} ${(120 + r * Math.sin(turn)).toFixed(1)}`; };
   const arc = (r: number, a: number, b: number) => `M${P(r, a)}A${r} ${r} 0 0 1 ${P(r, b)}`;
   const AT: Record<string, [number, number]> = { front: [120, 72], rear: [120, 180], all: [120, 72], left: [66, 126], right: [174, 126] };
   const inst = $derived(arcs && d === "instrument");
-  const col = (v: number) => { const t = shieldTone(v); return t === "unknown" ? "var(--text-3)" : `var(--${t})`; };
+  const col = (v: number) => { const tone = shieldTone(v); return tone === "unknown" ? "var(--text-3)" : `var(--${tone})`; };
+  // The faces come clockwise from the nose (lib/shields.ts), and how many says which they
+  // are: one is the whole shield, two are front and back, four are all round.
+  const level = (i: number) => (i < faces.length ? pct(faces[i].level) : "");
+  const said = $derived(t("shown.face_ring.label", { n: String(faces.length), a: level(0), b: level(1), c: level(2), d: level(3) }));
 </script>
 
-<div class="round round-face" role="img" aria-label="Shields: {faces.map((f) => `${FACE_LABEL[f.face]} ${pct(f.level)}`).join(', ')}">
+<div class="round round-face" role="img" aria-label={said}>
   {#if inst}<DialFace>{#snippet children()}{/snippet}</DialFace>{/if}
   <svg viewBox="0 0 240 240" aria-hidden="true">
     <path d="M120 94L137 142L120 133L103 142Z" class="ship" class:inst />

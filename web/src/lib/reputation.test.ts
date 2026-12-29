@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import fr from "../lang/fr.json";
+import { showDefault, showWords } from "./lang/lang.svelte";
 import { cameTo, contracts, count, findTracks, parseRep, signed, toGo, toNext, way, type Over, type Standing } from "./reputation";
 
 const over = (how: Over["how"], rep: number, shared = false): Over => ({ id: "", title: "", t: 0, how, rep, shared });
+
+afterEach(showDefault);
 
 describe("reputation", () => {
   it("says what a contract came to", () => {
@@ -38,6 +42,13 @@ describe("reputation", () => {
     expect(["1,360", " 1360 ", "1 360", "-300", "−1,300", "0", ""].map(parseRep)).toEqual([1360, 1360, 1360, -300, -1300, 0, null]);
     expect(["1.5", "abc", "12,34", "--3"].map(parseRep)).toEqual([NaN, NaN, NaN, NaN]);
     expect(count(-1300)).toBe("−1,300");
+  });
+  it("reads and writes one as the language on show does", () => {
+    showWords("fr", [fr as Record<string, string>]);
+    expect(count(-1300)).toBe("−1\u00a0300");
+    expect(["1 360", "1\u00a0360", "1.360", "−1\u00a0300", count(1360)].map(parseRep)).toEqual([1360, 1360, 1360, -1300, 1360]);
+    expect(["1,360", "1,5"].map(parseRep)).toEqual([NaN, NaN]); // a comma is before decimals there
+    expect([cameTo(over("failed", -40)), contracts(2)]).toEqual(["Échoué, −40", "2 contrats"]);
   });
   it("finds a faction by its name and its work", () => {
     const all = [{ id: "a", by: "Example Yards", work: "Hauling" }, { id: "b", by: "Example Watch", work: "Bounties" }];

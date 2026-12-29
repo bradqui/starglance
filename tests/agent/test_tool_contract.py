@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
+from starglance.buying import Bought, Sold
 from starglance.gamelog import Ended, Received
 from starglance.localserver import LocalServer
 from starglance.mounts import Livery
@@ -138,6 +139,7 @@ def refinery_samples(tools):
         yield {"action": "sales", "most": 40}
         yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
+    yield from sale_samples(tools, "refined", lambda: r.state()["sold"])
 
 
 def finder_samples(tools):
@@ -171,6 +173,12 @@ def shopping_samples(tools):
     yield {"action": "drop", "need": metal()["id"], "loose": metal()["loose"][0]["id"]}
     yield {"action": "quality", "need": metal()["id"], "quality": 500}
     yield {"action": "crafted", "need": need, "amount": 1}
+    ref = line()["ref"]
+    tools.bought.know({ref: {"name": "Example Thing", "kind": "food"}})
+    tools.tool("cargo").do_for_lists(Ask({"action": "for_lists", "how": "ask"}, None))
+    tools.purchased(Bought(T0, ref, "test_thing", 1, "count", 10, True, "Area18"))
+    bought = tools.bought.state()["rows"][0]["id"]
+    yield {"action": "count", "need": need, "purchase": bought}
     yield {"action": "remove", "need": need}
     tools.know(FILES)
     parts = [{"cls": "gun_b", "n": 2}]
@@ -218,6 +226,55 @@ def cargo_samples(tools):
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
     tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
+    yield from bought_samples(tools, c)
+
+
+def bought_samples(tools, c):
+    """What the Ledger's page asks about the purchases in the game's log."""
+    soda, rover, odd = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abc")
+    rows = lambda: {r["item"]: r["id"] for r in c.state()["bought"]["rows"]}  # noqa: E731
+    vehicle = {"name": "Example Rover", "kind": "ships", "ship": True}
+    tools.bought.know({soda: {"name": "Example Soda", "kind": "food"}, rover: vehicle})
+    for i, item in enumerate((soda, rover, rover, odd)):
+        tools.purchased(Bought(T0 + i, item, "TEST_Rover", 1, "count", 10, True, "Area18"))
+    yield {"action": "purchases"}
+    yield {"action": "purchases", "before": rows()[odd]}
+    yield {"action": "purchases", "of": ["thing"]}
+    yield {"action": "gone", "most": 100}
+    yield {"action": "show", "days": 7}
+    yield {"action": "keep", "ids": [rows()[soda]]}
+    yield {"action": "track", "item": soda, "on": True}
+    yield {"action": "track_kind", "kind": "food", "on": True}
+    yield {"action": "call", "item": odd, "name": "Example Thing"}
+    first, second = (r["id"] for r in c.state()["bought"]["rows"] if r["item"] == rover)
+    yield {"action": "mine", "id": first}
+    yield {"action": "rented", "id": second}
+    yield {"action": "not_bought", "id": rows()[soda]}
+    yield {"action": "bought", "id": c.state()["bought"]["back"][0]["id"]}
+    yield {"action": "for_lists", "how": "ask"}
+    yield {"action": "not_for_list", "id": rows()[soda]}
+    yield from sale_samples(tools, "commodity", lambda: c.state()["bought"]["sold"])
+    yield {"action": "for_sales", "how": "auto"}
+    kept = {"t": T0, "source": "entered", "place": "Area18"}
+    tools.ledger.add(tools.store.db, "item", "Example Soda", what_id=f"uuid:{soda}", **kept)
+    for _ in range(2):
+        tools.clock.t += 1000
+        tools.sales(Sold(tools.clock.t, soda, 5, "Area18", n=1))
+        by_itself = c.state()["bought"]["by_itself"][0]["id"]
+        yield {"action": "sale_back", "id": by_itself}
+    yield {"action": "sales_seen", "id": by_itself}
+
+
+def sale_samples(tools, kind: str, asked):
+    """The answers after a sale in the game's log, about 2 SCU of a made-up material."""
+    metal = "dddddddd-0000-4000-8000-000000000001"
+    with tools.store.write() as db:
+        kept = {"t": T0, "source": "entered", "unit": "SCU", "place": "Area18"}
+        tools.ledger.add(db, kind, "Example Metal", what_id=f"uuid:{metal}", amount=2, **kept)
+    tools.sales(Sold(T0 + 1, metal, 50, "Area18"))
+    yield {"action": "sale", "id": asked()[0]["id"], "amount": 0.5, "price": 20}
+    tools.sales(Sold(T0 + 2, metal, 50, "Area18"))
+    yield {"action": "not_sold", "id": asked()[0]["id"]}
 
 
 def spacedock_samples(tools):
@@ -249,7 +306,17 @@ QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
     "refinery": {"sales"},
     "shopping": {"plan", "offers", "unsold"},
-    "cargo": {"look", "ships", "blueprints", "recipe", "factions", "not_destroyed"},
+    "cargo": {
+        "look",
+        "ships",
+        "blueprints",
+        "recipe",
+        "factions",
+        "purchases",
+        "not_destroyed",
+        "gone",
+        "show",
+    },
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {
@@ -306,12 +373,14 @@ def ask(tools, tid: str, body: dict):
 def test_every_tool_is_listed_once_and_named_as_the_page_has_it():
     ids = [t.id for t in TOOLS]
     assert len(set(ids)) == len(ids) and all(re.fullmatch(r"[a-z]+", i) for i in ids)
-    assert not {"session", "records", "sessions"} & set(ids), "those are the sessions' own"
+    assert not {"session", "records", "sessions", "sales"} & set(ids), "those are the sessions' own"
     assert all(t.activity is None or t.activity.id == t.id for t in TOOLS)
     page = (WEB / "lib" / "tools.svelte.ts").read_text(encoding="utf-8")
     listed = page[page.index("export const TOOLS") :]
     assert re.findall(r'^    id: "(\w+)"', listed, re.M) == ids
-    assert re.findall(r'^    name: "([^"]+)"', listed, re.M) == [t.label for t in TOOLS]
+    # Its name on the page is a key, in every language (decision 375.1): English's is the label.
+    words = json.loads((WEB / "lang" / "en.json").read_text(encoding="utf-8"))
+    assert [words.get(f"tool.{i}.name") for i in ids] == [t.label for t in TOOLS]
     assert set(SAMPLES) == set(ids), "a tool needs samples, to be held to the rest of this"
 
 
@@ -342,8 +411,10 @@ def test_every_action_is_sampled_and_leaves_an_event(tool):
         assert all(r["tool"] == tool.id and r["kind"].startswith(f"{tool.id}.") for r in fresh)
     assert done == set(tool.actions())
     kept = db.execute("SELECT details FROM holdings").fetchall()
-    assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}, "its own only"
-    kept = db.execute("SELECT details FROM records").fetchall()
+    # What the shared Bought part puts in the ledger says which purchase it was (406.1).
+    mine = [d for r in kept if set((d := json.loads(r["details"])).get("cargo", ())) != {"bought"}]
+    assert {k for d in mine for k in d} <= {tool.id}, "its own only"
+    kept = db.execute("SELECT details FROM records WHERE tool = ?", (tool.id,)).fetchall()
     assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}
 
 
@@ -363,7 +434,8 @@ def test_it_stands_other_tools_rows_and_leaves_them_alone(tool):
             ask(tools, tool.id, body)
     shape = lambda t: re.sub(r"[0-9a-f]{12,32}", "id", json.dumps(own(t)))  # noqa: E731
     mine, theirs_too = shape(alone), shape(among)
-    assert re.sub(r"Bag \d+|\"n\": \d+", "", mine) == re.sub(r"Bag \d+|\"n\": \d+", "", theirs_too)
+    numbers = r"Bag \d+|\"(n|bag|first|last)\": \d+"  # another tool's bag took number 77
+    assert re.sub(numbers, "", mine) == re.sub(numbers, "", theirs_too)
     after = [tuple(r) for r in among.store.db.execute(theirs)]
     assert after[: len(before)] == before
 
@@ -517,7 +589,8 @@ def test_a_phone_can_pick_a_tool_when_the_records_cant_be_opened():
     assert page.count("<PhonePick") == 1
     before = re.findall(r"\{[#:]\w+[^}]*\}", page[:pick])
     assert before == ["{#if phone.on && TOOLS.length > 1}"], "it waits for nothing else"
-    assert "toolLine(t, tools?.running ?? null, now)" in page, "nor does it need what they'd say"
+    said = "toolLine({ id: x.id, sub: toolSub(x.id) }, tools?.running ?? null, now)"
+    assert said in page, "nor does it need what they'd say"
     assert pick < page.index("{#if page.recordless}") < page.index("{:else if !tools && problem}")
 
 

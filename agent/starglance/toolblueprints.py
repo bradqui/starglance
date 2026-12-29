@@ -210,6 +210,9 @@ class Blueprints:
     # ------------------------------------------------------------ for the page
 
     def shown(self, tid: str, name: str = "") -> dict:
+        """``section`` and ``category`` are English, as the price lists have them; ``kind`` is
+        the game's own word they were worked out from ("" for none; Other for any that
+        isn't in ``KINDS``), for a page that says them in another language (decision 336.1)."""
         r = self.recipes.get(tid) or {"name": name, "kind": [], "maker": ""}
         kind = r["kind"][0] if r["kind"] else ""
         section, category = KINDS.get(kind, OTHER)
@@ -218,6 +221,7 @@ class Blueprints:
             "name": r["name"],
             "section": section,
             "category": category,
+            "kind": kind,
             "maker": r["maker"],
         }
 
