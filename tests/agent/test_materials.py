@@ -1,12 +1,18 @@
 """What a material is, whoever says so, and adding some by hand (decision 448.1). Every material but
 the ores the app lists is made up."""
 
+import json
+
 import pytest
+from starglance.buying import Bought
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY
 from starglance.toolmaterials import ORES, Material, Materials
+from starglance_shared import uex
 
 from .test_bought import MIN, STATION, T0, Book
+from .test_crafting import GUN, part, recipe
+from .test_shopping import NOW, Shop, fake_uex
 
 METAL, ORE, SCRAP, ROCK = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abcd")
 FILES = {
@@ -57,7 +63,10 @@ def test_the_id_of_an_entry_is_the_same_whatever_language_the_game_is_in(rule):
 
 
 def test_whats_offered_is_the_files_own_and_what_the_price_lists_name_besides(rule):
-    every = [(m.name, m.kind) for m in rule.every(["Shinium", "Hydrogen", "Iron (Ore)"])]
+    every = [
+        (m.name, m.kind)
+        for m in rule.every(["Shinium", "Hydrogen", "Iron (Ore)", "Inert Materials"])
+    ]
     assert every == [
         ("Example Scrap", COMMODITY),
         ("Hydrogen", COMMODITY),
@@ -153,3 +162,35 @@ def test_what_was_added_by_hand_is_asked_about_after_a_sale(book):
 def test_every_material_can_be_picked_from(book):
     asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
     assert {"name": "Shinium", "kind": "ore", "id": ORE} in asked and book.read == 1
+
+
+def test_got_it_a_purchase_and_added_by_hand_are_the_same_thing():
+    """A list has all a craft weighs as refined; what was got goes by the rule."""
+    raw = fake_uex.data(NOW)
+    lists = {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS}
+    catalog = uex.catalog(lists, clock=lambda: NOW)
+    names = ("Shinium", "Example Scrap", "Whatsit")
+    gun = recipe("Kestrel Carbine", *(part(n, (n, 0.4, 0)) for n in names))
+    for p, rid in zip(gun["parts"], (METAL, SCRAP, "f" + ROCK[1:]), strict=True):
+        p["of"][0]["id"] = rid
+    catalog.craft({GUN: gun})
+    for files, kinds in ((FILES, ("refined", COMMODITY, "refined")), ({}, ("refined",) * 3)):
+        shop = Shop(catalog)
+        shop.tools.bought.know(files)
+        shop.do("add", list=None, item=GUN, amount=1, way="craft")
+        for m in shop.view()["materials"]:
+            shop.do("got", need=m["id"], amount=1)
+        things = shop.tools.tool("cargo").state()["things"]
+        got = {t["what"]: t["kind"] for t in things}
+        assert got == dict(zip(names, kinds, strict=True))
+        assert not any(m["left"] for m in shop.view()["materials"]), "it counts, whatever it is"
+        stock = shop.tools.tool("refinery").state()["stock"]
+        assert {s["what"] for s in stock} == {n for n, k in got.items() if k == "refined"}
+    book = Book(FILES)
+    book.do("track_kind", kind="trade", on=True)
+    for item, name in ((METAL, "Shinium"), (SCRAP, "Example Scrap")):
+        one = Bought(T0, item, "", 1, "SCU", 90, False, STATION)
+        book.tools.purchased(one)
+        add(book, name, "refined" if item == METAL else COMMODITY)
+    same = {(t["what"], t["kind"]) for t in book.c.state()["things"]}
+    assert same == {("Shinium", "refined"), ("Example Scrap", COMMODITY)}

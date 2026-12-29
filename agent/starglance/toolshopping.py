@@ -1229,6 +1229,13 @@ class Shopping(Changing):
         from that purchase; with no price, it's something you had. ``price``: for each, or for all
         of it where it's weighed."""
         weighed = need["unit"] == "SCU"
+        kind, what, what_id = need["kind"], need["what"], need["what_id"]
+        if weighed:
+            # What a craft takes is on the list as refined, whatever it is (decision 448.1). Raw
+            # ore isn't what it takes, and what nobody knows is what the list says.
+            m = self.sessions.bought.materials.of(what, (what_id or "").removeprefix("uuid:"))
+            if m.known and m.kind in WEIGHED:
+                kind, what, what_id = m.kind, m.name, m.what_id or what_id
         led, whose = self.ledger, self.sessions.handle
         own = {**self._own(need), "price": round(price / n, 4) if weighed and price else price}
         if weighed:
@@ -1236,9 +1243,9 @@ class Shopping(Changing):
         own["by"] = by
         eid = led.add(
             db,
-            need["kind"],
-            need["what"],
-            what_id=need["what_id"],
+            kind,
+            what,
+            what_id=what_id,
             amount=n,
             t=t,
             source="entered",

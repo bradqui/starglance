@@ -95,6 +95,10 @@ class Material(NamedTuple):
 _ORE_NAME = re.compile(r"(?:raw )?(.+?)(?: \((?:ore|raw|unrefined)\))?", re.IGNORECASE)
 
 
+_INERT = re.compile(r"inert materials?\b", re.IGNORECASE)
+"""What a price list calls it. It's only what's left of a rock, and nothing to pick."""
+
+
 def _of_ore(name: str) -> str | None:
     """The name without what says it's raw ("Example (Ore)", "Raw Example"), as the game and the
     price lists write it; None when nothing does."""
@@ -150,7 +154,7 @@ class Materials:
         found = [*self._by_id.values()]
         if not found:
             found = [Material(kind, ore) for ore in ORES for kind in (REFINED, ORE)]
-        found += [self.of(name)._replace(known=True) for name in names]
+        found += [self.of(x)._replace(known=True) for x in names if not _INERT.match(x)]
         one = {(x.name.casefold(), x.kind): x for x in reversed(found)}
         return sorted(one.values(), key=lambda x: (x.name.casefold(), x.kind != REFINED))
 
