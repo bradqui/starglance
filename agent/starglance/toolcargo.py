@@ -692,6 +692,7 @@ class Cargo(Changing):
                     "section": thing.section,
                     "category": thing.category,
                     "maker": thing.maker,
+                    **catalog.twin(thing.id),
                 }
         return {"known": known}
 

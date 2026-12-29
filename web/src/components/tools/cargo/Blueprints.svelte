@@ -7,6 +7,7 @@
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { snug } from "../../../lib/snug.svelte";
+  import { nameSaid } from "../../../lib/twins";
   import SectionTile from "../SectionTile.svelte";
 
   let {
@@ -105,13 +106,13 @@
       {#if ticking}
         <label class="item pictured ticked">
           <SectionTile section={b.section} />
-          <span class="what"><span class="name">{b.name}</span><span class="sub">{[b.category, have?.by === "start" ? t("ledger.blueprints.tick.everybody") : ""].filter(Boolean).join(" · ")}</span></span>
+          <span class="what"><span class="name">{nameSaid(b.name, b.category, b.twin)}</span><span class="sub">{[b.category, have?.by === "start" ? t("ledger.blueprints.tick.everybody") : ""].filter(Boolean).join(" · ")}</span></span>
           <input class="set-check" type="checkbox" checked={!!have} disabled={cargo.busy || have?.by === "start"} onchange={(e) => tick([b.id], e.currentTarget.checked)} />
         </label>
       {:else}
         <button type="button" class="item pictured" data-row={b.id} class:on={chosen === b.id} aria-pressed={chosen === b.id} onclick={() => onpick(b.id)}>
           <SectionTile section={b.section} />
-          <span class="what"><span class="name">{b.name}</span><span class="sub">{[b.category, have ? got(have) : b.source ? "" : t("ledger.blueprints.row.no_source")].filter(Boolean).join(" · ")}</span></span>
+          <span class="what"><span class="name">{nameSaid(b.name, b.category, b.twin)}</span><span class="sub">{[b.category, have ? got(have) : b.source ? "" : t("ledger.blueprints.row.no_source")].filter(Boolean).join(" · ")}</span></span>
         </button>
       {/if}
     {/each}

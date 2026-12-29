@@ -82,6 +82,8 @@ export interface Known {
   section: string;
   category: string;
   maker: string;
+  /** Another kind of thing has this name too (440.1). */
+  twin?: boolean;
 }
 export const lookAt = () => toolCall<{ known: Record<string, Known> }>("cargo", { action: "look" }).then((r) => r.known);
 
@@ -286,11 +288,12 @@ const SINGLE = ["ship", "job"];
 const ORDER = ["ship", "item", "job", "refined", "commodity", "ore", "inert", "crate", "bag"];
 const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
 
-/** The same item, material of one quality, or kind of bag, wherever it is. */
-export function byWhat(things: Thing[]): Same[] {
+/** The same item, material of one quality, or kind of bag, wherever it is. `known`: what the price
+ * lists know, which tells two kinds of thing by one name apart. */
+export function byWhat(things: Thing[], known: Record<string, Known> = {}): Same[] {
   const out = new Map<string, Same>();
   for (const t of things) {
-    const key = SINGLE.includes(t.kind) ? t.id : [t.kind, t.unit, low(t.what), t.quality ?? ""].join("|");
+    const key = SINGLE.includes(t.kind) ? t.id : [t.kind, t.unit, low(t.what), t.quality ?? "", ...(known[t.id]?.twin ? [known[t.id].category] : [])].join("|");
     const was = out.get(key);
     if (was) {
       was.n = Math.round((was.n + t.n) * 1000) / 1000;

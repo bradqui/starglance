@@ -528,3 +528,70 @@ def test_theyre_read_once_per_build_and_kept(tmp_path, monkeypatch):
         assert len(list((tmp_path / "home" / "recipes").iterdir())) == 1, "the old build's went"
 
     asyncio.run(go())
+
+
+# ---------------------------------------------------------------- two kinds of thing by one name
+
+HELM, CHEST = "Char_Armor_Helmet", "Char_Armor_Torso"
+
+
+def piece(kind: str, *parts: str, name: str = "Comet Core Slate") -> dict:
+    return {**recipe(name, kind, "Heavy"), "parts": [*parts], "pick": 1, "s": 60, "how": {}}
+
+
+def rows(catalog: Catalog, q: str = "comet", **ask) -> list[tuple]:
+    found = catalog.search(q=q, **ask)["rows"]
+    return [(r["id"], r["category"], r.get("twin", False)) for r in found]
+
+
+def test_a_helmet_by_its_torso_pieces_name_is_told_from_it(catalog):
+    catalog.craft({guid(21): piece(HELM), guid(22): piece(CHEST)})
+    assert sorted(rows(catalog)) == [(guid(21), "Helmets", True), (guid(22), "Torso", True)]
+    assert catalog.item(guid(21))["twin"] and catalog.item(guid(22))["category"] == "Torso"
+    assert catalog.find(guid(21), "Comet Core Slate").category == "Helmets"
+    assert catalog.find(guid(22), "Comet Core Slate").category == "Torso"
+    assert "twin" not in catalog.search(q="red helmet")["rows"][0]
+
+
+def test_two_that_are_the_same_thing_are_one_however_theyre_found(catalog):
+    catalog.craft({guid(21): piece(HELM), guid(22): piece(HELM), guid(23): piece(HELM, "Tin")})
+    assert [r[0] for r in rows(catalog)] == [guid(21), guid(23)], "another recipe is another"
+    assert catalog.get(guid(22)).id == guid(21), "a list's line kept by the other id"
+    assert not any(r[2] for r in rows(catalog)), "of one kind: its name says no more"
+
+
+def test_loot_of_one_name_and_two_kinds_is_two_things(catalog):
+    found = {"maker": "", "name": "Comet Core Slate"}
+    catalog.craft({guid(22): piece(CHEST)})
+    catalog.loot(
+        {
+            guid(21): {**found, "kind": [HELM, "Heavy"], "rarity": "Epic", "at": ["onyx"]},
+            guid(24): {**found, "kind": [CHEST, "Heavy"], "rarity": "Rare", "at": []},
+        }
+    )
+    got = {
+        r["category"]: (r["id"], r["loot"]["rarity"], r["ways"])
+        for r in catalog.search(q="comet")["rows"]
+    }
+    assert got == {
+        "Helmets": (guid(21), "Epic", ["loot"]),
+        "Torso": (guid(22), "Rare", ["craft", "loot"]),
+    }, "a torso piece's loot is the torso piece's"
+
+
+def test_a_shops_thing_known_only_by_name_is_the_one_of_its_kind():
+    offers = [Price(1, 90, 1, "buy", "uex")]
+    sold = Thing("uex-i7", "Comet Core Slate", "Armor", "Torso", offers=offers)
+    catalog = Catalog([SHOP], [sold])
+    catalog.craft({guid(21): piece(HELM), guid(22): piece(CHEST)})
+    assert rows(catalog, way="craft") == [("uex-i7", "Torso", True), (guid(21), "Helmets", True)]
+    assert catalog.item("uex-i7")["craft"]["kind"][0] == CHEST
+    catalog.craft({guid(22): piece(CHEST)})
+    assert rows(catalog) == [("uex-i7", "Torso", False)]
+
+
+def test_without_a_shop_of_its_kind_a_thing_is_sorted_by_the_games_type():
+    catalog = Catalog([SHOP], [])
+    catalog.craft({guid(21): piece(HELM), guid(22): {**piece("Oddity"), "name": "Odd"}})
+    shelves = {t.name: (t.section, t.category) for t in catalog.unsold.values()}
+    assert shelves == {"Comet Core Slate": ("Armor", "Helmets"), "Odd": ("Other", "Other")}

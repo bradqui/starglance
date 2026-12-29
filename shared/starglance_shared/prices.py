@@ -29,6 +29,33 @@ MATERIALS = "Commodities"
 OTHER = "Other"
 """The section of something that's like nothing the shops sell."""
 CRAFT, LOOT = "craft", "loot"
+_ARMOR, _GUNS, _SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
+SHELVES = {
+    "Char_Armor_Helmet": (_ARMOR, "Helmets"),
+    "Char_Armor_Torso": (_ARMOR, "Torso"),
+    "Char_Armor_Arms": (_ARMOR, "Arms"),
+    "Char_Armor_Legs": (_ARMOR, "Legs"),
+    "Char_Armor_Backpack": (_ARMOR, "Backpacks"),
+    "Char_Armor_Undersuit": ("Undersuits", "Undersuits"),
+    "WeaponPersonal": ("Personal Weapons", "Personal Weapons"),
+    "WeaponAttachment": ("Personal Weapons", "Attachments"),
+    "WeaponGun": (_GUNS, "Guns"),
+    "MissileLauncher": (_GUNS, "Missile Racks"),
+    "Missile": (_GUNS, "Missiles"),
+    "Bomb": (_GUNS, "Bombs"),
+    "Shield": (_SYSTEMS, "Shield Generators"),
+    "Cooler": (_SYSTEMS, "Coolers"),
+    "PowerPlant": (_SYSTEMS, "Power Plants"),
+    "QuantumDrive": (_SYSTEMS, "Quantum Drives"),
+    "JumpDrive": (_SYSTEMS, "Jump Drives"),
+    "Radar": (_SYSTEMS, "Radars"),
+    "WeaponMining": ("Utility", "Mining Laser Heads"),
+    "MiningModifier": ("Utility", "Mining Modules"),
+    "TractorBeam": ("Utility", "Tractor Beams"),
+}
+"""The game's word for what something is, as the price lists call it. From the game's own files
+only, so a blueprint is in the same group whether the price lists are here or not."""
+
 HYPHENS = re.compile("[-\u2010\u2011\u2013]")
 HERE, NEAR, SYSTEM, ELSEWHERE = range(4)
 _GAME_ID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
@@ -61,6 +88,19 @@ def same(a: tuple[str, str], b: tuple[str, str]) -> bool:
     if games_own(a[0]) and games_own(b[0]):
         return a[0] == b[0]
     return a[1].casefold() == b[1].casefold()
+
+
+def type_of(item: dict) -> str:
+    """The game's own word for what an item is ("Char_Armor_Helmet"), "" when it has none."""
+    return item["kind"][0] if item["kind"] else ""
+
+
+def alike(a: dict, b: dict) -> bool:
+    """Two of the game's items by one name are the same thing to a player: of one type, and made
+    the same way. A helmet the game calls by its torso piece's name isn't (decision 440.1)."""
+    return type_of(a) == type_of(b) and all(
+        a.get(k) == b.get(k) for k in ("parts", "pick", "s", "how")
+    )
 
 
 class Price(NamedTuple):
@@ -134,6 +174,8 @@ class Catalog:
         self._found: dict[str, dict] = {}
         self._sites: dict[str, list[dict]] = {}
         self._unsold_named: dict[str, Thing] = {}
+        self._twins: set[str] = set()
+        """The ids of things that share their name with something of another kind (440.1)."""
         self._merged: dict[str, Thing] = {}
         """The other ids of unsold things that are one here by their name. A line may have been
         kept by one of them: which id is the thing's can change with a build of the game."""
@@ -194,9 +236,21 @@ class Catalog:
                 "at": sorted({*item["at"], *(was["at"] if was else ())}),
             }
 
+        types: dict[str, set[str]] = {}
+        for item in (*self._made.values(), *self._found.values()):
+            types.setdefault(item["name"].casefold(), set()).add(type_of(item))
+
+        def sold(rid: str, item: dict) -> Thing | None:
+            """What the shops have of it. By its name alone only where it's one thing's, or
+            they have it where things of its type go."""
+            thing = self._sold(rid, item["name"])
+            if thing is None or thing.id == rid or len(types[item["name"].casefold()]) < 2:
+                return thing
+            return thing if SHELVES.get(type_of(item), ("", ""))[1] == thing.category else None
+
         for known, crafted in ((self._made, True), (self._found, False)):
             for rid, item in known.items():
-                thing = self._sold(rid, item["name"])
+                thing = sold(rid, item)
                 if thing is None:
                     unsold.append((rid, item, crafted))
                     continue
@@ -210,25 +264,41 @@ class Catalog:
         self.unsold = {}
         self._unsold_named = {}
         self._merged = {}
+        named: dict[tuple[str, str], list[Thing]] = {}
         for rid, item, crafted in unsold:
             thing = self.unsold.get(rid)
-            if thing is None and not crafted:
-                thing = self._unsold_named.get(item["name"].casefold())
+            others = named.setdefault((item["name"].casefold(), type_of(item)), [])
+            if thing is None:  # one name and one type; crafted, only when it's made the same way
+                thing = next(
+                    (x for x in others if not crafted or alike(self._made[x.id], item)), None
+                )
             if thing is None:
                 kind = tuple(item["kind"])
                 like = shelves.get(kind) or shelves.get(kind[:1])
                 # The most of them, then by name, so it's the same each time.
-                shelf = min(like, key=lambda s: (-like[s], s)) if like else (OTHER, OTHER)
+                shelf = min(like, key=lambda s: (-like[s], s)) if like else None
+                shelf = shelf or SHELVES.get(type_of(item), (OTHER, OTHER))
                 thing = self.unsold[rid] = Thing(rid, item["name"], *shelf, item["maker"])
-                self._unsold_named[item["name"].casefold()] = thing
+                others.append(thing)
+                self._unsold_named.setdefault(item["name"].casefold(), thing)
             if crafted:
-                recipes[rid] = item
+                recipes[thing.id] = item
+                if thing.id != rid:
+                    self._merged[rid] = thing
             else:
                 turns_up(thing.id, item)
                 if thing.id != rid:
                     self._merged[rid] = thing
         self._index(self.unsold.values())
         self.recipes, self.looted = recipes, looted
+        kinds: dict[str, set[str]] = {}
+        for t in self._all().values():
+            kinds.setdefault(t.name.casefold(), set()).add(t.category)
+        self._twins = {t.id for t in self._all().values() if len(kinds[t.name.casefold()]) > 1}
+
+    def twin(self, tid: str) -> dict:
+        """Said of a thing whose name another kind of thing has too, so a page says which."""
+        return {"twin": True} if tid in self._twins else {}
 
     def _all(self) -> dict[str, Thing]:
         return {**self.things, **self.unsold} if self.unsold else self.things
@@ -521,6 +591,7 @@ class Catalog:
                     "shops": len({o.at for o in offers}),
                     "near": self._offer(t, near, rings) if near else None,
                     "low": low.price if low else None,
+                    **self.twin(t.id),
                 }
                 for _, t, near, low, offers in found[offset : offset + limit]
             ],
@@ -547,4 +618,5 @@ class Catalog:
             "offers": self.offers(t, where),
             "craft": self.recipes.get(t.id),
             "loot": loot,
+            **self.twin(t.id),
         }

@@ -16,6 +16,8 @@ export interface Pictured {
   name: string;
   section: string;
   maker: string;
+  /** Another kind of thing has this name too, so the name alone never says which picture (440.1). */
+  twin?: boolean;
 }
 
 interface Maker {
@@ -71,6 +73,7 @@ export function sameItem(item: Pictured, rows: Row[]): Row | null {
   const id = GAME_ID.test(item.id) ? item.id.toLowerCase() : "";
   const byId = id && rows.find((r) => r.scRef?.toLowerCase() === id);
   if (byId) return byId;
+  if (item.twin) return null;
   const names = spellings(item.name);
   const named = rows.filter((r) => names.includes(r.name ?? ""));
   return named.length === 1 && !(id && named[0].scRef) ? named[0] : null;

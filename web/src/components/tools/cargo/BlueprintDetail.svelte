@@ -10,6 +10,7 @@
   import type { Recipe as Made } from "../../../lib/recipes";
   import { asPC } from "../../../lib/remote.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import { nameSaid } from "../../../lib/twins";
   import Recipe from "../finder/Recipe.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -67,7 +68,7 @@
 {:else if b}
   <ItemPicture item={b} {prefs}>
     <p class="sub">{b.section}{b.category !== b.section ? ` › ${b.category}` : ""}</p>
-    <h2 class="display">{b.name}</h2>
+    <h2 class="display">{nameSaid(b.name, b.category, b.twin)}</h2>
   </ItemPicture>
   <p class="state"><span class="chip" class:on={!!have} class:good={!!have}>{have ? t("ledger.blueprints.state.have") : t("ledger.blueprints.state.get")}</span>{#if known}<span class="sub">{known}</span>{/if}</p>
   {#if writes && have?.by !== "start"}

@@ -9,6 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
+  import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
@@ -67,7 +68,7 @@
 </div>
 {#snippet words()}
   {#if it.kind !== "inert"}<p class="sub">{known ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(it)}</p>{/if}
-  <h2 class="display">{called(same)}</h2>
+  <h2 class="display">{nameSaid(called(same), known?.category, known?.twin)}</h2>
   {#if same.parts.length === 1 && it.name && it.name !== it.what}<p class="sub">{it.what}</p>{/if}
 {/snippet}
 {#if known}
