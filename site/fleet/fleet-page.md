@@ -72,7 +72,7 @@ Click a name to open that player's dashboard. It has the same panels as your own
 
 If they share their own look, you'll see their dashboard the way they made it, in their layout and their theme. That goes for the ready-made layouts too, with Grid's panels where they put them. **Theirs** and **Mine** at the top switch between that and yours, and the page remembers which one you like.
 
-**In your layout** at the top means Starglance doesn't know which layout they use, because they don't share it or have an older version, so you see their readings in yours. **Standard layout** means they share their look, but their layout can't be shown here.
+**In your layout** under their name means Starglance doesn't know which layout they use, because they don't share it or have an older version, so you see their readings in yours. **Standard layout** means they share their look, but their layout can't be shown here.
 
 ![A member's dashboard](/shots/fleet-member.jpg)
 

@@ -200,7 +200,8 @@
     {#if avatarUrl(member.avatar)}<img src={avatarUrl(member.avatar)} alt="" referrerpolicy="no-referrer" />{/if}
     <div class="who">
       <b class="display">{member.name}{#if isMe}<em>{t("member.you")}</em>{/if}</b>
-      <small class="p-{member.presence}">{where}</small>
+      <!-- Beside it, when this isn't the layout they see, and why: a line it needs anyway. -->
+      <small class="p-{member.presence}">{where}{#if ctx && note}<span class="inlayout"> · <span title={t(`member.layout.${note}.title`, { name: member.name })}>{t(`member.layout.${note}.label`)}</span></span>{/if}</small>
     </div>
     {#if loc}<LocationChips {loc} {place} sameServer={same} {named} />{/if}
     {#if canAct}
@@ -225,10 +226,6 @@
     {/if}
     {#if hasTheirs}
       <span class="whose"><Seg label={t("member.whose.pick")} options={whose} value={prefs.theirView ? "theirs" : "mine"} onchange={(w) => (prefs.theirView = w === "theirs")} /></span>
-    {/if}
-    {#if ctx && note}
-      <!-- Not the layout they see, and why. -->
-      <span class="chip inlayout" title={t(`member.layout.${note}.title`, { name: member.name })}>{t(`member.layout.${note}.label`)}</span>
     {/if}
     {#if ctx && !custom && layoutMode === "deck"}
       <!-- Their deck follows what they're doing; one you pick holds while you look. -->
@@ -292,9 +289,14 @@
   .deckpick {
     margin-left: auto;
   }
-  .whose,
-  .inlayout {
+  .whose {
     flex: none;
+  }
+  .who small:has(.inlayout) {
+    white-space: normal;
+  }
+  .inlayout > span {
+    white-space: nowrap;
   }
   /* A layout somebody made fills what's there: beside the roster, or on a phone or a tablet
      what the screen has left under the header. */
