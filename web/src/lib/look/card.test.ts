@@ -6,7 +6,8 @@ import { starter } from "../custom/starters";
 import { DISPLAYS, type DisplayId } from "../parts/displays";
 import { defaultPrefs, parsePrefs, type Prefs } from "../prefs.svelte";
 import { fromText, toText } from "../share/file";
-import { CARD_READINGS, cardParts, fitOn, memberLook, MOST_SHOWN, ownCard, parseCardLook, parsePageLook, showingOf, wordless } from "./card";
+import { PRESETS } from "../panels";
+import { CARD_READINGS, cardParts, fitOn, memberLook, MOST_SHOWN, ownCard, pageLayout, parseCardLook, parsePageLook, showingOf, wordless } from "./card";
 import { PcLook, wornOn } from "./hub.svelte";
 import { levelHint, LOOKS_LEVELS } from "./levels";
 import { blankTheme, parseTheme, type CustomTheme } from "./model";
@@ -40,6 +41,12 @@ describe("what this PC says it's showing", () => {
     expect(showingOf(prefs({ layout: "center" }), [flight], [red], "desktop")).toMatchObject({ shows: [], card: [] });
   });
 
+  it("has Grid's arrangement while that's on", () => {
+    const full = PRESETS[1].layout;
+    expect(showingOf(prefs({ layout: "grid", full }), [], [], "desktop").grid).toEqual(full);
+    expect(showingOf(prefs({ layout: "deck", full }), [], [], "desktop")).not.toHaveProperty("grid");
+  });
+
   it("takes the biggest one of a reading", () => {
     const part = (id: string, display: DisplayId, w: number) => ({ id, kind: "reading" as const, reading: "speed" as const, display, x: 0, y: 0, w, h: 6 });
     const l = { ...flight, parts: [part("a", "digital", 6), part("b", "dial", 12)] } as CustomLayout;
@@ -69,6 +76,17 @@ describe("a member's look, as the hub sent it", () => {
     expect(parseCardLook({ theme: "constructor" })!.theme).toBeNull();
     for (const bad of [null, {}, { layouts: "x" }, { layouts: [] }]) expect(parsePageLook(bad)).toBeNull();
     expect(parsePageLook({ custom: 4, layouts: Array(30).fill(flight) })).toMatchObject({ custom: "auto", layouts: { length: MOST_SHOWN } });
+  });
+
+  it("has Grid as they arranged it, rebuilt, or the usual one from a version that doesn't say", () => {
+    const [a, b] = PRESETS[1].layout;
+    const page = parsePageLook({ layout: "grid", layouts: [], grid: [{ ...b, css: "x" }, a, { id: "no-panel", span: 4 }, null] })!;
+    expect(page.grid!.slice(0, 2).map((s) => s.id)).toEqual([b.id, a.id]);
+    expect(JSON.stringify(page.grid)).not.toMatch(/css|no-panel/);
+    const mine = prefs({ full: PRESETS[2].layout });
+    expect(pageLayout(mine, false, null, page)).toEqual({ mode: "grid", grid: page.grid, note: null });
+    expect(pageLayout(mine, false, null, parsePageLook({ layout: "grid", layouts: [] })).grid).toEqual(PRESETS[0].layout);
+    expect(pageLayout(mine, true, null, page)).toEqual({ mode: "custom", grid: PRESETS[2].layout, note: null });
   });
 
   it("wears their theme, their ship's maker when they follow it, or what it always did", () => {

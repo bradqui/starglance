@@ -1071,6 +1071,8 @@
   "member.whose.pick": { "note": "Read out by screen readers for the choice between 'Theirs' and 'Mine' over another member's dashboard." },
   "member.whose.theirs.label": { "note": "Show this member's dashboard in the layout and theme they made." },
   "member.whose.mine.label": { "note": "Show this member's dashboard in your own layout and theme." },
+  "member.layout.yours.label": { "note": "After where a member is ('Cutlass Black · Pilot · In your layout'), over their dashboard: it's drawn in the reader's own layout, not the member's." },
+  "member.layout.standard.label": { "note": "After where a member is, over their dashboard: it's drawn in the layout everybody starts with, because theirs isn't known or none of theirs fits this screen." },
   "member.buttons.only": { "locked": true, "note": "On an Actions button in a layout shown for another member's ship. {name} is that member." },
   "member.buttons.off_device": { "locked": true, "note": "On an Actions button: Actions aren't switched on for this phone or tablet." },
   "member.buttons.not_playing": { "locked": true, "note": "On an Actions button of your own ship while you aren't in the game." },

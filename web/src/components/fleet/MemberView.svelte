@@ -29,7 +29,7 @@
   import { screenOf, shownLayout } from "../../lib/custom/model";
   import { layoutStore } from "../../lib/custom/store.svelte";
   import type { FleetConnection } from "../../lib/fleet.svelte";
-  import { memberLook, type CardLook, type PageLook } from "../../lib/look/card";
+  import { memberLook, pageLayout, type CardLook, type PageLook } from "../../lib/look/card";
   import { phone } from "../../lib/phone.svelte";
   import { crewRoleName } from "../../lib/actions/crew";
 
@@ -73,7 +73,7 @@
     inLiveOp?: boolean;
     /** How they made theirs look, when they let the fleet see it: the theme, */
     theirs?: CardLook | null;
-    /** and the layouts that can be on their screen now. */
+    /** and the layout they have on. */
     page?: PageLook | null;
     /** The fleet, for your own page's parts that show it. */
     wing?: FleetConnection | null;
@@ -87,7 +87,7 @@
   // Their dashboard, filling the space beside the roster as your own does (decision 56): the
   // way they see it, where they let the fleet (decision 307.2), or in your own layout and
   // theme. The deck follows what they're doing; one you pick here holds only while you look.
-  const hasTheirs = $derived(!isMe && (!!theirs?.theme || !!page));
+  const hasTheirs = $derived(!isMe && (!!theirs?.theme || !!theirs?.page || !!page));
   const asTheirs = $derived(hasTheirs && prefs.theirView);
   // (Their words are `member.whose.<id>.label` and `.title`, looked up while drawing.)
   const WHOSE = ["theirs", "mine"] as const;
@@ -100,7 +100,8 @@
   let pin = $state<Deck | null>(null);
   // `?layout=deck` in the address previews a layout, as in the cockpit.
   const previewLayout = new URLSearchParams(location.search).get("layout");
-  const mode0 = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : asTheirs && page ? "custom" : prefs.layout);
+  const inLayout = $derived(pageLayout(prefs, isMe, theirs, page));
+  const mode0 = $derived<LayoutMode>(isLayout(previewLayout) ? previewLayout : inLayout.mode);
   const deck = $derived<Deck>(pin ?? hold.next(autoDeck(phaseOf(snap, combatUntil, now), inLiveOp), now));
   // Theirs, or yours: a layout somebody made, for this kind of screen. Its buttons work on
   // your own ship only.
@@ -109,6 +110,8 @@
     const screen = screenOf(pageSize().w, pageSize().h, phone.on);
     return asTheirs && page ? shownLayout(page.layouts, page.custom, screen, deck) : shownLayout(layoutStore.all, prefs.custom, screen, deck);
   });
+  // They have one of their own on, and none for this kind of screen.
+  const note = $derived(inLayout.note ?? (asTheirs && mode0 === "custom" && !custom ? "standard" : null));
   const layoutMode = $derived<Exclude<LayoutMode, "custom">>(mode0 === "custom" ? "center" : mode0);
   // The roster takes 320 px: below this the page is a phone's, and the member stacks.
   const filling = $derived(canFill() && pageSize().w > 1100);
@@ -197,7 +200,8 @@
     {#if avatarUrl(member.avatar)}<img src={avatarUrl(member.avatar)} alt="" referrerpolicy="no-referrer" />{/if}
     <div class="who">
       <b class="display">{member.name}{#if isMe}<em>{t("member.you")}</em>{/if}</b>
-      <small class="p-{member.presence}">{where}</small>
+      <!-- Beside it, when this isn't the layout they see, and why: a line it needs anyway. -->
+      <small class="p-{member.presence}">{where}{#if ctx && note}<span class="inlayout"> · <span title={t(`member.layout.${note}.title`, { name: member.name })}>{t(`member.layout.${note}.label`)}</span></span>{/if}</small>
     </div>
     {#if loc}<LocationChips {loc} {place} sameServer={same} {named} />{/if}
     {#if canAct}
@@ -234,7 +238,7 @@
   {:else if ctx}
     <Dashboard
       {ctx}
-      layout={prefs.full}
+      layout={inLayout.grid}
       mode={layoutMode}
       {deck}
       fillScreen={filling}
@@ -287,6 +291,12 @@
   }
   .whose {
     flex: none;
+  }
+  .who small:has(.inlayout) {
+    white-space: normal;
+  }
+  .inlayout > span {
+    white-space: nowrap;
   }
   /* A layout somebody made fills what's there: beside the roster, or on a phone or a tablet
      what the screen has left under the header. */
