@@ -5946,6 +5946,8 @@
   "req.amount.scu": "{n} SCU",
   "req.adding.to": "추가할 목록",
   "req.adding.new": "새 목록",
+  "req.adding.add": "추가",
+  "req.adding.taken": "이미 같은 이름의 진행 중인 목록이 있습니다.",
   "req.gone.handed_in": "이후 납품함",
   "req.gone.entered_wrong": "이후 잘못 입력한 것으로 취소함",
   "req.gone.collected": "이후 수령함",

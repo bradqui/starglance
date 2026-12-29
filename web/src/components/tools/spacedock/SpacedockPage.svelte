@@ -28,6 +28,7 @@
   import { toolName, type ToolHostInfo } from "../../../lib/tools.svelte";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
   import MountsNote from "../MountsNote.svelte";
+  import NameList from "../shopping/NameList.svelte";
   import Said from "../Said.svelte";
   import "../shop.css";
   import DockStage from "./DockStage.svelte";
@@ -359,6 +360,7 @@
         {/if}
       {/if}
     </div>
+    {#if adds && shopping.naming}<NameList />{/if}
     {#if latest === "dock"}<Said tool={dock} onundo={(rev) => void changeDock({ action: "undo", rev })} />
     {:else if latest === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
     {:else if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}

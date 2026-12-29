@@ -95,7 +95,7 @@ The prices are what players reported, so the shop in the game may charge somethi
 
 Requisitions keeps lists of the items and ships you want, and works out where to go for them.
 
-- **Add to a list from the Market.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on, and if you have no list yet, the first one is made for you. Adding something that's already on the list adds to its amount.
+- **Add to a list from the Market.** **+ Add** on a result adds one, from any shop. Click the result to choose how many, or to add it from a shop you pick. **Adding to** says which list it goes on. Pick **New list** there to start another: the next thing you add asks for the list's name, and what you add after that goes on it too. Your first list starts the same way. Adding something that's already on the list adds to its amount.
 - **What** shows what you're getting and how much of it you have. **How** shows where to go: the places to stop at, nearest to you first, and what to buy at each. **Cheapest** picks the lowest price for each line. **Fewest stops** picks shops that have the most on your list together.
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read your lists.
 - **Click a line** to see its picture, if you switched pictures on, and what the game says about it, as in the Market. For a ship part, you also see its figures. There you can also change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
