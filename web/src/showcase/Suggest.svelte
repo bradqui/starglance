@@ -4,7 +4,7 @@
   import Dialog from "../components/fleet/Dialog.svelte";
   import Suggest from "../components/settings/Suggest.svelte";
   import { DEFAULT_DESIGN, provideDesign, type DesignId } from "../lib/designs";
-  import { findPlaces, type Choice, type KnownPlaces } from "../lib/suggest";
+  import { findPlaces, type Choice, type KnownPlaces } from "../lib/suggest.svelte";
   import { applyTheme, forcedTheme, THEME_BY_ID } from "../lib/themes";
 
   const forced = forcedTheme();

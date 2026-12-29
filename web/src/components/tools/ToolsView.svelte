@@ -36,6 +36,7 @@
   import { auec, scu } from "../../lib/mining";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { madeInAll, madeLabel } from "../../lib/sales";
+  import { nowAt } from "../../lib/suggest.svelte";
   import Ask from "../settings/Ask.svelte";
   import Group from "../settings/Group.svelte";
   import Row from "../settings/Row.svelte";
@@ -65,6 +66,9 @@
     socket: "connecting" | "open" | "closed";
     prefs: Prefs;
   } = $props();
+
+  // For the fields that ask for a place.
+  $effect(() => void (nowAt.where = where));
 
   const tool = $derived(TOOLS.find((x) => x.id === toolPick.id) ?? TOOLS[0]);
   const name = $derived(toolName(tool.id));

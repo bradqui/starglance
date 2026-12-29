@@ -31,10 +31,13 @@ export const OFFERED = 6;
 
 const where = (p: KnownPlace): string => [p.body && placeKey(p.body) !== placeKey(p.label) ? p.body : "", p.system ?? ""].filter(Boolean).join(", ");
 
-/** The places to offer: with nothing typed, where you are and then yours; else those with every
+/** Where you are, as the page has it: "landing|body|system". The Tools view keeps it. */
+export const nowAt = $state({ where: "" });
+
+/** The places to offer: with nothing typed, where you are, then `first`, then yours; else those with every
  * word in them, the ones that start with it first, and yours before the rest. `here`: as the page
  * says where you are, "landing|body|system". */
-export function findPlaces(all: KnownPlaces | null, q: string, here = ""): Choice[] {
+export function findPlaces(all: KnownPlaces | null, q: string, here = "", first: string[] = []): Choice[] {
   const [landing, body, system] = here.split("|");
   const at = landing || body || "";
   const isHere = (p: KnownPlace) => !!at && (placeKey(p.label) === placeKey(at) || (placeKey(p.label) === placeKey(`${at} (${system})`) && p.system === system));
@@ -42,7 +45,14 @@ export function findPlaces(all: KnownPlaces | null, q: string, here = ""): Choic
   const mine = every.find(isHere) ?? (at ? { label: at, body: body || null, system: system || null } : null);
   const say = (p: KnownPlace): Choice => ({ label: p.label, sub: [p === mine ? t("kit.suggest.here") : "", where(p)].filter(Boolean).join(" · ") });
   const typed = placeKey(q);
-  if (!typed) return [...(mine ? [mine] : []), ...(all?.yours ?? []).filter((p) => p !== mine)].slice(0, OFFERED).map(say);
+  if (!typed) {
+    const asked = first.map((label) => every.find((p) => placeKey(p.label) === placeKey(label)) ?? { label, body: null, system: null });
+    const seen = new Set<string>();
+    return [...(mine ? [mine] : []), ...asked, ...(all?.yours ?? [])]
+      .filter((p) => !seen.has(placeKey(p.label)) && seen.add(placeKey(p.label)))
+      .slice(0, OFFERED)
+      .map(say);
+  }
   if (typed.length < 2) return [];
   const words = q.split(/\s+/).map(placeKey).filter(Boolean);
   const rank = (p: KnownPlace): number => {

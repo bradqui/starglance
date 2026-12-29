@@ -1,9 +1,11 @@
 <script lang="ts">
   // A text field that offers matches while a name is typed (decision 416.1). They're only offered:
   // whatever is typed is what the field has, and nothing is picked unless it's picked. The matches
-  // are in the page under the field, never over it, so no panel or phone keyboard cuts them off.
+  // lie over what's under the field, so nothing beside or below it moves, and they're part of what
+  // scrolls there, so a panel, a dialog or a phone's keyboard can't keep them out of reach.
+  import type { Snippet } from "svelte";
   import { t } from "../../lib/lang/lang.svelte";
-  import { OFFERED, type Choice } from "../../lib/suggest";
+  import { OFFERED, type Choice } from "../../lib/suggest.svelte";
 
   let {
     value = $bindable(""),
@@ -11,11 +13,14 @@
     bare = false,
     placeholder = "",
     max = 80,
+    most = OFFERED,
+    focus = false,
     disabled = false,
     find,
     wait = 0,
     onpick,
     onsave,
+    mark,
   }: {
     value: string;
     label: string;
@@ -23,6 +28,10 @@
     bare?: boolean;
     placeholder?: string;
     max?: number;
+    /** How many matches: few, unless all there are is a short list. */
+    most?: number;
+    /** It opened to be typed in. */
+    focus?: boolean;
     disabled?: boolean;
     /** The matches for what's typed, "" when it's empty. */
     find: (q: string, stop: AbortSignal) => Choice[] | Promise<Choice[]>;
@@ -32,6 +41,8 @@
     onpick?: (c: Choice | null) => void;
     /** It's done with: a match was picked, or the field was left with something else in it. */
     onsave?: (value: string) => void;
+    /** Before a match's name: its picture. */
+    mark?: Snippet<[Choice]>;
   } = $props();
 
   const id = $props.id();
@@ -49,7 +60,7 @@
     const stop = new AbortController();
     const ask = async () => {
       try {
-        const found = (await find(q, stop.signal)).slice(0, OFFERED);
+        const found = (await find(q, stop.signal)).slice(0, most);
         if (stop.signal.aborted) return;
         // What's there already isn't worth offering.
         offered = found.length === 1 && found[0].label === q ? [] : found;
@@ -65,6 +76,13 @@
     };
   });
   const shown = $derived(open && !disabled && offered.length > 0);
+  let list: HTMLElement;
+  $effect(() => {
+    if (shown) list.scrollIntoView({ block: "nearest" });
+  });
+  function begin(el: HTMLInputElement) {
+    if (focus) el.focus();
+  }
 
   function close() {
     open = false;
@@ -118,7 +136,7 @@
   });
 </script>
 
-<div class="set-field">
+<div class="set-field suggest">
   {#if !bare}<label for={id}>{label}</label>{/if}
   <input
     {id}
@@ -138,6 +156,7 @@
     {value}
     oninput={typed}
     {onkeydown}
+    use:begin
     onfocus={() => {
       was = value;
       open = !value;
@@ -149,12 +168,12 @@
     }}
   />
   <!-- A press on a match mustn't leave the field first: that would save what's half typed. -->
-  <ul id="{id}-list" role="listbox" aria-label={label} hidden={!shown} onmousedown={(e) => e.preventDefault()}>
+  <ul bind:this={list} id="{id}-list" role="listbox" aria-label={label} hidden={!shown} onmousedown={(e) => e.preventDefault()}>
     {#if shown}
       {#each offered as c, i (`${c.id ?? ""} ${c.label}`)}
         <!-- svelte-ignore a11y_click_events_have_key_events -- the field has the keys -->
         <li id="{id}-{i}" role="option" aria-selected={at === i} class:on={at === i} onclick={() => pick(c)}>
-          <b>{c.label}</b>{#if c.sub}<span class="sub">{c.sub}</span>{/if}
+          {@render mark?.(c)}<span class="what"><b>{c.label}</b>{#if c.sub}<span class="sub">{c.sub}</span>{/if}</span>
         </li>
       {/each}
     {/if}
@@ -163,18 +182,38 @@
 </div>
 
 <style>
+  .suggest {
+    position: relative;
+  }
   ul {
-    margin: 4px 0 0;
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    max-height: 24em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
     padding: 0;
     list-style: none;
-    border: 1px solid var(--line);
+    border: 1px solid var(--line-2);
     border-radius: var(--radius-sm);
+    background: var(--bg-2);
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
   }
-  li {
+  .what {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 10px;
+    min-width: 0;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     padding: 6px 10px;
     font-size: 0.86rem;
     color: var(--text);
@@ -199,7 +238,6 @@
     li {
       box-sizing: border-box;
       min-height: 44px;
-      align-content: center;
     }
   }
   .says {

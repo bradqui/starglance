@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askPlaces, findPlaces, OFFERED, type KnownPlaces } from "./suggest";
+import { askPlaces, findPlaces, OFFERED, type KnownPlaces } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -16,6 +16,7 @@ describe("the places to offer", () => {
     expect(names("", "Far Gateway||Second")).toEqual(["Far Gateway (Second)", "My rock", "Quiet Town"]);
     expect(names("", "Somewhere new||First")[0]).toBe("Somewhere new");
     expect(names("", "|Beta|Second")[0]).toBe("Beta");
+    expect(findPlaces(all, "", "Alpha||First", ["Meadow Pit", "quiet town", "Unlisted"]).map((c) => c.label)).toEqual(["Alpha", "Meadow Pit", "Quiet Town", "Unlisted", "My rock"]);
   });
   it("have what's typed in them, however it's spelled, the start of a name first", () => {
     expect(names("alp l3")).toEqual(["ALP-L3 Quiet Meadow Station"]);
