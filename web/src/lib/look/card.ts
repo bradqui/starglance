@@ -99,14 +99,14 @@ export interface PageLook {
 export function parsePageLook(raw: unknown): PageLook | null {
   if (!record(raw) || !Array.isArray(raw.layouts)) return null;
   const layouts = raw.layouts.slice(0, MOST_SHOWN).flatMap((l) => parseLayout(l, false) ?? []);
-  // A hub before PR.1 says only which of their own layouts, so without one nothing is known.
+  // A hub before 441.1 says only which of their own layouts, so without one nothing is known.
   const layout = isLayout(raw.layout) ? raw.layout : "custom";
   if (layout === "custom" && !layouts.length) return null;
   const grid = layout === "grid" && Array.isArray(raw.grid) ? repairLayout(raw.grid, PRESETS[0].layout) : null;
   return { layout, grid, custom: typeof raw.custom === "string" ? raw.custom : AUTO, layouts };
 }
 
-/** An opened member's dashboard (PR.1): the layout it's in, Grid's arrangement, and whether
+/** An opened member's dashboard (441.1): the layout it's in, Grid's arrangement, and whether
  * it's known to be theirs. Yours is never shown as theirs: what isn't known is the layout
  * everybody starts with, and `note` says so. */
 export interface PageLayout {
