@@ -84,10 +84,14 @@ SELL = (
 )
 
 
-POPUP = f"{TS}<CShoppingKioskContextComponent::OnConfirmPopupReturned> Example{END}"
+def at_console(what: str) -> str:
+    said = f"Shopping Kiosk Context Component {what}"
+    return f"{TS}<CShoppingKioskContextComponent::{what}> {said}{END}"
+
+
 ORE_SALE = (
-    f"{TS}<CShoppingKioskContextComponent::FlashCallback_OnSellToRefineryPressed> Example{END}",
-    POPUP,
+    at_console("FlashCallback_OnSellToRefineryPressed"),
+    at_console("OnConfirmPopupReturned"),
     f"{TS}<CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest "
     f"- playerId[{ME}] shopId[34] shopName[SCShop_Example_4] kioskId[3] request[] "
     f"currencyType[UEC]{END}",

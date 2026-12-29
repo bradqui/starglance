@@ -7,7 +7,7 @@ from starglance.toolkit import Ask
 from starglance.toolledger import HAD
 
 from .test_bought import played
-from .test_buying import ORE_SALE
+from .test_buying import ORE_SALE, at_console
 from .test_mining import INERT, Q7, line, rig  # noqa: F401
 from .test_tools import MIN, T0
 
@@ -100,7 +100,9 @@ def test_it_waits_while_the_records_cant_be_written(ore, monkeypatch):
 
 
 def test_the_log_tells_of_it_and_none_of_its_lines_is_kept():
-    pipe = played(*ORE_SALE)
+    pressed, answered, sent = ORE_SALE
+    popup = [at_console(x) for x in ("PopulatePopupData", "dont PopulatePopupData")]
+    pipe = played(pressed, *popup, answered, sent)  # as the game writes them
     ((t, place, _),) = pipe.sold
     assert t and place is None and not pipe.bought
     from starglance.gamelog import private
