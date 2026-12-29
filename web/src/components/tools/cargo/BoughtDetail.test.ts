@@ -11,7 +11,7 @@ const p: Purchase = { id: "p", item: "cola", name: "Fernway Cola", kind: "food",
 const cola = { id: "t", what: "Fernway Cola", name: null, kind: "item", n: 2, unit: "count", in: null, place: "Example Station", counted: 0, free: true, removable: true, also: { tools: [], claims: [] } } as unknown as Thing;
 const page = (o: Partial<Purchase> = {}, writes = true, all: Thing[] = []) => {
   const one = { ...p, ...o };
-  return render(BoughtDetail, { props: { p: one, s, rows: [one, { ...p, id: "q" }], all, now: 0, back: false, writes, ships: [], places: [], here: "", onthing() {}, onclose() {} } }).body;
+  return render(BoughtDetail, { props: { p: one, s, rows: [one, { ...p, id: "q" }], all, now: 0, back: false, writes, ships: [], here: "", onthing() {}, onclose() {} } }).body;
 };
 const PRESSES = ["Add this one", "Add all 2", "I didn't buy this", "Yes, it's mine", "No, I rented it", "On me", "Somewhere else…", "Some of them, or somewhere else…", "Used", "Lost", "Still there", "Remove from the Ledger", "Save the name"];
 
@@ -34,7 +34,7 @@ describe("a purchase", () => {
   });
   it("can have all said of it that its own page in the Ledger can", () => {
     const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1].trim());
-    const own = render(ThingDetail, { props: { same: { first: cola, parts: [cola], n: 2 } as unknown as Same, all: [cola], known: undefined, now: 0, prefs: {} as Prefs, back: false, writes: true, ships: [], places: [], here: "", bought: [{ ...p, entries: ["t"], left: 2 }], onpick() {}, onchanged() {}, onclose() {} } }).body;
+    const own = render(ThingDetail, { props: { same: { first: cola, parts: [cola], n: 2 } as unknown as Same, all: [cola], known: undefined, now: 0, prefs: {} as Prefs, back: false, writes: true, ships: [], here: "", bought: [{ ...p, entries: ["t"], left: 2 }], onpick() {}, onchanged() {}, onclose() {} } }).body;
     const both = ["Example Station", "On me", "Some of them, or somewhere else…", "Used", "Sold", "Lost", "Still there", "Remove from the Ledger"];
     for (const html of [own, page({ entries: ["t"], left: 2 }, true, [cola])]) {
       expect(buttons(html)).toEqual(expect.arrayContaining(both));

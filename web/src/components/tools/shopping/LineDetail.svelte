@@ -11,6 +11,7 @@
   import { forShips, canCraft, changeShopping, much, parsePrice, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import Best from "../finder/Best.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -198,7 +199,7 @@
     {#if writes}
       <div class="form">
         <span class="set-field"><span>{t("req.form.how_many")}</span><Amount label={t("req.form.crafted")} max={line.left} bind:value={n} /></span>
-        <label class="set-field"><span>{t("req.form.where_they")}</span><input class="set-input" maxlength="80" placeholder={t("req.form.optional")} bind:value={place} /></label>
+        <PlaceField bind:value={place} label={t("req.form.where_they")} placeholder={t("req.form.optional")} />
         <button type="button" class="set-btn primary" disabled={shopping.busy} onclick={crafted}>{t("req.craft.button")}</button>
       </div>
       <p class="sub after">{t("req.craft.after", { have: enough, n: String(ready), button: t("req.craft.button") })}</p>
@@ -211,7 +212,7 @@
     <h3>{t("req.got.title")}</h3>
     <div class="form">
       <span class="set-field"><span>{t("req.form.how_many")}</span><Amount label={t("req.form.got")} bind:value={n} /></span>
-      <label class="set-field"><span>{t("req.form.where_they")}</span><input class="set-input" maxlength="80" placeholder={t("req.form.optional")} bind:value={place} /></label>
+      <PlaceField bind:value={place} label={t("req.form.where_they")} placeholder={t("req.form.optional")} />
       {#if !looting}<label class="set-field"><span>{t("req.form.paid_each")}</span><input class="set-input num" inputmode="numeric" placeholder={t("req.form.optional")} bind:value={paid} /></label>{/if}
       <button type="button" class="set-btn primary" disabled={shopping.busy || (badCost && !looting)} onclick={() => sure(got)}>{t("req.got.it")}</button>
     </div>
@@ -264,7 +265,7 @@
       {/if}
       {#if writes}
         <form class="form spot" onsubmit={(e) => (e.preventDefault(), lootAt(spot))}>
-          <label class="set-field"><span>{t("req.loot.spot.label")}</span><input class="set-input" maxlength="80" placeholder={t("req.loot.spot.example")} bind:value={spot} /></label>
+          <PlaceField bind:value={spot} label={t("req.loot.spot.label")} placeholder={t("req.loot.spot.example")} />
           <button type="submit" class="set-btn" disabled={shopping.busy || !spot.trim() || (looting && spot.trim() === line.how?.place)}>{t("req.loot.spot.button")}</button>
         </form>
       {/if}

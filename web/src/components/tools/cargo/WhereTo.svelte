@@ -7,18 +7,18 @@
 </script>
 
 <script lang="ts">
-  // Where it is now: one of your ships, on you, or a place, typed or one you have things at.
-  import { ME, onMe, title, type Spot, type Thing } from "../../../lib/cargo";
+  // Where it is now: one of your ships, on you, or a place, typed or picked from those the PC knows.
+  import { ME, onMe, title, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
+  import PlaceField from "../PlaceField.svelte";
 
-  let { to = $bindable(), ships, places, label, optional = false, carried = true }: { to: To; ships: Thing[]; places: Spot[]; label: string; optional?: boolean; /** It can be on you: never a ship. */ carried?: boolean } = $props();
+  let { to = $bindable(), ships, label, optional = false, carried = true }: { to: To; ships: Thing[]; label: string; optional?: boolean; /** It can be on you: never a ship. */ carried?: boolean } = $props();
   const me = $derived(carried && !to.into && onMe(to.place));
   /** An option's value: a ship's id, or one of these, which no id is. */
   function pick(v: string) {
     if (v === "me") to = { into: null, place: ME };
     else to = { into: v || null, place: onMe(to.place) ? "" : to.place };
   }
-  const id = $props.id();
 </script>
 
 <label class="set-field">
@@ -30,9 +30,5 @@
   </select>
 </label>
 {#if !to.into && !me}
-  <label class="set-field">
-    <span>{t("ledger.to.label")}</span>
-    <input class="set-input" list={id} maxlength="80" placeholder={optional ? t("ledger.optional") : t("ledger.to.example")} value={to.place} oninput={(e) => (to = { ...to, place: e.currentTarget.value })} />
-    <datalist {id}>{#each places.filter((p) => !onMe(p.label)) as p (p.label)}<option value={p.label}></option>{/each}</datalist>
-  </label>
+  <PlaceField bind:value={() => to.place, (place) => (to = { ...to, place })} label={t("ledger.to.label")} placeholder={optional ? t("ledger.optional") : undefined} />
 {/if}

@@ -44,9 +44,12 @@
   import { pageSize } from "../../../lib/fill.svelte";
   import { edge } from "../../../lib/edge";
   import { phone } from "../../../lib/phone.svelte";
+  import { findModels } from "../../../lib/suggest.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
+  import Suggest from "../../settings/Suggest.svelte";
   import Toggle from "../../settings/Toggle.svelte";
   import T from "../../T.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
@@ -499,7 +502,7 @@
                 <option value="station">{t("quarry.move.station")}</option>
               </select>
               {#if moveTo === "station"}
-                <input class="set-input place" aria-label={t("quarry.station.which")} placeholder={t("quarry.station.example")} bind:value={movePlace} />
+                <span class="place"><PlaceField bare bind:value={movePlace} label={t("quarry.station.which")} /></span>
               {:else if m.ships.find((s) => s.id === moveTo)?.role === "mining"}
                 <Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={moveHow} label={t("quarry.how.label")} />
               {/if}
@@ -592,7 +595,7 @@
               </div>
             {/if}
             {#if !shipOwn}
-              <label class="set-field">{t("quarry.ship.add.type")}<input class="set-input" bind:value={shipType} placeholder={t("quarry.ship.add.type_example")} /></label>
+              <Suggest bind:value={shipType} label={t("quarry.ship.add.type")} placeholder={t("quarry.ship.add.type_example")} find={findModels} />
             {/if}
             <label class="set-field">{t("quarry.ship.add.name")}<input class="set-input" bind:value={shipName} placeholder={t("quarry.ship.add.name_example")} /></label>
             <div class="set-field">{t("quarry.ship.add.role")}<Seg options={[{ id: "mining", label: t("quarry.role.mining") }, { id: "carrier", label: t("quarry.ship.add.carrying") }]} bind:value={shipRole} label={t("quarry.ship.add.role_label")} /></div>
@@ -640,7 +643,7 @@
               </select>
             </label>
             {#if bagWhere === "station"}
-              <label class="set-field">{t("quarry.station.which")}<input class="set-input" bind:value={bagPlace} placeholder={t("quarry.station.example")} /></label>
+              <PlaceField bind:value={bagPlace} label={t("quarry.station.which")} />
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">{t("quarry.bags.add.how")}<Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={bagHow} label={t("quarry.how.label")} /></div>
             {/if}
@@ -1113,7 +1116,7 @@
     min-width: min-content;
   }
   .ptop .place {
-    width: 10em;
+    width: 15em;
   }
   .pclose {
     min-width: 32px;

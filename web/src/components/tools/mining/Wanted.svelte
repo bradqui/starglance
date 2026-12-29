@@ -6,6 +6,7 @@
   import { fold } from "../../../lib/motion";
   import { byPlace, changeShopping, much, shopping, toMine, towards, workOn, type Dig, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { pickTool, toolCall, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import Said from "../Said.svelte";
 
   let { host }: { host: ToolHostInfo } = $props();
@@ -82,9 +83,13 @@
           </button>
           {#if open === id}
             <div class="more" transition:fold>
-              <label class="set-field"
-                ><span>{t("quarry.wanted.place.label", { several: d.dig.parts.length > 1 ? "yes" : "no" })}</span><input class="set-input" maxlength="80" placeholder={placesOf(d.dig).length > 1 ? t("quarry.wanted.place.several") : t("quarry.wanted.place.optional")} disabled={!writes || shopping.busy} value={placesOf(d.dig).length > 1 ? "" : placesOf(d.dig)[0]} onchange={(e) => setPlace(d.dig, e.currentTarget.value)} /></label
-              >
+              <PlaceField
+                value={placesOf(d.dig).length > 1 ? "" : placesOf(d.dig)[0]}
+                label={t("quarry.wanted.place.label", { several: d.dig.parts.length > 1 ? "yes" : "no" })}
+                placeholder={placesOf(d.dig).length > 1 ? t("quarry.wanted.place.several") : t("quarry.wanted.place.optional")}
+                disabled={!writes || shopping.busy}
+                onsave={(place) => setPlace(d.dig, place)}
+              />
               <span class="opens">{#each d.dig.parts as x (x.m.id)}<button type="button" class="set-btn small" onclick={() => openAt(x.list, x.m.id)}>{t("quarry.wanted.open", { list: x.name })}</button>{/each}</span>
             </div>
           {/if}

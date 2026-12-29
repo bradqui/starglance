@@ -11,7 +11,8 @@
     "test": "vitest run",
     "build:showcase": "vite build --config vite.showcase.config.ts",
     "parts": "vite --config vite.parts.config.ts --open /parts.html",
-    "motion": "vite --config vite.parts.config.ts --open /parts.html?motion"
+    "motion": "vite --config vite.parts.config.ts --open /parts.html?motion",
+    "suggest": "vite --config vite.parts.config.ts --open /parts.html?suggest"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
