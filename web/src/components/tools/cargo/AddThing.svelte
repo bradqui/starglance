@@ -15,7 +15,7 @@
   import PickShips from "./PickShips.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
 
-  let { ships, models, first, places, here, into, back, onadded, onclose }: { ships: Thing[]; models: number; first: "item" | "ship"; places: Spot[]; here: string; into: To | null; back: boolean; onadded: (id: string | null) => void; onclose: () => void } = $props();
+  let { ships, models, first, here, into, back, onadded, onclose }: { ships: Thing[]; models: number; first: "item" | "ship"; here: string; into: To | null; back: boolean; onadded: (id: string | null) => void; onclose: () => void } = $props();
 
   let name = $state("");
   let item = $state<FinderRow | null>(null);
@@ -95,7 +95,7 @@
   {/if}
   <div class="fields">
     <span class="set-field"><span>{t("ledger.count.label")}</span><Amount label={t("ledger.count.label")} max={most} bind:value={n} /></span>
-    <WhereTo bind:to {ships} {places} label={t("ledger.add.where")} optional carried={!isShip} />
+    <WhereTo bind:to {ships} label={t("ledger.add.where")} optional carried={!isShip} />
   </div>
   <button type="submit" class="set-btn primary" disabled={cargo.busy || !name.trim()}>{t("ledger.add.button")}</button>
 </form>

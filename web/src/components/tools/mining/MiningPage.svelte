@@ -43,6 +43,7 @@
   import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { pageSize } from "../../../lib/fill.svelte";
   import { phone } from "../../../lib/phone.svelte";
+  import PlaceField from "../PlaceField.svelte";
   import OreBar from "./OreBar.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Seg from "../../settings/Seg.svelte";
@@ -498,7 +499,7 @@
                 <option value="station">{t("quarry.move.station")}</option>
               </select>
               {#if moveTo === "station"}
-                <input class="set-input place" aria-label={t("quarry.station.which")} placeholder={t("quarry.station.example")} bind:value={movePlace} />
+                <span class="place"><PlaceField bare bind:value={movePlace} label={t("quarry.station.which")} /></span>
               {:else if m.ships.find((s) => s.id === moveTo)?.role === "mining"}
                 <Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={moveHow} label={t("quarry.how.label")} />
               {/if}
@@ -639,7 +640,7 @@
               </select>
             </label>
             {#if bagWhere === "station"}
-              <label class="set-field">{t("quarry.station.which")}<input class="set-input" bind:value={bagPlace} placeholder={t("quarry.station.example")} /></label>
+              <PlaceField bind:value={bagPlace} label={t("quarry.station.which")} />
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">{t("quarry.bags.add.how")}<Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={bagHow} label={t("quarry.how.label")} /></div>
             {/if}
@@ -1103,7 +1104,7 @@
     min-width: min-content;
   }
   .ptop .place {
-    width: 10em;
+    width: 15em;
   }
   .pclose {
     min-width: 32px;

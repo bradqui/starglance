@@ -510,7 +510,7 @@
       {#if panel}
         {#if sel?.is === "buy"}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.purchase")}>
-            <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} places={s.places} {here} onthing={openThing} onclose={() => (sel = null)} />
+            <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} {here} onthing={openThing} onclose={() => (sel = null)} />
           </section>
         {:else if sel?.is === "faction" && reps}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.faction")}>
@@ -522,11 +522,11 @@
           </section>
         {:else if sel?.is === "add"}
           <section class="card panel-frame detail" aria-label={t("ledger.add.title")}>
-            <AddThing ships={holds} models={s.models} first={kind === "ship" ? "ship" : "item"} places={s.places} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
+            <AddThing ships={holds} models={s.models} first={kind === "ship" ? "ship" : "item"} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
           </section>
         {:else if same}
           <section class="card panel-frame detail" aria-label={t("ledger.picked")}>
-            <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} places={s.places} {here} bought={everyPurchase.filter((p) => same.parts.some((x) => p.entries.includes(x.id)))} onbought={openPurchase} onchanged={changed} onpick={(x: Thing) => (sel = { is: "thing", key: x.id })} onclose={() => (sel = null)} />
+            <ThingDetail {same} {all} known={known[same.first.id]} {now} prefs={host.prefs} back={single} {writes} ships={holds} {here} bought={everyPurchase.filter((p) => same.parts.some((x) => p.entries.includes(x.id)))} onbought={openPurchase} onchanged={changed} onpick={(x: Thing) => (sel = { is: "thing", key: x.id })} onclose={() => (sel = null)} />
           </section>
         {/if}
       {/if}

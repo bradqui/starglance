@@ -2,6 +2,7 @@
   // A new refinery job (decision 309.1), copied from the terminal: one ship, one process,
   // each line on with all or part of it and the yield the terminal shows, in cSCU as it's
   // shown there; then the time and the cost. Inert can't be refined, so it isn't a choice.
+  import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
   import T from "../../T.svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
@@ -118,11 +119,7 @@
 {:else}
   <Chips label={t("refinery.new.from")} value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: t("quarryform.amount.scu", { amount: scu(s.ore.reduce((x, l) => x + l.amount, 0)) }) }))} />
   <div class="fields">
-    <label class="set-field">
-      {t("refinery.new.place.label")}
-      <input class="set-input" list="refineries" value={at} oninput={(e) => (form.place = e.currentTarget.value)} placeholder={t("refinery.new.place.example")} maxlength="80" />
-      <datalist id="refineries">{#each r.places as p (p)}<option value={p}></option>{/each}</datalist>
-    </label>
+    <PlaceField bind:value={() => at, (v) => (form.place = v)} label={t("refinery.new.place.label")} first={r.places} />
     <label class="set-field">
       {t("refinery.new.process.label")}
       <select class="set-select" bind:value={form.process}>
