@@ -461,7 +461,7 @@
               {/each}
             {:else if gone}
               {#each left.slice(0, mostGone) as x (x.id)}{@render row({ key: x.id, first: x, n: x.n, parts: [x] }, false)}{:else}<p class="none">{none}</p>{/each}
-              {#if left.length > mostGone}<div class="more"><button type="button" class="set-btn" onclick={() => (mostGone += STEP)}>{t("ledger.more.show", { n: written(Math.min(STEP, left.length - mostGone)), of: written(left.length - mostGone) })}</button></div>{/if}
+              {#if left.length > mostGone}<div class="more"><button type="button" class="set-btn" onclick={() => (mostGone += STEP)}>{left.length - mostGone > STEP ? t("ledger.more.show", { n: written(STEP), of: written(left.length - mostGone) }) : t("ledger.more.rest", { n: written(left.length - mostGone) })}</button></div>{/if}
               {#if went.length < goneN}
                 <p class="note full" class:late={goneFailed}>
                   {#if goneFailed}{t("ledger.older.failed")}<button type="button" class="set-btn small again" onclick={() => again++}>{t("ledger.again")}</button>
