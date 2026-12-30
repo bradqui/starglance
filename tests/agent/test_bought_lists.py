@@ -315,7 +315,7 @@ def goods(shop: Shop, name: str, amount: float, lid: str | None = None, **how) -
 
 
 def test_goods_go_on_a_list_by_the_scu(shop):
-    """Decision 455.1: the amount is the player's, and the plan has whole boxes."""
+    """Decision 456.1: the amount is the player's, and the plan has whole boxes."""
     lid = goods(shop, "Titanium", 12.5)
     line = shop.line("Titanium")
     assert (line["amount"], line["unit"], line["kind"], line["goods"]) == (
@@ -379,7 +379,7 @@ def test_got_on_a_list_and_added_in_the_ledger_are_one_thing(shop):
 
 
 def test_a_purchase_of_goods_counts_by_the_games_id_even_for_a_line_from_before(shop):
-    """The game's files may be read only after the line was made (decision 455.2)."""
+    """The game's files may be read only after the line was made (decision 456.2)."""
     lists = shop.desk.lists.catalog
     lists.goods["uex-c99"] = Thing("uex-c99", "Example Metal", "Commodities", "Metals")
     shop.tools.bought.know({})

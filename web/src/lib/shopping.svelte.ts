@@ -92,7 +92,7 @@ export interface Line {
   how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
   /** What crafting one takes, while that's its way. */
   craft?: Crafting;
-  /** Goods by the SCU (455.1), which fill up as a material does: then it has all a `Material` has. */
+  /** Goods by the SCU (456.1), which fill up as a material does: then it has all a `Material` has. */
   goods?: boolean;
   /** The blueprint it wants to be crafted, by the game's id, where you haven't got it. */
   blueprint?: string;

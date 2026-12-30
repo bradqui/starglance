@@ -28,7 +28,7 @@ spaceport ``product/tools.md``, "Needs").
 - **A line can be a blueprint to get** (decisions 453.1, 453.2), of kind ``blueprint`` and always
   one. It isn't a thing: nothing in the ledger counts for it, no shop has it, and it's met while
   the Ledger's blueprints have it. The plan says which contracts give it.
-- **A line can be goods by the SCU** (decision 455.1): any commodity the Market has. What it is
+- **A line can be goods by the SCU** (decision 456.1): any commodity the Market has. What it is
   goes by the one rule (``toolmaterials.Materials``), and it's got, mined and counted as a
   craft's material is, but how much is the player's to say.
 - **What's to mine is shown in Quarry** (decision 366.1), added up over the open lists by the
