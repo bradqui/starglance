@@ -5447,6 +5447,7 @@
   "ledger.kind.job": "Job",
   "ledger.kind.refining": "Wird raffiniert",
   "ledger.kind.commodity": "Ware",
+  "ledger.kind.piece": "Handabbau",
   "ledger.tile.item": "ITEM",
   "ledger.tile.bag": "KAPS.",
   "ledger.tile.crate": "KISTE",

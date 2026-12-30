@@ -5447,6 +5447,7 @@
   "ledger.kind.job": "Trabajo",
   "ledger.kind.refining": "En refinado",
   "ledger.kind.commodity": "Mercancía",
+  "ledger.kind.piece": "Minado a mano",
   "ledger.tile.item": "OBJ.",
   "ledger.tile.bag": "CÁPS.",
   "ledger.tile.crate": "CAJA",

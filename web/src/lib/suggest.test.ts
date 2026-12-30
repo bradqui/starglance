@@ -59,9 +59,13 @@ it("a name says what material is, and only one nobody knows can be anything", ()
     { name: "Shinium", kind: "refined", id: "b" },
     { name: "Example Scrap", kind: "commodity", id: "c" },
   ];
-  expect(kindsOf(all, " shinium ")).toEqual(["refined", "ore"]);
-  expect(kindsOf(all, "Example Scrap")).toEqual(["commodity"]);
-  expect([kindsOf(all, "Shin"), kindsOf([], "Shinium")]).toEqual([["refined", "ore", "commodity"], ["refined", "ore", "commodity"]]);
+  // What's mined by hand is told by nothing but a recipe that takes it by the piece (468.1).
+  expect(kindsOf(all, " shinium ")).toEqual(["refined", "ore", "item"]);
+  expect(kindsOf(all, "Example Scrap")).toEqual(["commodity", "item"]);
+  expect([kindsOf(all, "Shin"), kindsOf([], "Shinium")]).toEqual([["refined", "ore", "commodity", "item"], ["refined", "ore", "commodity", "item"]]);
+  all.push({ name: "Glimmerite", kind: "item", id: "d" });
+  expect(kindsOf(all, "glimmerite")).toEqual(["item"]);
+  expect(pickStuff(all, "glimm")[0].sub).toBe("Hand-mined");
 });
 
 it("offers ore and what's made of it by one name, told apart, as many as fit", () => {

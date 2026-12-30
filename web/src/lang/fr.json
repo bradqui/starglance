@@ -5384,6 +5384,7 @@
   "ledger.kind.job": "Tâche",
   "ledger.kind.refining": "En cours de raffinage",
   "ledger.kind.commodity": "Marchandise",
+  "ledger.kind.piece": "Miné à la main",
   "ledger.tile.item": "OBJET",
   "ledger.tile.bag": "NAC.",
   "ledger.tile.crate": "CAIS.",

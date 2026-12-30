@@ -5447,6 +5447,7 @@
   "ledger.kind.job": "작업",
   "ledger.kind.refining": "정제 중",
   "ledger.kind.commodity": "재화",
+  "ledger.kind.piece": "수작업 채광",
   "ledger.tile.item": "ITEM",
   "ledger.tile.bag": "POD",
   "ledger.tile.crate": "CRATE",

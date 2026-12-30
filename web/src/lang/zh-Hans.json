@@ -5447,6 +5447,7 @@
   "ledger.kind.job": "工单",
   "ledger.kind.refining": "精炼中",
   "ledger.kind.commodity": "大宗商品",
+  "ledger.kind.piece": "手工开采",
   "ledger.tile.item": "物品",
   "ledger.tile.bag": "矿舱",
   "ledger.tile.crate": "货箱",

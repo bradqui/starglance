@@ -331,6 +331,104 @@ def test_got_it_a_purchase_and_added_by_hand_are_the_same_thing():
     assert same == {("Shinium", "refined"), ("Example Scrap", COMMODITY)}
 
 
+# ------------------------------------------------------------ mined by hand (decision 468.1)
+
+GEM = "9" * 8 + "-0000-4000-8000-000000000001"
+
+
+def by_hand(files=FILES, least=0) -> Book:
+    book = Book(files)
+    gun = recipe("Kestrel Carbine", part("Lens", ("Glimmerite", None, least)))
+    gun["parts"][0]["of"] = [{"name": "Glimmerite", "id": GEM, "n": 2, "min": least}]
+    book.tools.blueprints.know({GUN: gun})
+    return book
+
+
+def test_whats_mined_by_hand_is_counted_and_has_a_quality():
+    """By the piece, never by the SCU; each quality is a line of its own, and every change to it is
+    one that a thing has, with its Undo."""
+    book = by_hand()
+    ship = book.do("add", name="Hull", kind="ship")["thing"]
+    fine = add(book, "glimmerite", "item", 5, quality=640, place=STATION)
+    add(book, "Glimmerite", "item", 2, quality=720, place=STATION)
+    assert (fine["what"], fine["unit"], fine["n"], fine["quality"]) == (
+        "Glimmerite",
+        "count",
+        5,
+        640,
+    )
+    assert fine["piece"] and fine["free"]
+    db = book.tools.store.db
+    ids = {r["what_id"] for r in db.execute("SELECT what_id FROM holdings WHERE quality NOT NULL")}
+    assert ids == {f"uuid:{GEM}"}
+    for action, body in (
+        ("move", {"into": ship, "amount": 2}),
+        ("used", {"amount": 1}),
+        ("sold", {"amount": 3, "price": 900}),
+        ("lost", {}),
+        ("forget", {}),
+    ):
+        before = book.c.state()["things"]
+        done = book.do(action, id=fine["id"], **body)
+        now = book.c.state()["things"]
+        assert now != before
+        assert {t["quality"] for t in now if t["what"] == "Glimmerite"} <= {640, 720}
+        book.do("undo", rev=done["undo"])
+        assert book.c.state()["things"] == before, action
+    book.do("move", id=fine["id"], into=ship, amount=2)
+    apart = {(t["quality"], t["n"], t["in"]) for t in book.c.state()["things"] if t.get("piece")}
+    assert apart == {(640, 3, None), (640, 2, ship), (720, 2, None)}
+
+
+@pytest.mark.parametrize("bad", [-1, 1001, 5.5, True, "640"])
+def test_a_quality_is_a_quality_on_a_thing_too(bad):
+    book = by_hand()
+    with pytest.raises(ValueError, match="A quality from 0 to 1000"):
+        book.do("add", name="Glimmerite", kind="item", amount=1, quality=bad)
+    with pytest.raises(ValueError, match="whole number"):
+        book.do("add", name="Glimmerite", kind="item", amount=0.5, quality=5)
+
+
+def test_a_thing_is_material_only_by_its_quality_or_a_recipe():
+    book = by_hand()
+    assert "piece" not in add(book, "Medpen", "item", 3)
+    assert add(book, "Glimmerite", "item", 3)["piece"]
+    assert add(book, "Whatsit", "item", 3, quality=0)["piece"]
+    asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
+    assert {"name": "Glimmerite", "kind": "item", "id": GEM} in asked
+
+
+def test_a_list_counts_whats_mined_by_hand_by_its_quality():
+    raw = fake_uex.data(NOW)
+    lists = {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS}
+    catalog = uex.catalog(lists, clock=lambda: NOW)
+    gun = recipe("Kestrel Carbine", part("Lens", ("Glimmerite", None, 600)))
+    gun["parts"][0]["of"] = [{"name": "Glimmerite", "id": GEM, "n": 2, "min": 600}]
+    catalog.craft({GUN: gun})
+    shop = Shop(catalog)
+    shop.tools.blueprints.know({GUN: gun})
+    for quality in (500, 640):
+        ask = {
+            "action": "add",
+            "name": "Glimmerite",
+            "kind": "item",
+            "amount": 1,
+            "quality": quality,
+        }
+        shop.tools.tool("cargo").do_add(Ask(ask, None))
+    shop.do("add", list=None, item=GUN, amount=1, way="craft")
+    (m,) = shop.view()["materials"]
+    assert (m["unit"], m["left"], [h["quality"] for h in m["have"]]) == ("count", 2, [640])
+    shop.do("use", need=m["id"], holding=m["have"][0]["id"])
+    with pytest.raises(ValueError, match="This list wants quality 600 or better"):
+        shop.do("got", need=m["id"], amount=1, quality=599)
+    shop.do("got", need=m["id"], amount=1, quality=700)
+    (m,) = shop.view()["materials"]
+    assert not m["left"] and {h["quality"] for h in m["got"]} == {640, 700}
+    shop.do("quality", need=m["id"], quality=650)
+    assert shop.view()["materials"][0]["quality"] == 650
+
+
 # ------------------------------------------------------------ an ore by its old spelling
 
 

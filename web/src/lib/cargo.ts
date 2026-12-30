@@ -27,6 +27,8 @@ export interface Thing {
   /** "SCU" for material, "count" for things: never added together. */
   unit: string;
   quality: number | null;
+  /** It's material counted in pieces, as what's mined by hand (468.1). */
+  piece?: boolean;
   /** What it's in. */
   in: string | null;
   how: string | null;
@@ -117,7 +119,9 @@ export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { 
 export const SPANS = [7, 30, 90, 0];
 export const spanSaid = (days: number): string => (days ? t("ledger.span.days", { n: days }) : t("ledger.span.all"));
 
-export const MATERIAL = ["ore", "refined", "inert", "commodity"];
+/** An item that's material counted in pieces, as what's mined by hand (decision 468.1). */
+export const PIECE = "piece";
+export const MATERIAL = ["ore", "refined", "inert", "commodity", PIECE];
 /** A kind the filter has. Its name is `ledger.sort.<id>` (`sortName`), "" being all of them. */
 export interface Sort {
   id: string;
@@ -311,7 +315,7 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
   if (!words.length && !kinds) return things;
   const by = new Map(all.map((t) => [t.id, t]));
   return things.filter((t) => {
-    if (kinds && !kinds.includes(t.kind)) return false;
+    if (kinds && !kinds.includes(t.piece ? PIECE : t.kind)) return false;
     if (!words.length) return true;
     const outer = around(t, by);
     // (By what the page calls it too: "Sac 3" finds the bag the records call "Bag 3".)
@@ -359,7 +363,7 @@ export function whereSaid(x: Thing, by: Map<string, Thing>): string {
 /** What kind of thing it is, in a word (`ledger.kind.<kind>`): a kind this page doesn't know is
  * said by its id. A job that's still being refined says so. */
 export function kindSaid(x: Thing): string {
-  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.kind}`) ?? x.kind;
+  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.piece ? PIECE : x.kind}`) ?? x.kind;
 }
 
 /** How something left your hands (`ledger.gone.<state>`: used, sold, handed in, lost, rented); one

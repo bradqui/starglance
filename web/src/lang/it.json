@@ -5447,6 +5447,7 @@
   "ledger.kind.job": "Lavorazione",
   "ledger.kind.refining": "In raffinazione",
   "ledger.kind.commodity": "Risorsa",
+  "ledger.kind.piece": "Estratto a mano",
   "ledger.tile.item": "OGG.",
   "ledger.tile.bag": "CAPS.",
   "ledger.tile.crate": "CASSA",

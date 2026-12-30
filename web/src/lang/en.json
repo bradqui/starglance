@@ -5384,6 +5384,7 @@
   "ledger.kind.job": "Job",
   "ledger.kind.refining": "Being refined",
   "ledger.kind.commodity": "Commodity",
+  "ledger.kind.piece": "Hand-mined",
   "ledger.tile.item": "ITEM",
   "ledger.tile.bag": "POD",
   "ledger.tile.crate": "CRATE",

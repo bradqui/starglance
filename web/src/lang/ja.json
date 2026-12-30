@@ -5447,6 +5447,7 @@
   "ledger.kind.job": "ジョブ",
   "ledger.kind.refining": "精製中",
   "ledger.kind.commodity": "コモディティ",
+  "ledger.kind.piece": "手掘り",
   "ledger.tile.item": "ITEM",
   "ledger.tile.bag": "POD",
   "ledger.tile.crate": "CRATE",
