@@ -1,6 +1,6 @@
 <script lang="ts">
   // On a phone, under the ship: which of its totals the last change on this mount moved, and by how
-  // much (decision 48T.1). The ship's own figures are on the main view.
+  // much (decision 487.1). The ship's own figures are on the main view.
   import { t } from "../../../lib/lang/lang.svelte";
   import { changedRows, type Totals } from "../../../lib/spacedock";
 

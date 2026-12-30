@@ -556,7 +556,7 @@ export function totalRows(now: Totals, stock: Totals): TotalRow[] {
     return { key, label: t(`spacedock.total.${id}`), value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
   });
 }
-/** Only what one change moved (decision 48T.1), beside what it was before that, by names that are
+/** Only what one change moved (decision 487.1), beside what it was before that, by names that are
  * short enough for a phone. */
 export function changedRows(now: Totals, was: Totals): TotalRow[] {
   const ids = new Map<string, TotalId>(TOTALS.map(([key, id]) => [key, id]));
