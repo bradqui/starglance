@@ -46,7 +46,7 @@ def test_a_ship_off_quarrys_list_keeps_all_thats_in_it(rig):  # noqa: F811
     with pytest.raises(ValueError, match="Do you still have Prospector"):
         m.ship_remove(p, "lost")
     said = m.ship_remove(p, still=True)["said"]
-    aboard = "4 pods, Example Shield and 11.00 SCU"
+    aboard = "4 pods, Example Shield, and 11.00 SCU"
     assert said == f"Prospector is off Quarry's list. It's still yours, with {aboard} in it."
     now = m.state()
     assert [s["name"] for s in now["ships"]] == ["Liberator"]
@@ -109,7 +109,7 @@ def test_a_ship_inside_a_destroyed_one_is_still_yours(rig):  # noqa: F811
         tools.ledger.move(db, p, into=lib, t=T0)
     said = m.ship_lost(lib)["said"]
     assert said == (
-        "Liberator was destroyed. 8 pods, Example Shield and 11.00 SCU lost. "
+        "Liberator was destroyed. 8 pods, Example Shield, and 11.00 SCU lost. "
         "What you mined still counts. Liberator and Prospector are still yours, empty."
     )
     assert names(m) == ["Prospector", "Liberator"]
@@ -193,14 +193,14 @@ def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F81
     before = dump(tools)
     with pytest.raises(ValueError, match="Do you still have Prospector"):
         do(tools, "forget", id=p, aboard="along")
-    with pytest.raises(ValueError, match="There's 4 pods, Example Shield and 11.00 SCU in Pros"):
+    with pytest.raises(ValueError, match="There's 4 pods, Example Shield, and 11.00 SCU in Pros"):
         do(tools, "forget", id=p, still=False)
     with pytest.raises(ValueError, match="can't stay behind"):
         do(tools, "forget", id=p, still=False, aboard="stay")  # the refined Gold
     assert dump(tools) == before
     done = do(tools, "forget", id=p, still=False, aboard="along")
     assert done["said"] == (
-        "Prospector is no longer recorded as yours. 4 pods, Example Shield and 11.00 SCU lost. "
+        "Prospector is no longer recorded as yours. 4 pods, Example Shield, and 11.00 SCU lost. "
         "What you mined still counts."
     )
     assert names(m) == ["Liberator"] and m.state()["session"]["lost"] == 6.0

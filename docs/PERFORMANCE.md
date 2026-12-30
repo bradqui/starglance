@@ -4,9 +4,9 @@ How the pages stay light, and what every change to them must keep to. The reason
 
 ## Why it matters here
 
-- **The page shares the PC with the game.** Star Citizen needs the graphics card, the processor and the memory. Build and measure as if the page draws on the game's own card: there is no second chip to hide on.
+- **The page shares the PC with the game.** Star Citizen needs the graphics card, the processor, and the memory. Build and measure as if the page draws on the game's own card: there is no second chip to hide on.
 - **The same page runs on phones and tablets**, some of them old, where a page that takes too much memory is closed by the system.
-- **Sessions last for hours.** Anything that grows a little with each view opened, each update or each minute ends in a blank page.
+- **Sessions last for hours.** Anything that grows a little with each view opened, each update, or each minute ends in a blank page.
 - **Nothing may be lost from the look to pay for it.** A saving that changes what people see is shown to the owner side by side first.
 
 ## What a page costs
@@ -31,9 +31,9 @@ How the pages stay light, and what every change to them must keep to. The reason
 
 ### Layout
 
-7. **Don't measure the page in anything that runs per update.** `getBoundingClientRect`, `scrollHeight`, `offsetWidth`, `getComputedTextLength` and the like, read just after a change, force a layout pass. Measure when a box changes size (a `ResizeObserver`), when a child comes or goes, or on a slow timer that only reads and acts when something differs (`lib/priority.ts`).
+7. **Don't measure the page in anything that runs per update.** `getBoundingClientRect`, `scrollHeight`, `offsetWidth`, `getComputedTextLength`, and the like, read just after a change, force a layout pass. Measure when a box changes size (a `ResizeObserver`), when a child comes or goes, or on a slow timer that only reads and acts when something differs (`lib/priority.ts`).
 8. **A box that scrolls while its content keeps changing keeps its scrollbar's room while it overflows** (`scrollbar-gutter: stable`, as `.main:has(.cards.flow)` in `Board.svelte`). With a scrollbar that comes and goes by itself the browser lays the whole box out twice on every pass. Only while it overflows, so nothing shifts when the content fits.
-9. **On-screen pixels and the page's own pixels differ when the page is zoomed**, which Size on Auto does on every screen larger than 1080p. `getBoundingClientRect`, `innerHeight` and pointer positions are on-screen; `clientWidth`, `offsetHeight` and style lengths are the page's own. Convert with `zoomOf` (`lib/scale.ts`).
+9. **On-screen pixels and the page's own pixels differ when the page is zoomed**, which Size on Auto does on every screen larger than 1080p. `getBoundingClientRect`, `innerHeight`, and pointer positions are on-screen; `clientWidth`, `offsetHeight`, and style lengths are the page's own. Convert with `zoomOf` (`lib/scale.ts`).
 
 ### What is built
 
@@ -61,8 +61,8 @@ How the pages stay light, and what every change to them must keep to. The reason
 
 Every change to a page:
 
-- **Sizes**: 1920×1080, 1440×900, 1366×768 and 1280×720 in every layout, and **2560×1440 with the page zoomed** (the fleet's Cards above all). Phones: 390×844, 360×740, 844×390, and a tablet at 820×1180.
-- **`npm run demo`, then `npm run phone` and `npm run screens`** in `site/` (CI runs all three). `screens` puts 20 members on Cards at 1080p, 1440p, 4K and in a small window, and fails when cards that should fit don't, when the page lays itself out more than 90 times a second, or when most of the layout time is a scrollbar's doing.
+- **Sizes**: 1920×1080, 1440×900, 1366×768, and 1280×720 in every layout, and **2560×1440 with the page zoomed** (the fleet's Cards above all). Phones: 390×844, 360×740, 844×390, and a tablet at 820×1180.
+- **`npm run demo`, then `npm run phone` and `npm run screens`** in `site/` (CI runs all three). `screens` puts 20 members on Cards at 1080p, 1440p, 4K, and in a small window, and fails when cards that should fit don't, when the page lays itself out more than 90 times a second, or when most of the layout time is a scrollbar's doing.
 - **All five designs, dark and light.**
 - **In another language** when words or their room changed: `LANG_TAG=en-XA npm run phone` and `LANG_TAG=en-XA npm run screens` (the made-up language; then `de` and `ja`), which also fail on text that's cut off where English shows it whole ([UI.md](UI.md), "Fitting them").
 

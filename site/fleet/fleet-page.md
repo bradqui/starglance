@@ -46,7 +46,7 @@ The Overview has the totals for the session, including kills, contracts, quantum
 
 During an op, the wings also show how many of their members are on it, like "2 on Cargo night," and **On ops** in the top bar counts everyone who's on one.
 
-![The fleet while an op runs: On ops, the roster by op, wings and activity](/shots/app/fleet-live.jpg)
+![The fleet while an op runs: On ops, the roster by op, wings, and activity](/shots/app/fleet-live.jpg)
 
 ![Overview](/shots/fleet-overview.jpg)
 
@@ -117,7 +117,7 @@ On a phone, the page has a bar along the bottom, or down the left side when you 
 
 <img src="/shots/fleet-phone.jpg" alt="The fleet page on a phone" style="max-width: 320px">
 
-**Add it to your Home Screen** and it opens full screen like an app. On an iPhone, use **Share → Add to Home Screen**, and on Android, use **Install app** or **Add to Home screen** in Chrome's menu. If it asks you to sign in, get a code from **Your account → Sign in on another device** and type it in the app. You'll also need to do this on an iPhone if you want to keep the screen awake ([Second screens, tablets and phones](/guide/other-devices#your-phone-anywhere)).
+**Add it to your Home Screen** and it opens full screen like an app. On an iPhone, use **Share → Add to Home Screen**, and on Android, use **Install app** or **Add to Home screen** in Chrome's menu. If it asks you to sign in, get a code from **Your account → Sign in on another device** and type it in the app. You'll also need to do this on an iPhone if you want to keep the screen awake ([Second screens, tablets, and phones](/guide/other-devices#your-phone-anywhere)).
 
 ## Inside Starglance
 

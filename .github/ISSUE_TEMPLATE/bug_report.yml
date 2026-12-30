@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting it. Please don't paste invite links, tokens, API keys or your hub's address here: issues are public.
+        Thanks for reporting it. Please don't paste invite links, tokens, API keys, or your hub's address here: issues are public.
         A security problem? Report it privately instead: see SECURITY.md.
   - type: textarea
     id: what
@@ -51,5 +51,5 @@ body:
     attributes:
       label: Log or recording
       description: |
-        Best: a problem report. In Starglance, Report a problem (the top bar's ⚑ marked, Settings → Agent, or the tray) makes Starglance-report-….zip in your Downloads; drag it into this box. Names, IDs and addresses are taken out, and this issue is public.
+        Best: a problem report. In Starglance, Report a problem (the top bar's ⚑ marked, Settings → Agent, or the tray) makes Starglance-report-….zip in your Downloads; drag it into this box. Names, IDs, and addresses are taken out, and this issue is public.
         Otherwise the app's log, in %LOCALAPPDATA%\Starglance\logs (tray icon → Logs folder): the lines around the problem.

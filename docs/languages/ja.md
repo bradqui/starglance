@@ -117,39 +117,39 @@ One word for one thing. If you change a term, change it everywhere.
 | a blueprint: earned / added / still to get / everybody has it | 獲得 / 追加 / 未入手 / 全員が所持 (counted 設計図3枚) |
 | a contract: failed / abandoned / shared | 失敗 / 放棄 / 共有 |
 
-The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Short chips keep their Latin letters where Japanese wouldn't fit (ARM, SRV, SHLD, HP, O2, QT). So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
+The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Short chips keep their Latin letters where Japanese wouldn't fit (ARM, SRV, SHLD, HP, O2, QT). So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU, and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 
 ## Where the game's own Japanese was unclear
 
-- Contract: the game uses ミッション, 任務 and 仕事. This file uses ミッション.
+- Contract: the game uses ミッション, 任務, and 仕事. This file uses ミッション.
 - Quantum: the game uses both 量子 and クアンタム. This file uses 量子.
 - Coupled and decoupled: the game has 結合 / 分離 and also デカップルド. This file uses the first pair.
 - Hydrogen fuel: the game says プラズマ燃料. This file says 水素燃料.
 - Inert material: the game says 未精製素材, the same words it uses for unrefined material. Quarry and the Refinery have to tell the two apart, so this file says 不活性素材 for inert and 未精製 for ore that isn't refined yet.
-- Crafting, blueprint, loot and reputation: the game has no Japanese for them yet. This file uses クラフト, 設計図, 拾得 and 評判.
-- Hold: the game has 貨物倉, 貨物庫 and 貨物ベイ. This file uses 貨物倉 for a mining ship's own hold.
+- Crafting, blueprint, loot, and reputation: the game has no Japanese for them yet. This file uses クラフト, 設計図, 拾得, and 評判.
+- Hold: the game has 貨物倉, 貨物庫, and 貨物ベイ. This file uses 貨物倉 for a mining ship's own hold.
 - Mining pod: the game's ore pods have no Japanese name yet. Its word for a fuel pod is ポッド, so this file says ポッド, and 鉱石ポッド for an ore pod.
 - Rank and faction: ランク is the game's word for a reputation rank, and it has both 勢力 and ファクション for a faction. This file uses ランク and 勢力, and keeps 階級 for an org's rank.
 - Commodity: the game has コモディティ in its shops, and also 資源 and 商品. This file uses コモディティ.
 - Rent: the game's button says 借りる and its shops' names レンタル. This file says レンタル.
 - An armor's core: the game's Japanese has no word for it. This file says 胴体, the game's word for the torso piece (`ledger.bought.about.armor`).
 - Food and drinks: 食べ物 and ドリンク are the game's. Clothing is its 衣服, an attachment アタッチメント, a magazine マガジン, an undersuit アンダースーツ.
-- Where loot turns up: the game's Japanese has none of these places yet and shows their English names. This file says コンテステッドゾーン (Contested zones), 配送センター (Distribution centers), 軌道レーザープラットフォーム, QVブレーカーステーション, QV抽出ステーション, QV物流ステーション and オリソン包囲戦, and keeps Onyx, Farro, Lazarus and QV in Latin letters (Onyx施設, Farroデータセンター, Lazarus複合施設).
+- Where loot turns up: the game's Japanese has none of these places yet and shows their English names. This file says コンテステッドゾーン (Contested zones), 配送センター (Distribution centers), 軌道レーザープラットフォーム, QVブレーカーステーション, QV抽出ステーション, QV物流ステーション, and オリソン包囲戦, and keeps Onyx, Farro, Lazarus, and QV in Latin letters (Onyx施設, Farroデータセンター, Lazarus複合施設).
 - Interdiction device: the game's part is the Quantum Enforcement Device, 量子実行装置 in its Japanese. This file uses that, though 実行 isn't what "enforcement" means there.
-- Gun: the game has 銃, 銃器 and 砲. This file uses 銃, the game's name for the kind of part.
+- Gun: the game has 銃, 銃器, and 砲. This file uses 銃, the game's name for the kind of part.
 - Laser power: the game has レーザー電力 and パワー. This file uses レーザー電力.
 - Grade and class: the game's Japanese has no text for a ship part's grade. This file says グレード. 分類 is the game's label for a weapon's class, used here for a part's class too. The class itself (Military, Civilian) comes from the game's files as it is.
-- Salvo, snub and capital: the game has スナブ for a snub ship, and nothing for the other two. This file says 斉射 and 主力艦.
-- What a mining laser changes about a rock: 抵抗力, 不安定度, チャージウィンドウ, チャージ率, クラスター, 破砕ダメージ and オーバーチャージ率 are the game's. Inert material stays 不活性素材 there too, this file's word.
+- Salvo, snub, and capital: the game has スナブ for a snub ship, and nothing for the other two. This file says 斉射 and 主力艦.
+- What a mining laser changes about a rock: 抵抗力, 不安定度, チャージウィンドウ, チャージ率, クラスター, 破砕ダメージ, and オーバーチャージ率 are the game's. Inert material stays 不活性素材 there too, this file's word.
 
 ## What to read first
 
 1. The trust questions: joining and linking a fleet, Other devices (Actions, guarded actions, Full control), sharing looks, updates, and the notes on what a problem report sends.
-2. Game terms against what you see in the game, above all ミッション, 防衛措置, 結合 / 分離 and 戦闘不能.
+2. Game terms against what you see in the game, above all ミッション, 防衛措置, 結合 / 分離, and 戦闘不能.
 3. Ops words: 作戦, 枠, 予備, レディチェック, 準備.
 4. Tight labels on the real pages: fleet cards, the roster's tags, the Command view's chips, the Power panel, Actions buttons.
 5. Spacing: there is no space between Japanese and Latin letters (このPC), only between a label and its value.
-6. The tools' names were 採掘場, 精製所, マーケット, 調達, 宇宙ドック and 台帳 until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Does a sentence read right with one in Latin letters (Ledgerに入れました。)?
+6. The tools' names were 採掘場, 精製所, マーケット, 調達, 宇宙ドック, and 台帳 until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock, and Ledger now, as in every language. Does a sentence read right with one in Latin letters (Ledgerに入れました。)?
 7. 不活性素材 for inert material, where the game's own panel says 未精製素材. If players expect the game's word, change it everywhere, and then 未精製 for unrefined ore needs another word.
 8. Tools' words a miner would know better: 荷降ろし (unload), 格納 (stowed), ラックに装着 (on the rack), 運搬船 (carrier), 収量 (yield), 精製方式 (process), 拾得 (looted), 確保済み (met), 立ち寄り先 (stop).
 9. What can't be undone in Tools: removing a ship or pods with what's aboard (the sentences that end 採掘した分は、引き続き採掘量に数えられます), starting new records, and switching UEX's price lists on and off.
@@ -160,10 +160,10 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 14. 拾得 for loot, now a way to get a line too (拾得する, 残り3を拾得), and the ten places under `market.loot.kind.*`. Players may say ルート or the English names.
 15. A part's figures (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (毎秒ダメージ 350), units stay as they are (s, m, km, kN), and a rate of fire is 毎分750発. The short ones a pilot would know better: 持続時 (sustained), 復帰まで (back after), 安全解除まで (arms after), 全力が届く距離 (full force to), ディストーション耐久 (distortion it takes).
 16. Where a mount is (`spacedock.where.*`): 機首, 機首下 (chin), 翼, 翼端, 胴体, 尾部, 腹部.
-17. Loadouts (`spacedock.loadouts.*`, `spacedock.fit.*`, `error.spacedock.*`): ロードアウト, and 装着中 for all of "On it", "On it now" and "This is on it now" (今これを装着している), whether it's a part on a mount or a loadout on your ship. A livery is 適用中 instead, because a paint isn't 装着. 装着済み is "Fitted", on the button and in the Ledger.
+17. Loadouts (`spacedock.loadouts.*`, `spacedock.fit.*`, `error.spacedock.*`): ロードアウト, and 装着中 for all of "On it", "On it now", and "This is on it now" (今これを装着している), whether it's a part on a mount or a loadout on your ship. A livery is 適用中 instead, because a paint isn't 装着. 装着済み is "Fitted", on the button and in the Ledger.
 18. 未入手 for what a loadout still takes (未入手3個, 未入手のパーツ4個), where Requisitions says 残り3を入手 for a line.
 19. 塗装 for the 3D ship shown in its colors (the button beside ホログラム) and 標準の塗装 for the paint a ship comes in, beside ペイント for a livery.
-20. ポッド for a mining ship's pod, everywhere in Quarry, the Ledger and Spacedock (it was バッグ until the app took the game's word). The Ledger's small tile says POD.
+20. ポッド for a mining ship's pod, everywhere in Quarry, the Ledger, and Spacedock (it was バッグ until the app took the game's word). The Ledger's small tile says POD.
 21. The Ledger's new pages: 購入履歴 (Bought), 追跡対象 (What's tracked), 設計図 (Blueprints), 評判 (Reputation), under 履歴 (History) and フィルター (Filters). 追跡 is "tracked": what you buy of a kind goes in the Ledger by itself (ペイント：今後は追跡します。). If 追跡 reads as following somebody, 記録 is taken by the records, so think of 管理 or 登録.
 22. 携行中 for On me, the place for what you carry (現在は携行中です, 携行中の{inside}内). Players may say 手持ち or 所持品, but 手元にないもの is already Gone.
 23. A purchase taken back: 購入を取り消しました, 取り消した購入, and 購入に戻す for "Put it back". "It isn't yours, and cost nothing" is あなたのものではなく、支払いもなかったものとします。
@@ -218,7 +218,7 @@ How they're written:
 
 - An answer to a program (a bot, a script) keeps the names the program sends (`action`, `grants`, `kind`) and its values (`tap`, `stable`) as they are, in a plain です sentence. Where the English has no full stop, there is no 。.
 - "No such op" and its kin are その作戦はありません, and "X is at most N characters" is Xは最大N文字です.
-- A sentence that says who does something ("The commander, the deputy and the team's lead add objectives") is …するのは、指揮官、副指揮官、そのチームのリーダーです. With "Only" it is …できるのは…だけです.
+- A sentence that says who does something ("The commander, the deputy, and the team's lead add objectives") is …するのは、指揮官、副指揮官、そのチームのリーダーです. With "Only" it is …できるのは…だけです.
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}：{did}`, and each string is a ました sentence without 。: レイアのタブレット：あなたのレイアウトを変更しました.
 - **Capture Cargo** is 貨物キャプチャ, the tool's name on Quarry's page, here too.
 - **What a tool did** (`error.<tool>.did_*`) is a ました sentence with its 。: {ship}を削除しました。 A line on the page is one or more of them with a space between. One that says what something is now, after its name, has a full-width colon: {name}：現在は{place}にあります。
@@ -227,14 +227,14 @@ How they're written:
 - **A list of names** ({bags}, {materials}, {lines}) comes joined as ポッド1、ポッド2、ポッド3 and takes a particle that fits one name or several: {bags}を削除しました。 After it, "plus" is と、.
 - **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Japanese says both the same way, with a counter after the number: ポッド{count}個, アイテム{count}個, スクリーンショット{count}枚, {most}隻.
 - **A clause the next one continues** (the four `error.mining.did_*_and` strings, which end in a semicolon in English) ends in the verb's し and a 、: {bags}を{ship}に格納し、 The last clause of the line is the same sentence with its ました。
-- **Mined, Already had, Corrected** are a label, a full-width colon and the amounts as the panel writes them: 採掘：{what} +{scu}、不活性 +{inert_scu}。 Why something wasn't mined is in brackets and ends 採掘には数えません, the page's own words (採掘に数えない).
+- **Mined, Already had, Corrected** are a label, a full-width colon, and the amounts as the panel writes them: 採掘：{what} +{scu}、不活性 +{inert_scu}。 Why something wasn't mined is in brackets and ends 採掘には数えません, the page's own words (採掘に数えない).
 - **Unknown ore** stays in English inside 「」 in the two `error.capture.note_unknown_ore*` strings, because the list shows that line under the name the app gave it, in English.
 - The fourteen `error.capture.none_taken*` and `error.capture.switch_to_game*` strings begin with why the key couldn't be used. Six of the seven beginnings are Actions' own sentences (`act.status.blocked`, `no_bindings`, `not_in_front`, `too_fast`, `unknown`, `unsupported`), and they read the same, word for word: change one and change the other.
 
 Read these first, because the translator wasn't sure:
 
 1. `error.capture.none_taken*` and `error.capture.switch_to_game*`: the seven beginnings (キーをゲームに送れませんでした。 Star Citizenが前面のウィンドウではありません。 速すぎます。使えるアクションは1秒間に最大10回です。 and the rest).
-2. The mining words in `error.mining.*`: ポッド for pod (the game's item is an Ore Pod, which it doesn't name in Japanese; ポッド is its word for a fuel pod), ポッドスロット, ラック, レート for rate and 機種 for a ship's type.
+2. The mining words in `error.mining.*`: ポッド for pod (the game's item is an Ore Pod, which it doesn't name in Japanese; ポッド is its word for a fuel pod), ポッドスロット, ラック, レート for rate, and 機種 for a ship's type.
 3. `error.tools.holder_is_single` (中に何かを入れられるものは、数量が1つです。) and `error.mining.bad_amount_unnamed` (ある行：何SCUですか？): the English is very short and the Japanese guesses at what it stands for.
 4. `error.op.not_open` (参加を受け付けていません。): "It isn't open" is said of an op that is neither posted nor live.
 5. `error.report.pick_window` (リストから時点を選んでください。): the "window" is the moment a report is about.

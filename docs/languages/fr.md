@@ -52,7 +52,7 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 
 ## What to read first
 
-1. **States the game has its own French for,** which this file guessed: "À terre", "Hors de combat", "Mort", "Apparition" and "Réapparition".
+1. **States the game has its own French for,** which this file guessed: "À terre", "Hors de combat", "Mort", "Apparition", and "Réapparition".
 2. **"alerte" and "attention"** for warning and caution as nouns. "Une attention est mineure" is stiff.
 3. **Pick-up wing:** the file says both "improvisée" and "éphémère". It should be one.
 4. **The trust questions:** "Contrôle total", "Actions protégées", "associer", linking a fleet, Discord sign-in, the update channel.

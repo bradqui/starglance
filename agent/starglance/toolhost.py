@@ -1,7 +1,7 @@
 """Which tool records are open (spec decisions 314.1 and 317.1): the file for the game you're
 playing, or why there's none.
 
-LIVE and the test servers are separate characters, wallets and hangars, and the test ones are
+LIVE and the test servers are separate characters, wallets, and hangars, and the test ones are
 wiped, so each has a file of its own (``toolstore.universe``). When Starglance moves to another
 install (decision 247.1), the records move with it. A session that was running stays in its
 own file, as if the game had closed.

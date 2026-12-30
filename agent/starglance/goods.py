@@ -37,7 +37,7 @@ SORTS: dict[str, Sort] = {
     "guns": Sort("Personal weapons", True),
     "tools": Sort("Tools and mining gear", True),
     "boxes": Sort("Containers and equipment", True),
-    "ammo": Sort("Ammo, missiles and bombs", False),
+    "ammo": Sort("Ammo, missiles, and bombs", False),
     "meds": Sort("Medical items", False),
     "food": Sort("Food and drinks", False),
     "wear": Sort("Clothing", False),

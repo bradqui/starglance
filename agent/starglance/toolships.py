@@ -171,7 +171,7 @@ def _lost(a: Aboard) -> Did:
             )
         case "bag", "thing", True:
             return did(
-                "{count} pod, {thing} and {scu} SCU lost.",
+                "{count} pod, {thing}, and {scu} SCU lost.",
                 "mining.did_ship_lost_bag_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -179,7 +179,7 @@ def _lost(a: Aboard) -> Did:
             )
         case "bag", "items", True:
             return did(
-                "{count} pod, {items} items and {scu} SCU lost.",
+                "{count} pod, {items} items, and {scu} SCU lost.",
                 "mining.did_ship_lost_bag_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -194,7 +194,7 @@ def _lost(a: Aboard) -> Did:
             )
         case "bags", "thing", True:
             return did(
-                "{count} pods, {thing} and {scu} SCU lost.",
+                "{count} pods, {thing}, and {scu} SCU lost.",
                 "mining.did_ship_lost_bags_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -202,7 +202,7 @@ def _lost(a: Aboard) -> Did:
             )
         case _:
             return did(
-                "{count} pods, {items} items and {scu} SCU lost.",
+                "{count} pods, {items} items, and {scu} SCU lost.",
                 "mining.did_ship_lost_bags_items_scu",
                 count=a.bags,
                 items=a.items,

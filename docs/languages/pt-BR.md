@@ -121,7 +121,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Abrir Market", "em Quarry", "Adicionar a Ledger", and the same where a string writes the name out ("em Market"). Where the English says "your Ledger" it's "o seu Ledger". UEX takes "o", as FleetYards does ("do UEX").
 
-NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM three different ways. The designs are Precisão, Holo, Vidro, Instrumento, Arrojado.
+NAV, SCM, and QT stay as pilots write them: the game's Portuguese writes SCM three different ways. The designs are Precisão, Holo, Vidro, Instrumento, Arrojado.
 
 ## What to read first
 
@@ -130,13 +130,13 @@ NAV, SCM and QT stay as pilots write them: the game's Portuguese writes SCM thre
 3. **"Membros" for the roster** and "Resumo" for Overview.
 4. **"A postos" for ready** and "checagem de prontidão" for the ready check.
 5. **The trust questions:** Other devices (Controle total, ações protegidas), joining and linking a fleet, Discord sign-in, hosting, the Beta channel.
-6. **Short labels cut to fit,** on a phone and on fleet cards: "NÃO DÁ", "PONTO", "Alim.", "SALT", "Ferram.", "Lig." and "Des."
+6. **Short labels cut to fit,** on a phone and on fleet cards: "NÃO DÁ", "PONTO", "Alim.", "SALT", "Ferram.", "Lig.", and "Des."
 7. **Windows' and Discord's own words,** which were written from memory of their Portuguese interfaces.
 8. **Gender after a member's name:** verbs are used where they could be (Pousou, Morreu), and two follow the game's own "(a)" form ("Morto(a) por").
 
 The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2026-12-26, by a machine too:
 
-9. **The tools' names** were Pedreira, Refinaria, Mercado, Requisições, Doca espacial and Livro-razão until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Records are "registros".
+9. **The tools' names** were Pedreira, Refinaria, Mercado, Requisições, Doca espacial, and Livro-razão until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock, and Ledger now, as in every language. Records are "registros".
 10. (This was the question of "Pedreira" for Quarry: the name stays Quarry, by decision 422.1.)
 11. **Tools' names without an article:** "Abrir Market", "em Quarry", "Sair de Refinery?". The name is filled in, so the sentence can't fit an article to it.
 12. **"cápsula" for a mining pod** and "suporte" for the rack it sits on. The game says "cápsula de minérios" for an ore pod. (Until 2026-12-28 the app said "bag", and this file "saco".)
@@ -147,11 +147,11 @@ The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2
 17. **"fabricar" for craft.** The game's one "Craft" button says "Criar". And "projeto" for a blueprint.
 18. **"inserir" for entering something by hand** ("Inserir…", "Inserida", "Não inserido"), beside "Local não informado" for a place nobody said.
 19. **What's gone:** "O que você não tem mais?", "Não, não tenho mais", "Você não a tem mais, em nenhuma ferramenta", and the list "Não são mais seus".
-20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado" and "Voltou, cSCU" over a job's columns, "Op ao vivo", "<1min".
+20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado", and "Voltou, cSCU" over a job's columns, "Op ao vivo", "<1min".
 21. **Ages and times:** "3 d" for days, "{d}d {h}h" for a job's time left, "pronto às {time}", "há 3 d".
-22. **Words that agree with a thing nobody named** are masculine ("Usado", "Vendido", "Perdido"), and feminine where it's a ship, a pod, a list or a job ("ela", "Pronta", "concluída", "Está vazia.").
+22. **Words that agree with a thing nobody named** are masculine ("Usado", "Vendido", "Perdido"), and feminine where it's a ship, a pod, a list, or a job ("ela", "Pronta", "concluída", "Está vazia.").
 
-What the tools say back was added on 2026-12-26, by a machine too: the line a tool shows after a change (`error.<tool>.did_*`), the notes about reading a screenshot (`error.capture.note_*`) and the tools' other errors.
+What the tools say back was added on 2026-12-26, by a machine too: the line a tool shows after a change (`error.<tool>.did_*`), the notes about reading a screenshot (`error.capture.note_*`), and the tools' other errors.
 
 23. **Names after a colon.** Where a line names pods or things that may be one or several, they follow a word that doesn't agree with them, as the pages' "Perdido: …" does: "Removido: {bags}.", "Deixado em {place}: {bags}.", "Solto, em trânsito: {bags}.", "Adicionado: {name}.", "Perdido a bordo: {thing}." Where there are always two or more the word is plural ("Adicionados: {count} × {name}."), and an amount in SCU takes the plural too ("Vendidos {scu} SCU de {what}…").
 24. **A verb where a participle would need a gender:** "Você conseguiu {what}.", "Você fabricou {what}.", "{thing} se perdeu.", "{what}: você quer {amount}.", and "Isso também foi vendido, ou você ainda tem?" for a thing whose name is filled in.
@@ -161,9 +161,9 @@ What the tools say back was added on 2026-12-26, by a machine too: the line a to
 28. **A sentence that follows another** in the same line: "O conteúdo dela, {scu} SCU, foi perdido; o que você minerou continua contando." after "Removido: Cápsula 1.", where "dela" is the pod, and "{count} cápsula perdida." after the ship's own sentence.
 29. **What a device did,** in the PC's notice: "alterou o seu Ledger", "alterou os seus registros de Quarry", "alterou as suas listas em Requisitions".
 
-Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
+Spacedock, a part's figures, loot, ships' mounts from FleetYards, and what happens to a destroyed ship were added on 2026-12-26, by a machine too:
 
-30. **"engate" for a mount,** the place on a ship where a gun, a rack, a shield or a cooler goes. It is the game's word ("Engate para arma" for a gun mount), and "encaixe" is a mining pod's slot. Players may say "hardpoint", and "ponto de montagem" was the other choice.
+30. **"engate" for a mount,** the place on a ship where a gun, a rack, a shield, or a cooler goes. It is the game's word ("Engate para arma" for a gun mount), and "encaixe" is a mining pod's slot. Players may say "hardpoint", and "ponto de montagem" was the other choice.
 31. **Spacedock goes into sentences without an article,** like the other tools.
 32. **"Saquear" for loot,** the game's own word, and "saque" for the noun ("Saque: {places}", "aparece como saque").
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Portuguese has no names for them yet, so these are this file's: "Zonas contestadas", "Centros de distribuição", "Instalações Onyx", "Plataformas de laser orbital", "Centros de dados Farro", "Complexos Lazarus", "Estações QV Breaker", "Estações de extração QV", "Estações de logística QV", "Cerco de Orison".
@@ -172,9 +172,9 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happen
 36. **"Arma" for a gun,** as the game says, so the group "Armas" and the mount "Armas, S3" share a word. "Canhão" is one kind of gun in the game.
 37. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Sustentado" for Sustained, "Dano por disparo", "Volta após", "Guiado por" for what a missile follows, "Seção transversal" for cross section, "Trava em" for a missile's lock, "Preparação" for a quantum drive's spool, "Sinal EM" and "Sinal IR" as the game's scanner says, "Saúde própria" for a part's own health.
 38. **"Dispersando" for a rock's Cluster figure** (`item.stat.rock.cluster`). It is what the game's mining screen says for Clustering, though it reads as the opposite. "Aglomeração" was the other choice. The rest of `item.stat.rock.*` follows that screen too: "Janela de carga", "Taxa de carga", "Dano de fragmentação", "Taxa de sobrecarga".
-39. **Where a mount is** (`spacedock.where.*`): "nariz", "queixo", "ponta da asa", "fuselagem", "barriga", "em cima" and "embaixo".
+39. **Where a mount is** (`spacedock.where.*`): "nariz", "queixo", "ponta da asa", "fuselagem", "barriga", "em cima", and "embaixo".
 
-Spacedock's loadouts, liveries, a loadout's totals and the one question about FleetYards were added on 2026-12-26, by a machine too:
+Spacedock's loadouts, liveries, a loadout's totals, and the one question about FleetYards were added on 2026-12-26, by a machine too:
 
 40. **"equipamento" for a loadout,** the game's own word ("Equipamento da nave", "Novo equipamento"). It also means gear in general, and "configuração" was the other choice. Quarry's "equipada com" stays for the pods a ship carries.
 41. **"Instalar" for fitting a part,** with "Instalada" on the button of the part that's there and "Tirar" for taking one out. "De fábrica" stays for what the ship comes with ("Voltar à peça de fábrica").
@@ -191,7 +191,7 @@ Spacedock's loadouts, liveries, a loadout's totals and the one question about Fl
 52. **Views of the 3D ship:** "Em ângulo", "De cima", "De lado", and "Holograma" beside "Pintada".
 53. **Which of several mounts alike:** "Esquerda", "Direita", "Em cima", "Embaixo", "Na frente", "Atrás", joined as "Esquerda em cima".
 
-The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the question after a sale, and "pod" in place of "bag" were added on 2026-12-28, by a machine too:
+The Ledger's pages Bought, What's tracked, Blueprints, and Reputation, the question after a sale, and "pod" in place of "bag" were added on 2026-12-28, by a machine too:
 
 54. **"cápsula" for a mining pod, everywhere,** as the game says ("cápsula de minérios") and as Spacedock already did. The word is feminine where "saco" was masculine, so what agrees with it changed too: "Quantas", "Nenhuma", "Todas", "Está vazia.", "O conteúdo dela", "Cápsulas vazias para pôr no suporte". "CÁPS." is what fits on the Ledger's small tile.
 55. **"Compras" for the page Bought** and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Compras", "Voltar para Compras", "Compras e Não são mais seus mostram tudo."
@@ -201,7 +201,7 @@ The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the questi
 59. **"De aluguel" for rented** on the small mark and after a name, "Pertence a você?" for "Is it yours?", and "Sim, eu comprei" beside "Não, eu aluguei" for "Yes, it's mine": none of them needs the gender of a ship or a vehicle.
 60. **"nível" for a faction's rank,** as the game's reputation says ("Nível 1"), while an org's rank stays "patente". A rank you haven't said is "não definido".
 61. **"commodity" for a commodity,** the game's own word ("Commodities" on its shops). "Mercadoria" was the other choice.
-62. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Peças e armas para naves", "Pinturas", "Armaduras e trajes de baixo" and "Utensílios" as the game says, "Contêineres e aparelhos" (not "equipamento", which is a loadout). A sentence never agrees with a kind's name: "{name}: tipo não rastreado", "o rastreamento de {name} está ligado", "Agora segue o próprio tipo: {name}."
+62. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Peças e armas para naves", "Pinturas", "Armaduras e trajes de baixo", and "Utensílios" as the game says, "Contêineres e aparelhos" (not "equipamento", which is a loadout). A sentence never agrees with a kind's name: "{name}: tipo não rastreado", "o rastreamento de {name} está ligado", "Agora segue o próprio tipo: {name}."
 63. **What a list wants** is "o que uma lista precisa" ("Uma lista precisa", "Essa linha não precisa mais disso.").
 64. **Who asks:** "O Starglance pergunta porque…" and "De agora em diante, o Starglance pergunta sobre…", where English says "You're asked".
 65. **Reputation's lines:** "Faltam ~350 para {rank}", "Você já deveria ser {rank}.", "O log do jogo tem este, de hoje.", "{n} partilhados" for what shared contracts gave, where "compartilhados" is too long for the row, and "compartilhado" everywhere else.

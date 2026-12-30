@@ -10,7 +10,7 @@ gathered from there when a release is made.
     uv run python tools/pullreq.py changelog --write   # ... into CHANGELOG.md's Unreleased section
 
 Notes under "### The website" go to the site's own changelog (site/changelog.md) instead, so
-CHANGELOG.md, and with it the release, its announcement and the app's What's new, holds
+CHANGELOG.md, and with it the release, its announcement, and the app's What's new, holds
 only what changed in the app and the hub (decision 277.1).
 
 `check` is what the Pull request workflow runs. Standard library only: CI runs it with the

@@ -65,7 +65,7 @@ def paste(channel: str, text: str) -> None:
         return
     if not usable(text):
         raise PassphraseError(
-            "That isn't a passphrase the game makes: up to {most} letters, digits "
+            "That isn't a passphrase the game makes: up to {most} letters, digits, "
             "and symbols. Copy it again from the game's Options.",
             "game.bad_passphrase",
             most=MAX_LENGTH,

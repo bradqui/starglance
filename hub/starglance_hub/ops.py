@@ -397,7 +397,7 @@ class Ops:
                 )
             raise OpError(
                 403,
-                "Only the op's commander, its deputy and those who plan ops change it.",
+                "Only the op's commander, its deputy, and those who plan ops change it.",
                 "op.change_not_allowed",
             )
         if op["state"] in ("ended", "cancelled"):
@@ -488,7 +488,9 @@ class Ops:
             self.db.set_op(op_id, state="cancelled", ended_at=now)
             self._event("event_cancelled", op_id)
         else:
-            raise OpError(400, "action is post, start, go, regroup, end or cancel", "op.bad_action")
+            raise OpError(
+                400, "action is post, start, go, regroup, end, or cancel", "op.bad_action"
+            )
         log.info("%s: %s %s", member.name, action, op["title"])
         self.on_change()
         return self.get(op_id)
@@ -504,7 +506,7 @@ class Ops:
         if not (self.runs(member, op) or leads):
             raise OpError(
                 403,
-                "The commander, the deputy and the team leads call ready checks.",
+                "The commander, the deputy, and the team leads call ready checks.",
                 "op.ready_check_not_allowed",
             )
         if op["state"] not in ("posted", "live"):
@@ -522,7 +524,7 @@ class Ops:
         if not (self.commands(member, op) or self.plans(member)):
             raise OpError(
                 403,
-                "Only the commander, the deputy and those who plan ops do that.",
+                "Only the commander, the deputy, and those who plan ops do that.",
                 "op.command_not_allowed",
             )
         if op["state"] in ("ended", "cancelled"):
@@ -619,7 +621,7 @@ class Ops:
         if not any(self._leads(member, op, w["id"]) for w in op["wings"]):
             raise OpError(
                 403,
-                "The commander, the deputy and the team's lead add objectives.",
+                "The commander, the deputy, and the team's lead add objectives.",
                 "objective.add_not_allowed",
             )
         if wing not in {w["id"] for w in op["wings"]}:
@@ -627,7 +629,7 @@ class Ops:
         if not self._leads(member, op, wing):
             raise OpError(
                 403,
-                "The commander, the deputy and the team's lead add objectives.",
+                "The commander, the deputy, and the team's lead add objectives.",
                 "objective.add_not_allowed",
             )
         if op["state"] in ("ended", "cancelled"):
@@ -657,7 +659,7 @@ class Ops:
             if not leads:
                 raise OpError(
                     403,
-                    "The commander, the deputy and the team's lead change it.",
+                    "The commander, the deputy, and the team's lead change it.",
                     "objective.change_not_allowed",
                 )
             text = _text(body.get("text"), 80, "objective")
@@ -668,7 +670,7 @@ class Ops:
             if not leads:
                 raise OpError(
                     403,
-                    "The commander, the deputy and the team's lead set that.",
+                    "The commander, the deputy, and the team's lead set that.",
                     "objective.rule_not_allowed",
                 )
             rule = _auto(body["auto"])
@@ -804,7 +806,7 @@ class Ops:
         if not self._leads(member, op, obj["wing"]):
             raise OpError(
                 403,
-                "The commander, the deputy and the team's lead remove them.",
+                "The commander, the deputy, and the team's lead remove them.",
                 "objective.remove_not_allowed",
             )
         self.db.delete_objective(objective_id)
@@ -848,7 +850,7 @@ class Ops:
             raise OpError(403, "That item is for someone else.", "prep.not_yours")
         state = body.get("state")
         if state is not None and state not in PREP_STATES:
-            raise OpError(400, "state is done, cant or null (not yet).", "prep.bad_state")
+            raise OpError(400, "state is done, cant, or null (not yet).", "prep.bad_state")
         reason = _text(body.get("reason"), 120, "reason") if state == "cant" else None
         if state == "cant" and not reason:
             raise OpError(400, "Say why you can't, for the commander.", "prep.reason_missing")
@@ -868,7 +870,7 @@ class Ops:
         if not (self.runs(actor, op) or (team is not None and self._leads(actor, op, team))):
             raise OpError(
                 403,
-                "The commander, the deputy and their team's lead acknowledge it.",
+                "The commander, the deputy, and their team's lead acknowledge it.",
                 "prep.ack_not_allowed",
             )
         answer = next(
@@ -1257,7 +1259,7 @@ class Ops:
             if kind == "kind" and (not ship or not KIND_SPEC.match(ship) or ship == "//"):
                 raise OpError(
                     400,
-                    "Say what kind of ship: a type, a size or the cargo it needs.",
+                    "Say what kind of ship: a type, a size, or the cargo it needs.",
                     "op.slot_kind_missing",
                 )
             parent = s.get("parent")
@@ -1385,7 +1387,7 @@ class Ops:
             raise OpError(409, "Sign-ups are closed.", "op.signups_closed")
         answer = body.get("answer")
         if answer not in ANSWERS:
-            raise OpError(400, "answer is going, maybe or cant", "op.bad_answer")
+            raise OpError(400, "answer is going, maybe, or cant", "op.bad_answer")
         slot = body.get("slot")
         if answer == "cant":
             slot = None
@@ -1479,7 +1481,7 @@ class Ops:
         if not (self.runs(actor, op) or any(w["lead"] == actor.id for w in op["wings"])):
             raise OpError(
                 403,
-                "The commander, the deputy and the team's lead answer requests.",
+                "The commander, the deputy, and the team's lead answer requests.",
                 "op.answer_not_allowed",
             )
         req = next((r for r in op["requests"] if r["member"] == member_id), None)
@@ -1491,7 +1493,7 @@ class Ops:
         if not (self.runs(actor, op) or leads):
             raise OpError(
                 403,
-                "The commander, the deputy and the team's lead answer requests.",
+                "The commander, the deputy, and the team's lead answer requests.",
                 "op.answer_not_allowed",
             )
         if accept:
@@ -1528,7 +1530,7 @@ class Ops:
         if not (self.runs(actor, op) or any(w["lead"] == actor.id for w in op["wings"])):
             raise OpError(
                 403,
-                "The commander, the deputy and the team leads invite people.",
+                "The commander, the deputy, and the team leads invite people.",
                 "op.invite_not_allowed",
             )
         if op["state"] not in ("posted", "live"):
@@ -1542,7 +1544,7 @@ class Ops:
         if not (self.runs(actor, op) or leads):
             raise OpError(
                 403,
-                "The commander, the deputy and the team leads invite people.",
+                "The commander, the deputy, and the team leads invite people.",
                 "op.invite_not_allowed",
             )
         mid = self._member_id(body.get("member"), "invited")

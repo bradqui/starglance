@@ -13,7 +13,7 @@ const description =
 const image = `${site}/shots/cockpit-pilot.jpg`;
 
 // Where search engines and AI tools find the site (docs/RELEASING.md, "Docs site"): each page's
-// own title, description and address, the sitemap, the app and the FAQ as structured data, and
+// own title, description, and address, the sitemap, the app and the FAQ as structured data, and
 // llms.txt, a plain map of the docs.
 
 /** A page's address on the site: guide/cockpit.md is /guide/cockpit, index.md is /. */
@@ -91,7 +91,7 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Your own layouts", link: "/guide/layouts" },
       { text: "Your own themes", link: "/guide/themes" },
       { text: "Sharing and backing up", link: "/guide/sharing" },
-      { text: "Second screens, tablets and phones", link: "/guide/other-devices" },
+      { text: "Second screens, tablets, and phones", link: "/guide/other-devices" },
       { text: "Replaying recordings", link: "/guide/replay" },
       { text: "Reporting a problem", link: "/guide/problem-reports" },
       { text: "Updating and checking downloads", link: "/guide/updates" },
@@ -202,7 +202,7 @@ export default defineConfig({
       "",
       `> ${description}`,
       "",
-      "Starglance is a fan-made Windows app for Star Citizen, free and MIT licensed. It reads the game's own local telemetry stream and its Game.log (never game memory) and shows your ship and character on a dashboard: on a second monitor, a tablet or a phone. Orgs can run their own hub (one Docker container) for a live fleet page and ops. It is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.",
+      "Starglance is a fan-made Windows app for Star Citizen, free and MIT licensed. It reads the game's own local telemetry stream and its Game.log (never game memory) and shows your ship and character on a dashboard: on a second monitor, a tablet, or a phone. Orgs can run their own hub (one Docker container) for a live fleet page and ops. It is independent and neither endorsed nor supported by Roberts Space Industries or Cloud Imperium Games.",
       "",
       `Download: ${repo}/releases/latest`,
       `Source: ${repo}`,
