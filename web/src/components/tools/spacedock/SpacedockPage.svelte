@@ -254,7 +254,7 @@
   /** On a phone a mount's page is under the ship, which stays in view close to it (decision 470.1). */
   const pinned = $derived(three && single && !coats && !!pick.at && pick.at !== TOGET);
   const panel = $derived(!!shown && !!pick.at && !pinned && (!coats || flank));
-  /** On a phone what's open is a page of its own (decision 48U.1): the ship's name, figures and
+  /** On a phone what's open is a page of its own (decision 485.1): the ship's name, figures and
    * loadouts are on the main view, and nothing of that is over it. */
   const alone = $derived(phone.on && !!shown && !!pick.at && !instead);
   const livery = $derived(shown ? liveryBox(shown) : null);
