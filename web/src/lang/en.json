@@ -6232,6 +6232,8 @@
   "sell.capture.help.pc": "Reads the prices on the game's trading console in a screenshot from the game, with OCR, and fills in this sale. Check it, then confirm it. {read}: with your ship selected at the console, press Print Screen in the game first. {timed}: click it, switch back to the game, and the screenshot is taken when the countdown ends. No data leaves your PC.",
   "sell.capture.help.device": "Has the game take a screenshot of the trading console, with your ship selected there, reads the prices with OCR, and fills in this sale. Check it, then confirm it. No data leaves your PC.",
   "sell.capture.read_at": "{complete, select, yes {Read at {time}. Check it against the game, then confirm the sale.} other {Read at {time}, with prices missing. Check it against the game.}}",
+  "sell.capture.missing": "Price not read for {lines}. Enter it manually.",
+  "sell.capture.worked_out": "{name}: {price} aUEC, worked out from the total.",
   "sell.form.head.aboard": "Aboard",
   "sell.form.head.got": "Price (aUEC)",
   "sell.form.head.paid": "Reward (aUEC)",

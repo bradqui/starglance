@@ -6290,6 +6290,8 @@
   "sell.capture.help.pc": "用 OCR 讀取遊戲截圖裡交易終端上的價格，並填好這次出售。核對後再確認。「{read}」：在終端上選取你的艦船後，先在遊戲裡按下 Print Screen。「{timed}」：點選它，切回遊戲，倒數計時結束時就會截圖。沒有任何資料離開你的電腦。",
   "sell.capture.help.device": "在交易終端上選取你的艦船後，讓遊戲給終端截圖，用 OCR 讀取價格，並填好這次出售。核對後再確認。沒有任何資料離開你的電腦。",
   "sell.capture.read_at": "{complete, select, yes {讀取於 {time}。請對照遊戲核對，然後確認出售。} other {讀取於 {time}，有價格缺失。請對照遊戲核對。}}",
+  "sell.capture.missing": "未讀取到 {lines} 的價格。請手動輸入。",
+  "sell.capture.worked_out": "{name}：{price} aUEC，根據總價算出。",
   "sell.form.head.aboard": "船上",
   "sell.form.head.got": "價格（aUEC）",
   "sell.form.head.paid": "報酬（aUEC）",

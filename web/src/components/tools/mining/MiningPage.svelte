@@ -58,6 +58,7 @@
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
   import { followWorks } from "../../../lib/refineries.svelte";
+  import { hereNow } from "../../../lib/suggest.svelte";
   import OreAsk from "../OreAsk.svelte";
   import SellForm from "./SellForm.svelte";
   import ShipCard from "./ShipCard.svelte";
@@ -402,7 +403,7 @@
     bagCount = ship && free > 0 ? free : 4;
     const its = ship?.bag_type && m.bag_types.some((k) => k.id === ship.bag_type) ? ship.bag_type : ship?.room?.slots ? bagsFor(m, ship.room)[0]?.id : undefined;
     bagType = its ?? typeChoices[0]?.id ?? "new";
-    bagPlace = "";
+    bagPlace = hereNow(true);
     addingBags = true;
   }
   async function saveBags() {
@@ -442,7 +443,7 @@
   function openMove() {
     moveTo = m.ships.find((s) => s.id !== pickedBag?.in)?.id ?? m.ships[0]?.id ?? "station";
     moveHow = "stowed";
-    movePlace = "";
+    movePlace = hereNow(true);
     moving = true;
   }
   async function saveMove() {

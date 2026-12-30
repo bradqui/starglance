@@ -6290,6 +6290,8 @@
   "sell.capture.help.pc": "ゲームのスクリーンショットにある取引コンソールの価格をOCRで読み取り、この売却に入力します。内容を確認してから確定してください。{read}：コンソールであなたの船を選択した状態で、先にゲーム内でPrint Screenを押してください。{timed}：クリックしてからゲームに戻ると、カウントダウンが終わった時点でスクリーンショットが撮影されます。データがPCの外に出ることはありません。",
   "sell.capture.help.device": "コンソールであなたの船を選択した状態で、ゲームに取引コンソールのスクリーンショットを撮影させ、価格をOCRで読み取ってこの売却に入力します。内容を確認してから確定してください。データがPCの外に出ることはありません。",
   "sell.capture.read_at": "{complete, select, yes {{time}に読み取りました。ゲームと照らし合わせてから売却を確定してください。} other {{time}に読み取りましたが、不足している価格があります。ゲームと照らし合わせてください。}}",
+  "sell.capture.missing": "{lines}の価格を読み取れませんでした。手動で入力してください。",
+  "sell.capture.worked_out": "{name}：{price} aUEC（合計から算出）。",
   "sell.form.head.aboard": "積載",
   "sell.form.head.got": "価格（aUEC）",
   "sell.form.head.paid": "報酬（aUEC）",

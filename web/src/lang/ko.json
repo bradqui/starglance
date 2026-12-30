@@ -6290,6 +6290,8 @@
   "sell.capture.help.pc": "게임 스크린샷에 있는 거래 콘솔의 가격을 OCR로 읽어 이 판매를 채웁니다. 확인한 뒤 확정하세요. {read}: 콘솔에서 내 함선을 선택한 상태로 먼저 게임에서 Print Screen 키를 누르세요. {timed}: 클릭한 뒤 게임으로 돌아가면 카운트다운이 끝날 때 스크린샷이 찍힙니다. 어떤 데이터도 PC 밖으로 나가지 않습니다.",
   "sell.capture.help.device": "콘솔에서 내 함선을 선택한 상태로 게임이 거래 콘솔을 스크린샷으로 찍게 하고, 가격을 OCR로 읽어 이 판매를 채웁니다. 확인한 뒤 확정하세요. 어떤 데이터도 PC 밖으로 나가지 않습니다.",
   "sell.capture.read_at": "{complete, select, yes {{time}에 읽었습니다. 게임과 대조한 뒤 판매를 확정하세요.} other {{time}에 읽었습니다. 빠진 가격이 있습니다. 게임과 대조하세요.}}",
+  "sell.capture.missing": "{lines}: 가격을 읽지 못했습니다. 직접 입력하세요.",
+  "sell.capture.worked_out": "{name}: {price} aUEC, 합계에서 계산했습니다.",
   "sell.form.head.aboard": "적재",
   "sell.form.head.got": "가격(aUEC)",
   "sell.form.head.paid": "보상(aUEC)",

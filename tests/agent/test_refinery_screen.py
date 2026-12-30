@@ -113,6 +113,29 @@ def test_the_setup_is_read_whole():
     assert all(r.sure for r in got.rows)
 
 
+@pytest.mark.parametrize("tilt", [-0.12, -0.06, -0.03, 0.03, 0.06, 0.12])
+@pytest.mark.parametrize("fan", [-0.08, 0.0, 0.08])
+@pytest.mark.parametrize("lost", ["", "263", "892", "105"])
+def test_the_same_from_one_side(tilt, fan, lost):
+    """Lower to the right or higher, and more so further down: every figure is its own row's, and
+    one that wasn't found is no other row's (issue #428, for the trading console)."""
+    some = []
+    for b in boxes():
+        by = round((tilt + fan * (b.cy - 470) / 1000) * ((b.x0 + b.x1) / 2 - 505))
+        if b.text != lost:
+            some.append(Box(b.x0, b.y0 + by, b.x1, b.y1 + by, b.text, b.score))
+    got = screen.parse(some, ORES, PROCESSES)
+    want = parse()
+    n = int(lost or 0)
+    assert [(r.what, r.quality, r.amount, r.out) for r in got.rows] == [
+        (r.what, *(None if x == n and lost else x for x in (r.quality, r.amount, r.out)))
+        for r in want.rows
+    ]
+    assert (got.place, got.process, got.cost) == (want.place, want.process, want.cost)
+    assert (got.minutes, got.going, got.manifest) == (want.minutes, want.going, want.manifest)
+    assert got.bonuses == want.bonuses
+
+
 def test_the_columns_when_two_heads_are_read_as_one():
     some = [b for b in boxes() if b.text not in ("QUALITY", "QTY")]
     both = Box(651, 463, 736, 477, "QUALITYOTY", 0.96)

@@ -6290,6 +6290,8 @@
   "sell.capture.help.pc": "Legge i prezzi della console commerciale in uno screenshot del gioco, con l’OCR, e compila questa vendita. Controllala, poi confermala. {read}: con la tua nave selezionata alla console, prima premi Stamp nel gioco. {timed}: cliccalo, torna al gioco, e lo screenshot viene fatto alla fine del conto alla rovescia. Nessun dato lascia il tuo PC.",
   "sell.capture.help.device": "Fa fare al gioco uno screenshot della console commerciale, con la tua nave selezionata lì, legge i prezzi con l’OCR e compila questa vendita. Controllala, poi confermala. Nessun dato lascia il tuo PC.",
   "sell.capture.read_at": "{complete, select, yes {Letto alle {time}. Confrontalo con il gioco, poi conferma la vendita.} other {Letto alle {time}, mancano dei prezzi. Confrontalo con il gioco.}}",
+  "sell.capture.missing": "Prezzo non letto per {lines}. Inseriscilo a mano.",
+  "sell.capture.worked_out": "{name}: {price} aUEC, ricavato dal totale.",
   "sell.form.head.aboard": "A bordo",
   "sell.form.head.got": "Prezzo (aUEC)",
   "sell.form.head.paid": "Premio (aUEC)",

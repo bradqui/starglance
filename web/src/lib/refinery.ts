@@ -310,10 +310,11 @@ export interface NewJobForm {
 export interface PickForm {
   back: Record<string, string>;
   to: string;
-  place: string;
+  /** The station it goes to (null: where you are, unless it's there already). */
+  place: string | null;
   /** Selling it: SCU (null: all of it), aUEC, and where (null: where you are). */
   amount: string | null;
   got: string;
   at: string | null;
 }
-export const pickForm = (): PickForm => ({ back: {}, to: "station", place: "", amount: null, got: "", at: null });
+export const pickForm = (): PickForm => ({ back: {}, to: "station", place: null, amount: null, got: "", at: null });

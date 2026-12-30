@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 from starglance import toolsalescreen as screen
 from starglance.actions import Result
-from starglance.ocr import Box
+from starglance.ocr import Box, Reader
 from starglance.screenshots import NoScreenshot
 from starglance.toolkit import Refused
 from starglance.toolmaterials import INERT, ORES
@@ -93,6 +93,39 @@ def test_words_that_are_read_together():
     assert [(r.share, r.price) for r in got.rows][1] == (25.0, 1234)
 
 
+def turned(some: list[Box], tilt: float, fan: float = 0.0) -> list[Box]:
+    """As it's seen from one side: lower to the right (or higher), and more so further down."""
+    out = []
+    for b in some:
+        by = round((tilt + fan * (b.cy - 250) / 1000) * ((b.x0 + b.x1) / 2 - 657))
+        out.append(Box(b.x0, b.y0 + by, b.x1, b.y1 + by, b.text, b.score))
+    return out
+
+
+MANY = [
+    ("BEXALITE (RAW)", "4.00%", "10,250"),
+    ("BORASE (ORE)", "12.00%", "28,400"),
+    ("COPPER (ORE)", "21.00%", "6,900"),
+    ("GOLD (ORE)", "15.00%", "712"),
+    ("INERT MATERIALS", "32.00%", "5"),
+    ("LARANITE (RAW)", "3.00%", "64"),
+    ("TUNGSTEN (ORE)", "13.00%", "12,330"),
+]
+
+
+@pytest.mark.parametrize("tilt", [-0.12, -0.06, -0.03, 0.0, 0.03, 0.06, 0.12])
+@pytest.mark.parametrize("fan", [-0.08, 0.0, 0.08])
+@pytest.mark.parametrize("lost", ["", "5", "712", "15.00%"])
+def test_at_an_angle_each_value_is_its_own_rows(tilt, fan, lost):
+    """Rows are so close that the next one's value is as high as this one's name (issue #428): what
+    wasn't found is empty, and never another's."""
+    some = [b for b in boxes(MANY, total="58661 aUEC") if b.text != lost]
+    got = screen.parse(turned(some, tilt, fan), ORES, INERT)
+    said = [(f"{r.share:.2f}%" if r.share else "", f"{r.price or 0:,}") for r in got.rows]
+    assert said == [(s if s != lost else "", v if v != lost else "0") for _, s, v in MANY]
+    assert (got.total, got.cargo) == (58661, 20.0)
+
+
 def test_each_value_is_rounded_and_the_sum_too():
     assert parse(total="25748 aUEC").adds_up is True
     assert parse(total="25846 aUEC").adds_up is False
@@ -101,9 +134,9 @@ def test_each_value_is_rounded_and_the_sum_too():
 
 def test_another_screen_is_no_offer(monkeypatch):
     for some in ([], [b for b in boxes() if b.text != "Acceptable Items"], boxes(rows=[])):
-        monkeypatch.setattr(screen, "read_part", lambda *_, some=some: some)
+        monkeypatch.setattr(screen, "cut", lambda *_: None)
         with pytest.raises(NoScreenshot) as e:
-            screen.read(Path("x"), None, ORES, INERT)
+            screen.read(Path("x"), SimpleNamespace(read=lambda _, some=some: some), ORES, INERT)
         assert e.value.said["code"] == "mining.read_no_sale"
 
 
@@ -170,6 +203,40 @@ def test_a_sum_that_isnt_made_up():
     assert not got["complete"] and got["notes"] == ["Total not read. Check each price."]
 
 
+def without(lost: str, rows=ROWS, **kw) -> screen.Offer:
+    got = screen.parse([b for b in boxes(rows, **kw) if b.text != lost], ORES, INERT)
+    assert got is not None
+    return got
+
+
+def test_the_last_price_follows_from_the_total():
+    got = suggest(without("12"))
+    assert got["complete"] and got["notes"] == [] and got["missing"] == []
+    assert got["worked_out"] == {"what": INERT, "kind": "inert", "price": 12}
+    assert {p["what"]: p["price"] for p in got["prices"]}[INERT] == 12
+    # Not of a list that goes on, nor for two of them, nor without the total.
+    for offer in (without("12", ROWS[1:3], total="1246 aUEC"), without("12", total="?")):
+        got = suggest(offer)
+        assert got["worked_out"] is None and not got["complete"]
+        assert got["missing"] == [{"what": INERT, "kind": "inert"}]
+        assert INERT not in {p["what"] for p in got["prices"]}
+
+
+def test_prices_that_cant_all_be_right_arent_filled_in():
+    """What it did on a real one: the same price twice, and more than the total (issue #428)."""
+    twice = parse([ROWS[0], ROWS[1], ("INERT MATERIALS", "50.00%", "20,500"), ROWS[3]])
+    got = suggest(twice)
+    assert got["prices"] == [] and len(got["missing"]) == 4 and not got["complete"]
+    assert got["notes"][0].startswith("Prices read: 46,234 of 25,746 aUEC.")
+    # Unless the reader itself wasn't sure of one: then it's that.
+    twice.rows[2].clear = False
+    got = suggest(twice)
+    assert got["worked_out"] == {"what": INERT, "kind": "inert", "price": 12} and got["complete"]
+    # Too little in a list that's all there is no better.
+    got = suggest(parse([ROWS[0], ROWS[1], ROWS[2], ("TUNGSTEN (ORE)", "15.00%", "2,500")]))
+    assert got["prices"] == [] and got["worked_out"] is None
+
+
 def test_a_long_list_adds_up_over_several_captures():
     before = json.loads(json.dumps(screen.carried(parse(ROWS[:3]))))
     offer = parse(ROWS[2:])
@@ -189,16 +256,30 @@ def test_a_long_list_adds_up_over_several_captures():
 # ---------------------------------------------------------------- for real, from a drawn picture
 
 
-def picture(path: Path, rows=ROWS) -> None:
+def picture(path: Path, rows=ROWS, tilt=0.0, **kw) -> None:
     from PIL import Image, ImageDraw, ImageFont
 
     shot = Image.new("RGB", (W * 2, H * 2), (12, 12, 14))
     draw = ImageDraw.Draw(shot)
     wallet = [(1500, 120, 16, "Wallet"), (1600, 120, 16, "987,654 aUEC")]
-    for x, y, h, text in [*words(rows), *wallet]:
+    for x, y, h, text in [*words(rows, **kw), *wallet]:
         font = ImageFont.load_default(size=h * 2 * 0.95)
         draw.text((x * 2, y * 2), text, fill=(235, 235, 235), font=font, anchor="lm")
+    if tilt:
+        turn = (1, 0, 0, -tilt, 1, tilt * 657 * 2)
+        shot = shot.transform(shot.size, Image.Transform.AFFINE, turn, Image.Resampling.BICUBIC)
     shot.save(path, quality=95)
+
+
+@pytest.mark.parametrize("tilt", [-0.06, 0.0, 0.06])
+@pytest.mark.parametrize("digit", ["1", "3", "7", "0", "8"])
+def test_a_digit_by_itself_is_read(tmp_path, tilt, digit):
+    """The text reader finds no line in one digit, but its unit is there and it can be read."""
+    pytest.importorskip("onnxruntime")
+    rows = [("INERT MATERIALS", "20.00%", digit), ("TUNGSTEN (ORE)", "80.00%", "6,420")]
+    picture(tmp_path / "a.jpg", rows, tilt, total="?")
+    got = screen.read(tmp_path / "a.jpg", Reader(), ORES, INERT)
+    assert [(r.what, r.price) for r in got.rows] == [(INERT, int(digit)), ("Tungsten", 6420)]
 
 
 def test_a_capture_fills_in_a_sale_and_saves_nothing(tmp_path):

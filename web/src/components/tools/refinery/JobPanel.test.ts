@@ -13,3 +13,8 @@ it("says where refined material is, also when nobody knows", () => {
   expect(panel({ place: "On me" })).not.toContain("at On me");
   expect(panel({})).not.toContain("null");
 });
+
+it("starts a move and a sale with where you are, and no move with where it is already", () => {
+  const at = (place: string) => (render(JobPanel, { props: { stock: { ...metal, place }, ships: [], here: "Example Station", form: pickForm(), now: 0, writes: true, slots: {}, ondone() {} } }).body.match(/value="Example Station"/g) ?? []).length;
+  expect([at("Other Station"), at("Example Station")]).toEqual([2, 1]);
+});
