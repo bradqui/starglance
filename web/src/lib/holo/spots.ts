@@ -71,6 +71,14 @@ export function dockDistance({ w, h, left, right, half, pitch, fov }: DockView):
   const up = half.y * Math.cos(pitch) + reach(half) * Math.abs(Math.sin(pitch));
   return Math.max((h * reach(half)) / (free * tan), up / (0.92 * tan));
 }
+/** How much closer still to come to a mount in a low strip (decision 460.1), as over a phone's list:
+ * there it's the height that keeps the whole ship small, and with a mount open its top and its
+ * bottom can be out of view. */
+export function stripUp(v: Pick<DockView, "w" | "h" | "half" | "pitch" | "fov">): number {
+  const whole = dockDistance({ ...v, left: 0, right: 0, down: 0 });
+  const across = dockDistance({ ...v, half: { ...v.half, y: 0 }, pitch: 0, left: 0, right: 0, down: 0 });
+  return Math.max(1.25, Math.min(1.9, (1.25 * whole) / across));
+}
 export const nearSide = (half: Size): number => reach(half) * 0.35;
 /** How far down the view the ship is drawn so that it's in the middle of it: from above, what's
  * nearer is larger and lower, and it would sit low. By its reach, so turning it moves nothing. */

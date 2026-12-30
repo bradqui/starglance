@@ -39,8 +39,8 @@
     prefs: Prefs;
     /** The live version ("5.0"). */
     patch: string | null;
-    /** It has the page to itself: closing goes back to the results. */
-    back: boolean;
+    /** It has the page to itself: closing goes back to the results. null: the way back is elsewhere. */
+    back: boolean | null;
     /** It can be added to a list from here. */
     adds: boolean;
     /** What's added is for this ship. */
@@ -70,7 +70,7 @@
   }
 </script>
 
-<div class="top">
+{#if back !== null}<div class="top">
   {#if back}
     <button type="button" class="set-btn" onclick={onclose}>{t("market.item.back")}</button>
   {:else}
@@ -78,7 +78,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
     </button>
   {/if}
-</div>
+</div>{/if}
 {#if failed}
   <p class="set-alert warn">{failed()}</p>
 {:else if item}
