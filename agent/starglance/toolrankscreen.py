@@ -1,5 +1,5 @@
 """Your rank with a faction, read from the Rep app of the game's mobiGlas on its own screenshot
-(spec decision 48W.1; ``toolshots.py`` for taking it). What it says is a **suggestion** for the
+(spec decision 479.1; ``toolshots.py`` for taking it). What it says is a **suggestion** for the
 Ledger's reputation, never saved here.
 
 The app says a rank's name in words, and which one is yours only by how it's drawn: there's a frame

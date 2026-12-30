@@ -8,7 +8,7 @@
   import { cameTo, count, findTracks, nothing, parseRep, signed, toGo, toNext, way, type Faction, type RankRead, type ReputationState } from "../../../lib/reputation";
   import { typedExample } from "../../../lib/typed";
 
-  let { of, read = null, onleave, s, all, now, back, writes, onpick, onclose }: { of: string; /** What the game's own screen said (48W.1). */ read?: RankRead | null; onleave?: () => void; s: ReputationState; all: Faction[] | null; now: number; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
+  let { of, read = null, onleave, s, all, now, back, writes, onpick, onclose }: { of: string; /** What the game's own screen said (479.1). */ read?: RankRead | null; onleave?: () => void; s: ReputationState; all: Faction[] | null; now: number; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
 
   const untold = $derived(of.startsWith("?") ? s.unsure.find((u) => u.title === of.slice(1)) : undefined);
   const other = $derived(all?.find((f) => f.id === of));

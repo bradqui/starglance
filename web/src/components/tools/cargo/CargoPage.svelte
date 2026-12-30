@@ -132,7 +132,7 @@
   });
   let factions = $state.raw<Faction[] | null>(null);
   let factionsFailed = $state(false);
-  /** The rank read from the game's Rep app, till it's set or left (decision 48W.1). */
+  /** The rank read from the game's Rep app, till it's set or left (decision 479.1). */
   let rankRead = $state.raw<RankRead | null>(null);
   const wantFactions = $derived((stands || sel?.is === "faction") && asks);
   const contractsRead = $derived(reps?.read);

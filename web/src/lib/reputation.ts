@@ -73,7 +73,7 @@ export interface ReputationState {
   unsure: Untold[];
 }
 
-/** Your rank as the game's Rep app has it (decision 48W.1): a suggestion, never saved by itself. */
+/** Your rank as the game's Rep app has it (decision 479.1): a suggestion, never saved by itself. */
 export interface RankRead {
   track: string;
   /** By its place among the ranks; null when it isn't clear which one is yours. */

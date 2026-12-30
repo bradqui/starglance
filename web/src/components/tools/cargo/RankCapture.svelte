@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Your rank from the game's Rep app, read from its own screenshot (decision 48W.1). Which faction
+  // Your rank from the game's Rep app, read from its own screenshot (decision 479.1). Which faction
   // it is comes from the picture, so the buttons are over the list; what was read opens there.
   import { Capturing, COUNTDOWN_S, type How } from "../../../lib/capture.svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";

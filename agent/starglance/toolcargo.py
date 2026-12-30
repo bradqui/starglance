@@ -1210,7 +1210,7 @@ class Cargo(Changing):
         return self._change("faction", work)
 
     async def do_rank_capture(self, ask: Ask) -> dict:
-        """The Rep app's page of a faction, read as your rank to set (decision 48W.1); ``delay``: as
+        """The Rep app's page of a faction, read as your rank to set (decision 479.1); ``delay``: as
         Capture Cargo's."""
         from . import toolrankscreen
 

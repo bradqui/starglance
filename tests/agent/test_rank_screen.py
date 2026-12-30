@@ -1,4 +1,4 @@
-"""Your rank with a faction, read from the game's Rep app (decision 48W.1). The faction, its ranks
+"""Your rank with a faction, read from the game's Rep app (decision 479.1). The faction, its ranks
 and the picture are made up: it's drawn here, laid out as the app has it."""
 
 import asyncio
