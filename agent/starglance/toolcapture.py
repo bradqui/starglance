@@ -28,7 +28,7 @@ async def capture(
 ) -> dict:
     """The cargo panel as a suggestion for Update contents of ``ship_id``: nothing is saved, and
     the picture is opened only to read its corner. With no panel there, a refinery terminal's list
-    of the same ship is read (decision 47Z.1). ``press`` and ``delay``: ``toolshots.take``.
+    of the same ship is read (decision 475.1). ``press`` and ``delay``: ``toolshots.take``.
     ``before``: what the last capture said, for a list that's longer than its panel."""
     toolshots.can_read()
     state = mining.state()
