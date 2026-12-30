@@ -219,7 +219,7 @@
   const boughtName = $derived(t("ledger.received.title"));
   const goneName = $derived(t("ledger.where.gone"));
   const history = $derived([
-    ...(shop ? [{ id: "bought", label: boughtName, n: inAll(shop), ask: asked, on: bought || tracks }] : []),
+    ...(shop ? [{ id: "bought", label: boughtName, n: missing ? inAll(shop) : joined(purchases).length, ask: asked, on: bought || tracks }] : []),
     ...(goneN || s?.gone_past ? [{ id: "gone", label: goneName, n: goneN, ask: false, on: gone }] : []),
   ]);
   const kindCalled = $derived(kinds.find((x) => x.id === kind)?.label ?? "");

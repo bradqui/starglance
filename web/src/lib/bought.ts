@@ -271,9 +271,9 @@ export function ofKind(p: Purchase, kind: string): boolean {
   if (kind.startsWith(UNDER)) return p.thing === "item" && p.kind === kind.slice(UNDER.length);
   return !!p.thing && !!SORTS.find((x) => x.id === kind)?.kinds?.includes(p.thing);
 }
-/** The filter by kind in Received. `all` false: not every one is here, so there are no numbers. */
+/** The filter by kind in Received, with how many rows each has. `all` false: not every one is here, so there are no numbers. */
 export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean): KindRow[] {
-  const line = (id: string, label?: string, under = false) => kindRow({ id, label, group: "things" }, all ? rows.filter((p) => ofKind(p, id)).length : null, { under });
+  const line = (id: string, label?: string, under = false) => kindRow({ id, label, group: "things" }, all ? joined(rows.filter((p) => ofKind(p, id))).length : null, { under });
   const some = (id: string) => rows.some((p) => ofKind(p, id));
   const out: KindRow[] = [];
   for (const x of SORTS.filter((x) => ["item", "ship", "material"].includes(x.id))) {

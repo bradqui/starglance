@@ -69,6 +69,8 @@ describe("what you bought", () => {
     expect(line(true)).toEqual([["Items", 4], ["- Ship parts and weapons", 1], ["- Food and drinks", 1], ["Ships", 1], ["Commodities", 1], ["Unknown type", 2]]);
     expect(line(false).every((x) => x[1] === null), "no numbers as long as some aren't here").toBe(true);
     expect(rows.filter((p) => ofKind(p, "")).length).toBe(7);
+    const pens = [1, 2, 3].map((i) => bought(`pen${i}`, { how: "looted", item: "pen" }));
+    expect(boughtKinds(state(), pens, true)[0].n, "as many as the rows there are").toBe(1);
     expect([untold(rows, ""), untold(rows, "item"), untold(rows, "item:food"), untold(rows, "?")]).toEqual([0, 1, 2, 0]);
   });
   it("says what waits for you before what's settled", () => {
