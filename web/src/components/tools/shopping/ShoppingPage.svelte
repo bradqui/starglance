@@ -450,7 +450,7 @@
                     {@const waits = waitsFor(l, materials)}
                     {@const ready = canCraft(l, materials)}
                     <div class="go" class:two={!ready || !edits}>
-                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
+                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if l.blueprint}<span class="note">{t("req.print.missing")}</span>{/if}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
                       <span class="note num">{t("req.craft.left", { n: String(l.left) })}</span>
                       {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>{t("req.craft.did", { n: String(ready) })}</button>{/if}
                     </div>
