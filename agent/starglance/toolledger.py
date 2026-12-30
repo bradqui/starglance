@@ -656,6 +656,30 @@ class Ledger:
         db.execute("UPDATE holdings SET kind = ?, what = ? WHERE id = ?", (kind, what, one))
         return one
 
+    def goods(self) -> list[tuple[str, str]]:
+        """The name and the game's id of every commodity in the records, what's gone too."""
+        sql = "SELECT DISTINCT what, COALESCE(what_id, '') FROM holdings WHERE kind = ?"
+        return [tuple(r) for r in self.db.execute(sql, (COMMODITY,))]
+
+    def refined(self, db: sqlite3.Connection, metals: dict[tuple[str, str], str]) -> None:
+        """Commodities that are what a refinery makes after all (``metals``: which of ``goods``,
+        and the name of each) are refined material from now on (decision 467.1), in the line
+        that's there of the same, with where they came from and what counts on them."""
+        for r in db.execute("SELECT * FROM holdings WHERE kind = ?", (COMMODITY,)).fetchall():
+            if (name := metals.get((r["what"], r["what_id"] or ""))) is None:
+                continue
+            key, there = (name, "refined", r["quality"]), None
+            if r["container_id"] is not None and r["phase"] == "moving":
+                there = self._line(r["container_id"], key)
+            elif r["container_id"] is None and r["phase"] == "available":
+                there = self._line_at(r["place_id"], key)
+            db.execute(
+                "UPDATE holdings SET kind = 'refined', what = ?, how = NULL WHERE id = ?",
+                (name, r["id"]),
+            )
+            if there is not None:
+                self._into(db, r, there, r["last_known"])
+
     # ------------------------------------------------------------ material
 
     def lines(self, cid: str, *kinds: str) -> dict[Key, sqlite3.Row]:
@@ -890,6 +914,12 @@ class Ledger:
             else:
                 self.move(db, eid, t=t, place=place, state="stored", phase="available")
             return eid
+        return self._into(db, row, there, t)
+
+    def _into(self, db: sqlite3.Connection, row: sqlite3.Row, there: sqlite3.Row, t: int) -> str:
+        """A line joins another of the same material, with where it came from and what counts on
+        it."""
+        eid = row["id"]
         db.execute(
             "UPDATE holdings SET amount = ?, source = ?, last_known = ? WHERE id = ?",
             (rounded(there["amount"] + row["amount"]), row["source"], t, there["id"]),

@@ -3,13 +3,14 @@
   // lists on the PC only offer the ones they know, which then have their section and picture.
   // Ships are picked from what the game's files know, once those are read (377.2). Material is told
   // by the SCU, as ore, refined or a trade good, with its quality if it has one (decision 448.1).
+  // Which of them is its name's to say, but for ore and what's made of it (467.1).
   import { untrack } from "svelte";
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { SHIPS } from "../../../lib/sections";
   import { parseScu } from "../../../lib/shopping.svelte";
-  import { askStuff, findThings, pickStuff, type Choice, type Stuff } from "../../../lib/suggest.svelte";
+  import { askStuff, findThings, kindsOf, pickStuff, type Choice, type Stuff } from "../../../lib/suggest.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Suggest from "../../settings/Suggest.svelte";
   import SectionTile from "../SectionTile.svelte";
@@ -27,7 +28,11 @@
   let n = $state(1);
   let to = $state<To>(untrack(() => into ?? { into: null, place: here }));
   const weighed = $derived(kind === "material");
-  let what = $state<Stuff["kind"]>("refined");
+  let said = $state<Stuff["kind"]>("refined");
+  /** Every material there is to offer, once it's asked for. */
+  let known = $state.raw<Stuff[]>([]);
+  const kinds = $derived(kindsOf(known, name));
+  const what = $derived(kinds.includes(said) ? said : kinds[0]);
   let some = $state("");
   let quality = $state("");
   const much = $derived(parseScu(some));
@@ -39,16 +44,13 @@
     if (typed.length < 2) return [];
     // The game's files may still be being read, so what there is is asked for again.
     if (!stuff || Date.now() - asked > 5000) ((stuff = askStuff().catch(() => [])), (asked = Date.now()));
-    const all = await stuff;
-    // A name typed in full says what it is, unless it's both ore and what's made of it.
-    const same = all.filter((s) => s.name.toLowerCase() === typed.toLowerCase());
-    if (same.length === 1) what = same[0].kind;
-    return pickStuff(all, typed);
+    known = await stuff;
+    return pickStuff(known, typed);
   }
   let picked = $state.raw<Stuff | null>(null);
   function chooseStuff(c: Choice | null) {
     picked = c && "stuff" in c ? (c.stuff as Stuff) : null;
-    if (picked) what = picked.kind;
+    if (picked) said = picked.kind;
   }
   const isShip = $derived(item ? item.section === SHIPS : kind === "ship");
   const most = $derived(isShip ? 20 : 9999);
@@ -93,7 +95,7 @@
   {/if}
   <div class="fields">
     {#if weighed}
-      <label class="set-field"><span>{t("ledger.add.kind")}</span><select class="set-select" bind:value={what}>{#each ["refined", "ore", "commodity"] as const as k (k)}<option value={k}>{t(`ledger.kind.${k}`)}</option>{/each}</select></label>
+      <label class="set-field"><span>{t("ledger.add.kind")}</span><select class="set-select" disabled={kinds.length === 1} bind:value={() => what, (k) => (said = k)}>{#each kinds as k (k)}<option value={k}>{t(`ledger.kind.${k}`)}</option>{/each}</select></label>
       <label class="set-field"><span>{t("req.unit.scu")}</span><input class="set-input num" inputmode="decimal" maxlength="9" autocomplete="off" bind:value={some} /></label>
       {#if what !== "commodity"}<label class="set-field"><span>{t("req.form.quality")}</span><input class="set-input num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder={t("ledger.optional")} bind:value={quality} /></label>{/if}
     {:else}

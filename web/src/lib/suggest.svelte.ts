@@ -120,6 +120,14 @@ export function pickStuff(all: Stuff[], q: string): (Choice & { stuff: Stuff })[
     .slice(0, OFFERED)
     .map((stuff) => ({ label: stuff.name, sub: t(`ledger.kind.${stuff.kind}`), id: `${stuff.kind} ${stuff.name}`, stuff }));
 }
+const KINDS: Stuff["kind"][] = ["refined", "ore", "commodity"];
+/** What material of this name can be: what's known by it, ore and what's made of it at most. A
+ * name nobody knows can be any of them (decision 467.1). */
+export function kindsOf(all: Stuff[], name: string): Stuff["kind"][] {
+  const typed = name.trim().toLowerCase();
+  const known = KINDS.filter((k) => all.some((s) => s.kind === k && s.name.toLowerCase() === typed));
+  return known.length ? known : KINDS;
+}
 /** Every material, by the player's game files. They're read when this is asked, so for a while
  * it's a shorter list: it's asked again as the page types on. */
 export const askStuff = () => toolCall<{ all: Stuff[] }>("cargo", { action: "materials" }).then((r) => r.all);

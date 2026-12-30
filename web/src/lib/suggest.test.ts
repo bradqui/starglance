@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lists } from "./lists.svelte";
-import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, pickStuff, type KnownPlaces, type Stuff } from "./suggest.svelte";
+import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, kindsOf, pickStuff, type KnownPlaces, type Stuff } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -51,6 +51,17 @@ describe("asking the PC", () => {
     await askPlaces(70_000);
     expect(asked).toBe(3);
   });
+});
+
+it("a name says what material is, and only one nobody knows can be anything", () => {
+  const all: Stuff[] = [
+    { name: "Shinium", kind: "ore", id: "a" },
+    { name: "Shinium", kind: "refined", id: "b" },
+    { name: "Example Scrap", kind: "commodity", id: "c" },
+  ];
+  expect(kindsOf(all, " shinium ")).toEqual(["refined", "ore"]);
+  expect(kindsOf(all, "Example Scrap")).toEqual(["commodity"]);
+  expect([kindsOf(all, "Shin"), kindsOf([], "Shinium")]).toEqual([["refined", "ore", "commodity"], ["refined", "ore", "commodity"]]);
 });
 
 it("offers ore and what's made of it by one name, told apart, as many as fit", () => {

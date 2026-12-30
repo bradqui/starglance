@@ -6,7 +6,7 @@ import json
 import pytest
 from starglance.buying import Bought
 from starglance.toolkit import Ask
-from starglance.toolledger import COMMODITY
+from starglance.toolledger import COMMODITY, HAD
 from starglance.toolmaterials import ORES, Material, Materials
 from starglance_shared import uex
 
@@ -40,7 +40,15 @@ def rule() -> Materials:
         ({"name": "Shinium (Ore)"}, ("ore", "Shinium", ORE)),
         ({"name": "Raw  Shinium"}, ("ore", "Shinium", ORE)),
         ({"name": "Shinium", "kind": "ore"}, ("ore", "Shinium", ORE)),
-        ({"name": "Shinium", "kind": COMMODITY}, (COMMODITY, "Shinium", None)),
+        # Refined metal is goods too: which it is, the name says (467.1).
+        ({"name": "Shinium", "kind": COMMODITY}, ("refined", "Shinium", METAL)),
+        ({"name": "Shinium", "item": METAL, "kind": COMMODITY}, ("refined", "Shinium", METAL)),
+        ({"name": "Raw Shinium", "kind": COMMODITY}, ("ore", "Shinium", ORE)),
+        ({"name": "Example Scrap", "kind": "refined"}, (COMMODITY, "Example Scrap", SCRAP)),
+        ({"name": "x", "item": SCRAP, "kind": "refined"}, (COMMODITY, "Example Scrap", SCRAP)),
+        ({"name": "gold", "kind": COMMODITY}, ("refined", "Gold", None)),
+        ({"name": "Whatsit", "kind": COMMODITY}, (COMMODITY, "Whatsit", None)),
+        ({"name": "Example Scrap", "kind": "ore"}, ("ore", "Example Scrap", None)),
         ({"name": "example scrap"}, (COMMODITY, "Example Scrap", SCRAP)),
         ({"name": "Pebblite"}, ("ore", "Pebblite", ROCK)),
         # Names the files don't have, as a price list writes them: ours to know, or typed.
@@ -144,9 +152,71 @@ def test_whats_offered_is_the_files_own_and_what_the_price_lists_name_besides(ru
     assert len(bare) == 2 * len(ORES) + 1 and Material("ore", "Gold") in bare
 
 
+def test_goods_by_an_ores_name_are_whats_made_of_it():
+    """Also where the files don't link the two, or have only the ore."""
+    files = {
+        METAL: {"name": "Shinium", "kind": "trade"},
+        ORE: {"name": "Shinium (Ore)", "kind": "trade"},
+    }
+    rule = Materials(files)
+    assert [(m.name, m.kind) for m in rule.every()] == [("Shinium", "refined"), ("Shinium", "ore")]
+    assert rule.of("Shinium") == rule.of("Shinium", kind=COMMODITY) == rule.of("", METAL)
+    only = Materials({ORE: files[ORE]})
+    assert only.of("Shinium", kind=COMMODITY)[:2] == ("refined", "Shinium")
+    # What's made of this one has another name, so its own is the ore's.
+    ice = {ORE: {"name": "Raw Glimmer", "kind": "trade", "raw": METAL}, METAL: FILES[METAL]}
+    assert Materials(ice).of("Glimmer", kind=COMMODITY)[:2] == ("ore", "Glimmer")
+
+
 @pytest.fixture
 def book() -> Book:
     return Book(FILES)
+
+
+def test_metal_kept_as_other_goods_becomes_refined(book):
+    """An entry made before the name decided it, or before the files knew: one line with what's
+    there of the same, nothing twice, nothing lost."""
+    ship = book.do("add", name="Hull", kind="ship")["thing"]
+    here = add(book, "Shinium", "refined", 1, place=STATION)
+    aboard = add(book, "Shinium", "refined", 2, into=ship)
+    led, kept = book.led, {"unit": "SCU", "t": T0, "source": "entered"}
+    with book.tools.store.write() as db:
+        ids = [
+            led.add(db, COMMODITY, "Shinium", amount=n, **kept, **where)
+            for n, where in (
+                (0.004, {"place": STATION, "state": "stored"}),
+                (3, {"inside": ship, "how": "stowed", "state": "aboard", "phase": "moving"}),
+                (5, {"place": "Elsewhere", "state": "stored"}),
+            )
+        ]
+        for eid, n in zip(ids, (0.004, 3, 5), strict=True):
+            led.set_came(db, eid, {HAD: n})
+        lost = led.part(db, ids[2], 1, "lost", T0)
+        scrap = led.add(db, COMMODITY, "Example Scrap", amount=7, **kept, state="stored")
+    book.tools.bought.know(FILES)
+    things = {t["id"]: t for t in book.c.state()["things"] if t["unit"] == "SCU"}
+    assert {i: (t["kind"], t["n"]) for i, t in things.items()} == {
+        here["id"]: ("refined", 1.004),
+        aboard["id"]: ("refined", 5),
+        ids[2]: ("refined", 4),
+        scrap: (COMMODITY, 7),
+    }
+    assert led.came(here["id"]) == {HAD: 1.004} and led.fill(ship) == 5
+    row = book.tools.store.db.execute("SELECT kind FROM holdings WHERE id = ?", (lost,)).fetchone()
+    assert row["kind"] == "refined"
+    changes = book.tools.store.db.total_changes
+    book.tools.bought.know(FILES)
+    assert book.tools.store.db.total_changes == changes, "once is enough"
+    # And what's undone since is as it was.
+    done = book.do("used", id=here["id"], amount=0.004)
+    book.do("undo", rev=done["undo"])
+    assert book.c.state()["things"] and led.entry(here["id"])["amount"] == 1.004
+
+
+def test_what_a_page_sends_doesnt_make_metal_other_goods(book):
+    a = add(book, "Shinium", COMMODITY, 1, quality=640, place=STATION)
+    b = add(book, "Shinium", "refined", 2, quality=640, place=STATION)
+    assert (b["id"], b["kind"], b["n"], b["quality"]) == (a["id"], "refined", 3, 640)
 
 
 def add(book, name, kind, amount=2.5, **more) -> dict:
