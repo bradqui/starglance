@@ -16,6 +16,8 @@ from starglance import lanview, publiclists
 from starglance.localserver import LocalServer
 from starglance.publiclists import PublicLists
 from starglance.runtime import Pipeline
+from starglance.toolledger import COMMODITY
+from starglance.toolmaterials import Materials
 from starglance_shared import Location, Snapshot, prices, uex
 from starglance_shared.prices import (
     ELSEWHERE,
@@ -346,8 +348,8 @@ def test_a_ship_is_known_by_its_price_not_its_rent(catalog):
 
 
 def test_pages_of_results_never_overlap(catalog):
-    first = catalog.search(sort="name", limit=40)
-    rest = catalog.search(sort="name", limit=40, offset=40)
+    first = catalog.search(sort="name", limit=60)
+    rest = catalog.search(sort="name", limit=60, offset=60)
     assert first["total"] == len(first["rows"]) + len(rest["rows"])
     assert not {r["id"] for r in first["rows"]} & {r["id"] for r in rest["rows"]}
     assert len(catalog.search(limit=10_000)["rows"]) <= prices.MAX_ROWS
@@ -578,7 +580,7 @@ def test_every_commodity_is_in_a_section_of_its_own_sold_or_not():
     """Decision 454.1."""
     cat = goods_market()
     section = next(s for s in cat.sections() if s["name"] == MATERIALS)
-    assert section["n"] == 8 and {"name": "Gas", "n": 1} in section["categories"]
+    assert section["n"] == 14 and {"name": "Minerals", "n": 3} in section["categories"]
     rows = {r["name"]: r for r in cat.search(section=MATERIALS)["rows"]}
     assert rows["Titanium"]["low"] == 700 and rows["Titanium"]["ways"] == ["buy"]
     assert rows["Titanium (Ore)"]["near"] is None and rows["Titanium (Ore)"]["ways"] == []
@@ -597,6 +599,20 @@ def test_every_commodity_is_in_a_section_of_its_own_sold_or_not():
     assert all(o["old"] is (o["price"] == 700) for o in item["offers"]), "15 days, for these"
     assert cat.item(rows["Example Gas"]["id"])["offers"] == []
     assert rows["Example Gas"]["id"] == "00000000-0000-0000-0000-0000000007d6", "the game's own"
+
+
+def test_uexs_kinds_and_marks_are_put_in_order():
+    """Its spellings of one kind are one, and its "raw" says a gem or a seed is ore."""
+    goods = {g.name: g for g in goods_market().goods.values()}
+    kinds = {n: g.category for n, g in goods.items()}
+    assert kinds["Example Gem"] == kinds["Example Ice (Raw)"] == "Minerals"
+    assert kinds["Test Panel"] == kinds["Test Coating"] == "Manufactured goods"
+    assert kinds["Example Seed"] == "Plants and animals" and kinds["Sample Alloy"] == OTHER
+    ore = {n for n, g in goods.items() if g.form == "ore"}
+    assert ore == {"Titanium (Ore)", "Example Ice (Raw)", "Shinium (Ore)"}
+    rule = Materials({})
+    assert rule.listed("Example Gem", form=goods["Example Gem"].form).kind == COMMODITY
+    assert rule.listed("Example Ice (Raw)", form="ore")[:2] == ("ore", "Example Ice")
 
 
 def test_a_commoditys_name_is_never_an_items():

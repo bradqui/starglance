@@ -9,7 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
-  import { MATERIALS } from "../../../lib/sections";
+  import { categorySaid, MATERIALS } from "../../../lib/sections";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -86,8 +86,8 @@
   <p class="set-alert warn">{failed()}</p>
 {:else if item}
   <ItemPicture {item} {prefs}>
-    <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
-    <h2 class="display">{nameSaid(item.name, item.category, item.twin)}</h2>
+    <p class="sub">{item.section}{item.category !== item.section ? ` › ${categorySaid(item.section, item.category)}` : ""}</p>
+    <h2 class="display">{nameSaid(item.name, categorySaid(item.section, item.category), item.twin)}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, noteSaid(item)].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />

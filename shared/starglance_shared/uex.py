@@ -188,17 +188,39 @@ def _good(r: dict) -> dict | None:
     }
 
 
+KINDS = {
+    "Metals": ("metal", "alloy"),
+    "Minerals": ("mineral", "minteral", "nonmetal", "rawmaterials", "liquid"),
+    "Gases and chemicals": ("gas", "halogen", "chemical", "explosive"),
+    "Fuel": ("fuel",),
+    "Ammunition": ("ammunition",),
+    "Food and farming": ("food", "agricultural", "seed"),
+    "Medical": ("medical", "medicine"),
+    "Plants and animals": ("natural", "animal", "organic", "organics"),
+    "Manufactured goods": ("manmade", "electronics", "crafting"),
+    "Construction and scrap": ("scrap", "waste"),
+    "Vice": ("vice", "drug"),
+}
+"""UEX has dozens of kinds of commodity, some of them twice by another spelling (as ``norm`` has
+them): ours, for the Market. Any other is ``OTHER``. The page has a word for each in every
+language (``lib/sections.ts``)."""
+_KIND = {uexs: ours for ours, all_ in KINDS.items() for uexs in all_}
+_RAW = re.compile(r"\((?:ore|raw)\)$", re.IGNORECASE)
+
+
 def _commodity(r: dict) -> dict | None:
     name = _text(r, "name")
     if not name:
         return None
-    raw, refined = _int(r.get("is_raw")), _int(r.get("is_refined"))
+    # UEX's "raw" is whatever comes out of the ground, a plant too. It's ore when it can be
+    # refined, or is called so: neither mark is on all of them.
+    ore = _RAW.search(name) or (_int(r.get("is_raw")) and _int(r.get("is_refinable")))
     return {
         "id": _int(r.get("id")),
         "name": name,
         "kind": _text(r, "kind"),
         "game": _text(r, "uuid"),
-        "is": "ore" if raw and not refined else "refined" if refined and not raw else "",
+        "is": "ore" if ore else "refined" if _int(r.get("is_refined")) else "",
     }
 
 
@@ -301,7 +323,9 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
     named = lists.get("commodities", [])
     ids = _ids(named, "c")
     goods = {
-        c["id"]: Thing(ids[c["id"]], c["name"], MATERIALS, c["kind"] or OTHER, form=c["is"])
+        c["id"]: Thing(
+            ids[c["id"]], c["name"], MATERIALS, _KIND.get(norm(c["kind"]), OTHER), form=c["is"]
+        )
         for c in named
     }
     for p in lists.get("commodities_prices_all", []):
