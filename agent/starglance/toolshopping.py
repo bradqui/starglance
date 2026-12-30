@@ -1937,7 +1937,7 @@ class Shopping(Changing):
         weighed = WEIGHED if kinds & {*WEIGHED} else ()
         spare = self.ledger.spare(*{*THINGS, *weighed, *kinds}) if needs else []
         ore = self.ledger.entries(ORE) if MATERIAL in kinds else []
-        known = self.sessions.blueprints.known() if needs else Known({}, {})
+        known = self.sessions.blueprints.known() if needs else Known({}, {}, [])
         lists = []
         for r in self._lists():
             rows = needs[r["id"]]

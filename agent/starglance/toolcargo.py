@@ -671,7 +671,11 @@ class Cargo(Changing):
             "models": len(facts.ships) if (facts := self.sessions.ships) is not None else 0,
             "blueprints": self.sessions.blueprints.state(),
             "reputation": self.sessions.reputation.state(),
-            "bought": {**self.sessions.bought.state(since), **self._sales()},
+            "bought": {
+                **self.sessions.bought.state(since),
+                "prints": self.sessions.blueprints.received_rows(since),
+                **self._sales(),
+            },
             "boarded": self.sessions.boarded.state(),
             "undo": self.undo_state(),
         }
@@ -1171,7 +1175,7 @@ class Cargo(Changing):
     def do_unlearned(self, ask: Ask) -> dict:
         """You haven't got these, whoever said so. The game's log has to say it anew."""
         known = self.sessions.blueprints
-        have, unsure = known.known()
+        have, unsure, _ = known.known()
         if name := ask.text("name"):
             row = unsure.get(plain(name))
             if row is None:

@@ -1,8 +1,8 @@
 <script lang="ts">
-  // Everything you received, by day, the newest first (decisions 408.1 and 492.1): tracked or not, named or not.
+  // Everything you received, by day, the newest first (decisions 408.1, 492.1, and 493.1): tracked or not, named or not.
   // What isn't shown is said: what a kind leaves out, what's older than the days that are shown
   // (411.2). What was taken back is at the foot, to put back.
-  import { aUEC, byDay, clock, dated, daySaid, eachOf, findBought, firstRows, idsOf, mark, muchOf, nameOf, ofKind, sectionOf, UNKNOWN, untold, wayOf, waySaid, waysIn, type BoughtState, type Purchase, type Way } from "../../../lib/bought";
+  import { aUEC, byDay, clock, dated, daySaid, eachOf, findBought, findLearned, firstRows, idsOf, isPrint, mark, mixed, muchOf, nameOf, ofKind, sectionOf, UNKNOWN, untold, wayOf, waySaid, waysIn, type BoughtState, type Learned, type Purchase, type Way } from "../../../lib/bought";
   import { onMe, samePlace, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t, whole } from "../../../lib/lang/lang.svelte";
@@ -15,6 +15,8 @@
     s,
     rows,
     waiting,
+    prints = [],
+    sectionOfPrint,
     more,
     failed,
     days: span,
@@ -28,6 +30,7 @@
     asks,
     chosen,
     onpick,
+    onprint,
     onway,
     onkind,
     ontracked,
@@ -38,6 +41,10 @@
     rows: Purchase[];
     /** From further back, and only here as they wait for an answer. */
     waiting: Purchase[];
+    /** The blueprints, the newest first. */
+    prints?: Learned[];
+    /** The price lists' section a blueprint is drawn as; undefined for one that can't be told. */
+    sectionOfPrint?: (id: string | null) => string | undefined;
     /** How many aren't here yet, and whether getting them failed. */
     more: number;
     failed: boolean;
@@ -57,6 +64,8 @@
     asks: boolean;
     chosen: string | null;
     onpick: (id: string) => void;
+    /** A blueprint opens on its own page. */
+    onprint?: (b: Learned) => void;
     onway: (way: Way | "") => void;
     onkind: (id: string) => void;
     ontracked: () => void;
@@ -74,12 +83,13 @@
   const ways = $derived(waysIn([...rows, ...waiting], way));
   const like = (all: Purchase[]) => findBought(s, all, q).filter((p) => !way || wayOf(p) === way);
   const find = (all: Purchase[]) => like(all).filter((p) => ofKind(p, kind));
-  const every = $derived(byDay(find(rows), now, rows));
+  const every = $derived(byDay(mixed(find(rows), way ? [] : findLearned(prints, q, kind)), now, rows));
   const days = $derived(firstRows(every, most));
   /** How many rows there are for `most` of them: several of the same can be one. */
   const found = $derived(every.reduce((n, d) => n + d.rows.length, 0));
   const early = $derived(find(waiting));
   const back = $derived(find(s.back));
+  const past = $derived(s.past + (s.prints?.past ?? 0));
   const without = $derived(untold(like([...rows, ...waiting]), kind));
   const none = $derived(!found && !early.length && !back.length);
 
@@ -108,6 +118,14 @@
   </button>
 {/snippet}
 
+{#snippet learned(b: Learned)}
+  <button type="button" class="item pictured" data-row={b.id} onclick={() => onprint?.(b)}>
+    <SectionTile section={sectionOfPrint?.(b.print) ?? sectionOf({ kind: null })} />
+    <span class="what"><span class="name">{b.name}</span><span class="sub">{[t("ledger.fold.blueprint"), clock(b.t)].join(" · ")}</span></span>
+    {#if b.print === null && s.read}<span class="chip warn">{t("ledger.fold.pick")}</span>{/if}
+  </button>
+{/snippet}
+
 <div class="head">
   <div class="row">
     <h2 class="title">{t("ledger.received.title")}{#if kind}<span class="muted about">{called}</span>{/if}</h2>
@@ -132,7 +150,7 @@
   {/if}
   {#each days as d (d.key)}
     <h3 class="group">{d.label}<span class="note num">{daySaid(d)}</span></h3>
-    {#each d.rows as p (p.id)}{@render row(p, "")}{/each}
+    {#each d.rows as p (p.id)}{#if isPrint(p)}{@render learned(p)}{:else}{@render row(p, "")}{/if}{/each}
   {/each}
   {#if found > most}
     <div class="more"><button type="button" class="set-btn" onclick={() => (most += STEP)}>{found - most > STEP ? t("ledger.more.show", { n: whole(STEP), of: whole(found - most) }) : t("ledger.more.rest", { n: whole(found - most) })}</button></div>
@@ -141,8 +159,8 @@
     <p class="none">{kind === UNKNOWN && !q && !way ? t("ledger.bought.none.kinds") : t("ledger.none.like")}</p>
   {:else if none && !more}
     <div class="none">
-      <p><b>{s.past ? t("ledger.received.none.days", { n: span }) : t("ledger.received.none.yet")}</b></p>
-      {#if !s.past}<p>{t("ledger.bought.none.how")}</p>{/if}
+      <p><b>{past ? t("ledger.received.none.days", { n: span }) : t("ledger.received.none.yet")}</b></p>
+      {#if !past}<p>{t("ledger.bought.none.how")}</p>{/if}
     </div>
   {/if}
   {#if more}
@@ -161,7 +179,7 @@
       </div>
     {/each}
   {/if}
-  {#if s.past}<p class="note full">{t("ledger.older.gone_past", { n: s.past })}</p>{/if}
+  {#if past}<p class="note full">{t("ledger.older.gone_past", { n: past })}</p>{/if}
 </div>
 
 <style>

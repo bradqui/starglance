@@ -1,7 +1,7 @@
 // What you received, by the game's log, in the Ledger: what you bought (spec decisions 408.1, 408.2 and
 // 406.1 to 406.3) and what came another way (492.1). It comes in the live feed with the rest of the
 // Ledger; older ones are asked for.
-import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
+import { amount, BLUEPRINTS, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
 import { commoditySaid } from "./commodity";
 import { maybe, t, when, whole } from "./lang/lang.svelte";
 import { SECTIONS } from "./sections";
@@ -54,6 +54,20 @@ export interface Purchase {
   /** These lists could count it: only when you want to be asked. */
   wanted: Counted[];
 }
+/** A blueprint you received (decision 493.1): something you know, so it's no thing of yours and has its own
+ * page. The log says neither where nor for what. */
+export interface Learned {
+  id: string;
+  how: "blueprint";
+  t: number;
+  /** As the log says it. */
+  name: string;
+  /** Which one it is, by the game's id; null: that can't be told. */
+  print: string | null;
+}
+/** Whatever is a row in Received. */
+export type Received = Purchase | Learned;
+export const isPrint = (x: Received): x is Learned => x.how === "blueprint";
 export interface Counted {
   need: string;
   list: string;
@@ -92,6 +106,9 @@ export interface BoughtState {
   past: number;
   /** Taken back, the last few. */
   back: Purchase[];
+  /** The blueprints within those days, the newest first, and how many are from before them; an older
+   * agent sends none. */
+  prints?: { rows: Learned[]; past: number };
   /** Sales to ask about (decision 410.1); an older agent sends none. */
   sold?: SaleSeen[];
   /** An item's sale is asked about, or recorded by itself (decision 410.3). */
@@ -118,7 +135,7 @@ export async function askOlder(s: BoughtState): Promise<Purchase[]> {
 export const askBehind = (of: string[]) => toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", of }).then((r) => r.rows);
 
 /** Every record a row is of. */
-export const idsOf = (p: Purchase): string[] => p.ids ?? [p.id];
+export const idsOf = (p: Received): string[] => (isPrint(p) ? [p.id] : (p.ids ?? [p.id]));
 export const wayOf = (p: Purchase): Way => p.how ?? "bought";
 /** The word for it, as a list in Requisitions has it too. */
 export const waySaid = (way: Way): string => (way === "looted" ? t("req.by.looted") : t("req.by.bought"));
@@ -166,7 +183,7 @@ const DRAWN: Record<string, string> = {
 };
 /** A section's name, as the price lists have it, for its id. */
 const sectionNamed = (id: string): string => Object.keys(SECTIONS).find((name) => SECTIONS[name].id === id) ?? "";
-export const sectionOf = (p: Purchase): string => sectionNamed(DRAWN[p.kind ?? "rest"] ?? DRAWN.rest);
+export const sectionOf = (p: { kind: string | null }): string => sectionNamed(DRAWN[p.kind ?? "rest"] ?? DRAWN.rest);
 
 export const nameOf = (p: { name: string | null }): string => p.name ?? t("ledger.bought.unnamed");
 export const kindOf = (s: BoughtState, id: string | null): Kind | undefined => s.kinds.find((k) => k.id === id);
@@ -196,7 +213,7 @@ export const whenSaid = (at: number, now: number): string => t("ledger.bought.wh
 export interface Day {
   key: string;
   label: string;
-  rows: Purchase[];
+  rows: Received[];
   /** What these cost, and what all of that day did. */
   paid: number;
   all: number;
@@ -206,17 +223,17 @@ const TOGETHER_MS = 5 * 60_000;
 /** Loot comes in bursts, one line of the log for each: the same thing from the same place, minutes
  * apart, is one row, as long as the same became of it. A purchase is a row of its own, as it has
  * its price. Newest first, and a row goes by the id of its oldest, which a later one doesn't change. */
-export function joined(rows: Purchase[]): Purchase[] {
+export function joined<T extends Received>(rows: T[]): T[] {
   const lines = (xs: Counted[]) => xs.map((x) => `${x.need} ${!!x.done}`).join();
   const last = new Map<string, number>();
-  const out: Purchase[][] = [];
+  const out: T[][] = [];
   for (const p of rows) {
-    const key = wayOf(p) === "bought" ? p.id : JSON.stringify([new Date(p.t).toDateString(), p.how, p.item, p.name, p.unit, p.sure, p.place, !!p.entries.length, p.became, lines(p.counts), lines(p.wanted)]);
+    const key = isPrint(p) || wayOf(p) === "bought" ? p.id : JSON.stringify([new Date(p.t).toDateString(), p.how, p.item, p.name, p.unit, p.sure, p.place, !!p.entries.length, p.became, lines(p.counts), lines(p.wanted)]);
     const at = last.get(key);
     if (at !== undefined && out[at].at(-1)!.t - p.t <= TOGETHER_MS) out[at].push(p);
     else last.set(key, out.push([p]) - 1);
   }
-  return out.map((parts) => (parts.length > 1 ? together(parts) : parts[0]));
+  return out.map((parts) => (parts.length > 1 ? (together(parts as Purchase[]) as T) : parts[0]));
 }
 function together(parts: Purchase[]): Purchase {
   const sum = (of: (p: Purchase) => number) => parts.reduce((n, p) => n + of(p), 0);
@@ -235,22 +252,23 @@ function together(parts: Purchase[]): Purchase {
 }
 
 /** By the day they came, the newest first. `every`: all of them, when `rows` are what a filter left. */
-export function byDay(rows: Purchase[], now: number, every: Purchase[] = rows): Day[] {
-  const keyOf = (p: Purchase) => new Date(p.t).toDateString();
+export function byDay(rows: Received[], now: number, every: Received[] = rows): Day[] {
+  const keyOf = (p: Received) => new Date(p.t).toDateString();
+  const cost = (p: Received) => (isPrint(p) ? 0 : p.paid);
   const spent = new Map<string, number>();
-  for (const p of every) spent.set(keyOf(p), (spent.get(keyOf(p)) ?? 0) + p.paid);
+  for (const p of every) spent.set(keyOf(p), (spent.get(keyOf(p)) ?? 0) + cost(p));
   const out = new Map<string, Day>();
   for (const p of rows) {
     const key = keyOf(p);
     if (!out.has(key)) out.set(key, { key, label: dayOf(p.t, now), rows: [], paid: 0, all: spent.get(key) ?? 0 });
     const day = out.get(key)!;
     day.rows.push(p);
-    day.paid += p.paid;
+    day.paid += cost(p);
   }
   for (const day of out.values()) day.rows = joined(day.rows);
   return [...out.values()];
 }
-/** "12,930 aUEC", and of how much when a filter leaves something out; "" for a day of loot only. */
+/** "12,930 aUEC", and of how much when a filter leaves something out; "" for a day that cost nothing. */
 export const daySaid = (d: Day): string => (!d.paid ? "" : d.paid === d.all ? aUEC(d.all) : t("ledger.bought.day.of", { paid: whole(Math.round(d.paid)), all: whole(Math.round(d.all)) }));
 /** The first `most` rows, still under their days, whose sums stay the whole day's. */
 export function firstRows(days: Day[], most: number): Day[] {
@@ -272,7 +290,7 @@ export function ofKind(p: Purchase, kind: string): boolean {
   return !!p.thing && !!SORTS.find((x) => x.id === kind)?.kinds?.includes(p.thing);
 }
 /** The filter by kind in Received. `all` false: not every one is here, so there are no numbers. */
-export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean): KindRow[] {
+export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean, prints = 0): KindRow[] {
   const line = (id: string, label?: string, under = false) => kindRow({ id, label, group: "things" }, all ? rows.filter((p) => ofKind(p, id)).length : null, { under });
   const some = (id: string) => rows.some((p) => ofKind(p, id));
   const out: KindRow[] = [];
@@ -281,7 +299,9 @@ export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean): Kin
     // (a suit is a thing here, and with the ships in What's tracked: under Items it's only an item)
     if (x.id === "item") out.push(...s.kinds.filter((k) => k.id !== "ships" && some(UNDER + k.id)).map((k) => line(UNDER + k.id, kindName(k), true)));
   }
-  return some(UNKNOWN) ? [...out, line(UNKNOWN, t("ledger.bought.kind_unknown"))] : out;
+  if (some(UNKNOWN)) out.push(line(UNKNOWN, t("ledger.bought.kind_unknown")));
+  if (prints) out.push(kindRow(SORTS.find((x) => x.id === BLUEPRINTS)!, prints));
+  return out;
 }
 /** How many a kind leaves out because nobody can say what they are. */
 export const untold = (rows: Purchase[], kind: string): number => (kind && kind !== UNKNOWN ? rows.filter((p) => p.kind === null && !ofKind(p, kind)).length : 0);
@@ -297,6 +317,15 @@ export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchas
     return words.every((w) => text.includes(w));
   });
 }
+
+/** The blueprints a search and a kind leave: every word of it in the name or what it is. */
+export function findLearned(rows: Learned[], q: string, kind = ""): Learned[] {
+  if (kind && kind !== BLUEPRINTS) return [];
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? rows.filter((b) => words.every((w) => `${b.name} ${t("ledger.fold.blueprint")}`.toLowerCase().includes(w))) : rows;
+}
+/** Two lists that are each the newest first, as one. */
+export const mixed = (rows: Purchase[], prints: Learned[]): Received[] => (prints.length ? [...rows, ...prints].sort((a, b) => b.t - a.t) : rows);
 
 /** What a row says of it, what waits for an answer first; null when there's nothing to say. */
 export function mark(p: Purchase): { text: string; tone: "warn" | "on" | "waychip listed" | "" } | null {

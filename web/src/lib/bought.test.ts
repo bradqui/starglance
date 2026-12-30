@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import en from "../lang/en.json";
-import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, firstRows, inAll, joined, kindName, likely, mark, ofKind, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
+import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
@@ -54,6 +54,13 @@ describe("what you bought", () => {
     expect(ids([bought("b"), bought("a")]), "a purchase has its price").toEqual(["b", "a"]);
     const listed = (id: string, min: number) => loot(id, min, { entries: [`${id}1`], left: 1, counts: [need] });
     expect(joined([listed("b", 0), listed("a", 1)])[0]).toMatchObject({ entries: ["b1", "a1"], left: 2, counts: [{ ...need, n: 2 }] });
+  });
+  it("finds a blueprint by its name or by what it is, and has its kind in the filter", () => {
+    const b = { id: "b", how: "blueprint" as const, t: NOON, name: "Test Rifle", print: "rifle" };
+    expect([findLearned([b], "rifle blue"), findLearned([b], "cola"), findLearned([b], "", "ship"), findLearned([b], "", "blueprints")].map((x) => x.length)).toEqual([1, 0, 0, 1]);
+    expect(boughtKinds(state(), [bought("a")], true, 2).at(-1)).toMatchObject({ id: "blueprints", n: 2 });
+    expect(boughtKinds(state(), [bought("a")], true).some((x) => x.id === "blueprints")).toBe(false);
+    expect(byDay(mixed([bought("a")], [b, { ...b, id: "c" }]), NOON)[0].rows, "each is a row of its own").toHaveLength(3);
   });
   it("offers the ways there's something of, and the picked one", () => {
     expect(waysIn([bought("a")])).toEqual(["bought"]);

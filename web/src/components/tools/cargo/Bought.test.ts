@@ -48,6 +48,18 @@ describe("Bought", () => {
     expect(loot, "a day of loot cost nothing").not.toContain("aUEC");
     expect(page({ rows: [p], way: "looted" })).toContain("No matches");
   });
+  it("has the blueprints among the rest, by day, and never as bought or looted", () => {
+    const prints = [{ id: "b", how: "blueprint" as const, t: 60_000, name: "Test Rifle", print: "rifle" }, { id: "c", how: "blueprint" as const, t: -60_000, name: "Test Core", print: null }];
+    const body = page({ rows: [p], prints });
+    const at = ["Test Rifle", "Fernway Cola", "Test Core"].map((x) => body.indexOf(x));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(body.match(/>Pick</g), "the one that can't be told").toHaveLength(1);
+    expect(body).toMatch(/Blueprint · /);
+    expect(page({ rows: [p], prints, kind: "blueprints" })).not.toContain("Fernway Cola");
+    expect(page({ rows: [p], prints, kind: "item" })).not.toContain("Test Rifle");
+    expect(page({ rows: [p], prints, way: "bought" })).not.toContain("Test Rifle");
+    expect(page({ prints: [] }, { past: 1, prints: { rows: [], past: 2 } })).toContain("3 older items hidden");
+  });
   it("can't be changed by a device that only reads", () => {
     expect(page({ writes: false })).not.toContain("<select");
     expect(page({ writes: false })).toContain("Last 30 days");

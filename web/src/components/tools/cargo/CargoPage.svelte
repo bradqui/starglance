@@ -7,7 +7,7 @@
   import { amount, askGone, BLUEPRINTS, byWhat, called, goneSaid, isCommodity, isFitted, kindRow, kindSaid, lookAt, nearSaid, numbered, onMe, outside, pick, placed, REPUTATION, scuIn, SORTS, sortName, thingKinds, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { readShips } from "../../../lib/boarded";
   import { askBlueprints, findBlueprints, findUnsure, latest, type Blueprint } from "../../../lib/blueprints";
-  import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, joined, openBought, idsOf, wayOf, type Purchase, type Way } from "../../../lib/bought";
+  import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, joined, openBought, idsOf, wayOf, type Learned, type Purchase, type Way } from "../../../lib/bought";
   import { boardedSeen, cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { t, whole as written } from "../../../lib/lang/lang.svelte";
   import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
@@ -196,6 +196,8 @@
   const have = $derived(shop ? everyBought(shop, older) : { dated: [], waiting: [] });
   const purchases = $derived([...have.dated, ...have.waiting]);
   const missing = $derived(shop ? Math.max(0, inAll(shop) - purchases.length) : 0);
+  const learned = $derived(shop?.prints?.rows ?? []);
+  const sections = $derived(new Map((bps?.have ?? []).map((b) => [b.id, b.section])));
   /** One of them waits for an answer. */
   const asked = $derived(purchases.some((p) => p.asks || p.wanted.length));
 
@@ -204,7 +206,7 @@
   const spotRows = $derived(spots.map((x) => ({ key: x.key, name: x.name, ship: x.kind === "ship", n: past || !placed(kind) ? byWhat(x.things, known).length : rowsIn(x) })));
   const kinds = $derived.by(() => {
     if (tracks) return [];
-    if (bought) return boughtKinds(shop!, way ? purchases.filter((p) => wayOf(p) === way) : purchases, !missing);
+    if (bought) return boughtKinds(shop!, way ? purchases.filter((p) => wayOf(p) === way) : purchases, !missing, way ? 0 : learned.length);
     if (gone) return goneKinds;
     const off = !!at;
     return [
@@ -219,7 +221,7 @@
   const boughtName = $derived(t("ledger.received.title"));
   const goneName = $derived(t("ledger.where.gone"));
   const history = $derived([
-    ...(shop ? [{ id: "bought", label: boughtName, n: inAll(shop), ask: asked, on: bought || tracks }] : []),
+    ...(shop ? [{ id: "bought", label: boughtName, n: inAll(shop) + learned.length, ask: asked, on: bought || tracks }] : []),
     ...(goneN || s?.gone_past ? [{ id: "gone", label: goneName, n: goneN, ask: false, on: gone }] : []),
   ]);
   const kindCalled = $derived(kinds.find((x) => x.id === kind)?.label ?? "");
@@ -345,6 +347,12 @@
     q = "";
     sel = { is: "thing", key: id };
   }
+  function openPrint(b: Learned) {
+    show({ kind: BLUEPRINTS });
+    q = "";
+    const low = b.name.toLowerCase();
+    sel = { is: "print", key: b.print ?? `?${bps?.unsure.find((u) => u.name.toLowerCase() === low)?.name ?? b.name}` };
+  }
   function openPurchase(id: string) {
     show({ past: "bought" });
     q = "";
@@ -410,7 +418,7 @@
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none")}</p>
-  {:else if things && !past && !kind && !sel && !all.length && !goneN && !s.gone_past && !bps?.have.some((b) => b.by !== "start") && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length && !(shop && inAll(shop) + shop.past + shop.back.length)}
+  {:else if things && !past && !kind && !sel && !all.length && !goneN && !s.gone_past && !bps?.have.some((b) => b.by !== "start") && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length && !(shop && inAll(shop) + learned.length + shop.past + shop.back.length)}
     {@render boarded()}
     <div class="wait">
       <p>{t("ledger.empty", { mining: toolName("mining"), refinery: toolName("refinery"), shopping: toolName("shopping") })}</p>
@@ -456,7 +464,7 @@
         </section>
       {:else if listShown && bought}
         <section class="card panel-frame results" aria-label={boughtName}>
-          <Bought s={shop!} rows={have.dated} waiting={have.waiting} more={missing} failed={olderFailed} days={s.days} {by} {q} {way} {kind} called={kindCalled} {now} {writes} {asks} chosen={picked("buy")} onpick={(id) => toggle("buy", id)} onway={(w) => ((way = w), (sel = null))} onkind={toKind} ontracked={() => show({ past: "tracked" })} onagain={() => again++} />
+          <Bought s={shop!} rows={have.dated} waiting={have.waiting} prints={learned} sectionOfPrint={(id) => (id ? sections.get(id) : undefined)} more={missing} failed={olderFailed} days={s.days} {by} {q} {way} {kind} called={kindCalled} {now} {writes} {asks} chosen={picked("buy")} onpick={(id) => toggle("buy", id)} onprint={openPrint} onway={(w) => ((way = w), (sel = null))} onkind={toKind} ontracked={() => show({ past: "tracked" })} onagain={() => again++} />
         </section>
       {:else if listShown && stands}
         <section class="card panel-frame results" aria-label={sortName(REPUTATION)}>
