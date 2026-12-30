@@ -4907,6 +4907,7 @@
   "error.shopping.did_mine_it": "{what}: minarlo.",
   "error.shopping.did_mine_it_at": "{what}: minarlo en {place}.",
   "error.shopping.did_not_all_counted": "Parte de sus materiales ({materials}) no estaba asignada aquí.",
+  "error.shopping.did_not_owned": "No tienes el plano.",
   "error.shopping.did_parts_added": "{count} componentes añadidos a {list}.",
   "error.shopping.did_parts_added_for": "{count} componentes añadidos a {list}, para {ship}.",
   "error.shopping.did_quality_aim": "{what}: calidad {least} o mejor.",

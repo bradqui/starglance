@@ -169,6 +169,9 @@ class Catalog:
         self.things = {t.id: t for t in things if t.offers}
         self.recipes: dict[str, dict] = {}
         """By the thing's id here (``craft``)."""
+        self.blueprints: dict[str, str] = {}
+        """And whose recipe that is, by the game's id: the shops' lists have some things by a
+        number or a name of their own."""
         self.unsold: dict[str, Thing] = {}
         """What's crafted or looted and nobody sells. Apart from ``things``, which all have
         prices."""
@@ -241,6 +244,7 @@ class Catalog:
     def _shelve(self) -> None:
         """What nobody sells goes in the section where the shops have most of its kind."""
         recipes: dict[str, dict] = {}
+        blueprints: dict[str, str] = {}
         looted: dict[str, dict] = {}
         unsold: list[tuple[str, dict, bool]] = []
         shelves: dict[tuple, Counter] = {}
@@ -278,6 +282,7 @@ class Catalog:
                     self._merged[rid] = thing
                 if crafted:
                     recipes.setdefault(thing.id, item)
+                    blueprints.setdefault(thing.id, rid)
                 else:
                     turns_up(thing.id, item)
                 kind = tuple(item["kind"])
@@ -304,6 +309,7 @@ class Catalog:
                 self._unsold_named.setdefault(item["name"].casefold(), thing)
             if crafted:
                 recipes[thing.id] = item
+                blueprints.setdefault(thing.id, rid)
                 if thing.id != rid:
                     self._merged[rid] = thing
             else:
@@ -311,7 +317,7 @@ class Catalog:
                 if thing.id != rid:
                     self._merged[rid] = thing
         self._index(self.unsold.values())
-        self.recipes, self.looted = recipes, looted
+        self.recipes, self.blueprints, self.looted = recipes, blueprints, looted
         self._find_twins()
 
     def _find_twins(self) -> None:

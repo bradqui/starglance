@@ -622,6 +622,7 @@
   "shopping.did_mine_it": "{what}: mine it.",
   "shopping.did_mine_it_at": "{what}: mine it at {place}.",
   "shopping.did_not_all_counted": "Some of its {materials} wasn't assigned here.",
+  "shopping.did_not_owned": "Blueprint not owned.",
   "shopping.did_parts_added": "{count} parts added to {list}.",
   "shopping.did_parts_added_for": "{count} parts added to {list}, for {ship}.",
   "shopping.did_quality_aim": "{what}: quality {least} or better.",

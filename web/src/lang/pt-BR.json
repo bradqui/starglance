@@ -4907,6 +4907,7 @@
   "error.shopping.did_mine_it": "{what}: minerar.",
   "error.shopping.did_mine_it_at": "{what}: minerar em {place}.",
   "error.shopping.did_not_all_counted": "Parte dos materiais dele ({materials}) não estava atribuída aqui.",
+  "error.shopping.did_not_owned": "Você não tem o projeto.",
   "error.shopping.did_parts_added": "{count} peças adicionadas a {list}.",
   "error.shopping.did_parts_added_for": "{count} peças adicionadas a {list}, para {ship}.",
   "error.shopping.did_quality_aim": "{what}: qualidade {least} ou melhor.",

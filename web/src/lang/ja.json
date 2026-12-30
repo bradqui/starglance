@@ -4907,6 +4907,7 @@
   "error.shopping.did_mine_it": "{what}：採掘します。",
   "error.shopping.did_mine_it_at": "{what}：{place}で採掘します。",
   "error.shopping.did_not_all_counted": "その素材（{materials}）の一部は、ここに割り当てられていませんでした。",
+  "error.shopping.did_not_owned": "設計図は未所有。",
   "error.shopping.did_parts_added": "パーツ{count}種類を{list}に追加しました。",
   "error.shopping.did_parts_added_for": "パーツ{count}種類を{list}に追加しました（{ship}用）。",
   "error.shopping.did_quality_aim": "{what}：品質{least}以上。",

@@ -118,6 +118,31 @@ def test_a_craft_says_that_its_blueprint_is_missing(shop):
     assert shop.view(lid)["materials"] == []
 
 
+def test_a_craft_the_shops_have_by_a_number_knows_its_blueprint(shop):
+    """Two recipes by its name: the one that was picked is the one that's missing (453.2)."""
+    first, second = (f"00000000-0000-0000-0000-00000000c0{n}a" for n in (1, 2))
+    two = {first: recipe(COLA, part("Can", ("Tin", 0.1, 0)))}
+    two[second] = {**two[first], "how": {"from": [], "start": False, "event": True}}
+    prints = shop.tools.blueprints
+    shop.desk.lists.catalog.craft(two)
+    prints.know(two)
+    assert prints.missing("uex-i7", COLA, "") is None, "its name alone doesn't tell"
+    out = shop.do("add", list=None, item=second, amount=1, way="craft")
+    assert out["said"].endswith(" Blueprint not owned.")
+    assert shop.line(COLA)["blueprint"] == second
+    number = shop.desk.lists.catalog.get(second).id
+    assert number not in two
+    for other in ({"item": number}, {"item": first}):  # the Market's own pick, and the other
+        lid = shop.do("add", list=None, name="Another", amount=1, way="craft", **other)["list"]
+        assert shop.line(COLA, lid)["blueprint"] == first
+    asyncio.run(shop.tools.tool("cargo").act(Ask({"action": "learned", "ids": [first]}, shop.desk)))
+    assert "blueprint" not in shop.line(COLA, lid)
+    out = shop.do("add", list=lid, item=first, amount=1, way="craft")
+    assert "Blueprint" not in out["said"]
+    shop.do("way", need=shop.line(COLA, lid)["id"])
+    assert "blueprint" not in shop.line(COLA, lid)
+
+
 def test_two_crafts_share_one_material_and_it_follows_the_lines(shop):
     lid = gun(shop, 2)
     shop.add(SHIELD, 1, lid, way="craft")
