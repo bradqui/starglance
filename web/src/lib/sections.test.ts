@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import settings from "../components/Customize.svelte?raw";
 import credits from "../assets/sections/CREDITS.md?raw";
 import en from "../lang/en.json";
-import { drawing, DRAWINGS, SECTIONS, shortLabel } from "./sections";
+import uex from "../../../shared/starglance_shared/uex.py?raw";
+import { categorySaid, drawing, DRAWINGS, MATERIALS, SECTIONS, shortLabel } from "./sections";
 
 const files = import.meta.glob("../assets/sections/*.svg", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
 /** The credits' lines: file, title, page, author, section. */
@@ -44,5 +45,15 @@ describe("the drawings' credit", () => {
     for (const [path, svg] of Object.entries(files)) {
       expect(svg, path).toMatch(/^<!-- [^\n]+ -->\n<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 512 512"><path fill="currentColor" d="[^"<>]+"\/><\/svg>\n$/);
     }
+  });
+});
+
+describe("the kinds of commodity", () => {
+  it("have a word of the page's for each the agent sends, and only in their own section", () => {
+    const kinds = [...(/^KINDS = \{([\s\S]*?)^\}/m.exec(uex)?.[1] ?? "").matchAll(/^ {4}"([^"]+)":/gm)].map((m) => m[1]);
+    const words = Object.entries(en).filter(([k]) => k.startsWith("item.goods."));
+    expect([...kinds, "Other"].sort()).toEqual(words.map(([, v]) => v).sort());
+    for (const k of [...kinds, "Other"]) expect(categorySaid(MATERIALS, k)).toBe(k);
+    expect(categorySaid(MATERIALS, "Something new")).toBe("Something new");
   });
 });

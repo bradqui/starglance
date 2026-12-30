@@ -130,14 +130,6 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
     for rows in (yields, *ways.values()):
         for n, row in enumerate(rows, 1):
             row["id"] = n
-    sells = {"Gold": 27_000, "Quartz": 4_200, "Iron": 3_400, "Beryl": 19_000, "Titanium": 8_300}
-    commodities = [
-        {"id": n, "name": name, "price_sell": price, "is_raw": 0}
-        for n, (name, price) in enumerate(sells.items(), 1)
-    ]
-    commodities += [
-        {"id": n, "name": name, "price_sell": 900, "is_raw": 1} for name, n in raw.items()
-    ]
     goods = [
         ("Bastion Shield Generator", 1, [(1, 24000, 3), (4, 23500, 9), (6, 21000, 75)]),
         ("Bastion Mini Shield Generator", 1, [(3, 8000, 1), (5, 7900, 20)]),
@@ -182,6 +174,40 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         }
         for n, (name, offers) in enumerate(metals, 1)
         for at, price, boxes, days in offers
+    ]
+    # Every one there is, sold or not: (name, kind, raw, refinable, refined). As with UEX, "raw" is
+    # said of what isn't ore and not of all that is, a kind is spelled in more ways than one, and
+    # none has an id of the game's; one here has, in case.
+    known = [(name, "Metal", 0, 0, 1) for name, _ in metals]
+    known += [
+        ("Titanium (Ore)", "Metal", 1, 1, 0),
+        ("Example Gas", "Gas", 0, 0, 0),
+        ("Test Rations", "Food", 0, 0, 0),
+        ("Sample Alloy", "", 0, 0, 1),
+        ("Example Gem", "mineral", 1, 0, 0),
+        ("Example Seed", "Organics", 1, 0, 0),
+        ("Example Ice (Raw)", "Minteral", 1, 0, 0),
+        ("Shinium (Ore)", "Mineral", 0, 0, 0),
+        ("Test Panel", "Man-made", 0, 0, 0),
+        ("Test Coating", "Man-Made", 0, 0, 0),
+        # What's refined at the refineries above: sold to shops, and by none.
+        *[(name, "Metal", 0, 0, 1) for name in ("Gold", "Quartz", "Iron", "Beryl")],
+    ]
+    # By the SCU, on average.
+    sells = {"Gold": 27_000, "Quartz": 4_200, "Iron": 3_400, "Beryl": 19_000, "Titanium": 8_300}
+    sells |= {"Titanium (Ore)": 900}
+    commodities = [
+        {
+            "id": n,
+            "name": name,
+            "kind": kind or None,
+            "uuid": str(uuid.UUID(int=2000 + n)) if name == "Example Gas" else None,
+            "is_raw": raw,
+            "is_refinable": refinable,
+            "is_refined": refined,
+            "price_sell": sells.get(name, 0),
+        }
+        for n, (name, kind, raw, refinable, refined) in enumerate(known, 1)
     ]
     vehicles = [
         {"id": 1, "name": "Heron", "name_full": "Example Heron", "company_name": "Example Yards"},

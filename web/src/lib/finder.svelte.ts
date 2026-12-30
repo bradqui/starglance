@@ -38,11 +38,16 @@ export interface Offer {
   before: boolean;
   /** Material: the smallest box it's sold in, in SCU; its price is for 1. */
   box?: number;
+  /** And every size of box, where the source says. */
+  boxes?: number[];
   /** In a plan: how much to buy there. */
   buys?: number;
 }
 
 export interface FinderRow {
+  /** Goods mined by hand, which are had in pieces and not by the SCU (468.1): the game's id
+   * a list has them by. Absent from an agent before it. */
+  piece?: string | null;
   id: string;
   name: string;
   section: string;
@@ -75,6 +80,9 @@ export interface FinderResults {
 }
 
 export interface FinderItem {
+  /** Goods mined by hand, which are had in pieces and not by the SCU (468.1): the game's id
+   * a list has them by. Absent from an agent before it. */
+  piece?: string | null;
   /** Another kind of thing has this name too (440.1). */
   twin?: boolean;
   id: string;

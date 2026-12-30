@@ -7,6 +7,8 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
+from starglance_shared.prices import Thing
+
 from .toolledger import COMMODITY, respelled
 
 BANDS: list[tuple[str, str, int]] = [
@@ -189,17 +191,30 @@ class Materials:
         one = self._by_id.get(self._made.get(ore.casefold(), ""))
         return one if one is not None and one.kind == REFINED else Material(REFINED, ore)
 
-    def every(self, names: Iterable[str] = ()) -> list[Material]:
-        """All there are to offer, by name: the game's, and those a price list names besides.
-        Without the game's files, the ores everybody has too."""
-        found = [
+    def listed(self, name: str, item: str = "", form: str = "") -> Material:
+        """One of a price list's. ``form``: what the list says it is. It counts for one nobody
+        here knows, and for a metal of which the game's files have only the ore: its bare name
+        would be that."""
+        one = self.of(name, item)
+        if one.kind == ORE and form != ORE and item.lower() not in self._by_id:
+            return self.of(name, kind=form or COMMODITY)  # as goods of that name are (467.1)
+        return one if one.known or not form else self.of(name, item, form)
+
+    def games(self) -> list[Material]:
+        """The game's own that can be had."""
+        return [
             x
             for x in self._by_id.values()
             if x.name.casefold() not in _NO_GOODS and "_" not in x.name
         ]
+
+    def every(self, listed: Iterable[Material] = ()) -> list[Material]:
+        """All there are to offer, by name: the game's, and those a price list has besides
+        (``listed``). Without the game's files, the ores everybody has too."""
+        found = self.games()
         if not found:
             found = [Material(kind, ore) for ore in ORES for kind in (REFINED, ORE)]
-        found += [self.of(x)._replace(known=True) for x in names if not _INERT.match(x)]
+        found += [x._replace(known=True) for x in listed if not _INERT.match(x.name)]
         one = {(x.name.casefold(), x.kind): x for x in reversed(found)}
         return sorted(one.values(), key=lambda x: (x.name.casefold(), x.kind != REFINED))
 
@@ -210,11 +225,29 @@ def ore_of(materials: Materials, name: str) -> str | None:
     return one.name if one.kind == ORE else None
 
 
-def sells(materials: Materials, prices: Mapping[str, int], ores: Iterable[str]) -> dict[str, int]:
-    """What each ore's refined material sells for, by the ore's name, where the price list says."""
-    refined = {m.name: p for n, p in prices.items() if (m := materials.of(n)).kind == REFINED}
+def sells(materials: Materials, listed: Iterable[dict], ores: Iterable[str]) -> dict[str, int]:
+    """What each ore's refined material sells for, by the ore's name, where the price list says.
+    ``listed``: its commodities, each by what the list says it is, as in the Market."""
+    refined = {
+        m.name: c["sell"]
+        for c in listed
+        if (m := materials.listed(c["name"], c["game"], c["is"])).kind == REFINED
+    }
     made = {ore: refined.get(materials.made_of(ore).name) for ore in ores}
     return {ore: price for ore, price in sorted(made.items()) if price}
+
+
+def rare(materials: Materials, goods: Iterable[Thing]) -> list[tuple[str, str]]:
+    """What the game's files have and no price list does, by its id: matched by what each is, never
+    by likeness of names. The name is written as the lists do, so raw ore isn't its metal."""
+    had = {
+        (m.kind, m.name.casefold()) for m in (materials.listed(t.name, t.id, t.form) for t in goods)
+    }
+    return [
+        (m.id, f"{m.name} (Ore)" if m.kind == ORE else m.name)
+        for m in materials.games()
+        if m.id and (m.kind, m.name.casefold()) not in had and not _INERT.match(m.name)
+    ]
 
 
 def unknown_ore(what: str) -> dict:

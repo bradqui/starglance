@@ -28,7 +28,8 @@ class Spot(NamedTuple):
 class Refineries:
     """``shops``: the terminals, each with its ``orbit``. ``yields``: a bonus in percent for each
     ore at each refinery (``at``); an ore with none listed there has none. ``ways``: the distance
-    in Gm from one orbit to another in one system. ``sells``: what each material sells for."""
+    in Gm from one orbit to another in one system. ``sells``: commodities, of which those somebody
+    buys are kept."""
 
     def __init__(
         self,
@@ -40,7 +41,7 @@ class Refineries:
     ) -> None:
         shops = [s for s in shops if s["system"]]
         self.patch = patch
-        self.sells = {s["name"]: s["sell"] for s in sells if s.get("sell")}
+        self.sells = [s for s in sells if s.get("sell")]
         self._bonus: dict[int, list[dict]] = {}
         for y in yields:
             self._bonus.setdefault(y["at"], []).append(y)

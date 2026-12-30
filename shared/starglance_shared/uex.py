@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import MATERIALS, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .prices import MATERIALS, OTHER, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
 from .refineries import Refineries
 
 SOURCE = "uex"
@@ -33,8 +33,9 @@ LISTS = {
     "distances_pyro": 7 * 24 * HOUR,
     "distances_nyx": 7 * 24 * HOUR,
 }
-"""Each list and how long UEX's docs say a copy is good for. The refineries' and the distances'
-are our own guess: places don't move, and bonuses are reported once in weeks."""
+"""Each list and how long UEX's docs say a copy is good for. (Of the commodities they say an hour,
+and that it changes with a patch of the game: a day is enough. The refineries' and the distances'
+are our own guess: places don't move, and bonuses are reported once in weeks.)"""
 _WAYS = "orbits_distances?id_star_system_origin={0}&id_star_system_destination={0}"
 PATHS = {
     "distances_stanton": _WAYS.format(68),
@@ -43,13 +44,14 @@ PATHS = {
 }
 """What to ask UEX for where that isn't the list's name. It gives distances for one system at a
 time. All of them are always asked for, so where the player is doesn't show."""
-ADDED = {"terminals": "orbit"}
+ADDED = {"terminals": "orbit", "commodities": "sell"}
 """What a list's rows had no room for in an earlier version: a kept copy without it is out of
 date."""
 SHOPS = tuple(LISTS)[:6]
 """What finding something in a shop takes."""
-GOODS = ("commodities_prices_all",)
-"""What finding material for crafting takes (decision 361.2). The rest is fine without it."""
+GOODS = ("commodities_prices_all", "commodities")
+"""What's sold by the SCU (decisions 361.2 and 454.1): the prices, and all there is, sold or not.
+The rest is fine without them."""
 REFINERIES = ("terminals", "refineries_yields", "commodities", *PATHS)
 """What finding the best refinery takes. It works without the last ones: with no prices and no
 distances."""
@@ -203,16 +205,45 @@ def _good(r: dict) -> dict | None:
         "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
         "name": _text(r, "commodity_name"),
         "box": min(sizes, default=1),
+        "boxes": sorted(set(sizes)),
     }
 
 
-def _sells(r: dict) -> dict | None:
-    """What a material sells for by the SCU, on average. Raw ore is left out: what a refinery makes
-    of it is what counts."""
-    price = _int(r.get("price_sell"))
-    if price <= 0 or r.get("is_raw"):
+KINDS = {
+    "Metals": ("metal", "alloy"),
+    "Minerals": ("mineral", "minteral", "nonmetal", "rawmaterials", "liquid"),
+    "Gases and chemicals": ("gas", "halogen", "chemical", "explosive"),
+    "Fuel": ("fuel",),
+    "Ammunition": ("ammunition",),
+    "Food and farming": ("food", "agricultural", "seed"),
+    "Medical": ("medical", "medicine"),
+    "Plants and animals": ("natural", "animal", "organic", "organics"),
+    "Manufactured goods": ("manmade", "electronics", "crafting"),
+    "Construction and scrap": ("scrap", "waste"),
+    "Vice": ("vice", "drug"),
+}
+"""UEX has dozens of kinds of commodity, some of them twice by another spelling (as ``norm`` has
+them): ours, for the Market. Any other is ``OTHER``. The page has a word for each in every
+language (``lib/sections.ts``)."""
+_KIND = {uexs: ours for ours, all_ in KINDS.items() for uexs in all_}
+_RAW = re.compile(r"\((?:ore|raw)\)$", re.IGNORECASE)
+
+
+def _commodity(r: dict) -> dict | None:
+    name = _text(r, "name")
+    if not name:
         return None
-    return {"id": _int(r.get("id")), "name": _text(r, "name"), "sell": price}
+    # UEX's "raw" is whatever comes out of the ground, a plant too. It's ore when it can be
+    # refined, or is called so: neither mark is on all of them.
+    ore = _RAW.search(name) or (_int(r.get("is_raw")) and _int(r.get("is_refinable")))
+    return {
+        "id": _int(r.get("id")),
+        "name": name,
+        "kind": _text(r, "kind"),
+        "game": _text(r, "uuid"),
+        "is": "ore" if ore else "refined" if _int(r.get("is_refined")) else "",
+        "sell": _int(r.get("price_sell")),  # by the SCU, on average; 0: nobody buys it
+    }
 
 
 def _yield(r: dict) -> dict | None:
@@ -256,7 +287,7 @@ TRIM: dict[str, Callable[[dict], dict | None]] = {
     "vehicles_rentals_prices_all": _price("id_vehicle", "price_rent"),
     "game_versions_all": _version,
     "commodities_prices_all": _good,
-    "commodities": _sells,
+    "commodities": _commodity,
     "refineries_yields": _yield,
     **dict.fromkeys(PATHS, _way),
 }
@@ -345,12 +376,20 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
                     cargo=v["scu"] if v else 0,
                 )
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
-    goods: dict[int, Thing] = {}
+    named = lists.get("commodities", [])
+    ids = _ids(named, "c")
+    goods = {
+        c["id"]: Thing(
+            ids[c["id"]], c["name"], MATERIALS, _KIND.get(norm(c["kind"]), OTHER), form=c["is"]
+        )
+        for c in named
+    }
     for p in lists.get("commodities_prices_all", []):
         if p["at"] in shops and p["name"]:
             tid = f"{SOURCE}-c{p['id']}"
-            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, MATERIALS))
-            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"]))
+            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, OTHER))
+            sizes = tuple(p.get("boxes", ()))  # not in a copy kept by an older version
+            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"], sizes))
     days = next((r["days"] for r in lists.get("data_parameters", [])), None)
     return Catalog(
         lists.get("terminals", []),

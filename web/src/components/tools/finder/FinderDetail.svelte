@@ -7,8 +7,9 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
-  import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
+  import { addToList, much, parseScu, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
+  import { categorySaid, MATERIALS } from "../../../lib/sections";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -52,11 +53,19 @@
     onclose: () => void;
   } = $props();
 
+  /** Sold by the SCU, in boxes (decision 454.1). */
+  const goods = $derived(item?.section === MATERIALS);
+  /** Mined by hand, so it goes on a list by the piece, and no shop has it (468.1). */
+  const piece = $derived(!!item?.piece);
   let amount = $state(1);
+  let scu = $state("");
+  /** How many go on a list, or how much; of goods 1 SCU until it's said. */
+  const many = $derived(!goods || piece ? amount : scu.trim() ? parseScu(scu) : 1);
   const itemId = $derived(item?.id);
   $effect(() => {
     void itemId;
     amount = 1;
+    scu = "";
   });
 
   /** Each one's word is `market.way.<id>`. */
@@ -83,8 +92,8 @@
   <p class="set-alert warn">{failed()}</p>
 {:else if item}
   <ItemPicture {item} {prefs}>
-    <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
-    <h2 class="display">{nameSaid(item.name, item.category, item.twin)}</h2>
+    <p class="sub">{item.section}{item.category !== item.section ? ` › ${categorySaid(item.section, item.category)}` : ""}</p>
+    <h2 class="display">{nameSaid(item.name, categorySaid(item.section, item.category), item.twin)}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, noteSaid(item)].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
@@ -105,10 +114,20 @@
     <PartStats stats={item.stats} {fitted} />
   {/if}
   {#each wantedOn(shopping.part, item) as w (w.list)}
-    <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: String(w.amount), met: String(w.met) }) : t("market.listed.wanted", { list: w.list, n: String(w.amount) })}</p>
+    <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: much(w.amount, w.unit), met: much(w.met, w.unit) }) : t("market.listed.wanted", { list: w.list, n: much(w.amount, w.unit) })}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}
-  {#if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
+  {#if adds && piece}
+    <div class="addbar">
+      <Amount label={t("market.add.how_many")} bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.scu.add")}</button>
+    </div>
+  {:else if adds && goods}
+    <form class="addbar" onsubmit={(e) => (e.preventDefault(), Number.isNaN(many) || void addToList({ item: item.id, amount: many }))}>
+      <label class="scu"><span class="label">{t("market.scu.amount")}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder="1" bind:value={scu} /></label>
+      <button type="submit" class="set-btn primary" disabled={shopping.busy || Number.isNaN(many)}>{t("market.scu.add")}</button>
+    </form>
+  {:else if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
     <div class="addbar">
       <Amount label={t("market.add.how_many")} bind:value={amount} />
       {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount })}>{t("market.add.shop")}</button>{/if}
@@ -130,13 +149,14 @@
           <ul>
             {#each g.offers as o, i (i)}
               <li>
-                <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
+                <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span>{#if o.boxes?.length}<span class="sub num">{t("market.scu.boxes", { sizes: o.boxes.join(", ") })}</span>{/if}</span>
                 <span class="cost">
                   <span class="price num">{price(o.price)}</span>
+                  {#if goods}<span class="sub">{t("market.scu.per")}</span>{/if}
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">{t("market.offer.lowest")}</span>{/if}
-                {#if adds}<button type="button" class="set-btn small add" aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
+                {#if adds}<button type="button" class="set-btn small add" disabled={Number.isNaN(many)} aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount: many, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
               </li>
             {/each}
           </ul>
@@ -258,6 +278,14 @@
     gap: 8px 12px;
     padding: 10px 0;
     border-block: 1px solid var(--line);
+  }
+  .scu {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .scu input {
+    width: 6em;
   }
   .rest {
     display: flex;

@@ -237,3 +237,103 @@ def test_a_helmet_and_a_torso_piece_by_one_name_are_two_blueprints():
     assert book.unsure() == [("Test Slate", ["helm", "chest"])] and book.have() == []
     book.do("which", name="Test Slate", id="helm")
     assert book.have() == ["helm"]
+
+
+# ---------------------------------------------------------------- a blueprint as a line of a list
+
+
+class Lists(Book):
+    """With Requisitions, and no price lists."""
+
+    def __init__(self, read=True) -> None:
+        super().__init__(read)
+        self.s = self.tools.tool("shopping")
+
+    def ask(self, action: str, **body) -> dict:
+        return getattr(self.s, f"do_{action}")(Ask({"action": action, **body}, None))
+
+    def get(self, item: str, **body) -> dict:
+        return self.ask("add", item=item, amount=1, way="blueprint", **body)
+
+    @property
+    def list(self) -> dict:
+        return self.s.state()["lists"][0]
+
+
+GUILD = [{"by": "Example Guild", "rank": "", "need": 0, "jobs": [], "more": False}]
+
+
+def test_a_blueprint_on_a_list_is_met_when_its_learned():
+    book = Lists()
+    out = book.get("rifle", name="Weekend")
+    assert out["said"] == "Test Rifle blueprint added to Weekend."
+    (line,) = book.list["lines"]
+    assert (line["kind"], line["ref"], line["amount"], line["left"]) == ("blueprint", "rifle", 1, 1)
+    book.log("Test Rifle")
+    assert (book.list["lines"][0]["left"], book.list["met"]) == (0, 1), "it stays, as done"
+    book.do("unlearned", ids=["rifle"])
+    assert (book.list["lines"][0]["left"], book.list["met"]) == (1, 0), "taken back, open again"
+    book.do("learned", ids=["rifle"])
+    assert book.list["met"] == 1
+    book.s.do_undo(Ask({"action": "undo", "rev": out["undo"]}, None))
+    assert book.s.state()["lists"] == []
+
+
+def test_a_blueprint_line_is_no_line_for_its_item():
+    book = Lists()
+    lid = book.get("rifle", name="Weekend")["list"]
+    with book.tools.store.write() as db:
+        book.tools.ledger.add(
+            db, "item", "Test Rifle", what_id="uuid:rifle", amount=1, t=T0, source="entered"
+        )
+    (line,) = book.list["lines"]
+    assert (line["have"], line["left"]) == ([], 1), "having the item isn't knowing how"
+    assert book.s.wants(("rifle", "Test Rifle"), "count") == []
+    for action in ("got", "way", "amount", "crafted", "use"):
+        with pytest.raises(ValueError, match="Bad request"):
+            book.ask(action, need=line["id"], amount=1)
+    assert book.ask("remove", need=line["id"])["said"].startswith("Test Rifle blueprint removed")
+    assert book.list["lines"] == [] and book.list["id"] == lid
+
+
+def test_what_cant_go_on_a_list_as_a_blueprint_says_why():
+    book = Lists()
+    lid = book.get("legs-b", name="Weekend")["list"]
+    book.log("Test Helmet")
+    for item, why in [
+        ("legs-a", "already on Weekend"),
+        ("helmet", "have that already"),
+        ("lamp", "have that already"),
+        ("nothing", "don't have that blueprint"),
+    ]:
+        with pytest.raises(ValueError, match=why):
+            book.get(item, list=lid)
+    assert len(book.list["lines"]) == 1
+
+
+def test_the_plan_says_who_gives_it():
+    book = Lists()
+    book.tools.blueprints.know({**RECIPES, "bow": recipe("Test Bow", of=GUILD)})
+    lid = book.get("bow", name="Weekend")["list"]
+    (line,) = book.list["lines"]
+    plan = book.ask("plan", list=lid)
+    assert plan["gives"] == {line["id"]: {"from": GUILD, "start": False, "event": False}}
+    assert (plan["offers"], plan["items"], plan["stops"]) == ({}, {}, 0)
+    book.do("learned", ids=["bow"])
+    assert book.ask("plan", list=lid)["gives"] == {}
+
+
+def test_a_crafts_missing_blueprint_is_said_only_when_its_sure():
+    book = Lists()
+    missing = book.tools.blueprints.missing
+    assert missing("rifle", "Test Rifle", "Personal Weapons") == "rifle"
+    assert missing("legs-b", "Test Legs", "Legs") == "legs-a"
+    assert missing("4711", "test rifle", "Personal Weapons") == "rifle", "a shop's own number"
+    assert missing("4711", "Test Core", "Torso") == "jet", "of two by one name, its kind"
+    assert missing("4711", "Test Core", "Elsewhere") is None
+    assert missing("lamp", "Test Lamp", "") is None, "everybody has it"
+    assert missing("4711", "Unheard of", "") is None
+    book.log("Test Core", "Test Rifle")
+    assert missing("core", "Test Core", "Power Plants") is None, "it may be the one in the log"
+    assert missing("rifle", "Test Rifle", "Personal Weapons") is None
+    assert Lists(read=False).tools.blueprints.missing("rifle", "Test Rifle", "") is None

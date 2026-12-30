@@ -10,11 +10,12 @@
   import { cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { t, whole as written } from "../../../lib/lang/lang.svelte";
   import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
-  import { lists } from "../../../lib/lists.svelte";
+  import { lists, openLists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
+  import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { snug } from "../../../lib/snug.svelte";
   import { pickTool, toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { nameSaid } from "../../../lib/twins";
@@ -24,6 +25,7 @@
   import SoldAlone from "../SoldAlone.svelte";
   import OreAsk from "../OreAsk.svelte";
   import SoldAsk from "../SoldAsk.svelte";
+  import NameList from "../shopping/NameList.svelte";
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
@@ -115,6 +117,11 @@
       () => !left && (everyFailed = true),
     );
     return () => (left = true);
+  });
+  // Whether the Market has them, and a list can craft them. Asked only: the Ledger needs no price
+  // list, so nothing is downloaded for it.
+  $effect(() => {
+    if (wanted) openLists("cargo").catch(() => {}); // the page stands without
   });
   let factions = $state.raw<Faction[] | null>(null);
   let factionsFailed = $state(false);
@@ -272,6 +279,15 @@
 
   // Changes (decision 356.4): on the PC, and from a device with Full control (356.5).
   const writes = $derived(host.writes);
+  /** Lists are Requisitions' to change (290.6): a blueprint's item goes on one from here. */
+  const adds = $derived(host.may("shopping") && !!host.part("shopping"));
+  $effect(() => {
+    shopping.part = (host.part("shopping") as ShoppingPart | undefined) ?? null;
+  });
+  // One line says what the last change did, whichever tool it was.
+  let spoke = $state("");
+  $effect(() => void (cargo.said && (spoke = "cargo")));
+  $effect(() => void (shopping.said && (spoke = "shopping")));
   /** Where you are, for something you have on hand: never just the system. */
   const here = $derived(host.where.split("|").slice(0, 2).find(Boolean) ?? "");
   /** The ships things can be put in. */
@@ -520,7 +536,7 @@
           </section>
         {:else if sel?.is === "print" && bps}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.blueprint")}>
-            <BlueprintDetail of={sel.key} s={bps} all={every} {now} prefs={host.prefs} back={single} {writes} onpick={(key) => (sel = { is: "print", key })} onclose={() => (sel = null)} />
+            <BlueprintDetail of={sel.key} s={bps} all={every} {now} prefs={host.prefs} back={single} {writes} {adds} onpick={(key) => (sel = { is: "print", key })} onclose={() => (sel = null)} />
           </section>
         {:else if sel?.is === "add"}
           <section class="card panel-frame detail" aria-label={t("ledger.add.title")}>
@@ -535,7 +551,9 @@
     </div>
   {/if}
   <!-- One for every view: the first thing added swaps an empty page for the list, and says so. -->
-  {#if s && writes}<Said tool={cargo} onundo={undo} />{/if}
+  {#if s && adds && spoke === "shopping"}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />
+  {:else if s && writes}<Said tool={cargo} onundo={undo} />{/if}
+  {#if adds && shopping.naming}<NameList />{/if}
 </div>
 
 <style>

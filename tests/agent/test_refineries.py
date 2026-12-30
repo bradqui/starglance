@@ -113,8 +113,8 @@ def test_ore_and_what_it_sells_for_by_the_records_names(known):
     found = known.near(None, ore=lambda n: ore_of(materials, n))
     assert by_name(found)["MIC-L5 Modern Icarus Station"]["bonus"] == {"Gold": 9, "Beryl": 12}
     assert ore_of(materials, "Construction Material Rubble") is None
-    made = sells(materials, known.sells, ["Gold", "Quartz", "Riccite"])
-    assert made == {"Gold": 27_000, "Quartz": 4_200}, "refined, and only what has a price"
+    made = sells(materials, known.sells, ["Gold", "Quartz", "Riccite", "Titanium"])
+    assert made == {"Gold": 27_000, "Quartz": 4_200, "Titanium": 8_300}, "refined, not raw"
 
 
 def test_the_game_says_what_is_made_of_an_ore():
@@ -125,7 +125,8 @@ def test_the_game_says_what_is_made_of_an_ore():
         ids[1]: {"kind": "trade", "name": "Fine Gold", "refined": True},
     }
     materials = Materials(goods)
-    assert sells(materials, {"Fine Gold": 5}, ["Gold"]) == {"Gold": 5}
+    listed = [{"name": "Fine Gold", "game": "", "is": "refined", "sell": 5}]
+    assert sells(materials, listed, ["Gold"]) == {"Gold": 5}
 
 
 def test_without_prices_or_distances_it_still_says_the_bonuses():
@@ -133,7 +134,7 @@ def test_without_prices_or_distances_it_still_says_the_bonuses():
     known = uex.refineries(some)
     found = known.near(Location(system=STANTON, landing="Area 18"))
     assert found["located"] and {r["away"] for r in found["refineries"]} == {None}
-    assert not any(r["old"] for r in found["refineries"]) and known.sells == {}
+    assert not any(r["old"] for r in found["refineries"]) and known.sells == []
 
 
 def test_a_distance_is_read_however_it_is_written():
@@ -201,6 +202,60 @@ def test_a_copy_from_before_is_used_and_fetched_again():
             await settled(again)
             assert site.asked == ["terminals"]
             assert again._lists["terminals"][0]["orbit"] == 4
+
+    asyncio.run(work())
+
+
+def test_one_list_of_commodities_is_for_the_market_and_the_refineries():
+    """Downloaded once, whichever of them is opened first."""
+
+    async def work():
+        for first, then in (("finder", "refinery"), ("refinery", "finder")):
+            async with Uex() as site:
+                f = PublicLists(api=site.url, clock=lambda: NOW)
+                await f.set_on(True, first)
+                await settled(f)
+                f.touch(then)
+                await settled(f)
+                assert site.asked.count("commodities") == 1 == site.asked.count("terminals")
+                (row,) = f.catalog.search(q="gold")["rows"]
+                assert (row["name"], row["category"]) == ("Gold", "Metals")
+                assert sells(Materials({}), f.refineries.sells, ["Gold"]) == {"Gold": 27_000}
+                await f.set_on(False)
+
+    asyncio.run(work())
+
+
+@pytest.mark.parametrize("tool", ["finder", "shopping", "refinery", "mining"])
+def test_a_list_of_commodities_from_before_gets_what_they_sell_for(tool):
+    """Kept by a version that had no use for it: it's used, and fetched again by any tool that
+    needs the list."""
+
+    async def work():
+        async with Uex() as site:
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            await f.set_on(True, "shopping")
+            await settled(f)
+            f.touch("refinery")
+            await settled(f)
+            old = [{k: v for k, v in r.items() if k != "sell"} for r in f._lists["commodities"]]
+            f._keep("commodities", NOW, old)
+            site.asked.clear()
+
+            again = PublicLists(api=site.url, clock=lambda: NOW)
+            await again.start()
+            assert again.catalog.search(q="gold")["total"] == 1, "the Market has it as before"
+            assert again.refineries.sells == [], "and there are no prices yet"
+            again.touch(tool)
+            await settled(again)
+            assert site.asked == ["commodities"]
+            assert sells(Materials({}), again.refineries.sells, ["Gold"]) == {"Gold": 27_000}
+
+            site.asked.clear()
+            last = PublicLists(api=site.url, clock=lambda: NOW)
+            await last.start()
+            last.touch(tool)
+            assert last._task is None and site.asked == [], "once"
 
     asyncio.run(work())
 
