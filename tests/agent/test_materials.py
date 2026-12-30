@@ -155,19 +155,30 @@ def test_a_lists_own_word_for_a_material_only_counts_where_nobody_knows_it(rule)
     assert rule.listed("Shinium", form="ore").kind == "refined"
 
 
+def test_a_metal_the_game_only_has_the_ore_of_is_still_a_metal(rule):
+    """Its bare name finds the ore, so the list's own word decides."""
+    assert rule.of("Pebblite").kind == "ore"
+    metal = rule.listed("Pebblite", "uex-c1", "refined")
+    assert (metal.kind, metal.name) == ("refined", "Pebblite")
+    assert rule.listed("Pebblite (Ore)", form="ore").kind == "ore"
+    kinds = {m.kind for m in rule.every([metal]) if m.name == "Pebblite"}
+    assert kinds == {"ore", "refined"}, "both can be picked"
+    listed = [Thing("uex-c1", "Pebblite", "", "", form="refined")]
+    assert (ROCK, "Pebblite (Ore)") in rare(rule, listed), "the metal isn't its ore"
+
+
 def test_whats_only_in_the_games_files_is_found_by_what_it_is():
     files = {
         **FILES,
         "a" * 8: {"kind": "trade", "name": "Heat"},
         "b" * 8: {"kind": "trade", "name": "Inert Materials"},
-        "c" * 8: {"kind": "trade", "name": "Example<sub>2</sub>"},
+        "c" * 8: {"kind": "trade", "name": "Example Fruit"},
     }
     rule = Materials(files)
-    assert rule.of("Example2").id == rule.of("Example<sub>2</sub>").id == "c" * 8
     listed = [Thing("uex-c1", n, "", "") for n in ("Shinium", "Raw Pebblite", "Example Scrap")]
-    assert sorted(n for _, n in rare(rule, listed)) == ["Example2", "Shinium (Ore)"]
+    assert sorted(n for _, n in rare(rule, listed)) == ["Example Fruit", "Shinium (Ore)"]
     assert rare(rule, [*listed, Thing(ORE, "Another spelling", "", "")]) == [
-        ("c" * 8, "Example2")
+        ("c" * 8, "Example Fruit")
     ], "one with the game's own id"
     assert rare(Materials({}), listed) == [], "no files, nothing of theirs"
 

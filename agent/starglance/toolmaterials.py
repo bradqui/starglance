@@ -100,8 +100,6 @@ class Material(NamedTuple):
 
 
 _ORE_NAME = re.compile(r"(?:raw )?(.+?)(?: \((?:ore|raw|r|unrefined)\))?", re.IGNORECASE)
-_MARKS = re.compile(r"</?[A-Za-z][^<>]*>")
-"""How a few of the game's names are drawn ("Example<sub>2</sub>"), which is no part of them."""
 _NO_GOODS = {"power", "heat", "cooler", "life support", "mixed mining"}
 """What the game has among its materials for its own use, by its English words: never offered."""
 
@@ -127,10 +125,9 @@ class Materials:
         """By what it's called here, and by the game's own name for it."""
         self._made: dict[str, str] = {}
         """Of an ore here, by its name: the id of what a refinery makes of it."""
-        for rid, had in goods.items():
-            if had["kind"] != "trade":
+        for rid, own in goods.items():
+            if own["kind"] != "trade":
                 continue
-            own = {**had, "name": _MARKS.sub("", had["name"])}
             ore = _of_ore(own["name"])
             if own.get("raw") or ore:
                 # Not by what's made of it: that can have another name, or be made of several.
@@ -142,7 +139,7 @@ class Materials:
             else:
                 one = Material(COMMODITY, own["name"], rid)
             self._by_id[rid] = one
-            for name in {one.name.casefold(), own["name"].casefold(), had["name"].casefold()}:
+            for name in {one.name.casefold(), own["name"].casefold()}:
                 self._by_name.setdefault(name, []).append(one)
 
     def of(self, name: str, item: str = "", kind: str = "") -> Material:
@@ -175,9 +172,12 @@ class Materials:
         return one if one is not None and one.kind == REFINED else Material(REFINED, ore)
 
     def listed(self, name: str, item: str = "", form: str = "") -> Material:
-        """One of a price list's. ``form``: what the list says it is, which only counts for one
-        nobody here knows, so its metal is no goods while its ore is ore."""
+        """One of a price list's. ``form``: what the list says it is. It counts for one nobody
+        here knows, and for a metal of which the game's files have only the ore: its bare name
+        would be that."""
         one = self.of(name, item)
+        if form == REFINED and one.kind == ORE:
+            return self.of(name, kind=REFINED)
         return one if one.known or not form else self.of(name, item, form)
 
     def games(self) -> list[Material]:

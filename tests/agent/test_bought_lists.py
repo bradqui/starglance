@@ -399,3 +399,23 @@ def test_a_craft_and_goods_of_one_name_stay_apart(shop):
     assert [x["what"] for x in view["lines"]] == ["Titanium", "Kestrel Carbine"]
     assert [m["amount"] for m in view["materials"]] == [0.4]
     assert shop.plan(lid)["stops"] <= 2 and len(shop.plan(lid)["offers"]) == 2
+
+
+def test_ore_never_meets_a_metal_the_game_only_has_the_ore_of(shop):
+    ore = "d" * 8 + "-0000-4000-8000-000000000001"
+    shop.tools.bought.know({**GOODS, ore: {"name": "Pebblite (Ore)", "kind": "trade"}})
+    known = shop.desk.lists.catalog.goods
+    for tid, name, form in (
+        ("uex-c97", "Pebblite", "refined"),
+        ("uex-c98", "Pebblite (Ore)", "ore"),
+    ):
+        known[tid] = Thing(tid, name, "Commodities", "Minerals", form=form)
+    lid = goods(shop, "Pebblite", 5)
+    goods(shop, "Pebblite (Ore)", 3, lid)
+    ledger(shop, "add", name="Pebblite", kind="ore", amount=2, unit="SCU", place="Example Rock")
+    metal, rock = shop.view(lid)["lines"]
+    assert (metal["kind"], metal["have"], [c["n"] for c in metal["coming"]]) == ("refined", [], [2])
+    assert (rock["kind"], [h["n"] for h in rock["have"]]) == ("ore", [2])
+    shop.do("got", need=metal["id"], amount=1, place="Example Rock")
+    assert [x["met"] for x in shop.view(lid)["lines"]] == [1, 0]
+    assert ("refined", "Pebblite") in shop.rows("SELECT kind, what FROM holdings")
