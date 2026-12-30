@@ -320,7 +320,7 @@ export function age(at: number, now: number): string {
 }
 
 /** An offer's age and how far to trust it: "3 d", "2 mo, old, before 5.0". */
-export function trust(o: Offer, patch: string | null | undefined, now: number): string {
+export function trust(o: Pick<Offer, "t" | "old" | "before">, patch: string | null | undefined, now: number): string {
   const said = age(o.t, now);
   const before = patch && o.before ? patch : "";
   if (o.old) return before ? t("market.trust.old_before", { age: said, patch: before }) : t("market.trust.old", { age: said });

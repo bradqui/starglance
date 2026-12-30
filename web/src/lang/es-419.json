@@ -511,7 +511,7 @@
   "ledger.picked": "Lo que elegiste",
 
   "market.wait.no_pc": "No se puede conectar con la PC.",
-  "market.uex.hint": "Tu PC descarga las listas de precios públicas de uexcorp.space, un sitio de la comunidad donde los jugadores informan de los precios, y busca en ellas por su cuenta. UEX ve tu dirección IP, y que una PC con esta versión de Starglance se llevó una lista. Quienes mantienen Starglance solo ven allí totales, como cuántas solicitudes se hicieron. Nadie ve lo que buscas ni dónde estás. Otras utilidades que muestren precios usarán las mismas listas.",
+  "market.uex.hint": "Tu PC descarga las listas públicas de uexcorp.space, un sitio de la comunidad donde los jugadores informan de los precios y de lo que dan las refinerías, y busca en ellas por su cuenta. UEX ve tu dirección IP, y que una PC con esta versión de Starglance se llevó una lista. Quienes mantienen Starglance solo ven allí totales, como cuántas solicitudes se hicieron. Nadie ve lo que buscas, qué mineral tienes ni dónde estás. Otras utilidades que muestren precios o bonificaciones de refinerías usarán las mismas listas.",
   "market.uex.at_pc": "Puedes activarlas en la PC.",
   "market.lists.none_hint": "No se descargaron. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
   "market.lists.none_hint_newer": "No se descargaron. Una versión más reciente puede traerlas. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
@@ -547,6 +547,7 @@
   "sell.made.costs": "menos {amount} de costos",
 
   "refinery.kpi.cost.label": "Costo",
+  "refinery.best.estimate": "Los aUEC son una estimación, con el rendimiento de tu último trabajo y los precios promedio de UEX. No se incluye el costo del trabajo.",
   "refinery.readonly": "Elige un trabajo para verlo. Los cambios se hacen en la PC, o desde un dispositivo con Control total.",
   "refinery.new.cost.label": "Costo, aUEC",
   "refinery.new.left_out": "Se queda fuera: {names}. Aquí sigue en {ship}, pero puede que la terminal no lo devuelva: revisa tu nave después.",

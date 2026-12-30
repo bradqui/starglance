@@ -66,6 +66,12 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
 - **Start a job:** in Quarry, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
 - **What goes in:** every ore aboard is switched on. Switch one off, or type less, to leave some out. Amounts are in cSCU, as on the terminal (100 cSCU is 1 SCU). Type the terminal's yield for each line and the cost too if you want them; they can be left empty. The cost is kept as an expense of the runs the ore came from, shared by how much each put in. Inert can't be refined, so it stays aboard.
 - **Leaving ore out:** Starglance keeps it in your ship. It isn't known yet whether the terminal does, so check your ship after.
+- **Best refinery** says where the ore in your ship gives the most: how much more than the closest refinery, how far it is, and how long ago players reported its bonuses. **Compare** shows every refinery in the system. It needs **Public price lists from UEX**, the same switch as in the Market.
+  - It goes by what the refined material sells for, so a little gold can count for more than a lot of iron. Refineries less than 2% apart count as equal, and then the closest is picked.
+  - The bonuses are what players reported to [UEX](https://uexcorp.space), and some are from before the game's last big update. The page says so.
+  - The aUEC are an estimate, from the yield of your last job. The cost of a job isn't counted.
+  - If the game doesn't say where you are, type a location.
+  - Quarry shows the best refinery on each ship with ore, too.
 - **When it's ready:** jobs are listed by refinery, with where you are first and a countdown on each. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Collected**.
 - **Stopped it early?** Type what came back and click **Stopped early…**.
 - **Entered it wrong?** **Entered wrong…** takes the job off, puts its ore back in your ship and takes its cost back out.
