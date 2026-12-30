@@ -5611,6 +5611,7 @@
   "market.row.listed_on": "{list}：{n}",
   "market.row.from": "{price} 起",
   "market.scu.per": "每 SCU",
+  "market.each": "每件",
   "market.scu.boxes": "箱型：{sizes} SCU",
   "market.scu.amount": "数量 (SCU)",
   "market.scu.add": "添加到清单",

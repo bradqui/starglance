@@ -5611,6 +5611,7 @@
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "da {price}",
   "market.scu.per": "per SCU",
+  "market.each": "l’uno",
   "market.scu.boxes": "Casse: {sizes} SCU",
   "market.scu.amount": "Quantità (SCU)",
   "market.scu.add": "Aggiungi alla lista",

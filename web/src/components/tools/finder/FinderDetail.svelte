@@ -3,7 +3,7 @@
   // first, each price with its age (decision 287.3). The nearest few, until asked for the
   // rest (decision 287.6), and what they come down to at the top (287.8).
   import type { Said } from "../../../lib/actions/said";
-  import { best, fitLine, groupOffers, NEAREST, noteSaid, price, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
+  import { best, fitLine, groupOffers, NEAREST, noteSaid, price, priced, shopsFor, trust, whereabouts, type FinderItem, type Get, type Way } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
@@ -62,8 +62,8 @@
   const boxes = $derived(goods && (!piece || item?.boxes));
   let amount = $state(1);
   let scu = $state("");
-  /** How many go on a list from a shop, or how much; of goods 1 SCU until it's said. */
-  const many = $derived(!goods ? amount : scu.trim() ? parseScu(scu) : 1);
+  /** How much goes on a list by the SCU: 1 until it's said. */
+  const many = $derived(scu.trim() ? parseScu(scu) : 1);
   const itemId = $derived(item?.id);
   $effect(() => {
     void itemId;
@@ -73,8 +73,8 @@
 
   /** Each one's word is `market.way.<id>`. */
   const WAYS: Way[] = ["buy", "rent"];
-  /** The lowest price is said at the top already, for this way. */
-  const said = $derived(best(item?.offers ?? [])?.way);
+  /** One at a time, then by the SCU: each with its own shops and its own lowest price. */
+  const kinds = $derived([false, true].map((scu) => ({ scu, offers: priced(item?.offers ?? [], scu) })).filter((k) => k.offers.length));
   /** The lists opened in full, by item, so another item starts short again. */
   let opened = $state<string[]>([]);
   function toggle(key: string) {
@@ -100,7 +100,7 @@
     {#if item.maker || item.note}<p class="sub">{[item.maker, noteSaid(item)].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />
-  <Best offers={item.offers} {patch} {now} />
+  {#each kinds as k (k.scu)}<Best offers={k.offers} each={goods} {patch} {now} />{/each}
   {#if item.fits}
     {#if item.fits.all && item.fits.others.length}
       <details class="fits">
@@ -141,13 +141,13 @@
   {/if}
   {#if item.craft && asked === "craft"}<Recipe recipe={item.craft} />{/if}
   {#if item.loot && asked === "loot"}<LootPlaces loot={item.loot} />{/if}
-  {#each WAYS as way (way)}
-    {@const key = `${item.id} ${way}`}
+  {#each kinds.flatMap((k) => WAYS.map((way) => ({ ...k, way }))) as { scu: weighed, offers, way } (`${way} ${weighed}`)}
+    {@const key = `${item.id} ${way} ${weighed}`}
     {@const all = opened.includes(key)}
-    {@const { shown, more, count, low } = shopsFor(item.offers, way, all)}
+    {@const { shown, more, count, low } = shopsFor(offers, way, all)}
     {#if count}
       <section class="way">
-        <h3><span class="chip waychip {way}">{t(`market.way.${way}`)}</span>{#if way === "rent"}<span class="sub">{t("market.way.per_day")}</span>{/if}</h3>
+        <h3><span class="chip waychip {way}">{t(`market.way.${way}`)}</span>{#if way === "rent"}<span class="sub">{t("market.way.per_day")}</span>{:else if goods}<span class="sub">{weighed ? t("market.scu.per") : t("market.each")}</span>{/if}</h3>
         {#each groupOffers(shown, way) as g (g.key)}
           <h4 class="label">{g.name}</h4>
           <ul>
@@ -156,18 +156,18 @@
                 <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span>{#if o.boxes?.length}<span class="sub num">{t("market.scu.boxes", { sizes: o.boxes.join(", ") })}</span>{/if}</span>
                 <span class="cost">
                   <span class="price num">{price(o.price)}</span>
-                  {#if goods}<span class="sub">{t("market.scu.per")}</span>{/if}
+                  {#if goods}<span class="sub">{weighed ? t("market.scu.per") : t("market.each")}</span>{/if}
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">{t("market.offer.lowest")}</span>{/if}
-                {#if adds}<button type="button" class="set-btn small add" disabled={Number.isNaN(many)} aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount: many, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
+                {#if adds}<button type="button" class="set-btn small add" disabled={weighed && Number.isNaN(many)} aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount: weighed ? many : amount, ...(weighed ? { unit: "SCU" } : {}), way, shop: o.at })}>{t("market.add.button")}</button>{/if}
               </li>
             {/each}
           </ul>
         {/each}
         {#if count > NEAREST}
           <div class="rest">
-            {#if low && !shown.some((o) => o.price === low.price) && way !== said}
+            {#if low && !shown.some((o) => o.price === low.price) && way !== best(offers)?.way}
               <p class="sub">
                 <T id="market.offer.lowest_of_all" values={{ price: price(low.price), shop: low.shop, where: whereabouts(low) }}>{#snippet b(words: string)}<b class="num">{words}</b>{/snippet}</T>
               </p>

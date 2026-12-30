@@ -5611,6 +5611,7 @@
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "ab {price}",
   "market.scu.per": "pro SCU",
+  "market.each": "pro Stück",
   "market.scu.boxes": "Kisten: {sizes} SCU",
   "market.scu.amount": "Menge (SCU)",
   "market.scu.add": "Auf die Liste",
