@@ -131,6 +131,9 @@ class Purchases:
     def piece(self, name: str, what_id: str | None = None) -> tuple[str, str] | None:
         """One of those, by the id it has in the records or by its name."""
         pieces = self.pieces()
+        if self.materials.is_bare(name):
+            name = self.market.name(ORE, name)
+        name = self.materials.gem(name) or name
         tid = (what_id or "").removeprefix(UUID)
         by_id = next((x for x in pieces.values() if x[1] == tid), None) if tid else None
         return by_id or pieces.get(name.casefold())

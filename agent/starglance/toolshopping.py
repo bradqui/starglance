@@ -476,9 +476,10 @@ class Shopping(Changing):
         if not self._goods(need):
             return catalog.materials.get(need["what"].casefold())
         thing = catalog.get(self._own(need)["id"])
-        if thing is not None and thing.name.casefold() == need["what"].casefold():
+        named = need["what"].casefold()
+        if thing is not None and named in {x.casefold() for x in (thing.name, *thing.aka)}:
             return thing
-        named = need["what"].casefold()  # a source's number may change
+        # A source's number may change.
         every = (*catalog.goods.values(), *catalog.rare.values())
         return next((g for g in every if g.name.casefold() == named), None)
 
@@ -1693,14 +1694,17 @@ class Shopping(Changing):
         same one by its id or name; material is good enough."""
         if among is None:
             among = self.ledger.spare(*THINGS, *WEIGHED, ORE, need["kind"])
-        ore = self._goods(need) and self._is(need).kind == ORE
+        kinds = WEIGHED
+        if self._goods(need) and (m := self._is(need)).kind == ORE:
+            # As refined too, from before it was known that nothing is made of it.
+            kinds = (*WEIGHED, ORE) if self.sessions.bought.materials.is_bare(m.name) else (ORE,)
         me, unit = self._me(need), need["unit"]
         least = self._least(need, self._asked(need) if asked is None else asked)
         return [
             (h, free)
             for h, free in among
             if h["unit"] == unit
-            and (unit == "count" or h["kind"] in ((ORE,) if ore else WEIGHED))
+            and (unit == "count" or h["kind"] in kinds)
             and (least is None or (h["quality"] or 0) >= least)
             and same(me, self._what(h))
         ]
@@ -1796,7 +1800,7 @@ class Shopping(Changing):
         unit = need["unit"]
         return {
             "id": need["id"],
-            "what": need["what"],
+            "what": self._called(need),
             "kind": need["kind"],
             "unit": unit,
             "quality": self._least(need, asked),
@@ -1813,6 +1817,14 @@ class Shopping(Changing):
             **self._ships(need),
             **({"for": use["for"], "asked": asked} if use is not None else {}),
         }
+
+    def _called(self, need: sqlite3.Row) -> str:
+        """Its name, where it was put there by a second one (decision 489.1)."""
+        bought = self.sessions.bought
+        if self._goods(need) and bought.materials.is_bare(need["what"]):
+            return bought.market.name(ORE, need["what"])
+        gem = None if self._material(need) else bought.materials.gem(need["what"])
+        return gem or need["what"]
 
     def _shelf(self, need: sqlite3.Row) -> dict:
         """Its section and category: as they were when it was put there, but it may have been known

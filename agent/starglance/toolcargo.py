@@ -27,7 +27,7 @@ from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, REN
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
-from .toolmaterials import COMMODITIES, QUALITY_MAX, unknown_ore
+from .toolmaterials import COMMODITIES, ORE, QUALITY_MAX, unknown_ore
 from .toolsales import price_of
 from .toolships import Aboard, Destroyed, pods
 from .toolsold import ITEM as ITEMS
@@ -638,7 +638,10 @@ class Cargo(Changing):
         counted as those are. None for anything else. By the SCU, it was added before that was
         known, and nobody can say how many pieces it is."""
         if h["kind"] in COMMODITIES:
-            return self.sessions.bought.materials.gem(h["what"], h["kind"])
+            shop = self.sessions.bought
+            if h["kind"] != ORE and shop.materials.is_bare(h["what"]):
+                return shop.market.name(ORE, h["what"])  # as refined, from before (489.1)
+            return shop.materials.gem(h["what"], h["kind"])
         if h["kind"] != "item":
             return None
         if (piece := self.sessions.bought.piece(h["what"], h["what_id"])) is not None:

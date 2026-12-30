@@ -221,6 +221,8 @@ class Catalog:
         self.goods = {t.id: t for t in materials}
         """Every commodity a source knows, sold or not (decision 454.1), by id: in a section of
         their own, and never what an item's name means (``find``)."""
+        self._folded: dict[str, tuple[Thing, Thing]] = {}
+        """Those that are another one after all, by id, with that other one (``fold``)."""
         self.rare: dict[str, Thing] = {}
         """And those only the player's game files have (``trade``)."""
         self._index(self.goods.values())
@@ -265,6 +267,18 @@ class Catalog:
             t.form = EACH if t.name.casefold() in self._by_name else ""
         self._index(self.rare.values())
         self._find_twins()
+
+    def fold(self, same: dict[str, str]) -> None:
+        """Which commodities are another one by a second name, by their ids here (decision 489.1).
+        They're found by both names. Said again, it's that and no more."""
+        for tid, (thing, other) in self._folded.items():
+            self.goods[tid] = thing
+            other.aka = tuple(x for x in other.aka if x != thing.name)
+        every, self._folded = {**self.goods, **self.rare}, {}
+        for tid, into in same.items():
+            self._folded[tid] = self.goods.pop(tid), every[into]
+            every[into].aka += (every[tid].name,)
+        self._index(self._all().values())
 
     def by_piece(self, some: dict[str, Iterable[str]]) -> None:
         """Which commodities are had by the piece, by their ids here, with the game's own ids for
@@ -463,7 +477,7 @@ class Catalog:
         for among in (self.things, self.unsold, self._merged, self.goods, self.rare, self.also):
             if (thing := among.get(tid)) is not None:
                 return thing
-        return None
+        return self._folded[tid][1] if tid in self._folded else None
 
     def game_id(self, tid: str) -> str:
         """The game's id for the item that a commodity here is as well; "" for none."""
