@@ -1,5 +1,5 @@
 """The sale of raw ore to a refinery, read from the game's trading console on its own screenshot
-(spec decision 47W.1; ``toolshots.py`` for taking it). What it says is a **suggestion** for Quarry's
+(spec decision 478.1; ``toolshots.py`` for taking it). What it says is a **suggestion** for Quarry's
 form for a sale, never saved here: the console shows an offer, and only the player knows whether it
 was taken.
 

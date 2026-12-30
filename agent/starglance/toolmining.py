@@ -893,7 +893,7 @@ class Mining(Selling, Changing):
 
     async def do_sale_capture(self, ask: Ask) -> dict:
         """The trading console's offer for the ore in a ship, read into the form for its sale
-        (decision 47W.1); ``delay``: as Capture Cargo's."""
+        (decision 478.1); ``delay``: as Capture Cargo's."""
         from . import toolsalescreen
 
         wait = ask.body.get("delay")

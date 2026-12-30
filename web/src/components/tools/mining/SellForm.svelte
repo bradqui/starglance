@@ -88,7 +88,7 @@
     return t("sell.form.sum", { amount: scu(n), price: whole(sum) });
   });
 
-  // The trading console's own screen, read into this form (decision 47W.1). It shows an offer:
+  // The trading console's own screen, read into this form (decision 478.1). It shows an offer:
   // the player confirms the sale here.
   const capturing = new Capturing();
   const captureHelp = $derived({

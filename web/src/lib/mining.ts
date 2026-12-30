@@ -255,7 +255,7 @@ export interface ReadSuggestion {
   read?: unknown;
 }
 
-/** What the trading console offered for the ore in a ship (decision 47W.1): a suggestion for the
+/** What the trading console offered for the ore in a ship (decision 478.1): a suggestion for the
  * form of its sale, never saved by itself. */
 export interface OfferRead {
   /** For each ore, whatever its qualities. */

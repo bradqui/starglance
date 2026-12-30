@@ -1,4 +1,4 @@
-"""The trading console's offer for raw ore, read into Quarry's form for a sale (decision 47W.1).
+"""The trading console's offer for raw ore, read into Quarry's form for a sale (decision 478.1).
 The ship, the prices, the amounts and the picture are made up: the picture is drawn here, with the
 labels the game has."""
 
