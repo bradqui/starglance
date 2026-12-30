@@ -48,7 +48,7 @@ in another language can't translate a sentence. So each goes out the hub's way (
 from __future__ import annotations
 
 from aiohttp import web
-from starglance_shared.errors import CODE, Coded, Value, beside, carried, fields, said
+from starglance_shared.errors import CODE, Coded, Value, beside, carried, fields, listed, said
 
 __all__ = [
     "CODE",
@@ -69,6 +69,7 @@ __all__ = [
     "did",
     "failed",
     "fields",
+    "listed",
     "plain",
     "recast",
     "refusal",
@@ -185,8 +186,9 @@ class Own(dict):
 
 class Names(list):
     """Several names as one value: a page gets the list and joins it its language's way.
-    The English is "Bag 1, Bag 2 and Bag 3"; ``joined`` is what goes between them where a
-    sentence has always joined them another way (", " or " and " throughout)."""
+    The English is "Bag 1, Bag 2, and Bag 3" (``listed``, decision 476.1); ``joined`` is what
+    goes between them where a sentence has always joined them another way (", " or " and "
+    throughout)."""
 
     def __init__(self, names=(), *, joined: str | None = None) -> None:
         super().__init__(names)
@@ -196,18 +198,18 @@ class Names(list):
         names = [str(n) for n in self]
         if self.joined is not None or len(names) < 2:
             return (self.joined or "").join(names)
-        return ", ".join(names[:-1]) + " and " + names[-1]
+        return listed(names)
 
 
 class AnyOf(dict):
     """The same for names any one of which it may be: ``{"any": [...]}`` to a page, and in
-    the English "382 or 392"."""
+    the English "382 or 392", or "382, 392, or 402"."""
 
     def __init__(self, names) -> None:
         super().__init__(any=list(names))
 
     def __format__(self, spec: str) -> str:
-        return " or ".join(str(n) for n in self["any"])
+        return listed(self["any"], "or")
 
 
 class Did(str):

@@ -76,9 +76,9 @@ describe("what a tool said it did (lib/told.ts)", () => {
     const shots = [{ code: "mining.did_captures_deleted", values: { count: 2, mb1: 1.5 } }];
     // One line, kept, and said again as the language changes.
     const one = didSay(removed, CAME);
-    expect(one()).toBe("Removed Pod 1, Pod 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2, and Spare. 4.00 SCU in them is lost; what you mined still counts.");
     expect(didSay(sold, CAME)()).toBe("Sold 1250.50 SCU of Gold for 1,234,567 aUEC.");
-    expect(didSay(near, CAME)()).toBe("Gold read as 302, and you have Gold 382 or 392 or 802: check which the game shows.");
+    expect(didSay(near, CAME)()).toBe("Gold read as 302, and you have Gold 382, 392, or 802: check which the game shows.");
     showWords("fr", [french]);
     expect(one()).toBe("Retiré\u00a0: Nacelle 1, Nacelle 2 et Spare. Les 4,00\u00a0SCU qu’elles contiennent sont perdus\u00a0; ce que vous avez miné compte toujours.");
     expect(didSay(sold, CAME)()).toBe("Vendu\u00a0: 1250,50\u00a0SCU de Gold pour 1\u00a0234\u00a0567\u00a0aUEC.");
@@ -92,7 +92,7 @@ describe("what a tool said it did (lib/told.ts)", () => {
     expect(one()).toBe("Removed Pod 1, Pod 2 und Spare. 4,00 SCU in them is lost; what you mined still counts.");
     expect(didSay(sold, CAME)()).toBe("Sold 1250,50 SCU of Gold for 1.234.567 aUEC.");
     showDefault();
-    expect(one()).toBe("Removed Pod 1, Pod 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2, and Spare. 4.00 SCU in them is lost; what you mined still counts.");
   });
 
   it("says a bag by its number in the language's own word, wherever it stands", () => {

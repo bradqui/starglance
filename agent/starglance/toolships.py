@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from .errors import Did, Names, did, scu, sentences
+from .errors import Did, Names, did, listed, scu, sentences
 from .toolledger import EPS, Key, rounded
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 
 def andlist(parts: list[str]) -> str:
-    return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x) if parts else ""
+    return listed(parts)
 
 
 def as_thing(row: sqlite3.Row) -> tuple[str, float]:
@@ -51,7 +51,7 @@ class Aboard:
 
     A sentence about it is a whole one for each of the seventeen ways that can be (``shape``),
     with its code (spec decision 336.1), never one put together from these pieces. Where the
-    page gets only the few words (``words``: ``"4 pods, Example Shield and 6.00 SCU"``), it gets
+    page gets only the few words (``words``: ``"4 pods, Example Shield, and 6.00 SCU"``), it gets
     the figures beside them (``told``) to say them itself."""
 
     bags: int
@@ -91,7 +91,7 @@ class Aboard:
         return bags, things, self.load > EPS
 
     def words(self) -> str:
-        """In a few words: ``"4 pods, Example Shield and 6.00 SCU"``, "" for nothing."""
+        """In a few words: ``"4 pods, Example Shield, and 6.00 SCU"``, "" for nothing."""
         out = [f"{self.bags} pod{'' if self.bags == 1 else 's'}"] if self.bags else []
         if self.things:
             out.append(self.thing if self.thing is not None else f"{self.items} items")

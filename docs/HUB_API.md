@@ -281,7 +281,7 @@ A line of the timeline is written once, when the op ends, and kept: `text` is th
 ```json
 {"t": 1790000060000, "kind": "kill", "text": "Rook destroyed a hostile Cutlass Black",
  "code": "kill_hostile", "values": {"who": "Rook", "target": "Cutlass Black"}}
-{"t": 1790000120000, "kind": "contract", "text": "Rook, Ace and Kestrel: Defend Operative done",
+{"t": 1790000120000, "kind": "contract", "text": "Rook, Ace, and Kestrel: Defend Operative done",
  "code": "contract_titled", "values": {"who": ["Rook", "Ace", "Kestrel"], "title": "Defend Operative"}}
 ```
 
@@ -306,7 +306,7 @@ A line of the timeline is written once, when the op ends, and kept: `text` is th
 | `phase` | `phase_running` | {by}: Go, running |
 | | `phase_forming` | {by}: back to forming |
 
-A value is text, except `who` in the two contract lines, which is a list of names (one, or everyone a shared contract was done by; the text joins them). A code is never renamed and its values never change; new codes may come, so go by `text` for one you don't know. When a member deletes their account their name leaves the reports: in `text`, and in `commander` or `deputy`, it becomes "a former member", in `values` it becomes `null` (inside a list too), and the report's `former` lists which of `commander` and `deputy` it was (`["commander"]`; absent when neither).
+A value is text, except `who` in the two contract lines, which is a list of names (one, or everyone a shared contract was done by; the text joins them as English does, "Rook, Ace, and Kestrel"; a report written before decision 476.1 has no comma before the "and"). A code is never renamed and its values never change; new codes may come, so go by `text` for one you don't know. When a member deletes their account their name leaves the reports: in `text`, and in `commander` or `deputy`, it becomes "a former member", in `values` it becomes `null` (inside a list too), and the report's `former` lists which of `commander` and `deputy` it was (`["commander"]`; absent when neither).
 
 A plan sent to the hub (by the app, the page, or anything else that plans ops) may carry `prep` the way it carries `objectives`: each item with a `key` (an existing item's id keeps it and its answers), `wing` and `slot` as the keys of the plan's teams and slots, `text`, and `auto`; a plan without `prep` leaves it as it was. Prep sends no events.
 

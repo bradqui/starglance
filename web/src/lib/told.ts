@@ -120,22 +120,27 @@ function allAs(list: unknown): Writes[] | null {
   return out;
 }
 
-// The two sentences whose English has always joined its names another way than "A, B and C"
+// The two sentences whose English has always joined its names another way than "A, B, and C"
 // (tests/said.py, `JOINED`).
 const ALL_AND = "shopping.did_not_all_counted";
 const COMMAS = "capture.note_scu_unread";
 
-/** Several names as one. In English exactly as the agent joins them ("A, B and C", and the
+/** English's own list: "A and B", "A, B, and C" (decision 476.1), by hand so that nothing of
+ *  the browser's language gets in while nobody chose one. */
+const english = (names: string[], word: string) =>
+  names.length < 3 ? names.join(` ${word} `) : `${names.slice(0, -1).join(", ")}, ${word} ${names[names.length - 1]}`;
+
+/** Several names as one. In English exactly as the agent joins them ("A, B, and C", and the
  *  two sentences their own way); in another language as that language joins a list. */
 function joined(code: string, names: string[]): string {
   if (code === COMMAS) return names.join(", ");
   if (lang.tag !== ENGLISH) return listed(names);
-  if (code === ALL_AND || names.length < 2) return names.join(" and ");
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  if (code === ALL_AND) return names.join(" and ");
+  return english(names, "and");
 }
 
-/** One of several ("382 or 392"), the same way. */
-const anyOf = (names: string[]) => (lang.tag === ENGLISH ? names.join(" or ") : listedOr(names));
+/** One of several ("382 or 392", "382, 392, or 402"), the same way. */
+const anyOf = (names: string[]) => (lang.tag === ENGLISH ? english(names, "or") : listedOr(names));
 
 /** A value of what a tool did: a name, a number, several names, a pod, a ready-made kind of
  *  pod, a kind of goods, or one of several.

@@ -269,7 +269,8 @@ Text in the app and on the site should read like a person explaining something t
 - Keep the line under a label short. A plain description is enough ("Your hydrogen fuel, quantum fuel, and boost", "Keeps the window above the game."). Add a second sentence only for something the player would want to know before choosing.
 - Say how things connect with "and", "but", "so", and "because". Don't use a colon or a semicolon to stand in for them, and don't string fragments together ("Any time. No setup.").
 - Say "you" for the player and name who does what. "We" is the people who make Starglance.
-- No dashes as punctuation. Use the serial comma, and contractions.
+- No dashes as punctuation. Use contractions.
+- **The serial comma, in every list of three or more** (decision 476.1): "hull, shields, and fuel", "tap, hold, or repeat". That's everywhere, not only on a page: strings, the site, these docs, the spec, notes for translators, comments, commit messages, and a pull request's description. Two things take no comma ("tabs and switches"), and neither does a pair that only follows one ("On a phone, tabs and switches are bigger"). Other languages join a list by their own rules, and a list the program joins in English goes through `listed` (`starglance_shared/errors.py`), which puts the comma in.
 - Say what something costs or can't do as plainly as what it does.
 - US English: color, center, behavior.
 - Sentence case for labels, buttons, and titles.
@@ -356,6 +357,7 @@ The pages were drawn for English, and **English looks exactly as it did**: whate
 - [ ] Looked at in all five designs, dark and light: `?design=holo&scheme=light` (and `?theme=DRAK` for a maker).
 - [ ] Desktop: 1920×1080, 1440×900, 1366×768, and 1280×720 in every layout, with no scrollbar and nothing cut off. Fleet cards also at 2560×1440.
 - [ ] Phone: 390×844, 360×740, 844×390, and a tablet at 820×1180 and 1180×820, with touch on (`?phone=1` previews the phone layout in a desktop browser; a tablet needs a touch emulation, as `site/scripts/phone.mjs` does). With a mouse, nothing should have grown.
+- [ ] Every list of three or more has its serial comma, in the words and in what you wrote about them.
 - [ ] New, changed, and removed words are in every language, or the pull request says which wait ([LANGUAGES.md](LANGUAGES.md); `uv run python tools/words.py check`, and a look at what `changed` lists).
 - [ ] New words are keys in `web/src/lang/en.json`, and the change reads right with `?lang=en-XA`: nothing in plain English, nothing cut off. `LANG_TAG=en-XA npm run phone` and `LANG_TAG=en-XA npm run screens` in `site/` say the same for every page they visit; run them with `de` and `ja` too after changing a row of tabs, a small label, or anything with a set width.
 - [ ] English looks as it did: what makes room for longer words is `use:snug`, a `max`, wrapping, or a rule under `:root:not([lang="en"])`, never a new size for everybody.

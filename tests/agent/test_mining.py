@@ -191,7 +191,7 @@ def test_bags_are_removed_with_what_is_in_them(rig):
     m.update(ships["Prospector"], [line(Q7, 8.0), line(INERT, 4.0)])
     res = m.bags_remove([bag(m, "Pod 1")["id"], bag(m, "Pod 2")["id"], bag(m, "Pod 5")["id"]])
     assert res["lines"] == [
-        "Removed Pod 1, Pod 2 and Pod 5. 6.00 SCU in them is lost; what you mined still counts."
+        "Removed Pod 1, Pod 2, and Pod 5. 6.00 SCU in them is lost; what you mined still counts."
     ]
     left = [b["name"] for b in m.state()["bags"]]
     assert left == ["Pod 3", "Pod 4", "Pod 6", "Pod 7", "Pod 8"]
@@ -266,7 +266,7 @@ def test_a_swapped_ship_hands_everything_to_another(rig):
     with pytest.raises(ValueError, match="No such ship"):
         m.ship_remove(ships["Prospector"], "ship", still=False)
     res = m.ship_remove(ships["Prospector"], "ship", to=mole, still=False)
-    assert "Pod 1, Pod 2 and Pod 3 on MOLE's rack; Pod 4 stowed in MOLE" in res["lines"][0]
+    assert "Pod 1, Pod 2, and Pod 3 on MOLE's rack; Pod 4 stowed in MOLE" in res["lines"][0]
     s = next(s for s in m.state()["ships"] if s["name"] == "MOLE")
     assert s["fill"] == pytest.approx(6.0)
     assert m.state()["session"]["ore"] == 6.0 and m.state()["session"]["lost"] == 0

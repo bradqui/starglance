@@ -63,7 +63,7 @@ import re
 from collections.abc import Callable
 
 from .db import WING_COLOURS, Database, Member, clean_name, now_ms
-from .errors import Coded
+from .errors import Coded, listed
 from .fleet import ships_flown
 
 log = logging.getLogger(__name__)
@@ -145,8 +145,9 @@ sentence that changes its values is a new code: reports are kept for as long as 
 
 
 def and_list(names: list[str]) -> str:
-    """Names as English joins them, for a line's ``text``: "Rook, Ace and Kestrel"."""
-    return ", ".join(names[:-1]) + " and " + names[-1] if len(names) > 1 else names[0]
+    """Names as English joins them, for a line's ``text``: "Rook, Ace, and Kestrel"
+    (decision 476.1)."""
+    return listed(names)
 
 
 def line(t: int, kind: str, code: str, /, **values: str | list[str]) -> dict:

@@ -47,6 +47,16 @@ def fields(template: str) -> list[str]:
     return [name for _, name, _, _ in Formatter().parse(template) if name is not None]
 
 
+def listed(names: list, word: str = "and") -> str:
+    """Names as English joins them, for a sentence's own text: "Rook and Ace", "Rook, Ace, and
+    Kestrel", "382, 392, or 402" (decision 476.1: the serial comma in every list of three or
+    more, as a page's own English has it)."""
+    names = [str(n) for n in names]
+    if len(names) < 3:
+        return f" {word} ".join(names)
+    return ", ".join(names[:-1]) + f", {word} " + names[-1]
+
+
 def said(template: str, code: str, /, **values: Value) -> dict:
     """An error as an answer carries it: the English (the template with its values filled
     in), the code, and the values when there are any."""

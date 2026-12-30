@@ -26,7 +26,7 @@ import pytest
 from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
-from starglance.errors import did, sentences, telling
+from starglance.errors import did, listed, sentences, telling
 from starglance.goods import SORTS
 from starglance.ocr import Box
 from starglance.spacedock import Dock, Yours
@@ -95,11 +95,11 @@ def old_things(things: list[dict]) -> str:
 
 def old_names(rows: list[dict]) -> str:
     names = [b["name"] for b in rows]
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return listed(names)
 
 
 def old_and(parts: list[str]) -> str:
-    return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x)
+    return listed(parts)
 
 
 def old_aboard(rows: list[dict]) -> str:
