@@ -1,4 +1,4 @@
-"""A refinery terminal's setup, read from the game's own screenshot (spec decision 47Y.1;
+"""A refinery terminal's setup, read from the game's own screenshot (spec decision 474.1;
 ``toolshots.py`` for taking it). What it says is a **suggestion** for a new job, never saved here.
 
 After **Get Quote** and before **Confirm** the screen has all that a job needs: the station, the

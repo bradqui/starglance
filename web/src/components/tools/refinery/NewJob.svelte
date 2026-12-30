@@ -93,7 +93,7 @@
     if (!held) form.ship = id;
   }
 
-  // The terminal's own screen, read into this form (decision 47Y.1). Nothing is saved: the player
+  // The terminal's own screen, read into this form (decision 474.1). Nothing is saved: the player
   // checks it and starts the job.
   const capturing = new Capturing();
   const captureHelp = $derived({

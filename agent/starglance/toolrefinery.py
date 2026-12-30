@@ -100,7 +100,7 @@ class Refinery(Selling):
         )
 
     async def do_capture(self, ask: Ask) -> dict:
-        """The terminal's setup, read into a new job (decision 47Y.1); ``delay``: the PC's own
+        """The terminal's setup, read into a new job (decision 474.1); ``delay``: the PC's own
         Capture in 5 s, time to switch to the game."""
         from . import toolrefineryscreen  # the reader's models are for whoever uses them
 

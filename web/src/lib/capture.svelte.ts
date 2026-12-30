@@ -1,4 +1,4 @@
-// Capturing one of the game's screens (spec decisions 280.1, 280.3 and 47Y.1): the game takes its own
+// Capturing one of the game's screens (spec decisions 280.1, 280.3 and 474.1): the game takes its own
 // screenshot, and the agent reads a part of it into a form, which the player checks and saves.
 // A phone or tablet presses the game's key while the game is in front on the PC: one tap. On the PC
 // itself, clicking puts Starglance in front, so the key can't go to the game: it reads the newest

@@ -1,4 +1,4 @@
-"""A refinery terminal's setup, read into a new job (decision 47Y.1). The station, the ship, the
+"""A refinery terminal's setup, read into a new job (decision 474.1). The station, the ship, the
 amounts and the picture are made up: the picture is drawn here, with the labels the game has."""
 
 import asyncio

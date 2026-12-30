@@ -92,7 +92,7 @@ export interface RefineryState {
   result: ToolResult | null;
 }
 
-/** What was read on the terminal's setup (decision 47Y.1): a suggestion for a new job, never saved
+/** What was read on the terminal's setup (decision 474.1): a suggestion for a new job, never saved
  * by itself. */
 export interface SetupRead {
   /** The ship whose ore it is; null: none has ore. */
