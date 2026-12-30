@@ -234,7 +234,7 @@ def test_one_added_by_itself_can_be_taken_back(me):
 
 def test_the_switch_can_go_back(me):
     me.do("for_boarded", how="auto")
-    assert me.do("for_boarded", how="ask")["said"] == "Ships you board are asked about."
+    assert me.do("for_boarded", how="ask")["said"] == "Asks before adding ships you board."
     me.later()
     me.board()
     assert me.asks == [KITE] and me.yours == [] and not me.state["auto"]

@@ -276,7 +276,7 @@ def _blueprints_said(count: int, name: str, got: bool) -> Did:
 
 
 def _next_ships_said() -> Did:
-    return did("Ships you board are added without asking.", "cargo.did_ships_added_alone")
+    return did("Ships you board are added automatically.", "cargo.did_ships_added_alone")
 
 
 def _not_owned_said(name: str, kept: bool) -> Did:
@@ -1700,7 +1700,7 @@ class Cargo(Changing):
             if how == AUTO:
                 said = _next_ships_said()
             else:
-                said = did("Ships you board are asked about.", "cargo.did_ships_asked")
+                said = did("Asks before adding ships you board.", "cargo.did_ships_asked")
             return Said(said, "record", rid, {}, None)
 
         return self._change("for_boarded", work)
