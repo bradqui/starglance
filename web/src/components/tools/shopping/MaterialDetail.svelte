@@ -6,7 +6,9 @@
   import type { Offer } from "../../../lib/finder.svelte";
   import { justBought, type Purchase } from "../../../lib/justbought";
   import { t, when } from "../../../lib/lang/lang.svelte";
-  import { changeShopping, forName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
+  import { boxesFor, changeShopping, forName, lineName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
+  import { picked } from "../../../lib/finder.svelte";
+  import { categorySaid } from "../../../lib/sections";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
@@ -48,6 +50,20 @@
 
   const id = $derived(m.id);
   const weighed = $derived(m.unit === "SCU");
+  /** On the list for itself, not for a craft: how much is the player's to say. */
+  const own = $derived(!!m.goods);
+  let want = $state("");
+  const wanted = $derived(m.amount);
+  $effect(() => {
+    void id;
+    want = String(wanted);
+  });
+  const wants = $derived(parseScu(want));
+  function setWant() {
+    if (Number.isNaN(wants)) want = String(wanted);
+    else if (wants !== wanted) void changeShopping({ action: "amount", need: id, amount: wants });
+  }
+  const boxes = $derived(boxesFor(m.offer?.buys ?? 0, m.offer?.boxes));
 
   let found = $state.raw<{ id: string; offers: Offer[] } | null>(null);
   const offers = $derived(found?.id === id ? found.offers : null);
@@ -162,8 +178,8 @@
 <div class="top">
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("req.back") : t("kit.close")}</button>
 </div>
-<p class="sub">{t("req.material.kind")}</p>
-<h2 class="display">{m.what}</h2>
+<p class="sub">{own ? `${m.section} › ${categorySaid(m.section, m.category)}` : t("req.material.kind")}</p>
+<h2 class="display">{own ? lineName(m) : m.what}</h2>
 <p class="big num" class:met={!m.left}>{progress(m)}</p>
 {#if m.amount}
   <div class="filled" class:full={!m.left} role="progressbar" aria-label={t("req.material.bar")} aria-valuemin="0" aria-valuemax={m.amount} aria-valuenow={Math.min(m.met, m.amount)}>
@@ -179,8 +195,11 @@
       <button type="button" class="pickway" onclick={() => onpick(f.id)}><span class="at"><b>{forName(f)}</b></span><span class="num">{much(f.n, m.unit)}</span></button>
     {/each}
   </section>
-{:else}
+{:else if !own}
   <p class="sub">{t("req.material.unused")}</p>
+{/if}
+{#if own && writes}
+  <label class="set-field want"><span>{t("market.scu.amount")}</span><input class="set-input num" inputmode="decimal" maxlength="9" bind:value={want} onchange={setWant} /></label>
 {/if}
 
 <JustBought need={id} unit={m.unit} rows={purchases} {now} {writes} />
@@ -218,7 +237,7 @@
   </section>
 {/if}
 
-{#if m.for.length}
+{#if m.for.length || (own && m.left)}
   <section>
     <h3>{m.met ? t("req.how.get_rest") : t("req.how.get_it")}</h3>
     <Seg label={t("req.how.get_it")} options={HOWS} value={how} disabled={!writes || shopping.busy} fill onchange={setHow} />
@@ -234,6 +253,7 @@
     {/if}
     {#if offers?.length && how !== "mine"}
       <p class="sub">{t("req.how.per_scu")}</p>
+      {#if boxes}<p class="sub">{t("req.boxes.buy", { boxes })}</p>{/if}
       <button type="button" class="pickway" aria-pressed={m.how?.at === undefined} disabled={!writes} onclick={() => m.how?.at !== undefined && setHow("buy")}>
         <span class="at"><b>{t("req.how.any_shop")}</b><span class="sub">{t("req.how.any_shop_note")}</span></span>
       </button>
@@ -241,13 +261,27 @@
     {/if}
   </section>
 
-  {#if weighed}
+  {#if weighed && !own}
     <section>
       <h3>{t("req.aim.title")}</h3>
       <Seg label={t("req.aim.title")} options={aims} value={m.quality ?? least} disabled={!writes || shopping.busy} fill onchange={(q) => changeShopping({ action: "quality", need: id, quality: q === least ? null : q })} />
       <p class="sub">{t("req.aim.note")}</p>
     </section>
   {/if}
+{/if}
+
+{#if own}
+  <div class="foot">
+    <button
+      type="button"
+      class="set-btn small"
+      onclick={() => {
+        picked.id = m.item ?? m.ref;
+        pickTool("finder");
+      }}>{t("req.see.market", { tool: t("tool.finder.name") })}</button
+    >
+    {#if writes}<button type="button" class="set-btn small danger" disabled={shopping.busy} onclick={() => changeShopping({ action: "remove", need: id })}>{t("req.remove")}</button>{/if}
+  </div>
 {/if}
 
 <style>
@@ -317,6 +351,18 @@
   }
   .spot {
     margin: 10px 0 8px;
+  }
+  .want {
+    max-width: 180px;
+    margin: 8px 0 12px;
+  }
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
   }
   .form {
     display: grid;

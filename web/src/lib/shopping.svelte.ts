@@ -92,6 +92,8 @@ export interface Line {
   how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
   /** What crafting one takes, while that's its way. */
   craft?: Crafting;
+  /** Goods by the SCU (455.1), which fill up as a material does: then it has all a `Material` has. */
+  goods?: boolean;
   /** The blueprint it wants to be crafted, by the game's id, where you haven't got it. */
   blueprint?: string;
   /** How many of them are for which ship (decision 393.1). */
@@ -304,7 +306,7 @@ export function toMine(s: ShoppingPart | null, unsold: string[] | null): Dig[] {
   const out = new Map<string, Dig>();
   for (const l of s?.lists ?? []) {
     if (l.done) continue;
-    for (const m of l.materials) {
+    for (const m of [...l.materials, ...l.lines.filter(isGoods)]) {
       if (!m.left || !(m.how ? m.how.t === "mine" : none.has(m.id))) continue;
       const key = keyOf(m.unit, m.what);
       let dig = out.get(key);
@@ -387,6 +389,22 @@ export function lineName(l: Line): string {
   return isPrint(l) ? t("req.print.name", { name }) : name;
 }
 
+/** Goods by the SCU. */
+export const isGoods = (l: Line): l is Material => l.goods === true;
+
+/** Which boxes come to so much, the largest first: "2 × 16 SCU, 1 × 4 SCU"; "" when the shop's
+ * sizes aren't known, or can't make it. */
+export function boxesFor(scu: number, sizes: number[] | undefined): string {
+  let left = scu;
+  const out: string[] = [];
+  for (const size of [...(sizes ?? [])].sort((a, b) => b - a)) {
+    const n = Math.floor(left / size + 1e-6);
+    if (n) out.push(t("req.boxes.each", { n: String(n), size: String(size) }));
+    left -= n * size;
+  }
+  return out.length && Math.abs(left) < 1e-6 ? out.join(", ") : "";
+}
+
 /** It's a blueprint to get, not the item it's for. */
 export const isPrint = (l: { kind: string }): boolean => l.kind === "blueprint";
 
@@ -400,10 +418,10 @@ export function forName(f: { id: string; what: string }): string {
 }
 
 /** The open lists that want something, with how many. */
-export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number }[] {
+export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number; unit: string }[] {
   return (s?.lists ?? [])
     .filter((l) => !l.done)
-    .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met })));
+    .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met, unit: x.unit })));
 }
 
 /** What's on the open lists, as the ids to look up, each once: as many as one answer has. */

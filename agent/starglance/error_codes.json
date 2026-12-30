@@ -593,6 +593,8 @@
   "shopping.did_crafted_many": "Crafted {count} × {what}.",
   "shopping.did_get_it_anywhere": "{what}: get it at any shop.",
   "shopping.did_get_it_at": "{what}: get it at {shop}, {place}.",
+  "shopping.did_goods_added": "{amount} SCU of {what} added to {list}.",
+  "shopping.did_goods_now": "{what} is now {total} SCU on {list}.",
   "shopping.did_got": "Got {what}.",
   "shopping.did_got_at": "Got {what} at {place}.",
   "shopping.did_got_many": "Got {count} × {what}.",

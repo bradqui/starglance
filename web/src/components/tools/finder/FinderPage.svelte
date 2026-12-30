@@ -37,7 +37,7 @@
   import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { addToList, changeShopping, much, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { beside } from "../../../lib/told";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import { nameSaid } from "../../../lib/twins";
@@ -545,7 +545,7 @@
                       <span class="name">{nameSaid(r.name, categorySaid(r.section, r.category), r.twin)}</span>
                       <span class="sub">{categorySaid(r.section, r.category)}</span>
                       <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
-                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: String(x.amount) })).join(", ")}>{t("market.row.listed", { n: String(on.reduce((n, x) => n + x.amount, 0)) })}</span>{/if}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: much(on.reduce((n, x) => n + x.amount, 0), on[0].unit) })}</span>{/if}</span>
                     </span>
                     {#if r.near}
                       <span class="cost">
@@ -556,7 +556,7 @@
                       </span>
                     {/if}
                   </button>
-                  {#if adds && r.section !== MATERIALS}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
+                  {#if adds && r.section === MATERIALS}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={t("market.scu.add_one")} onclick={() => addToList({ item: r.id, amount: 1 })}>{t("market.add.button")}</button>{:else if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}

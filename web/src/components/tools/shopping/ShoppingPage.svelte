@@ -13,13 +13,14 @@
   import { lootPlaceSaid } from "../../../lib/loot";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { who } from "../../../lib/recipes";
-  import { forShips, isPrint, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, forName, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { boxesFor, forShips, isGoods, isPrint, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, forName, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
   import T from "../../T.svelte";
   import "../shop.css";
+  import { categorySaid } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
   import MaterialDetail from "./MaterialDetail.svelte";
@@ -80,7 +81,8 @@
   shopping.at = null;
   shopping.fresh = false; // the list shown here is the one that's added to
   const chosen = $derived(lines.find((l) => l.id === line) ?? null);
-  const material = $derived(materials.find((m) => m.id === line) ?? null);
+  const goods = $derived(chosen && isGoods(chosen) ? chosen : null);
+  const material = $derived(materials.find((m) => m.id === line) ?? goods);
   function pickList(id: string) {
     line = null;
     workOn(id);
@@ -104,8 +106,10 @@
   const toGet = $derived(lines.filter((l) => l.left));
   const met = $derived(lines.filter((l) => !l.left));
   const crafts = $derived(toGet.filter((l) => l.craft));
-  const gather = $derived(materials.filter((m) => m.left));
-  const yours = $derived([...toGet, ...gather].filter((l) => l.have.length));
+  /** What fills up by the SCU: what the crafts take, and goods. The rest is counted. */
+  const gather = $derived([...materials.filter((m) => m.left), ...toGet.filter(isGoods)]);
+  const things = $derived(toGet.filter((l) => !isGoods(l)));
+  const yours = $derived([...things, ...gather].filter((l) => l.have.length));
   /** Blueprints to get, each with who gives it, the first few. */
   const prints = $derived(toGet.filter(isPrint));
   const GIVERS = 2;
@@ -122,8 +126,8 @@
   let spoke = $state("");
   $effect(() => void (shopping.said && (spoke = "shopping")));
   $effect(() => void (cargo.said && (spoke = "cargo")));
-  const route = $derived(stops([...toGet, ...gather]));
-  const nowhere = $derived([...toGet.filter((l) => !l.offer && !l.craft && !isPrint(l) && l.how?.t !== "loot"), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
+  const route = $derived(stops([...things, ...gather]));
+  const nowhere = $derived([...things.filter((l) => !l.offer && !l.craft && !isPrint(l) && l.how?.t !== "loot"), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
   /** To mine or pick up: what was picked to be, and what no shop has. By place, where one was said. */
   const mines = $derived(byPicked(gather.filter((m) => !m.offer && m.how?.t !== "buy")));
   const loots = $derived(byPicked(toGet.filter((l) => l.how?.t === "loot")));
@@ -136,7 +140,10 @@
     enter = true;
   }
   /** What a material is for, and the ore of yours that's on its way to it. */
-  const forWhat = (m: Material) => t("req.mine.for", { things: m.for.map(forName).join(", "), coming: m.coming.length ? "yes" : "no", ore: much(oreComing(m), "SCU") });
+  const forWhat = (m: Material) => !m.for.length ? "" : t("req.mine.for", { things: m.for.map(forName).join(", "), coming: m.coming.length ? "yes" : "no", ore: much(oreComing(m), "SCU") });
+
+  /** A craft's material, with goods by its name on the list too: then it says what it's for. */
+  const alsoGoods = (l: Line) => l.unit === "SCU" && !isGoods(l) && lines.some((x) => isGoods(x) && x.what === l.what);
 
   const figures = $derived(
     [
@@ -165,7 +172,8 @@
   }
   function status(l: Line): string {
     if (!l.left) return t("req.status.have");
-    const n = String(l.left);
+    const n = much(l.left, l.unit);
+    if (isGoods(l) && l.how?.t === "mine") return l.how.place ? t("req.takes.mine_at", { place: l.how.place }) : t("req.takes.mine");
     if (isPrint(l)) return t("req.print.to_get");
     if (l.craft) {
       const waits = waitsFor(l, materials);
@@ -205,18 +213,18 @@
     <SectionTile section={l.section} />
     <span class="what">
       <span class="name">{lineName(l)}</span>
-      <span class="sub">{l.category}</span>
+      <span class="sub">{categorySaid(l.section, l.category)}</span>
       <span class="sub">{status(l)}</span>
       {#if l.blueprint}<span class="sub">{t("req.print.missing")}</span>{/if}
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
-      {#if l.left && (l.offer || l.how)}
+      {#if l.left && (l.offer || l.how) && l.how?.t !== "mine"}
         {@const way = l.offer?.way ?? l.how!.t}
         <span class="tags"><span class="chip waychip {way}">{t(`req.way.${way === "buy" || way === "rent" || way === "loot" ? way : "craft"}`)}</span>{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
       {/if}
     </span>
     <span class="cost">
-      <span class="price num" class:met={!l.left}>{l.met} / {l.amount}</span>
-      {#if l.left && l.offer}<span class="sub num">{l.offer.way === "rent" ? t("req.rent.a_day", { price: price(l.offer.price * l.left) }) : price(l.offer.price * l.left)}</span>{/if}
+      <span class="price num" class:met={!l.left}>{isGoods(l) ? progress(l) : `${l.met} / ${l.amount}`}</span>
+      {#if l.left && l.offer}<span class="sub num">{l.offer.way === "rent" ? t("req.rent.a_day", { price: price(l.offer.price * l.left) }) : price(lineCost(l))}</span>{/if}
     </span>
   </button>
 {/snippet}
@@ -348,7 +356,7 @@
                   {#each yours as l (l.id)}
                     {#each l.have as h (h.id)}
                       <div class="go">
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
+                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if alsoGoods(l)}<span class="note">{forWhat(l as Material)}</span>{/if}</button>
                         <span class="note num">{yoursSaid(l, h)}</span>
                         {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>{l.unit === "SCU" ? t("req.use.amount", { amount: much(Math.min(h.n, l.left), "SCU") }) : t("req.use.count", { n: h.n })}</button>{/if}
                       </div>
@@ -379,10 +387,11 @@
                     {#if at.name !== stop.place}<p class="shopname">{at.name}</p>{/if}
                     {#each at.lines as l (l.id)}
                       {@const rent = l.offer!.way === "rent" ? "yes" : "no"}
+                      {@const boxes = l.unit === "SCU" ? boxesFor(l.offer!.buys ?? 0, l.offer!.boxes) : ""}
                       {@const trusted = trust(l.offer!, prices.state?.patch, now)}
                       {#snippet aged(words: string)}<span class:late={l.offer!.old}>{words}</span>{/snippet}
                       <div class="go">
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
+                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if boxes}<span class="note num">{t("req.boxes.buy", { boxes })}</span>{/if}</button>
                         <span class="note num"
                           >{#if l.unit === "SCU"}<T id="req.stop.scu" values={{ amount: much(l.offer!.buys ?? l.left, "SCU"), boxes: (l.offer!.buys ?? 0) > l.left ? "yes" : "no", needs: much(l.left, "count"), cost: price(lineCost(l)), rent, age: trusted }} w={aged} />{:else}<T id="req.stop.count" values={{ n: String(l.left), price: price(l.offer!.price), rent, age: trusted }} w={aged} />{/if}</span
                         >
