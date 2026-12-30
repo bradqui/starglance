@@ -604,10 +604,11 @@ class Cargo(Changing):
         titles: dict[str, str],
     ) -> dict:
         also, n = self.ledger.others(h, self.id), counted.get(h["id"], 0.0)
-        weighed = h["kind"] in COMMODITIES
+        weighed, gem = h["kind"] in COMMODITIES, self._gem(h)
+        what, market = gem or h["what"], self.sessions.bought.market
         return {
             "id": h["id"],
-            "what": titles.get(h["id"], h["what"]),
+            "what": titles.get(h["id"], what),
             "name": h["name"],
             "kind": h["kind"],
             "n": rounded(h["amount"]),
@@ -628,23 +629,29 @@ class Cargo(Changing):
             "mine": self._yours(h),
             "rented": h["kind"] == "ship" and self.sessions.yours.rented(h),
             **(unknown_ore(h["what"]) if h["kind"] in MATERIAL else {}),
-            **({"piece": True} if (piece := self._piece(h)) else {}),
-            **(self.sessions.bought.market.said(h["kind"], h["what"]) if piece or weighed else {}),
+            **({"piece": True} if gem else {}),
+            **(market.said("item" if gem else h["kind"], what) if gem or weighed else {}),
         }
 
-    def _piece(self, h: sqlite3.Row) -> bool:
-        """A commodity that's counted in pieces: an item with a quality, or one that's mined by
-        hand."""
-        return h["kind"] == "item" and (
-            h["quality"] is not None or self.sessions.bought.piece(h["what"]) is not None
-        )
+    def _gem(self, h: sqlite3.Row) -> str | None:
+        """What a commodity that's mined by hand is called, or an item with a quality, which is
+        counted as those are. None for anything else. By the SCU, it was added before that was
+        known, and nobody can say how many pieces it is."""
+        if h["kind"] in COMMODITIES:
+            return self.sessions.bought.materials.gem(h["what"], h["kind"])
+        if h["kind"] != "item":
+            return None
+        if (piece := self.sessions.bought.piece(h["what"], h["what_id"])) is not None:
+            return piece[0]
+        return h["what"] if h["quality"] is not None else None
 
     def _as(self, h: sqlite3.Row) -> sqlite3.Row | dict:
         """The same with the name a page has for it, for a sentence: ore isn't said like its
         metal (decision 484.1)."""
         if h["kind"] not in COMMODITIES:
             return h
-        return {**dict(h), "what": self.sessions.bought.market.name(h["kind"], h["what"])}
+        name = self._gem(h) or self.sessions.bought.market.name(h["kind"], h["what"])
+        return {**dict(h), "what": name}
 
     def state(self) -> dict:
         led, since = self.ledger, self._since()
@@ -716,8 +723,8 @@ class Cargo(Changing):
         for h in self.ledger.entries(*IN_LISTS, *COMMODITIES) if catalog is not None else ():
             what_id = h["what_id"] or ""
             tid = what_id[5:] if what_id.startswith("uuid:") else self.sessions.yours.game_id(h)
-            if h["kind"] in COMMODITIES or self._piece(h):
-                thing = market.find(h["kind"], h["what"])
+            if (gem := self._gem(h)) or h["kind"] in COMMODITIES:
+                thing = market.find("item" if gem else h["kind"], gem or h["what"])
             else:
                 thing = catalog.find(tid, h["what"])
             if thing is not None:
@@ -773,17 +780,15 @@ class Cargo(Changing):
         self.sessions.bought.read_goods()
         if (reading := getattr(ask.desk, "recipes", None)) is not None:
             reading.touch()
-        catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
-        goods = catalog.goods.values() if catalog is not None else ()
-        rule = self.sessions.bought.materials
-        every = rule.every(rule.listed(g.name, g.id, g.form) for g in goods)
+        rule, listed = self.sessions.bought.materials, self.sessions.bought.listed
+        every = rule.every(rule.listed(g.name, g.id, g.form) for g in listed)
         pieces, market = self.sessions.bought.pieces(), self.sessions.bought.market
         found = [
             {"kind": m.kind, "id": m.id, **market.said(m.kind, m.name)}
             for m in every
             if m.kind == ORE or m.name.casefold() not in pieces
         ] + [
-            {"kind": "item", "id": rid, **market.said("item", name)}
+            {"kind": "item", "id": rid, **market.aka(name), **market.said("item", name)}
             for name, rid in pieces.values()
         ]
         return {"all": sorted(found, key=lambda x: x["called"].casefold())}

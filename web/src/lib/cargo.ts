@@ -29,7 +29,8 @@ export interface Thing {
   /** "SCU" for material, "count" for things: never added together. */
   unit: string;
   quality: number | null;
-  /** It's material counted in pieces, as what's mined by hand (468.1). */
+  /** It's a commodity that's mined by hand, or counted as those are, in pieces (468.1). By the SCU,
+   * by its `unit`, it was added before that was known (486.1). */
   piece?: boolean;
   /** A commodity's name as the Market has it, where ore isn't called like its metal, and its group
    * there, null when it has none (decision 484.1). Absent from an agent before them. */

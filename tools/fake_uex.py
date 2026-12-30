@@ -186,6 +186,9 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         ("Sample Alloy", "", 0, 0, 1),
         ("Example Gem", "mineral", 1, 0, 0),
         ("Example Seed", "Organics", 1, 0, 0),
+        # A gem that's called like an ore, and what the list has by the shorter name.
+        ("Glowite (Raw)", "Mineral", 1, 0, 0),
+        ("Glowite", "Mineral", 0, 0, 1),
         ("Example Ice (Raw)", "Minteral", 1, 0, 0),
         ("Shinium (Ore)", "Mineral", 0, 0, 0),
         ("Test Panel", "Man-made", 0, 0, 0),
@@ -205,7 +208,7 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             "is_raw": raw,
             "is_refinable": refinable,
             "is_refined": refined,
-            "is_harvestable": int(name in ("Example Gem", "Example Seed")),
+            "is_harvestable": int(name in ("Example Gem", "Example Seed", "Glowite (Raw)")),
             "price_sell": sells.get(name, 0),
         }
         for n, (name, kind, raw, refinable, refined) in enumerate(known, 1)

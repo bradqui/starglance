@@ -194,7 +194,8 @@ class PublicLists:
         ones they were made of."""
         self.mounts: Mounts | None = None
         """The mounts of the ships picked (mounts.py), once there's a yes to FleetYards."""
-        self.materials = Materials({})
+        self.trades: dict[str, dict] = {}
+        """What the player's game files say of goods (``trade``)."""
         self.named: Callable[[list[Thing]], None] = lambda goods: None
         """Told every commodity the Market has, so the tools call them the same."""
         """What the game's commodities are, for the Market to show those no list has."""
@@ -244,7 +245,8 @@ class PublicLists:
         self._trade(catalog)
 
     def _trade(self, catalog: Catalog) -> None:
-        catalog.trade(rare(self.materials, catalog.goods.values()))
+        materials = Materials(self.trades, catalog.goods.values())
+        catalog.trade(rare(materials, catalog.goods.values()))
         self.named([*catalog.goods.values(), *catalog.rare.values()])
 
     def _join(self) -> Catalog:
@@ -268,7 +270,7 @@ class PublicLists:
             self._notify(self.state())
 
     def trade(self, goods: dict[str, dict]) -> None:
-        self.materials = Materials(goods)
+        self.trades = goods
         if self.catalog is not None:
             self._trade(self.catalog)
             self._notify(self.state())
