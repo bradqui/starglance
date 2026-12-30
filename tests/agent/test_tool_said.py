@@ -501,7 +501,7 @@ def test_adding_to_a_list_says_which_ship_its_for():
         assert said == was and as_a_page_would(said.told) == was
     for inside, place in itertools.product((None, "Hauler"), (None, "Lorville", ME)):
         into = f"in {inside}" if inside else ""
-        was = ", ".join(x for x in (into, place) if x) or "place not said"
+        was = ", ".join(x for x in (into, place) if x) or "no location"
         said = where_said(place, inside)
         assert said == was and as_a_page_would(said.told) == was
         assert ME not in json.dumps(said.told), "what's on you is in the sentence, never a value"
@@ -757,7 +757,7 @@ def test_requisitions_says_each_way_to_get_something():
     assert said({"action": "quality", "need": metal, "quality": None}) == "Titanium: any quality."
     out = ask(tools, "shopping", {"action": "got", "need": metal, "amount": 2.5, "place": "Lyria"})
     assert out["said"] == (
-        "Got 2.5 SCU of Titanium at Lyria. 0.5 SCU counts here, and the rest is yours to use."
+        "Got 2.5 SCU of Titanium at Lyria. 0.5 SCU assigned here. You keep the rest."
     )
     assert out["said_told"] == [
         {

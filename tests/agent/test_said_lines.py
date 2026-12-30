@@ -207,7 +207,7 @@ def test_what_no_other_test_has_a_tool_say():
     assert out["said"] == as_a_page_would(out["said_told"])
     gun(shop, 1, lid)
     out = shop.do("got", need=material(shop, "Glowstone", lid)["id"], amount=2, ledger=False)
-    assert out["said"] == "Glowstone: 2 counted for this list only."
+    assert out["said"] == "Glowstone: 2 assigned to this list only."
     assert out["said_told"] == [
         {"code": "shopping.did_counted_here", "values": {"what": "Glowstone", "amount": 2}}
     ]
@@ -248,10 +248,10 @@ def test_what_no_other_test_has_a_tool_say():
             "2.50 SCU of Example Scrap in MOLE;",
         ),
         (
-            "{what}: {amount} SCU counted for {list}.",
+            "{what}: {amount} SCU assigned to {list}.",
             "shopping.did_counted_scu",
             {"what": "Glowstone", "amount": 2, "list": "Example Heron"},
-            "Glowstone: 2 SCU counted for Example Heron.",
+            "Glowstone: 2 SCU assigned to Example Heron.",
         ),
     ):
         said = did(text, code, **values)
@@ -266,11 +266,11 @@ def test_what_no_other_test_has_a_tool_say():
         (["Titanium", "Copper", "Glowstone"], "Titanium and Copper and Glowstone"),
     ):
         said = did(
-            "Not all of its {materials} was counted here.",
+            "Some of its {materials} wasn't assigned here.",
             "shopping.did_not_all_counted",
             materials=Names(metals, joined=" and "),
         )
-        assert said == f"Not all of its {joined} was counted here."
+        assert said == f"Some of its {joined} wasn't assigned here."
     said = did(
         "Couldn't read the SCU of {lines}: type it in.",
         "capture.note_scu_unread",

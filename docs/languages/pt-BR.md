@@ -69,7 +69,6 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | your rates / unrated | cotações / sem cotação |
 | list / line / stop | lista / linha / parada |
 | met (a line) / finished (a list) | completa / concluída |
-| counted for a list | contado para uma lista |
 | enter (type in) / entered | inserir / inserido |
 | craft / recipe / blueprint | fabricar / receita / projeto |
 | Blueprints (the Ledger's page) / not owned | Projetos / Faltando |
@@ -120,6 +119,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | needed (a part a loadout still takes) | "Faltam {n}" |
 | salvo | salva |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | atribuído a uma lista / atribuir / seu, falta / marcar como / confirmar venda |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | desfazer atribuição / marcar como obtido / origem / qualidade desejada / nenhuma loja listada / em andamento |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Abrir Market", "em Quarry", "Adicionar a Ledger", and the same where a string writes the name out ("em Market"). Where the English says "your Ledger" it's "o seu Ledger". UEX takes "o", as FleetYards does ("do UEX").
 

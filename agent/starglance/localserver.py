@@ -1076,7 +1076,7 @@ class LocalServer:
 
     async def _finder_search(self, request: web.Request) -> web.Response:
         if self.lists is None or self.lists.catalog is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         ask = request.query
         fits = ask.get("fits", "")
         self._want_mounts(fits)
@@ -1106,7 +1106,7 @@ class LocalServer:
         ``place``: from there instead of where the game says the player is. Which is best is
         worked out on the page, which has the ore."""
         if self.lists is None or self.lists.refineries is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         known = self.lists.refineries
         materials = self.tools.bought.materials if self.tools is not None else Materials({})
         found = known.near(
@@ -1119,13 +1119,13 @@ class LocalServer:
         if "about" in request.query:
             return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         tid = request.query.get("id", "")
         item = self.lists.catalog.item(tid, self._where())
         if item is None:
             return refusal(
                 404,
-                "Nobody sells that now, and the game's files don't say how to get it.",
+                "No source data available.",
                 "finder.not_sold",
             )
         fits = self.lists.goes_on(tid, self._your_ships())

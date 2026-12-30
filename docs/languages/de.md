@@ -121,6 +121,7 @@ The form of address is "du", as the game's German uses.
 | magazine / attachment / sight | Magazin / Aufsatz / Visier, as the game says them |
 | MedPen / glowstick / fabricator | Medi-Pen / Leuchtstab / Fabrikator |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | einer Liste zugewiesen / zuweisen / im Besitz, nicht im Besitz / markieren als / Verkauf bestätigen |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | Zuweisung aufheben / als beschafft markieren / Quelle / Zielqualität / kein Laden aufgeführt / in Arbeit |
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
 

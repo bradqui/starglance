@@ -116,6 +116,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | EM, IR signature | huella EM, huella IR (señal in Latin America) |
 | charge window / charge rate / shatter damage | ventana de carga / índice de carga / daño a la estructura |
 | assigned to a list / to assign / owned, not owned (a blueprint) / mark as / confirm a sale | asignado a una lista / asignar / en propiedad, sin conseguir / marcar como / confirmar venta |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | quitar asignación / marcar como conseguido / origen / calidad objetivo / sin tienda registrada / en proceso |
 
 The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU) and cUCE (cSCU), CTA (ATC), CPS (ESP). aUEC stays as it is. Warning-light codes (PWR, SHLD) stay as they are.
 

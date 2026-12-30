@@ -62,7 +62,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | unload | 하역 |
 | your rates / unrated | 내 단가 / 단가 없음 |
 | list / line | 목록 / 항목 |
-| met (a line you have all of) / counted for a list | 충족됨 / 목록에 반영 |
+| met (a line you have all of) | 충족됨 |
 | stop (a place the plan goes to) / plan | 경유지 / 계획 |
 | buy / rent / craft / mine | 구매 / 대여 / 제작 / 채광 |
 | bought / looted / mined | 구매 / 습득 / 채광 |
@@ -70,7 +70,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | shop / price lists | 상점 / 가격표 |
 | used / sold / handed in / lost | 사용함 / 판매함 / 납품함 / 잃음 (an amount lost: 손실) |
 | Gone (what left your hands) | 이제 없는 것 |
-| on its way (ore that becomes a material) | 확보 예정 |
+| in progress (ore that becomes a material) | 진행 중 |
 | entered / assumed / seen in the game | 입력 / 추정 / 게임에서 확인 |
 | Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | 마운트 (never 거치대, a rack, or 슬롯, a mining pod's or a module's) |
@@ -116,6 +116,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | a blueprint: have / still to get / earned / added / everybody has it | 보유 / 미보유 / 획득 / 추가 / 모두가 보유 |
 | a contract: failed / abandoned / shared | 실패 / 포기 / 공유 |
 | assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | 목록에 배정됨 / 배정 / 보유, 미보유 / 표시 / 판매 확인 |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | 배정 해제 / 확보로 표시 / 입수처 / 목표 품질 / 등록된 상점 없음 / 진행 중 |
 
 Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the warning codes, ETA. So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 
@@ -134,7 +135,7 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 9. **The tools' names** were 채광장, 정제소, 마켓, 조달, 우주 도크 and 장부 until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock and Ledger now, as in every language. Does a sentence read right with one in Latin letters (Ledger에 넣었습니다.)?
 10. **포드 for a mining ship's pod,** everywhere in Quarry, the Ledger and Spacedock. The game's item is 광물 포드 (Ore Pod), and that is what a ready-made kind without a name is called here. It was 가방 until the app took the game's word. The Ledger's small tile says POD.
 11. **재료 for material.** The game has 원료, 소재 and 자원 in different places; 재료 is what crafting games usually say.
-12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 반영 (counted for a list), 경유지 (stop), 내 단가 (your rates).
+12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 배정 (assigned to a list), 경유지 (stop), 내 단가 (your rates).
 13. **What can't be undone in Tools:** removing a ship or pods with what's aboard (the sentences that end 채광한 양은 그대로 집계됩니다), starting new records, and switching UEX's price lists on and off.
 14. **내역 for History inside Tools,** because 기록 there is your records. Elsewhere history is still 기록.
 15. **The one switch and the one question for everything from FleetYards.net** (`display.fleetyards.*`, `fleetyards.ask.*`, `holo.ask.question`, `spacedock.model.show_title`): they are locked. A yes is “예”는 Starglance가 거기서 가져와 표시하는 모든 것에 해당합니다, and what FleetYards sees is 내 IP 주소와 내가 어떤 함선과 아이템을 여는지 알게 됩니다.

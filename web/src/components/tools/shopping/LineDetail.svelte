@@ -405,7 +405,11 @@
   :global(:root:not([lang="en"])) .spot {
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   }
-  .form .set-btn {
+  /* A row of its own: "Mark as crafted" is wider than a field in some languages. (The amount's
+     own − and + are inside its field.) */
+  .form > .set-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
     justify-content: center;
   }
   .foot {

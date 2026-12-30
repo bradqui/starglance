@@ -67,7 +67,6 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | your rates / unrated | quotazioni / senza quotazione |
 | list / line / stop | lista / riga / tappa |
 | met (a line) / finished (a list) | completa / conclusa |
-| counted for a list | contato per una lista |
 | craft / recipe / blueprint | fabbricare / ricetta / progetto |
 | Blueprints (the Ledger's page) / not owned | Progetti / Non posseduti |
 | buy / rent / shop | acquistare / noleggiare / negozio |
@@ -115,6 +114,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | grade / class (a part's) | grado / classe |
 | salvo | salva |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | assegnato a una lista / assegnare / posseduto, non posseduto / segna come / conferma vendita |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | annulla assegnazione / segna come ottenuto / fonte / qualità desiderata / nessun negozio indicato / in lavorazione |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Apri Market", "in Quarry", "Aggiungi a Ledger", and the same where a string writes the name out ("in Market"). Where the English says "your Ledger" it's "il tuo Ledger".
 
@@ -162,7 +162,7 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happen
 
 30. **Spacedock goes into sentences without an article,** like the other tools.
 31. **"alloggiamento" for a mount,** the place on a ship where a gun, a rack, a shield or a cooler goes. "Slot" is a mining pod's and an op's, and "attacco" also reads as an attack. The game says "Supporto per armamento" for a gun mount, and that is kept for the gimbal itself.
-32. **"Bottino" on the two small chips** (`market.way.loot`, `req.way.loot`), where "Saccheggiare" is too long beside "Acquistare", "Noleggiare" and "Fabbricare". Sentences use the verb: "da saccheggiare", "Saccheggialo ovunque". The game's own "Loot" is "Perquisisci".
+32. **"Bottino" on the two small chips** (`market.way.loot`, `req.way.loot`), where "Saccheggiare" is too long beside "Acquistare", "Noleggiare" and "Fabbricare". Sentences use the verb: "da saccheggiare", "Saccheggia ovunque". The game's own "Loot" is "Perquisisci".
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Italian has no names for them yet, so these are this file's: "Zone contese", "Centri di distribuzione", "Strutture Onyx", "Piattaforme laser orbitali", "Centri dati Farro", "Complessi Lazarus", "Stazioni QV Breaker", "Stazioni di estrazione QV", "Stazioni logistiche QV", "Assedio di Orison".
 34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Il sito vede così il tuo indirizzo IP e quali navi scegli qui." These ask for trust and must say exactly what the English says.
 35. **A destroyed ship:** "Distrutta", "La richiederai di nuovo all’assicurazione", "resta tua, vuota". The game's "Claim" is "Richiesta".

@@ -55,7 +55,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | yield | 产出 | 產出 |
 | Update contents / Capture Cargo | 更新装载 / 截取货物 | 更新裝載 / 擷取貨物 |
 | list / line | 清单 / 条目 | 清單 / 項目 |
-| met / counted for a list | 已备齐 / 已计入 | 已備齊 / 已計入 |
+| met | 已备齐 | 已備齊 |
 | stop (of a plan) | 停靠点 | 停靠點 |
 | craft / blueprint / recipe | 制作 / 蓝图 / 配方 | 製作 / 藍圖 / 配方 |
 | loot, to loot / still to loot | 掠夺 / 待掠夺 | 搜刮 / 待搜刮 |
@@ -119,6 +119,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | undersuit / backpack / magazine / attachment | 基底服 / 背包 / 弹匣 / 挂件 | 連體衫 / 背包 / 彈匣 / 附加組件 |
 | to pick (a row that waits for an answer) | 待选 | 待選 |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | 已分配给清单 / 分配 / 已拥有, 未拥有 / 标记为 / 确认出售 | 已分配給清單 / 分配 / 已擁有, 未擁有 / 標記為 / 確認出售 |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | 取消分配 / 标记为已获得 / 来源 / 目标品质 / 未列出商店 / 进行中 | 取消分配 / 標記為已取得 / 來源 / 目標品質 / 未列出商店 / 進行中 |
 
 Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stays as English has it (decision 422.1) and stands in quotes where a sentence names it (“Quarry”, 「Quarry」). Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 

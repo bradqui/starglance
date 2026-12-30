@@ -244,9 +244,9 @@ def test_a_loadout_goes_on_a_list_for_its_ship(bay):
     assert [x["n"] for x in shopping.state()["lists"][0]["lines"][0]["ships"]] == [2, 1]
     for body, why in (
         ({"parts": []}, "Which parts"),
-        ({"parts": [{"cls": "gone", "n": 1}]}, "don't have one"),
+        ({"parts": [{"cls": "gone", "n": 1}]}, "no longer in your game files"),
         ({"parts": [{"cls": "gun_b", "n": True}]}, "How many"),
-        ({"for": {"ship": "x", "cls": "KITE"}}, "isn't a ship of yours"),
+        ({"for": {"ship": "x", "cls": "KITE"}}, "No longer one of your ships"),
         ({"for": {"cls": "NOPE"}}, "don't have that ship"),
     ):
         with pytest.raises(ValueError, match=why):

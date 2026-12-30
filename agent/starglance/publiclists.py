@@ -363,7 +363,7 @@ class PublicLists:
     def _unreadable(self) -> dict | None:
         """Prices are fine without the lists that only say how old is old."""
         if self.on and any(n in uex.SHOPS for n in self._unread):
-            return said("UEX sent something Starglance can't read", "lists.uex_unreadable")
+            return said("UEX's answer couldn't be read", "lists.uex_unreadable")
         return None
 
     def _due(self, tool: str) -> list[str]:

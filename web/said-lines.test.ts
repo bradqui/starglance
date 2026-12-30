@@ -84,8 +84,8 @@ describe("what a tool said it did (lib/told.ts)", () => {
     expect(didSay(sold, CAME)()).toBe("Vendu\u00a0: 1250,50\u00a0SCU de Gold pour 1\u00a0234\u00a0567\u00a0aUEC.");
     expect(didSay(near, CAME)()).toBe("Gold lu à 302, et vous avez Gold 382, 392 ou 802\u00a0: vérifiez ce que le jeu affiche.");
     expect(didSay(unread, CAME)()).toBe("Impossible de lire les SCU de Gold 640, Quartz\u00a0: saisissez-les.");
-    expect(didSay(metals, CAME)()).toBe("Ses matériaux (Titanium, Copper et Glowstone) n’ont pas tous été comptés ici.");
-    expect(didSay(rest, CAME)()).toBe("0,5\u00a0SCU comptent ici, et le reste est à vous.");
+    expect(didSay(metals, CAME)()).toBe("Une partie de ses matériaux (Titanium, Copper et Glowstone) n’était pas affectée ici.");
+    expect(didSay(rest, CAME)()).toBe("0,5\u00a0SCU affectés ici. Vous gardez le reste.");
     expect(didSay(shots, CAME)()).toBe("2 captures d’écran prises par Capture Cargo supprimées (1,5\u00a0Mo).");
     showWords("de", []);
     // (No German for these yet: English words, the language's own numbers and lists.)

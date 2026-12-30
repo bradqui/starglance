@@ -11,13 +11,13 @@ const page = (o: { left?: number; how?: Recipe["how"]; writes?: boolean; own?: b
 
 describe("a blueprint on a list", () => {
   it("says who gives it, and can be marked as known", () => {
-    for (const x of ["Kestrel Carbine blueprint", "Blueprint to get", "Example Guild (100 reputation)", "Test run", "Mark as owned", "Remove from the list"]) expect(page()).toContain(x);
+    for (const x of ["Kestrel Carbine blueprint", "Blueprint needed", "Example Guild (100 reputation)", "Test run", "Mark as owned", "Remove from the list"]) expect(page()).toContain(x);
     expect(page({ how: undefined })).not.toContain("reputation");
-    expect(page({ own: false, writes: false })).not.toMatch(/I have this|Remove from/);
+    expect(page({ own: false, writes: false })).not.toMatch(/Mark as owned|Remove from/);
   });
   it("stays as done once you have it", () => {
-    expect(page({ left: 0 })).toContain("You have it");
-    expect(page({ left: 0 })).not.toMatch(/Example Guild|I have this|to get/);
+    expect(page({ left: 0 })).toContain("Owned");
+    expect(page({ left: 0 })).not.toMatch(/Example Guild|Mark as owned|needed/);
   });
   it("is never taken for its item", () => {
     const part = { lists: [{ id: "l", name: "Refit", done: false, lines: [line], materials: [] }], undo: null } as unknown as ShoppingPart;

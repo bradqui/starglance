@@ -64,7 +64,7 @@ One word for one thing. If you change a term, change it everywhere.
 | unload | 荷降ろし |
 | your rates / unrated | レート / レートなし |
 | list / line | リスト / 行 |
-| met (a line you have all of) / counted for a list | 確保済み / リストに計上 |
+| met (a line you have all of) | 確保済み |
 | stop (a place the plan goes to) / plan | 立ち寄り先 / プラン |
 | buy / rent / craft / mine | 購入 / レンタル / クラフト / 採掘 |
 | bought / looted / mined | 購入 / 拾得 / 採掘 |
@@ -72,7 +72,7 @@ One word for one thing. If you change a term, change it everywhere.
 | shop / price lists | ショップ / 価格表 |
 | sold / handed in / used / lost | 売却済み / 納品済み / 使用済み / 喪失 |
 | Gone (what left your hands) | 手元にないもの |
-| on its way (ore that becomes a material) | 入手見込み |
+| in progress (ore that becomes a material) | 精製待ち・精製中 |
 | entered / assumed / seen in the game | 入力 / 推定 / ゲームで確認 |
 | Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | マウント (never スロット, which is a mining pod's or a module's) |
@@ -118,6 +118,7 @@ One word for one thing. If you change a term, change it everywhere.
 | a blueprint: earned / added / not owned / owned from the start | 獲得 / 追加 / 未所有 / 最初から所有 (counted 設計図3枚) |
 | a contract: failed / abandoned / shared | 失敗 / 放棄 / 共有 |
 | assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | リストに割り当て済み / 割り当てる / 所有, 未所有 / 記録 / 売却の確認 |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | 割り当て解除 / 入手済みとして記録 / 入手元 / 目標の品質 / 販売店の記載なし / 精製待ち・精製中 |
 
 The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Short chips keep their Latin letters where Japanese wouldn't fit (ARM, SRV, SHLD, HP, O2, QT). So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 

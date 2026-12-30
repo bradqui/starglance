@@ -1055,7 +1055,7 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
         "values": {"most": 9999},
     }
     told = refused(lists, "shopping", {"action": "quality", "need": "nope", "quality": 5})
-    assert told == {"error": "That line is gone.", "code": "shopping.line_gone"}
+    assert told == {"error": "Item not found on the list.", "code": "shopping.line_gone"}
 
 
 def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
