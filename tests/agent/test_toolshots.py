@@ -170,7 +170,7 @@ def test_what_was_on_the_screen_is_never_in_the_log(game, caplog):
 
 
 def test_only_the_part_thats_asked_for_is_given_to_the_reader(tmp_path):
-    from PIL import Image
+    Image = pytest.importorskip("PIL.Image")
 
     shot = Image.new("RGB", (400, 200))
     shot.paste((255, 0, 0), (300, 100, 400, 200))

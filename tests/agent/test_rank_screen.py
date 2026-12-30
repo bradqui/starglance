@@ -62,7 +62,10 @@ def words() -> list[tuple[int, int, int, str]]:
 
 
 def drawn(bars: list[float], framed: int | None, lit=(175, 254, 224), scale: float = 2):
-    """The app with these ranks' bars that full, and a frame around one of them."""
+    """The app with these ranks' bars that full, and a frame around one of them. The release runs
+    these tests without what reads pictures (the ``ocr`` extra), and skips those that need it."""
+    pytest.importorskip("numpy")
+    pytest.importorskip("PIL")
     from PIL import Image, ImageDraw, ImageFont
 
     shot = Image.new("RGB", (round(W * scale), round(H * scale)), (64, 70, 84))
@@ -123,10 +126,10 @@ def test_the_faction_its_work_and_every_rank():
 
 
 def test_another_page_or_a_faction_the_files_havent():
-    one = drawn(FOUR, 4)
-    assert screen.career([], one, TRACKS) is None
-    assert screen.career([b for b in boxes() if b.text != "LONG HAULING"], one, TRACKS) is None
-    assert screen.career(boxes(), one, {YARDS: TRACKS[YARDS]}) is None
+    """Which the words say already: the picture isn't looked at."""
+    assert screen.career([], None, TRACKS) is None
+    assert screen.career([b for b in boxes() if b.text != "LONG HAULING"], None, TRACKS) is None
+    assert screen.career(boxes(), None, {YARDS: TRACKS[YARDS]}) is None
 
 
 # ---------------------------------------------------------------- which one is yours
@@ -158,6 +161,9 @@ def test_the_highest():
 def test_what_contradicts_itself_isnt_said():
     assert read(FOUR, 5).rank is None
     assert read([0, 1, 0, 1, 0.1, 0, 0, 0], None).rank is None
+
+
+def test_a_list_that_goes_on_below_isnt_the_highest():
     tiles = [Tile(i, Box(0, 0, 9, 9, "", 1), 1.0) for i in range(1, 4)]
     assert screen._yours(tiles, 8) is None, "the rest of them is further down"
     assert screen._yours(tiles, 4) == 3
@@ -201,9 +207,8 @@ def test_a_capture_suggests_a_rank_and_saves_nothing(tmp_path, scale):
 
 
 def test_no_ranks_on_it_says_what_to_open(tmp_path):
-    from PIL import Image
-
-    Image.new("RGB", (192, 108)).save(tmp_path / "shot.png")
+    image = pytest.importorskip("PIL.Image")
+    image.new("RGB", (192, 108)).save(tmp_path / "shot.png")
     nothing = SimpleNamespace(read=lambda picture: [])
     with pytest.raises(NoScreenshot) as e:
         screen.read(Path(tmp_path / "shot.png"), nothing, TRACKS)
