@@ -131,6 +131,19 @@ def test_a_purchase_is_called_as_in_the_market(book):
     }
 
 
+def test_ore_that_was_bought_is_ore(book):
+    from starglance.buying import Bought
+
+    from .test_tools import T0
+
+    book.tools.purchased(Bought(T0 - 9, ORE, "", 2.0, "SCU", 100, False, STATION))
+    (row,) = book.c.state()["bought"]["rows"]
+    assert row["thing"] == "ore"
+    book.do("keep", ids=[row["id"]])
+    (thing,) = book.c.state()["things"]
+    assert (thing["what"], thing["kind"], thing["n"]) == ("Shinium", "ore", 2)
+
+
 def test_of_two_spellings_the_one_thats_sold_is_the_name():
     rule = Materials(FILES)
     two = [
