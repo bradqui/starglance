@@ -100,7 +100,7 @@ it("leads to the tool that runs a thing, and to none for the rest", () => {
   expect(runs(thing("s", { kind: "ship", also: { tools: ["shopping"], claims: [] } }))).toBeNull();
   expect(runs(thing("r", { kind: "refined" }))).toBe("refinery");
   expect(runs(thing("o", { kind: "ore", place: "Area18" })), "Quarry has what's in a ship").toBeNull();
-  expect([amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["1.50 SCU", "1,200"]);
+  expect([amount({ unit: "SCU" }, 0.004), amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["0.004 SCU", "1.50 SCU", "1,200"]);
 });
 
 describe("what's in a ship that moves or goes", () => {

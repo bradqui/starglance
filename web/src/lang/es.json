@@ -4531,7 +4531,7 @@
   "error.mining.did_still_yours_with_thing_scu": "Sigue siendo tuya, con {thing} y {scu} UCE dentro.",
   "error.mining.did_thing_in": "{thing} en {ship}.",
   "error.mining.did_thing_in_and": "{thing} en {ship};",
-  "error.mining.did_unloaded": "{bags} a {ship}, con {scu1} UCE dentro. No minado: movido.",
+  "error.mining.did_unloaded": "{bags} a {ship}, con {scu} UCE dentro. No minado: movido.",
   "error.mining.name_station": "Indica el nombre de la estación.",
   "error.mining.needs_slots": "Una nave minera tiene ranuras para cápsulas.",
   "error.mining.no_bag": "No existe esa cápsula.",

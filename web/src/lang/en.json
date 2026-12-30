@@ -4478,7 +4478,7 @@
   "error.mining.did_still_yours_with_thing_scu": "It's still yours, with {thing} and {scu} SCU in it.",
   "error.mining.did_thing_in": "{thing} in {ship}.",
   "error.mining.did_thing_in_and": "{thing} in {ship};",
-  "error.mining.did_unloaded": "{bags} to {ship}, with {scu1} SCU in them. Not mined: moved.",
+  "error.mining.did_unloaded": "{bags} to {ship}, with {scu} SCU in them. Not mined: moved.",
   "error.mining.name_station": "Name the station.",
   "error.mining.needs_slots": "A mining ship has pod slots.",
   "error.mining.no_bag": "No such pod.",

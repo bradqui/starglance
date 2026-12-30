@@ -4531,7 +4531,7 @@
   "error.mining.did_still_yours_with_thing_scu": "中の{thing}と{scu} SCUもそのままで、引き続きあなたのものです。",
   "error.mining.did_thing_in": "{thing}を{ship}に移しました。",
   "error.mining.did_thing_in_and": "{thing}を{ship}に移し、",
-  "error.mining.did_unloaded": "{bags}を、中の{scu1} SCUごと{ship}に移しました。採掘ではなく、移動です。",
+  "error.mining.did_unloaded": "{bags}を、中の{scu} SCUごと{ship}に移しました。採掘ではなく、移動です。",
   "error.mining.name_station": "ステーションの名前を入力してください。",
   "error.mining.needs_slots": "採掘船にはポッドスロットが必要です。",
   "error.mining.no_bag": "そのポッドはありません。",

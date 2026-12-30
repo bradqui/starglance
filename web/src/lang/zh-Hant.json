@@ -4531,7 +4531,7 @@
   "error.mining.did_still_yours_with_thing_scu": "它仍是你的，裡面的 {thing} 和 {scu} SCU 還在。",
   "error.mining.did_thing_in": "{thing} 在 {ship} 裡。",
   "error.mining.did_thing_in_and": "{thing} 在 {ship} 裡；",
-  "error.mining.did_unloaded": "{bags} 已轉到 {ship}，裡面共有 {scu1} SCU。不計為已採：只是移動。",
+  "error.mining.did_unloaded": "{bags} 已轉到 {ship}，裡面共有 {scu} SCU。不計為已採：只是移動。",
   "error.mining.name_station": "請寫上太空站的名稱。",
   "error.mining.needs_slots": "採礦船要有礦艙槽位。",
   "error.mining.no_bag": "沒有這個礦艙。",

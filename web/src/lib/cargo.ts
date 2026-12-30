@@ -3,8 +3,9 @@
 // cargo.svelte.ts.
 import type { BlueprintsState } from "./blueprints";
 import type { BoughtState } from "./bought";
-import { fixed, maybe, t, whole } from "./lang/lang.svelte";
+import { maybe, t, whole } from "./lang/lang.svelte";
 import type { ReputationState } from "./reputation";
+import { scuText } from "./scu";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId, type UndoState } from "./tools.svelte";
 import { bagName, whatName } from "./toolwords";
@@ -331,7 +332,7 @@ export function runs(t: Thing): ToolId | null {
 
 /** It's told by the SCU, not by how many. */
 export const weighed = (x: Pick<Thing, "unit">): boolean => x.unit === "SCU";
-export const amount = (x: Pick<Thing, "unit">, n: number): string => (x.unit === "SCU" ? t("ledger.amount.scu", { n: fixed(n, 2) }) : whole(n));
+export const amount = (x: Pick<Thing, "unit">, n: number): string => (x.unit === "SCU" ? t("ledger.amount.scu", { n: scuText(n) }) : whole(n));
 
 /** SCU of material in a ship, its bags included. */
 export const scuIn = (things: Thing[]): number => Math.round(things.reduce((n, t) => n + (t.unit === "SCU" ? t.n : 0), 0) * 1000) / 1000;

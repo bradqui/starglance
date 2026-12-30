@@ -139,6 +139,31 @@ def rounded(x: float) -> float:
     return round(x + 0.0, 3)
 
 
+def slack(have: float) -> float:
+    """How far over what's there a typed amount can be and still mean all of it: from 1 SCU up a
+    page shows two places of the three that are kept, and under it all of them (465.1)."""
+    return 0.006 if have >= 1 else EPS
+
+
+def split(amount: float, weights: list[float]) -> list[float]:
+    """``amount`` by weight, to three places, adding up to it: a third of 10 three times is 10,
+    and a thousandth goes to one of them instead of to none."""
+    each = [round(w * 1000) for w in weights]
+    total, want = sum(each), round(amount * 1000)
+    out, seen, given = [], 0, 0
+    for w in each:
+        seen += w
+        upto = (2 * want * seen + total) // (2 * total) if total else 0  # rounded, halves up
+        out.append((upto - given) / 1000)
+        given = upto
+    return out
+
+
+def portions(held: list[float], amount: float) -> list[float]:
+    """``amount`` out of several by how much each holds, and never more than there is."""
+    return split(min(amount, sum(round(x * 1000) for x in held) / 1000), held)
+
+
 def placed(label: str | None) -> str:
     """A place as it's kept: what's on you is ``ME``, however it was typed."""
     label = (label or "").strip()
@@ -817,13 +842,11 @@ class Ledger:
         part = min(amount, total)
         if part <= EPS:
             return {}
+        parts = zip(have, portions(list(have.values()), part), strict=True)
         return {
-            cid: (
-                part * h / total,
-                self.take(db, cid, key, part * h / total, source=source, t=t, first=first),
-            )
-            for cid, h in have.items()
-            if h > EPS
+            cid: (n, self.take(db, cid, key, n, source=source, t=t, first=first))
+            for cid, n in parts
+            if n > EPS
         }
 
     def joins(

@@ -26,7 +26,7 @@ from .toolblueprints import plain
 from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded
+from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
 from .toolmaterials import QUALITY_MAX, unknown_ore
 from .toolsales import price_of
 from .toolships import Aboard, Destroyed, pods
@@ -857,7 +857,7 @@ class Cargo(Changing):
         if h["unit"] == "SCU":
             have = h["amount"]
             n = have if n is None else rounded(ask.number("amount"))
-            if not EPS < n <= have + EPS:
+            if not EPS < n <= have + slack(have):
                 raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
             return have if n >= have - EPS else n
         have = int(h["amount"])
