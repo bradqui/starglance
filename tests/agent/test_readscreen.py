@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import aiohttp
 import pytest
-from starglance import readscreen
+from starglance import readscreen, screenshots
 from starglance.localserver import LocalServer
 from starglance.ocr import Box
 from starglance.runtime import Pipeline
@@ -193,20 +193,18 @@ def test_only_the_newest_recent_screenshot_and_nothing_else(tmp_path):
     for p, age in ((old, 120), (new, 30)):
         p.write_bytes(b"")
         os.utime(p, (time.time() - age, time.time() - age))
-    assert readscreen.newest(shots) == new
+    assert screenshots.newest(shots) == new
     os.utime(new, (time.time() - 3600, time.time() - 3600))
     os.utime(old, (time.time() - 3600, time.time() - 3600))
-    with pytest.raises(readscreen.NoScreenshot, match=r"last 10 min\."):
-        readscreen.newest(shots)
-    with pytest.raises(readscreen.NoScreenshot):
-        readscreen.newest(tmp_path / "nowhere")
+    assert screenshots.newest(shots) is None, "a capture's own words say so"
+    assert screenshots.newest(tmp_path / "nowhere") is None
 
 
 def test_the_folder_as_the_game_names_it(tmp_path):
     (tmp_path / "ScreenShots").mkdir()
-    found = readscreen.folder(tmp_path)
+    found = screenshots.folder(tmp_path)
     assert found.is_dir() and found.name.lower() == "screenshots"  # Windows ignores case
-    assert readscreen.folder(tmp_path / "LIVE").name == "screenshots", "none yet: the game's"
+    assert screenshots.folder(tmp_path / "LIVE").name == "screenshots", "none yet: the game's"
 
 
 # ---------------------------------------------------------------- reading it, for real
@@ -359,10 +357,10 @@ def capture(
         screenshot(game / "screenshots", before, age_s=120)
 
     async def main():
-        from starglance import toolcapture
+        from starglance import toolshots
 
         if wait_s is not None:
-            toolcapture.WAIT_S = wait_s
+            toolshots.WAIT_S = wait_s
         server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
         tools, _, _ = keeper(ToolStore(None))
         server.tools = tools
@@ -387,13 +385,13 @@ def capture(
         finally:
             await server.stop()
 
-    from starglance import toolcapture
+    from starglance import toolshots
 
-    keep = toolcapture.WAIT_S
+    keep = toolshots.WAIT_S
     try:
         return asyncio.run(main())
     finally:
-        toolcapture.WAIT_S = keep
+        toolshots.WAIT_S = keep
 
 
 def test_capture_cargo_presses_the_games_screenshot_and_reads_it(tmp_path):
@@ -444,7 +442,7 @@ def test_capture_cargos_screenshots_are_kept_and_counted_and_only_they_deleted(t
         seen["before"] = shots
         tools.end()
         seen["ended"] = m.result["lines"][0]
-        seen["deleted"] = m.captures_delete()["lines"][0]
+        seen["deleted"] = tools.shots.delete_all()[0]
         seen["after"] = sorted(p.name for p in (game / "screenshots").iterdir())
         seen["state_after"] = m.state()["captures"]
 
@@ -471,10 +469,10 @@ def test_a_screenshot_read_as_the_fallback_is_never_recorded(tmp_path):
 def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
     """The switch is set before the capture, as the player would."""
     seen = {}
-    from starglance import toolmining
+    from starglance import toolshots
 
-    real = toolmining.Mining.auto_delete
-    toolmining.Mining.auto_delete = property(lambda self: True)
+    real = toolshots.Shots.auto_delete
+    toolshots.Shots.auto_delete = property(lambda self: True)
     try:
 
         def then(tools, game):
@@ -483,7 +481,7 @@ def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
 
         status, body, _ = capture(tmp_path, {}, then=then)
     finally:
-        toolmining.Mining.auto_delete = real
+        toolshots.Shots.auto_delete = real
     assert status == 200
     assert "The screenshot was deleted once it was read." in body["result"]["suggestion"]["notes"]
     assert seen["left"] == [] and seen["count"] == 0
@@ -492,24 +490,24 @@ def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
 def test_the_switch_is_kept(tmp_path):
     tools, _, _ = keeper(ToolStore(None))
     m = tools.tool("mining")
-    assert not m.auto_delete
-    m.auto_delete_set(True)
-    assert m.auto_delete and m.state()["captures"]["auto_delete"]
+    assert not tools.shots.auto_delete
+    tools.shots.auto_delete_set(True)
+    assert tools.shots.auto_delete and m.state()["captures"]["auto_delete"]
 
 
 def test_a_file_that_changed_is_never_deleted(tmp_path):
-    from starglance.toolmining import Mining
+    from starglance.toolshots import Shots
 
     shots = tmp_path / "screenshots"
     shots.mkdir()
     f = shots / "a.jpg"
     f.write_bytes(b"12345")
-    assert not Mining.delete_capture(f, 3), "not the file that was taken"
+    assert not Shots.delete(f, 3), "not the file that was taken"
     assert f.exists()
     other = tmp_path / "a.jpg"
     other.write_bytes(b"12345")
-    assert not Mining.delete_capture(other, 5), "only in a screenshots folder"
-    assert Mining.delete_capture(f, 5) and not f.exists()
+    assert not Shots.delete(other, 5), "only in a screenshots folder"
+    assert Shots.delete(f, 5) and not f.exists()
 
 
 def test_capture_in_five_seconds_never_falls_back(tmp_path):

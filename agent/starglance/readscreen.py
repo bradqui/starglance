@@ -1,10 +1,5 @@
-"""Read the screen: the mining HUD's cargo panel, from the game's own screenshot (spec
-decision 280.1).
-
-Starglance never captures the screen. The player takes a screenshot with the game's own
-key, or the Take a screenshot action (decision 281.1), and asks for it to be read: the newest
-picture in the install's ``screenshots`` folder, if it's from the last few minutes. Nothing
-else there is opened, and nothing is moved, changed or deleted.
+"""The mining HUD's cargo panel, read from the game's own screenshot (spec decision 280.1;
+``screenshots.py`` for which one, and how it's opened).
 
 Only a corner of it is read: the bottom right, where the cargo panel is, so chat, names and
 the player's handle never reach the OCR. In that corner the panel is found by its ``CARGO``
@@ -18,72 +13,22 @@ that don't add up to the header's total say so, and the player checks and saves.
 
 from __future__ import annotations
 
-import difflib
 import re
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .errors import AnyOf, Coded, Did, Names, did, scu
+from .errors import AnyOf, Did, Names, did, scu
 from .ocr import Box, Reader
+from .screenshots import NoScreenshot, Part
+from .screenshots import read as read_part
+from .screentext import middle, nearest, number, rows, whole
 from .toolmaterials import UNKNOWN, unknown_ore
 
-RECENT_S = 10 * 60
-"""How old a screenshot may be to read: one taken for this, not last week's."""
-SUFFIXES = (".jpg", ".jpeg", ".png")
 # UNKNOWN (toolmaterials): a line whose name maps to none of the game's ores, "Unknown ore
 # (read Jheph)", for the player to rename before saving. Several can be on one panel; each is
 # its own line.
-CORNER = (0.55, 0.6)
+CORNER = Part(x0=0.55, y0=0.6)
 """The part of the screen that's read: right of 55% across and below 60% down."""
-
-
-class NoScreenshot(Coded):
-    """Nothing recent to read; the message says what to do (with its code: spec decision
-    336.1, errors.py)."""
-
-
-def folder(game_dir: Path) -> Path:
-    """The install's screenshots folder, as the game names it (``LIVE\\screenshots``)."""
-    for name in ("screenshots", "ScreenShots", "Screenshots"):
-        if (game_dir / name).is_dir():
-            return game_dir / name
-    return game_dir / "screenshots"
-
-
-def newest(where: Path, now: float | None = None, recent_s: float = RECENT_S) -> Path:
-    """The newest screenshot in ``where`` from the last ``recent_s`` seconds. Only names and
-    times are looked at; nothing is opened."""
-    now = time.time() if now is None else now
-    try:
-        shots = [p for p in where.iterdir() if p.suffix.lower() in SUFFIXES and p.is_file()]
-    except OSError:
-        shots = []
-    if shots:
-        best = max(shots, key=lambda p: p.stat().st_mtime)
-        if now - best.stat().st_mtime <= recent_s:
-            return best
-    minutes = int(recent_s // 60)
-    raise NoScreenshot(
-        "No screenshot from the last {minutes} min. In the game, with the cargo panel "
-        "showing, press Print Screen or the Screenshot button, then read again.",
-        "capture.none_recent",
-        minutes=minutes,
-    )
-
-
-def made_since(where: Path, since: float) -> Path | None:
-    """The newest screenshot in ``where`` made at or after ``since`` (a capture's own), or
-    None yet. Only names and times are looked at."""
-    try:
-        shots = [
-            p
-            for p in where.iterdir()
-            if p.suffix.lower() in SUFFIXES and p.is_file() and p.stat().st_mtime >= since
-        ]
-    except OSError:
-        return None
-    return max(shots, key=lambda p: p.stat().st_mtime) if shots else None
 
 
 # ---------------------------------------------------------------- what the panel says
@@ -125,23 +70,15 @@ class Panel:
         return max(0.0, round(self.have - self.read_total, 2))
 
 
-_DIGIT = str.maketrans({"O": "0", "Q": "0", "D": "0", "Ø": "0", "ø": "0", "•": "0", "o": "0",
-                        "B": "8", "S": "5", "I": "1", "L": "1", "l": "1", "|": "1", "Z": "2",
-                        ",": "."})  # fmt: skip
 _AMOUNT = re.compile(r"^\s*(\S{1,8}?)\s*S\s*[CG0O]\s*[UV]", re.I)
 _HEADER = re.compile(r"([0-9OØø.,]+)\s*[/1lI|]\s*([0-9OØø.,]+)\s*S\s*[CG0O]\s*[UV]", re.I)
 _QUALITY = re.compile(r"\s([0-9OQDBSIL|]{1,4})\s*$")
 _FORM = re.compile(r"[(C]\s*(RAW|ORE|0RE)\s*\)?\s*$", re.I)
 
 
-def _number(s: str) -> float | None:
-    s = s.translate(_DIGIT).strip(".")
-    return float(s) if re.fullmatch(r"\d{1,5}\.\d{1,3}", s) else None
-
-
 def _quality(s: str) -> int | None:
-    s = s.translate(_DIGIT)
-    return int(s) if s.isdigit() and 0 <= int(s) <= 1000 else None
+    n = whole(s)
+    return n if n is not None and n <= 1000 else None
 
 
 def find_panel(boxes: list[Box]) -> tuple[Box, list[list[Box]]] | None:
@@ -178,19 +115,13 @@ def find_panel(boxes: list[Box]) -> tuple[Box, list[list[Box]]] | None:
         and b.x1 <= right + row_h
         and b is not head
     ]
-    rows: list[list[Box]] = []
-    for b in sorted(under, key=lambda b: b.cy):
-        if rows and abs(b.cy - sum(x.cy for x in rows[-1]) / len(rows[-1])) < 0.6 * row_h:
-            rows[-1].append(b)
-        else:
-            rows.append([b])
     out: list[list[Box]] = []
     last_cy = head.cy
-    for row in rows:
-        cy = sum(b.cy for b in row) / len(row)
+    for row in rows(under, 0.6 * row_h):
+        cy = middle(row)
         if cy - last_cy > 3.5 * row_h:  # past the end of the list
             break
-        out.append(sorted(row, key=lambda b: b.x0))
+        out.append(row)
         last_cy = cy
     return head, out
 
@@ -200,20 +131,20 @@ def parse(boxes: list[Box], ores: tuple[str, ...], inert: str) -> Panel | None:
     found = find_panel(boxes)
     if found is None:
         return None
-    head, rows = found
+    head, lines = found
     panel = Panel()
     header_text = " ".join(
         b.text for b in sorted(boxes, key=lambda b: b.x0) if abs(b.cy - head.cy) < head.height
     )
     if m := _HEADER.search(header_text):
-        panel.have, panel.capacity = _number(m.group(1)), _number(m.group(2))
+        panel.have, panel.capacity = number(m.group(1)), number(m.group(2))
     names = {o.upper(): o for o in ores}
-    for row in rows:
+    for row in lines:
         text = " ".join(b.text for b in row).strip()
         m = _AMOUNT.match(text)
         if not m:
             continue  # not a cargo line: the key hints beside it, a target's name
-        amount = _number(m.group(1))
+        amount = number(m.group(1))
         rest = text[m.end() :]
         quality = None
         if q := _QUALITY.search(rest):
@@ -227,21 +158,10 @@ def parse(boxes: list[Box], ores: tuple[str, ...], inert: str) -> Panel | None:
         if "INERT" in name or "MATERIAL" in name:
             panel.lines.append(Line(inert, "inert", None, amount, None, text))
             continue
-        squeezed = name.replace(" ", "")
-        # The game shortens long names (HEPH for Hephaestanite): the one ore it starts.
-        starts = [n for n in names if len(squeezed) >= 3 and n.startswith(squeezed)]
-        if len(starts) == 1 and squeezed not in names:
-            hit, sure = starts, True
-        else:
-            hit = difflib.get_close_matches(squeezed, list(names), n=1, cutoff=0.6)
-            sure = (
-                bool(hit)
-                and len(squeezed) >= 4
-                and difflib.SequenceMatcher(None, squeezed, hit[0]).ratio() >= 0.8
-            )
+        hit, sure = nearest(name.replace(" ", ""), names)
         # Only an ore the game has: anything else is an unknown ore, named as it was read.
         if sure and hit:
-            what = names[hit[0]]
+            what = names[hit]
         else:
             what = f"{UNKNOWN} (read {name.title()})" if name else UNKNOWN
         panel.lines.append(Line(what, "ore", quality, amount, form, text, sure, name))
@@ -254,14 +174,7 @@ def parse(boxes: list[Box], ores: tuple[str, ...], inert: str) -> Panel | None:
 def read(path: Path, reader: Reader, ores: tuple[str, ...], inert: str) -> Panel:
     """Read the cargo panel in the screenshot at ``path``: only its bottom-right corner is
     given to OCR, and the picture is closed and forgotten after."""
-    from PIL import Image
-
-    with Image.open(path) as im:
-        w, h = im.size
-        corner = im.crop((int(w * CORNER[0]), int(h * CORNER[1]), w, h))
-        corner.load()
-    boxes = reader.read(corner)
-    panel = parse(boxes, ores, inert)
+    panel = parse(read_part(path, reader, CORNER), ores, inert)
     if panel is None:
         raise NoScreenshot(
             "No cargo panel in the newest screenshot. Take one in the game with the mining "

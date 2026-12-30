@@ -644,8 +644,7 @@ def test_private_things_stay_out_of_what_is_shared():
     """What a hub could ever be given is entries, records and references: a file's path (it
     has the Windows account's name) is in none of them."""
     tools = new()
-    m = tools.tool("mining")
-    m.capture_kept(Path("C:/Users/someone/screenshots/shot.jpg"), 10, T0)
+    tools.shots.keep(Path("C:/Users/someone/screenshots/shot.jpg"), 10, T0, "mining")
     for (name,) in tools.store.db.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'private'"
     ).fetchall():
