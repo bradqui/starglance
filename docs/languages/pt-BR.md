@@ -120,6 +120,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | salvo | salva |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | atribuído a uma lista / atribuir / seu, falta / marcar como / confirmar venda |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | desfazer atribuição / marcar como obtido / origem / qualidade desejada / nenhuma loja listada / em andamento |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | marcar como retirada / entrada / saída / função / tipo de cápsula / excluir ordem |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Abrir Market", "em Quarry", "Adicionar a Ledger", and the same where a string writes the name out ("em Market"). Where the English says "your Ledger" it's "o seu Ledger". UEX takes "o", as FleetYards does ("do UEX").
 
@@ -149,7 +150,7 @@ The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2
 17. **"fabricar" for craft.** The game's one "Craft" button says "Criar". And "projeto" for a blueprint.
 18. **"inserir" for entering something by hand** ("Inserir…", "Inserida", "Não inserido"), beside "Local não informado" for a place nobody said.
 19. **What's gone:** "O que você não tem mais?", "Não, não tenho mais", "Você não a tem mais, em nenhuma ferramenta", and the list "Não são mais seus".
-20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado" and "Voltou, cSCU" over a job's columns, "Op ao vivo", "<1min".
+20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado", and "Sai (cSCU)" over a job's columns, "Op ao vivo", "<1min".
 21. **Ages and times:** "3 d" for days, "{d}d {h}h" for a job's time left, "pronto às {time}", "há 3 d".
 22. **Words that agree with a thing nobody named** are masculine ("Usado", "Vendido", "Perdido"), and feminine where it's a ship, a pod, a list or a job ("ela", "Pronta", "concluída", "Está vazia.").
 

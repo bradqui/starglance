@@ -180,7 +180,7 @@ describe("what the game's files say of a ship", () => {
     expect(bagsFor({ ...m, bag_presets: [{ name: "Prospector bag", capacity: 8 }] }, null)).toHaveLength(3);
   });
   it("says when a bag doesn't go on it, and nothing when nobody knows", () => {
-    expect(misfit(m.bag_types[0], room, "Digger")).toBe("The game doesn't let a MOLE bag go on Digger.");
+    expect(misfit(m.bag_types[0], room, "Digger")).toBe("MOLE bag doesn't fit Digger.");
     expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for pods on a rack.");
     expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
   });

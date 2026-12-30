@@ -110,7 +110,7 @@ def test_another_sale_adds_to_it_and_one_seen_since_isnt_answered(book):
     assert book.income() == [(1000, "cargo", "sale")]
     (seen,) = book.asked
     assert (seen["got"], seen["have"]) == (500, 6)
-    with pytest.raises(ValueError, match="answered already"):
+    with pytest.raises(ValueError, match="Already answered"):
         book.do("sale", id=first)
 
 
@@ -398,7 +398,7 @@ def test_asking_is_what_it_does_until_you_say_otherwise(book):
     own(book, n=2)
     cooler(book, ago=2 * MIN)
     said = book.do("sale", id=book.asked[0]["id"], auto=True)
-    assert "recorded by themselves" in said["said"] and book.state["sales"] == "auto"
+    assert "recorded automatically" in said["said"] and book.state["sales"] == "auto"
     book.do("undo", rev=said["undo"])
     assert book.state["sales"] == "ask" and len(book.asked) == 1
     book.do("for_sales", how="auto")
@@ -440,7 +440,7 @@ def test_one_that_was_seen_isnt_told_again(book):
     cooler(book, ago=MIN)
     book.do("sales_seen", id=last)
     assert [x["t"] for x in book.state["by_itself"]] == [T0 - MIN], "that one came since"
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         book.do("sale_back", id=last)
 
 
@@ -514,7 +514,7 @@ def test_one_changed_since_isnt_taken_back(book):
     with book.tools.store.write() as db:
         book.led.gone(db, eid, "lost", T0)
     before = book.dump()
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         book.do("sale_back", id=book.state["by_itself"][0]["id"])
     assert book.dump() == before
 

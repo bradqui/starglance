@@ -136,7 +136,7 @@ def old_emptied(row: dict, lost: list[dict], ships: list[dict], mine: bool) -> s
     """``Destroyed.emptied_said``, as it was written."""
     if mine:
         names = old_and([r["name"] or r["what"] for r in (row, *ships)])
-        keep = f"You keep {names}, empty." if ships else "It's still yours, empty."
+        keep = f"You keep {names}, empty." if ships else "You keep the ship, empty."
     else:
         keep = f"It stays in Quarry, empty. {old_kept(ships)}".strip()
     return " ".join(x for x in (f"{row['name']} was destroyed.", old_lost(lost), keep) if x)
@@ -597,7 +597,7 @@ def test_a_ship_off_the_list_says_what_became_of_what_was_in_it(quarry):
     # One you still have keeps all that's in it (380.1).
     m.bags_add(kind, 2, ship=mole, how="attached")
     out = m.ship_remove(mole, still=True)
-    assert out["said"] == "MOLE is off Quarry's list. It's still yours, with 2 pods in it."
+    assert out["said"] == "MOLE removed from Quarry. It's still yours, with 2 pods in it."
     assert out["said_told"] == [
         {"code": "mining.did_ship_off_list_only", "values": {"ship": "MOLE"}},
         {"code": "mining.did_still_yours_with_bags", "values": {"count": 2}},
@@ -607,7 +607,7 @@ def test_a_ship_off_the_list_says_what_became_of_what_was_in_it(quarry):
     m.ship_add("Golem", "Drake Golem", "mining", 2, kind)
     golem = next(s["id"] for s in m.state()["ships"] if s["name"] == "Golem")
     out = m.ship_remove(golem, still=True)
-    assert out["said"] == "Golem is off Quarry's list. It's still yours."
+    assert out["said"] == "Golem removed from Quarry. You keep the ship."
     assert out["said_told"] == [{"code": "mining.did_ship_off_list", "values": {"ship": "Golem"}}]
     # Destroyed and claimed again: what was in it is lost, and it stays (380.2).
     m.ship_add("Vulture", "Drake Vulture", "mining", 2, None)
@@ -617,7 +617,7 @@ def test_a_ship_off_the_list_says_what_became_of_what_was_in_it(quarry):
     out = m.ship_lost(vulture)
     assert out["said"] == (
         "Vulture was destroyed. Example Shield and 1.50 SCU lost. What you mined still counts. "
-        "It's still yours, empty."
+        "You keep the ship, empty."
     )
     assert [t["code"] for t in out["said_told"]] == [
         "tools.did_ship_destroyed",
@@ -858,16 +858,15 @@ def test_capture_cargos_notes_have_codes_and_an_unknown_ore_says_so():
     assert out["lines"][1]["unknown"] is True and "read" not in out["lines"][1]
     said = telling("notes", out["notes"])
     assert said["notes"][:2] == [
-        '"Jheph" is no ore the game has: rename Unknown ore (read Jheph) before saving.',
-        '"?" is no ore the game has: rename Unknown ore before saving.',
+        '"Jheph" isn\'t a known ore. Rename Unknown ore (read Jheph) before saving.',
+        '"?" isn\'t a known ore. Rename Unknown ore before saving.',
     ]
     assert said["notes_told"][:2] == [
         [{"code": "capture.note_unknown_ore", "values": {"read": "Jheph"}}],
         [{"code": "capture.note_unknown_ore_unread", "values": {"read": "?"}}],
     ]
     assert said["notes"][2] == (
-        "1.50 SCU of the 4.00 aboard isn't in what was read: "
-        "check the list, or scroll it in the game and read again."
+        "1.50 of 4.00 SCU not read. Check the list, or scroll it in the game and read again."
     )
     assert said["notes_told"][2] == [
         {"code": "capture.note_missing", "values": {"missing_scu": 1.5, "aboard_scu": 4.0}}
@@ -878,7 +877,7 @@ def test_capture_cargos_notes_have_codes_and_an_unknown_ore_says_so():
         [{"what": "Gold", "kind": "ore", "quality": q} for q in (382, 392)],
     )
     assert near["notes"] == [
-        "Gold read as 302, and you have Gold 382 or 392: check which the game shows."
+        "Gold read as 302. You have Gold 382 or 392. Check which one the game shows."
     ]
     assert near["notes"][0].told[0]["values"] == {
         "what": "Gold",

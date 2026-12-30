@@ -48,7 +48,7 @@ def test_a_ship_off_quarrys_list_keeps_all_thats_in_it(rig):  # noqa: F811
         m.ship_remove(p, "lost")
     said = m.ship_remove(p, still=True)["said"]
     aboard = "4 pods, Example Shield and 11.00 SCU"
-    assert said == f"Prospector is off Quarry's list. It's still yours, with {aboard} in it."
+    assert said == f"Prospector removed from Quarry. It's still yours, with {aboard} in it."
     now = m.state()
     assert [s["name"] for s in now["ships"]] == ["Liberator"]
     assert {b["in"] for b in now["bags"]} == {ships["Liberator"]}, "its bags are in it, not loose"
@@ -183,7 +183,7 @@ def test_quarrys_ship_moves_and_is_renamed_in_the_ledger(rig):  # noqa: F811
     assert dump(tools) == before
     do(tools, "known", id=p)
     same()
-    with pytest.raises(ValueError, match="another ship named"):
+    with pytest.raises(ValueError, match="already in use"):
         do(tools, "rename", id=p, name="liberator")
 
 

@@ -224,14 +224,14 @@ def test_a_destroyed_ship_you_claim_again_stays_empty(rig):
     res = m.ship_lost(ships["Prospector"])
     assert res["said"] == (
         "Prospector was destroyed. 4 pods and 6.00 SCU lost. What you mined still counts. "
-        "It's still yours, empty."
+        "You keep the ship, empty."
     )
     s = next(s for s in m.state()["ships"] if s["name"] == "Prospector")
     assert s["fill"] == 0 and s["rack"] == 4
     assert [b["name"] for b in m.state()["bags"]] == ["Pod 5", "Pod 6", "Pod 7", "Pod 8"]
     assert m.state()["session"]["ore"] == 6.0 and m.state()["session"]["lost"] == 6.0
     empty = m.ship_lost(ships["Prospector"])["said"]
-    assert empty == "Prospector was destroyed. It's still yours, empty."
+    assert empty == "Prospector was destroyed. You keep the ship, empty."
     # Its own hold's ore too, and mining it again after counts again.
     m.update(ships["Prospector"], [line(Q7, 2.0)])
     assert "destroyed. 2.00 SCU lost." in m.ship_lost(ships["Prospector"])["said"]
@@ -582,7 +582,7 @@ def test_starting_a_mining_session_adds_the_ship_youre_in():
         "mining",
         None,
     )
-    assert "Added Prospector, the ship you're in" in m.result["lines"][0]
+    assert "Added Prospector, your current ship" in m.result["lines"][0]
     mole = m.bag_type_save("MOLE bag", 12)
     m.bags_add(mole, 6, ship=ship["id"], how="attached")  # no slots set: not refused
     tools.end()
@@ -645,7 +645,7 @@ def test_a_renamed_ship_is_the_same_ship(rig):
 def test_a_name_another_ship_has_is_refused(rig):
     _, m, ships, _ = rig
     cid = ships["Prospector"]
-    with pytest.raises(ValueError, match="another ship named liberator"):
+    with pytest.raises(ValueError, match="Name already in use: liberator"):
         m.ship_edit(cid, name="liberator")
     with pytest.raises(ValueError, match="needs a name"):
         m.ship_edit(cid, name="  ")
@@ -680,7 +680,7 @@ def test_fewer_slots_than_bags_on_the_rack_is_refused(rig):
     for bad in (0, 13, -1):
         with pytest.raises(ValueError, match="slots"):
             m.ship_edit(cid, rack=bad)
-    with pytest.raises(ValueError, match="Nothing is changed"):
+    with pytest.raises(ValueError, match="No changes"):
         m.ship_edit(cid, rack=3)
     with pytest.raises(ValueError, match="No such ship"):
         m.ship_edit(bag(m, "Pod 1")["id"], name="X")
@@ -871,7 +871,7 @@ def test_removing_a_ship_another_tool_uses_asks_if_you_still_have_it(rig):
         m.ship_remove(cid, "lost")
     # Yes: off Quarry only, with what isn't Quarry's still in it, and offered again.
     said = m.ship_remove(cid, still=True)["said"]
-    assert said == "Cutter is off Quarry's list. It's still yours, with Example Shield in it."
+    assert said == "Cutter removed from Quarry. It's still yours, with Example Shield in it."
     assert "Cutter" not in names(m) and names(m, "owned") == ["Cutter"]
     assert tools.ledger.entry(shield)["container_id"] == cid
     m.ship_take(cid, "Cutter", "carrier", 0, None)
@@ -908,7 +908,7 @@ def test_an_item_is_lost_with_its_ship_or_all_its_cargo(rig):
     m.bags_remove([b["id"] for b in m.state()["bags"]])
     first = put_in(tools, p)
     assert m.ship_lost(p)["said"] == (
-        "Prospector was destroyed. Example Shield lost. It's still yours, empty."
+        "Prospector was destroyed. Example Shield lost. You keep the ship, empty."
     )
     second = put_in(tools, lib)
     said = m.ship_remove(lib, "lost", still=False)["said"]

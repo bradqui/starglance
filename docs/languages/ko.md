@@ -117,6 +117,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | a contract: failed / abandoned / shared | 실패 / 포기 / 공유 |
 | assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | 목록에 배정됨 / 배정 / 보유, 미보유 / 표시 / 판매 확인 |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | 배정 해제 / 확보로 표시 / 입수처 / 목표 품질 / 등록된 상점 없음 / 진행 중 |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | 수령함으로 표시 / 투입 / 회수량 / 역할 / 포드 종류 / 작업 삭제 |
 
 Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the warning codes, ETA. So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 

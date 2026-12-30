@@ -1090,13 +1090,13 @@ def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
     )
     assert refused("fit", cls="KITE", at=[], part="gun_b")["code"] == "spacedock.where_to"
     assert refused("rename", id=lid, name="Loadout 1") == {
-        "error": "Nothing is changed.",
+        "error": "No changes.",
         "code": "mining.nothing_changed",
     }
     bay.do("new", cls="KITE")
     assert refused("rename", id=lid, name="loadout 2") == {
         "error": "Name already in use: loadout 2.",
-        "code": "spacedock.name_taken",
+        "code": "mining.ship_name_taken",
         "values": {"name": "loadout 2"},
     }
     assert refused("fitted", id=lid)["code"] == "spacedock.which_ship"
@@ -1174,7 +1174,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
     assert refused(tools, "cargo", {**track, "rank": 7})["code"] == "reputation.rank_not_in_files"
     assert refused(tools, "cargo", {**track, "amount": 1.5})["code"] == "reputation.bad_amount"
     assert refused(tools, "cargo", track) == {
-        "error": "Nothing is changed.",
+        "error": "No changes.",
         "code": "mining.nothing_changed",
     }
     ranks = [{"name": "Example Novice", "min": 1200}, {"name": "Example Expert", "min": 9000}]

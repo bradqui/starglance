@@ -115,6 +115,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | salvo | salva |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | assegnato a una lista / assegnare / posseduto, non posseduto / segna come / conferma vendita |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | annulla assegnazione / segna come ottenuto / fonte / qualità desiderata / nessun negozio indicato / in lavorazione |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | segna come ritirata / in entrata / in uscita / ruolo / tipo di capsula / elimina lavorazione |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Apri Market", "in Quarry", "Aggiungi a Ledger", and the same where a string writes the name out ("in Market"). Where the English says "your Ledger" it's "il tuo Ledger".
 
@@ -144,7 +145,7 @@ The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2
 17. **"Saccheggiato" for looted.** The game's own "Loot" is "Perquisisci".
 18. **"Stamp" for the Print Screen key.** The game's key list says "Stampa".
 19. **What's gone:** "Che cosa non c’è più?", "No, non c’è più", "Non c’è più in nessuno strumento", and the list "Non più tuoi".
-20. **Short labels cut to fit:** "OGG." and "LAV." on the Ledger's tiles, "Messi", "Attesi" and "Resi, cSCU" over a job's columns, "Entra, cSCU", "Raffinazione", "Op. in corso".
+20. **Short labels cut to fit:** "OGG." and "LAV." on the Ledger's tiles, "Messi", "Attesi", and "Resi (cSCU)" over a job's columns, "Raffinazione", "Op. in corso".
 21. **Ages and times:** "3 g" for days, "{d}g {h}h" for a job's time left, "pronto alle {time}".
 22. **Words that agree with a thing nobody named** are masculine ("Usato", "Venduto", "Perso", "Ce l’hai ancora?"), and feminine where it's a ship, a pod, a list or a job ("Rimuovila", "Tienila", "Pronta").
 

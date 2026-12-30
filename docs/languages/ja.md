@@ -119,6 +119,7 @@ One word for one thing. If you change a term, change it everywhere.
 | a contract: failed / abandoned / shared | 失敗 / 放棄 / 共有 |
 | assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | リストに割り当て済み / 割り当てる / 所有, 未所有 / 記録 / 売却の確認 |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | 割り当て解除 / 入手済みとして記録 / 入手元 / 目標の品質 / 販売店の記載なし / 精製待ち・精製中 |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | 回収済みとして記録 / 投入 / 回収量 / 役割 / ポッドの種類 / ジョブを削除 |
 
 The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Short chips keep their Latin letters where Japanese wouldn't fit (ARM, SRV, SHLD, HP, O2, QT). So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 

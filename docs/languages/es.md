@@ -117,6 +117,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | charge window / charge rate / shatter damage | ventana de carga / índice de carga / daño a la estructura |
 | assigned to a list / to assign / owned, not owned (a blueprint) / mark as / confirm a sale | asignado a una lista / asignar / en propiedad, sin conseguir / marcar como / confirmar venta |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | quitar asignación / marcar como conseguido / origen / calidad objetivo / sin tienda registrada / en proceso |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | marcar como recogido / entrada / salida / función / tipo de cápsula / eliminar trabajo |
 
 The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU) and cUCE (cSCU), CTA (ATC), CPS (ESP). aUEC stays as it is. Warning-light codes (PWR, SHLD) stay as they are.
 
@@ -242,7 +243,7 @@ Read these first:
 11. What a tool did, as short lines: "Quitado: {bags}.", "{bags}: fuera del soporte, en tránsito.", "Minado: {what} +{scu}; inerte +{inert_scu}.", "Ya lo tenías: … (bodega de un transporte, así que no cuenta como minado)." Do they read as a person would write them?
 12. What was lost with a ship is a word and a colon, with nothing to agree ("Perdido: {count} cápsulas y {scu} UCE."), and "is lost" elsewhere is "se pierde" and "se pierden", in the present as the page's questions have it: "Las {scu} UCE que lleva dentro se pierden; lo que minaste sigue contando."
 13. "en el soporte de {ship}" for a pod on a ship (`error.mining.did_bags_on`, `did_bag_added_on`), the same words as for "on {ship}'s rack", so that it can't be read as "en la bodega de {ship}".
-14. The lines that follow another and lean on it: "Sigue siendo tuya, con {count} cápsulas dentro." and "Su coste también se anula." (the ship's, the job's), "{bags}: en su bodega, con lo que haya dentro.", "La nave sigue siendo tuya, vacía."
+14. The lines that follow another and lean on it: "Sigue siendo tuya, con {count} cápsulas dentro." and "También se ha quitado su coste." (the ship's, the job's), "{bags}: en su bodega, con lo que haya dentro.", "Conservas la nave, vacía."
 15. The questions about what is inside something (`error.cargo.aboard_*`): "¿Van con ello, o se quedan donde están?" after the page's "Va con ello", and for a ship that goes "¿Tampoco lo tienes ya, o aún lo tienes?" after the page's "Tampoco lo tengo" and "Aún lo tengo".
 16. `error.shopping.did_had_counted` ("{what}: {amount} de lo que ya tenías, para esta lista."), `did_counted_here` ("{what}: {amount}, solo para esta lista.") and `did_rest_is_yours` ("Aquí solo cuenta una parte, {amount} UCE, y el resto es tuyo para usarlo."): each says less literally what the English says, so that no verb has to agree with the amount.
 17. What a device did to a tool (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "cambió tu Ledger", "cambió tus registros de Quarry", "cambió tus listas de Requisitions".

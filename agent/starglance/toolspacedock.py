@@ -299,7 +299,7 @@ class Spacedock(Changing):
         taken = {r["name"].casefold() for r in self._rows() if r["cls"] == cls and r["id"] != but}
         if name:
             if name.casefold() in taken:
-                raise Invalid("Name already in use: {name}.", "spacedock.name_taken", name=name)
+                raise Invalid("Name already in use: {name}.", "mining.ship_name_taken", name=name)
             return name
         n = 1
         while f"loadout {n}" in taken:
@@ -476,7 +476,7 @@ class Spacedock(Changing):
             raise Invalid("Enter a name.", "spacedock.no_name")
         name = self._name(ask.text("name"), row["cls"], but=row["id"])
         if name == row["name"]:
-            raise Invalid("Nothing is changed.", "mining.nothing_changed")
+            raise Invalid("No changes.", "mining.nothing_changed")
 
         def work(db, touched, t):
             lid = touched("loadouts", row["id"])

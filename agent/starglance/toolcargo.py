@@ -1239,7 +1239,7 @@ class Cargo(Changing):
             at = int(typed)
         elif n is None:
             if was is None:
-                raise Invalid("Nothing is changed.", "mining.nothing_changed")
+                raise Invalid("No changes.", "mining.nothing_changed")
         elif was is not None and was.rank == n:  # not there yet: what came since didn't count
             at = was.at
         elif (stands := rep.standing(key)) and (now := stands["now"]) is not None:
@@ -1532,7 +1532,7 @@ class Cargo(Changing):
                 said = sentences(
                     said,
                     did(
-                        "The next ones are recorded by themselves.",
+                        "Future item sales are recorded automatically.",
                         "sales.did_next_by_themselves",
                     ),
                 )
@@ -1549,7 +1549,7 @@ class Cargo(Changing):
 
         def work(db, touched, t):
             seen.answered(db, answer, KEPT, touched)
-            said = did("{name}: still yours.", "sales.did_still_yours", name=_title(first))
+            said = did("{name}: not sold.", "sales.did_still_yours", name=_title(first))
             return Said(said, "holding", first["id"], {"what": first["what"]}, None)
 
         return self._change("not_sold", work)
@@ -1568,11 +1568,11 @@ class Cargo(Changing):
             rid = self._sales_by(db, touched, t, how)
             if how == AUTO:
                 said = did(
-                    "An item you sell is recorded by itself from now on.",
+                    "Item sales are recorded automatically from now on.",
                     "sales.did_items_by_themselves",
                 )
             else:
-                said = did("An item you sell is asked about from now on.", "sales.did_items_asked")
+                said = did("Asks about item sales from now on.", "sales.did_items_asked")
             return Said(said, "record", rid, {}, None)
 
         return self._change("for_sales", work)
@@ -1582,7 +1582,7 @@ class Cargo(Changing):
 
         def work(db, touched, t):
             h = self.sessions.sold.take_back(db, touched, ask.text("id"), t)
-            said = did("{name}: yours again.", "sales.did_yours_again", name=h["what"])
+            said = did("{name}: sale undone.", "sales.did_yours_again", name=h["what"])
             return Said(said, "holding", h["id"], {"what": h["what"]}, None)
 
         return self._change("sale_back", work)
@@ -1713,11 +1713,9 @@ class Cargo(Changing):
         if not name:
             raise Invalid("A ship needs a name.", "mining.ship_needs_name")
         if name == h["name"]:
-            raise Invalid("Nothing is changed.", "mining.nothing_changed")
+            raise Invalid("No changes.", "mining.nothing_changed")
         if name.casefold() != h["name"].casefold() and self.sessions.yours.called(name) != name:
-            raise Invalid(
-                "You have another ship named {name}.", "mining.ship_name_taken", name=name
-            )
+            raise Invalid("Name already in use: {name}.", "mining.ship_name_taken", name=name)
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])

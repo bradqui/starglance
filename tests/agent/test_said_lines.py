@@ -272,19 +272,19 @@ def test_what_no_other_test_has_a_tool_say():
         )
         assert said == f"Some of its {joined} wasn't assigned here."
     said = did(
-        "Couldn't read the SCU of {lines}: type it in.",
+        "SCU not read for {lines}. Enter it manually.",
         "capture.note_scu_unread",
         lines=Names(["Gold 640", "Quartz"], joined=", "),
     )
-    assert said == "Couldn't read the SCU of Gold 640, Quartz: type it in."
+    assert said == "SCU not read for Gold 640, Quartz. Enter it manually."
     said = did(
-        "{what} read as {quality}, and you have {what} {had}: check which the game shows.",
+        "{what} read as {quality}. You have {what} {had}. Check which one the game shows.",
         "capture.note_one_digit_off",
         what="Gold",
         quality=302,
         had=AnyOf([382, 392, 802]),
     )
-    assert "you have Gold 382 or 392 or 802:" in said
+    assert "You have Gold 382 or 392 or 802." in said
     said = did(
         "Sold {scu} SCU of {what} for {auec} aUEC.",
         "sales.did_sold",

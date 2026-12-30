@@ -272,7 +272,7 @@ class Destroyed(NamedTuple):
         if self.ships:
             keep = _ships_kept([r["name"] or r["what"] for r in (self.row, *self.ships)])
         else:
-            keep = did("It's still yours, empty.", "mining.did_ship_still_yours")
+            keep = did("You keep the ship, empty.", "mining.did_ship_still_yours")
         return sentences(was, *self.lost_said(), keep)
 
 

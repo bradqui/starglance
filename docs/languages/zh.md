@@ -120,6 +120,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | to pick (a row that waits for an answer) | 待选 | 待選 |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | 已分配给清单 / 分配 / 已拥有, 未拥有 / 标记为 / 确认出售 | 已分配給清單 / 分配 / 已擁有, 未擁有 / 標記為 / 確認出售 |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | 取消分配 / 标记为已获得 / 来源 / 目标品质 / 未列出商店 / 进行中 | 取消分配 / 標記為已取得 / 來源 / 目標品質 / 未列出商店 / 進行中 |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | 标记为已领取 / 投入 / 取回 / 用途 / 矿舱类型 / 删除工单 | 標記為已領取 / 投入 / 取回 / 用途 / 礦艙類型 / 刪除工單 |
 
 Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stays as English has it (decision 422.1) and stands in quotes where a sentence names it (“Quarry”, 「Quarry」). Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 

@@ -122,6 +122,7 @@ The form of address is "du", as the game's German uses.
 | MedPen / glowstick / fabricator | Medi-Pen / Leuchtstab / Fabrikator |
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | einer Liste zugewiesen / zuweisen / im Besitz, nicht im Besitz / markieren als / Verkauf bestätigen |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | Zuweisung aufheben / als beschafft markieren / Quelle / Zielqualität / kein Laden aufgeführt / in Arbeit |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | als abgeholt markieren / Einsatz / Ausbeute / Rolle / Kapseltyp / Job löschen |
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
 
@@ -228,7 +229,7 @@ Read these first:
 7. **"gesperrt" for a suspended membership** against "blockiert" for what Windows or a port does.
 8. **What a tool did, as short lines:** "{name}: verkauft.", "{bags} abgenommen: unterwegs.", "Abgebaut: {what} +{scu}; inert +{inert_scu}.", "Schon vorhanden: … (Frachtraum eines Trägers, also nicht abgebaut)." Do they read as a person would write them?
 9. **"an {ship}" for a pod on a ship's rack** (`error.mining.did_bags_on`, `did_bag_added_on`) against "in {ship} verstaut", and "an der Halterung von {ship}".
-10. **The lines that follow another** and lean on it: "{count} Kapsel verloren." (with the ship) and "Seine Kosten wurden auch zurückgenommen." (the job's), "{bags} darin verstaut, mit dem, was drin ist.", "{scu} SCU darin sind verloren; …" for one pod and for several.
+10. **The lines that follow another** and lean on it: "{count} Kapsel verloren." (with the ship) and "Die Kosten wurden auch entfernt." (the job's), "{bags} darin verstaut, mit dem, was drin ist.", "{scu} SCU darin sind verloren; …" for one pod and for several.
 11. **`error.mining.did_had_*_not_filling`,** "(wurde nicht befüllt, also nicht abgebaut)": the English "it" is whatever the ore was in, so the German names nothing.
 12. **`error.shopping.did_not_all_counted`,** "Nicht das ganze Material dafür ({materials}) wurde hier gezählt.", and **`error.shopping.did_had_counted`,** "{amount} aus deinem Bestand gezählt."
 13. **What a device did to a tool** (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "hat dein Ledger geändert", "hat deine Quarry-Aufzeichnungen geändert", "hat deine Listen in Requisitions geändert".

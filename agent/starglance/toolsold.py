@@ -157,7 +157,7 @@ class SalesSeen:
         rows = self.ore_open(0)
         last = next((r for r in rows if r["id"] == rid), None)
         if last is None:
-            raise Invalid("That was answered already.", "sales.answered_already")
+            raise Invalid("Already answered.", "sales.answered_already")
         for r in rows:
             if (r["t"], r["rowid"]) <= (last["t"], last["rowid"]):
                 self._set(db, r, answer=KEPT)
@@ -348,7 +348,7 @@ class SalesSeen:
         open_ = self._open().get(self._item(last), []) if last is not None else []
         upto = [r for r in open_ if (r["t"], r["rowid"]) <= (last["t"], last["rowid"])]
         if not (rows := self._about(upto, kind, stock)):
-            raise Invalid("That was answered already.", "sales.answered_already")
+            raise Invalid("Already answered.", "sales.answered_already")
         return rows, self._lots(self._item(last), stock, last["t"], self._own(last).get("place"))
 
     def sold(self, ask: Ask, kind: str) -> Answer:
@@ -380,7 +380,7 @@ class SalesSeen:
             n = most
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
             raise Invalid(
-                "How many? A whole number, up to the {most} that can be yours.",
+                "Enter a whole number, {most} at most.",
                 "sales.bad_count",
                 most=most,
             )
@@ -503,7 +503,7 @@ class SalesSeen:
         gone = {h["id"]: h for h in led.past(ITEM, SOLD)}
         took = [(x, gone.get(x["id"])) for x in own.get("took", ())]
         if own.get("answer") != BY_ITSELF or any(h is None for _, h in took):
-            raise Invalid("That changed since, so it can't be undone.", "sales.changed_since")
+            raise Invalid("Changed since, so it can't be undone.", "tools.changed_since")
         touched("records", rid)
         for x, h in took:
             eid, into = touched("entry", x["id"]), h["container_id"]

@@ -227,7 +227,7 @@ def test_a_sale_is_taken_back_when_a_bag_it_was_in_is_gone(rated):
     m.sell(p, [{**line(Q7, 10), "price": 10000}])
     m.bags_remove([bag(m, "Pod 1")["id"]])
     said = m.unsell(m.state()["sales"][0]["id"])["lines"]
-    assert said[1] == "2.50 SCU of it is in Prospector's own hold: a pod it was in is gone."
+    assert said[1] == "2.50 SCU of it is in Prospector's own hold, because its pod is gone."
     s = next(s for s in m.state()["ships"] if s["id"] == p)
     assert [(x["what"], x["amount"]) for x in s["lines"]] == [("Quantainium", 2.5)]
     assert s["fill"] == 13 - 0.75 and amount(bag(m, "Pod 2")) == 2.5  # the bag's inert went too

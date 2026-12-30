@@ -85,7 +85,7 @@ async def capture(
     if game is None:
         raise Refused(
             409,
-            "Starglance doesn't know where the game is installed yet.",
+            "Game folder not found yet.",
             "capture.no_game_folder",
         )
     try:
