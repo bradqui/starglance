@@ -227,7 +227,7 @@ class Refinery(Selling):
     # ------------------------------------------------------------ jobs
 
     def _keep_bonuses(self, db: sqlite3.Connection, place: str, bonuses: object, t: int) -> None:
-        """What the player read of a refinery's bonuses, each ore's with when (decision 48V.1)."""
+        """What the player read of a refinery's bonuses, each ore's with when (decision 481.1)."""
         from .toolrefineryscreen import bonuses_of
 
         if not (new := bonuses_of(bonuses)):

@@ -311,7 +311,7 @@ def test_a_long_list_adds_up_over_several_captures():
 
 
 def test_the_stations_own_bonuses_are_read_beside_it():
-    """What it gives more or less of (decision 48V.1), apart from the ship's ore."""
+    """What it gives more or less of (decision 481.1), apart from the ship's ore."""
     assert parse().bonuses == {"Iron": 8, "Gold": 12}
     some = [b if b.text != "+12%" else Box(440, 298, 470, 311, "\u22123%", 0.9) for b in boxes()]
     assert screen.parse(some, ORES, PROCESSES).bonuses == {"Iron": 8, "Gold": -3}

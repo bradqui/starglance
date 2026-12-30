@@ -66,7 +66,7 @@ def job(tools, ship, lines, **kw):
 
 
 def test_a_job_keeps_the_bonuses_that_were_read_with_it(two_runs):
-    """Ore by ore, each with when (decision 48V.1), and only what can be one."""
+    """Ore by ore, each with when (decision 481.1), and only what can be one."""
     tools, ships, clock, *_ = two_runs
     r, ship = tools.tool("refinery"), ships["Prospector"]
     ask = {"action": "start", "ship": ship, "place": "HUR-L1", "process": "Dinyx Solventation"}

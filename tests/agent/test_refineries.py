@@ -70,7 +70,7 @@ def test_a_gateway_goes_by_its_system(known):
 
 
 def test_what_you_read_yourself_counts_while_its_newer(known):
-    """Ore by ore (decision 48V.1), by the refinery's name as a job has it."""
+    """Ore by ore (decision 481.1), by the refinery's name as a job has it."""
     near = functools.partial(known.near, None, ore=lambda n: n.split(" (")[0])
     here = "MIC-L5 Modern Icarus Station"
     was = by_name(near("Area 18"))[here]

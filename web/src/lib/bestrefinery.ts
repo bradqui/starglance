@@ -15,7 +15,7 @@ export interface Works {
   away: number | null;
   /** In percent, by ore. An ore that isn't there has no bonus. */
   bonus: Record<string, number>;
-  /** Of those, the ones you read there yourself (decision 48V.1), each with when. */
+  /** Of those, the ones you read there yourself (decision 481.1), each with when. */
   read?: Record<string, number>;
   /** When the oldest of its bonuses was reported. */
   t: number;
