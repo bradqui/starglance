@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, partsLike, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, changedRows, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, partsLike, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -201,6 +201,18 @@ describe("loadouts", () => {
       ["power", "12", "+2", -1],
       ["QuantumDrive.speed", "161 Mm/s", "", 0],
     ]);
+  });
+  it("say in short what one change moved, and nothing of the rest", () => {
+    const was = { "WeaponGun.dps": 9220, "WeaponGun.alpha": 800, power: 40, "Shield.shield": 5000, "Shield.regen": 100 };
+    const said = (now: Record<string, number>) => changedRows({ ...was, ...now }, was).map((r) => [r.label, r.value, r.diff, r.beside]);
+    expect(said({ "WeaponGun.dps": 9840, "WeaponGun.alpha": 700, power: 42 })).toEqual([
+      ["Damage/sec", "9,840", "+620", 1],
+      ["Damage/salvo", "700", "−100", -1],
+      ["Max. power", "42", "+2", -1],
+    ]);
+    expect(said({})).toEqual([]);
+    expect(said({ "Shield.regen": 0 })).toEqual([["Regen/sec", "0", "−100", -1]]);
+    expect(said({ "WeaponGun.dps": 8000, uncounted: 1 })[1]).toEqual(["Guns not counted", "1", "+1", 0]);
   });
   it("say what they still take", () => {
     const want = (name: string, o: Partial<Wanted>): Wanted => ({ cls: name, id: name, name, kind: "WeaponGun", size: 3, have: 0, listed: 0, get: 0, spots: [name], low: 100, at: [], lists: [], ...o });

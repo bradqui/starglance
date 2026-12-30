@@ -33,6 +33,7 @@
     stay,
     near,
     folded,
+    changed,
     lead,
     wheel,
     painted,
@@ -62,6 +63,9 @@
     near: boolean;
     /** Only the row under it stays: the room is somebody else's for now. */
     folded: boolean;
+    /** What the last change on that mount did to the ship; null for nothing. It's over the foot of
+     * the picture, so nothing moves for it. */
+    changed: Snippet | null;
     /** What's in that row before the views: the way back from what's under it. */
     lead: Snippet;
     /** The page has nothing to scroll here, so the wheel brings the ship closer. */
@@ -282,6 +286,7 @@
       <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {calledAt(under)}</div>
     {/if}
   </div>
+  {#if near && changed && !folded}<div class="news"><div>{@render changed()}</div></div>{/if}
   <div class="views">
     {#if stay}{@render lead()}{/if}
     {#if !near}
@@ -374,6 +379,21 @@
     top: calc(var(--under) + 14px + var(--high));
     margin-bottom: -1px; /* its line takes the place of the list's */
     border-bottom: 1px solid var(--line-2);
+  }
+  .news {
+    position: sticky;
+    z-index: 1;
+    top: calc(var(--under) + 14px + var(--high));
+    flex: none;
+    height: 0;
+  }
+  .news > div {
+    position: absolute;
+    inset: auto 0 0;
+  }
+  /* On its side the row is there, so it's at the head of the picture. */
+  :global(html.phone.sideways) .news > div {
+    inset: calc(-1 * var(--high)) 0 auto;
   }
   .stay > .sight,
   .stay > .views,
