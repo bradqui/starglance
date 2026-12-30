@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Best refinery (issue #430): where the ore in a ship gives the most, how much more than the
+  // Best refinery (decision 469.1): where the ore in a ship gives the most, how much more than the
   // closest one, how far it is, and how old what players reported of it is. All of the system's
   // are under it, to compare. The figures are UEX's, with the player's one yes to its lists.
   import { untrack } from "svelte";

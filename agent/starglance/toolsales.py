@@ -34,20 +34,6 @@ class Sale(NamedTuple):
     """The ship it was sold from: a bag it was in can be gone when it's taken back."""
 
 
-def portions(held: list[float], amount: float) -> list[float]:
-    """``amount`` out of several by how much each holds, to three places, adding up to it."""
-    have = [round(x * 1000) for x in held]
-    total = sum(have)
-    want = min(round(amount * 1000), total)
-    out, seen, given = [], 0, 0
-    for x in have:
-        seen += x
-        upto = (2 * want * seen + total) // (2 * total) if total else 0  # rounded, halves up
-        out.append((upto - given) / 1000)
-        given = upto
-    return out
-
-
 def price_of(v: object, name: str) -> int:
     if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v <= MAX_PRICE:
         raise Invalid("{what}: how many aUEC did you get?", "sales.bad_price", what=name)

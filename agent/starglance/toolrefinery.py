@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 
 from .errors import Invalid, did, scu, sentences
 from .toolkit import Ask
-from .toolledger import EPS, Came, by_run, merge, rounded, shares
+from .toolledger import EPS, Came, by_run, merge, rounded, shares, slack
 from .toolmaterials import ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, price_of
 
@@ -529,16 +529,17 @@ class Refinery(Selling):
         h = self._stock(hid)
         name = _name(h["what"], h["quality"])
         got = price_of(price, name)
-        if amount <= 0 or amount < 0.005 <= h["amount"]:  # a sliver goes all at once
+        if amount <= EPS:
             raise Invalid("{what}: how much did you sell?", "refinery.how_much_sold", what=name)
-        if amount > h["amount"] + 0.006:
+        off = slack(h["amount"])
+        if amount > h["amount"] + off:
             raise Invalid(
                 "You have {scu} SCU of {what} there.",
                 "refinery.have_only",
                 scu=scu(h["amount"]),
                 what=name,
             )
-        amount = h["amount"] if amount > h["amount"] - 0.006 else amount
+        amount = h["amount"] if amount > h["amount"] - off else amount
         t = self.sessions.clock()
         with self.store.write() as db:
             sale = Sale(h["what"], h["kind"], h["quality"], [(hid, amount)], got)

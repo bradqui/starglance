@@ -2,8 +2,9 @@
   // Did you sell it? At the top of the Ledger and of Refinery, one thing at a time (decisions
   // 410.1, 410.3). Nothing is recorded until a press, and it never opens over anything.
   import type { Thing } from "../../lib/cargo";
-  import { fixed, t, whole } from "../../lib/lang/lang.svelte";
+  import { t, whole } from "../../lib/lang/lang.svelte";
   import { fold } from "../../lib/motion";
+  import { scuText } from "../../lib/scu";
   import { some, spots, whyAsked, type SaleSeen } from "../../lib/sold";
   import { when } from "../../lib/tools.svelte";
   import { typedAmount } from "../../lib/typed";
@@ -44,7 +45,7 @@
     !s
       ? ""
       : !n
-        ? t("sell.after.have.scu", { amount: fixed(s.have, 2) })
+        ? t("sell.after.have.scu", { amount: scuText(s.have) })
         : where.length === 1
           ? t("sell.after.have.at", { many: s.have > 1 ? "yes" : "no", n: String(s.have), where: where[0].label })
           : t("sell.after.have.count", { n: String(s.have) }),
@@ -82,7 +83,7 @@
           if (typeof typed !== "string") onsay({ action: "sale", id: s.id, ...typed, ...how });
         }}
       >
-        {#if n !== 1}<label class="set-field"><span>{n ? t("sell.after.field.of", { n: String(n) }) : t("sell.after.field.scu")}</span><input class="set-input num" inputmode={n ? "numeric" : "decimal"} maxlength="9" autocomplete="off" placeholder={n ? String(n) : fixed(s.have, 2)} bind:value={amount} /></label>{/if}
+        {#if n !== 1}<label class="set-field"><span>{n ? t("sell.after.field.of", { n: String(n) }) : t("sell.after.field.scu")}</span><input class="set-input num" inputmode={n ? "numeric" : "decimal"} maxlength="9" autocomplete="off" placeholder={n ? String(n) : typedAmount(s.have)} bind:value={amount} /></label>{/if}
         <label class="set-field"><span>{n === 1 ? t("sell.after.field.got") : t("sell.after.field.got_all")}</span><input class="set-input num" inputmode="numeric" maxlength="13" autocomplete="off" placeholder={t("sell.after.field.unsaid")} bind:value={got} /></label>
         <div class="acts">
           <button type="button" class="set-btn" onclick={() => (part = false)}>{t("kit.back")}</button>

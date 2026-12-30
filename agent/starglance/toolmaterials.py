@@ -137,27 +137,47 @@ class Materials:
             else:
                 one = Material(COMMODITY, own["name"], rid)
             self._by_id[rid] = one
-            for name in {one.name.casefold(), own["name"].casefold()}:
+        # Goods by the name of an ore are what's made of it, also where the files don't say so.
+        ores = {x.name.casefold() for x in self._by_id.values() if x.kind == ORE}
+        for rid, one in self._by_id.items():
+            if one.kind == COMMODITY and one.name.casefold() in ores:
+                one = self._by_id[rid] = Material(REFINED, spelled(one.name), rid)
+            for name in {one.name.casefold(), goods[rid]["name"].casefold()}:
                 self._by_name.setdefault(name, []).append(one)
 
     def of(self, name: str, item: str = "", kind: str = "") -> Material:
         """What it is, by the game's id or by a name as the game, a price list or the player has
-        it. ``kind``: what the player says it is, which stands. There's always an answer: a name
-        nobody knows is goods of that name."""
-        if (one := self._by_id.get(item.lower())) is not None and kind in ("", one.kind):
+        it. ``kind``: what the player says it is. It tells ore from what's made of it, and says
+        what a name is that nobody knows; but refined metal is goods too, so whether something is
+        refined or goods no refinery makes is its name's to say, never the player's (467.1).
+        There's always an answer: a name nobody knows is goods of that name."""
+        goods = kind == COMMODITY
+        one = self._by_id.get(item.lower())
+        if one is not None and (kind in ("", one.kind) or goods or one.kind == COMMODITY):
             return one
         name = respelled(" ".join(name.split()))
         ore = _of_ore(name)
         ore = respelled(ore) if ore else None
-        want = kind or (ORE if ore else "")
+        want = "" if goods else kind
+        want = want or (ORE if ore else "")
         for called in (name, ore):
             hits = self._by_name.get((called or "").casefold(), [])
             hits = sorted(hits, key=lambda x: (REFINED, COMMODITY, ORE).index(x.kind))
-            if hit := next((x for x in hits if want in ("", x.kind)), None):
+            if hit := next(
+                (
+                    x
+                    for x in hits
+                    if want in ("", x.kind) or (want == REFINED and x.kind == COMMODITY)
+                ),
+                None,
+            ):
+                if goods and not ore and hit.kind == ORE:
+                    made = self.made_of(hit.name)  # of which the files have only the ore
+                    return made if made.name.casefold() == hit.name.casefold() else hit
                 return hit
         if want == REFINED and (one := self.made_of(name)).id is not None:
             return one
-        called = spelled(ore if ore and want != COMMODITY else name)
+        called = spelled(ore or name)
         if called in ORES:
             return Material(want or REFINED, called)
         return Material(want or COMMODITY, called, known=False)

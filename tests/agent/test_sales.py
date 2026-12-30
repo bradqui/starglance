@@ -2,7 +2,7 @@
 
 import pytest
 from starglance.toolkit import Ask
-from starglance.toolsales import portions
+from starglance.toolledger import portions
 
 from .test_mining import INERT, Q7, amount, bag, line, rig  # noqa: F401
 from .test_refinery import HOUR, came, job, mined, run, two_runs  # noqa: F401
@@ -277,3 +277,23 @@ def test_a_sliver_of_refined_material_can_be_sold(rated):
             r.sell(stock["id"], bad, 5)
     r.sell(stock["id"], 0.004, 5)
     assert r.state()["stock"] == [] and r.state()["sales"][0]["price"] == 5
+
+
+@pytest.mark.parametrize("have", [0.009, 0.504])
+def test_a_few_thousandths_are_sold_as_they_are(rated, have):
+    """Not all of it because the rest is small, and not refused for being little (465.1)."""
+    tools, ships, clock, *_ = rated
+    r = tools.tool("refinery")
+    stock = collected(tools, ships["Prospector"], clock, 5, have)
+    with pytest.raises(ValueError, match=f"You have {have} SCU of Quantainium 720 there."):
+        r.sell(stock["id"], have + 0.002, 5)
+    r.sell(stock["id"], 0.004, 5)
+    assert r.state()["stock"][0]["amount"] == pytest.approx(have - 0.004)
+
+
+def test_a_few_thousandths_of_ore_are_sold_as_they_are():
+    tools, m, ship, sid = shipful(3, 0.009)
+    m.sell(ship, [{**line(Q7, 0.004), "price": 5}])
+    assert m.state()["ships"][0]["fill"] == pytest.approx(0.005)
+    with pytest.raises(ValueError, match="has 0.005 SCU of"):
+        m.sell(ship, [{**line(Q7, 0.007), "price": 5}])

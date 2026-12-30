@@ -1,4 +1,4 @@
-// Which refinery gives the most for some ore (issue #430): each ore's amount with its bonus there,
+// Which refinery gives the most for some ore (spec decision 469.1): each ore's amount with its bonus there,
 // by what the refined material sells for. The agent says what's known of every refinery
 // (`GET /api/refineries`, from UEX's public lists); the pick is worked out here, so it follows the
 // ship, and each switch of a new job, at once.

@@ -1,5 +1,5 @@
 """Which refinery gives what: the bonuses players report, how far each refinery is, and what the
-refined material sells for (issue #430).
+refined material sells for (spec decisions 469.1 and 469.2).
 
 Plain rows in, answers out, as in ``prices.py``, and apart from its ``Catalog``: that one opens only
 once all the shops' lists are here, and this takes a few small ones. It says what's known of each
@@ -40,7 +40,7 @@ class Refineries:
     ) -> None:
         shops = [s for s in shops if s["system"]]
         self.patch = patch
-        self.sells = {s["name"]: s["sell"] for s in sells}
+        self.sells = {s["name"]: s["sell"] for s in sells if s.get("sell")}
         self._bonus: dict[int, list[dict]] = {}
         for y in yields:
             self._bonus.setdefault(y["at"], []).append(y)
