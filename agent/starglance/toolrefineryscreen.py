@@ -18,6 +18,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 from typing import TYPE_CHECKING
 
 from . import toolshots
@@ -27,7 +28,7 @@ from .placelist import fold
 from .readscreen import Line, Panel
 from .screenshots import NoScreenshot, Part
 from .screenshots import read as read_part
-from .screentext import nearest, whole
+from .screentext import apart, nearest, on_rows, slope, straight, whole
 from .toolmaterials import INERT, ORES, UNKNOWN
 
 if TYPE_CHECKING:
@@ -259,13 +260,29 @@ def _columns(boxes: list[Box]) -> _Columns | None:
     return None
 
 
+def _on(rows: list[Box], some: list[tuple[Box, int]], gap: float) -> dict[int, Box]:
+    """Which of a column's figures is on each row."""
+    return on_rows(rows, [x for x, _ in some], 0.0, gap)
+
+
+def _tilt(boxes: list[Box]) -> float:
+    """How the terminal is turned, by the heads of its table from the first to the last."""
+    first = _find(boxes, "MATERIALSSELECTED") or _find(boxes, "QUALITY")
+    if first is None:
+        return 0.0
+    heads = ("QUALITY", "OTY", "QTY", "YIELD", "REFINE", "QUALITYOTY", "QUALITYQTY", "YIELDREFINE")
+    right = [b for b in boxes if _squeezed(b.text) in heads and b.x0 > first.x1]
+    right = [b for b in right if abs(b.cy - first.cy) < 0.3 * (b.x0 - first.x0) + first.height]
+    return slope(first, max(right, key=lambda b: b.x0, default=None))
+
+
 def _rows(boxes: list[Box], ores: Iterable[str]) -> list[Row]:
     at = _columns(boxes)
     if at is None:
         return []
     names = {re.sub(r"[^A-Z]", "", o.upper()): o for o in ores}
     end = _find(boxes, "TOTALCOST")
-    out = []
+    found: list[tuple[Box, str]] = []
     for b in sorted(boxes, key=lambda b: b.cy):
         if b.cy <= at.top or (end is not None and b.cy >= end.cy) or b.x0 >= at.quality:
             continue
@@ -273,22 +290,36 @@ def _rows(boxes: list[Box], ores: Iterable[str]) -> list[Row]:
         if at.quality - b.x1 > 3.5 * (at.out - at.quality):
             continue
         text = re.sub(r"[\s\d]+$", "", b.text)  # the quality, read as one with the name
-        if (m := _ORE.match(text)) is None or not (read := _squeezed(m[1])):
-            continue  # inert, which has no such word and never goes in
-        level = [x for x in boxes if abs(x.cy - b.cy) < 0.7 * b.height and x.x1 > b.x0]
-        got: dict[str, int] = {}
-        for x, word in (w for y in level for w in _words(y)):
-            if x <= b.x0 + 0.5 * (b.x1 - b.x0) or (n := whole(word)) is None:
+        if "INERT" in _squeezed(text):
+            found.append((b, ""))  # it never goes in, but it's a row
+        elif (m := _ORE.match(text)) is not None and _squeezed(m[1]):
+            found.append((b, m[1]))
+    lines = [b for b, _ in found]
+    gap = apart(lines, 2.5 * median(b.height for b in lines)) if lines else 0.0
+    figures: dict[str, list[tuple[Box, int]]] = {}
+    for x in boxes:
+        for place, word in _words(x):
+            own = next((b for b in lines if b is x), None)
+            if own is not None and place <= own.x0 + 0.5 * (own.x1 - own.x0):
                 continue
-            if (column := at.which(x)) is not None:
-                got.setdefault(column, n)
+            if (n := whole(word)) is not None and (column := at.which(place)) is not None:
+                figures.setdefault(column, []).append((x, n))
+    on = {
+        c: {i: next(n for x, n in some if x is b) for i, b in _on(lines, some, gap).items()}
+        for c, some in figures.items()
+    }
+    out = []
+    for i, (_, name) in enumerate(found):
+        if not (read := _squeezed(name)):
+            continue
+        got = {c: on[c][i] for c in on if i in on[c]}
         hit, sure = nearest(read, names)
         # (Three letters are few to be sure by, and TIN is as it's written.)
         sure = sure or read in names
         quality = got.get("quality")
         out.append(
             Row(
-                names[hit] if hit and sure else m[1].strip().title(),
+                names[hit] if hit and sure else name.strip().title(),
                 bool(hit) and sure,
                 quality if quality is not None and quality <= 1000 else None,
                 got.get("amount"),
@@ -350,6 +381,8 @@ def parse(boxes: list[Box], ores: Iterable[str], processes: Iterable[str]) -> Se
             "refinery.read_no_work_order",
         )
     ores = list(ores)
+    boxes = straight(boxes, _tilt(boxes))
+    terminal = _find(boxes, "REFINEMENTCENTER", "REFINEMENTPROCESSING")
     out = Setup(rows=_rows(boxes, ores), bonuses=_bonuses(boxes, ores))
     if terminal is not None:
         left = [

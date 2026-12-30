@@ -2,7 +2,7 @@
   // The job or the refined material picked (decision 309.1). A job: what went in, what's
   // expected, and collecting what came back, in cSCU as the terminal shows it. Before it's
   // ready that's Stop & Collect. Material: where it is, moving it, and taking it off the list.
-  import { onMe, placeSaid } from "../../../lib/cargo";
+  import { onMe, placeSaid, samePlace } from "../../../lib/cargo";
   import Ask from "../../settings/Ask.svelte";
   import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
@@ -77,6 +77,7 @@
   const all = $derived(stock ? exact(stock.amount) : 0);
   const soldAmount = $derived(form.amount ?? typedAmount(all));
   const soldAt = $derived(form.at ?? here ?? "");
+  const movedTo = $derived(form.place ?? (here && !samePlace(here, stock?.place) ? here : ""));
   const amount = $derived(parseAmount(soldAmount));
   const got = $derived(parseAmount(form.got));
   const sellWrong = $derived(
@@ -161,11 +162,11 @@
           {#each ships.filter((s) => s.id !== stock.ship) as s (s.id)}<option value={s.id}>{t("refinery.hold_of", { ship: s.name })}</option>{/each}
         </select>
       </label>
-      {#if form.to === "station"}<PlaceField bind:value={form.place} label={t("refinery.stock.move.which")} />{/if}
+      {#if form.to === "station"}<PlaceField bind:value={() => movedTo, (v) => (form.place = v)} label={t("refinery.stock.move.which")} />{/if}
     </div>
     <div class="foot">
       <span class="btns">
-        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>{t("refinery.stock.move.yes")}</button>
+        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !movedTo.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: movedTo })}>{t("refinery.stock.move.yes")}</button>
       </span>
     </div>
     <div class="marks" role="group" aria-labelledby="refinery-mark-as">

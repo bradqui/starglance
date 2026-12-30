@@ -6290,6 +6290,8 @@
   "sell.capture.help.pc": "Liest per OCR die Preise an der Handelskonsole des Spiels in einem Screenshot aus dem Spiel und füllt diesen Verkauf aus. Prüfe ihn, dann bestätige ihn. {read}: drücke zuerst im Spiel die Taste Druck, mit deinem Schiff an der Konsole ausgewählt. {timed}: klick darauf, wechsle zurück ins Spiel, und der Screenshot wird gemacht, wenn der Countdown endet. Keine Daten verlassen deinen PC.",
   "sell.capture.help.device": "Lässt das Spiel einen Screenshot der Handelskonsole machen, mit deinem Schiff dort ausgewählt, liest die Preise per OCR und füllt diesen Verkauf aus. Prüfe ihn, dann bestätige ihn. Keine Daten verlassen deinen PC.",
   "sell.capture.read_at": "{complete, select, yes {Gelesen um {time}. Vergleiche es mit dem Spiel, dann bestätige den Verkauf.} other {Gelesen um {time}, es fehlen Preise. Vergleiche es mit dem Spiel.}}",
+  "sell.capture.missing": "Preis nicht gelesen bei {lines}. Gib ihn selbst ein.",
+  "sell.capture.worked_out": "{name}: {price} aUEC, aus der Summe errechnet.",
   "sell.form.head.aboard": "An Bord",
   "sell.form.head.got": "Preis (aUEC)",
   "sell.form.head.paid": "Lohn (aUEC)",

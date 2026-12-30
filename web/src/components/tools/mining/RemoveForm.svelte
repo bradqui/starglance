@@ -2,11 +2,13 @@
   // Bags that went missing, a ship that goes off Quarry's list, and one that was destroyed (decisions
   // 308.1 and 380.1). It says exactly what goes before anything does, so its last button is the
   // question; what it does to a ship can be undone from the result line.
+  import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { bagName } from "../../../lib/toolwords";
   import { t } from "../../../lib/lang/lang.svelte";
   import { andList, miningCall, scu, sumFill, thingsSaid, type MBag, type MiningState, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
+  import { hereNow } from "../../../lib/suggest.svelte";
   import { alsoSaid } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import PlaceField from "../PlaceField.svelte";
@@ -57,7 +59,7 @@
   let kept = $state("yes");
   const still = $derived(what === "ship" && asks && kept === "yes");
   let fate = $state("lost");
-  let place = $state("");
+  let place = $state(untrack(() => hereNow(true)));
   const others = $derived(m.ships.filter((s) => s.id !== ship?.id));
   const own = $derived(ship ? ship.lines.reduce((x, l) => x + l.amount, 0) : 0);
   const refined = $derived(ship?.refined?.reduce((x, l) => x + l.amount, 0) ?? 0);

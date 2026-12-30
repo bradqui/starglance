@@ -6232,6 +6232,8 @@
   "sell.capture.help.pc": "Lit les prix de la console de commerce dans une capture d’écran du jeu, par OCR, et remplit cette vente. Vérifiez-la, puis confirmez-la. {read}\u00a0: votre vaisseau étant sélectionné sur la console, appuyez d’abord sur Impr. écran dans le jeu. {timed}\u00a0: cliquez dessus, revenez au jeu, et la capture est prise à la fin du compte à rebours. Aucune donnée ne quitte votre PC.",
   "sell.capture.help.device": "Fait prendre au jeu une capture d’écran de la console de commerce, votre vaisseau y étant sélectionné, lit les prix par OCR et remplit cette vente. Vérifiez-la, puis confirmez-la. Aucune donnée ne quitte votre PC.",
   "sell.capture.read_at": "{complete, select, yes {Lu à {time}. Comparez avec le jeu, puis confirmez la vente.} other {Lu à {time}, il manque des prix. Comparez avec le jeu.}}",
+  "sell.capture.missing": "Prix non lu pour {lines}. Saisissez-le vous-même.",
+  "sell.capture.worked_out": "{name}\u00a0: {price}\u00a0aUEC, calculé à partir du total.",
   "sell.form.head.aboard": "À bord",
   "sell.form.head.got": "Prix (aUEC)",
   "sell.form.head.paid": "Prime (aUEC)",

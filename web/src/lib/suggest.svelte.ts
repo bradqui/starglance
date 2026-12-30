@@ -40,6 +40,13 @@ const where = (p: KnownPlace): string => [p.body && placeKey(p.body) !== placeKe
 /** Where you are, as the page has it: "landing|body|system". The Tools view keeps it. */
 export const nowAt = $state({ where: "" });
 
+/** The place you're at, to start a field with; "" when the game doesn't say. `station`: only
+ * somewhere to land, for what's put down there. */
+export function hereNow(station = false): string {
+  const [landing, body] = nowAt.where.split("|");
+  return landing || (station ? "" : body) || "";
+}
+
 /** The places to offer: with nothing typed, where you are, then `first`, then yours; else those with every
  * word in them, the ones that start with it first, and yours before the rest. `here`: as the page
  * says where you are, "landing|body|system". */

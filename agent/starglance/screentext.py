@@ -7,6 +7,9 @@ from __future__ import annotations
 import difflib
 import re
 from collections.abc import Iterable
+from dataclasses import replace
+from itertools import pairwise
+from statistics import median
 
 from .ocr import Box
 
@@ -55,6 +58,50 @@ def rows(boxes: Iterable[Box], apart: float) -> list[list[Box]]:
 
 def middle(row: list[Box]) -> float:
     return sum(b.cy for b in row) / len(row)
+
+
+def slope(left: Box | None, right: Box | None) -> float:
+    """How much lower a line gets on its way to the right, by two boxes that are on it: a terminal
+    is seen at an angle. 0 when either wasn't found."""
+    if left is None or right is None or right.x0 <= left.x1:
+        return 0.0
+    return (right.cy - left.cy) / ((right.x0 + right.x1 - left.x0 - left.x1) / 2)
+
+
+def straight(boxes: Iterable[Box], tilt: float) -> list[Box]:
+    """The same as if it weren't seen at that angle: what's on one line is level. (``tilt``:
+    ``slope``.) What's on the left stays where it is."""
+
+    def moved(b: Box) -> Box:
+        by = round(tilt * (b.x0 + b.x1) / 2)
+        return replace(b, y0=b.y0 - by, y1=b.y1 - by)
+
+    return [moved(b) for b in boxes] if tilt else list(boxes)
+
+
+def on_rows(rows: list[Box], column: Iterable[Box], tilt: float, apart: float) -> dict[int, Box]:
+    """Which of a column's boxes is on each row, by the row's number. ``rows``: the first box of
+    each, from the top, ``apart`` from one another. ``tilt``: how much lower the column is than
+    they are, as its head is. That changes a little from one row to the next, so each goes by the
+    one before. A box is on one row, and a row whose own wasn't found has none: the next one's is
+    never taken for it."""
+    free = list(column)
+    out: dict[int, Box] = {}
+    for i, row in enumerate(rows):
+        near = min(free, key=lambda b: abs(b.cy - row.cy - tilt), default=None)
+        if near is None or abs(near.cy - row.cy - tilt) >= 0.45 * apart:
+            continue
+        # (Another row's, that wasn't found so far, can't be nearer: they're from the top.)
+        tilt = near.cy - row.cy
+        out[i] = near
+        free.remove(near)
+    return out
+
+
+def apart(rows: list[Box], most: float) -> float:
+    """How far rows are from one another; ``most`` for one alone."""
+    gaps = [b.cy - a.cy for a, b in pairwise(rows) if b.cy - a.cy > 0.5 * min(a.height, b.height)]
+    return min(median(gaps), most) if gaps else most
 
 
 # ---------------------------------------------------------------- numbers
