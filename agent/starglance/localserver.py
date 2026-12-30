@@ -1064,7 +1064,7 @@ class LocalServer:
 
     def _read_game(self) -> None:
         """What the Market shows from the game's own files: read now, once per build."""
-        for reading in (self.recipes, self.ships, self.loot):
+        for reading in (self.recipes, self.ships, self.loot, self.goods):
             if reading is not None:
                 reading.touch()
 

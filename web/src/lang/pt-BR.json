@@ -5633,6 +5633,8 @@
   "market.row.listed": "Em lista × {n}",
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "a partir de {price}",
+  "market.scu.per": "por SCU",
+  "market.scu.boxes": "Caixas: {sizes} SCU",
   "market.add.label": "Adicionar {name}",
   "market.add.craft_title": "Adicionar um, para fabricar",
   "market.add.shop_title": "Adicionar um, de qualquer loja",

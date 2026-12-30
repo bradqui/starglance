@@ -7,8 +7,9 @@ import pytest
 from starglance.buying import Bought
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY
-from starglance.toolmaterials import ORES, Material, Materials
+from starglance.toolmaterials import ORES, Material, Materials, rare
 from starglance_shared import uex
+from starglance_shared.prices import Thing
 
 from .test_bought import MIN, STATION, T0, Book
 from .test_crafting import GUN, part, recipe
@@ -130,7 +131,9 @@ def test_the_id_of_an_entry_is_the_same_whatever_language_the_game_is_in(rule):
 def test_whats_offered_is_the_files_own_and_what_the_price_lists_name_besides(rule):
     every = [
         (m.name, m.kind)
-        for m in rule.every(["Shinium", "Hydrogen", "Iron (Ore)", "Inert Materials"])
+        for m in rule.every(
+            rule.listed(x) for x in ("Shinium", "Hydrogen", "Iron (Ore)", "Inert Materials")
+        )
     ]
     assert every == [
         ("Example Scrap", COMMODITY),
@@ -140,8 +143,33 @@ def test_whats_offered_is_the_files_own_and_what_the_price_lists_name_besides(ru
         ("Shinium", "refined"),
         ("Shinium", "ore"),
     ]
-    bare = Materials({}).every(["Example Scrap"])
+    bare = Materials({}).every([rule.listed("Example Scrap")])
     assert len(bare) == 2 * len(ORES) + 1 and Material("ore", "Gold") in bare
+
+
+def test_a_lists_own_word_for_a_material_only_counts_where_nobody_knows_it(rule):
+    assert rule.listed("Sample Alloy").kind == COMMODITY
+    assert rule.listed("Sample Alloy", form="refined").kind == "refined"
+    assert rule.listed("Sample Alloy (Ore)", form="ore")[:2] == ("ore", "Sample Alloy")
+    assert rule.listed("Example Scrap", form="refined").kind == COMMODITY, "the game's files know"
+    assert rule.listed("Shinium", form="ore").kind == "refined"
+
+
+def test_whats_only_in_the_games_files_is_found_by_what_it_is():
+    files = {
+        **FILES,
+        "a" * 8: {"kind": "trade", "name": "Heat"},
+        "b" * 8: {"kind": "trade", "name": "Inert Materials"},
+        "c" * 8: {"kind": "trade", "name": "Example<sub>2</sub>"},
+    }
+    rule = Materials(files)
+    assert rule.of("Example2").id == rule.of("Example<sub>2</sub>").id == "c" * 8
+    listed = [Thing("uex-c1", n, "", "") for n in ("Shinium", "Raw Pebblite", "Example Scrap")]
+    assert sorted(n for _, n in rare(rule, listed)) == ["Example2", "Shinium (Ore)"]
+    assert rare(rule, [*listed, Thing(ORE, "Another spelling", "", "")]) == [
+        ("c" * 8, "Example2")
+    ], "one with the game's own id"
+    assert rare(Materials({}), listed) == [], "no files, nothing of theirs"
 
 
 @pytest.fixture

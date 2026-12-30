@@ -736,8 +736,9 @@ class Cargo(Changing):
         read, once per build."""
         self.sessions.bought.read_goods()
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
-        sold = [m.name for m in catalog.materials.values()] if catalog is not None else []
-        every = self.sessions.bought.materials.every(sold)
+        goods = catalog.goods.values() if catalog is not None else ()
+        rule = self.sessions.bought.materials
+        every = rule.every(rule.listed(g.name, g.id, g.form) for g in goods)
         return {"all": [{"name": m.name, "kind": m.kind, "id": m.id} for m in every]}
 
     # ------------------------------------------------------------ what a page sent, checked

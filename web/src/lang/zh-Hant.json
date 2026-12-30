@@ -5633,6 +5633,8 @@
   "market.row.listed": "清單上 × {n}",
   "market.row.listed_on": "{list}：{n}",
   "market.row.from": "{price} 起",
+  "market.scu.per": "每 SCU",
+  "market.scu.boxes": "箱型：{sizes} SCU",
   "market.add.label": "新增 {name}",
   "market.add.craft_title": "新增一個，自己製作",
   "market.add.shop_title": "新增一個，任意商店購買",

@@ -5557,6 +5557,8 @@
   "market.row.listed": "Sur liste × {n}",
   "market.row.listed_on": "{list}\u00a0: {n}",
   "market.row.from": "dès {price}",
+  "market.scu.per": "par SCU",
+  "market.scu.boxes": "Caisses : {sizes} SCU",
   "market.add.label": "Ajouter {name}",
   "market.add.craft_title": "En ajouter un, à fabriquer",
   "market.add.shop_title": "En ajouter un, de n’importe quelle boutique",

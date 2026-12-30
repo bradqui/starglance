@@ -9,6 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
+  import { MATERIALS } from "../../../lib/sections";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -52,6 +53,8 @@
     onclose: () => void;
   } = $props();
 
+  /** Sold by the SCU, in boxes (decision 454.1). */
+  const goods = $derived(item?.section === MATERIALS);
   let amount = $state(1);
   const itemId = $derived(item?.id);
   $effect(() => {
@@ -108,7 +111,7 @@
     <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: String(w.amount), met: String(w.met) }) : t("market.listed.wanted", { list: w.list, n: String(w.amount) })}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}
-  {#if adds && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
+  {#if adds && !goods && item.offers.length + Number(!!item.craft) + Number(!!item.loot)}
     <div class="addbar">
       <Amount label={t("market.add.how_many")} bind:value={amount} />
       {#if item.offers.length}<button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount })}>{t("market.add.shop")}</button>{/if}
@@ -130,13 +133,14 @@
           <ul>
             {#each g.offers as o, i (i)}
               <li>
-                <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span></span>
+                <span class="at"><b>{o.shop}</b><span class="sub">{whereabouts(o, true)}</span>{#if o.boxes?.length}<span class="sub num">{t("market.scu.boxes", { sizes: o.boxes.join(", ") })}</span>{/if}</span>
                 <span class="cost">
                   <span class="price num">{price(o.price)}</span>
+                  {#if goods}<span class="sub">{t("market.scu.per")}</span>{/if}
                   <span class="sub num" class:late={o.old}>{trust(o, patch, now)}</span>
                 </span>
                 {#if low?.price === o.price && count > 1}<span class="chip on low">{t("market.offer.lowest")}</span>{/if}
-                {#if adds}<button type="button" class="set-btn small add" aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
+                {#if adds && !goods}<button type="button" class="set-btn small add" aria-label={t("market.add.from", { shop: o.shop, place: o.place })} onclick={() => addToList({ item: item.id, ...(forShip ? { for: forShip } : {}), amount, way, shop: o.at })}>{t("market.add.button")}</button>{/if}
               </li>
             {/each}
           </ul>

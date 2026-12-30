@@ -2908,6 +2908,8 @@
   "market.row.listed": { "note": "A small chip on an item: {n} of it are on the player's lists." },
   "market.row.listed_on": { "note": "A list's name and how many of the item it has." },
   "market.row.from": { "note": "Under the nearest shop's price: the lowest price of all." },
+  "market.scu.per": { "note": "Beside a commodity's price. SCU is the game's unit of cargo." },
+  "market.scu.boxes": { "note": "Under a shop that sells a commodity: the sizes of box it comes in, such as 1, 2, 4." },
   "market.add.label": { "note": "{name} is an item's or a ship's name." },
   "market.add.craft_title": { "note": "Adds one to a list in Requisitions." },
   "market.add.button": { "max": 10, "note": "A small button on an item's row." },

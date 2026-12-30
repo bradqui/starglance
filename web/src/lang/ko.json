@@ -5633,6 +5633,8 @@
   "market.row.listed": "목록 × {n}",
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "{price}부터",
+  "market.scu.per": "SCU당",
+  "market.scu.boxes": "상자: {sizes} SCU",
   "market.add.label": "{name} 추가",
   "market.add.craft_title": "제작할 것으로 1개 추가",
   "market.add.shop_title": "아무 상점에서 살 것으로 1개 추가",

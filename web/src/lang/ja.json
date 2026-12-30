@@ -5633,6 +5633,8 @@
   "market.row.listed": "リスト × {n}",
   "market.row.listed_on": "{list}：{n}",
   "market.row.from": "{price}から",
+  "market.scu.per": "1 SCUあたり",
+  "market.scu.boxes": "箱のサイズ：{sizes} SCU",
   "market.add.label": "{name}を追加",
   "market.add.craft_title": "1つ追加（クラフトする）",
   "market.add.shop_title": "1つ追加（ショップは問わない）",

@@ -5557,6 +5557,8 @@
   "market.row.listed": "On list × {n}",
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "from {price}",
+  "market.scu.per": "per SCU",
+  "market.scu.boxes": "Boxes: {sizes} SCU",
   "market.add.label": "Add {name}",
   "market.add.craft_title": "Add one, to craft",
   "market.add.shop_title": "Add one, from any shop",

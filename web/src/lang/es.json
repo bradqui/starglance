@@ -5633,6 +5633,8 @@
   "market.row.listed": "En lista × {n}",
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "desde {price}",
+  "market.scu.per": "por UCE",
+  "market.scu.boxes": "Cajas: {sizes} UCE",
   "market.add.label": "Añadir {name}",
   "market.add.craft_title": "Añadir uno, para fabricar",
   "market.add.shop_title": "Añadir uno, de cualquier tienda",

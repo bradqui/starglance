@@ -41,7 +41,7 @@ import sqlite3
 import uuid
 from collections import Counter, defaultdict
 
-from starglance_shared.prices import CRAFT, LOOT, SHIPS, Catalog, Thing, games_own, same
+from starglance_shared.prices import CRAFT, LOOT, MATERIALS, SHIPS, Catalog, Thing, games_own, same
 
 from .errors import Did, Invalid, Names, did, plain, sentences
 from .toolblueprints import Known
@@ -366,7 +366,7 @@ class Shopping(Changing):
             return self._add_print(ask)
         catalog = self._catalog(ask)
         thing = catalog.get(ask.text("item")) if catalog is not None else None
-        if thing is None:
+        if thing is None or thing.section == MATERIALS:
             raise Invalid("The Market doesn't list that any more.", "shopping.not_listed")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         row, ship = self._onto(ask), self._ship_for(ask)

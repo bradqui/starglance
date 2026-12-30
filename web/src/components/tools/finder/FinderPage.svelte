@@ -50,6 +50,7 @@
   import NameList from "../shopping/NameList.svelte";
   import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
+  import { MATERIALS } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
@@ -71,6 +72,7 @@
   const recipes = $derived(s?.recipes ?? 0);
   /** And how many are loot, the same way. */
   const loot = $derived(s?.loot ?? 0);
+  const goods = $derived(s?.goods ?? 0);
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
@@ -144,7 +146,7 @@
       return;
     }
     void s.uex.fetched;
-    void recipes;
+    void [recipes, goods];
     void loot;
     void known;
     void mounted;
@@ -226,7 +228,7 @@
     const id = picked.id;
     void where;
     void s?.uex.fetched;
-    void recipes;
+    void [recipes, goods];
     void loot;
     void known;
     void mounts?.known.length;
@@ -548,12 +550,13 @@
                     {#if r.near}
                       <span class="cost">
                         <span class="price num">{price(r.near.price)}</span>
+                        {#if r.section === MATERIALS}<span class="sub">{t("market.scu.per")}</span>{/if}
                         <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
                         {#if r.low !== null && r.low < r.near.price}<span class="sub num">{t("market.row.from", { price: price(r.low) })}</span>{/if}
                       </span>
                     {/if}
                   </button>
-                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
+                  {#if adds && r.section !== MATERIALS}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}

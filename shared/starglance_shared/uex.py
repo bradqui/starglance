@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import MATERIALS, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .prices import MATERIALS, OTHER, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
 
 SOURCE = "uex"
 API = "https://api.uexcorp.uk/2.0/"
@@ -26,12 +26,15 @@ LISTS = {
     "data_parameters": 24 * HOUR,
     "game_versions_all": 24 * HOUR,
     "commodities_prices_all": 12 * HOUR,
+    "commodities": 24 * HOUR,
 }
-"""Each list and how long UEX's docs say a copy is good for."""
+"""Each list and how long UEX's docs say a copy is good for. (Of the commodities they say an hour,
+and that it changes with a patch of the game: a day is enough.)"""
 SHOPS = tuple(LISTS)[:6]
 """What finding something in a shop takes."""
-GOODS = ("commodities_prices_all",)
-"""What finding material for crafting takes (decision 361.2). The rest is fine without it."""
+GOODS = ("commodities_prices_all", "commodities")
+"""What's sold by the SCU (decisions 361.2 and 454.1): the prices, and all there is, sold or not.
+The rest is fine without them."""
 AGES = ("data_parameters", "game_versions_all")
 """What says how much a price's age matters. Prices are fine without them."""
 
@@ -181,6 +184,21 @@ def _good(r: dict) -> dict | None:
         "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
         "name": _text(r, "commodity_name"),
         "box": min(sizes, default=1),
+        "boxes": sorted(set(sizes)),
+    }
+
+
+def _commodity(r: dict) -> dict | None:
+    name = _text(r, "name")
+    if not name:
+        return None
+    raw, refined = _int(r.get("is_raw")), _int(r.get("is_refined"))
+    return {
+        "id": _int(r.get("id")),
+        "name": name,
+        "kind": _text(r, "kind"),
+        "game": _text(r, "uuid"),
+        "is": "ore" if raw and not refined else "refined" if refined and not raw else "",
     }
 
 
@@ -193,6 +211,7 @@ TRIM: dict[str, Callable[[dict], dict | None]] = {
     "vehicles_rentals_prices_all": _price("id_vehicle", "price_rent"),
     "game_versions_all": _version,
     "commodities_prices_all": _good,
+    "commodities": _commodity,
 }
 
 
@@ -279,12 +298,18 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
                     cargo=v["scu"] if v else 0,
                 )
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
-    goods: dict[int, Thing] = {}
+    named = lists.get("commodities", [])
+    ids = _ids(named, "c")
+    goods = {
+        c["id"]: Thing(ids[c["id"]], c["name"], MATERIALS, c["kind"] or OTHER, form=c["is"])
+        for c in named
+    }
     for p in lists.get("commodities_prices_all", []):
         if p["at"] in shops and p["name"]:
             tid = f"{SOURCE}-c{p['id']}"
-            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, MATERIALS))
-            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"]))
+            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, OTHER))
+            sizes = tuple(p.get("boxes", ()))  # not in a copy kept by an older version
+            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"], sizes))
     days = next((r["days"] for r in lists.get("data_parameters", [])), None)
     return Catalog(
         lists.get("terminals", []),

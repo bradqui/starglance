@@ -101,6 +101,26 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         for n, (name, offers) in enumerate(metals, 1)
         for at, price, boxes, days in offers
     ]
+    # Every one there is, sold or not: (name, kind, raw, refined). As with UEX, few have an id of
+    # the game's.
+    known = [(name, "Metal", 0, 1) for name, _ in metals]
+    known += [
+        ("Titanium (Ore)", "Metal", 1, 0),
+        ("Example Gas", "Gas", 0, 0),
+        ("Test Rations", "Food", 0, 0),
+        ("Sample Alloy", "", 0, 1),
+    ]
+    commodities = [
+        {
+            "id": n,
+            "name": name,
+            "kind": kind or None,
+            "uuid": str(uuid.UUID(int=2000 + n)) if name == "Example Gas" else None,
+            "is_raw": raw,
+            "is_refined": refined,
+        }
+        for n, (name, kind, raw, refined) in enumerate(known, 1)
+    ]
     vehicles = [
         {"id": 1, "name": "Heron", "name_full": "Example Heron", "company_name": "Example Yards"},
         {"id": 2, "name": "Mole", "name_full": "Example Dune Mole", "company_name": "Test Motors"},
@@ -123,6 +143,7 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             for v, t, p, d in rent
         ],
         "commodities_prices_all": goods_prices,
+        "commodities": commodities,
         "data_parameters": {
             "global": {"game_version": "9.1.1", "game_version_ptu": None},
             "commodity": {"ttl": 15},
