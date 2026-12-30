@@ -1,4 +1,4 @@
-"""What shops sell one by one and by the SCU is one entry (decision @@.1). A price for one and a
+"""What shops sell one by one and by the SCU is one entry (decision 491.1). A price for one and a
 price for an SCU are never compared, and a list's line has only its own kind."""
 
 import pytest

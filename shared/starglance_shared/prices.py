@@ -163,7 +163,7 @@ class Thing:
 
     def priced(self, unit: str) -> Thing:
         """It, with only the prices for ``unit``: "SCU", or one of it. What's sold both ways has
-        both (decision @@.1), and they're never compared."""
+        both (decision 491.1), and they're never compared."""
         some = [o for o in self.offers if bool(o.box) == (unit == "SCU")]
         return self if len(some) == len(self.offers) else replace(self, offers=some)
 
