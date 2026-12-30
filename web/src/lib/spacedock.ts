@@ -556,6 +556,15 @@ export function totalRows(now: Totals, stock: Totals): TotalRow[] {
     return { key, label: t(`spacedock.total.${id}`), value: write(a), diff: diff ? `${diff > 0 ? "+" : "−"}${write(Math.abs(diff))}` : "", beside: !diff || more === null ? 0 : diff > 0 === more ? 1 : -1 };
   });
 }
+/** Only what one change moved (decision 48T.1), beside what it was before that, by names that are
+ * short enough for a phone. */
+export function changedRows(now: Totals, was: Totals): TotalRow[] {
+  const ids = new Map<string, TotalId>(TOTALS.map(([key, id]) => [key, id]));
+  const rows = totalRows(now, was).map((r) => ({ ...r, label: maybe(`spacedock.changed.${ids.get(r.key)}`) ?? maybe(`spacedock.short.${ids.get(r.key)}`) ?? r.label }));
+  const [a, b] = [now.uncounted ?? 0, was.uncounted ?? 0];
+  if (a !== b) rows.push({ key: "uncounted", label: t("spacedock.totals.uncounted"), value: n(a), diff: `${a > b ? "+" : "−"}${n(Math.abs(a - b))}`, beside: 0 });
+  return rows.filter((r) => r.diff);
+}
 /** A ship in a line, the maker first. Its size is FleetYards' word for it, an id here: one the
  * page has no words for is shown as it came, with a capital. */
 export function aboutSaid(a: ShipAbout, price: (v: number) => string): string[] {
