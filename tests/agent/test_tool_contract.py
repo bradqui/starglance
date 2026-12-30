@@ -232,6 +232,7 @@ def cargo_samples(tools):
     ranks = [{"name": "Example Novice", "min": 0}, {"name": "Example Expert", "min": 900}]
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
     tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
+    yield {"action": "rank", "track": "yards/haul", "amount": 5, "off": 10}
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
     yield {"action": "rank_capture"}
     yield {"action": "rank_read"}

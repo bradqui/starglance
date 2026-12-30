@@ -218,6 +218,8 @@
 {"told": [{"code": "reputation.did_amount_set", "values": {"faction": "Example Yards", "rep": 12500, "rank": "Example Expert"}}], "english": "Example Yards: 12,500 reputation, Example Expert."},
 {"told": [{"code": "reputation.did_amount_set", "values": {"faction": "Example Yards", "rep": 600, "rank": "Regular"}}], "english": "Example Yards: 600 reputation, Regular."},
 {"told": [{"code": "reputation.did_rank_again", "values": {"faction": "Example Yards", "rank": "Example Expert"}}], "english": "Example Yards: Example Expert kept."},
+{"told": [{"code": "reputation.did_amount_estimated", "values": {"faction": "Example Yards", "rep": 1240, "rank": "Regular"}}], "english": "Example Yards: about 1,240 reputation, Regular."},
+{"told": [{"code": "reputation.did_amount_estimated", "values": {"faction": "Example Yards", "rep": 5, "rank": "Example Novice"}}], "english": "Example Yards: about 5 reputation, Example Novice."},
 {"told": [{"code": "reputation.did_rank_set", "values": {"faction": "Example Yards", "rank": "Example Expert"}}], "english": "Example Yards: rank set to Example Expert."},
 {"told": [{"code": "bought.did_kind_tracked", "values": {"kind": {"kind": "food"}}}], "english": "Food and drinks: tracked from now on."},
 {"told": [{"code": "sales.did_next_by_themselves"}], "english": "Future item sales are recorded automatically."},

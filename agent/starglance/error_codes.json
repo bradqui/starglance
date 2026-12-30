@@ -563,6 +563,7 @@
   "report.unavailable": "Problem reports aren't available.",
   "reputation.bad_amount": "Enter a whole number.",
   "reputation.below_lowest": "The lowest rank starts at {least_rep}.",
+  "reputation.did_amount_estimated": "{faction}: about {rep} reputation, {rank}.",
   "reputation.did_amount_set": "{faction}: {rep} reputation, {rank}.",
   "reputation.did_counting_from_here": "Progress restarts here.",
   "reputation.did_rank_again": "{faction}: {rank} kept.",

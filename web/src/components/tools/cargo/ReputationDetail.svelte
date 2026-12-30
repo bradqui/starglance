@@ -21,6 +21,16 @@
   async function setRead() {
     if (read?.rank != null && (await changeCargo({ action: "rank", track: of, rank: read.rank })) !== undefined) onleave?.();
   }
+  /** The bar's own estimate, where it says more than what's here already. */
+  const bar = $derived.by(() => {
+    const e = readAs === "unclear" ? null : (read?.estimate ?? null);
+    return e && readAs === "same" && at?.now != null && Math.abs(at.now - e.rep) <= e.off ? null : e;
+  });
+  /** What was entered to the point isn't what an estimate should replace. */
+  const sure = $derived(readAs === "same" && !!at?.exact);
+  async function setBar() {
+    if (bar && (await changeCargo({ action: "rank", track: of, amount: bar.rep, off: bar.off })) !== undefined) onleave?.();
+  }
   // The reputation, as it's typed; null: as it's counted.
   let typing = $state<string | null>(null);
   $effect(() => {
@@ -85,8 +95,12 @@
     <div class="ask" role="status">
       <b>{t("ledger.reputation.capture.read", { as: readAs, rank: readAs === "unclear" ? "" : ranks[read.rank!].name, time: when(read.taken, { hour: "2-digit", minute: "2-digit" }) })}</b>
       {#each didSayAll(read.notes, read.notes_told) as n, i (i)}<p>{n()}</p>{/each}
+      {#if read.estimate && readAs !== "unclear"}
+        <p>{t("ledger.reputation.capture.bar", { rep: count(read.estimate.rep), off: count(read.estimate.off) })}{#if at && at.now !== null}{" "}{t("ledger.reputation.capture.here", { exact: at.exact ? "yes" : "no", rep: count(at.now) })}{/if}</p>
+      {/if}
       <div class="does">
-        {#if readAs === "new" && writes}<button type="button" class="set-btn primary" disabled={cargo.busy} onclick={setRead}>{t("ledger.reputation.capture.set")}</button>{/if}
+        {#if bar && writes}<button type="button" class="set-btn" class:primary={!sure} disabled={cargo.busy} onclick={setBar}>{t("ledger.reputation.capture.set_rep")}</button>{/if}
+        {#if readAs === "new" && writes}<button type="button" class="set-btn" class:primary={!bar} disabled={cargo.busy} onclick={setRead}>{bar ? t("ledger.reputation.capture.set_only") : t("ledger.reputation.capture.set")}</button>{/if}
         <button type="button" class="set-btn" onclick={onleave}>{readAs === "new" ? t("kit.cancel") : t("kit.close")}</button>
       </div>
     </div>
@@ -120,7 +134,7 @@
         </div>
       </form>
       {#if wrong}<p class="sub">{wrong}</p>
-      {:else if at && !at.typed}<p class="sub">{at.now === null ? t("ledger.reputation.rep.below") : t("ledger.reputation.rep.counted")}{writes ? ` ${t("ledger.reputation.rep.type")}` : ""}</p>{/if}
+      {:else if at && !at.typed}<p class="sub">{at.now === null ? t("ledger.reputation.rep.below") : at.off ? t("ledger.reputation.rep.bar", { off: count(at.off) }) : t("ledger.reputation.rep.counted")}{writes ? ` ${t("ledger.reputation.rep.type")}` : ""}</p>{/if}
     {/if}
   {/if}
   {#if at}

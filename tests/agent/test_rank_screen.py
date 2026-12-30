@@ -3,6 +3,7 @@ and the picture are made up: it's drawn here, laid out as the app has it."""
 
 import asyncio
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -103,11 +104,15 @@ def boxes() -> list[Box]:
     ]
 
 
-def read(bars: list[float], framed: int | None, **how) -> screen.Career:
-    shot = drawn(bars, framed, **how)
-    p = screen.PART
-    part = shot.crop(tuple(map(int, (p.x0 * W * 2, p.y0 * H * 2, W * 2, p.y1 * H * 2))))
-    got = screen.career(boxes(), part, TRACKS)
+SIDES = ("x0", "y0", "x1", "y1")
+
+
+def read(bars: list[float], framed: int | None, scale: int = 2, **how) -> screen.Career:
+    shot = drawn(bars, framed, scale=scale, **how)
+    p, w, h = screen.PART, W * scale, H * scale
+    part = shot.crop(tuple(map(int, (p.x0 * w, p.y0 * h, w, p.y1 * h))))
+    some = [replace(b, **{k: getattr(b, k) * scale // 2 for k in SIDES}) for b in boxes()]
+    got = screen.career(some, part, TRACKS)
     assert got is not None
     return got
 
@@ -158,6 +163,31 @@ def test_the_highest():
     assert read([0, 1, 1, 1, 1, 1, 1, 0.4], None).rank == 7
 
 
+@pytest.mark.parametrize("scale", [1, 2])
+@pytest.mark.parametrize("full", [0.02, 0.1, 0.237, 0.5, 0.731, 0.96])
+def test_the_bar_says_about_the_reputation(scale, full):
+    """From where the rank starts to where the next one does: 500 here, over a bar of 130 pixels at
+    1080p. As exact as a pixel of it is, and that's said (decision 49Y.1)."""
+    got = read([0, 1, 1, 1, full, 0, 0, 0], 4, scale=scale)
+    assert got.estimate is not None
+    rep, off = got.estimate
+    assert off == (5 if scale == 1 else 2)
+    assert abs(rep - (1500 + 500 * full)) <= off and rep % off in (0, 1499 % off)
+
+
+def test_no_estimate_where_the_bar_says_none():
+    top, first = read([0, 1, 1, 1, 1, 1, 1, 0.5], 7), read([0] * 8, 0)
+    assert (top.rank, top.estimate) == (7, None), "nothing comes after the highest"
+    assert (first.rank, first.estimate) == (0, None), "below 0 nobody knows where it starts"
+    assert read(FOUR, 5).estimate is None, "and none without a rank"
+    assert read([0, 1, 1, 0.5, 0.1, 0, 0, 0], 4).estimate is None
+    # Only just reached is where the rank starts.
+    assert read([0, 1, 1, 1, 0, 0, 0, 0], 4).estimate == (1500, 2)
+    assert read([0] * 8, 1).estimate == (0, 2)
+    tiles = [Tile(i, Box(0, 0, 9, 9, "", 1), f, 200.0) for i, f in ((1, 1.0), (2, None), (3, 0.2))]
+    assert screen._estimate(tiles, 2, RANKS) is None, "its own bar wasn't found"
+
+
 def test_what_contradicts_itself_isnt_said():
     assert read(FOUR, 5).rank is None
     assert read([0, 1, 0, 1, 0.1, 0, 0, 0], None).rank is None
@@ -197,12 +227,13 @@ def test_a_capture_suggests_a_rank_and_saves_nothing(tmp_path, scale):
     before = time.time() - 5
     got = asyncio.run(cargo.do_rank_capture(ask))["suggestion"]
     assert (got["track"], got["rank"], got["notes"]) == (GUILD, 4, [])
+    assert got["estimate"]["rep"] == pytest.approx(1550, abs=got["estimate"]["off"])
     assert got["taken"] > before * 1000
     assert tools.reputation.said() == {}, "a suggestion: the player sets it"
     assert "TestPilot" not in str(got)
     framed = 6
     got = asyncio.run(cargo.do_rank_capture(ask))["suggestion"]
-    assert (got["track"], got["rank"]) == (GUILD, None)
+    assert (got["track"], got["rank"], got["estimate"]) == (GUILD, None, None)
     assert got["notes"] == ["Rank not recognized. Select it manually."]
 
 

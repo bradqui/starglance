@@ -78,6 +78,8 @@ class Word(NamedTuple):
     doesn't say it."""
     typed: bool
     """You said the reputation itself, not only the rank."""
+    off: int | None = None
+    """It's an estimate from the bar in the game, which can be this far off (49Y.1)."""
 
 
 class Reputation:
@@ -280,12 +282,16 @@ class Reputation:
         t: int,
         at: int | None = None,
         typed: bool = False,
+        off: int | None = None,
     ) -> str:
         """You have the track's ``n``th rank now, from the lowest; None: you don't say. What you
-        gained is counted from here: from ``at``, or from where the rank starts."""
+        gained is counted from here: from ``at``, or from where the rank starts. ``off``: it's an
+        estimate, by the bar in the game."""
         track = self.tracks[key]
         rank = track["ranks"][n] if n is not None else None
         own = None if at is None else {"from": "typed" if typed else "counted"}
+        if off is not None:
+            own = {"from": "bar", "off": off}
         return self.sessions.ledger.record(
             db,
             tool=KEEPER,
@@ -319,15 +325,18 @@ class Reputation:
             if r["kind"] is None or key not in self.tracks:
                 continue
             ranks, rep = self.tracks[key]["ranks"], int(r["amount"])
-            by = json.loads(r["details"]).get(KEEPER, {}).get("from")
+            own = json.loads(r["details"]).get(KEEPER, {})
+            by, off = own.get("from"), own.get("off")
             same = next((i for i, x in enumerate(ranks) if x["name"] == r["kind"]), None)
             under = self.rank_at(key, rep)
-            n = under if same is None or (by == "typed" and under is not None) else same
+            n = under if same is None or (by in ("typed", "bar") and under is not None) else same
             if n is None:
                 continue
             start = ranks[n]["min"]
             at = rep if by and n == under else start if start >= 0 else None
-            out[key] = Word(n, r["t"], at, by == "typed" and n == under)
+            out[key] = Word(
+                n, r["t"], at, by == "typed" and n == under, off if n == under else None
+            )
         return out
 
     def standing(self, key: str, came: list[Came] | None = None) -> dict | None:
@@ -354,6 +363,7 @@ class Reputation:
             "n": sum(x.how == "complete" for x in since),
             "now": None,
             "typed": said.typed,
+            "off": said.off,
             "exact": said.typed and not any(x.rep[key] for x in after if x.rep),
             "left": None,
             "should": None,

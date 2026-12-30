@@ -272,6 +272,24 @@ def test_the_highest_rank_and_one_below_nothing_have_no_distance(book):
     assert standing(book)["left"] is None and standing(book)["should"] is None
 
 
+def test_an_estimate_from_the_bar_stays_one(book):
+    """It says the rank and is counted on, and is never called what you know (decision 49Y.1)."""
+    out = book.do("rank", track=HAUL, amount=1240, off=10)
+    assert out["said"] == "Example Yards: about 1,240 reputation, Regular."
+    at = standing(book)
+    assert (at["rank"], at["now"], at["left"], at["off"]) == (1, 1240, 760, 10)
+    assert not at["typed"] and not at["exact"]
+    later = book.tools.clock()
+    book.over("Haul a to b", "c-haul", t=later + 1)
+    assert (standing(book)["now"], standing(book)["off"]) == (1390, 10)
+    book.do("undo", rev=out["undo"])
+    assert standing(book) is None
+    book.do("rank", track=HAUL, amount=1300)
+    assert (standing(book)["typed"], standing(book)["off"]) == (True, None)
+    with pytest.raises(ValueError, match="Bad request"):
+        book.do("rank", track=HAUL, amount=1240, off=0)
+
+
 def test_a_reputation_you_type_says_the_rank_and_is_counted_on(book):
     out = book.do("rank", track=HAUL, amount=1650)
     assert out["said"] == "Example Yards: 1,650 reputation, Regular."
