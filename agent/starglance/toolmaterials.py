@@ -138,6 +138,15 @@ class Materials:
         ores |= {ore.casefold() for ore in ORES}
         pieces = {own["name"].casefold() for own in goods.values() if own.get("piece")}
 
+        named = {own["name"].casefold() for own in trade}
+        self.bare: set[str] = set()
+        """Names of ore that nothing is made of: the game has it by the piece, with no refined one,
+        and nothing by its name without "(Ore)". So that name is the ore's too (decision @@.1)."""
+        for own in trade:
+            name, ore = own["name"].casefold(), (_of_ore(own["name"]) or "").casefold()
+            if ore and name in pieces and not own.get("raw") and ore not in named:
+                self.bare.add(ore)
+
         # The one place that says what's had by the piece (decision 488.2): by the price list's
         # marks, or because the game has an item of its own for it.
         self._hand: dict[tuple[bool, str], str] = {}
@@ -190,6 +199,7 @@ class Materials:
         what a name is that nobody knows; but refined metal is goods too, so whether something is
         refined or goods no refinery makes is its name's to say, never the player's (467.1).
         There's always an answer: a name nobody knows is goods of that name."""
+        kind = ORE if self.is_bare(name) else kind
         goods = kind == COMMODITY
         gem = self._as_goods(name)
         if gem is not None and kind != ORE:
@@ -223,6 +233,10 @@ class Materials:
         if called in ORES:
             return Material(want or REFINED, called)
         return Material(want or COMMODITY, called, known=False)
+
+    def is_bare(self, name: str) -> bool:
+        """It's ore, called as what's made of it would be, if there were any."""
+        return " ".join(name.split()).casefold() in self.bare
 
     def gem(self, name: str, kind: str = "") -> str | None:
         """What's mined by hand, as the list spells it, by its name here; None for anything else.
@@ -302,6 +316,8 @@ class Goods:
         self.either: dict[str, tuple[Thing, Material]] = {}
         """What's by the piece and is ore, or made of it, by its name in small letters."""
         for thing in listed:
+            if materials.is_bare(thing.name):
+                continue
             m = materials.listed(thing.name, thing.id, thing.form)
             if thing.name.casefold() in materials.either:
                 self.either[thing.name.casefold()] = thing, m
@@ -415,6 +431,23 @@ def rare(materials: Materials, goods: Iterable[Thing]) -> list[tuple[str, str]]:
         for m in materials.games()
         if m.id and (m.kind, m.name.casefold()) not in had and not _INERT.match(m.name)
     ]
+
+
+def second_names(materials: Materials, listed: Iterable[Thing]) -> dict[str, str]:
+    """Of a price list's, what's ore by its bare name (``Materials.bare``), by id, with the id of
+    the one that says it's ore. One a shop sells is left alone."""
+    listed = list(listed)
+    ores = {
+        m.name.casefold(): t.id
+        for t in listed
+        if not materials.is_bare(t.name)
+        and (m := materials.listed(t.name, t.id, t.form)).kind == ORE
+    }
+    return {
+        t.id: ores[t.name.casefold()]
+        for t in listed
+        if materials.is_bare(t.name) and not t.offers and t.name.casefold() in ores
+    }
 
 
 def single(

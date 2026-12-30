@@ -51,7 +51,7 @@ from starglance_shared.uex import BadList
 from . import __version__, paths
 from .errors import beside, said
 from .shipfacts import INSIDE
-from .toolmaterials import Goods, Materials, by_piece, rare, single
+from .toolmaterials import Goods, Materials, by_piece, rare, second_names, single
 
 if TYPE_CHECKING:
     from .mounts import Mounts
@@ -245,12 +245,14 @@ class PublicLists:
         self._trade(catalog)
 
     def _trade(self, catalog: Catalog) -> None:
+        catalog.fold({})
         goods = catalog.goods.values()
         materials = Materials(self.trades, goods)
         catalog.trade(
             [*rare(materials, goods), *single(self.trades, goods, catalog.things.values())]
         )
-        listed = [*goods, *catalog.rare.values()]
+        catalog.fold(second_names(materials, [*goods, *catalog.rare.values()]))
+        listed = [*catalog.goods.values(), *catalog.rare.values()]
         rule = Goods(Materials(self.trades, listed), listed)
         catalog.by_piece(rule.ids(by_piece(self.recipes)))
         self.named(listed)

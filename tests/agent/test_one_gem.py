@@ -11,7 +11,7 @@ from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY
 from starglance.toolmaterials import Materials, ore_of, single
 from starglance_shared import uex
-from starglance_shared.prices import EACH, HAND, MATERIALS, Catalog, Price, Thing
+from starglance_shared.prices import EACH, HAND, MATERIALS, PICKED, Catalog, Price, Thing
 
 from .test_crafting import GUN, part, recipe
 from .test_recipes import SHOP
@@ -363,3 +363,111 @@ def test_ore_thats_had_by_the_piece_too_is_still_ore_by_the_scu(name, form):
         ("count", "piece", [2]),
         ("SCU", form, [1.5]),
     ]
+
+
+# ---------------------------------------------------------------- ore that nothing is made of
+
+BARE = Thing("uex-c8", "Glowite", MATERIALS, "Minerals", form=PICKED)
+ORE_ROW = Thing("uex-c9", "Glowite (Ore)", MATERIALS, "Minerals", form="ore")
+ONLY_ORE = {
+    ROOT_ITEM: {"name": "Glowite (Ore)", "kind": "rest", "piece": True, "matter": True},
+    ROOT_GOODS: {"name": "Glowite (Ore)", "kind": "trade"},
+}
+
+
+def glowite(files=ONLY_ORE, *more: Thing) -> PublicLists:
+    rows_ = [Thing(**{**t.__dict__, "offers": list(t.offers)}) for t in (BARE, ORE_ROW, *more)]
+    market = lists(*rows_, found={})
+    market.trade(files)
+    return market
+
+
+def tools_of(market: PublicLists) -> Shop:
+    shop = shop_of(market)
+    shop.tools.bought.name_goods([*market.catalog.goods.values(), *market.catalog.rare.values()])
+    return shop
+
+
+def test_the_bare_name_of_ore_nothing_is_made_of_is_the_ore():
+    market = glowite()
+    assert rows(market, "glowite") == [("Glowite (Ore)", MATERIALS, "uex-c9")]
+    assert market.catalog.get("uex-c8").id == "uex-c9", "what was viewed or listed leads to it"
+    shop = tools_of(market)
+    ledger = shop.tools.tool("cargo")
+    asked = ledger.do_materials(Ask({"action": "materials"}, shop.desk))["all"]
+    (one,) = [x for x in asked if "Glowite" in x["called"]]
+    assert (one["called"], one["kind"], one["scu"], one["aka"]) == (
+        "Glowite (Ore)",
+        "item",
+        "ore",
+        ["Glowite"],
+    )
+    for kind in ("item", "commodity"):
+        ledger.do_add(Ask({"action": "add", "name": "glowite", "kind": kind, "amount": 2}, None))
+    things = ledger.state()["things"]
+    assert {(t["called"], t["kind"], t["unit"]) for t in things} == {
+        ("Glowite (Ore)", "item", "count"),
+        ("Glowite (Ore)", "ore", "SCU"),
+    }
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {},
+        {ROOT_GOODS: ONLY_ORE[ROOT_GOODS]},
+        {**ONLY_ORE, SHELL: {"name": "Glowite", "kind": "trade"}},
+        {
+            **ONLY_ORE,
+            ROOT_GOODS: {**ONLY_ORE[ROOT_GOODS], "raw": SHELL},
+            SHELL: {"name": "Glowite Bar", "kind": "trade", "refined": True},
+        },
+    ],
+    ids=["files not read", "not by the piece", "goods by that name", "something is made of it"],
+)
+def test_otherwise_the_bare_name_stays_its_own(files):
+    market = glowite()
+    market.trade(files)
+    assert {r[0] for r in rows(market, "glowite")} >= {"Glowite", "Glowite (Ore)"}
+    assert market.catalog.get("uex-c8").name == "Glowite"
+    assert not market.catalog.get("uex-c9").aka
+
+
+def test_one_a_shop_sells_by_the_bare_name_stays():
+    sold = lists(
+        Thing(**{**BARE.__dict__, "offers": ROOT.offers}), Thing(**ORE_ROW.__dict__), found={}
+    )
+    sold.trade(ONLY_ORE)
+    assert {r[0] for r in rows(sold, "glowite")} == {"Glowite", "Glowite (Ore)"}
+
+
+def test_what_was_kept_as_refined_is_the_ore_still_by_the_scu():
+    """In the Ledger and on a list, from before it was known."""
+    market = glowite({})
+    shop = tools_of(market)
+    lid = shop.do("add", list=None, item="uex-c8", amount=5, unit="SCU")["list"]
+    with shop.tools.store.write() as db:
+        db.execute("UPDATE needs SET kind = 'refined', what = 'Glowite'")
+        for kind in ("refined", "commodity"):
+            shop.led.add(
+                db, kind, "Glowite", amount=1.5, unit="SCU", quality=640, t=1, source="entered"
+            )
+    market.trade(ONLY_ORE)
+    shop.tools.bought.know(ONLY_ORE)
+    shop.tools.bought.name_goods([*market.catalog.goods.values(), *market.catalog.rare.values()])
+    things = shop.tools.tool("cargo").state()["things"]
+    assert [(t["called"], t["n"], t["unit"], t["quality"], t["piece"]) for t in things] == [
+        ("Glowite (Ore)", 1.5, "SCU", 640, True)
+    ] * 2
+    shop.do("add", list=lid, item="uex-c9", amount=1, unit="SCU")
+    (line,) = shop.view()["lines"]
+    assert (line["what"], line["amount"], line["form"]) == ("Glowite (Ore)", 6, "ore")
+    assert sum(h["n"] for h in line["have"]) == 3
+    assert shop.plan(lid)["items"] == {line["id"]: "uex-c9"}
+
+
+def test_a_refinery_job_for_that_ore_gives_what_it_gave():
+    rule, before = Materials(ONLY_ORE, [ORE_ROW]), Materials({}, [])
+    assert rule.is_bare("Glowite") and not before.is_bare("Glowite")
+    assert rule.made_of("Glowite") == before.made_of("Glowite")
+    assert ore_of(rule, "Glowite (Ore)") == ore_of(rule, "Glowite") == "Glowite"
