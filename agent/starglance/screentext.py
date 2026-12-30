@@ -1,5 +1,5 @@
 """What the text read on one of the game's screens has in common, whichever screen it is (spec
-decision 47X.1): its rows, digits that look like letters, names that are nearly right, and what's
+decision 473.1): its rows, digits that look like letters, names that are nearly right, and what's
 the player's own and nobody else's to see."""
 
 from __future__ import annotations

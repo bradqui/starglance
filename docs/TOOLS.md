@@ -20,6 +20,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Places | `placelist.py` | Every place this PC knows by name, and the one rule for when two spellings are one place |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
+| Reading a screen | `toolshots.py`, `screenshots.py`, `screentext.py` | The game's own screenshot taken when the player asks, a part of it read, and the ones that leaves. A tool gives what to read and where its form is; what's read is never saved by itself |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
 | A tool | `toolmining.py` (Quarry) | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |

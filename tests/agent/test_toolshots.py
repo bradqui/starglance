@@ -1,4 +1,4 @@
-"""Taking a screenshot and reading a part of it, for any tool (decision 47X.1), and what the text
+"""Taking a screenshot and reading a part of it, for any tool (decision 473.1), and what the text
 on every one of the game's screens has in common. The screens, names and amounts are made up."""
 
 import asyncio

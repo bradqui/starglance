@@ -1,5 +1,5 @@
 """The game's own screenshots: which one to read, and reading a part of it (spec decisions 280.1
-and 47X.1). For every screen of the game that something reads: each says which part of the
+and 473.1). For every screen of the game that something reads: each says which part of the
 picture it needs, and what's where in it.
 
 Starglance never captures the screen. The player takes a screenshot with the game's own key, or

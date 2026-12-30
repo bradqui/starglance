@@ -1,5 +1,5 @@
 """Having the game take a screenshot and reading it, for any tool, and the screenshots that leaves
-(spec decisions 280.1, 280.3 and 47X.1). Capture Cargo was the first to do so.
+(spec decisions 280.1, 280.3 and 473.1). Capture Cargo was the first to do so.
 
 - **Only when the player asks:** never on a timer, and never by itself.
 - **What's read is a suggestion.** It fills in a form, which the player checks and saves. Nothing
