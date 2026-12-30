@@ -6637,7 +6637,7 @@
   "fleetyards.mounts.at_pc": "你可以在电脑上的 {settings} → {display} 里把它打开。",
   "fleetyards.mounts.kept": "{n, plural, other {你保存的 # 个装备配置需要这些数据。}}",
   "fleetyards.mounts.again": "重试",
-  "fleetyards.mounts.ask.goes": "显示适用的武器和挂点？",
+  "fleetyards.mounts.ask.goes": "显示适用的武器和支架？",
   "fleetyards.mounts.ask.solid": "以 3D 显示飞船及其武器挂点？",
   "fleetyards.mounts.ask.has": "显示它的武器挂点？",
   "spacedock.loadouts.label": "装备配置",
