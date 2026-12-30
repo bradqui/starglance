@@ -79,3 +79,25 @@ export function shortLabel(section: string): string {
 export function drawing(section: string): string | null {
   return DRAWINGS[known(section)?.icon ?? ""] || null;
 }
+
+/** The kinds of commodity, which are Starglance's own words (`uex.KINDS` in the agent): what
+ * the agent calls each, and its key's end. Every other category is a price list's name for it. */
+const GOODS = {
+  Metals: "metals",
+  Minerals: "minerals",
+  "Gases and chemicals": "gases",
+  Fuel: "fuel",
+  Ammunition: "ammunition",
+  "Food and farming": "food",
+  Medical: "medical",
+  "Plants and animals": "natural",
+  "Manufactured goods": "made",
+  "Construction and scrap": "scrap",
+  Vice: "vice",
+  Other: "other",
+} as const;
+
+/** A category as it's shown. */
+export function categorySaid(section: string, category: string): string {
+  return section === MATERIALS && Object.hasOwn(GOODS, category) ? t(`item.goods.${GOODS[category as keyof typeof GOODS]}`) : category;
+}

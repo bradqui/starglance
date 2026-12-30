@@ -745,8 +745,9 @@ class Cargo(Changing):
         if (reading := getattr(ask.desk, "recipes", None)) is not None:
             reading.touch()
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
-        sold = [m.name for m in catalog.materials.values()] if catalog is not None else []
-        every = self.sessions.bought.materials.every(sold)
+        goods = catalog.goods.values() if catalog is not None else ()
+        rule = self.sessions.bought.materials
+        every = rule.every(rule.listed(g.name, g.id, g.form) for g in goods)
         pieces = self.sessions.blueprints.pieces.values()
         return {
             "all": [{"name": m.name, "kind": m.kind, "id": m.id} for m in every]

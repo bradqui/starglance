@@ -50,6 +50,7 @@ from starglance_shared.uex import BadList
 from . import __version__, paths
 from .errors import beside, said
 from .shipfacts import INSIDE
+from .toolmaterials import Materials, rare
 
 if TYPE_CHECKING:
     from .mounts import Mounts
@@ -60,7 +61,7 @@ log = logging.getLogger(__name__)
 FORMAT = 1
 """The shape of the files kept: another one is fetched again, not guessed at."""
 NEEDS = {
-    "finder": uex.SHOPS + uex.AGES,
+    "finder": uex.SHOPS + uex.AGES + uex.GOODS,
     "shopping": uex.SHOPS + uex.AGES + uex.GOODS,
     "spacedock": uex.SHOPS + uex.AGES,
 }
@@ -186,6 +187,8 @@ class PublicLists:
         ones they were made of."""
         self.mounts: Mounts | None = None
         """The mounts of the ships picked (mounts.py), once there's a yes to FleetYards."""
+        self.materials = Materials({})
+        """What the game's commodities are, for the Market to show those no list has."""
         self._notify = notify
         self._clock = clock
         self._lists: dict[str, list[dict]] = {}
@@ -227,6 +230,7 @@ class PublicLists:
         """What the player's own game files say."""
         catalog.craft(self.recipes)
         catalog.loot(self.looted, self.sites)
+        catalog.trade(rare(self.materials, catalog.goods.values()))
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -241,6 +245,12 @@ class PublicLists:
         self.looted, self.sites = items, sites
         if self.catalog is not None:
             self.catalog.loot(items, sites)
+            self._notify(self.state())
+
+    def trade(self, goods: dict[str, dict]) -> None:
+        self.materials = Materials(goods)
+        if self.catalog is not None:
+            self.catalog.trade(rare(self.materials, self.catalog.goods.values()))
             self._notify(self.state())
 
     def fit(self, ships: ShipFacts) -> None:
@@ -327,6 +337,7 @@ class PublicLists:
             "ready": c is not None,
             "recipes": len(c.recipes) if c is not None else 0,
             "loot": len(c.looted) if c is not None else 0,
+            "goods": len(c.goods) + len(c.rare) if c is not None else 0,
             "ships": sum(1 for s in self.ships.ships.values() if s.places) if self.ships else 0,
             "mounts": self.mounts.state() if self.mounts else None,
             "sections": c.sections() if c is not None else [],

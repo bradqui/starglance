@@ -38,6 +38,8 @@ export interface Offer {
   before: boolean;
   /** Material: the smallest box it's sold in, in SCU; its price is for 1. */
   box?: number;
+  /** And every size of box, where the source says. */
+  boxes?: number[];
   /** In a plan: how much to buy there. */
   buys?: number;
 }

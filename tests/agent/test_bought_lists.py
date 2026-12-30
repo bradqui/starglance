@@ -7,6 +7,7 @@ import pytest
 from starglance.buying import Bought, Sold
 from starglance.toolkit import Ask
 from starglance_shared import uex
+from starglance_shared.prices import Thing
 
 from .test_crafting import GUN, material, part, recipe
 from .test_shopping import NOW, SHIELD, Shop, fake_uex
@@ -302,3 +303,119 @@ def test_a_lists_name_is_said_of_its_own_claims_only(shop):
     s, need = shop.s, shop.line(SHIELD)["id"]
     assert s.list_of("need", need) == "Refit"
     assert s.list_of("target", need) is None and s.list_of("need", lid) is None
+
+
+# ---------------------------------------------------------------- goods by the SCU, for themselves
+
+
+def goods(shop: Shop, name: str, amount: float, lid: str | None = None, **how) -> str:
+    every = shop.desk.lists.catalog.goods.values()
+    tid = next(g.id for g in every if g.name == name)
+    return shop.do("add", list=lid, item=tid, amount=amount, **how)["list"]
+
+
+def test_goods_go_on_a_list_by_the_scu(shop):
+    """Decision 456.1: the amount is the player's, and the plan has whole boxes."""
+    lid = goods(shop, "Titanium", 12.5)
+    line = shop.line("Titanium")
+    assert (line["amount"], line["unit"], line["kind"], line["goods"]) == (
+        12.5,
+        "SCU",
+        "refined",
+        True,
+    )
+    assert (line["section"], line["category"], line["for"]) == ("Commodities", "Metals", [])
+    offer = shop.plan(lid)["offers"][line["id"]]
+    assert (offer["place"], offer["buys"], offer["boxes"]) == ("Ruin Station", 16, [8, 16])
+    assert shop.plan(lid)["cost"] == 16 * 700
+    out = shop.do("add", list=lid, item=line["ref"], amount=7.5)
+    assert out["said"] == "Titanium is now 20 SCU on Shopping list."
+    shop.do("add", list=lid, item=line["ref"], amount=1, way="buy", shop=1)
+    assert shop.line("Titanium")["how"]["shop"] == "Example Outfitters"
+    assert shop.plan(lid)["offers"][line["id"]]["buys"] == 21
+    shop.do("amount", need=line["id"], amount=0.5)
+    assert shop.line("Titanium")["amount"] == 0.5
+    shop.do("remove", need=line["id"])
+    assert shop.view(lid)["lines"] == []
+
+
+def test_ore_and_its_metal_are_two_lines_and_never_count_for_each_other(shop):
+    lid = goods(shop, "Titanium", 5)
+    goods(shop, "Titanium (Ore)", 3, lid)
+    metal, ore = shop.view(lid)["lines"]
+    assert [metal["kind"], ore["kind"]] == ["refined", "ore"]
+    for kind, n in (("ore", 2), ("refined", 4)):
+        ledger(shop, "add", name="Titanium", kind=kind, amount=n, unit="SCU", place="Example Rock")
+    metal, ore = shop.view(lid)["lines"]
+    assert [h["n"] for h in metal["have"]] == [4] and [h["n"] for h in ore["have"]] == [2]
+    assert [c["n"] for c in metal["coming"]] == [2] and ore["coming"] == []
+    shop.do("use", need=ore["id"], holding=ore["have"][0]["id"])
+    assert [x["met"] for x in shop.view(lid)["lines"]] == [0, 2]
+
+
+def test_goods_nobody_sells_can_be_wanted_mined_and_got(shop):
+    lid = goods(shop, "Example Gas", 4)
+    line = shop.line("Example Gas")
+    assert shop.plan(lid)["offers"] == {} and shop.plan(lid)["items"][line["id"]] == line["ref"]
+    shop.do("material", need=line["id"], way="mine", place="Example Rock")
+    assert shop.line("Example Gas")["how"] == {"t": "mine", "place": "Example Rock"}
+    shop.do("got", need=line["id"], amount=1.5, by="mined", place="Example Rock")
+    shop.do("got", need=line["id"], amount=1, by="looted", ledger=False)
+    line = shop.line("Example Gas")
+    assert (line["met"], line["left"], [x["n"] for x in line["loose"]]) == (2.5, 1.5, [1])
+    for action, more in (("quality", {"quality": 500}), ("crafted", {"amount": 1})):
+        with pytest.raises(ValueError):
+            shop.do(action, need=line["id"], **more)
+    with pytest.raises(ValueError, match="Bad request"):
+        goods(shop, "Example Gas", 1, lid, way="rent")
+
+
+def test_got_on_a_list_and_added_in_the_ledger_are_one_thing(shop):
+    lid = goods(shop, "Titanium", 5)
+    shop.do("got", need=shop.line("Titanium")["id"], amount=2, place="Example Rock")
+    ledger(shop, "add", name="Titanium", kind="refined", amount=1, unit="SCU", place="Example Rock")
+    rows = shop.rows("SELECT DISTINCT kind, what, what_id FROM holdings")
+    assert rows == [("refined", "Titanium", "ore:titanium")] and shop.view(lid)["met"] == 0
+
+
+def test_a_purchase_of_goods_counts_by_the_games_id_even_for_a_line_from_before(shop):
+    """The game's files may be read only after the line was made (decision 456.2)."""
+    lists = shop.desk.lists.catalog
+    lists.goods["uex-c99"] = Thing("uex-c99", "Example Metal", "Commodities", "Metals")
+    shop.tools.bought.know({})
+    lid = goods(shop, "Example Metal", 5)
+    assert shop.line("Example Metal")["kind"] == "commodity", "nobody knew it yet"
+    shop.tools.bought.know(GOODS)
+    buy(shop, METAL, n=3, paid=900)
+    assert shop.line("Example Metal")["met"] == 3 and shop.view(lid)["spent"] == 900
+
+
+def test_a_craft_and_goods_of_one_name_stay_apart(shop):
+    lid = goods(shop, "Titanium", 5)
+    lists = shop.desk.lists.catalog
+    lists.craft({GUN: recipe("Kestrel Carbine", part("Barrel", ("Titanium", 0.4, 0)))})
+    shop.do("add", list=lid, item=GUN, amount=1, way="craft")
+    view = shop.view(lid)
+    assert [x["what"] for x in view["lines"]] == ["Titanium", "Kestrel Carbine"]
+    assert [m["amount"] for m in view["materials"]] == [0.4]
+    assert shop.plan(lid)["stops"] <= 2 and len(shop.plan(lid)["offers"]) == 2
+
+
+def test_ore_never_meets_a_metal_the_game_only_has_the_ore_of(shop):
+    ore = "d" * 8 + "-0000-4000-8000-000000000001"
+    shop.tools.bought.know({**GOODS, ore: {"name": "Pebblite (Ore)", "kind": "trade"}})
+    known = shop.desk.lists.catalog.goods
+    for tid, name, form in (
+        ("uex-c97", "Pebblite", "refined"),
+        ("uex-c98", "Pebblite (Ore)", "ore"),
+    ):
+        known[tid] = Thing(tid, name, "Commodities", "Minerals", form=form)
+    lid = goods(shop, "Pebblite", 5)
+    goods(shop, "Pebblite (Ore)", 3, lid)
+    ledger(shop, "add", name="Pebblite", kind="ore", amount=2, unit="SCU", place="Example Rock")
+    metal, rock = shop.view(lid)["lines"]
+    assert (metal["kind"], metal["have"], [c["n"] for c in metal["coming"]]) == ("refined", [], [2])
+    assert (rock["kind"], [h["n"] for h in rock["have"]]) == ("ore", [2])
+    shop.do("got", need=metal["id"], amount=1, place="Example Rock")
+    assert [x["met"] for x in shop.view(lid)["lines"]] == [1, 0]
+    assert ("refined", "Pebblite") in shop.rows("SELECT kind, what FROM holdings")

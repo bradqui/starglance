@@ -5,6 +5,7 @@ import { askShips, findShips, placeKey, type Model } from "./cargo";
 import { searchFinder } from "./finder.svelte";
 import { t } from "./lang/lang.svelte";
 import { lists, openLists } from "./lists.svelte";
+import { categorySaid } from "./sections";
 import { toolCall } from "./tools.svelte";
 
 /** One match to offer. */
@@ -90,7 +91,7 @@ export async function findThings(q: string, stop: AbortSignal): Promise<Choice[]
   if (!lists.state) await openLists("cargo");
   if (!lists.state?.ready) return [];
   const found = await searchFinder({ q, section: "", category: "", way: "", shop: "", fits: "", sort: "name" }, 0, stop);
-  return found.rows.map((r) => ({ label: r.name, sub: r.category, id: r.id, section: r.section }));
+  return found.rows.map((r) => ({ label: r.name, sub: categorySaid(r.section, r.category), id: r.id, section: r.section }));
 }
 
 let ships: Promise<Model[]> | null = null;

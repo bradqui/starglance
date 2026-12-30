@@ -5,6 +5,7 @@
 
 import { onMe, placeKey } from "./cargo";
 import type { Get, Offer, Way } from "./finder.svelte";
+import type { Recipe } from "./recipes";
 import { maybe, t, whole } from "./lang/lang.svelte";
 import { andList } from "./mining";
 import { changeFailed, changeSaid, toolCall, toolPick, type Changed, type ChangeSaid, type UndoState } from "./tools.svelte";
@@ -74,7 +75,7 @@ export interface Crafting {
 export interface Line {
   id: string;
   what: string;
-  /** "item", "ship", or a material's kind. */
+  /** "item", "ship", a material's kind, or "blueprint" for the blueprint itself (453.1). */
   kind: string;
   /** "count", or "SCU" for material. */
   unit: string;
@@ -91,6 +92,10 @@ export interface Line {
   how: { t: Get | "mine"; at?: number; shop?: string; place?: string } | null;
   /** What crafting one takes, while that's its way. */
   craft?: Crafting;
+  /** Goods by the SCU (456.1), which fill up as a material does: then it has all a `Material` has. */
+  goods?: boolean;
+  /** The blueprint it wants to be crafted, by the game's id, where you haven't got it. */
+  blueprint?: string;
   /** How many of them are for which ship (decision 393.1). */
   ships?: { name: string; n: number }[];
   got: Held[];
@@ -138,6 +143,8 @@ export interface Where {
   located: boolean;
   here: string | null;
   items: Record<string, string>;
+  /** Who gives the blueprints still to get, by line, where the game's files are read. */
+  gives?: Record<string, Recipe["how"]>;
   offers: Record<string, Offer>;
   /** Lines whose recipe is another in the version that's installed now. */
   renew: string[];
@@ -299,7 +306,7 @@ export function toMine(s: ShoppingPart | null, unsold: string[] | null): Dig[] {
   const out = new Map<string, Dig>();
   for (const l of s?.lists ?? []) {
     if (l.done) continue;
-    for (const m of l.materials) {
+    for (const m of [...l.materials, ...l.lines.filter(isGoods)]) {
       if (!m.left || !(m.how ? m.how.t === "mine" : none.has(m.id))) continue;
       const key = keyOf(m.unit, m.what);
       let dig = out.get(key);
@@ -373,11 +380,36 @@ export function shown(s: ShoppingPart | null, list: string | null): List | null 
  * another item (decision 290.4). */
 const GAME_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 function isIt(l: Line, thing: { id: string; name: string }): boolean {
-  return l.ref === thing.id && (GAME_ID.test(l.ref) || l.what.toLowerCase() === thing.name.toLowerCase());
+  return !isPrint(l) && l.ref === thing.id && (GAME_ID.test(l.ref) || l.what.toLowerCase() === thing.name.toLowerCase());
 }
 
 /** A line's name; with what it is, when another kind of thing by that name is on a list too. */
-export const lineName = (l: Line): string => nameSaid(l.what, l.category, hasTwin(l.what, l.category, (shopping.part?.lists ?? []).flatMap((x) => x.lines)));
+export function lineName(l: Line): string {
+  const name = nameSaid(l.what, l.category, hasTwin(l.what, l.category, (shopping.part?.lists ?? []).flatMap((x) => x.lines)));
+  return isPrint(l) ? t("req.print.name", { name }) : name;
+}
+
+/** Goods by the SCU. */
+export const isGoods = (l: Line): l is Material => l.goods === true;
+
+/** Which boxes come to so much, the largest first: "2 × 16 SCU, 1 × 4 SCU"; "" when the shop's
+ * sizes aren't known, or can't make it. */
+export function boxesFor(scu: number, sizes: number[] | undefined): string {
+  let left = scu;
+  const out: string[] = [];
+  for (const size of [...(sizes ?? [])].sort((a, b) => b - a)) {
+    const n = Math.floor(left / size + 1e-6);
+    if (n) out.push(t("req.boxes.each", { n: String(n), size: String(size) }));
+    left -= n * size;
+  }
+  return out.length && Math.abs(left) < 1e-6 ? out.join(", ") : "";
+}
+
+/** It's a blueprint to get, not the item it's for. */
+export const isPrint = (l: { kind: string }): boolean => l.kind === "blueprint";
+
+/** The open lists a blueprint is on, by the game's id for its item. */
+export const printOn = (s: ShoppingPart | null, id: string): List[] => (s?.lists ?? []).filter((l) => !l.done && l.lines.some((x) => isPrint(x) && x.ref === id));
 
 /** The name of a line that a material is for. */
 export function forName(f: { id: string; what: string }): string {
@@ -386,15 +418,15 @@ export function forName(f: { id: string; what: string }): string {
 }
 
 /** The open lists that want something, with how many. */
-export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number }[] {
+export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number; unit: string }[] {
   return (s?.lists ?? [])
     .filter((l) => !l.done)
-    .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met })));
+    .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met, unit: x.unit })));
 }
 
 /** What's on the open lists, as the ids to look up, each once: as many as one answer has. */
 export function listedIds(s: ShoppingPart | null): string[] {
-  const ids = (s?.lists ?? []).filter((l) => !l.done).flatMap((l) => l.lines.map((x) => x.ref));
+  const ids = (s?.lists ?? []).filter((l) => !l.done).flatMap((l) => l.lines.filter((x) => !isPrint(x)).map((x) => x.ref));
   return [...new Set(ids.filter(Boolean))].slice(0, 100);
 }
 
@@ -467,6 +499,12 @@ async function put(what: Record<string, unknown>): Promise<void> {
 
 /** + Add. */
 export const addToList = (what: { item: string; amount: number; way?: Get; shop?: number; for?: ForShip }): Promise<void> => put({ action: "add", ...what });
+
+/** The blueprint itself, by the game's id for its item: on this list, or the one that's picked. */
+export const addBlueprint = (item: string, list?: string): Promise<unknown> => {
+  const what = { action: "add", item, amount: 1, way: "blueprint" };
+  return list ? changeShopping({ ...what, list }) : put(what);
+};
 
 /** The same for a part no shop sells. */
 export const addPart = (cls: string, n: number, ship: ForShip): Promise<void> => put({ action: "add_parts", parts: [{ cls, n }], for: ship });

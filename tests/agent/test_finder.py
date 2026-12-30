@@ -16,8 +16,20 @@ from starglance import lanview, publiclists
 from starglance.localserver import LocalServer
 from starglance.publiclists import PublicLists
 from starglance.runtime import Pipeline
+from starglance.toolledger import COMMODITY
+from starglance.toolmaterials import Materials
 from starglance_shared import Location, Snapshot, prices, uex
-from starglance_shared.prices import ELSEWHERE, HERE, NEAR, SYSTEM, Catalog, Price, Thing
+from starglance_shared.prices import (
+    ELSEWHERE,
+    HERE,
+    MATERIALS,
+    NEAR,
+    OTHER,
+    SYSTEM,
+    Catalog,
+    Price,
+    Thing,
+)
 from starglance_shared.uex import LISTS, BadList
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "tools"))
@@ -145,7 +157,8 @@ def test_with_no_known_patch_day_nothing_is_marked(live):
     lists = trimmed()
     lists["data_parameters"][0]["live"] = live
     assert uex.catalog(lists).patch is None
-    assert not any(r["near"]["before"] for r in uex.catalog(lists).search(limit=100)["rows"])
+    rows = uex.catalog(lists).search(limit=100)["rows"]
+    assert not any(r["near"]["before"] for r in rows if r["near"])
 
 
 def test_the_hub_can_share_the_search():
@@ -335,8 +348,8 @@ def test_a_ship_is_known_by_its_price_not_its_rent(catalog):
 
 
 def test_pages_of_results_never_overlap(catalog):
-    first = catalog.search(sort="name", limit=40)
-    rest = catalog.search(sort="name", limit=40, offset=40)
+    first = catalog.search(sort="name", limit=60)
+    rest = catalog.search(sort="name", limit=60, offset=60)
     assert first["total"] == len(first["rows"]) + len(rest["rows"])
     assert not {r["id"] for r in first["rows"]} & {r["id"] for r in rest["rows"]}
     assert len(catalog.search(limit=10_000)["rows"]) <= prices.MAX_ROWS
@@ -425,7 +438,7 @@ def test_on_downloads_once_and_a_restart_uses_the_copy():
             await f.set_on(True, "finder")
             await settled(f)
             assert sorted(site.asked) == sorted(MARKET), "each list once"
-            assert f.catalog is not None and not f.catalog.materials
+            assert f.catalog is not None and "titanium" in f.catalog.materials
             assert all(a.startswith("Starglance/") for a in site.agents)
             assert (
                 states[0]["uex"]["fetching"]
@@ -559,14 +572,94 @@ def test_asked_to_wait_it_waits_as_long():
     asyncio.run(work())
 
 
-def test_what_material_costs_is_only_fetched_for_a_list():
-    """And a Market without it, from before or because it can't be read, works as it did."""
+def goods_market() -> Catalog:
+    return uex.catalog(trimmed(), clock=lambda: NOW)
+
+
+def test_every_commodity_is_in_a_section_of_its_own_sold_or_not():
+    """Decision 454.1."""
+    cat = goods_market()
+    section = next(s for s in cat.sections() if s["name"] == MATERIALS)
+    assert section["n"] == 14 and {"name": "Minerals", "n": 3} in section["categories"]
+    rows = {r["name"]: r for r in cat.search(section=MATERIALS)["rows"]}
+    assert rows["Titanium"]["low"] == 700 and rows["Titanium"]["ways"] == ["buy"]
+    assert rows["Titanium (Ore)"]["near"] is None and rows["Titanium (Ore)"]["ways"] == []
+    assert rows["Sample Alloy"]["category"] == OTHER
+    assert list(rows)[:2] == ["Copper", "Titanium"], "what's sold comes first"
+    assert {r["name"] for r in cat.search(section=MATERIALS, way="buy")["rows"]} == {
+        "Copper",
+        "Titanium",
+    }
+    item = cat.item(rows["Titanium"]["id"])
+    assert [(o["price"], o["box"], o["boxes"]) for o in item["offers"]] == [
+        (700, 8, [8, 16]),
+        (800, 4, [4, 8]),
+        (900, 1, [1, 2, 4]),
+    ]
+    assert all(o["old"] is (o["price"] == 700) for o in item["offers"]), "15 days, for these"
+    assert cat.item(rows["Example Gas"]["id"])["offers"] == []
+    assert rows["Example Gas"]["id"] == "00000000-0000-0000-0000-0000000007d6", "the game's own"
+
+
+def test_uexs_kinds_and_marks_are_put_in_order():
+    """Its spellings of one kind are one, and its "raw" says a gem or a seed is ore."""
+    goods = {g.name: g for g in goods_market().goods.values()}
+    kinds = {n: g.category for n, g in goods.items()}
+    assert kinds["Example Gem"] == kinds["Example Ice (Raw)"] == "Minerals"
+    assert kinds["Test Panel"] == kinds["Test Coating"] == "Manufactured goods"
+    assert kinds["Example Seed"] == "Plants and animals" and kinds["Sample Alloy"] == OTHER
+    ore = {n for n, g in goods.items() if g.form == "ore"}
+    assert ore == {"Titanium (Ore)", "Example Ice (Raw)", "Shinium (Ore)"}
+    rule = Materials({})
+    assert rule.listed("Example Gem", form=goods["Example Gem"].form).kind == COMMODITY
+    assert rule.listed("Example Ice (Raw)", form="ore")[:2] == ("ore", "Example Ice")
+
+
+def test_a_commoditys_name_is_never_an_items():
+    cat = goods_market()
+    assert cat.find("", "Titanium") is None and cat.find("", "Example Gas") is None
+    assert "twin" not in next(r for r in cat.search(q="titanium")["rows"])
+
+
+def test_commodities_only_the_game_knows_are_there_too():
+    f = PublicLists(clock=lambda: NOW)
+    f._lists = trimmed()
+    f.catalog = f._join()
+    before = f.state()["goods"]
+    rid = "0" * 8 + "-0000-4000-8000-00000000abcd"
+    f.trade(
+        {
+            rid: {"kind": "trade", "name": "Example Fruit"},
+            "x": {"kind": "trade", "name": "Titanium", "refined": True},
+            "y": {"kind": "trade", "name": "Raw Titanium", "raw": "x"},
+        }
+    )
+    assert f.state()["goods"] == before + 1
+    (row,) = f.catalog.search(q="fruit")["rows"]
+    assert (row["id"], row["section"], row["near"]) == (rid, MATERIALS, None)
+    f._tell(again := f._join())
+    assert again.get(rid).name == "Example Fruit", "after a download as well"
+
+
+def test_a_copy_kept_before_box_sizes_were_still_works():
+    old = trimmed()
+    for p in old["commodities_prices_all"]:
+        del p["boxes"]
+    del old["commodities"]
+    cat = uex.catalog(old, clock=lambda: NOW)
+    (row,) = cat.search(q="copper")["rows"]
+    assert (row["low"], row["category"], row["near"]["boxes"]) == (280, OTHER, [])
+
+
+def test_the_market_works_without_the_commodities():
+    """From before they were asked for, or because they can't be read."""
 
     async def work():
         async with Uex() as site:
             f = PublicLists(api=site.url, clock=lambda: NOW)
-            await f.set_on(True, "finder")
+            await f.set_on(True, "spacedock")
             await settled(f)
+            assert not set(uex.GOODS) & set(site.asked) and f.catalog is not None
             site.asked.clear()
             site.instead = lambda name: web.json_response({"data": []})
             f.touch("shopping")
@@ -578,7 +671,7 @@ def test_what_material_costs_is_only_fetched_for_a_list():
             f.touch("shopping")
             await settled(f)
             assert set(f.catalog.materials) == {"titanium", "copper"}, "sold, in a shop there is"
-            assert f.catalog.search(q="titanium")["total"] == 0, "not one of the Market's items"
+            assert f.catalog.search(q="titanium")["total"] == 2, "the metal and its ore"
             boxes = [o.box for o in f.catalog.materials["copper"].offers]
             assert boxes == [1, 1], "1 SCU where UEX doesn't say"
 
