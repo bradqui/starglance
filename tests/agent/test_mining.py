@@ -164,7 +164,7 @@ def test_unload_moves_full_bags_and_attaches_the_empties_picked(rig):
         "Pod 8",
     ]
     assert state["session"]["ore"] == 40.0, "moving is never mined"
-    assert "40.0 SCU" in res["lines"][0]
+    assert "40.00 SCU" in res["lines"][0]
     lib = next(s for s in state["ships"] if s["name"] == "Liberator")
     assert lib["fill"] == 40.0
     # The whole Prospector now reads only what's on its rack.
@@ -486,10 +486,44 @@ def test_thirds_never_leave_slivers():
     tools.start("mining")
     m.update(ship, [line(Q7, 10.0), line(INERT, 3.1)])
     held = sum(b["fill"] for b in m.state()["bags"])
+    assert held == pytest.approx(13.1, abs=1e-9), "a third three times is all of it"
     res = m.update(ship, [line(Q7, 10.0), line(INERT, 3.1)])
     assert res["lines"] == ["Prospector: nothing changed."]
     assert sum(b["fill"] for b in m.state()["bags"]) == held
     assert m.store.db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 2
+
+
+def test_a_thousandth_is_an_amount(rig):
+    """Under 1 SCU the game counts in thousandths (decision 465.1): what's typed is what's there,
+    however many pods share it, and none of it is dropped for being small."""
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    sid = tools.start("mining")["id"]
+
+    def held():
+        return round(sum(b["fill"] for b in m.state()["bags"] if b["in"] == p), 6)
+
+    for scu in (0.004, 0.001, 0.504, 0.5, 0.503, 0.999, 1.237, 0.002):
+        m.update(p, [line(Q7, scu)])  # four pods
+        assert (held(), m.totals(sid)["ore"]) == (scu, scu)
+    assert m.update(p, [line(Q7, 0.007)])["lines"] == ["Mined: Quantainium 720 +0.005."]
+    one = bag(m, "Pod 1")["id"]
+    m.update(one, [line(Q7, 0.006)])
+    assert amount(bag(m, "Pod 1")) == 0.006
+    m.update(p, [])
+    assert (held(), m.totals(sid)["ore"]) == (0, 0), "nothing left is nothing left"
+
+
+def test_the_panels_two_places_are_no_change(rig):
+    """The game's panel has two places of the three that are kept: the same amount as it shows
+    it isn't a sliver more."""
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    sid = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 4.718)])
+    assert m.update(p, [line(Q7, 4.72)])["lines"] == ["Prospector: nothing changed."]
+    m.update(p, [line(Q7, 5.72)])
+    assert m.totals(sid)["ore"] == pytest.approx(5.718)
 
 
 def test_quality_is_kept_as_the_game_shows_it(rig):

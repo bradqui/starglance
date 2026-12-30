@@ -214,9 +214,18 @@
     if (warning.length) return { level: "warning", text: names(warning) };
     return caution.length ? { level: "caution", text: names(caution) } : null;
   });
+
+  // What stays in view under the bar keeps clear of it: it says how tall it is (--top-h on the
+  // page). On a phone the place and a warning are lines of their own, so that changes.
+  let height = $state(0);
+  $effect(() => {
+    const root = document.documentElement.style;
+    if (height) root.setProperty("--top-h", `${height}px`);
+    return () => root.removeProperty("--top-h");
+  });
 </script>
 
-<header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:phone>
+<header class="top topbar pywebview-drag-region {alarm ? `alarm-${alarm.level}` : ''}" class:phone bind:offsetHeight={height}>
   <div class="brand pywebview-drag-region">
     <Logo />
   </div>

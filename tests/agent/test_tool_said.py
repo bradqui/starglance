@@ -27,7 +27,7 @@ import pytest
 from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
-from starglance.errors import did, sentences, telling
+from starglance.errors import did, scu, sentences, telling
 from starglance.goods import SORTS
 from starglance.ocr import Box
 from starglance.spacedock import Dock, Yours
@@ -67,12 +67,17 @@ def bags(*numbers: int) -> list[dict]:
 # ------------------------------------------------- the old way, for each family of sentences
 
 
+def signed(n: float) -> str:
+    """An amount in SCU with its sign: as it's written since decision 465.1."""
+    return f"{'-' if n < 0 else '+'}{scu(abs(n))}"
+
+
 def old_fmt(m: dict) -> str:
     """Update contents' lines, as ``Mining._said`` wrote them before there were codes."""
     if len(m) > 2:
-        return f"{sum(m.values()):+.2f} SCU"
+        return f"{signed(sum(m.values()))} SCU"
     return ", ".join(
-        f"{w}{'' if q is None or k == 'inert' else f' {q}'} {v:+.2f}"
+        f"{w}{'' if q is None or k == 'inert' else f' {q}'} {signed(v)}"
         for (w, k, q), v in sorted(
             m.items(),
             key=lambda x: (x[0][1] == "inert", x[0][0], -1 if x[0][2] is None else x[0][2]),
@@ -84,7 +89,7 @@ def old_thing(row: dict) -> tuple[str, float]:
     """``toolships.as_thing``, as it's written on main."""
     name = row["name"] or row["what"]
     if row["unit"] == "SCU":
-        return f"{row['amount']:.2f} SCU of {name}", 1
+        return f"{scu(row['amount'])} SCU of {name}", 1
     return name, row["amount"]
 
 
@@ -107,10 +112,10 @@ def old_aboard(rows: list[dict]) -> str:
     """What's in a ship, in a few words, as ``toolships.aboard_said`` wrote it."""
     bags = sum(r["kind"] == "bag" for r in rows)
     things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
-    scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
+    load = sum(r["amount"] for r in rows if r["unit"] == "SCU")
     out = [f"{bags} pod{'' if bags == 1 else 's'}"] if bags else []
     out += [old_things(things)] if things else []
-    out += [f"{scu:.2f} SCU"] if scu > EPS else []
+    out += [f"{scu(load)} SCU"] if load > EPS else []
     return old_and(out) if out else ""
 
 
@@ -185,7 +190,7 @@ def test_update_contents_says_what_it_always_said():
             continue  # nothing to be worth anything
         text = f"Mined: {old_fmt(ore)}" if ore else "Mined: no ore"
         if inert:
-            text += f"; inert {inert:+.2f}"
+            text += f"; inert {signed(inert)}"
         if value:
             text += f" (≈ {value:,} aUEC at your rates)"
         assert tm._mined_said(ore, inert, value) == text + "."
@@ -268,7 +273,7 @@ def test_what_a_removed_ship_left_says_what_it_always_said():
             continue
         parts = [old_names(left)] if left else []
         if refined:
-            parts.append(f"{sum(h['amount'] for h in refined):.2f} SCU of refined material")
+            parts.append(f"{scu(sum(h['amount'] for h in refined))} SCU of refined material")
         if aboard:
             parts.append(old_things(aboard))
         said = tm._left_said(tm._bag_names(left), refined, aboard, "ARC-L1")
@@ -288,7 +293,7 @@ def test_what_a_removed_ship_left_says_what_it_always_said():
         (0, 0.001, 4),
         {"it": " in it ", "them": " in them ", "hold": " in its own hold "}.items(),
     ):
-        old = f" {amount:.2f} SCU in it is lost; what you mined still counts." if amount else ""
+        old = f" {scu(amount)} SCU in it is lost; what you mined still counts." if amount else ""
         old = old.replace(" in it ", words)
         assert "".join(f" {x}" for x in tm.Mining._lost_said(amount, where)) == old
 
@@ -318,7 +323,7 @@ def test_the_ledger_and_selling_say_what_they_always_said():
     def old_many(n: float, row: dict) -> str:
         """``toolcargo._many``, as it's written on main."""
         if row["unit"] == "SCU":
-            return f"{n:.2f} SCU of {row['what']}"
+            return f"{scu(n)} SCU of {row['what']}"
         return f"{n:g} × {row['what']}" if n > 1 else row["what"]
 
     wheres = (("Hauler", None), (None, "Lorville"), (None, ME))

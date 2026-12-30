@@ -33,6 +33,7 @@
     where,
     prefs,
     back,
+    led,
     adds,
     onfit,
     onclose,
@@ -49,7 +50,7 @@
     drawn: boolean;
     /** What became of the one it should wear there. */
     state: CoatState;
-    now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onfit: (loadout: string) => void; onclose: () => void } = $props();
+    now: number; where: string; prefs: Prefs; back: boolean; /** The way back is with the ship, over this. */ led: boolean; adds: boolean; onfit: (loadout: string) => void; onclose: () => void } = $props();
 
   let made = $state.raw<{ prices: boolean; liveries: Livery[] } | null>(null);
   /** What the agent said went wrong, as what to say (and so for the one below). */
@@ -142,7 +143,7 @@
   {#if adds}<div class="top"><AddingTo /></div>{/if}
   <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} way="" onclose={() => (shop = "")} />
 {:else}
-  <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("spacedock.livery.back") : t("kit.close")}</button></div>
+  {#if !led}<div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("spacedock.livery.back") : t("kit.close")}</button></div>{/if}
   <p class="sub">{ship.name}</p>
   <h2 class="display">{kindName(LIVERY_KIND, 1)}</h2>
   <p class="sub">{wears}</p>
