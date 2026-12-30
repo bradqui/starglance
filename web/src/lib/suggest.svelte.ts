@@ -113,12 +113,15 @@ export interface Stuff {
   kind: "ore" | "refined" | "commodity" | "item";
   /** The game's id for it, when its files say. */
   id: string | null;
+  /** Other spellings it's found by (decision 486.2). */
+  aka?: string[];
 }
 const formOf = (kind: Stuff["kind"]): string => (kind === "item" ? "piece" : kind);
+const namesOf = (s: Stuff): string[] => [s.called, ...(s.aka ?? [])].map((name) => name.toLowerCase());
 /** The commodities with what's typed in their name: those that start with it first. */
 export function pickStuff(all: Stuff[], q: string): (Choice & { stuff: Stuff })[] {
   const typed = q.trim().toLowerCase();
-  const at = (s: Stuff) => s.called.toLowerCase().indexOf(typed);
+  const at = (s: Stuff) => Math.max(...namesOf(s).map((name) => name.indexOf(typed)));
   return all
     .filter((s) => at(s) >= 0)
     .sort((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
@@ -128,7 +131,7 @@ export function pickStuff(all: Stuff[], q: string): (Choice & { stuff: Stuff })[
 /** The one this name is, however it was typed: then nobody has to say what it is. */
 export function stuffNamed(all: Stuff[], name: string): Stuff | null {
   const typed = name.trim().toLowerCase();
-  return all.find((s) => s.called.toLowerCase() === typed) ?? null;
+  return all.find((s) => namesOf(s).includes(typed)) ?? null;
 }
 /** What a name nobody knows can be, the likeliest first: its name can say that it's ore. */
 export function kindsOf(name: string): Stuff["kind"][] {

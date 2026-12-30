@@ -71,6 +71,9 @@ describe("a commodity to add", () => {
   });
   it("is what its name says, and only a name nobody knows is asked about", () => {
     expect([" shinium ", "SHINIUM (raw)", "example gem", "Shin", ""].map((n) => stuffNamed(all, n)?.kind)).toEqual(["refined", "ore", "item", undefined, undefined]);
+    // By a spelling the price list has too.
+    const two = [{ ...all[3], aka: ["Exampel Gem"] }];
+    expect([stuffNamed(two, "exampel gem")?.called, pickStuff(two, "exampel")[0].label]).toEqual(["Example Gem", "Example Gem"]);
     expect(kindsOf("Whatsit")[0]).toBe("commodity");
     expect([kindsOf("Whatsit (Ore)")[0], kindsOf("Raw Whatsit")[0]]).toEqual(["ore", "ore"]);
     expect(kindsOf("Whatsit").map(kindChoice)).toEqual(["Other", "Refined", "Ore", "Hand-mined"]);

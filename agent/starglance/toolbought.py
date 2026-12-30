@@ -85,9 +85,11 @@ class Purchases:
         """Name and kind of everything there is, by the game's id; empty until it's read."""
         self.materials = Materials({})
         """What any material is, in every tool's records."""
-        self._listed: list[Thing] = []
+        self.listed: list[Thing] = []
         self.market = Goods(self.materials)
         """What a page calls it, and its group."""
+        self._pieces: tuple[dict, Goods, dict[str, tuple[str, str]]] | None = None
+        """What's had in pieces, as last worked out, and of what."""
         self._told: dict[str, dict] | None = None
         """The same for what you bought, as it was last read: see ``good``."""
         self.read_goods: Callable[[], None] = lambda: None
@@ -101,8 +103,7 @@ class Purchases:
     def know(self, goods: dict[str, dict]) -> None:
         """What things are was read from the game's files."""
         self.goods, self._nameless = goods, False
-        self.materials = Materials(goods)
-        self.market = Goods(self.materials, self._listed)
+        self._sort_out()
         self._remember()
         self._sort()
         self._settle()
@@ -110,19 +111,29 @@ class Purchases:
 
     def name_goods(self, listed: list[Thing]) -> None:
         """Every commodity the Market has."""
-        self._listed = listed
-        self.market = Goods(self.materials, listed)
+        self.listed = listed
+        self._sort_out()
         self.sessions.changed()
+
+    def _sort_out(self) -> None:
+        self.materials = Materials(self.goods, self.listed)
+        self.market = Goods(self.materials, self.listed)
 
     def pieces(self) -> dict[str, tuple[str, str]]:
         """What's had in pieces, as what's mined by hand: what recipes take so (decision 468.1),
         and what the price lists say is. Its name and id, by the name in small letters."""
-        return {**self.market.hand, **self.sessions.blueprints.pieces}
+        recipes = self.sessions.blueprints.pieces
+        was = self._pieces
+        if was is None or was[0] is not recipes or was[1] is not self.market:
+            was = self._pieces = recipes, self.market, self.market.pieces(recipes)
+        return was[2]
 
-    def piece(self, name: str) -> tuple[str, str] | None:
-        """One of those, by its name."""
-        named = name.casefold()
-        return self.sessions.blueprints.pieces.get(named) or self.market.hand.get(named)
+    def piece(self, name: str, what_id: str | None = None) -> tuple[str, str] | None:
+        """One of those, by the id it has in the records or by its name."""
+        pieces = self.pieces()
+        tid = (what_id or "").removeprefix(UUID)
+        by_id = next((x for x in pieces.values() if x[1] == tid), None) if tid else None
+        return by_id or pieces.get(name.casefold())
 
     def good(self, item: str) -> dict | None:
         """What something is: as the game's files say, else as they did when it was bought, for

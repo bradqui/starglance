@@ -51,7 +51,7 @@ from .toolblueprints import Known
 from .toolbought import PURCHASE, RENTED
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask, Awaited, Meant, Wanted, where_said
-from .toolledger import COMMODITY, EPS, FITTED, Source, rounded
+from .toolledger import COMMODITY, EPS, FITTED, Source, rounded, what_of
 from .toolmaterials import QUALITY_MAX, Material
 
 MAX_AMOUNT = 9999
@@ -69,6 +69,8 @@ FOR = "need"
 """What a line's claims are for, in the ledger."""
 
 
+NEED = f"SELECT {what_of('what')} AS what, * FROM needs"
+"""A line, by the name its thing goes by now."""
 MATERIAL = "refined"
 """The ledger's kind for material that's weighed."""
 WEIGHED = (MATERIAL, COMMODITY)
@@ -184,7 +186,7 @@ class Shopping(Changing):
         return need
 
     def _need_of(self, nid: str) -> sqlite3.Row:
-        row = self.db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
+        row = self.db.execute(f"{NEED} WHERE id = ?", (nid,)).fetchone()
         if row is None:
             raise Invalid("Item not found on the list.", "shopping.line_gone")
         return row
@@ -327,7 +329,7 @@ class Shopping(Changing):
     def _rows(self, lid: str) -> list[sqlite3.Row]:
         """The list's lines, and those its materials have."""
         return self.db.execute(
-            "SELECT * FROM needs WHERE list_id = ? ORDER BY created, rowid", (lid,)
+            f"{NEED} WHERE list_id = ? ORDER BY created, rowid", (lid,)
         ).fetchall()
 
     def _drop(self, db: sqlite3.Connection, touched: Touched, nid: str) -> None:
@@ -717,7 +719,7 @@ class Shopping(Changing):
                 ),
             )
         if how and (line is not None or recipe):
-            now = db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
+            now = db.execute(f"{NEED} WHERE id = ?", (nid,)).fetchone()
             tid = what.get("print") or self._print_of(thing, catalog)
             self._keep_recipe(db, touched, now, recipe, tid, t)
         if ship is not None:
@@ -1806,6 +1808,8 @@ class Shopping(Changing):
         """What a commodity is, as in the Market: ore, refined, a piece that's mined by hand, or
         none of them; None for anything else too."""
         if self._goods(need):
+            if self.sessions.bought.materials.gem(need["what"], need["kind"]) is not None:
+                return "piece"
             kind = self._is(need).kind
             return kind if kind != COMMODITY else None
         return "piece" if self._own(need).get("section") == MATERIALS else None
@@ -1891,7 +1895,7 @@ class Shopping(Changing):
     def state(self) -> dict:
         """Every list with its lines, the open ones first, then the last finished."""
         needs: dict[str, list[sqlite3.Row]] = defaultdict(list)
-        for n in self.db.execute("SELECT * FROM needs ORDER BY created, rowid"):
+        for n in self.db.execute(f"{NEED} ORDER BY created, rowid"):
             needs[n["list_id"]].append(n)
         kinds = {n["kind"] for ns in needs.values() for n in ns}
         if any(n["unit"] == "SCU" for ns in needs.values() for n in ns):

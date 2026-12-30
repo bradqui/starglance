@@ -27,8 +27,12 @@ MAX_ROWS = 100
 SHIPS = "Ships and vehicles"
 MATERIALS = "Commodities"
 OTHER = "Other"
-HAND = "hand"
-"""A commodity's form: mined by hand, so had in pieces and not by the SCU."""
+HAND, PICKED = "hand", "picked"
+"""A commodity's forms: mined by hand, so had in pieces and not by the SCU; and picked up the same
+way, by a source that doesn't say it's raw, so it's that unless it's one of the ores."""
+MISSPELLED = {"Caranite": "Carinite"}
+"""One gem a source has twice, by two spellings. The game and that source's own prices have only the
+second (decision 486.2). The owner's exception for this pair: every other name stays as it came."""
 """The section of something that's like nothing the shops sell."""
 CRAFT, LOOT = "craft", "loot"
 _ARMOR, _GUNS, _SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
@@ -149,7 +153,9 @@ class Thing:
     """A ship's SCU of cargo, which is all its ``note`` says ("96 SCU of cargo"): the number
     by itself, for a page in another language to say."""
     form: str = ""
-    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, or nothing."""
+    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, ``PICKED``, or nothing."""
+    aka: tuple[str, ...] = ()
+    """Other spellings it's found by."""
 
 
 class Catalog:
@@ -163,6 +169,7 @@ class Catalog:
         things: Iterable[Thing],
         *,
         materials: Iterable[Thing] = (),
+        also: dict[str, Thing] | None = None,
         old_days: dict[str, int] | None = None,
         patch: Patch | None = None,
         clock: Callable[[], float] = time.time,
@@ -190,6 +197,8 @@ class Catalog:
         lists have by a number of their own. A line may have been kept by one of them (which id
         is the thing's can change with a build of the game), and the Ledger's blueprints go by
         them."""
+        self.also = also or {}
+        """A source's other ids for something that's here once."""
         self.old_days = old_days or {}
         self.patch = patch
         self._clock = clock
@@ -223,7 +232,8 @@ class Catalog:
     def _index(things: Iterable[Thing]) -> None:
         for t in things:
             t.keys = spellings(t.name)
-            t.words = " ".join(spellings(f"{t.name} {t.category} {t.section} {t.maker}"))
+            named = " ".join((t.name, *t.aka, t.category, t.section, t.maker))
+            t.words = " ".join(spellings(named))
 
     def craft(self, recipes: dict[str, dict]) -> None:
         """How things are made (``recipes``, by the game's ids, each with ``name``, ``maker``
@@ -406,7 +416,7 @@ class Catalog:
 
     def get(self, tid: str) -> Thing | None:
         """What a page picked here, sold or not."""
-        for among in (self.things, self.unsold, self._merged, self.goods, self.rare):
+        for among in (self.things, self.unsold, self._merged, self.goods, self.rare, self.also):
             if (thing := among.get(tid)) is not None:
                 return thing
         return None
@@ -568,6 +578,7 @@ class Catalog:
         everything = self._all()
         among = everything.values()
         if ids is not None:
+            ids = [self.also[i].id if i in self.also else i for i in ids]
             among = [everything[i] for i in dict.fromkeys(ids) if i in everything]
         for t in among:
             if only is not None and t.id not in only:

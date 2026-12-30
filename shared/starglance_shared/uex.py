@@ -11,7 +11,20 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import HAND, MATERIALS, OTHER, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .prices import (
+    HAND,
+    MATERIALS,
+    MISSPELLED,
+    OTHER,
+    PICKED,
+    SHIPS,
+    Catalog,
+    Patch,
+    Price,
+    Thing,
+    games_own,
+    norm,
+)
 from .refineries import Refineries
 
 SOURCE = "uex"
@@ -44,7 +57,7 @@ PATHS = {
 }
 """What to ask UEX for where that isn't the list's name. It gives distances for one system at a
 time. All of them are always asked for, so where the player is doesn't show."""
-ADDED = {"terminals": "orbit", "commodities": "hand"}
+ADDED = {"terminals": "orbit", "commodities": "mined"}
 """What a list's rows had no room for in an earlier version: a kept copy without it is out of
 date."""
 SHOPS = tuple(LISTS)[:6]
@@ -233,22 +246,26 @@ def _commodity(r: dict) -> dict | None:
     name = _text(r, "name")
     if not name:
         return None
-    # UEX's "raw" is whatever comes out of the ground, a plant too. It's ore when it can be
-    # refined, or is called so: neither mark is on all of them.
+    # UEX's "raw" is whatever comes out of the ground, a plant too. Picked up there, a mineral, and
+    # nothing for a refinery, it's a gem mined by hand, also when it's called "(Raw)". A seed is no
+    # mineral, and raw ice or what's left of a rock isn't picked up.
     raw, refinable = _int(r.get("is_raw")), _int(r.get("is_refinable"))
-    ore = _RAW.search(name) or (raw and refinable)
     mineral = _KIND.get(norm(_text(r, "kind"))) == "Minerals"
+    picked = mineral and not refinable and _int(r.get("is_harvestable"))
+    hand = bool(picked and raw)
+    # Any other is ore when it can be refined, or is called so: neither mark is on all of them.
+    ore = not hand and (_RAW.search(name) or (raw and refinable))
+    refined = _int(r.get("is_refined"))
+    # It isn't said of every gem that it's raw. But a few ores look the same then, which only the
+    # agent can tell, by those it knows.
+    maybe = bool(picked and not ore and not refined)
     return {
         "id": _int(r.get("id")),
         "name": name,
         "kind": _text(r, "kind"),
         "game": _text(r, "uuid"),
-        "is": "ore" if ore else "refined" if _int(r.get("is_refined")) else "",
-        # Picked up, out of the ground, and nothing for a refinery: a gem mined by hand. A seed is
-        # no mineral, and what's left of a rock isn't picked up.
-        "hand": bool(
-            not ore and raw and not refinable and mineral and _int(r.get("is_harvestable"))
-        ),
+        "is": "ore" if ore else "refined" if refined else "",
+        "mined": HAND if hand else PICKED if maybe else "",
         "sell": _int(r.get("price_sell")),  # by the SCU, on average; 0: nobody buys it
     }
 
@@ -334,6 +351,17 @@ def _ids(rows: list[dict], letter: str) -> dict[int, str]:
     }
 
 
+def _twice(commodities: list[dict]) -> dict[int, int]:
+    """The rows that are another one by a wrong spelling (``MISSPELLED``), raw or not, and which."""
+    by = {c["name"]: c["id"] for c in commodities}
+    out = {}
+    for c in commodities:
+        right = MISSPELLED.get(_RAW.sub("", c["name"]).strip())
+        if right in by:
+            out[c["id"]] = by[right]
+    return out
+
+
 def patch(lists: dict[str, list[dict]]) -> Patch | None:
     """When the live version came out, by its first two numbers: 5.0.1 mends 5.0 and moves
     few prices, so what was reported on 5.0.0 isn't from before the patch."""
@@ -385,18 +413,21 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
     named = lists.get("commodities", [])
     ids = _ids(named, "c")
+    twice = _twice(named)
     goods = {
         c["id"]: Thing(
             ids[c["id"]],
             c["name"],
             MATERIALS,
             _KIND.get(norm(c["kind"]), OTHER),
-            form=HAND if c.get("hand") else c["is"],
+            form=c.get("mined") or c["is"],
+            aka=tuple(old for old, new in MISSPELLED.items() if new == c["name"]),
         )
         for c in named
+        if c["id"] not in twice
     }
     for p in lists.get("commodities_prices_all", []):
-        if p["at"] in shops and p["name"]:
+        if p["at"] in shops and p["name"] and p["id"] not in twice:
             tid = f"{SOURCE}-c{p['id']}"
             good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, OTHER))
             sizes = tuple(p.get("boxes", ()))  # not in a copy kept by an older version
@@ -406,6 +437,7 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
         lists.get("terminals", []),
         things.values(),
         materials=goods.values(),
+        also={ids[n]: goods[own] for n, own in twice.items()},
         old_days=days,
         patch=patch(lists),
         **kw,

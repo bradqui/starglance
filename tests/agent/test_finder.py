@@ -582,7 +582,7 @@ def test_every_commodity_is_in_a_section_of_its_own_sold_or_not():
     """Decision 454.1."""
     cat = goods_market()
     section = next(s for s in cat.sections() if s["name"] == MATERIALS)
-    assert section["n"] == 18 and {"name": "Minerals", "n": 3} in section["categories"]
+    assert section["n"] == 20 and {"name": "Minerals", "n": 5} in section["categories"]
     rows = {r["name"]: r for r in cat.search(section=MATERIALS)["rows"]}
     assert rows["Titanium"]["low"] == 700 and rows["Titanium"]["ways"] == ["buy"]
     assert rows["Titanium (Ore)"]["near"] is None and rows["Titanium (Ore)"]["ways"] == []
@@ -612,7 +612,9 @@ def test_uexs_kinds_and_marks_are_put_in_order():
     assert kinds["Example Seed"] == "Plants and animals" and kinds["Sample Alloy"] == OTHER
     ore = {n for n, g in goods.items() if g.form == "ore"}
     assert ore == {"Titanium (Ore)", "Example Ice (Raw)", "Shinium (Ore)"}
-    assert {n for n, g in goods.items() if g.form == HAND} == {"Example Gem"}, "no seed"
+    assert {n for n, g in goods.items() if g.form == HAND} == {"Example Gem", "Glowite (Raw)"}, (
+        "no seed"
+    )
     rule = Materials({})
     assert rule.listed("Example Gem", form=goods["Example Gem"].form).kind == COMMODITY
     assert rule.listed("Example Ice (Raw)", form="ore")[:2] == ("ore", "Example Ice")

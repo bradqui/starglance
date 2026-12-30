@@ -2,16 +2,19 @@
 and one group for each, in every tool, whatever the records keep it as."""
 
 import asyncio
+import json
 
 import pytest
 from starglance.publiclists import PublicLists
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY
-from starglance.toolmaterials import Goods, Materials
-from starglance_shared.prices import HAND, Price, Thing
+from starglance.toolmaterials import Goods, Material, Materials, as_goods, rare
+from starglance_shared import uex
+from starglance_shared.prices import HAND, PICKED, Price, Thing
 
 from .test_finder import NOW, Uex, settled
 from .test_materials import FILES, GEM, METAL, ORE, SCRAP, STATION, add, by_hand
+from .test_shopping import Shop, fake_uex
 
 SOLD = [Price(1, 100, NOW, "buy", "uex")]
 MARKET = [
@@ -173,3 +176,212 @@ def test_the_tools_are_told_what_the_market_has_and_when_its_gone():
             await f.stop()
 
     asyncio.run(work())
+
+
+# ---------------------------------------------------------------- a gem that's called like an ore
+
+RAW_GEM = "eeeeeeee-0000-4000-8000-000000000001"
+GLOWITE = [
+    Thing("uex-c7", "Glowite (Raw)", "Commodities", "Minerals", form=HAND),
+    Thing("uex-c8", "Glowite", "Commodities", "Minerals", form="refined"),
+]
+GAMES = {
+    "nothing": {},
+    "raw": {RAW_GEM: {"name": "Raw Glowite", "kind": "trade"}},
+    "both": {
+        RAW_GEM: {"name": "Glowite (Raw)", "kind": "trade"},
+        "f" + RAW_GEM[1:]: {"name": "Glowite", "kind": "trade"},
+    },
+}
+
+
+@pytest.mark.parametrize("files", GAMES.values(), ids=GAMES)
+def test_the_marks_win_over_a_name_that_says_raw(files):
+    """Whatever the game's files have of it, the gem is one thing and what's called the same without
+    "(Raw)" is another."""
+    book = by_hand({**FILES, **files})
+    book.tools.bought.name_goods([*MARKET, *GLOWITE])
+    asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
+    offered = [(x["called"], x["kind"]) for x in asked if "Glowite" in x["called"]]
+    assert offered == [("Glowite", "refined"), ("Glowite (Raw)", "item")]
+    gem = add(book, "glowite (raw)", "item", 3, quality=700, place=STATION)
+    metal = add(book, "Glowite", "refined", 2, quality=700, place=STATION)
+    assert (gem["called"], gem["piece"], gem["unit"], gem["n"]) == (
+        "Glowite (Raw)",
+        True,
+        "count",
+        3,
+    )
+    assert (metal["called"], metal["kind"], metal["unit"], metal.get("piece")) == (
+        "Glowite",
+        "refined",
+        "SCU",
+        None,
+    )
+    assert gem["id"] != metal["id"] and gem["group"] == metal["group"] == "Minerals"
+
+
+def test_the_game_doesnt_have_it_a_second_time_in_the_market():
+    for files in GAMES.values():
+        rule = Materials(files, GLOWITE)
+        assert rare(rule, GLOWITE) == []
+
+
+def test_no_other_name_that_says_raw_is_changed():
+    rule = Materials(FILES, GLOWITE)
+    assert rule.of("Shinium (Ore)").kind == rule.of("Gold (Ore)").kind == "ore"
+    assert rule.of("Raw Glowite") == rule.of("Glowite (Raw)")
+    assert rule.of("Glowite", kind="refined").kind == "refined"
+
+
+def test_a_recipe_can_ask_for_it_by_the_shorter_name():
+    """What you have of it counts for the craft by the game's id, and what's made of it doesn't
+    become the gem."""
+    book = by_hand()
+    book.tools.blueprints.pieces = {"glowite": ("Glowite", RAW_GEM)}
+    book.tools.bought.name_goods(GLOWITE)
+    shop = book.tools.bought
+    assert shop.pieces() == {"glowite (raw)": ("Glowite (Raw)", RAW_GEM)}
+    assert shop.piece("Glowite") is None
+    gem = add(book, "Glowite (Raw)", "item", 3)
+    assert book.tools.ledger.entry(gem["id"])["what_id"] == f"uuid:{RAW_GEM}"
+    # As a list enters it, by the recipe's name: the same gem.
+    assert shop.piece("Glowite", f"uuid:{RAW_GEM}") == ("Glowite (Raw)", RAW_GEM)
+
+
+def test_what_was_added_as_ore_before_is_the_gem_still_by_the_scu(book):
+    """Nobody can say how many pieces it was."""
+    old = add(book, "Glowite (Raw)", "ore", 2.5, quality=640, place=STATION)
+    assert (old["what"], old["kind"]) == ("Glowite", "ore")
+    book.tools.bought.name_goods([*MARKET, *GLOWITE])
+    (now,) = book.c.state()["things"]
+    assert (now["id"], now["n"], now["unit"]) == (old["id"], 2.5, "SCU")
+    assert (now["called"], now["piece"], now["group"]) == ("Glowite (Raw)", True, "Minerals")
+    assert add(book, "Glowite (Raw)", "item", 1)["id"] != old["id"]
+    assert book.do("used", id=old["id"])["said"] == "2.50 SCU of Glowite (Raw): used."
+
+
+# ---------------------------------------------------------------- a gem that isn't said to be raw
+
+
+@pytest.mark.parametrize("read", [False, True], ids=["files not read", "files read"])
+def test_what_only_looks_picked_up_is_a_gem_unless_its_a_known_ore(read):
+    names = ("Example Sparkle", "Gold", "Pebblite")
+    listed = [Thing(f"uex-c{i}", n, "", "Minerals", form=PICKED) for i, n in enumerate(names)]
+    files = {ORE: {"name": "Pebblite (Ore)", "kind": "trade"}} if read else {}
+    rule = Materials(files, listed)
+    assert rule.gem("Example Sparkle") == "Example Sparkle"
+    assert rule.gem("Gold") is None, "the app knows it as an ore"
+    assert (rule.gem("Pebblite") is None) == read, "and this one the game's files do"
+    assert rule.listed("Gold", form=PICKED) == rule.of("Gold") == Material("refined", "Gold")
+    assert list(Goods(rule, listed).hand)[0] == "example sparkle"
+
+
+def row(n, name, **marks) -> dict:
+    marks = {f"is_{k}": v for k, v in marks.items()}
+    return {"id": n, "name": name, "kind": "Mineral", "price_sell": 0, **marks}
+
+
+def trimmed(*rows) -> list[dict]:
+    return uex.trim("commodities", json.dumps({"data": rows}).encode())
+
+
+@pytest.mark.parametrize(
+    ("marks", "form"),
+    [
+        ({"raw": 1, "harvestable": 1}, HAND),
+        ({"harvestable": 1}, PICKED),
+        ({"harvestable": 1, "refined": 1}, "refined"),
+        ({"raw": 1, "harvestable": 1, "refinable": 1}, "ore"),
+        ({"harvestable": 1, "refinable": 1}, ""),
+        ({"raw": 1}, ""),
+    ],
+)
+def test_what_the_marks_say(marks, form):
+    catalog = uex.catalog({"commodities": trimmed(row(1, "X", **marks))})
+    assert next(iter(catalog.goods.values())).form == form
+
+
+# ---------------------------------------------------------------- one gem by two spellings
+
+
+@pytest.fixture
+def two():
+    rows = [
+        row(1, "Caranite", refined=1),
+        row(2, "Carinite", harvestable=1),
+        row(3, "Caranite (Raw)", raw=1, harvestable=1),
+        row(4, "Carinite (Pure)", harvestable=1),
+    ]
+    prices = [
+        {"id": 2, "at": 1, "price": 900, "t": NOW, "name": "Carinite", "box": 1},
+        {"id": 1, "at": 1, "price": 1, "t": NOW, "name": "Caranite", "box": 1},
+    ]
+    lists = {"commodities": trimmed(*rows), "commodities_prices_all": prices}
+    shops = json.dumps({"data": fake_uex.data(NOW)["terminals"]}).encode()
+    lists["terminals"] = uex.trim("terminals", shops)
+    return uex.catalog(lists, clock=lambda: NOW)
+
+
+def test_the_misspelled_rows_are_the_one_gem(two):
+    assert sorted(t.name for t in two.goods.values()) == ["Carinite", "Carinite (Pure)"]
+    gem = two.get("uex-c2")
+    assert two.get("uex-c1") is two.get("uex-c3") is gem, "a list can have it by either"
+    assert gem.form == PICKED and [o.price for o in gem.offers] == [900], "none of theirs"
+    assert "Caranite" in gem.aka and "caranite" in gem.words
+    rule = Materials({}, two.goods.values())
+    for name in ("Carinite", "caranite", "Caranite (Raw)"):
+        assert rule.gem(name) == "Carinite"
+    assert rule.gem("Carinite (Pure)") == "Carinite (Pure)"
+
+
+def test_whats_recorded_by_the_old_spelling_joins_it(two):
+    book = by_hand()
+    book.tools.bought.name_goods(list(two.goods.values()))
+    new = add(book, "Carinite", "item", 3, quality=700, place=STATION)
+    with book.tools.store.write() as db:
+        for name, kind, unit in (
+            ("Caranite", "item", "count"),
+            ("Caranite (Raw)", "item", "count"),
+            ("Caranite", "ore", "SCU"),
+            ("Caranite", "refined", "SCU"),
+        ):
+            book.led.add(db, kind, name, amount=2, unit=unit, quality=700, t=1, source="entered")
+    things = book.c.state()["things"]
+    assert len(things) == 5
+    assert {(t["called"], t["piece"]) for t in things} == {("Carinite", True)}
+    assert {t["what"] for t in things} == {new["what"]}
+    asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
+    offered = [x for x in asked if "car" in x["called"].casefold()]
+    assert [(x["called"], x["kind"], x.get("aka")) for x in offered] == [
+        ("Carinite", "item", ["Caranite"]),
+        ("Carinite (Pure)", "item", None),
+    ]
+    assert add(book, "Caranite", "item", 1)["what"] == "Carinite"
+
+
+def test_a_line_of_a_list_by_the_old_spelling_leads_to_the_gem(two):
+    shop = Shop(two)
+    shop.do("add", list=None, item="uex-c4", amount=5)
+    with shop.tools.store.write() as db:
+        db.execute(
+            "UPDATE needs SET what = 'Caranite (Raw)', kind = 'ore', "
+            "details = REPLACE(details, 'uex-c4', 'uex-c3')"
+        )
+    shop.tools.bought.name_goods(list(two.goods.values()))
+    (line,) = shop.view()["lines"]
+    assert (line["what"], line["form"], line["unit"], line["amount"]) == (
+        "Carinite",
+        "piece",
+        "SCU",
+        5,
+    )
+    offers = shop.do("offers", need=line["id"])["offers"]
+    assert [o["price"] for o in offers] == [900]
+    shop.do("add", list=shop.view()["id"], item="uex-c2", amount=3)
+    assert [(x["what"], x["unit"]) for x in shop.view()["lines"]][1:] == [("Carinite", "count")]
+
+
+def test_ore_isnt_called_ore_twice(book):
+    assert add(book, "Shinium", "ore")["called"] == "Shinium (Raw)"
+    assert as_goods("ore", "Pebblite (Ore)") == as_goods("ore", "Pebblite") == "Pebblite (Ore)"

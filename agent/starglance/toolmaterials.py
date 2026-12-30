@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
-from starglance_shared.prices import HAND, Thing
+from starglance_shared.prices import HAND, PICKED, Thing
 
 from .toolledger import COMMODITY, respelled
 
@@ -118,11 +118,27 @@ def _of_ore(name: str) -> str | None:
     return m[1] if m is not None and m[1] != name else None
 
 
+def _as_gem(name: str, raw: bool = False) -> tuple[bool, str]:
+    """What two spellings of one gem have in common: whether it's said to be raw, and the rest of
+    its name. So "Example (Raw)" is "Raw Example", and never what's called "Example"."""
+    ore = _of_ore(name)
+    return raw or ore is not None, (ore or name).casefold()
+
+
 class Materials:
     """The one rule for what a material is (decision 448.1): what the player's own game files say
-    of it (``goods``), else its name. At ``sessions.bought.materials``."""
+    of it (``goods``), else its name. ``listed``: a price list's, for what's mined by hand, which
+    isn't ore whatever it's called (decision 486.1). At ``sessions.bought.materials``."""
 
-    def __init__(self, goods: Mapping[str, dict]) -> None:
+    def __init__(self, goods: Mapping[str, dict], listed: Iterable[Thing] = ()) -> None:
+        trade = [own for own in goods.values() if own["kind"] == "trade"]
+        ores = {_as_gem(own["name"])[1] for own in trade if own.get("raw") or _of_ore(own["name"])}
+        ores |= {ore.casefold() for ore in ORES}
+        self._hand = {
+            _as_gem(t.name): t.name
+            for t in listed
+            if t.form == HAND or (t.form == PICKED and t.name.casefold() not in ores)
+        }
         self._by_id: dict[str, Material] = {}
         self._by_name: dict[str, list[Material]] = {}
         """By what it's called here, and by the game's own name for it."""
@@ -132,7 +148,9 @@ class Materials:
             if own["kind"] != "trade":
                 continue
             ore = _of_ore(own["name"])
-            if own.get("raw") or ore:
+            if gem := self._hand.get(_as_gem(own["name"], bool(own.get("raw")))):
+                one = Material(COMMODITY, gem, rid)
+            elif own.get("raw") or ore:
                 # Not by what's made of it: that can have another name, or be made of several.
                 one = Material(ORE, spelled(ore or own["name"]), rid)
                 if own.get("raw"):
@@ -144,6 +162,7 @@ class Materials:
             self._by_id[rid] = one
         # Goods by the name of an ore are what's made of it, also where the files don't say so.
         ores = {x.name.casefold() for x in self._by_id.values() if x.kind == ORE}
+        ores |= {bare for raw, bare in self._hand if raw}
         for rid, one in self._by_id.items():
             if one.kind == COMMODITY and one.name.casefold() in ores:
                 one = self._by_id[rid] = Material(REFINED, spelled(one.name), rid)
@@ -157,7 +176,10 @@ class Materials:
         refined or goods no refinery makes is its name's to say, never the player's (467.1).
         There's always an answer: a name nobody knows is goods of that name."""
         goods = kind == COMMODITY
-        one = self._by_id.get(item.lower())
+        gem = self._as_goods(name)
+        if gem is not None and kind != ORE:
+            return gem
+        one = self._by_id.get(item.lower()) if gem is None else None
         if one is not None and (kind in ("", one.kind) or goods or one.kind == COMMODITY):
             return one
         name = respelled(" ".join(name.split()))
@@ -187,6 +209,21 @@ class Materials:
             return Material(want or REFINED, called)
         return Material(want or COMMODITY, called, known=False)
 
+    def gem(self, name: str, kind: str = "") -> str | None:
+        """What's mined by hand, as the list spells it, by its name here; None for anything else.
+        ``kind``: what the records have it as. Ore there goes by its name without "(Raw)"."""
+        raw, bare = _as_gem(respelled(" ".join(name.split())))
+        found = self._hand.get((raw or kind == ORE, bare))
+        return found or (self._hand.get((False, bare)) if kind == ORE else None)
+
+    def _as_goods(self, name: str) -> Material | None:
+        """The same as what it is: goods. The records can have it as ore from before that was
+        known, and then it's still that (``kind`` in ``of``)."""
+        if (gem := self.gem(name)) is None:
+            return None
+        games = next((x.id for x in self._by_name.get(gem.casefold(), ())), None)
+        return Material(COMMODITY, gem, games)
+
     def made_of(self, ore: str) -> Material:
         """What a refinery makes of an ore, by its name here: as the game's files say, else by the
         ore's own name."""
@@ -197,8 +234,13 @@ class Materials:
     def listed(self, name: str, item: str = "", form: str = "") -> Material:
         """One of a price list's. ``form``: what the list says it is. It counts for one nobody
         here knows, and for a metal of which the game's files have only the ore: its bare name
-        would be that. One mined by hand is goods to this rule: how it's counted isn't its kind."""
-        form = "" if form == HAND else form
+        would be that. What's mined by hand is goods to this rule: how it's counted isn't its
+        kind."""
+        gem = self._as_goods(name)
+        if gem is not None:
+            # As ore only for a line of a list from before it was known.
+            return self.of(name, item, ORE) if form == ORE else gem
+        form = "" if form in (HAND, PICKED) else form
         one = self.of(name, item)
         if one.kind == ORE and form != ORE and item.lower() not in self._by_id:
             return self.of(name, kind=form or COMMODITY)  # as goods of that name are (467.1)
@@ -226,7 +268,8 @@ class Materials:
 def as_goods(kind: str, name: str) -> str:
     """What a commodity is called where ore and its metal stand side by side, as the price lists
     write it. The records have both by one name, with the kind beside it."""
-    return f"{name} (Ore)" if kind == ORE and not name.startswith(UNKNOWN) else name
+    said = kind != ORE or name.startswith(UNKNOWN) or _of_ore(name)
+    return name if said else f"{name} (Ore)"
 
 
 class Goods:
@@ -244,8 +287,20 @@ class Goods:
             key = m.kind, m.name.casefold()
             if key not in self._by or (thing.offers and not self._by[key].offers):
                 self._by[key] = thing
-            if thing.form == HAND and m.kind == COMMODITY:
+            if materials.gem(thing.name) is not None:
                 self.hand[m.name.casefold()] = m.name, m.id or thing.id
+
+    def pieces(self, recipes: Mapping[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
+        """Everything had in pieces: those, and what recipes take so (``Blueprints.pieces``), each
+        once and with the id recipes ask for it by. A recipe may have a gem without the "(Raw)" the
+        lists have. What the lists have by the shorter name is another thing, made of it."""
+        out, short = {}, set()
+        for key, (name, tid) in self.hand.items():
+            raw, bare = _as_gem(name)
+            asked = recipes.get(key) or (recipes.get(bare) if raw else None)
+            out[key] = name, asked[1] if asked else tid
+            short |= {bare} if raw else set()
+        return {**{k: v for k, v in recipes.items() if k not in out and k not in short}, **out}
 
     def find(self, kind: str, what: str) -> Thing | None:
         """The Market's own for something in the records; None: it has none, or isn't here.
@@ -256,6 +311,11 @@ class Goods:
     def name(self, kind: str, what: str) -> str:
         thing = self.find(kind, what) if kind in COMMODITIES else None
         return thing.name if thing is not None else as_goods(kind, what)
+
+    def aka(self, what: str) -> dict:
+        """Other spellings a gem is found by, where there are any."""
+        thing = self.find("item", what)
+        return {"aka": list(thing.aka)} if thing is not None and thing.aka else {}
 
     def said(self, kind: str, what: str) -> dict:
         """For a page: what it's called, and its group where the Market has one."""
