@@ -87,7 +87,7 @@ describe("numbers", () => {
     expect(["382", " 0 ", "", "1000", "1001", "5.5", "high"].map(parseQuality)).toEqual([382, 0, null, 1000, NaN, NaN, NaN]);
   });
   it("formats", () => {
-    expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);
+    expect([scu(0), scu(0.001), scu(0.5), scu(4.567), scu(23.45)]).toEqual(["0", "0.001", "0.5", "4.57", "23.4"]);
     expect([auec(940), auec(160_400), auec(1_240_000)]).toEqual(["940", "160k", "1.24M"]);
     expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Pods 3, 5 and 8");
   });

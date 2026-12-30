@@ -9,7 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addPart, shopping, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, partsLike, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import T from "../../T.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
@@ -135,13 +135,16 @@
   const choices = $derived(sortsOf(all));
   let only = $state("");
   const sole = $derived(choices?.all.includes(only) ? only : "");
-  const some = $derived(sole ? all.filter((p) => sortOf(p) === sole) : all);
+  // What's typed stays for the next mount too, where something goes by it.
+  let q = $state("");
+  const finding = $derived(!!q.trim());
+  const some = $derived(partsLike(sole ? all.filter((p) => sortOf(p) === sole) : all, q));
   const inShops = $derived(sortParts(some.filter(got), sort));
   const others = $derived(sortParts(some.filter((p) => !got(p)), sort));
   /** How many fit, of which how many are shown and can be had. */
   const counted = $derived.by(() => {
     const [n, both, got] = [all.length, inShops.length && others.length ? "yes" : "no", String(inShops.length)];
-    return sole ? t("spacedock.fits.count_of", { shown: some.length, n, some: both, got }) : t("spacedock.fits.count", { n, some: both, got });
+    return (sole || finding) && some.length ? t("spacedock.fits.count_of", { shown: some.length, n, some: both, got }) : t("spacedock.fits.count", { n, some: both, got });
   });
   // Opened by itself where there's nothing else; from then on it's as the player leaves it.
   let unsold = $state(false);
@@ -149,8 +152,11 @@
   $effect(() => {
     if (!fits || looked === fits.at) return;
     looked = fits.at;
+    if (untrack(() => !partsLike(all, q).length)) q = "";
     unsold = untrack(() => !inShops.length);
   });
+  /** All that's found is among them, so they're shown. */
+  const unfolded = $derived(unsold || (finding && !inShops.length));
   const open = $derived(all.find((p) => p.id === part) ?? null);
   // Through the parts, as they're listed.
   const order = $derived([...inShops, ...others]);
@@ -276,6 +282,7 @@
   {:else if !all.length}
     <p class="none">{t("spacedock.fits.none")}</p>
   {:else}
+    {#if all.length > 1}<input class="set-input find" type="search" placeholder={t("spacedock.fits.find")} aria-label={t("spacedock.fits.find")} autocomplete="off" spellcheck="false" bind:value={q} />{/if}
     <div class="sorting">
       <span class="note" aria-live="polite">{counted}</span>
       {#if choices}<select class="set-select" aria-label={t("spacedock.only.label")} value={sole} onchange={(e) => (only = e.currentTarget.value)}><option value="">{choices.any}</option>{#each choices.all as c (c)}<option value={c}>{sortName(c)}</option>{/each}</select>{/if}
@@ -284,10 +291,11 @@
     {#if !fits.prices}
       <p class="note">{t("spacedock.fits.no_prices")} <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>{t("spacedock.fits.open", { tool: toolName("finder") })}</button></p>
     {/if}
+    {#if !some.length}<p class="none">{t("spacedock.fits.find_none")}</p>{/if}
     {#each inShops as p (p.id)}{@render row(p)}{/each}
     {#if others.length}
       {#if fits.prices}
-        <details bind:open={unsold}>
+        <details bind:open={() => unfolded, (on) => on !== unfolded && (unsold = on)}>
           <summary>{t("spacedock.fits.unsold", { n: others.length })}</summary>
           {#each others as p (p.id)}{@render row(p)}{/each}
         </details>
@@ -364,6 +372,10 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 10px;
+  }
+  .find {
+    width: 100%;
+    margin-bottom: 8px;
   }
   .sorting > .note {
     flex: 1 1 auto;

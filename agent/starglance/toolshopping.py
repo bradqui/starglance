@@ -848,7 +848,7 @@ class Shopping(Changing):
     def do_quality(self, ask: Ask) -> dict:
         """The quality to aim for in a material, on this list. None: any."""
         need, least = self._need(ask), ask.body.get("quality")
-        if not self._material(need) or need["unit"] != "SCU":
+        if not self._material(need):
             raise Invalid("Bad request.", "request.bad")
         if least is not None and (
             isinstance(least, bool) or not isinstance(least, int) or not 1 <= least <= QUALITY_MAX
@@ -1078,7 +1078,9 @@ class Shopping(Changing):
                 "{most} ships at once is the most.", "shopping.too_many_ships", most=MAX_SHIPS
             )
         place = self._text(ask, "place", 80) or None
-        quality = ask.body.get("quality") if weighed else None
+        # What's mined by hand comes in pieces, and has a quality too (decision 468.1).
+        graded = weighed or self._material(need)
+        quality = ask.body.get("quality") if graded else None
         if quality is not None and (
             isinstance(quality, bool)
             or not isinstance(quality, int)
@@ -1088,7 +1090,7 @@ class Shopping(Changing):
                 "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
             )
         least = self._least(need, self._asked(need))
-        if least and weighed and (quality or 0) < least:
+        if least and graded and (quality or 0) < least:
             raise Invalid(
                 "This list wants quality {least} or better.",
                 "shopping.quality_too_low",

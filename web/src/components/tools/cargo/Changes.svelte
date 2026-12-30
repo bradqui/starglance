@@ -12,6 +12,7 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import { andList } from "../../../lib/mining";
   import { calm, fold } from "../../../lib/motion";
+  import { slack } from "../../../lib/scu";
   import { parsePrice, parseScu } from "../../../lib/shopping.svelte";
   import { alsoSaid, toolName } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
@@ -50,7 +51,7 @@
   let some = $state("");
   const bySCU = $derived(weighed(thing));
   const much = $derived(some.trim() ? parseScu(some) : thing.n);
-  const badMuch = $derived(bySCU && !(much > 0 && much <= thing.n));
+  const badMuch = $derived(bySCU && !(much > 0 && much <= thing.n + slack(thing.n)));
   let paid = $state("");
   let called = $state("");
   let to = $state<To>({ into: null, place: "" });

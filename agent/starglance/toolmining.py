@@ -45,9 +45,22 @@ from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, 
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn, where_said
-from .toolledger import EPS, WRONG, Came, Key, merge, rounded, session, spellings, what_of
+from .toolledger import (
+    EPS,
+    WRONG,
+    Came,
+    Key,
+    merge,
+    portions,
+    rounded,
+    session,
+    slack,
+    spellings,
+    split,
+    what_of,
+)
 from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled, unknown_ore
-from .toolsales import Sale, Selling, portions, price_of
+from .toolsales import Sale, Selling, price_of
 from .toolships import Aboard, as_thing
 from .toolstore import NotNow
 
@@ -723,6 +736,16 @@ def _bad_amount(what: str) -> Invalid:
     if what:
         return Invalid("{what}: how many SCU?", "mining.bad_amount", what=what)
     return Invalid("A line: how many SCU?", "mining.bad_amount_unnamed")
+
+
+def _more(now: float, had: float) -> float:
+    """How much more there is than the records had (less, below 0; 0 for the same). From 1 SCU up
+    a page and the game's panel show two places of the three the records have: an amount to two
+    is compared at two there, so a split's thousandths never turn into a sliver of "mined".
+    Below that, and for none left, it's as it was typed (decision 465.1)."""
+    if had >= 1 and now > EPS and abs(now - round(now, 2)) < 1e-6:
+        return round(now - round(had, 2), 2)
+    return d if abs(d := rounded(now - had)) > EPS else 0.0
 
 
 class Mining(Selling, Changing):
@@ -2189,11 +2212,11 @@ class Mining(Selling, Changing):
         if full:
             lines.append(
                 did(
-                    "{bags} to {ship}, with {scu1} SCU in them. Not mined: moved.",
+                    "{bags} to {ship}, with {scu} SCU in them. Not mined: moved.",
                     "mining.did_unloaded",
                     bags=_bag_names(full),
                     ship=carrier["name"],
-                    scu1=tenth(sum(self.ledger.fill(b["id"]) for b in full)),
+                    scu=scu(sum(self.ledger.fill(b["id"]) for b in full)),
                 )
             )
         if empties:
@@ -2228,9 +2251,10 @@ class Mining(Selling, Changing):
             name = key[0] if key[2] is None else f"{key[0]} {key[2]}"
             rows = [x[key] for x in held if key in x]
             total = sum(r["amount"] for r in rows)
-            if amount < 0.005:
+            if amount <= EPS:
                 raise _bad_amount(name)
-            if amount > total + 0.006:  # the panel's two places, against thousandths
+            off = slack(total)
+            if amount > total + off:
                 raise Invalid(
                     "{ship} has {scu} SCU of {what}.",
                     "tools.ship_has",
@@ -2238,9 +2262,7 @@ class Mining(Selling, Changing):
                     scu=scu(total),
                     what=name,
                 )
-            taken = portions(
-                [r["amount"] for r in rows], amount if amount < total - 0.006 else total
-            )
+            taken = portions([r["amount"] for r in rows], amount if amount < total - off else total)
             parts = [(r["id"], x) for r, x in zip(rows, taken, strict=True) if x]
             sales.append(Sale(*key, parts, prices[key], ship_id))
         if not sales:
@@ -2311,16 +2333,16 @@ class Mining(Selling, Changing):
                 set(cur) | set(new),
                 key=lambda k: (k[1] == "inert", k[0], -1 if k[2] is None else k[2]),
             ):
-                # The panel shows two places: compare at two, so a split's thousandths
-                # never turn into a sliver of "mined".
-                d = round(new.get(key, 0.0) - round(cur.get(key, 0.0), 2), 2)
-                if abs(d) < 0.005:
+                if not (d := _more(new.get(key, 0.0), cur.get(key, 0.0))):
                     continue
                 if d > 0:
                     if attached and cap > 0:
                         basis = "assumed" if len(attached) > 1 else "entered"
-                        for b in attached:
-                            part = d * b["capacity"] / cap
+                        for b, part in zip(
+                            attached, split(d, [b["capacity"] or 0 for b in attached]), strict=True
+                        ):
+                            if part <= EPS:
+                                continue
                             came = {session(sid): part}
                             self._put(db, b["id"], key, part, came, source=basis, t=t)
                         if sid:
@@ -2377,15 +2399,12 @@ class Mining(Selling, Changing):
                 row = self.ledger.lines(c["id"]).get(key)
                 own[c["id"]] = self.ledger.came(row["id"]).get(first, 0.0) if row else 0.0
             total = sum(own.values())
-            part = min(amount, total)
-            if part <= EPS:
+            if min(amount, total) <= EPS:
                 continue
-            for cid, x in own.items():
-                if x > 0:
-                    self.ledger.take(
-                        db, cid, key, part * x / total, source="assumed", t=t, first=first
-                    )
-            amount -= part
+            for cid, x in zip(own, portions(list(own.values()), amount), strict=True):
+                if x > EPS:
+                    self.ledger.take(db, cid, key, x, source="assumed", t=t, first=first)
+                    amount -= x
         if amount <= EPS:
             return
         for group in (attached, [ship], stowed):
@@ -2413,8 +2432,7 @@ class Mining(Selling, Changing):
         resplit = False
         with self.store.write() as db:
             for key in set(cur) | set(new):
-                d = round(new.get(key, 0.0) - round(cur.get(key, 0.0), 2), 2)
-                if abs(d) < 0.005:
+                if not (d := _more(new.get(key, 0.0), cur.get(key, 0.0))):
                     continue
                 if d > 0:  # found among its mates first: it was split away from it
                     took = self.ledger.take_from(
@@ -2451,10 +2469,13 @@ class Mining(Selling, Changing):
                     )
                     if gives:
                         resplit = True
-                        for m in mates:
-                            share = m["capacity"] / cap
-                            part = {s: x * share for s, x in came.items()}
-                            self._put(db, m["id"], key, -d * share, part, source="assumed", t=t)
+                        for m, n in zip(
+                            mates, split(-d, [m["capacity"] or 0 for m in mates]), strict=True
+                        ):
+                            if n <= EPS:
+                                continue
+                            part = {s: x * n / -d for s, x in came.items()}
+                            self._put(db, m["id"], key, n, part, source="assumed", t=t)
                     elif sid:
                         back = self._correct(db, sid, key, own, t=t, details={"bag": bag["id"]})
                         if back:

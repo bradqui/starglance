@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, partsLike, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -122,6 +122,14 @@ describe("the parts that go there", () => {
     expect([names("dps"), names("price"), names("near"), names("name")]).toEqual(["CABD", "ABCD", "BACD", "ABCD"]);
     expect(sortsFor(parts).map((s) => s.id)).toEqual(["dps", "range", "near", "price", "name"]);
     expect(sortsFor([gun("C", 200)]).map((s) => s.id)).toEqual(["dps", "range", "name"]);
+  });
+  it("are found by the words in their names, in any order", () => {
+    const parts = [gun("Kite Repeater", 1), gun("Kite Cannon", 1), gun("Heron Cannon", 1)];
+    const names = (typed: string) => partsLike(parts, typed).map((p) => p.name);
+    expect(names("KITE")).toEqual(["Kite Repeater", "Kite Cannon"]);
+    expect(names(" can  kit ")).toEqual(["Kite Cannon"]);
+    expect(names("shield")).toEqual([]);
+    expect(names("  ")).toHaveLength(3);
   });
 });
 
