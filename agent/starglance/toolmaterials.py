@@ -139,12 +139,19 @@ class Materials:
         pieces = {own["name"].casefold() for own in goods.values() if own.get("piece")}
 
         named = {own["name"].casefold() for own in trade}
+        listed = list(listed)
+        # By an ore's bare name, what a price list says is picked up by hand; once it's known to
+        # be that ore, it's the ore's other name.
+        picked = {t.name.casefold() for t in listed if t.form == PICKED}
+        picked |= {other.casefold() for t in listed for other in t.aka}
         self.bare: set[str] = set()
-        """Names of ore that nothing is made of: the game has it by the piece, with no refined one,
-        and nothing by its name without "(Ore)". So that name is the ore's too (decision 489.1)."""
+        """Names of ore that's mined by hand, and nothing is made of: the game has it by the piece,
+        with no refined one, and nothing by its name without "(Ore)", which a price list says is
+        picked up. So that name is the ore's too (decision 489.1). The game's files alone don't
+        say it: they have ore just like that, that a ship mines and a refinery takes."""
         for own in trade:
             name, ore = own["name"].casefold(), (_of_ore(own["name"]) or "").casefold()
-            if ore and name in pieces and not own.get("raw") and ore not in named:
+            if ore and name in pieces and not own.get("raw") and ore not in named and ore in picked:
                 self.bare.add(ore)
 
         # The one place that says what's had by the piece (decision 488.2): by the price list's
@@ -153,13 +160,17 @@ class Materials:
         self.either: set[str] = set()
         """What the game has by the piece too, but is ore, or made of it. It stays that here, for a
         ship's hold and a refinery: only a price list's entry for it is had both ways."""
+        self.pieces_of: set[str] = set()
+        """Ore that the game has pieces of, but is mined by a ship: only ever by the SCU."""
         for t in listed:
             name = t.name.casefold()
             ore = name in ores or (_of_ore(name) or "") in ores
             if t.form == HAND or (t.form == PICKED and name not in ores):
                 self._hand[_as_gem(t.name)] = t.name
             elif name in pieces and t.form != EACH:
-                if ore or t.form in (ORE, REFINED):
+                if t.form == ORE and _of_ore(name) not in self.bare:
+                    self.pieces_of.add(name)
+                elif ore or t.form in (ORE, REFINED):
                     self.either.add(name)
                 else:
                     self._hand[_as_gem(t.name)] = t.name
@@ -315,9 +326,12 @@ class Goods:
         """What only the game's files have, and not as a commodity (``single``)."""
         self.either: dict[str, tuple[Thing, Material]] = {}
         """What's by the piece and is ore, or made of it, by its name in small letters."""
+        self._pieces_of: list[str] = []
         for thing in listed:
             if materials.is_bare(thing.name):
                 continue
+            if thing.name.casefold() in materials.pieces_of:
+                self._pieces_of.append(thing.id)
             m = materials.listed(thing.name, thing.id, thing.form)
             if thing.name.casefold() in materials.either:
                 self.either[thing.name.casefold()] = thing, m
@@ -330,9 +344,10 @@ class Goods:
                 self.hand[m.name.casefold()] = m.name, m.id or thing.id
 
     def ids(self, recipes: Mapping[str, tuple[str, str]]) -> dict[str, set[str]]:
-        """What's had in pieces and the price lists have, by their id for it, with the game's own
-        ids: a recipe's, which is an item's, and the commodity's."""
-        out: dict[str, set[str]] = {}
+        """What the game has an item of and the price lists have, by their id for it, with the
+        game's own ids where it's had in pieces: a recipe's, which is an item's, and the
+        commodity's."""
+        out: dict[str, set[str]] = {i: set() for i in self._pieces_of}
         for key, (name, tid) in self.pieces(recipes).items():
             if (thing := self.find("item", key)) is not None and thing.name == name:
                 goods = (

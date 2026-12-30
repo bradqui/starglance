@@ -326,7 +326,7 @@ def test_uex_says_which_goods_are_sold_one_by_one_too():
     }
 
 
-@pytest.mark.parametrize(("name", "form"), [("Glowite (Ore)", "ore"), ("Glowite", "refined")])
+@pytest.mark.parametrize(("name", "form"), [("Glowite", "refined")])
 def test_ore_thats_had_by_the_piece_too_is_still_ore_by_the_scu(name, form):
     """The Market has it once, and either way can be picked. A hold and a refinery see no change."""
     listed = Thing("uex-c7", name, MATERIALS, "Minerals", form=form)
@@ -467,7 +467,26 @@ def test_what_was_kept_as_refined_is_the_ore_still_by_the_scu():
 
 
 def test_a_refinery_job_for_that_ore_gives_what_it_gave():
-    rule, before = Materials(ONLY_ORE, [ORE_ROW]), Materials({}, [])
+    rule, before = Materials(ONLY_ORE, [BARE, ORE_ROW]), Materials({}, [])
     assert rule.is_bare("Glowite") and not before.is_bare("Glowite")
     assert rule.made_of("Glowite") == before.made_of("Glowite")
     assert ore_of(rule, "Glowite (Ore)") == ore_of(rule, "Glowite") == "Glowite"
+
+
+def test_ore_that_a_ship_mines_is_only_ore_though_the_game_has_pieces_of_it():
+    """The owner knows one: the game's files have it just like the one that's mined by hand. No
+    price list says that one of its name is picked up."""
+    market = lists(Thing(**ORE_ROW.__dict__), found={ROOT_ITEM: loot("Glowite (Ore)")})
+    market.trade(ONLY_ORE)
+    assert rows(market, "glowite") == [("Glowite (Ore)", MATERIALS, "uex-c9")], "once all the same"
+    shop = tools_of(market)
+    bought = shop.tools.bought
+    assert not bought.materials.is_bare("Glowite") and bought.piece("Glowite (Ore)") is None
+    asked = shop.tools.tool("cargo").do_materials(Ask({"action": "materials"}, shop.desk))["all"]
+    assert [(x["called"], x["kind"]) for x in asked if "Glowite" in x["called"]] == [
+        ("Glowite (Ore)", "ore")
+    ]
+    assert bought.materials.of("Glowite", kind="refined").kind == "refined", "a refinery takes it"
+    shop.do("add", list=None, item="uex-c9", amount=4)
+    (line,) = shop.view()["lines"]
+    assert (line["unit"], line["form"]) == ("SCU", "ore")
