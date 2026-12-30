@@ -4,8 +4,9 @@ Ledger's reputation, never saved here.
 
 The app says a rank's name in words, and which one is yours only by how it's drawn: there's a frame
 around it, the bars of those before it are full, and its own is as full as you've come. Both are
-looked at, and only when they don't contradict each other is it said. How full the bar is isn't
-taken for a reputation: that would be a guess, and the Ledger makes none.
+looked at, and only when they don't contradict each other is it said. How full its own bar is,
+between where the rank starts and where the next one does, gives about the reputation (decision
+498.1): an estimate, as exact as the bar is wide, and never more than that.
 """
 
 from __future__ import annotations
@@ -44,6 +45,8 @@ class Tile:
     """The first line of its name."""
     full: float | None = None
     """How much of its bar is, from 0 to 1; None when no bar was found."""
+    wide: float = 0.0
+    """How wide the bar is, in pixels: what it says can't be more exact."""
     framed: float = 0.0
     """How much of the frame around the one that's yours was found."""
 
@@ -56,6 +59,8 @@ class Career:
     tiles: list[Tile] = field(default_factory=list)
     rank: int | None = None
     """None when it isn't clear."""
+    estimate: tuple[int, int] | None = None
+    """About the reputation, by the rank's bar, and how far off that can be."""
 
 
 def _squeezed(text: str) -> str:
@@ -149,29 +154,48 @@ def _look(picture: Image, tiles: list[Tile]) -> None:
             behind = float(np.median(text))
             # What's lit is about as light as the letters, and the rest isn't half that.
             lit = max(30.0, 0.5 * (float(np.percentile(text, 97)) - behind))
-            t.full = _bar(light, t.at, apart, lit)
+            t.full, t.wide = _bar(light, t.at, apart, lit)
             t.framed = _frame(light, t.at, apart, lit)
 
 
-def _bar(light: np.ndarray, at: Box, apart: float, lit: float) -> float | None:
-    """The bar is right over the name, from its left, and half as long as the ranks are apart."""
+def _bar(light: np.ndarray, at: Box, apart: float, lit: float) -> tuple[float | None, float]:
+    """The bar is right over the name, from its left, and half as long as the ranks are apart: how
+    much of it is full, and how wide it is. Its ends are where the light is halfway, so between two
+    pixels too."""
     import numpy as np
 
     y0, y1 = max(0, int(at.cy - 0.115 * apart)), int(at.cy - 0.035 * apart)
-    over = light[y0:y1, max(0, at.x0) : int(at.x0 + 0.5 * apart)]
+    over = light[y0:y1, max(0, int(at.x0 - 0.03 * apart)) : int(at.x0 + 0.62 * apart)]
     if over.shape[0] < 4 or over.shape[1] < 40:
-        return None
-    rise = over.max(axis=0) - np.median(over, axis=0)
+        return None, 0.0
+    rise = (over.max(axis=0) - np.median(over, axis=0)).astype(float)
     there = rise >= lit * 0.15
-    if there.mean() < 0.85:
-        return None
-    lit_up = rise[int(np.argmax(there)) :] >= lit
+    a = int(np.argmax(there))
+    gone = np.flatnonzero(~there[a:])
+    b = a + int(gone[0]) if gone.size else there.size
+    if not there.any() or not 0.45 * apart < b - a < 0.6 * apart:
+        return None, 0.0
+
+    def edge(i: int, level: float) -> float:
+        """Where the light goes through a level, between the pixel before and this one."""
+        x, y = (rise[i - 1] if i else 0.0), rise[i] if i < rise.size else 0.0
+        return i - 0.5 + (0.5 if x == y else min(1.0, max(0.0, (level - x) / (y - x))))
+
+    lit_up = rise[a:b] >= lit
     start = int(np.argmax(lit_up))
+    first, last = edge(a, rise[a : a + 4].max() / 2), edge(b, rise[b - 4 : b].max() / 2)
+    wide = float(last - first)
     if not lit_up.any() or start > 0.03 * apart:
-        return 0.0  # a light behind it further along is none of it
-    rest = lit_up[start:]
-    end = int(np.argmin(rest)) if not rest.all() else rest.size
-    return end / rest.size if end >= 2 else 0.0
+        return 0.0, wide  # a light behind it further along is none of it
+    dark = np.flatnonzero(~lit_up[start:])
+    if not dark.size or a + start + int(dark[0]) >= b - 2:
+        return 1.0, wide
+    end = a + start + int(dark[0])
+    if end - a - start < 2:
+        return 0.0, wide
+    empty = float(np.median(rise[end + 2 : b - 1])) if b - end > 4 else 0.0
+    full = (edge(end, (rise[a + start : end].max() + empty) / 2) - first) / wide
+    return min(1.0, float(full)), wide
 
 
 def _frame(light: np.ndarray, at: Box, apart: float, lit: float) -> float:
@@ -191,7 +215,8 @@ def _frame(light: np.ndarray, at: Box, apart: float, lit: float) -> float:
     return min(found)
 
 
-FULL = 0.9
+FULL = 0.98
+"""A bar with less than this is on its way: a pixel of one is less than 1% (498.1)."""
 
 
 def _by_bars(tiles: list[Tile], n: int) -> int | None:
@@ -222,6 +247,27 @@ def _yours(tiles: list[Tile], n: int) -> int | None:
     return framed[0] if framed else by_bars
 
 
+def _estimate(tiles: list[Tile], rank: int | None, ranks: list[dict]) -> tuple[int, int] | None:
+    """About the reputation: as far from where the rank starts to where the next one does as its bar
+    is full, rounded to what a pixel of it is worth, and that. None at the highest rank, below 0,
+    and where a bar isn't as it has to be."""
+    if rank is None or rank + 1 >= len(ranks) or ranks[rank]["min"] < 0:
+        return None
+    bars = {t.rank: t for t in tiles}
+    own = bars.get(rank)
+    if own is None or own.full is None or own.wide <= 0:
+        return None
+    if any(t.full != 0 for i, t in bars.items() if i > rank):
+        return None
+    if any((t.full or 0) < FULL for i, t in bars.items() if 0 < i < rank):
+        return None
+    low, high = ranks[rank]["min"], ranks[rank + 1]["min"]
+    worth = (high - low) / own.wide
+    off = next(n * 10**k for k in range(12) for n in (1, 2, 5) if n * 10**k >= worth or k == 11)
+    rep = low + round(own.full * (high - low) / off) * off
+    return max(low, min(rep, high - 1)), off
+
+
 # ---------------------------------------------------------------- the whole of it
 
 
@@ -235,6 +281,7 @@ def career(boxes: list[Box], picture: Image, tracks: dict[str, dict]) -> Career 
     if out.tiles:
         _look(picture, out.tiles)
         out.rank = _yours(out.tiles, len(ranks))
+        out.estimate = _estimate(out.tiles, out.rank, ranks)
     return out
 
 
@@ -276,6 +323,8 @@ async def capture(cargo: Cargo, desk: LocalServer, *, press: bool, delay: float 
     notes: list[Did] = list(taken.notes)
     if got.rank is None:
         notes.append(did("Rank not recognized. Select it manually.", "reputation.note_unclear"))
-    out = {"track": got.track, "rank": got.rank, "taken": taken.t}
+    out = {"track": got.track, "rank": got.rank, "taken": taken.t, "estimate": None}
+    if got.estimate is not None:
+        out["estimate"] = dict(zip(("rep", "off"), got.estimate, strict=True))
     out.update(telling("notes", notes))
     return {"suggestion": out}

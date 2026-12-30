@@ -1261,9 +1261,11 @@ class Cargo(Changing):
     def do_rank(self, ask: Ask) -> dict:
         """The rank you have with a faction now, by its place among its ranks, or your
         reputation itself (``amount``), which says the rank too; neither, you don't say. The
-        same rank again counts what you gain anew."""
+        same rank again counts what you gain anew. ``off``: the amount is an estimate, by the bar
+        in the game, and can be this far from it (498.1)."""
         rep, key, n = self.sessions.reputation, ask.text("track"), ask.body.get("rank")
         typed = ask.maybe_number("amount")
+        off = ask.maybe_number("off") if typed is not None else None
         if key not in rep.tracks:
             raise Invalid(
                 "Faction not found in your game files. Open this again.",
@@ -1282,6 +1284,8 @@ class Cargo(Changing):
         if typed is not None:
             if not abs(typed) <= MOST_REP or typed != int(typed):
                 raise Invalid("Enter a whole number.", "reputation.bad_amount")
+            if off is not None and not (1 <= off <= MOST_REP and off == int(off)):
+                raise Invalid("Bad request.", "request.bad")
             if (n := rep.rank_at(key, typed)) is None:
                 raise Invalid(
                     "The lowest rank starts at {least_rep}.",
@@ -1298,9 +1302,19 @@ class Cargo(Changing):
             at = now if rep.rank_at(key, now) == n else None  # what was counted still fits
 
         def work(db, touched, t):
-            rid = touched("records", rep.set_rank(db, key, n, t, at, typed is not None), new=True)
+            by_bar = None if off is None else int(off)
+            made = rep.set_rank(db, key, n, t, at, typed is not None, by_bar)
+            rid = touched("records", made, new=True)
             if n is None:
                 said = did("{faction}: rank not set.", "reputation.did_rank_unset", faction=by)
+            elif off is not None:
+                said = did(
+                    "{faction}: about {rep} reputation, {rank}.",
+                    "reputation.did_amount_estimated",
+                    faction=by,
+                    rep=reputation(at),
+                    rank=ranks[n]["name"],
+                )
             elif typed is not None:
                 said = did(
                     "{faction}: {rep} reputation, {rank}.",
