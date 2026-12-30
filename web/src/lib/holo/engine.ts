@@ -25,7 +25,7 @@ import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut
 import type { LeanAnswer } from "./lean.worker";
 import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
-import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, middled, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
+import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, middled, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, stripUp, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -922,7 +922,7 @@ export class HoloView {
         if (again) {
           this.drag = null;
           if (this.opts.dock) {
-            if (this.mount) return this.turnTo(this.mount);
+            if (this.mount) return this.turnTo(this.mount, this.strip);
             this.settling = true;
             if (!this.start) return this.look("angle");
             this.left = this.start;
@@ -1635,7 +1635,7 @@ export class HoloView {
     }
     this.dressed = { key, hidden, spots: new Map(want.filter((w) => w.known).map((w) => [w.spot, made.get(w.spot)!])), tops: want.filter((w) => w.on === null).map((w) => made.get(w.spot)!) };
     this.light(this.lit);
-    if (this.mount && !this.whole) this.turnTo(this.mount);
+    if (this.mount && !this.whole) this.turnTo(this.mount, this.strip);
   }
 
   /** In a livery, by FleetYards' id for it, "" for the paint it comes in, or as the hologram:
@@ -1818,14 +1818,18 @@ export class HoloView {
     this.opts.dock?.onHover(spot, this.pointer ?? [0, 0]);
   }
 
+  /** The low strip a mount is shown in, if it is. */
+  private strip: { w: number; h: number } | null = null;
+
   /** How much of the left and the right is covered. */
   setRoom(left: number, right: number) {
     if (this.aim.left !== left || this.aim.right !== right) this.go({ left, right });
   }
 
   /** Close to the first of these places that's known, which faces the viewer; null: the whole
-   * ship, as it was left. */
-  turnTo(spots: string[] | null) {
+   * ship, as it was left. ``strip``: it's shown in a low strip of this size. */
+  turnTo(spots: string[] | null, strip: { w: number; h: number } | null = null) {
+    this.strip = strip;
     const node = spots?.map((s) => this.spot(s)).find((n) => n);
     this.mount = node ? spots : null;
     this.whole = false;
@@ -1835,7 +1839,7 @@ export class HoloView {
     const at = node.getWorldPosition(this.v3);
     const { yaw, pitch } = faceOn(at, this.fit.half);
     const near = 0.8; // of the way to it, so it's seen on the ship and not in the very middle
-    this.go({ yaw: shortWay(this.yaw, yaw), pitch, close: closeUp(1.75 / this.fit.k), x: at.x * near, y: at.y * near, z: at.z * near });
+    this.go({ yaw: shortWay(this.yaw, yaw), pitch, close: closeUp(1.75 / this.fit.k) * (strip ? stripUp({ ...strip, half: this.fit.half, pitch, fov: this.persp.fov }) : 1), x: at.x * near, y: at.y * near, z: at.z * near });
   }
 
   /** The whole ship from one side. With a mount open that stays so, its part still lit. */

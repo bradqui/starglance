@@ -139,6 +139,7 @@ Spacedock shows any ship the way it comes, and what else goes on it.
 - **Click a mount** to see every part that fits, with its main figures. ▲ and ▼ say whether a figure is better or worse than what the ship comes with. Sort by a figure, by price, by how near the shop is, or by name.
 - **Parts no shop sells** are in a list of their own under the ones you can buy or craft. They can go on a shopping list too.
 - **Find a part** by typing some of its name over the list.
+- **On a phone** the 3D ship stays over the list, turned to the mount and close to it. The row under it takes you back, or to another mount. While you type in the search, the ship makes room for the keyboard.
 - **Show one kind** with the choice beside **Sort**: a kind of damage for guns, what missiles follow, or a class such as military or stealth for shields and other systems.
 - **Click a part** for all its figures beside those of the part that's on the ship now, and every shop that sells it. **‹** and **›** go to the previous and the next part. You can add it to a shopping list from there.
 - **Guns, racks and the rest** come from FleetYards.net with the 3D ship: one yes gets both. If you'd rather not have the ship in 3D, pick **Generic** or **Outline** under **Settings → Display → Ship models**, and you still get these. Without FleetYards.net, you see what's inside the ship: shields, coolers, power plants, and quantum and jump drives.
