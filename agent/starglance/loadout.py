@@ -63,7 +63,7 @@ def fit(
         raise Invalid("Mount not found on this ship.", "spacedock.no_such_place")
     here, given = now[at]
     if here.has == cls:
-        raise Invalid("Already equipped here.", "spacedock.in_it_already")
+        raise Invalid("Already on this mount.", "spacedock.in_it_already")
     comes = {p: m.has for p, m, _ in walk(facts, mounts, ship.tags)}
     # On a part the ship doesn't come with, every place is empty to begin with.
     steps = at.split("/")

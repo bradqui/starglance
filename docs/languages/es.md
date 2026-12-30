@@ -79,7 +79,8 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | as it comes, comes with, stock (a ship's own parts) | de serie ("Volver a lo de serie", "lo que trae de serie") |
 | loadout | equipamiento, the game's word ("Equipamiento de la nave") |
 | fit / fitted / take out | montar / montado / quitar |
-| equipped (a part or a loadout / a livery) | montado / aplicada |
+| equipped (a loadout / a livery) | montado / aplicada |
+| a part of the loadout on show / on its button / the part another is compared with | En este equipamiento / Incluido / el componente actual |
 | needed (parts a loadout still takes) | "Faltan {n}" |
 | grade / class (a part's) | categoría (grado in Latin America) / clase, as the game's part descriptions say them |
 | snub (a ship's size) | Compacta (Auxiliar in Latin America), after the game's "caza compacto" and "caza auxiliar" |

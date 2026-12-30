@@ -87,6 +87,7 @@ One word for one thing. If you change a term, change it everywhere.
 | livery | ペイント (the game's) |
 | loadout | ロードアウト (the game's) |
 | equip / equipped, just done / equipped / unequip | 装着 / 装着済み / 装着中 / 取り外す |
+| a part of the loadout on show / on its button / the part another is compared with | このロードアウトに含む / 設定済み / 現在のパーツ |
 | a livery: equip / equipped | 適用 / 適用中 |
 | painted (the 3D ship in its colors) / the paint it comes in | 塗装 / 標準の塗装 |
 | back to stock | 標準に戻す |

@@ -133,7 +133,7 @@ def test_a_place_is_emptied_and_filled():
         ("left/gun", "shield", "doesn't fit"),
         ("left/gun", "gun_s2", "doesn't fit"),
         ("left/gun", "nothing", "Doesn't fit"),
-        ("left/gun", "gun", "Already equipped"),
+        ("left/gun", "gun", "Already on this mount"),
         ("drive", "", "is fixed"),
         ("nowhere", "gun", "not found on this ship"),
         ("left/class_2", "gun", "not found on this ship"),

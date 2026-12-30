@@ -290,7 +290,7 @@ The tools are where a player looks something up and does it, many times over. Th
 3. **A question gets a verb and *Cancel*:** "Delete this job?" *Delete job* and *Cancel*.
 4. **Missing data is said as missing data:** *No … available*, *No … listed*, *… unavailable*. Never what Starglance knows, guesses or can't tell. Name the source where it limits the claim: *No shop listed on UEX*.
 5. **An empty list says what's missing:** *No matches*, *No jobs*, with one short next step if there is one. Fragments are fine here, in a state and in a result.
-6. **A state is one word:** *Owned*, *Equipped*, *Stock*, *Selected*. *Label: value* is fine (*Owned: 3*).
+6. **A state is one word:** *Owned*, *Equipped*, *Stock*, *Selected*. *Label: value* is fine (*Owned: 3*). *Equipped* is said of what's on the ship, as its loadout or a livery; a part that's in the loadout you're looking at is *In this loadout*.
 7. **A field is named by a noun, with its unit in brackets:** *Location*, *Quantity*, *Price (aUEC)*.
 8. **An error says what to enter:** *Enter 0 to 1000.*
 9. **A figure has its usual name:** *Lock time*, *Power output*, *Capacity*.

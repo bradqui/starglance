@@ -81,7 +81,7 @@ def test_what_came_off_is_said(bay):
 def test_only_some_of_those_alike_have_it_already(bay):
     lid = bay.fit("left/gun", "gun_b")["loadout"]
     assert "equipped" in bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)["said"]
-    with pytest.raises(ValueError, match="all of them"):
+    with pytest.raises(ValueError, match="all these mounts"):
         bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)
 
 

@@ -85,7 +85,8 @@ The form of address is "du", as the game's German uses.
 | livery / the paint a ship comes in | Lackierung / Lackierung ab Werk |
 | painted (the 3D ship) | lackiert |
 | fit / fitted / take out | montieren / montiert / abnehmen |
-| equipped (a part, a loadout / a livery) | montiert / aufgetragen |
+| equipped (a loadout / a livery) | montiert / aufgetragen |
+| a part of the loadout on show / on its button / the part another is compared with | In dieser Ausrüstung / Enthalten / das aktuelle Teil |
 | back to stock / as it comes (the first tab) | Wieder wie ab Werk / Ab Werk |
 | needed (parts of a loadout) | benötigt |
 | grade / class (a part's) | Stufe / Klasse, as the game says them |
@@ -160,7 +161,7 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 28. **The one question about FleetYards.net** (`fleetyards.ask.*`, `fleetyards.mounts.ask.*`, `fleetyards.mounts.coming.*`, `fleetyards.mounts.from`, `holo.ask.question`, `display.fleetyards.hint.*`, `item.picture.ask.what`, `spacedock.model.what`, `spacedock.livery.ask`): "Ein Ja gilt für alles, was Starglance von dort zeigt" and "FleetYards.net sieht dann deine IP-Adresse und welche Schiffe und Gegenstände du öffnest" must say exactly what the English says, no softer and no stronger.
 29. **"Ausrüstung" for a loadout,** the game's own word, which is also the everyday word for gear. Would players keep "Loadout"?
 30. **"Montieren" and "montiert" for fit and fitted,** for a shield or a drive as for a gun. The game says "Ausrüsten" and "Ausgerüstet" for a person's gear, which is too long for the button and too close to "Ausrüstung". "Abnehmen" is unequip, "Als montiert markieren" is what only changes the records, and a livery is "aufgetragen".
-31. **"Montiert" for equipped:** a part on its mount, and the loadout that's on your ship. The agent says "{loadout} an {ship} als montiert markiert." and "an {ship}" for where a part is.
+31. **"Montiert" for equipped:** the loadout that's on your ship. The agent says "{loadout} an {ship} als montiert markiert." and "an {ship}" for where a part is.
 32. **"Snub" for a snub,** where the game's German says "Annexjäger" for a snub fighter, and "Großkampfschiff" for the size Capital.
 33. **"Lackierung ab Werk" for the paint a ship comes in,** "Auftragen" for the button that puts a livery on, and "Lackiert" beside "Hologramm" under the 3D ship.
 34. **Short ones made to fit:** "Schaden/s", "Schaden/Schuss" and "Regen./s" as column heads on a phone.

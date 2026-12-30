@@ -49,6 +49,7 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | commodity / rented / worked out | marchandise / loué / déduit |
 | the game's log / the game's files | le journal du jeu / les fichiers de votre jeu |
 | taken back / put it back | repris / le remettre |
+| loadout (Spacedock) / a part of the one on show / on its button / the part another is compared with | équipement / Dans cet équipement / Incluse / la pièce actuelle |
 
 ## What to read first
 

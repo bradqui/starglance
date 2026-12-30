@@ -377,7 +377,7 @@ class Spacedock(Changing):
             off += came
             done += 1
         if not done:
-            raise Invalid("Already equipped in all of them.", "spacedock.in_all_already")
+            raise Invalid("Already on all these mounts.", "spacedock.in_all_already")
 
         def work(db, touched, t):
             if row is None:

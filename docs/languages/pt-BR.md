@@ -114,7 +114,8 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | painted (the 3D ship) | pintada |
 | loadout (the parts picked for a ship in Spacedock) | equipamento |
 | equip / equipped / unequip | instalar / instalada / remover |
-| equipped (a part / a livery / a loadout on your ship) | Instalada / Aplicada / Na nave |
+| equipped (a part you just equipped / a livery / a loadout on your ship) | Instalada / Aplicada / Na nave |
+| a part of the loadout on show / on its button / the part another is compared with | Neste equipamento / Incluída / a peça atual |
 | grade / class (a part's) | categoria / classe |
 | needed (a part a loadout still takes) | "Faltam {n}" |
 | salvo | salva |

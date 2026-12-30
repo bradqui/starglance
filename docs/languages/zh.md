@@ -98,7 +98,8 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | painted (the 3D ship in its colors) | 带涂装 | 含塗裝 |
 | loadout | 装备配置 | 裝備配置 |
 | equip / equipped / unequip | 装上 / 已装上 / 卸下 | 裝上 / 已裝上 / 卸下 |
-| equipped (a part, a loadout) / equipped (a livery) | 已装上 / 当前涂装 | 已裝上 / 目前塗裝 |
+| equipped (a loadout) / equipped (a livery) | 已装上 / 当前涂装 | 已裝上 / 目前塗裝 |
+| a part of the loadout on show / on its button / the part another is compared with | 在此装备配置中 / 已包含 / 当前部件 | 在此裝備配置中 / 已包含 / 目前組件 |
 | back to stock | 换回出厂自带 | 換回原廠配備 |
 | grade / class (a part's) | 等级 / 类别 | 等級 / 類別 |
 | needed (parts a loadout still takes) | 还需 | 還需 |

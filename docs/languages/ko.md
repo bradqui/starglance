@@ -85,6 +85,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | livery | 페인트 (the game's) |
 | loadout | 무장 (the game's) |
 | equip / equipped, just done / equipped / unequip | 장착 / 장착됨 / 장착 중 / 장착 해제 (the game's words for equipped) |
+| a part of the loadout on show / on its button / the part another is compared with | 이 무장에 포함 / 포함됨 / 현재 부품 |
 | a livery: equip / equipped | 적용 / 적용 중 |
 | painted (the 3D ship in its colors) / the paint it comes in | 도색 / 기본 도색 |
 | back to stock | 기본으로 되돌리기 |

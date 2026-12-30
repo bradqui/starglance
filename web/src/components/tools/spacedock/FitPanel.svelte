@@ -117,7 +117,7 @@
     [
       t("spacedock.size", { size: p.size }),
       gradeSaid(p),
-      p.now ? t("spacedock.part.now") : "",
+      p.now && loadout ? t("spacedock.part.now") : "",
       p.stock ? t("spacedock.part.stock") : "",
       p.have ? t("spacedock.part.have", { n: p.have }) : "",
       p.wanted ? t("spacedock.part.listed") : "",
@@ -260,7 +260,7 @@
   {#if found}
     <p class="sub">{ship.name}</p>
     <h2 class="display">{timesName(n, mountName(found.mount))}</h2>
-    <p class="sub now">{there}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>{t("spacedock.fit.out", { many: each.many, n: each.n })}</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} title={t("spacedock.fit.stock_title")} onclick={() => fit(stock!)}>{t("spacedock.fit.stock")}</button>{/if}</p>
+    <p class="sub now"><span>{there}</span>{#if can && own}<button type="button" class="set-btn small" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>{t("spacedock.fit.out", { many: each.many, n: each.n })}</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small" disabled={dock.busy || !chosen.length} title={t("spacedock.fit.stock_title")} onclick={() => fit(stock!)}>{t("spacedock.fit.stock")}</button>{/if}</p>
     {#if adds && wants.length}<p><button type="button" class="set-btn small" onclick={() => onlist(spots)}>{t("spacedock.list.add")}</button></p>{/if}
     {@render which()}
   {/if}
@@ -311,6 +311,10 @@
     margin: 0 0 8px;
   }
   .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
   }
@@ -323,9 +327,6 @@
   }
   .which {
     margin-bottom: 10px;
-  }
-  .out {
-    margin-left: 10px;
   }
   .nofit {
     grid-template-columns: minmax(0, 1fr);

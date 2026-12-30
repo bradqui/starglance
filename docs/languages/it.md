@@ -110,7 +110,8 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | painted (the 3D ship) | verniciata |
 | loadout (the parts picked for a ship in Spacedock) | equipaggiamento |
 | equip / equipped / unequip | montare / montato / smontare |
-| equipped (a part, a loadout / a livery) | Montato / Applicata |
+| equipped (a loadout / a livery) | Montato / Applicata |
+| a part of the loadout on show / on its button / the part another is compared with | In questo equipaggiamento / Incluso / il componente attuale |
 | grade / class (a part's) | grado / classe |
 | salvo | salva |
 
