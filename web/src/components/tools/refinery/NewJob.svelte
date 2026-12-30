@@ -12,7 +12,7 @@
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { Capturing, COUNTDOWN_S, type How } from "../../../lib/capture.svelte";
   import { didSayAll } from "../../../lib/didsay";
-  import { t, when, whole } from "../../../lib/lang/lang.svelte";
+  import { listed, t, when, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, withSetup, type NewJobForm, type RefineryState, type SetupRead } from "../../../lib/refinery";
   import { whatName } from "../../../lib/toolwords";
@@ -102,7 +102,7 @@
   });
   /** What the last capture read: a long list is scrolled and captured again, and adds up. */
   let before: unknown = null;
-  let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
+  let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[]; bonuses: Record<string, number> } | null>(null);
   async function readScreen(how: How) {
     error = null;
     try {
@@ -112,11 +112,20 @@
       before = s.read ?? null;
       form = withSetup(form, s, r.ships.find((x) => x.id === s.ship));
       held = false;
-      readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
+      readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told), bonuses: s.bonuses ?? {} };
     } catch (e) {
       error = sayOf(e);
     }
   }
+
+  /** The station's own bonuses that were read with it: "Iron +8%, Gold −3%". */
+  const bonuses = $derived(
+    listed(
+      Object.entries(readNote?.bonuses ?? {})
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([ore, n]) => `${ore} ${t("amount.percent", { n: n > 0 ? `+${n}` : `−${-n}` })}`),
+    ),
+  );
 
   let busy = $state(false);
   // What the agent said went wrong, kept as what to say: it follows the language.
@@ -133,8 +142,10 @@
         process: form.process,
         minutes,
         cost: paid,
+        bonuses: readNote?.bonuses,
         lines: going.map((x) => ({ what: x.l.what, quality: x.l.quality, amount: x.amount, expected: x.yields })),
       });
+      if (bonuses) works.again++;
       clear();
       dirty = false;
       ondone();
@@ -166,6 +177,7 @@
     <div class="readnote" transition:fold class:partial={!readNote.complete || !!readNote.notes.length} role="status">
       <p>{t("refinery.capture.read_at", { complete: readNote.complete ? "yes" : "no", time: when(readNote.taken, { hour: "2-digit", minute: "2-digit" }) })}</p>
       {#each readNote.notes as n, i (i)}<p class="small">{n()}</p>{/each}
+      {#if bonuses}<p class="small">{t("refinery.capture.bonuses", { bonuses })}</p>{/if}
     </div>
   {/if}
   <div class="fields">

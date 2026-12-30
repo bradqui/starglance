@@ -48,6 +48,7 @@ def words(
         (235, 158, 28, station),
         (885, 153, 18, "REFINEMENT CENTER"),
         (232, 216, 14, "STATION PROFILE"),
+        (270, 257, 13, "MATERIAL"),
         (440, 255, 13, "YIELD"),
         (270, 285, 13, "Iron (Ore)"),
         (440, 283, 13, "+8%"),
@@ -307,6 +308,28 @@ def test_a_long_list_adds_up_over_several_captures():
         ("Beryl", 401, 140),
         ("Iron", 12, None),
     ]
+
+
+def test_the_stations_own_bonuses_are_read_beside_it():
+    """What it gives more or less of (decision 48V.1), apart from the ship's ore."""
+    assert parse().bonuses == {"Iron": 8, "Gold": 12}
+    some = [b if b.text != "+12%" else Box(440, 298, 470, 311, "\u22123%", 0.9) for b in boxes()]
+    assert screen.parse(some, ORES, PROCESSES).bonuses == {"Iron": 8, "Gold": -3}
+    some = [b if b.text != "+12%" else Box(440, 298, 470, 311, "12%", 0.9) for b in boxes()]
+    assert screen.parse(some, ORES, PROCESSES).bonuses == {"Iron": 8}, "more or less, who knows"
+    assert screen.parse([b for b in boxes() if b.text != "MATERIAL"], ORES, PROCESSES).bonuses == {}
+    assert suggest()["bonuses"] == {"Iron": 8, "Gold": 12}
+
+
+def test_bonuses_add_up_too_at_one_station():
+    before = json.loads(json.dumps(screen.carried(parse())))
+    before["bonuses"] = {"Iron": 5, "Tin": -4, "Nonsense": 3, "Quartz": "9", "Beryl": True}
+    setup = parse(going="9")
+    screen.go_on(setup, before)
+    assert setup.bonuses == {"Iron": 8, "Gold": 12, "Tin": -4}, "what's on the screen now counts"
+    setup = parse(station="ANOTHER STATION")
+    screen.go_on(setup, before)
+    assert setup.bonuses == {"Iron": 8, "Gold": 12}
 
 
 def test_another_work_order_starts_anew():

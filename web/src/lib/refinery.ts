@@ -104,6 +104,8 @@ export interface SetupRead {
   cost: number | null;
   /** That ship's lines that were read; `amount` and `out` in cSCU. */
   lines: { what: string; kind: string; quality: number | null; on: boolean; /** null: all of it. */ amount: number | null; out: number | null }[];
+  /** What the station gives more or less of, in percent by ore, of those on the screen. */
+  bonuses?: Record<string, number>;
   /** All that goes in was read, so what wasn't doesn't. */
   complete: boolean;
   notes: string[];

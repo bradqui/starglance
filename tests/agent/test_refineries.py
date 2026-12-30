@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 from pathlib import Path
 
@@ -66,6 +67,30 @@ def test_a_gateway_goes_by_its_system(known):
     assert (said["system"], said["located"]) == (None, False), "it could be either"
     typed = known.near(None, "Pyro Gateway (Nyx)")
     assert (typed["system"], typed["located"]) == ("Nyx", True)
+
+
+def test_what_you_read_yourself_counts_while_its_newer(known):
+    """Ore by ore (decision 48V.1), by the refinery's name as a job has it."""
+    near = functools.partial(known.near, None, ore=lambda n: n.split(" (")[0])
+    here = "MIC-L5 Modern Icarus Station"
+    was = by_name(near("Area 18"))[here]
+    assert (was["bonus"], was["read"]) == ({"Gold": 9, "Beryl": 12}, {})
+    later = NOW * 1000 + 5
+    mine = {here.upper(): {"Gold": [7, later], "Beryl": [1, 1000], "Tin": [-4, later]}}
+    row = by_name(near("Area 18", mine=mine))[here]
+    assert row["bonus"] == {"Gold": 7, "Beryl": 12, "Tin": -4}
+    assert row["read"] == {"Gold": later, "Tin": later}
+    assert (row["t"], row["old"]) == (was["t"], was["old"])
+    others = near("Area 18", mine={"Made Up Rest Stop": {"Gold": [7, later]}})
+    assert others == near("Area 18")
+
+
+def test_a_reading_at_a_gateway_needs_its_system(known):
+    later = NOW * 1000 + 5
+    either = known.near(None, mine={"Pyro Gateway": {"Tin": [5, later]}})
+    assert not any(r["read"] for r in either["refineries"]), "there are two of that name"
+    one = known.near(None, mine={"Pyro Gateway (Nyx)": {"Tin": [5, later]}})
+    assert [r["system"] for r in one["refineries"] if r["read"]] == ["Nyx"]
 
 
 def test_a_place_it_does_not_know(known):

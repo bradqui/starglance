@@ -66,6 +66,9 @@ class Setup:
     inert: int | None = None
     """cSCU of inert in it, which the terminal has beside the ship."""
     rows: list[Row] = field(default_factory=list)
+    bonuses: dict[str, int] = field(default_factory=dict)
+    """What the station gives more of, or less, in percent by ore: of the ones that were read, for
+    its list shows six at a time."""
 
     @property
     def quoted(self) -> bool:
@@ -89,6 +92,8 @@ def carried(setup: Setup) -> dict:
         "going": setup.going,
         "cost": setup.cost,
         "rows": [[r.what, r.sure, r.quality, r.amount, r.out] for r in setup.rows],
+        "place": setup.place,
+        "bonuses": setup.bonuses,
     }
 
 
@@ -96,7 +101,11 @@ def go_on(setup: Setup, before: object) -> None:
     """The terminal shows six rows of a list: the ones of the last captures that aren't on this one
     are added, while it's the same work order by what goes in and what that costs. ``before``:
     ``carried``, back from the page."""
-    if not isinstance(before, dict) or setup.going is None or before.get("going") != setup.going:
+    if not isinstance(before, dict):
+        return
+    if setup.place and before.get("place") == setup.place:
+        setup.bonuses = {**bonuses_of(before.get("bonuses")), **setup.bonuses}
+    if setup.going is None or before.get("going") != setup.going:
         return
     if None not in (setup.cost, before.get("cost")) and setup.cost != before.get("cost"):
         return
@@ -117,6 +126,16 @@ def go_on(setup: Setup, before: object) -> None:
                     same.amount = amount if same.amount is None else same.amount
                     same.out = out if same.out is None else same.out
     setup.rows = missing + setup.rows
+
+
+def bonuses_of(some: object) -> dict[str, int]:
+    """A refinery's bonuses as a page sends them back, of which only what can be one is taken."""
+    pairs = list(some.items())[:100] if isinstance(some, dict) else []
+    return {
+        k: v
+        for k, v in pairs
+        if k in ORES and isinstance(v, int) and not isinstance(v, bool) and 0 < abs(v) < 100
+    }
 
 
 def _squeezed(text: str) -> str:
@@ -279,6 +298,45 @@ def _rows(boxes: list[Box], ores: Iterable[str]) -> list[Row]:
     return out
 
 
+_BONUS = re.compile(r"([+\-\u2212\u2013])\s*([\dOoSBlI]{1,2})\s*%")
+
+
+def _bonuses(boxes: list[Box], ores: Iterable[str]) -> dict[str, int]:
+    """The station's own list, left of the setup: an ore, and how much more it gives there. One
+    without its sign isn't taken, for it could be either."""
+    head = _find(boxes, "MATERIAL")
+    if head is None:
+        return {}
+    level = [b for b in boxes if b.x0 > head.x1 and abs(b.cy - head.cy) < 1.2 * head.height]
+    over = _find(sorted(level, key=lambda b: b.x0), "YIELD")
+    if over is None:
+        return {}
+    end = _find(boxes, "REFINERYCAPACITY")
+    names = {_squeezed(o): o for o in ores}
+    out = {}
+    for b in boxes:
+        if b.cy <= head.cy or (end is not None and b.cy >= end.cy):
+            continue
+        if abs(b.x0 - head.x0) > 2.5 * head.height or (m := _ORE.match(b.text)) is None:
+            continue
+        hit, sure = nearest(read := _squeezed(m[1]), names)
+        value = next(
+            (
+                v
+                for x in boxes
+                if x.x0 >= b.x1 and x.x1 < over.x1 + head.height
+                if abs(x.cy - b.cy) < 0.7 * b.height
+                if (v := _BONUS.fullmatch(x.text.strip())) is not None
+            ),
+            None,
+        )
+        if hit and (sure or read in names) and value is not None:
+            n = whole(value[2]) or 0
+            if n:
+                out[names[hit]] = n if value[1] == "+" else -n
+    return out
+
+
 def parse(boxes: list[Box], ores: Iterable[str], processes: Iterable[str]) -> Setup | None:
     """What the setup says; None when that isn't the screen. Raises ``NoScreenshot`` when it's a
     refinery's, but not that far."""
@@ -291,7 +349,8 @@ def parse(boxes: list[Box], ores: Iterable[str], processes: Iterable[str]) -> Se
             "Get Quote, and capture again.",
             "refinery.read_no_work_order",
         )
-    out = Setup(rows=_rows(boxes, ores))
+    ores = list(ores)
+    out = Setup(rows=_rows(boxes, ores), bonuses=_bonuses(boxes, ores))
     if terminal is not None:
         left = [
             b for b in boxes if b.x1 < terminal.x0 and abs(b.cy - terminal.cy) < 2 * terminal.height
@@ -555,6 +614,7 @@ def suggest(
         "time": None if setup.minutes is None else _time(setup.minutes),
         "cost": setup.cost,
         "lines": lines,
+        "bonuses": setup.bonuses,
         "complete": complete,
         "notes": notes,
     }

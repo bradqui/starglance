@@ -25,6 +25,7 @@ line, the time and the cost.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import TYPE_CHECKING
 
@@ -97,6 +98,7 @@ class Refinery(Selling):
             ask.items("lines"),
             ask.body.get("minutes"),
             ask.body.get("cost"),
+            ask.body.get("bonuses"),
         )
 
     async def do_capture(self, ask: Ask) -> dict:
@@ -224,6 +226,28 @@ class Refinery(Selling):
 
     # ------------------------------------------------------------ jobs
 
+    def _keep_bonuses(self, db: sqlite3.Connection, place: str, bonuses: object, t: int) -> None:
+        """What the player read of a refinery's bonuses, each ore's with when (decision 48V.1)."""
+        from .toolrefineryscreen import bonuses_of
+
+        if not (new := bonuses_of(bonuses)):
+            return
+        known = self.bonuses().get(place, {})
+        every = {**known, **{ore: [n, t] for ore, n in new.items()}}
+        db.execute(
+            "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+            "VALUES ('mine', 'refinery', 'bonuses', ?, ?, ?)",
+            (place, json.dumps(every), t),
+        )
+
+    def bonuses(self) -> dict[str, dict[str, list[int]]]:
+        """By refinery, as it was named: each ore's bonus in percent, and when it was read."""
+        rows = self.store.db.execute(
+            "SELECT key, value FROM refs WHERE scope = 'mine' AND tool = 'refinery' "
+            "AND name = 'bonuses' ORDER BY updated"
+        )
+        return {r["key"]: json.loads(r["value"]) for r in rows}
+
     def start(
         self,
         ship: str,
@@ -232,10 +256,12 @@ class Refinery(Selling):
         lines: list,
         minutes: object,
         cost: object = None,
+        bonuses: object = None,
     ) -> dict:
         """A job started at the terminal: ``lines`` are what went in (``what``, ``quality``,
         ``amount`` in SCU, and ``expected``, the terminal's yield, or None), ``minutes`` the
-        time it shows, ``cost`` what was paid (None: not entered)."""
+        time it shows, ``cost`` what was paid (None: not entered).
+        ``bonuses``: the station's own, by ore in percent, when they were read with it."""
         led = self.ledger
         row = self._ship(ship)
         place = place.strip()
@@ -317,6 +343,7 @@ class Refinery(Selling):
                 ready_at=ready,
             )
             led.known(db, jid, t, place, self.sessions.where)
+            self._keep_bonuses(db, place, bonuses, t)
             kept, every = [], {}
             for key, amount, expected in takes:
                 took = led.take_from(db, cids, key, amount, source="assumed", t=t)
