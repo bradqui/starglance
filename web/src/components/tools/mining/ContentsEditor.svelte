@@ -27,6 +27,7 @@
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
+  import { exact, LEAST } from "../../../lib/scu";
   import { findNames } from "../../../lib/suggest.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
   import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
@@ -133,23 +134,22 @@
     // (Typed, and nothing left in the field: not a number either.)
     return k in draft ? (parseAmount(draft[k]) ?? NaN) : was(l);
   }
-  /** What a line's field starts from: what it has, to two places under 10 SCU and one from
-   * there, as the page writes SCU, and without the zeros at its end. */
+  /** What a line's field starts from: what it has, exactly, so that a field nobody touched
+   * says no other amount than the records do. */
   function shown(l: MLine): string {
     const k = lineKey(l);
     if (k in draft) return draft[k];
-    const x = was(l);
-    return typedAmount(Number(x.toFixed(Math.abs(x) < 10 ? 2 : 1)));
+    return typedAmount(exact(was(l)));
   }
   function set(l: MLine, v: string) {
     draft = { ...draft, [lineKey(l)]: v };
   }
   function step(l: MLine, by: number) {
     const v = value(l);
-    set(l, typedAmount(Math.max(0, Math.round(((Number.isNaN(v) ? 0 : v) + by) * 100) / 100)));
+    set(l, typedAmount(Math.max(0, exact((Number.isNaN(v) ? 0 : v) + by))));
   }
   const delta = (l: MLine) => value(l) - was(l);
-  const changed = (l: MLine) => Number.isNaN(value(l)) || Math.abs(delta(l)) >= 0.005;
+  const changed = (l: MLine) => Number.isNaN(value(l)) || Math.abs(delta(l)) > LEAST;
   const bad = $derived(rows.some((l) => Number.isNaN(value(l))));
   $effect(() => {
     dirty = rows.some(changed) || added.length > 0;
@@ -165,9 +165,9 @@
     }
     const sign = (x: number) => (x >= 0 ? "+" : "−") + scu(Math.abs(x));
     const parts = [];
-    if (Math.abs(ore) >= 0.005) parts.push(t("quarryform.contents.change.ore", { change: sign(ore) }));
-    if (Math.abs(inert) >= 0.005) parts.push(t("quarryform.contents.change.inert", { change: sign(inert) }));
-    if (ore >= 0.005 && unmined) parts.push(t(`quarryform.contents.unmined.${unmined}`));
+    if (Math.abs(ore) > LEAST) parts.push(t("quarryform.contents.change.ore", { change: sign(ore) }));
+    if (Math.abs(inert) > LEAST) parts.push(t("quarryform.contents.change.inert", { change: sign(inert) }));
+    if (ore > LEAST && unmined) parts.push(t(`quarryform.contents.unmined.${unmined}`));
     return parts.length ? parts.join(" · ") : t("quarryform.contents.no_changes");
   });
 
@@ -322,7 +322,9 @@
         const k = lineKey(l);
         keys.add(k);
         if (!rows.some((x) => lineKey(x) === k) && !more.some((x) => lineKey(x) === k)) more.push(l);
-        next[k] = amount;
+        // The game's panel has two places and the records three: the same amount is no change.
+        const had = was(l);
+        next[k] = had > LEAST && parseAmount(amount) === Math.round(had * 100) / 100 ? typedAmount(exact(had)) : amount;
       };
       for (const l of s.lines) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0, ...marks(l) }, typedAmount(l.amount));
       for (const l of s.unread) place({ what: l.what, kind: l.kind, quality: l.quality, amount: 0, ...marks(l) }, "");
@@ -360,7 +362,7 @@
     error = null;
     try {
       const lines = rows
-        .map((l) => ({ what: l.what, kind: l.kind, quality: l.quality, amount: Math.round(value(l) * 100) / 100 }))
+        .map((l) => ({ what: l.what, kind: l.kind, quality: l.quality, amount: exact(value(l)) }))
         .filter((l) => l.amount > 0);
       await miningCall({ action: "update", target: target.id, lines });
       // The new state arrives in the live feed and resets the draft.

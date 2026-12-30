@@ -309,7 +309,7 @@
 {/snippet}
 
 {#snippet liveries(ship: DockShip)}
-  <LiveryPanel {ship} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} bind:look={pick.part} drawn={three} state={coatState} now={host.now} {where} prefs={host.prefs} back={!flank} {adds} onfit={(loadout) => Object.assign(pick, { loadout })} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+  <LiveryPanel {ship} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} bind:look={pick.part} drawn={three} state={coatState} now={host.now} {where} prefs={host.prefs} back={!flank} led={three && single} {adds} onfit={(loadout) => Object.assign(pick, { loadout })} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
 {/snippet}
 
 {#snippet list()}
@@ -402,7 +402,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} onback={() => Object.assign(pick, { at: "", spot: "", part: "" })} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">{t("spacedock.ship.looking")}</p>
@@ -441,7 +441,7 @@
 
 <style>
   .dock {
-    scroll-margin-top: 72px; /* the top bar stays over the page */
+    scroll-margin-top: calc(var(--top-h, 46px) + 26px + var(--safe-top)); /* the top bar stays over the page */
   }
   .cols {
     position: relative;

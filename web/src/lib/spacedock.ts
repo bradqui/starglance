@@ -497,6 +497,11 @@ export function sortsFor(parts: FitPart[]): { id: string; label: string }[] {
     { id: "name", label: t("market.sort.name") },
   ];
 }
+/** The parts whose name has every word that's typed, in any order; all of them with none. */
+export function partsLike(parts: FitPart[], typed: string): FitPart[] {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? parts.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))) : parts;
+}
 export function sortParts(parts: FitPart[], by: string): FitPart[] {
   const value = (p: FitPart): number => {
     if (by === "name") return 0;

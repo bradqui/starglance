@@ -225,7 +225,7 @@ Two things are exceptions, chosen so the bar has no empty space and related thin
   - dialogs are full-screen sheets (each dialog's `:global(html.phone)` rule);
   - every target is at least 44 px to tap (the `tap` area counts);
   - nothing scrolls sideways or sits off the screen;
-  - the page keeps out of the notch and home indicator (`--safe-top` and friends);
+  - the page keeps out of the notch and home indicator (`--safe-top` and friends), and what stays in view under the top bar keeps clear of it (`--top-h`, its height, which changes with the place and warnings under it);
   - what you act on comes first: where a page stacks, put what needs the person (an op's *Needs you*) before the lists, and fold long lists to their first few with *Show more*.
 - **Something not shown is not built.** Use `{#if}`, not `display: none`, for anything heavy. A scrolling list gives heavy things only to the rows in view.
 

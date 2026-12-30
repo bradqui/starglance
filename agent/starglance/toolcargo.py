@@ -26,7 +26,7 @@ from .toolblueprints import plain
 from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded
+from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
 from .toolmaterials import QUALITY_MAX, unknown_ore
 from .toolsales import price_of
 from .toolships import Aboard, Destroyed, pods
@@ -612,7 +612,14 @@ class Cargo(Changing):
             "removable": self._changes(h, also) and (self._yours(h) or self._removable(h, also)),
             "mine": self._yours(h),
             **(unknown_ore(h["what"]) if h["kind"] in MATERIAL else {}),
+            **({"piece": True} if self._piece(h) else {}),
         }
+
+    def _piece(self, h: sqlite3.Row) -> bool:
+        """Material that's counted in pieces: an item with a quality, or one recipes take."""
+        return h["kind"] == "item" and (
+            h["quality"] is not None or h["what"].casefold() in self.sessions.blueprints.pieces
+        )
 
     def state(self) -> dict:
         led, since = self.ledger, self._since()
@@ -733,12 +740,18 @@ class Cargo(Changing):
 
     def do_materials(self, ask: Ask) -> dict:
         """Every material to pick from, to add some. Asking is when the player's game files are
-        read, once per build."""
+        read, once per build. What recipes take by the piece is among them, as an ``item``."""
         self.sessions.bought.read_goods()
+        if (reading := getattr(ask.desk, "recipes", None)) is not None:
+            reading.touch()
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         sold = [m.name for m in catalog.materials.values()] if catalog is not None else []
         every = self.sessions.bought.materials.every(sold)
-        return {"all": [{"name": m.name, "kind": m.kind, "id": m.id} for m in every]}
+        pieces = self.sessions.blueprints.pieces.values()
+        return {
+            "all": [{"name": m.name, "kind": m.kind, "id": m.id} for m in every]
+            + [{"name": name, "kind": "item", "id": rid} for name, rid in sorted(pieces)]
+        }
 
     # ------------------------------------------------------------ what a page sent, checked
 
@@ -857,7 +870,7 @@ class Cargo(Changing):
         if h["unit"] == "SCU":
             have = h["amount"]
             n = have if n is None else rounded(ask.number("amount"))
-            if not EPS < n <= have + EPS:
+            if not EPS < n <= have + slack(have):
                 raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
             return have if n >= have - EPS else n
         have = int(h["amount"])
@@ -930,7 +943,8 @@ class Cargo(Changing):
 
     def do_add(self, ask: Ask) -> dict:
         """Something you have, typed or picked from the price lists. It cost nothing here: what
-        was bought for a list is entered in Requisitions."""
+        was bought for a list is entered in Requisitions. What's mined by hand is counted in
+        pieces and has a quality, so it's an item with one (decision 468.1)."""
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         name = " ".join(ask.text("name").split())[:MAX_TEXT]
         if not name:
@@ -949,14 +963,18 @@ class Cargo(Changing):
             raise Invalid(
                 "How many? A whole number from 1 to {most}.", "tools.bad_count", most=most
             )
+        quality = self._quality(ask) if kind == "item" else None
         into, place = self._where(ask, kind)
         own = thing is not None and games_own(thing.id)
+        # By the id recipes ask for it by: the price lists can have the name for goods by the SCU.
+        piece = self.sessions.blueprints.pieces.get(name.casefold()) if kind == "item" else None
 
         def work(db, touched, t):
-            details = {"id": thing.id} if thing is not None and not own else {}
-            what_id = f"uuid:{thing.id}" if own else None
+            details = {"id": thing.id} if thing is not None and not own and not piece else {}
+            what_id = f"uuid:{piece[1]}" if piece else f"uuid:{thing.id}" if own else None
             for count in [1] * n if kind == "ship" else [n]:
-                eid = self._enter(db, touched, t, kind, name, what_id, count, **details)
+                what = piece[0] if piece else name
+                eid = self._enter(db, touched, t, kind, what, what_id, count, quality, **details)
                 self._put(db, touched, eid, kind, into["id"] if into else None, place, t)
                 made = self.sessions.take_up(db, touched, eid)
             data = {"what": name, "kind": kind, "amount": n, **self._to(into, place)}
@@ -970,26 +988,29 @@ class Cargo(Changing):
 
         return self._change("added", work)
 
+    @staticmethod
+    def _quality(ask: Ask) -> int | None:
+        """A quality that was typed; None: none was."""
+        q = ask.body.get("quality")
+        if q is not None and (
+            isinstance(q, bool) or not isinstance(q, int) or not 0 <= q <= QUALITY_MAX
+        ):
+            raise Invalid(
+                "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
+            )
+        return q
+
     def _add_material(self, ask: Ask, name: str) -> dict:
         """Ore, refined material or a trade good you have, by the SCU (decision 448.1): the entry a
         job, a ship's update or a purchase would make."""
         m = self.sessions.bought.materials.of(name, ask.text("item"), ask.text("kind"))
-        n, quality = ask.body.get("amount"), ask.body.get("quality")
+        n = ask.body.get("amount")
         number = isinstance(n, int | float) and not isinstance(n, bool)
         if not number or not EPS < n <= MAX_AMOUNT:
             raise Invalid(
                 "How much? SCU, up to {most}.", "shopping.bad_amount", most=short(MAX_AMOUNT)
             )
-        if m.kind == COMMODITY:
-            quality = None
-        if quality is not None and (
-            isinstance(quality, bool)
-            or not isinstance(quality, int)
-            or not 0 <= quality <= QUALITY_MAX
-        ):
-            raise Invalid(
-                "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
-            )
+        quality = self._quality(ask) if m.kind != COMMODITY else None
         n, (into, place) = rounded(n), self._where(ask, m.kind)
 
         def work(db, touched, t):
@@ -1016,7 +1037,16 @@ class Cargo(Changing):
         return self._change("added", work)
 
     def _enter(
-        self, db, touched: Touched, t: int, kind: str, what: str, what_id: str | None, n=1, **own
+        self,
+        db,
+        touched: Touched,
+        t: int,
+        kind: str,
+        what: str,
+        what_id: str | None,
+        n=1,
+        quality: int | None = None,
+        **own,
     ) -> str:
         """A new entry, by hand. A ship can hold things, so it has a name of its own."""
         eid = self.ledger.add(
@@ -1025,6 +1055,7 @@ class Cargo(Changing):
             what,
             what_id=what_id,
             amount=n,
+            quality=quality,
             t=t,
             source="entered",
             whose=self.sessions.handle,

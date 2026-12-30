@@ -33,7 +33,7 @@ from .errors import Invalid, did, scu
 from .placelist import alike
 from .toolblueprints import KEEPER as LEDGER
 from .toolblueprints import UUID
-from .toolledger import COMMODITY, EPS, FITTED, rounded, who
+from .toolledger import COMMODITY, EPS, FITTED, rounded, slack, who
 from .toolsales import price_of
 from .toolstore import NotNow
 
@@ -360,7 +360,7 @@ class SalesSeen:
             return self._items(ask, rows, lots, stock)
         have = rounded(sum(x.row["amount"] for x in lots))
         n = have if ask.body.get("amount") is None else rounded(ask.number("amount"))
-        if not EPS < n <= have + EPS:
+        if not EPS < n <= have + slack(have):
             raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
         got = round(sum(r["amount"] for r in rows))
         parts, left = [], min(n, have)
