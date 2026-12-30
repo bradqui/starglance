@@ -304,7 +304,8 @@
     display: flex;
     flex-direction: column;
     border-top: 1px solid var(--line);
-    scroll-margin-top: 64px;
+    --under: calc(var(--top-h, 46px) + 4px + var(--safe-top)); /* the top bar's foot, on a phone */
+    scroll-margin-top: calc(var(--under) + 14px);
   }
   .sight {
     position: relative;
@@ -332,11 +333,22 @@
   /* A livery is picked by looking at the ship, so it stays while the list goes by under it. */
   .stay > .sight {
     position: sticky;
-    top: 64px;
+    top: calc(var(--under) + 14px);
     z-index: 1;
     background: var(--bg);
-    box-shadow: 0 -14px 0 var(--bg); /* up to the top bar */
     border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  }
+  /* Nothing shows between the top bar and the ship. While the ship isn't up there this is behind
+     it, and never over the ship's figures above. */
+  .stay::before {
+    content: "";
+    flex: none;
+    position: sticky;
+    top: var(--under);
+    z-index: 1;
+    height: 14px;
+    margin-bottom: -14px;
+    background: var(--bg);
   }
   .flank > .sight {
     position: absolute;

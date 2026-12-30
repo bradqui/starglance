@@ -441,7 +441,7 @@
 
 <style>
   .dock {
-    scroll-margin-top: 72px; /* the top bar stays over the page */
+    scroll-margin-top: calc(var(--top-h, 46px) + 26px + var(--safe-top)); /* the top bar stays over the page */
   }
   .cols {
     position: relative;
