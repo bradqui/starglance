@@ -1,5 +1,5 @@
-"""The refineries' bonuses, distances and prices, for the best one for your ore (decisions 469.1 and 469.2).
-Every bonus, distance and price here is made up (tools/fake_uex.py)."""
+"""The refineries' bonuses, distances and prices, for the best one for your ore
+(decisions 469.1 and 469.2). Every bonus, distance and price here is made up (tools/fake_uex.py)."""
 
 from __future__ import annotations
 
