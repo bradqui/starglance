@@ -10,8 +10,7 @@ from starglance.publiclists import PublicLists
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY
 from starglance.toolmaterials import Materials, ore_of, single
-from starglance_shared import uex
-from starglance_shared.prices import EACH, HAND, MATERIALS, PICKED, Catalog, Price, Thing
+from starglance_shared.prices import HAND, MATERIALS, PICKED, Catalog, Price, Thing
 
 from .test_crafting import GUN, part, recipe
 from .test_recipes import SHOP
@@ -81,14 +80,6 @@ def test_what_isnt_a_gem_stays_where_it_was():
     assert rows(market, "plant") == [
         ("Example Plant", MATERIALS, "uex-c5"),
         ("Example Plant", "Other", TOY),
-    ]
-
-
-def test_something_a_shop_sells_is_never_the_gem():
-    sold = Thing("uex-i9", "Example Gem", "Misc", "Souvenirs", offers=[Price(1, 9, 1, "buy", "")])
-    assert rows(lists(sold=[sold]), "gem") == [
-        ("Example Gem", MATERIALS, GEM),
-        ("Example Gem", "Misc", "uex-i9"),
     ]
 
 
@@ -238,7 +229,7 @@ def test_whats_harvested_is_had_by_the_piece_with_a_quality_even_zero():
 def test_whats_harvested_can_still_be_had_in_boxes():
     market = grown()
     shop = shop_of(market)
-    for ask in ({}, {"unit": "SCU"}, {"way": "buy", "shop": 1}):
+    for ask in ({}, {"unit": "SCU"}, {"way": "buy", "shop": 1, "unit": "SCU"}):
         shop.do(
             "add",
             list=shop.lists()[0]["id"] if shop.lists() else None,
@@ -264,9 +255,8 @@ def test_whats_harvested_can_still_be_had_in_boxes():
     [
         lambda: grown({ROOT_GOODS: FILES[ROOT_GOODS]}),
         lambda: grown({ROOT_ITEM: {"name": "Example Root", "kind": "rest"}}),
-        lambda: grown(form=EACH),
     ],
-    ids=["no item", "an item of another type", "sold one by one"],
+    ids=["no item", "an item of another type"],
 )
 def test_what_it_doesnt_say_for_sure_stays_by_the_scu(market):
     assert shop_of(market()).tools.bought.piece("Example Root") is None
@@ -294,16 +284,7 @@ def test_a_fang_no_price_list_has_is_there_all_the_same():
     assert (line["unit"], line["form"], [h["n"] for h in line["have"]]) == ("count", "piece", [2])
     boxed = shop.tools.bought.market.boxed
     assert boxed("Example Fang (Adult)") is None, "there's no commodity to be in a box"
-    sold = Thing("uex-i3", "Example Fang (Adult)", "Misc", "Misc", offers=ROOT.offers)
-    assert single(files, [], [sold]) == []
-
-
-def test_goods_only_the_game_has_and_shops_sell_one_by_one_are_left_alone():
-    sold = Thing("uex-i3", "Example Root", "Misc", "Misc", offers=ROOT.offers)
-    market = lists(sold=[sold], found={})
-    market.trade(FILES)
-    (root,) = [t for t in market.catalog.rare.values() if t.name == "Example Root"]
-    assert (root.form, root.category) == (EACH, "Other")
+    assert single(files, []) == [(SHELL, "Example Fang (Adult)")]
 
 
 def test_a_box_of_goods_is_the_goods():
@@ -311,19 +292,6 @@ def test_a_box_of_goods_is_the_goods():
     market = lists(ROOT, found={SHELL: loot("Example Root", "Cargo")})
     assert rows(market, "root") == [("Example Root", MATERIALS, "uex-c5")]
     assert shop_of(market).tools.bought.piece("Example Root") is None
-
-
-def test_uex_says_which_goods_are_sold_one_by_one_too():
-    item = {"id": 1, "at": 1, "price": 5, "t": NOW, "cat": 1, "name": "Example Fruit"}
-    goods = [
-        {"id": n, "name": x, "kind": "Food", "is": "", "mined": ""}
-        for n, x in ((1, "Example Fruit"), (2, "Example Meal"))
-    ]
-    catalog = uex.catalog({"terminals": [SHOP], "items_prices_all": [item], "commodities": goods})
-    assert {t.name: t.form for t in catalog.goods.values()} == {
-        "Example Fruit": EACH,
-        "Example Meal": "",
-    }
 
 
 @pytest.mark.parametrize(("name", "form"), [("Glowite (Ore)", "ore"), ("Glowite", "refined")])

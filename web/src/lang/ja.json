@@ -5648,6 +5648,7 @@
   "market.row.listed_on": "{list}：{n}",
   "market.row.from": "{price}から",
   "market.scu.per": "1 SCUあたり",
+  "market.each": "1個あたり",
   "market.scu.boxes": "箱のサイズ：{sizes} SCU",
   "market.scu.amount": "量（SCU）",
   "market.scu.add": "リストに追加",

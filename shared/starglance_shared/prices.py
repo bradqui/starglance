@@ -14,7 +14,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Callable, Container, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 from .models import Location
@@ -29,10 +29,9 @@ MATERIALS = "Commodities"
 OTHER = "Other"
 GROWN = "Plants and animals"
 """The group of what only the game's files have by the piece: ``uex.KINDS`` says it of the rest."""
-HAND, PICKED, EACH = "hand", "picked", "each"
+HAND, PICKED = "hand", "picked"
 """A commodity's forms: mined by hand, so had in pieces and not by the SCU; and picked up the same
-way, by a source that doesn't say it's raw, so it's that unless it's one of the ores. ``EACH``:
-shops sell it one by one too, which is an entry of its own (decision 488.2)."""
+way, by a source that doesn't say it's raw, so it's that unless it's one of the ores."""
 CARGO = "Cargo"
 """The game's type for goods in a box."""
 MISSPELLED = {"Caranite": "Carinite"}
@@ -158,10 +157,15 @@ class Thing:
     """A ship's SCU of cargo, which is all its ``note`` says ("96 SCU of cargo"): the number
     by itself, for a page in another language to say."""
     form: str = ""
-    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, ``PICKED``, ``EACH``, or
-    nothing."""
+    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, ``PICKED``, or nothing."""
     aka: tuple[str, ...] = ()
     """Other spellings it's found by."""
+
+    def priced(self, unit: str) -> Thing:
+        """It, with only the prices for ``unit``: "SCU", or one of it. What's sold both ways has
+        both (decision 491.1), and they're never compared."""
+        some = [o for o in self.offers if bool(o.box) == (unit == "SCU")]
+        return self if len(some) == len(self.offers) else replace(self, offers=some)
 
 
 class Catalog:
@@ -204,8 +208,11 @@ class Catalog:
         is the thing's can change with a build of the game), and the Ledger's blueprints go by
         them."""
         self._pieces: dict[str, Thing] = {}
-        """The commodities that are had by the piece (``by_piece``), by the game's ids for them and
-        by their names."""
+        """The commodities that are had by the piece (``by_piece``), by their names."""
+        self._piece_ids: dict[str, Thing] = {}
+        """And by the other ids each has: the game's, and that of what the shops sell one by one."""
+        self._joined: dict[str, Thing] = {}
+        """Those shops sell one by one too, as they were without that, by their ids here."""
         self._items: dict[str, str] = {}
         """And the game's id for the item each one is, where nobody sells that."""
         self.also = also or {}
@@ -226,6 +233,8 @@ class Catalog:
         self.rare: dict[str, Thing] = {}
         """And those only the player's game files have (``trade``)."""
         self._index(self.goods.values())
+        self._listed = self.things
+        """All that's sold one by one, also what's a commodity here."""
         self._by_name = {t.name.casefold(): t for t in self.things.values()}
 
         # Where a place or a moon is, by the names the game shows.
@@ -263,14 +272,13 @@ class Catalog:
     def trade(self, rare: Iterable[tuple[str, str]]) -> None:
         """The commodities no source knows, by the game's id and their names."""
         self.rare = {i: Thing(i, name, MATERIALS, OTHER) for i, name in rare if i not in self.goods}
-        for t in self.rare.values():
-            t.form = EACH if t.name.casefold() in self._by_name else ""
         self._index(self.rare.values())
         self._find_twins()
 
     def fold(self, same: dict[str, str]) -> None:
         """Which commodities are another one by a second name, by their ids here (decision 489.1).
         They're found by both names. Said again, it's that and no more."""
+        self._part()
         for tid, (thing, other) in self._folded.items():
             self.goods[tid] = thing
             other.aka = tuple(x for x in other.aka if x != thing.name)
@@ -284,20 +292,42 @@ class Catalog:
         """Which commodities are had by the piece, by their ids here, with the game's own ids for
         each. The game has an item for such a one besides, which would be here a second time
         (decision 488.1)."""
+        self._part()
         every = {**self.goods, **self.rare}
-        self._pieces = {}
+        self._pieces, self._piece_ids = {}, {}
+        sold: dict[str, list[Thing]] = {}
+        for t in self._listed.values():
+            sold.setdefault(t.name.casefold(), []).append(t)
         for gid in some.keys() & self.rare.keys():
             self.rare[gid].category = GROWN
         self._index(self.rare.values())
         for gid, ids in some.items():
-            self._pieces |= dict.fromkeys((every[gid].name.casefold(), *ids), every[gid])
+            thing, name = every[gid], every[gid].name.casefold()
+            if singles := [t for t in sold.get(name, ()) if t.section != SHIPS]:
+                self._joined[gid] = thing
+                offers = [o for t in (*singles, thing) for o in t.offers]
+                thing = replace(thing, offers=offers)
+                (self.goods if gid in self.goods else self.rare)[gid] = thing
+            self._pieces[name] = thing
+            self._piece_ids |= dict.fromkeys((*ids, *(t.id for t in singles)), thing)
+        gone = {t.id for t in self._piece_ids.values()} | self._piece_ids.keys()
+        self.things = {i: t for i, t in self._listed.items() if i not in gone}
+        self._by_name = {t.name.casefold(): t for t in self.things.values()}
         self._shelve()
+
+    def _part(self) -> None:
+        """Before it's said anew: what's sold one by one is apart from the commodities again."""
+        for gid, thing in self._joined.items():
+            (self.goods if gid in self.goods else self.rare)[gid] = thing
+        self._joined = {}
+        self.things = self._listed
+        self._by_name = {t.name.casefold(): t for t in self.things.values()}
 
     def _commodity(self, rid: str, item: dict) -> Thing | None:
         """The commodity that an item nobody sells is: one that's had by the piece, or a box of it,
         which the game has as cargo. Never by its name alone."""
         name = item["name"].casefold()
-        if (thing := self._pieces.get(rid) or self._pieces.get(name)) is not None:
+        if (thing := self._piece_ids.get(rid) or self._pieces.get(name)) is not None:
             return thing
         if type_of(item) != CARGO:
             return None
@@ -334,7 +364,7 @@ class Catalog:
                 return thing
             return thing if SHELVES.get(type_of(item), ("", ""))[1] == thing.category else None
 
-        self._merged = {i: t for i, t in self._pieces.items() if games_own(i)}
+        self._merged = dict(self._piece_ids)
         self._items = {}
         for known, crafted in ((self._made, True), (self._found, False)):
             for rid, item in known.items():
@@ -454,7 +484,7 @@ class Catalog:
     def _offer(self, thing: Thing, o: Price, rings: dict[int, int] | None) -> dict:
         s = self.shops[o.at]
         days = self.old_days.get(
-            {SHIPS: o.way, MATERIALS: "material"}.get(thing.section, "item"), OLD_DAYS
+            o.way if thing.section == SHIPS else "material" if o.box else "item", OLD_DAYS
         )
         return {
             "at": o.at,
@@ -476,8 +506,12 @@ class Catalog:
         """What a page picked here, sold or not."""
         for among in (self.things, self.unsold, self._merged, self.goods, self.rare, self.also):
             if (thing := among.get(tid)) is not None:
-                return thing
-        return self._folded[tid][1] if tid in self._folded else None
+                break
+        else:
+            thing = self._folded[tid][1] if tid in self._folded else None
+        # As it is now: with what shops ask for one, where they sell that too.
+        among = self.goods if thing is not None and thing.id in self.goods else self.rare
+        return among.get(thing.id, thing) if thing is not None else None
 
     def game_id(self, tid: str) -> str:
         """The game's id for the item that a commodity here is as well; "" for none."""
@@ -487,10 +521,14 @@ class Catalog:
         """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
         A source's own number only picks between two of one name. What somebody sells first,
         then the rest."""
+        known = self._merged.get(tid)
+        if known is not None and not games_own(tid) and known.name.casefold() != name.casefold():
+            known = None  # the number is another thing's now
         return (
             self._sold(tid, name)
-            or self._merged.get(tid)
+            or known
             or self._among(self.unsold, self._unsold_named, tid, name)
+            or self._pieces.get(name.casefold())
         )
 
     def _sold(self, tid: str, name: str) -> Thing | None:
@@ -599,11 +637,18 @@ class Catalog:
         if sort == "name":
             return lambda f: (f[0], f[1].keys)
         if sort == "price" or rings is None:
-            return lambda f: (f[0], f[3] is None, f[3].price if f[3] else 0, f[1].keys)
+            # What's priced by the SCU after what's priced for one: they don't compare.
+            return lambda f: (
+                f[0],
+                f[3] is None,
+                bool(f[3] and f[3].box),
+                f[3].price if f[3] else 0,
+                f[1].keys,
+            )
         return lambda f: (
             f[0],
             f[2] is None,
-            (rings[f[2].at], f[2].price) if f[2] else (),
+            (rings[f[2].at], bool(f[2].box), f[2].price) if f[2] else (),
             f[1].keys,
         )
 
@@ -663,7 +708,9 @@ class Catalog:
             if not looked_for:
                 continue
             # A ship's rent and its price aren't compared: buying is the price it's known by.
+            # Nor is one of it and an SCU: one is, where somebody sells that.
             bought = [o for o in offers if o.way == "buy"] or offers
+            bought = [o for o in bought if not o.box] or bought
             low = min(bought, key=lambda o: o.price, default=None)
             near = low
             if rings and bought:

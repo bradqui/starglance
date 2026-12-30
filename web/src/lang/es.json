@@ -5648,6 +5648,7 @@
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "desde {price}",
   "market.scu.per": "por UCE",
+  "market.each": "por unidad",
   "market.scu.boxes": "Cajas: {sizes} UCE",
   "market.scu.amount": "Cantidad (UCE)",
   "market.scu.add": "Añadir a la lista",

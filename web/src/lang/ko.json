@@ -5648,6 +5648,7 @@
   "market.row.listed_on": "{list}: {n}",
   "market.row.from": "{price}부터",
   "market.scu.per": "SCU당",
+  "market.each": "개당",
   "market.scu.boxes": "상자: {sizes} SCU",
   "market.scu.amount": "양 (SCU)",
   "market.scu.add": "목록에 추가",
