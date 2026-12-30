@@ -379,7 +379,8 @@ export function shown(s: ShoppingPart | null, list: string | null): List | null 
 /** One item is one item by the game's id, else by its name too: a source's number may go to
  * another item (decision 290.4). */
 const GAME_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
-function isIt(l: Line, thing: { id: string; name: string }): boolean {
+function isIt(l: Line, thing: { id: string; name: string; piece?: string | null }): boolean {
+  if (thing.piece && l.ref === thing.piece) return !isPrint(l);
   return !isPrint(l) && l.ref === thing.id && (GAME_ID.test(l.ref) || l.what.toLowerCase() === thing.name.toLowerCase());
 }
 
@@ -418,7 +419,7 @@ export function forName(f: { id: string; what: string }): string {
 }
 
 /** The open lists that want something, with how many. */
-export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string }): { list: string; amount: number; met: number; unit: string }[] {
+export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: string; piece?: string | null }): { list: string; amount: number; met: number; unit: string }[] {
   return (s?.lists ?? [])
     .filter((l) => !l.done)
     .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met, unit: x.unit })));

@@ -8,6 +8,7 @@ import type { Sentence } from "./didsay";
 import { fixed, t, whole } from "./lang/lang.svelte";
 import type { OreSeen } from "./sold";
 import type { Sale } from "./sales";
+import { scuText } from "./scu";
 import { toolCall, type Also, type Materials, type ToolResult, type UndoState } from "./tools.svelte";
 import { madeName, whatAt, type Named } from "./toolwords";
 
@@ -143,7 +144,7 @@ export interface AboardTold {
  * the agent sends beside its phrase, and the phrase as it came from an agent that sends none. */
 export function aboardSaid(came: string | undefined, told: AboardTold | undefined): string {
   if (!told || typeof told.bags !== "number" || !Array.isArray(told.things) || typeof told.scu !== "number") return came ?? "";
-  return andList([told.bags ? t("ledger.holds.bags", { n: told.bags }) : "", thingsSaid(told.things), told.scu ? t("ledger.holds.scu", { amount: fixed(told.scu, 2) }) : ""].filter(Boolean));
+  return andList([told.bags ? t("ledger.holds.bags", { n: told.bags }) : "", thingsSaid(told.things), told.scu ? t("ledger.holds.scu", { amount: scuText(told.scu) }) : ""].filter(Boolean));
 }
 
 /** "a, b and c". */
@@ -277,17 +278,9 @@ export function parseQuality(s: string): number | null {
 
 export const lineKey = (l: { what: string; kind: string; quality: number | null }) => `${l.kind}|${l.what}|${l.quality ?? ""}`;
 
-/** 12.3 (SCU to one place; two under 10), as the language on show writes it (12,3 in French).
- * It's for showing: a field that's typed in and read back takes `scuPlain`. */
-export function scu(x: number): string {
-  const a = Math.abs(x);
-  return a < 0.005 ? "0" : fixed(x, a < 10 ? 2 : 1);
-}
-/** The same with a point, whatever the language: for what code reads back as a number. */
-export function scuPlain(x: number): string {
-  const a = Math.abs(x);
-  return a < 0.005 ? "0" : a < 10 ? x.toFixed(2) : x.toFixed(1);
-}
+/** 12.3: an amount in SCU for a gauge or a table, to one place; two under 10, and as exact as
+ * it's kept under 1 (`scuText`). For showing: a field starts from `exact`. */
+export const scu = (x: number): string => scuText(x, Math.abs(x) < 10 ? 2 : 1);
 /** 1.24M, 160k, 940. */
 export function auec(x: number): string {
   const a = Math.abs(x);

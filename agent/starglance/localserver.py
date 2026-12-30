@@ -63,7 +63,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
-from starglance_shared.prices import MAX_ROWS
+from starglance_shared.prices import MATERIALS, MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv, words
@@ -1083,21 +1083,21 @@ class LocalServer:
             v = ask.get(name, "")
             return int(v) if v.isdecimal() and len(v) < 7 else default
 
-        return web.json_response(
-            self.lists.catalog.search(
-                self._where(),
-                q=ask.get("q", "")[:80],
-                section=ask.get("section", ""),
-                category=ask.get("category", ""),
-                way=ask.get("way", ""),
-                here=ask.get("here") == "1",
-                ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
-                only=self.lists.fitting(fits) if fits else None,
-                sort=ask.get("sort", "near"),
-                offset=number("offset", 0),
-                limit=number("limit", 40),
-            )
+        found = self.lists.catalog.search(
+            self._where(),
+            q=ask.get("q", "")[:80],
+            section=ask.get("section", ""),
+            category=ask.get("category", ""),
+            way=ask.get("way", ""),
+            here=ask.get("here") == "1",
+            ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
+            only=self.lists.fitting(fits) if fits else None,
+            sort=ask.get("sort", "near"),
+            offset=number("offset", 0),
+            limit=number("limit", 40),
         )
+        rows = [{**r, "piece": self._by_piece(r)} for r in found["rows"]]
+        return web.json_response({**found, "rows": rows})
 
     async def _finder_item(self, request: web.Request) -> web.Response:
         if "about" in request.query:
@@ -1113,7 +1113,15 @@ class LocalServer:
                 "finder.not_sold",
             )
         fits = self.lists.goes_on(tid, self._your_ships())
-        return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
+        more = {"fits": fits, "stats": self.lists.stats(tid), "piece": self._by_piece(item)}
+        return web.json_response({**item, **more})
+
+    def _by_piece(self, thing: dict) -> str | None:
+        """For goods that are mined by hand, so counted in pieces and never by the SCU (468.1):
+        the game's id a list has them by."""
+        pieces = self.tools.blueprints.pieces if self.tools is not None else {}
+        one = pieces.get(thing["name"].casefold()) if thing["section"] == MATERIALS else None
+        return one[1] if one is not None else None
 
     def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for

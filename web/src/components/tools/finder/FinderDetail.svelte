@@ -55,10 +55,12 @@
 
   /** Sold by the SCU, in boxes (decision 454.1). */
   const goods = $derived(item?.section === MATERIALS);
+  /** Mined by hand, so it goes on a list by the piece, and no shop has it (468.1). */
+  const piece = $derived(!!item?.piece);
   let amount = $state(1);
   let scu = $state("");
   /** How many go on a list, or how much; of goods 1 SCU until it's said. */
-  const many = $derived(!goods ? amount : scu.trim() ? parseScu(scu) : 1);
+  const many = $derived(!goods || piece ? amount : scu.trim() ? parseScu(scu) : 1);
   const itemId = $derived(item?.id);
   $effect(() => {
     void itemId;
@@ -115,7 +117,12 @@
     <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: much(w.amount, w.unit), met: much(w.met, w.unit) }) : t("market.listed.wanted", { list: w.list, n: much(w.amount, w.unit) })}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}
-  {#if adds && goods}
+  {#if adds && piece}
+    <div class="addbar">
+      <Amount label={t("market.add.how_many")} bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.scu.add")}</button>
+    </div>
+  {:else if adds && goods}
     <form class="addbar" onsubmit={(e) => (e.preventDefault(), Number.isNaN(many) || void addToList({ item: item.id, amount: many }))}>
       <label class="scu"><span class="label">{t("market.scu.amount")}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder="1" bind:value={scu} /></label>
       <button type="submit" class="set-btn primary" disabled={shopping.busy || Number.isNaN(many)}>{t("market.scu.add")}</button>

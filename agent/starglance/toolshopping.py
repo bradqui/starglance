@@ -369,14 +369,22 @@ class Shopping(Changing):
             return self._add_print(ask)
         catalog = self._catalog(ask)
         thing = catalog.get(ask.text("item")) if catalog is not None else None
+        piece = None
         if thing is not None and thing.section == MATERIALS:
-            return self._add_goods(ask, thing, catalog)
+            piece = self.sessions.blueprints.pieces.get(thing.name.casefold())
+            if piece is None:
+                return self._add_goods(ask, thing, catalog)
         if thing is None:
             raise Invalid("The Market doesn't list that any more.", "shopping.not_listed")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         row, ship = self._onto(ask), self._ship_for(ask)
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         what = self._listed_as(thing, catalog)
+        if piece is not None:
+            # Mined by hand: the lists have it by the SCU, but it's had in pieces, and no shop
+            # sells it (decision 468.1). An item, so what's in the Ledger counts for it.
+            what = {"name": piece[0], "id": piece[1], "section": thing.section}
+            what["category"], how = thing.category, None
 
         def work(db, touched, t):
             lid = row["id"] if row is not None else self._new_list(db, touched, name, t)
@@ -993,7 +1001,7 @@ class Shopping(Changing):
     def do_quality(self, ask: Ask) -> dict:
         """The quality to aim for in a material, on this list. None: any."""
         need, least = self._need(ask), ask.body.get("quality")
-        if not self._material(need) or need["unit"] != "SCU":
+        if not self._material(need):
             raise Invalid("Bad request.", "request.bad")
         if least is not None and (
             isinstance(least, bool) or not isinstance(least, int) or not 1 <= least <= QUALITY_MAX
@@ -1234,7 +1242,9 @@ class Shopping(Changing):
                 "{most} ships at once is the most.", "shopping.too_many_ships", most=MAX_SHIPS
             )
         place = self._text(ask, "place", 80) or None
-        quality = ask.body.get("quality") if weighed else None
+        # What's mined by hand comes in pieces, and has a quality too (decision 468.1).
+        graded = weighed or self._material(need)
+        quality = ask.body.get("quality") if graded else None
         if quality is not None and (
             isinstance(quality, bool)
             or not isinstance(quality, int)
@@ -1244,7 +1254,7 @@ class Shopping(Changing):
                 "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
             )
         least = self._least(need, self._asked(need))
-        if least and weighed and (quality or 0) < least:
+        if least and graded and (quality or 0) < least:
             raise Invalid(
                 "This list wants quality {least} or better.",
                 "shopping.quality_too_low",
