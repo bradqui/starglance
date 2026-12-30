@@ -106,7 +106,7 @@ class Aboard:
         out = [f"{self.bags} pod{'' if self.bags == 1 else 's'}"] if self.bags else []
         if self.things:
             out.append(self.thing if self.thing is not None else f"{self.items} items")
-        return andlist([*out, *([f"{self.load:.2f} SCU"] if self.load > EPS else [])])
+        return andlist([*out, *([f"{scu(self.load)} SCU"] if self.load > EPS else [])])
 
     def told(self) -> dict:
         """The same as figures, for a page to say in its own language: how many pods, each
@@ -114,7 +114,7 @@ class Aboard:
         return {
             "bags": self.bags,
             "things": [{"name": name, "amount": rounded(n)} for name, n in self.things],
-            "scu": round(self.load, 2) if self.load > EPS else 0,
+            "scu": float(scu(self.load)) if self.load > EPS else 0,
         }
 
 

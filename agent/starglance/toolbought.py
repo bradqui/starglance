@@ -31,7 +31,7 @@ from .errors import Invalid
 from .goods import SORTS
 from .toolblueprints import KEEPER, UUID
 from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
-from .toolmaterials import Materials
+from .toolmaterials import REFINED, Material, Materials
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -98,6 +98,7 @@ class Purchases:
         self.goods, self._nameless = goods, False
         self.materials = Materials(goods)
         self._remember()
+        self._sort()
         self._settle()
         self.sessions.changed()
 
@@ -108,6 +109,34 @@ class Purchases:
             rows = reversed(self._rows(PURCHASE, BACK))
             self._told = {self.item(r): own["is"] for r in rows if "is" in (own := self.own(r))}
         return self.goods.get(item) or self._told.get(item)
+
+    def _refined(self, name: str, what_id: str = "") -> Material | None:
+        """Goods that are what a refinery makes: by the one rule for it, as when it's added."""
+        m = self.materials.of(name, what_id.removeprefix(UUID))
+        return m if m.known and m.kind == REFINED else None
+
+    def _sort(self) -> None:
+        """A metal a refinery makes that's in the records as other goods is refined material
+        after all (decision 467.1): it was entered so, or bought before the files said it."""
+        store = self.sessions.store
+        if store.newer:
+            return
+        led = self.sessions.ledger
+        if not (metals := {k: m.name for k in led.goods() if (m := self._refined(*k))}):
+            return
+        # Refused for now, the next reading has them too.
+        with contextlib.suppress(NotNow), store.write(watching=True) as db:
+            led.refined(db, metals)
+            store.event(
+                db,
+                tool=KEEPER,
+                t=self.sessions.clock(),
+                subject="tool",
+                subject_id=KEEPER,
+                kind="sorted",
+                source="assumed",
+                data={"what": sorted(set(metals.values()))},
+            )
 
     def _remember(self) -> None:
         """What the files say of each thing you bought is kept with it."""
@@ -386,7 +415,8 @@ class Purchases:
         if good.get("ship"):
             return "ship"
         if self.own(row)["unit"] == "SCU":
-            return "refined" if good.get("refined") else COMMODITY
+            refined = good.get("refined") or self._refined(good.get("name") or "", item)
+            return REFINED if refined else COMMODITY
         return "item" if self.name(item, said) is not None else None
 
     def wanted(self, row: sqlite3.Row, said: Said) -> list[Wanted]:

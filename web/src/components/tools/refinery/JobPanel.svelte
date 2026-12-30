@@ -11,6 +11,7 @@
   import { oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cameSaid, cscu, left, lineName, parseCscu, refineryCall, type PickForm, type RJob, type RShip, type RStock } from "../../../lib/refinery";
   import { runsLabel } from "../../../lib/sales";
+  import { exact, LEAST, slack } from "../../../lib/scu";
   import { when } from "../../../lib/tools.svelte";
   import { whatName } from "../../../lib/toolwords";
   import { parseAmount, typedAmount, typedExample } from "../../../lib/typed";
@@ -73,13 +74,13 @@
     }
   }
   // Selling it (decision 327.1): all of it unless less is typed, for what was got in all.
-  const all = $derived(!stock ? 0 : stock.amount < 0.005 ? stock.amount : Math.round(stock.amount * 100) / 100);
+  const all = $derived(stock ? exact(stock.amount) : 0);
   const soldAmount = $derived(form.amount ?? typedAmount(all));
   const soldAt = $derived(form.at ?? here ?? "");
   const amount = $derived(parseAmount(soldAmount));
   const got = $derived(parseAmount(form.got));
   const sellWrong = $derived(
-    amount == null || !(amount >= Math.min(0.005, all)) || amount > all + 0.006 ? t("refinery.stock.sell.bad.amount", { amount: scu(all) }) : got != null && Number.isNaN(got) ? t("refinery.stock.sell.bad.price") : "",
+    amount == null || !(amount > LEAST) || amount > all + slack(all) ? t("refinery.stock.sell.bad.amount", { amount: scu(all) }) : got != null && Number.isNaN(got) ? t("refinery.stock.sell.bad.price") : "",
   );
   const collect = () =>
     call({ action: "collect", id: job?.id, got: Object.fromEntries(rows.map((x) => [x.l.id, x.got])), to: form.to === "station" ? null : form.to });

@@ -427,7 +427,7 @@
   "mining.did_still_yours_with_thing_scu": "It's still yours, with {thing} and {scu} SCU in it.",
   "mining.did_thing_in": "{thing} in {ship}.",
   "mining.did_thing_in_and": "{thing} in {ship};",
-  "mining.did_unloaded": "{bags} to {ship}, with {scu1} SCU in them. Not mined: moved.",
+  "mining.did_unloaded": "{bags} to {ship}, with {scu} SCU in them. Not mined: moved.",
   "mining.name_station": "Name the station.",
   "mining.needs_slots": "A mining ship has pod slots.",
   "mining.no_bag": "No such pod.",

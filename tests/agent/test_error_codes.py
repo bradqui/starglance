@@ -242,10 +242,10 @@ page sees it: its words go to the log, which stays English."""
 
 VALUE_NAMES = {"scu": "scu", "1": "tenth", "auec": "auec", "rep": "reputation"}
 """How a number is written is in its name (what the name ends in: what makes the value), so a
-page knows without a table: ``scu`` is an amount in SCU, written to two places; a name that
-ends in ``1`` (``scu1``, ``mb1``) is written to one; ``auec`` is money and ``rep`` reputation,
-each a whole number grouped in thousands. Any other number is a count, a limit or an amount as
-short as it is (``errors.plain``), written as it is."""
+page knows without a table: ``scu`` is an amount in SCU, written to two places, and up to three
+under 1; a name that ends in ``1`` (``mb1``) is written to one; ``auec`` is money and ``rep``
+reputation, each a whole number grouped in thousands. Any other number is a count, a limit or an
+amount as short as it is (``errors.plain``), written as it is."""
 
 
 @dataclass(frozen=True)
