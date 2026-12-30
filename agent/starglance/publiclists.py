@@ -44,7 +44,7 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 from starglance_shared import uex
-from starglance_shared.prices import OLD_DAYS, Catalog
+from starglance_shared.prices import OLD_DAYS, Catalog, Thing
 from starglance_shared.refineries import Refineries
 from starglance_shared.uex import BadList
 
@@ -195,6 +195,8 @@ class PublicLists:
         self.mounts: Mounts | None = None
         """The mounts of the ships picked (mounts.py), once there's a yes to FleetYards."""
         self.materials = Materials({})
+        self.named: Callable[[list[Thing]], None] = lambda goods: None
+        """Told every commodity the Market has, so the tools call them the same."""
         """What the game's commodities are, for the Market to show those no list has."""
         self._notify = notify
         self._clock = clock
@@ -239,7 +241,11 @@ class PublicLists:
         """What the player's own game files say."""
         catalog.craft(self.recipes)
         catalog.loot(self.looted, self.sites)
+        self._trade(catalog)
+
+    def _trade(self, catalog: Catalog) -> None:
         catalog.trade(rare(self.materials, catalog.goods.values()))
+        self.named([*catalog.goods.values(), *catalog.rare.values()])
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -264,7 +270,7 @@ class PublicLists:
     def trade(self, goods: dict[str, dict]) -> None:
         self.materials = Materials(goods)
         if self.catalog is not None:
-            self.catalog.trade(rare(self.materials, self.catalog.goods.values()))
+            self._trade(self.catalog)
             self._notify(self.state())
 
     def fit(self, ships: ShipFacts) -> None:
@@ -397,6 +403,7 @@ class PublicLists:
         await self.stop()
         self._lists, self._fetched, self._error = {}, {}, None
         self.catalog = self.refineries = None
+        self.named([])
 
         def forget() -> None:
             with self._files:

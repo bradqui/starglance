@@ -50,7 +50,7 @@ describe("what you bought", () => {
       bought("scrap", { kind: "rest", thing: "commodity", unit: "SCU" }), bought("odd", { kind: null, thing: null, name: null }), bought("mine", { kind: null, name: "My thing" }),
     ];
     const line = (whole: boolean) => boughtKinds(state(), rows, whole).map((x) => [x.under ? `- ${x.label}` : x.label, x.n]);
-    expect(line(true)).toEqual([["Items", 4], ["- Ship parts and weapons", 1], ["- Food and drinks", 1], ["Ships", 1], ["Material", 1], ["Unknown type", 2]]);
+    expect(line(true)).toEqual([["Items", 4], ["- Ship parts and weapons", 1], ["- Food and drinks", 1], ["Ships", 1], ["Commodities", 1], ["Unknown type", 2]]);
     expect(line(false).every((x) => x[1] === null), "no numbers as long as some aren't here").toBe(true);
     expect(rows.filter((p) => ofKind(p, "")).length).toBe(7);
     expect([untold(rows, ""), untold(rows, "item"), untold(rows, "item:food"), untold(rows, "?")]).toEqual([0, 1, 2, 0]);

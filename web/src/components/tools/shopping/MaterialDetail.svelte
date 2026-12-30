@@ -8,7 +8,7 @@
   import { t, when } from "../../../lib/lang/lang.svelte";
   import { boxesFor, changeShopping, forName, lineName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
   import { picked } from "../../../lib/finder.svelte";
-  import { categorySaid } from "../../../lib/sections";
+  import { shelfSaid } from "../../../lib/commodity";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
@@ -178,7 +178,7 @@
 <div class="top">
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("req.back") : t("kit.close")}</button>
 </div>
-<p class="sub">{own ? `${m.section} › ${categorySaid(m.section, m.category)}` : t("req.material.kind")}</p>
+<p class="sub">{own ? shelfSaid(m.section, m.category, m.form) : t("req.material.kind")}</p>
 <h2 class="display">{own ? lineName(m) : m.what}</h2>
 <p class="big num" class:met={!m.left}>{progress(m)}</p>
 {#if m.amount}

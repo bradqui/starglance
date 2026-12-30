@@ -2,7 +2,7 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, emptyPods, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, emptyPods, goneSaid, isFitted, kindSaid, PIECE, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
@@ -10,6 +10,7 @@
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
+  import { shelfSaid } from "../../../lib/commodity";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -68,7 +69,7 @@
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button>
 </div>
 {#snippet words()}
-  {#if it.kind !== "inert"}<p class="sub">{known ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(it)}</p>{/if}
+  {#if it.kind !== "inert"}<p class="sub">{known ? shelfSaid(known.section, known.category, it.piece ? PIECE : it.kind) : kindSaid(it)}</p>{/if}
   <h2 class="display">{nameSaid(called(same), known?.category, known?.twin)}</h2>
   {#if same.parts.length === 1 && it.name && it.name !== it.what}<p class="sub">{it.what}</p>{/if}
 {/snippet}

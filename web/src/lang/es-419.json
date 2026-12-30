@@ -529,7 +529,7 @@
   "req.got.some": "Agregar cantidad…",
   "req.renew.note": "Esta receta cambió en tu versión del juego.",
   "req.how.craft_note": "Agrega los materiales a la lista.",
-  "req.enter.title": "Agregar material conseguido",
+  "req.enter.title": "Agregar cantidad conseguida",
   "req.enter.kept": "Se agrega a tus registros. Lo que sobre puede ir a otra lista.",
   "req.wrong.scu": "Indica una cantidad en UCE, por ejemplo 0.42.",
   "req.enter.button": "Agregar",

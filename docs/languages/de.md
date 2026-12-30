@@ -41,7 +41,7 @@ The form of address is "du", as the game's German uses.
 | wallet | Brieftasche |
 | NPC / defence turret | NPC / Verteidigungsgeschütz, as the game says it |
 | nav point / party member / point of interest | Navigationspunkt / Gruppenmitglied / Interessanter Ort |
-| refined material | raffiniertes Material |
+| commodity / refined commodities | Ware / raffinierte Waren |
 | uninstall | deinstallieren, and „entfernen“ where Windows' box says remove |
 | tool, Tools (the view) | Werkzeug, Werkzeuge |
 | Quarry / Refinery / Market | Quarry / Refinery / Market: the tools' names, the same in every language (decision 422.1). A refinery in the game is a Raffinerie |

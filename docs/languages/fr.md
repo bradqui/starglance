@@ -53,6 +53,7 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | assigned to a list / to assign / owned, not owned / mark as / confirm a sale | affecté à une liste / affecter / possédé, non possédé / marquer comme / confirmer la vente |
 | unassign / mark obtained / source / target quality / no shop listed / in progress | retirer l’affectation / marquer comme obtenu / source / qualité visée / aucune boutique répertoriée / en cours |
 | mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | marquer comme récupérée / entrée / sortie / rôle / type de nacelle / supprimer la tâche |
+| commodity / refined commodities | marchandise / marchandises raffinées |
 
 ## What to read first
 

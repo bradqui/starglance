@@ -1,17 +1,16 @@
 <script lang="ts">
   // Something you have, entered by hand (decision 356.4). The name is yours to type: the price
   // lists on the PC only offer the ones they know, which then have their section and picture.
-  // Ships are picked from what the game's files know, once those are read (377.2). Material is told
-  // by the SCU, as ore, refined or a trade good, with its quality if it has one (decision 448.1).
-  // Which of them is its name's to say, but for ore and what's made of it (467.1). What's mined
-  // by hand is an item: counted in pieces, with a quality (468.1).
+  // Ships are picked from what the game's files know, once those are read (377.2). A commodity
+  // is told by the SCU, or in pieces when it's mined by hand (448.1, 468.1), and picked by the
+  // Market's name for it, which says what it is: only a name nobody knows is asked about (484.1).
   import { untrack } from "svelte";
   import type { Spot, Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { SHIPS } from "../../../lib/sections";
+  import { MATERIALS, SHIPS } from "../../../lib/sections";
   import { parseScu } from "../../../lib/shopping.svelte";
-  import { askStuff, findThings, kindsOf, pickStuff, stuffKind, type Choice, type Stuff } from "../../../lib/suggest.svelte";
+  import { askStuff, findThings, kindChoice, kindsOf, pickStuff, stuffNamed, type Choice, type Stuff } from "../../../lib/suggest.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Suggest from "../../settings/Suggest.svelte";
   import SectionTile from "../SectionTile.svelte";
@@ -30,17 +29,21 @@
   let to = $state<To>(untrack(() => into ?? { into: null, place: here }));
   const material = $derived(kind === "material");
   let said = $state<Stuff["kind"] | null>(null);
-  /** Every material there is to offer, once it's asked for. */
+  /** Every commodity there is to offer, once it's asked for. */
   let known = $state.raw<Stuff[]>([]);
-  const kinds = $derived(kindsOf(known, name));
-  const what = $derived(said && kinds.includes(said) ? said : kinds[0]);
+  const one = $derived(stuffNamed(known, name));
+  const kinds = $derived(kindsOf(name));
+  const what = $derived(one?.kind ?? said ?? kinds[0]);
+  /** Its name is being typed, and could still become one that's known. */
+  let naming = $state(false);
+  const asks = $derived(material && !one && !!name.trim() && !(naming && pickStuff(known, name).length));
   /** Told by the SCU, not by how many. */
   const weighed = $derived(material && what !== "item");
   let some = $state("");
   let quality = $state("");
   const much = $derived(parseScu(some));
   const isShip = $derived(item ? item.section === SHIPS : kind === "ship");
-  const graded = $derived(material ? what !== "commodity" : !isShip);
+  const graded = $derived(!isShip);
   const q = $derived(quality.trim() && graded ? Number(quality.trim()) : null);
   const badQuality = $derived(q !== null && !(Number.isInteger(q) && q >= 0 && q <= 1000));
   let stuff: Promise<Stuff[]> | null = null;
@@ -52,11 +55,6 @@
     known = await stuff;
     return pickStuff(known, typed);
   }
-  let picked = $state.raw<Stuff | null>(null);
-  function chooseStuff(c: Choice | null) {
-    picked = c && "stuff" in c ? (c.stuff as Stuff) : null;
-    if (picked) said = picked.kind;
-  }
   const most = $derived(isShip ? 20 : 9999);
 
   // The ships to pick from are read from the game's files once per version, when they're needed.
@@ -66,14 +64,26 @@
 
   /** One was picked from the price lists; null: its name was typed over. */
   function choose(c: Choice | null) {
+    if (c?.section === MATERIALS) {
+      // The same thing, whichever way it's looked for.
+      kind = "material";
+      void findStuff(c.label);
+      return;
+    }
     item = c;
     if (c?.section === SHIPS) n = Math.min(n, 20);
   }
   const ready = $derived(!cargo.busy && !!name.trim() && !badQuality && (!weighed || much > 0));
   async function add() {
     if (!ready) return;
+    if (material && !one) {
+      // Typed faster than it was looked up: what it is says how much of it there is, too.
+      const was = weighed;
+      await findStuff(name.trim());
+      if (weighed !== was) return;
+    }
     const of = weighed
-      ? { kind: what, amount: much, ...(picked?.id && picked.kind === what ? { item: picked.id } : {}) }
+      ? { kind: what, amount: much, ...(one?.id ? { item: one.id } : {}) }
       : { kind: material ? "item" : kind, amount: Math.min(n, most), ...(item ? { item: item.id } : {}) };
     const id = await changeCargo({ action: "add", name, ...of, ...(q !== null ? { quality: q } : {}), ...(to.into ? { into: to.into } : { place: to.place }) });
     if (id !== undefined) onadded(id);
@@ -82,7 +92,7 @@
 
 <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button></div>
 <h2>{t("ledger.add.title")}</h2>
-{#if !item}<div class="kind"><Seg options={[{ id: "item", label: t("ledger.kind.item") }, { id: "material", label: t("ledger.sort.material") }, { id: "ship", label: t("ledger.kind.ship") }]} bind:value={kind} label={t("ledger.add.kind")} /></div>{/if}
+{#if !item}<div class="kind"><Seg options={[{ id: "item", label: t("ledger.kind.item") }, { id: "material", label: t("ledger.kind.commodity") }, { id: "ship", label: t("ledger.kind.ship") }]} bind:value={kind} label={t("ledger.add.kind")} /></div>{/if}
 {#if picking}
   <PickShips {models} {onadded} ontype={() => (typing = true)} />
 {:else}
@@ -93,15 +103,17 @@
   }}
 >
   {#if material}
-    <Suggest bind:value={name} label={t("ledger.add.what")} placeholder={t("ledger.add.name")} focus wait={150} find={findStuff} onpick={chooseStuff} />
+    <div onfocusin={() => (naming = true)} onfocusout={() => (naming = false)}>
+      <Suggest bind:value={name} label={t("ledger.kind.commodity")} placeholder={t("ledger.add.name")} focus wait={150} find={findStuff} />
+    </div>
   {:else}
     <Suggest bind:value={name} label={t("ledger.add.what")} placeholder={t("ledger.add.name")} focus wait={150} find={findThings} onpick={choose}>
       {#snippet mark(c)}<SectionTile section={c.section ?? ""} />{/snippet}
     </Suggest>
   {/if}
   <div class="fields">
-    {#if material}
-      <label class="set-field"><span>{t("ledger.add.kind")}</span><select class="set-select" disabled={kinds.length === 1} bind:value={() => what, (k) => (said = k)}>{#each kinds as k (k)}<option value={k}>{stuffKind(k)}</option>{/each}</select></label>
+    {#if asks}
+      <label class="set-field"><span>{t("ledger.add.kind")}</span><select class="set-select" bind:value={() => what, (k) => (said = k)}>{#each kinds as k (k)}<option value={k}>{kindChoice(k)}</option>{/each}</select></label>
     {/if}
     {#if weighed}
       <label class="set-field"><span>{t("req.unit.scu")}</span><input class="set-input num" inputmode="decimal" maxlength="9" autocomplete="off" bind:value={some} /></label>
@@ -112,7 +124,7 @@
     <WhereTo bind:to {ships} label={t("ledger.add.where")} optional carried={!isShip} />
   </div>
   {#if weighed && some.trim() && !(much > 0)}<p class="set-alert warn">{t("error.shopping.bad_amount", { most: "9999" })}</p>{/if}
-  {#if badQuality}<p class="set-alert warn">{t("req.wrong.quality")}</p>{:else if material && ["refined", "item"].includes(what) && q === null}<p class="sub">{t("ledger.add.no_quality")}</p>{/if}
+  {#if badQuality}<p class="set-alert warn">{t("req.wrong.quality")}</p>{:else if material && what !== "ore" && q === null}<p class="sub">{t("ledger.add.no_quality")}</p>{/if}
   <button type="submit" class="set-btn primary" disabled={!ready}>{t("ledger.add.button")}</button>
 </form>
 {/if}

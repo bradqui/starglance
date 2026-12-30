@@ -51,7 +51,7 @@ One word for one thing. If you change a term, change it everywhere.
 | records | 記録 |
 | job (a refinery job) | ジョブ |
 | process / yield / collected | 精製方式 / 収量 / 回収済み |
-| ore / refined / material | 鉱石 / 精製済み / 素材 |
+| ore / refined / material (for crafting) | 鉱石 / 精製済み / 素材 |
 | inert (inert material) | 不活性 / 不活性素材 |
 | quality | 品質 |
 | pod (a mining ship's ore pod) / crate | ポッド / クレート (鉱石ポッド for a kind the game's files don't name) |
@@ -207,7 +207,7 @@ Terms the table above doesn't have:
 | Try again. | もう一度お試しください。 |
 | NPC / defence turret | NPC / 防衛タレット |
 | nav point / party member / point of interest | ナビ地点 / パーティーメンバー / 注目地点 (a route's destination with no name of its own) |
-| refined material | 精製済みの素材 |
+| commodity / refined commodities | コモディティ / 精製済みコモディティ |
 | stick / gamepad | スティック / ゲームパッド |
 | a former member | 元メンバー |
 | camera | カメラ |

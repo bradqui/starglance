@@ -312,8 +312,8 @@ def _left_said(
     match bool(bags), bool(stores), t:
         case True, True, "lot":
             return did(
-                "{bags}, plus {scu} SCU of refined material, plus {lot_scu} SCU of {what} "
-                "left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities, plus {lot_scu} "
+                "SCU of {what} left at {place}.",
                 "mining.did_left_bags_refined_lot",
                 bags=bags,
                 scu=scu(refined),
@@ -332,7 +332,7 @@ def _left_said(
             )
         case False, True, "lot":
             return did(
-                "{scu} SCU of refined material, plus {lot_scu} SCU of {what} left at {place}.",
+                "{scu} SCU of refined commodities, plus {lot_scu} SCU of {what} left at {place}.",
                 "mining.did_left_refined_lot",
                 scu=scu(refined),
                 lot_scu=scu(lot_scu),
@@ -349,7 +349,7 @@ def _left_said(
             )
         case True, True, "thing":
             return did(
-                "{bags}, plus {scu} SCU of refined material, plus {thing} left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities, plus {thing} left at {place}.",
                 "mining.did_left_bags_refined_thing",
                 bags=bags,
                 scu=scu(refined),
@@ -358,7 +358,8 @@ def _left_said(
             )
         case True, True, "items":
             return did(
-                "{bags}, plus {scu} SCU of refined material, plus {count} items left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities, plus {count} "
+                "items left at {place}.",
                 "mining.did_left_bags_refined_items",
                 bags=bags,
                 scu=scu(refined),
@@ -367,7 +368,7 @@ def _left_said(
             )
         case True, True, _:
             return did(
-                "{bags}, plus {scu} SCU of refined material left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities left at {place}.",
                 "mining.did_left_bags_refined",
                 bags=bags,
                 scu=scu(refined),
@@ -391,7 +392,7 @@ def _left_said(
             )
         case False, True, "thing":
             return did(
-                "{scu} SCU of refined material, plus {thing} left at {place}.",
+                "{scu} SCU of refined commodities, plus {thing} left at {place}.",
                 "mining.did_left_refined_thing",
                 scu=scu(refined),
                 thing=thing,
@@ -399,7 +400,7 @@ def _left_said(
             )
         case False, True, "items":
             return did(
-                "{scu} SCU of refined material, plus {count} items left at {place}.",
+                "{scu} SCU of refined commodities, plus {count} items left at {place}.",
                 "mining.did_left_refined_items",
                 scu=scu(refined),
                 count=items,
@@ -407,7 +408,7 @@ def _left_said(
             )
         case False, True, _:
             return did(
-                "{scu} SCU of refined material left at {place}.",
+                "{scu} SCU of refined commodities left at {place}.",
                 "mining.did_left_refined",
                 scu=scu(refined),
                 place=place,

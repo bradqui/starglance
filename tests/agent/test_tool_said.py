@@ -273,7 +273,7 @@ def test_what_a_removed_ship_left_says_what_it_always_said():
             continue
         parts = [old_names(left)] if left else []
         if refined:
-            parts.append(f"{scu(sum(h['amount'] for h in refined))} SCU of refined material")
+            parts.append(f"{scu(sum(h['amount'] for h in refined))} SCU of refined commodities")
         if aboard:
             parts.append(old_things(aboard))
         said = tm._left_said(tm._bag_names(left), refined, aboard, "ARC-L1")

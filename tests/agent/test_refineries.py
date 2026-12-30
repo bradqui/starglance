@@ -238,7 +238,8 @@ def test_a_list_of_commodities_from_before_gets_what_they_sell_for(tool):
             await settled(f)
             f.touch("refinery")
             await settled(f)
-            old = [{k: v for k, v in r.items() if k != "sell"} for r in f._lists["commodities"]]
+            new = ("sell", "hand")
+            old = [{k: v for k, v in r.items() if k not in new} for r in f._lists["commodities"]]
             f._keep("commodities", NOW, old)
             site.asked.clear()
 

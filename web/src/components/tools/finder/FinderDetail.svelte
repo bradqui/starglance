@@ -9,6 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, much, parseScu, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
+  import { shelfSaid } from "../../../lib/commodity";
   import { categorySaid, MATERIALS } from "../../../lib/sections";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
@@ -92,7 +93,7 @@
   <p class="set-alert warn">{failed()}</p>
 {:else if item}
   <ItemPicture {item} {prefs}>
-    <p class="sub">{item.section}{item.category !== item.section ? ` › ${categorySaid(item.section, item.category)}` : ""}</p>
+    <p class="sub">{shelfSaid(item.section, item.category, piece ? "piece" : item.form)}</p>
     <h2 class="display">{nameSaid(item.name, categorySaid(item.section, item.category), item.twin)}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, noteSaid(item)].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
