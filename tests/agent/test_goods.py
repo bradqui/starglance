@@ -75,6 +75,7 @@ class Game(GameDbFile):
         ini = "\n".join(f"{k}={v}" for k, v in self.said.items())
         out = goods.extract(self.bytes(), ini)
         self.left = out["left"]
+        self.classes = {i: x.pop("cls") for i, x in out["goods"].items() if "cls" in x}
         return out["goods"]
 
 
@@ -90,6 +91,7 @@ def test_a_thing_goes_by_its_id_with_a_name_and_a_kind(g):
         cooler: {"name": "Chilly", "kind": "parts"},
         odd: {"name": "Whatsit", "kind": "rest"},
     }, "a type nobody sorted is still there"
+    assert g.classes == {cooler: "thing_0", odd: "thing_1"}, "the log has only that of loot"
     assert cooler == cooler.lower()
 
 

@@ -48,10 +48,10 @@ from starglance_shared.prices import CRAFT, LOOT, MATERIALS, SHIPS, Catalog, Thi
 
 from .errors import Did, Invalid, Names, did, plain, sentences
 from .toolblueprints import Known
-from .toolbought import PURCHASE, RENTED
+from .toolbought import RECEIVED, RENTED, WAY
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask, Awaited, Meant, Wanted, where_said
-from .toolledger import COMMODITY, EPS, FITTED, Source, rounded, what_of
+from .toolledger import COMMODITY, EPS, FITTED, LOGGED, Source, rounded, what_of
 from .toolmaterials import QUALITY_MAX, Material
 
 MAX_AMOUNT = 9999
@@ -1567,7 +1567,7 @@ class Shopping(Changing):
         need, shop = self._need(ask), self.sessions.bought
         row = shop.one(ask.text("purchase"))
         own, item = shop.own(row), shop.item(row)
-        if row["type"] != PURCHASE or own.get("answer") == RENTED:
+        if row["type"] not in RECEIVED or own.get("answer") == RENTED:
             raise Invalid("Marked as rented or removed earlier.", "shopping.said_not_yours")
         if not any(w.line == need["id"] for w in self.wants((item, ""), own["unit"])):
             raise Invalid("No longer needed on that list.", "shopping.line_doesnt_want")
@@ -1738,19 +1738,23 @@ class Shopping(Changing):
         }
 
     def _paid(self, h: sqlite3.Row) -> dict:
-        """What a purchase in the game's log says of an entry nobody said it of: that it was
-        bought, and what each cost."""
+        """What the game's log says of an entry nobody said it of: that it was bought, and what
+        each cost, or that it was looted."""
         if self.details(h).get("price") is not None:
             return {}
-        paid = n = 0.0
+        paid = n = looted = 0.0
         for s, amount in self.ledger.came(h["id"]).items():
-            row = self._purchase(s.id) if s.kind == "purchase" else None
-            if row is not None:
+            row = self._logged(s.id) if s.kind in LOGGED else None
+            if row is not None and WAY[row["type"]] == "bought":
                 paid += row["amount"] / self.sessions.bought.own(row)["n"] * amount
                 n += amount
-        return {"by": "bought", "price": round(paid / n, 4)} if n > EPS else {}
+            elif row is not None:
+                looted += amount
+        if n > EPS:
+            return {"by": "bought", "price": round(paid / n, 4)}
+        return {"by": "looted"} if looted > EPS else {}
 
-    def _purchase(self, rid: str) -> sqlite3.Row | None:
+    def _logged(self, rid: str) -> sqlite3.Row | None:
         """One the game's log told of; None for what was entered as bought."""
         try:
             return self.sessions.bought.one(rid)

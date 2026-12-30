@@ -1,0 +1,252 @@
+"""What the game's log says you took out of a loot box (spec decision 494.1).
+
+Taking something is a **request** with a number (what, how much, from what to what), and an
+**answer** to that number, which says whether it went through. Another line gives a container
+its name, and that name is the only sign of a loot box there is.
+
+- **Only a loot box counts as a source.** What moves between your own bags, ships and stations
+  isn't new, nor is what you drop and pick up, nor what the game lists again as you join or
+  come back to life. What comes off a body or the ground looks the same as your own.
+- **What went in doesn't count when it comes out,** if it was yours. If it was loot, it isn't
+  yours after all (``PutBack``).
+- **Several things taken at once:** the request names none of them, and a third line lists what
+  they are but not how many of each (``Looted.least``).
+- **A line that can't be read is nothing,** never a guess. When none of them can be, the game
+  has other words for this now, and that's said (``Unread``).
+
+The lines have your name and your account's number too: neither is read, and a line this knows
+is never to be kept. This is read by ``gamelog.py``, so it takes nothing from there.
+"""
+
+from __future__ import annotations
+
+import re
+from collections import Counter
+from typing import NamedTuple
+
+BOX = "lootable_"
+"""How the game's class for a loot box starts, in small letters: the one name of the game's own
+that's in the code, as nothing else tells one."""
+MOVES = ("Interaction", "Store", "Move")
+"""The requests that take something. Splitting a pile is one of its own, and what's split off is
+moved by a request after it."""
+LISTED_MS = 5_000
+"""How far apart the line that lists several things and its request can be."""
+NAMED_MS = 60_000
+"""How long something taken waits for its container to be named."""
+MAX_WAITING, MAX_BOXES = 50, 2_000
+MANY = 5
+"""So many lines that should have been read and weren't, before that's said."""
+
+_LINE = re.compile(r"^(?:<[^>]*> ?)?\[Notice\] <([^<>]*)> ?(.*)")
+"""From the line's start, so nothing a player can write is taken for one."""
+TAGS = (
+    "Inventory Token Flow",
+    "Add Inventory Management Move",
+    "Player Inventory Request Complete",
+)
+_ASK = "Queued Request["
+"""The request goes by its words, as its tag was another one until August 2026."""
+_ASKED = re.compile(
+    r"Queued Request\[(\d+)\] Type\[(\w+)\] .*?"
+    r"Source Inventory\[([^\[\]]*)\] Target Inventory\[([^\[\]]*)\]\W+"
+    r"Source\[([^\[\]]*)\] amount\[(\d+)\].*?\bItem\[([^\[\]]*)\]"
+)
+_LISTED = re.compile(r"New [Rr]equest\[(\d+)\] .*?\bItemClass\[(.*)")
+_ONE_OF = re.compile(r"\[([^\[\]]+)\]")
+_ANSWER = re.compile(r"Request\[(\d+)\] .*?\bResult\[(\w+)\]")
+_NAMED = re.compile(r"\bon Inventory\[([\w-]+), (\d+)\]")
+_CONTAINER = re.compile(r"(\d+):Container:\d+")
+_ENTITY = re.compile(r"_\d{6,}$")
+"""What a thing's own number adds to its class."""
+_NOTHING = ("", "NULL", "NONE")
+
+
+class Line(NamedTuple):
+    """One of the lines, as far as it's read."""
+
+    sort: str
+    """``asked``, ``listed``, ``answer``, ``named``, ``odd`` (it can't be read), or ``other``: known
+    and of no use, but still never to be kept."""
+    n: int = 0
+    """The request's number, which the game uses again."""
+    ok: bool = False
+    source: str = ""
+    """A container's own number, "" for what isn't one."""
+    target: str = ""
+    what: tuple[tuple[str, int], ...] = ()
+    """The game's classes, and how many of each."""
+    box: bool = False
+
+
+class Looted(NamedTuple):
+    """Something you took out of a loot box, for the tools on this PC only."""
+
+    t: int
+    """When the game wrote the request, so reading the line again is the same one."""
+    cls: str
+    """The game's class for it."""
+    n: int
+    least: bool = False
+    """One of several taken at once: it may be more of them."""
+    place: str | None = None
+    whose: str | None = None
+
+
+class PutBack(NamedTuple):
+    """Loot that went into a loot box again: the one taken at ``taken``."""
+
+    t: int
+    cls: str
+    taken: int
+
+
+class Unread(NamedTuple):
+    """The log has lines about moving things, and none of them can be read."""
+
+    t: int
+
+
+def _inside(inventory: str) -> str:
+    m = _CONTAINER.fullmatch(inventory)
+    return m[1] if m else ""
+
+
+def _asked(said: str) -> Line:
+    if not (m := _ASKED.search(said)):
+        return Line("odd")
+    n, type_, source, target, what, amount, item = m.groups()
+    if type_ not in MOVES:
+        return Line("other")
+    if what not in _NOTHING:
+        found = ((what, max(1, int(amount))),)
+    else:
+        found = ((_ENTITY.sub("", item), 1),) if item not in _NOTHING else ()
+    return Line("asked", int(n), source=_inside(source), target=_inside(target), what=found)
+
+
+def parse(line: str) -> Line | None:
+    """None for any other line of the log."""
+    if not (m := _LINE.match(line)):
+        return None
+    tag, said = m.groups()
+    if said.startswith(_ASK):
+        return _asked(said)
+    if tag not in TAGS:
+        return None
+    if tag == TAGS[0]:
+        if not (m := _NAMED.search(said)):
+            return Line("other")
+        return Line("named", source=m[2], box=m[1].lower().startswith(BOX))
+    if tag == TAGS[1]:
+        if not (m := _LISTED.search(said)):
+            return Line("odd")
+        said = m[2].partition("StoredEntity[")[0]
+        # Of a list the game cut short, the ones that are whole.
+        listed = _ONE_OF.findall(said) if said.startswith("[") else [said.partition("]")[0]]
+        what = Counter(x for x in listed if x not in _NOTHING)
+        return Line("listed", int(m[1]), what=tuple(what.items()))
+    if not (m := _ANSWER.search(said)):
+        return Line("odd")
+    return Line("answer", int(m[1]), ok=m[2] == "Succeed")
+
+
+class Hands:
+    """What went from where to where in one log of the game's."""
+
+    def __init__(self) -> None:
+        self._boxes: dict[str, bool] = {}
+        """The containers that were named, by their own number: whether it's a loot box."""
+        self._asks: dict[int, tuple[int, Line]] = {}
+        self._lists: dict[int, tuple[int, Line]] = {}
+        self._unnamed: list[tuple[int, Line, bool]] = []
+        """Taken out of something that has no name yet."""
+        self._own: Counter[tuple[str, str]] = Counter()
+        """Yours, in a loot box: by the box and the class."""
+        self._out: dict[str, list[tuple[int, int]]] = {}
+        """Loot you took, by its class: when, and how many."""
+        self._odd = self._read = 0
+        self._told = False
+
+    def take(self, line: Line, t: int) -> list[Looted | PutBack | Unread]:
+        """``t``: when the game wrote the line."""
+        match line.sort:
+            case "named":
+                return self._name(line, t)
+            case "asked":
+                self._asks[line.n] = (t, line)
+                if len(self._asks) > MAX_WAITING:
+                    del self._asks[next(iter(self._asks))]
+                    return self._unread(t)  # none of these was answered
+            case "listed":
+                self._lists[line.n] = (t, line)
+                while len(self._lists) > MAX_WAITING:
+                    del self._lists[next(iter(self._lists))]
+            case "answer":
+                self._read += 1
+                return self._answer(line, t)
+            case "odd":
+                return self._unread(t)
+        return []
+
+    def _unread(self, t: int) -> list[Looted | PutBack | Unread]:
+        self._odd += 1
+        if self._told or self._read or self._odd < MANY:
+            return []
+        self._told = True
+        return [Unread(t)]
+
+    def _name(self, line: Line, t: int) -> list[Looted | PutBack | Unread]:
+        self._boxes.pop(line.source, None)
+        self._boxes[line.source] = line.box
+        while len(self._boxes) > MAX_BOXES:
+            del self._boxes[next(iter(self._boxes))]
+        out: list[Looted | PutBack | Unread] = []
+        waiting, self._unnamed = self._unnamed, []
+        for at, move, least in waiting:
+            if t - at > NAMED_MS:
+                continue
+            if line.source in (move.source, move.target):
+                out += self._moved(at, move, least)
+            else:
+                self._unnamed.append((at, move, least))
+        return out
+
+    def _answer(self, line: Line, t: int) -> list[Looted | PutBack | Unread]:
+        at, move = self._asks.pop(line.n, (0, None))
+        since, listed = self._lists.pop(line.n, (0, None))
+        if move is None or not line.ok:
+            return []
+        least = not move.what
+        if least:
+            if listed is None or abs(at - since) > LISTED_MS:
+                return []
+            move = move._replace(what=listed.what)
+        return self._moved(at, move, least)
+
+    def _moved(self, t: int, move: Line, least: bool) -> list[Looted | PutBack | Unread]:
+        if move.source == move.target:  # within one container, or nothing that is one
+            return []
+        source, target = (self._boxes.get(x) if x else False for x in (move.source, move.target))
+        if source is None or (target is None and not source):
+            self._unnamed = [*self._unnamed, (t, move, least)][-MAX_WAITING:]
+            return []
+        target = bool(target)
+        if source is target:  # none of them is a loot box, or both are
+            return []
+        out: list[Looted | PutBack | Unread] = []
+        for cls, n in move.what:
+            if source:
+                yours = min(self._own[move.source, cls], n)
+                self._own[move.source, cls] -= yours
+                if n > yours:
+                    out.append(Looted(t, cls, n - yours, least))
+                    self._out.setdefault(cls, []).append((t, n - yours))
+            else:
+                taken = self._out.get(cls, [])
+                while taken and taken[-1][1] <= n:
+                    at, some = taken.pop()
+                    out.append(PutBack(t, cls, at))
+                    n -= some
+                self._own[move.target, cls] += n
+        return out

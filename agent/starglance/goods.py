@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 from .gamedb import GameDb, Record, Ref
 from .gamefacts import GameReading, Kind, Look, texts
 
-VERSION = 3
+VERSION = 4
 """Of what's kept, so a change in how it's read reads it again."""
 
 
@@ -183,7 +183,8 @@ class _Reading(Look):
             self.go(tag).get("tagName") == HEALING for tag in own.get("tags") or ()
         ):
             kind = "meds"
-        out = {"name": self.called(self.go(what.get("Localization")).get("Name")), "kind": kind}
+        name = self.called(self.go(what.get("Localization")).get("Name"))
+        out = {"name": name, "kind": kind, "cls": cls}
         if kind == "ships" and "VehicleComponentParams" in parts:
             out["ship"] = True
         picked = (what.get("Type"), what.get("SubType")) == HARVEST
@@ -200,9 +201,10 @@ class _Reading(Look):
 
 
 def extract(data: bytes, ini: str) -> dict:
-    """``{"goods": {id: {name, kind, refined, raw, ship}}, "left": how many had no name}``. The
-    ids in lower case, as in the log. ``refined`` is only on a material a refinery makes, ``raw``
-    on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a power suit
+    """``{"goods": {id: {name, kind, cls, refined, raw, ship}}, "left": how many had no name}``.
+    The ids in lower case, as in the log. ``cls`` is the game's class for an item, which is all
+    the log says of loot (decision 494.1). ``refined`` is only on a material a refinery makes,
+    ``raw`` on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a suit
     goes by a vehicle's type and isn't. ``piece`` on what's had one by one: it has a quality, or is
     picked up (``HARVEST``). ``matter`` beside it on what's made of some commodity, whatever its
     name: a fang, not a favor."""

@@ -33,6 +33,8 @@ export interface Purchase {
   t: number;
   n: number;
   unit: "count" | "SCU";
+  /** It may be more of them: one of several things looted at once. */
+  least?: boolean;
   /** aUEC for all of it; 0 for what wasn't bought. */
   paid: number;
   /** Where it was bought, or got. */
@@ -92,6 +94,8 @@ export interface Own {
 export interface BoughtState {
   /** The game's files were read, so things have names. */
   read: boolean;
+  /** The log's lines about loot can't be read since the game changed them. */
+  unread?: boolean;
   kinds: Kind[];
   own: Own[];
   /** When a list wants what you received. */
@@ -189,6 +193,10 @@ export const nameOf = (p: { name: string | null }): string => p.name ?? t("ledge
 export const kindOf = (s: BoughtState, id: string | null): Kind | undefined => s.kinds.find((k) => k.id === id);
 /** "6", "10.00 SCU". */
 export const muchOf = (p: Pick<Purchase, "unit">, n: number): string => amount(p, n);
+/** Kinds that come in piles. Of a gun or a helmet taken with other things there's one. */
+const PILES = ["ammo", "meds", "food", "trade", "rest"];
+/** How many of it: "6", or "at least 1" when the log only says that there was some. */
+export const countOf = (p: Purchase): string => (p.least && PILES.includes(p.kind ?? "rest") ? t("ledger.received.least", { n: muchOf(p, p.n) }) : muchOf(p, p.n));
 export const aUEC = (n: number): string => t("ledger.amount.auec", { n: whole(Math.round(n)) });
 /** "2 × 2,100", "10.00 SCU", or what the money is in when there's one of it. */
 export function eachOf(p: Purchase): string {
@@ -244,6 +252,7 @@ function together(parts: Purchase[]): Purchase {
     id: parts.at(-1)!.id,
     ids: parts.map((p) => p.id),
     n: sum((p) => p.n),
+    least: parts.some((p) => p.least),
     left: sum((p) => p.left),
     entries: parts.flatMap((p) => p.entries),
     counts: lists((p) => p.counts),

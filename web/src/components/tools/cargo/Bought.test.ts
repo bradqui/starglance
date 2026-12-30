@@ -48,6 +48,10 @@ describe("Bought", () => {
     expect(loot, "a day of loot cost nothing").not.toContain("aUEC");
     expect(page({ rows: [p], way: "looted" })).toContain("No matches");
   });
+  it("says when loot can't be read", () => {
+    expect(page({ rows: [p] }, { unread: true })).toContain("New loot isn't listed until Starglance is updated.");
+    expect(page({ rows: [p] })).not.toContain("New loot");
+  });
   it("has the blueprints among the rest, by day, and never as bought or looted", () => {
     const prints = [{ id: "b", how: "blueprint" as const, t: 60_000, name: "Test Rifle", print: "rifle" }, { id: "c", how: "blueprint" as const, t: -60_000, name: "Test Core", print: null }];
     const body = page({ rows: [p], prints });

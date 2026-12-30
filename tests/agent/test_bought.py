@@ -142,6 +142,7 @@ def test_what_a_purchase_says(book):
         "t": T0 - 5 * MIN + 1,
         "n": 2,
         "unit": "count",
+        "least": False,
         "paid": 12,
         "place": STATION,
         "sure": True,

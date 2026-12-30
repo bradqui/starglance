@@ -2,7 +2,7 @@
   // One thing you received, or several of the same (decisions 408.1 and 492.1): what it is and where it went, put right with one press, and all
   // that can be said of any other thing of yours (`Changes`, 410.4). What's
   // about this one and what's about later ones are two headings, never mixed (408.2).
-  import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, idsOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, wayOf, waySaid, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
+  import { alike, aUEC, canAdd, choice, clock, countOf, dayOf, eachOf, idsOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, wayOf, waySaid, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
   import { amount, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -79,7 +79,7 @@
     </div>
   </header>
   <dl>
-    <div><dt>{p.unit === "SCU" ? t("ledger.buy.amount") : t("ledger.count.label")}</dt><dd class="num">{muchOf(p, p.n)}</dd></div>
+    <div><dt>{p.unit === "SCU" ? t("ledger.buy.amount") : t("ledger.count.label")}</dt><dd class="num">{countOf(p)}</dd></div>
     {#if loot}
       <div><dt>{t("ledger.received.by.label")}</dt><dd>{waySaid(wayOf(p))}</dd></div>
     {:else}

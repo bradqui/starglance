@@ -50,10 +50,11 @@ from starglance_shared import (
 )
 from starglance_shared.shipid import ship_words
 
-from . import buying
+from . import buying, looting
 from .buying import Bought, OreSold, Sold, Till
 from .direct import UNNAMED
 from .gamelang import Notices
+from .looting import Hands, Looted, PutBack, Unread
 from .normalize import model_name
 from .places import Names
 
@@ -195,6 +196,8 @@ _INTERESTING = (
     "Projected Start Location",
     "<CEntityComponent",
     "CShoppingKioskContextComponent::",
+    "Queued Request[",
+    *(f"<{tag}>" for tag in looting.TAGS),
 )
 
 
@@ -227,6 +230,9 @@ def parse_line(line: str, notices: Notices | None = None) -> LogEvent | None:
     if (shop := buying.parse(line)) is not None:
         at = line_ms(line)  # without a time it can't be told from the same line read again
         return LogEvent("shop", {"line": shop, "at": at}) if at is not None else None
+    if (item := looting.parse(line)) is not None:
+        at = line_ms(line)
+        return LogEvent("item", {"line": item, "at": at}) if at is not None else None
     if m := _NOTICE_IDS.search(line):
         mission, objective = _guid(m.group(2)), m.group(3) or None
         if mission is None and objective is None:
@@ -300,7 +306,9 @@ def parse_line(line: str, notices: Notices | None = None) -> LogEvent | None:
 def private(line: str) -> bool:
     """A line that is read and never kept, in a capture or the recent buffer: it names your
     account, or somebody else's."""
-    return bool(_PLAYER_ID.search(line) or _SHARED.search(line) or buying.parse(line))
+    return bool(
+        _PLAYER_ID.search(line) or _SHARED.search(line) or buying.parse(line) or looting.parse(line)
+    )
 
 
 def line_ms(line: str) -> int | None:
@@ -699,6 +707,9 @@ class LogState:
         self.boarded: list[Boarding] = []
         """Every ship it says you walked aboard, whoever's it was."""
         self._till = Till()
+        self.looted: list[Looted | PutBack | Unread] = []
+        """Everything it says you took out of a loot box, or put back in one."""
+        self._hands = Hands()
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
         # Many payouts (hauling, for one) come with no notice; the balance may not be in
@@ -845,6 +856,12 @@ class LogState:
             if (one := self._till.take(d["line"], d["at"])) is not None:
                 one = one._replace(place=self._here(), whose=self.handle)
                 (self.bought if isinstance(one, Bought) else self.sold).append(one)
+            return []
+        if k == "item":
+            for one in self._hands.take(d["line"], d["at"]):
+                if isinstance(one, Looted):
+                    one = one._replace(place=self._here(), whose=self.handle)
+                self.looted.append(one)
             return []
         if k in ("contract_is", "shared_with_you"):
             about: dict = self._which if k == "contract_is" else self._shared

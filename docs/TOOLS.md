@@ -15,7 +15,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Ships you boarded | `toolboarded.py` | The question whether you own a ship you boarded, and adding it without asking |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
-| What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
+| What you bought and looted | `toolbought.py` | Every purchase and all loot in the game's log, what's tracked, and what goes in the ledger |
 | Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Places | `placelist.py` | Every place this PC knows by name, and the one rule for when two spellings are one place |
@@ -108,7 +108,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1, 402.2). `now` and `left` can be None too.
 - **It isn't how the player stands.** The game doesn't say that, so no page may.
 
-## What you bought
+## What you bought and looted
 
 `self.sessions.bought` has every purchase the game's log told of (406.1). Each is a record; one that's tracked is an entry too, which came from it (`Source("purchase", id)`).
 
@@ -119,6 +119,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
 - **A sale that says nothing of what was sold** (raw ore, 446.1) is the question of the tool that keeps such sales: it answers `unsaid_sale()`, and the Ledger leads to it. Its own form is the answer, and a sale recorded since ends the question.
 - **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
+- **Loot is a record too** (494.1), of its own type (`loot`) and with no money, and its entry came from `Source("loot", id)`. Ask for both with `toolledger.LOGGED` and `toolbought.RECEIVED`, and say which it was with `WAY`. Until the game's files are read it goes by the game's class (`class:…`), so get its id from `bought.item(row)`, never from the row.
 - **`unbuy` leaves these alone.** What the log told of is taken back in Received only.
 
 ## A new kind in the Ledger

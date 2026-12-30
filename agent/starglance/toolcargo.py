@@ -23,7 +23,7 @@ from .errors import plain as short
 from .goods import SORTS
 from .placelist import alike, fold
 from .toolblueprints import plain
-from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
+from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, RECEIVED, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
@@ -1418,7 +1418,7 @@ class Cargo(Changing):
         """A ship or vehicle that was bought, or rented."""
         shop = self.sessions.bought
         row = shop.one(ask.text("id"))
-        if not shop.is_ship(shop.item(row)):
+        if not shop.asks_first(row):
             raise Invalid("Not a ship or a vehicle.", "bought.not_a_ship")
         return row
 
@@ -1476,7 +1476,7 @@ class Cargo(Changing):
         if len(ids) > MAX_KEEP:
             raise Invalid("Which ones? Up to {most} at once.", "bought.which_ones", most=MAX_KEEP)
         rows = [shop.one(rid) for rid in ids or [ask.text("id")]]
-        if any(row["type"] != PURCHASE for row in rows):
+        if any(row["type"] not in RECEIVED for row in rows):
             raise Invalid("Already removed.", "bought.taken_back_already")
         if len({shop.item(row) for row in rows}) > 1:
             raise Invalid("Bad request.", "request.bad")
@@ -1488,7 +1488,7 @@ class Cargo(Changing):
                 back = did("{name}: removed from Received.", "received.did_removed", name=name)
             else:
                 back = did("Unnamed item: removed from Received.", "received.did_removed_unnamed")
-            if any(row["amount"] for row in rows):
+            if any(row["role"] and row["amount"] for row in rows):
                 never = did("Its cost was removed too.", "bought.did_not_yours_cost_nothing")
                 back = sentences(back, never)
             return Said(back, "record", rows[0]["id"], {}, None)
@@ -1498,7 +1498,7 @@ class Cargo(Changing):
     def do_bought(self, ask: Ask) -> dict:
         shop = self.sessions.bought
         row = shop.one(ask.text("id"))
-        if row["type"] == PURCHASE:
+        if row["type"] in RECEIVED:
             raise Invalid("Not removed.", "bought.not_taken_back")
 
         def work(db, touched, t):

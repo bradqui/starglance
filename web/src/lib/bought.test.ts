@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import en from "../lang/en.json";
-import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
+import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, countOf, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
@@ -61,6 +61,10 @@ describe("what you bought", () => {
     expect(boughtKinds(state(), [bought("a")], true, 2).at(-1)).toMatchObject({ id: "blueprints", n: 2 });
     expect(boughtKinds(state(), [bought("a")], true).some((x) => x.id === "blueprints")).toBe(false);
     expect(byDay(mixed([bought("a")], [b, { ...b, id: "c" }]), NOON)[0].rows, "each is a row of its own").toHaveLength(3);
+  });
+  it("says that it may be more, of what comes in piles", () => {
+    const loot = (o: Partial<Purchase>) => bought("a", { how: "looted", least: true, ...o });
+    expect([countOf(loot({ kind: "ammo" })), countOf(loot({ kind: null })), countOf(loot({ kind: "parts" })), countOf(loot({ kind: "ammo", least: false }))]).toEqual(["at least 1", "at least 1", "1", "1"]);
   });
   it("offers the ways there's something of, and the picked one", () => {
     expect(waysIn([bought("a")])).toEqual(["bought"]);

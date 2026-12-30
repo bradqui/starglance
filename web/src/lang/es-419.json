@@ -590,7 +590,7 @@
   "ledger.older.failed_n": "{n, plural, one {No se pudo cargar # más antiguo.} other {No se pudieron cargar # más antiguos.}}",
   "ledger.older.on_pc": "{n, plural, one {# más antiguo disponible en la PC.} other {# más antiguos disponibles en la PC.}}",
   "ledger.bought.names.later": "Los nombres se cargan cuando abres {tool} en la PC, o después de jugar.",
-  "ledger.bought.none.how": "Las compras en el juego se agregan automáticamente, también las anteriores de la misma sesión.",
+  "ledger.received.none.how": "Lo que compras o saqueas en el juego se agrega automáticamente, también lo anterior de la misma sesión.",
   "ledger.bought.within.armor": "armaduras y enterizos",
   "ledger.bought.within.food": "alimentos y bebidas",
   "ledger.bought.about.armor": "Cascos, torsos, mochilas",

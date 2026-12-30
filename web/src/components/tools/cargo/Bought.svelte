@@ -2,7 +2,7 @@
   // Everything you received, by day, the newest first (decisions 408.1, 492.1, and 493.1): tracked or not, named or not.
   // What isn't shown is said: what a kind leaves out, what's older than the days that are shown
   // (411.2). What was taken back is at the foot, to put back.
-  import { aUEC, byDay, clock, dated, daySaid, eachOf, findBought, findLearned, firstRows, idsOf, isPrint, mark, mixed, muchOf, nameOf, ofKind, sectionOf, UNKNOWN, untold, wayOf, waySaid, waysIn, type BoughtState, type Learned, type Purchase, type Way } from "../../../lib/bought";
+  import { aUEC, byDay, clock, countOf, dated, daySaid, eachOf, findBought, findLearned, firstRows, idsOf, isPrint, mark, mixed, muchOf, nameOf, ofKind, sectionOf, UNKNOWN, untold, wayOf, waySaid, waysIn, type BoughtState, type Learned, type Purchase, type Way } from "../../../lib/bought";
   import { onMe, samePlace, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t, whole } from "../../../lib/lang/lang.svelte";
@@ -114,7 +114,7 @@
       <span class="sub">{[loot ? waySaid(wayOf(p)) : "", day, clock(p.t), p.place ?? t("ledger.bought.place_unknown"), moved(p), p.sure ? "" : t("ledger.bought.worked_out")].filter(Boolean).join(" · ")}</span>
       {#if m}<span class="tags"><span class="chip {m.tone}">{m.text}</span></span>{/if}
     </span>
-    <span class="cost">{#if loot}<span class="price num">{muchOf(p, p.n)}</span>{:else}<span class="price num">{whole(Math.round(p.paid))}</span><span class="sub num">{eachOf(p)}</span>{/if}</span>
+    <span class="cost">{#if loot}<span class="price num">{countOf(p)}</span>{:else}<span class="price num">{whole(Math.round(p.paid))}</span><span class="sub num">{eachOf(p)}</span>{/if}</span>
   </button>
 {/snippet}
 
@@ -141,6 +141,7 @@
   {/if}
 </div>
 <div class="list">
+  {#if s.unread}<p class="note full">{t("ledger.received.unread")}</p>{/if}
   {#if !s.read && rows.some((p) => p.name === null)}
     <p class="note full">{asks ? t("ledger.bought.names.coming") : t("ledger.bought.names.later", { tool: toolName("cargo") })}</p>
   {/if}
@@ -160,7 +161,7 @@
   {:else if none && !more}
     <div class="none">
       <p><b>{past ? t("ledger.received.none.days", { n: span }) : t("ledger.received.none.yet")}</b></p>
-      {#if !past}<p>{t("ledger.bought.none.how")}</p>{/if}
+      {#if !past}<p>{t("ledger.received.none.how")}</p>{/if}
     </div>
   {/if}
   {#if more}
