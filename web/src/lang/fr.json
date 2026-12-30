@@ -4873,6 +4873,7 @@
   "error.shopping.did_mine_it": "{what}\u00a0: à miner.",
   "error.shopping.did_mine_it_at": "{what}\u00a0: à miner à {place}.",
   "error.shopping.did_not_all_counted": "Une partie de ses matériaux ({materials}) n’était pas affectée ici.",
+  "error.shopping.did_not_owned": "Plan non possédé.",
   "error.shopping.did_parts_added": "{count} pièces ajoutées à {list}.",
   "error.shopping.did_parts_added_for": "{count} pièces ajoutées à {list}, pour {ship}.",
   "error.shopping.did_quality_aim": "{what}\u00a0: qualité {least} ou mieux.",

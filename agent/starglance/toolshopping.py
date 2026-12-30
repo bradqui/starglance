@@ -376,6 +376,9 @@ class Shopping(Changing):
         row, ship = self._onto(ask), self._ship_for(ask)
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         what = self._listed_as(thing, catalog)
+        prints = self.sessions.blueprints
+        if (picked := prints.one(ask.text("item"))) in prints.recipes:
+            what["print"] = picked  # of two by one name, the one that was picked
         if piece is not None:
             # Mined by hand: the lists have it by the SCU, but it's had in pieces, and no shop
             # sells it (decision 468.1). An item, so what's in the Ledger counts for it.
@@ -386,6 +389,8 @@ class Shopping(Changing):
             lid = row["id"] if row is not None else self._new_list(db, touched, name, t)
             nid, total = self._put(db, touched, t, lid, what, amount, how, catalog, ship)
             said = self._added_said(thing.name, amount, total, name, ship)
+            if self._wants_print(self._need_of(nid), prints.known()):
+                said = sentences(said, did("Blueprint not owned.", "shopping.did_not_owned"))
             return Said(said, "need", nid, {"list": lid, "amount": amount, "how": how}, lid)
 
         return self._change("added", work)
@@ -713,7 +718,8 @@ class Shopping(Changing):
             )
         if how and (line is not None or recipe):
             now = db.execute("SELECT * FROM needs WHERE id = ?", (nid,)).fetchone()
-            self._keep_recipe(db, touched, now, recipe, t)
+            tid = what.get("print") or self._print_of(thing, catalog)
+            self._keep_recipe(db, touched, now, recipe, tid, t)
         if ship is not None:
             need = self._need_of(nid)
             ships = [dict(x) for x in self._own(need).get("ships", [])]
@@ -830,15 +836,25 @@ class Shopping(Changing):
         crafts = how is not None and how["t"] == CRAFT
         return takes(catalog.recipes[thing.id]) if crafts else None
 
-    def _keep_recipe(self, db, touched: Touched, need, recipe: dict | None, t: int) -> None:
-        """What crafting a line takes, on the line (or no longer), and a line for each of its
+    @staticmethod
+    def _print_of(thing: Thing | None, catalog: Catalog | None) -> str | None:
+        """The blueprint that makes something of the price lists', by the game's id."""
+        return catalog.blueprints.get(thing.id) if catalog is not None and thing else None
+
+    def _keep_recipe(
+        self, db, touched: Touched, need, recipe: dict | None, tid: str | None, t: int
+    ) -> None:
+        """What crafting a line takes, on the line (or no longer), with the blueprint it wants
+        (``tid``: the line itself may have only a shop's number), and a line for each of its
         materials the list has none for. One that's not needed any more stays, not shown, with
         the way that was picked for it."""
-        own = {k: v for k, v in self._own(need).items() if k != "recipe"}
+        own = {k: v for k, v in self._own(need).items() if k not in ("recipe", "print")}
+        if recipe:
+            own |= {"recipe": recipe, **({"print": tid} if tid else {})}
         db.execute(
             "UPDATE needs SET details = ? WHERE id = ?",
             (
-                json.dumps({**own, "recipe": recipe} if recipe else own),
+                json.dumps(own),
                 touched("needs", need["id"]),
             ),
         )
@@ -1151,7 +1167,7 @@ class Shopping(Changing):
             db.execute(
                 "UPDATE needs SET how = ? WHERE id = ?", (json.dumps(how) if how else None, nid)
             )
-            self._keep_recipe(db, touched, need, recipe, t)
+            self._keep_recipe(db, touched, need, recipe, self._print_of(thing, catalog), t)
             what = need["what"]
             rent = bool(how) and how["t"] == "rent"
             if recipe:
@@ -1823,10 +1839,15 @@ class Shopping(Changing):
 
     def _unknown(self, need: sqlite3.Row, line: dict, known: Known) -> dict:
         """The blueprint a line's crafting wants, where you haven't got it."""
-        if not (line["left"] and "craft" in line):
-            return {}
-        tid = self.sessions.blueprints.missing(*self._me(need), line["category"], known)
+        tid = self._wants_print(need, known) if line["left"] else None
         return {"blueprint": tid} if tid else {}
+
+    def _wants_print(self, need: sqlite3.Row, known: Known) -> str | None:
+        own, (tid, name) = self._own(need), self._me(need)
+        if "recipe" not in own:
+            return None
+        prints = self.sessions.blueprints
+        return prints.missing(own.get("print") or tid, name, own.get("category", ""), known)
 
     def _ships(self, need: sqlite3.Row) -> dict:
         """Which ships it's for, by the name each has now."""

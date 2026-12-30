@@ -4909,6 +4909,7 @@
   "error.shopping.did_mine_it": "{what}：開採。",
   "error.shopping.did_mine_it_at": "{what}：在 {place} 開採。",
   "error.shopping.did_not_all_counted": "它的部分材料（{materials}）未分配到這裡。",
+  "error.shopping.did_not_owned": "未擁有藍圖。",
   "error.shopping.did_parts_added": "{count} 個組件已加入 {list}。",
   "error.shopping.did_parts_added_for": "{count} 個組件已加入 {list}，用於 {ship}。",
   "error.shopping.did_quality_aim": "{what}：品質 {least} 或更高。",

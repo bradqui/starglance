@@ -4909,6 +4909,7 @@
   "error.shopping.did_mine_it": "{what}: 채광합니다.",
   "error.shopping.did_mine_it_at": "{what}: {place}에서 채광합니다.",
   "error.shopping.did_not_all_counted": "그 재료({materials}) 일부는 여기에 배정되어 있지 않았습니다.",
+  "error.shopping.did_not_owned": "설계도 미보유.",
   "error.shopping.did_parts_added": "부품 {count}종을 {list} 목록에 추가했습니다.",
   "error.shopping.did_parts_added_for": "부품 {count}종을 {ship}용으로 {list} 목록에 추가했습니다.",
   "error.shopping.did_quality_aim": "{what}: 품질 {least} 이상.",

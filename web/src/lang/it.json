@@ -4909,6 +4909,7 @@
   "error.shopping.did_mine_it": "{what}: da estrarre.",
   "error.shopping.did_mine_it_at": "{what}: da estrarre a {place}.",
   "error.shopping.did_not_all_counted": "Parte dei suoi materiali ({materials}) non era assegnata qui.",
+  "error.shopping.did_not_owned": "Progetto non posseduto.",
   "error.shopping.did_parts_added": "{count} componenti aggiunti a {list}.",
   "error.shopping.did_parts_added_for": "{count} componenti aggiunti a {list}, per {ship}.",
   "error.shopping.did_quality_aim": "{what}: qualità {least} o superiore.",

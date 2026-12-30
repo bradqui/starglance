@@ -138,6 +138,7 @@
 {"told": [{"code": "cargo.did_ships_asked"}], "english": "Asks before adding ships you board."},
 {"told": [{"code": "bought.did_lists_ask"}], "english": "Asks before assigning purchases to a list."},
 {"told": [{"code": "capture.note_one_digit_off", "values": {"what": "Bexalite", "quality": 302, "had": {"any": [382]}}}], "english": "Bexalite read as 302, and you have Bexalite 382: check which the game shows."},
+{"told": [{"code": "shopping.did_not_owned"}], "english": "Blueprint not owned."},
 {"told": [{"code": "cargo.did_show_days", "values": {"days": 7}}], "english": "Bought and Gone: last 7 days."},
 {"told": [{"code": "cargo.did_show_everything"}], "english": "Bought and Gone: no limit."},
 {"told": [{"code": "cargo.did_sold_for", "values": {"name": "Brightwater Cooler", "auec": 341}}], "english": "Brightwater Cooler: sold for 341 aUEC."},
