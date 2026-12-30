@@ -281,8 +281,8 @@ class Catalog:
         self._index(self._all().values())
 
     def by_piece(self, some: dict[str, Iterable[str]]) -> None:
-        """Which commodities the game has an item of besides, by their ids here, with the game's
-        own ids for each: what's had by the piece, and some ore. It would be here a second time
+        """Which commodities are had by the piece, by their ids here, with the game's own ids for
+        each. The game has an item for such a one besides, which would be here a second time
         (decision 488.1)."""
         every = {**self.goods, **self.rare}
         self._pieces = {}

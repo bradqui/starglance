@@ -1819,11 +1819,12 @@ class Shopping(Changing):
         }
 
     def _called(self, need: sqlite3.Row) -> str:
-        """Its name: goods that are ore by its bare name say so (decision 489.1)."""
+        """Its name, where it was put there by a second one (decision 489.1)."""
         bought = self.sessions.bought
         if self._goods(need) and bought.materials.is_bare(need["what"]):
             return bought.market.name(ORE, need["what"])
-        return need["what"]
+        gem = None if self._material(need) else bought.materials.gem(need["what"])
+        return gem or need["what"]
 
     def _shelf(self, need: sqlite3.Row) -> dict:
         """Its section and category: as they were when it was put there, but it may have been known

@@ -326,7 +326,7 @@ def test_uex_says_which_goods_are_sold_one_by_one_too():
     }
 
 
-@pytest.mark.parametrize(("name", "form"), [("Glowite", "refined")])
+@pytest.mark.parametrize(("name", "form"), [("Glowite (Ore)", "ore"), ("Glowite", "refined")])
 def test_ore_thats_had_by_the_piece_too_is_still_ore_by_the_scu(name, form):
     """The Market has it once, and either way can be picked. A hold and a refinery see no change."""
     listed = Thing("uex-c7", name, MATERIALS, "Minerals", form=form)
@@ -467,26 +467,81 @@ def test_what_was_kept_as_refined_is_the_ore_still_by_the_scu():
 
 
 def test_a_refinery_job_for_that_ore_gives_what_it_gave():
-    rule, before = Materials(ONLY_ORE, [BARE, ORE_ROW]), Materials({}, [])
+    rule, before = Materials(ONLY_ORE, [ORE_ROW]), Materials({}, [])
     assert rule.is_bare("Glowite") and not before.is_bare("Glowite")
     assert rule.made_of("Glowite") == before.made_of("Glowite")
     assert ore_of(rule, "Glowite (Ore)") == ore_of(rule, "Glowite") == "Glowite"
 
 
-def test_ore_that_a_ship_mines_is_only_ore_though_the_game_has_pieces_of_it():
-    """The owner knows one: the game's files have it just like the one that's mined by hand. No
-    price list says that one of its name is picked up."""
-    market = lists(Thing(**ORE_ROW.__dict__), found={ROOT_ITEM: loot("Glowite (Ore)")})
-    market.trade(ONLY_ORE)
-    assert rows(market, "glowite") == [("Glowite (Ore)", MATERIALS, "uex-c9")], "once all the same"
+RAW_ROW = Thing("uex-c10", "Glowite (Raw)", MATERIALS, "Minerals", form=HAND)
+FINE_ROW = Thing("uex-c11", "Glowite", MATERIALS, "Minerals", form="refined")
+ONLY_GEM = {
+    ROOT_ITEM: {"name": "Glowite", "kind": "rest", "piece": True, "matter": True},
+    ROOT_GOODS: {"name": "Glowite", "kind": "trade"},
+}
+
+
+@pytest.mark.parametrize("raw_first", [True, False])
+def test_a_gem_the_game_has_no_ore_of_is_no_refined_one(raw_first):
+    """UEX has it twice, as raw and as refined; the game has the one that's picked up."""
+    two = [Thing(**t.__dict__) for t in (RAW_ROW, FINE_ROW)]
+    market = lists(*(two if raw_first else two[::-1]), found={ROOT_ITEM: loot("Glowite")})
+    assert [r[0] for r in rows(market, "glowite")] == ["Glowite", "Glowite", "Glowite (Raw)"]
     shop = tools_of(market)
-    bought = shop.tools.bought
-    assert not bought.materials.is_bare("Glowite") and bought.piece("Glowite (Ore)") is None
+    lid = shop.do("add", list=None, item="uex-c10", amount=2)["list"]
+    with shop.tools.store.write() as db:
+        for kind, what, unit in (
+            ("item", "Glowite (Raw)", "count"),
+            ("item", "Glowite", "count"),
+            ("refined", "Glowite", "SCU"),
+        ):
+            shop.led.add(db, kind, what, amount=2, unit=unit, t=1, source="entered")
+    market.trade(ONLY_GEM)
+    shop.tools.bought.know(ONLY_GEM)
+    shop.tools.bought.name_goods([*market.catalog.goods.values(), *market.catalog.rare.values()])
+    assert rows(market, "glowite") == [("Glowite", MATERIALS, "uex-c11")]
+    assert market.catalog.get("uex-c10") is market.catalog.get(ROOT_ITEM)
+    assert market.catalog.get("uex-c10").id == "uex-c11"
+    ledger = shop.tools.tool("cargo")
+    asked = ledger.do_materials(Ask({"action": "materials"}, shop.desk))["all"]
+    (one,) = [x for x in asked if "Glowite" in x["called"]]
+    assert (one["called"], one["kind"], one["aka"], one.get("scu")) == (
+        "Glowite",
+        "item",
+        ["Glowite (Raw)"],
+        None,
+    )
+    things = {(t["called"], t["unit"], t["piece"]) for t in ledger.state()["things"]}
+    assert things == {("Glowite", "count", True), ("Glowite", "SCU", True)}
+    shop.do("add", list=lid, item="uex-c11", amount=1)
+    (line,) = shop.view()["lines"]
+    assert (line["what"], line["amount"], line["form"]) == ("Glowite", 3, "piece")
+    assert sum(h["n"] for h in line["have"]) == 4
+
+
+def test_with_an_ore_of_it_in_the_files_the_two_stay_two():
+    files = {
+        **ONLY_GEM,
+        SHELL: {"name": "Raw Glowite", "kind": "trade", "raw": ROOT_GOODS},
+        ROOT_GOODS: {"name": "Glowite", "kind": "trade", "refined": True},
+    }
+    market = lists(*(Thing(**t.__dict__) for t in (RAW_ROW, FINE_ROW)), found={})
+    market.trade(files)
+    assert [r[0] for r in rows(market, "glowite")] == ["Glowite", "Glowite (Raw)"]
+
+
+def test_ore_thats_only_in_boxes_stays_ore_with_its_metal():
+    """A box can have a quality too. That's no sign of anything picked up by hand."""
+    files = {
+        ROOT_ITEM: {"name": "Glowite (Ore)", "kind": "trade"},
+        ROOT_GOODS: {"name": "Glowite (Ore)", "kind": "trade", "raw": SHELL},
+        SHELL: {"name": "Glowite", "kind": "trade", "refined": True},
+    }
+    market = lists(*(Thing(**t.__dict__) for t in (ORE_ROW, FINE_ROW)), found={})
+    market.trade(files)
+    shop = tools_of(market)
     asked = shop.tools.tool("cargo").do_materials(Ask({"action": "materials"}, shop.desk))["all"]
     assert [(x["called"], x["kind"]) for x in asked if "Glowite" in x["called"]] == [
-        ("Glowite (Ore)", "ore")
+        ("Glowite", "refined"),
+        ("Glowite (Ore)", "ore"),
     ]
-    assert bought.materials.of("Glowite", kind="refined").kind == "refined", "a refinery takes it"
-    shop.do("add", list=None, item="uex-c9", amount=4)
-    (line,) = shop.view()["lines"]
-    assert (line["unit"], line["form"]) == ("SCU", "ore")

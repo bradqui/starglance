@@ -133,6 +133,7 @@ class Purchases:
         pieces = self.pieces()
         if self.materials.is_bare(name):
             name = self.market.name(ORE, name)
+        name = self.materials.gem(name) or name
         tid = (what_id or "").removeprefix(UUID)
         by_id = next((x for x in pieces.values() if x[1] == tid), None) if tid else None
         return by_id or pieces.get(name.casefold())
