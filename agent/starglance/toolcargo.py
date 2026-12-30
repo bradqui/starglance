@@ -1262,7 +1262,7 @@ class Cargo(Changing):
         """The rank you have with a faction now, by its place among its ranks, or your
         reputation itself (``amount``), which says the rank too; neither, you don't say. The
         same rank again counts what you gain anew. ``off``: the amount is an estimate, by the bar
-        in the game, and can be this far from it (49Y.1)."""
+        in the game, and can be this far from it (498.1)."""
         rep, key, n = self.sessions.reputation, ask.text("track"), ask.body.get("rank")
         typed = ask.maybe_number("amount")
         off = ask.maybe_number("off") if typed is not None else None

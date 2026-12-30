@@ -79,7 +79,7 @@ class Word(NamedTuple):
     typed: bool
     """You said the reputation itself, not only the rank."""
     off: int | None = None
-    """It's an estimate from the bar in the game, which can be this far off (49Y.1)."""
+    """It's an estimate from the bar in the game, which can be this far off (498.1)."""
 
 
 class Reputation:

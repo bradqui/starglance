@@ -6,7 +6,7 @@ The app says a rank's name in words, and which one is yours only by how it's dra
 around it, the bars of those before it are full, and its own is as full as you've come. Both are
 looked at, and only when they don't contradict each other is it said. How full its own bar is,
 between where the rank starts and where the next one does, gives about the reputation (decision
-49Y.1): an estimate, as exact as the bar is wide, and never more than that.
+498.1): an estimate, as exact as the bar is wide, and never more than that.
 """
 
 from __future__ import annotations
@@ -216,7 +216,7 @@ def _frame(light: np.ndarray, at: Box, apart: float, lit: float) -> float:
 
 
 FULL = 0.98
-"""A bar with less than this is on its way: a pixel of one is less than 1% (49Y.1)."""
+"""A bar with less than this is on its way: a pixel of one is less than 1% (498.1)."""
 
 
 def _by_bars(tiles: list[Tile], n: int) -> int | None:

@@ -28,7 +28,7 @@ export interface Standing {
   now: number | null;
   /** You said the reputation itself, not only the rank. */
   typed: boolean;
-  /** It's an estimate from the bar in the game's Rep app, which can be this far off (49Y.1). */
+  /** It's an estimate from the bar in the game's Rep app, which can be this far off (498.1). */
   off?: number | null;
   /** And nothing came since, so what's left isn't an estimate. */
   exact: boolean;

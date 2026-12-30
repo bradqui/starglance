@@ -273,7 +273,7 @@ def test_the_highest_rank_and_one_below_nothing_have_no_distance(book):
 
 
 def test_an_estimate_from_the_bar_stays_one(book):
-    """It says the rank and is counted on, and is never called what you know (decision 49Y.1)."""
+    """It says the rank and is counted on, and is never called what you know (decision 498.1)."""
     out = book.do("rank", track=HAUL, amount=1240, off=10)
     assert out["said"] == "Example Yards: about 1,240 reputation, Regular."
     at = standing(book)

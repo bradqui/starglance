@@ -167,7 +167,7 @@ def test_the_highest():
 @pytest.mark.parametrize("full", [0.02, 0.1, 0.237, 0.5, 0.731, 0.96])
 def test_the_bar_says_about_the_reputation(scale, full):
     """From where the rank starts to where the next one does: 500 here, over a bar of 130 pixels at
-    1080p. As exact as a pixel of it is, and that's said (decision 49Y.1)."""
+    1080p. As exact as a pixel of it is, and that's said (decision 498.1)."""
     got = read([0, 1, 1, 1, full, 0, 0, 0], 4, scale=scale)
     assert got.estimate is not None
     rep, off = got.estimate
