@@ -11,7 +11,7 @@ const page = (o: { left?: number; how?: Recipe["how"]; writes?: boolean; own?: b
 
 describe("a blueprint on a list", () => {
   it("says who gives it, and can be marked as known", () => {
-    for (const x of ["Kestrel Carbine blueprint", "Blueprint to get", "Example Guild (100 reputation)", "Test run", "I have this", "Remove from the list"]) expect(page()).toContain(x);
+    for (const x of ["Kestrel Carbine blueprint", "Blueprint to get", "Example Guild (100 reputation)", "Test run", "Mark as owned", "Remove from the list"]) expect(page()).toContain(x);
     expect(page({ how: undefined })).not.toContain("reputation");
     expect(page({ own: false, writes: false })).not.toMatch(/I have this|Remove from/);
   });

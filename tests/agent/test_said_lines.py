@@ -219,20 +219,20 @@ def test_what_no_other_test_has_a_tool_say():
     # several purchases put in the Ledger at once, a lot of a commodity in a mining ship,
     # and an amount in SCU counted for a list.
     for text, code, values, english in (
-        ("Something: back in Bought.", "bought.did_back_in_bought_unnamed", {}, None),
-        ("Something: not for a list.", "bought.did_not_for_list_unnamed", {}, None),
+        ("Unnamed item: purchase restored.", "bought.did_back_in_bought_unnamed", {}, None),
+        ("Unnamed item: not assigned to a list.", "bought.did_not_for_list_unnamed", {}, None),
         (
-            "Something: rented, so it isn't one of your ships.",
+            "Unnamed item marked as rented.",
             "bought.did_rented_unnamed",
             {},
             None,
         ),
-        ("Something: taken back.", "bought.did_taken_back_unnamed", {}, None),
+        ("Unnamed item: purchase removed.", "bought.did_taken_back_unnamed", {}, None),
         (
-            "{count} purchases are in the Ledger.",
+            "{count} purchases added to the Ledger.",
             "bought.did_kept_purchases",
             {"count": 3},
-            "3 purchases are in the Ledger.",
+            "3 purchases added to the Ledger.",
         ),
         (
             "{lot_scu} SCU of {what} in {ship}.",

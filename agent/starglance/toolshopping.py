@@ -475,11 +475,11 @@ class Shopping(Changing):
         tid = known.one(ask.text("item"))
         if tid not in known.recipes:
             raise Invalid(
-                "The game's files don't have that blueprint now. Open this again.",
+                "Blueprint not found in your game files. Open this again.",
                 "blueprints.not_in_files",
             )
         if known.has(tid):
-            raise Invalid("You have that already.", "blueprints.have_already")
+            raise Invalid("Already added.", "blueprints.have_already")
         row, it = self._onto(ask), known.shown(tid)
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         lines = self._lines(row["id"]) if row is not None else []

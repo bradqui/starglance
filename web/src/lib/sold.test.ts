@@ -9,8 +9,8 @@ describe("some of it was sold", () => {
   it("is as much as you had, for what's typed or nothing", () => {
     expect(some(s, "2,5", "3,000")).toEqual({ amount: 2.5, price: 3000 });
     expect(some(s, "7.5", " ")).toEqual({ amount: 7.5, price: 0 });
-    for (const x of ["", "0", "-1", "8", "a lot"]) expect(some(s, x, "1")).toBe("You have 7.50 SCU of it.");
-    expect(some(s, "1", "much")).toMatch(/^What you got/);
+    for (const x of ["", "0", "-1", "8", "a lot"]) expect(some(s, x, "1")).toBe("Enter 7.50 SCU or less.");
+    expect(some(s, "1", "much")).toMatch(/^Enter a number/);
   });
 });
 describe("an item that was sold", () => {
@@ -18,7 +18,7 @@ describe("an item that was sold", () => {
   const thing = (id: string, o: Partial<Thing> = {}) => [id, { id, in: null, place: "Example Station", how: null, counted: 0, n: 1, ...o } as Thing] as const;
   it("is a whole number, up to what the log says", () => {
     expect(some(cooler, "2", "300")).toEqual({ amount: 2, price: 300 });
-    for (const x of ["", "0", "3", "1.5"]) expect(some(cooler, x, "1")).toBe("A whole number, up to 2.");
+    for (const x of ["", "0", "3", "1.5"]) expect(some(cooler, x, "1")).toBe("Enter a whole number, 2 at most.");
   });
   it("can have been in several places, each named once", () => {
     const by = new Map([thing("a"), thing("b"), thing("c", { place: "Other Station" })]);
@@ -28,9 +28,9 @@ describe("an item that was sold", () => {
   });
   it("says that it's fitted, or that a list counts on it", () => {
     const by = new Map([thing("a", { how: "fitted" }), thing("b", { counted: 1 })]);
-    expect(spots(cooler, by).map((x) => x.label)).toEqual(["Example Station, fitted", "Example Station, on a list"]);
-    expect(whyAsked(cooler, by)).toContain("fitted to a ship");
-    expect(whyAsked(cooler, new Map([thing("b", { counted: 1 })]))).toContain("a list counts on it");
+    expect(spots(cooler, by).map((x) => x.label)).toEqual(["Example Station, equipped", "Example Station, on a list"]);
+    expect(whyAsked(cooler, by)).toContain("equipped on a ship");
+    expect(whyAsked(cooler, new Map([thing("b", { counted: 1 })]))).toContain("assigned to a list");
   });
 });
 it("says whether refined material was bought or refined", () => {

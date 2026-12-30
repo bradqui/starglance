@@ -279,14 +279,14 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
     before = hold_.dump()
     for action in ("move", "used", "sold", "lost", "known", "forget"):
         for eid in (gold, bag):
-            with pytest.raises(ValueError, match="Another tool keeps that"):
+            with pytest.raises(ValueError, match="Managed by another tool"):
                 hold_.do(action, id=eid, place="Lorville")
     for eid in (ship, quarrys):
-        with pytest.raises(ValueError, match="nobody to sell a ship to"):
+        with pytest.raises(ValueError, match="Ships can't be sold"):
             hold_.do("sold", id=eid)
     with pytest.raises(ValueError, match="can't stay behind"):
         hold_.do("forget", id=ship, aboard="stay")
-    with pytest.raises(ValueError, match="say Destroyed"):
+    with pytest.raises(ValueError, match="as destroyed, not lost"):
         hold_.do("lost", id=ship, aboard="along")
     assert hold_.dump() == before
     pens = hold_.add("Medpen", into=quarrys)
@@ -416,7 +416,7 @@ def test_a_ship_isnt_used_and_a_mistake_is_only_of_what_was_entered_here(hold_):
     with pytest.raises(ValueError, match="isn't used up"):
         hold_.do("used", id=ship)
     got, _ = hold_.bought(1, 50)
-    with pytest.raises(ValueError, match="A list in Requisitions counts that"):
+    with pytest.raises(ValueError, match="Assigned to a list in Requisitions"):
         hold_.do("forget", id=got)
     hold_.do("add", name="Medpen", into=ship)
     with pytest.raises(ValueError, match="There's Medpen in Hull"):
@@ -432,7 +432,7 @@ def test_what_a_list_counts_still_counts_unless_its_lost(hold_):
     hold_.do("used", id=got, amount=1)
     assert met() == 4
     lost = hold_.do("lost", id=got, amount=1)
-    assert met() == 3 and "wants it again" in lost["said"]
+    assert met() == 3 and "Needed again" in lost["said"]
     hold_.do("undo", rev=lost["undo"])
     assert met() == 4
 
@@ -542,8 +542,8 @@ def test_a_list_wants_again_what_was_lost_in_a_ship(hold_):
     got, _ = hold_.bought(2, 50)
     ship = hold_.add("Hull", kind="ship", place="Area18")
     hold_.do("move", id=got, into=ship)
-    assert "wants it again" in hold_.do("destroyed", id=ship)["said"]
-    assert "wants it again" not in hold_.do("destroyed", id=ship)["said"], "empty now"
+    assert "Needed again" in hold_.do("destroyed", id=ship)["said"]
+    assert "Needed again" not in hold_.do("destroyed", id=ship)["said"], "empty now"
 
 
 @pytest.mark.parametrize(
@@ -580,7 +580,7 @@ def test_on_you_is_one_place_however_its_typed_and_never_a_ships(hold_):
     assert hold_.all()[moved["thing"]]["place"] == ME
     hold_.do("move", id=pens, place=ME)
     assert [p["label"] for p in hold_.c.state()["places"]] == [ME]
-    with pytest.raises(ValueError, match="there already"):
+    with pytest.raises(ValueError, match="Already there"):
         hold_.do("move", id=pens, place="on me")
     ship = hold_.add("Hull", kind="ship")
     before = hold_.dump()
@@ -600,7 +600,7 @@ def test_a_commodity_is_changed_by_the_scu_and_each_change_can_be_undone(hold_):
         ("used", {"amount": 1}, "1.00 SCU of Example Scrap: used."),
         ("lost", {}, "2.50 SCU of Example Scrap: lost."),
         ("sold", {"amount": 0.5, "price": 900}, "0.5 SCU of Example Scrap: sold for 900 aUEC."),
-        ("known", {}, "Example Scrap: still there."),
+        ("known", {}, "Example Scrap: location confirmed."),
         ("forget", {}, "Example Scrap removed from your records."),
     ]:
         before = hold_.dump()

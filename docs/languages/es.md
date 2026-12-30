@@ -102,10 +102,10 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | commodity | mercancía, the game's word |
 | rented / a rental | alquilado, "de alquiler" / alquiler |
 | worked out (a purchase the log never confirmed) | deducido |
-| taken back (a purchase) / put it back | compra retirada, "Retiradas" / recuperarla |
+| remove (a purchase) / restore | quitar la compra, "Quitadas" / recuperar |
 | is it yours? (a ship or vehicle that could be a rental) | "¿Te pertenece?", so that nothing agrees with a ship's or a vehicle's name |
 | the game's log / the game's files | el log del juego / los archivos del juego, "los archivos de tu juego" |
-| a list wants it / counted for a list | lo pide una lista / contado para {list} |
+| needed on a list | falta en una lista |
 | kinds of goods | Componentes y armas de nave, Naves y vehículos, Pinturas, Armaduras y sototrajes (enterizos in Latin America), Armas personales, Herramientas y equipo de minería, Contenedores y equipo, Munición, misiles y bombas, Artículos médicos, Comida y bebida (Alimentos y bebidas in Latin America), Ropa, Decoraciones, Mercancías, Todo lo demás |
 | helmets, cores, backpacks / magazines / attachments / sights | cascos, corazas (torsos in Latin America), mochilas / cargadores / accesorios / miras |
 | destroyed / claim again | destruida / reclamar de nuevo |
@@ -115,6 +115,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | spool / cooldown (a quantum drive's) | carga / tiempo de espera (tiempo de recuperación in Latin America) |
 | EM, IR signature | huella EM, huella IR (señal in Latin America) |
 | charge window / charge rate / shatter damage | ventana de carga / índice de carga / daño a la estructura |
+| assigned to a list / to assign / owned, not owned (a blueprint) / mark as / confirm a sale | asignado a una lista / asignar / en propiedad, sin conseguir / marcar como / confirmar venta |
 
 The game's Spanish HUD has its own short forms, and this file uses them: MCE (SCM), AEV (EVA), UCE (SCU) and cUCE (cSCU), CTA (ATC), CPS (ESP). aUEC stays as it is. Warning-light codes (PWR, SHLD) stay as they are.
 
@@ -164,7 +165,7 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 33. "Conmigo" for the place On me and "contigo" where the player is told ("ahora contigo", "No llevas contigo nada parecido.", "Has comprado {amount}: {where}." with "contigo" as the where).
 34. The 14 kinds of goods (`told.kind.*`, `ledger.bought.within.*`, `ledger.bought.about.*`) against the game's shops: "Armas personales" where the game's Spanish shop is "Armas para personal", "Contenedores y equipo" ("equipo", because "equipamiento" is a loadout here), "Decoraciones", "Inyectores (MedPen) y repuestos" for pens and refills, "Barras luminosas" for glowsticks and "fabricadoras" for fabricators, which the game's Spanish doesn't name yet.
 35. A ship or vehicle that could be a rental is asked about with "pertenecer" (`ledger.buy.asks.*`, `ledger.bought.mark.asks`, `error.bought.did_ship_yours_at`): "¿{name} ya te pertenece?", "Sí, me pertenece", "No, es de alquiler", where the rest of the file says "es tuya" of a ship. A vehicle's name would not take "tuya".
-36. A purchase taken back is "compra retirada" (heading "Retiradas", button "No he comprado esto", "Recuperarla" to put it back), and what became of one is said with the page's own words: "Ya no lo tienes: vendido."
+36. A purchase that failed is removed with "Quitar la compra" (heading "Quitadas", "Recuperar" to restore it), and what became of one is a word: "Vendido".
 37. The page names inside sentences stand in quotes: "«Compras» y «Ya no lo tienes» muestran los últimos {days} días.", "Hasta cuándo se remontan «{bought}» y «{gone}»", "Volver a «{bought}»". The Ledger's own name has no article and no quotes, as every tool's ("No está en {tool}.").
 38. Reputation: "rango" for a faction's rank, with the rank's name after a colon or "es" so that nothing agrees with it ("{faction}: tu rango es {rank}.", "Tu rango ya debería ser {rank}.", "Faltan ~{left} para {rank}"), and "definir" for setting it ("Rango sin definir", "Lo definiste hace {age}.").
 39. After a sale (`sell.after.*`): "¿Vendiste tu {name}?", "Según el log del juego, se vendió uno en {place}, {when}, por {got} aUEC, pero no dice cuál.", "Se te pregunta porque…", "Sí, lo vendí" and "No, aún lo tengo".

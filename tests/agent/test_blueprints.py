@@ -98,7 +98,7 @@ def test_everybody_has_the_ones_from_the_start_and_they_arent_kept(book):
     (lamp,) = book.state["have"]
     assert (lamp["id"], lamp["by"], lamp["t"]) == ("lamp", "start", None)
     assert book.tools.blueprints.has("lamp") and book.rows() == 0
-    with pytest.raises(ValueError, match="already"):
+    with pytest.raises(ValueError, match="[Aa]lready"):
         book.do("learned", ids=["lamp"])
     with pytest.raises(ValueError, match="No longer in your records"):
         book.do("unlearned", ids=["lamp"])
@@ -109,7 +109,7 @@ def test_two_alike_of_one_name_are_one_and_two_that_differ_are_asked_about(book)
     assert book.have() == ["legs-a"] and book.tools.blueprints.has("legs-b")
     assert book.unsure() == [("Test Core", ["core", "jet"])]
     said = book.do("which", name="Test Core", id="jet")
-    assert said["said"] == "You have the Test Core blueprint."
+    assert said["said"] == "Test Core blueprint added."
     assert set(book.have()) == {"legs-a", "jet"} and not book.unsure()
     book.log("Test Core", t=book.tools.clock() + 1000)
     assert book.unsure(), "the next one can be the other"
@@ -133,7 +133,7 @@ def test_a_name_the_files_dont_have_is_kept_and_found_once_they_do():
 def test_one_you_say_you_havent_got_stays_away_until_its_got_again(book):
     book.log("Test Rifle")
     out = book.do("unlearned", ids=["rifle"])
-    assert out["said"] == "Test Rifle blueprint: no longer recorded as yours."
+    assert out["said"] == "Test Rifle blueprint removed."
     book.log("Test Rifle")
     book.log("Test Rifle", t=THEN - 9000)  # an older log, read later
     assert not book.have()
@@ -151,10 +151,10 @@ def test_an_unknown_name_can_be_let_go(book):
 
 def test_many_are_ticked_at_once_and_undone_as_one(book):
     out = book.do("learned", ids=["rifle", "helmet", "legs-b", "legs-a"])
-    assert out["said"] == "You have 3 blueprints."
+    assert out["said"] == "3 blueprints added."
     assert set(book.have()) == {"rifle", "helmet", "legs-a"}
     assert {b["by"] for b in book.state["have"]} == {"entered", "start"}
-    with pytest.raises(ValueError, match="already"):
+    with pytest.raises(ValueError, match="[Aa]lready"):
         book.do("learned", ids=["rifle"])
     book.do("undo", rev=out["undo"])
     assert not book.have() and book.rows() == 0
@@ -302,9 +302,9 @@ def test_what_cant_go_on_a_list_as_a_blueprint_says_why():
     book.log("Test Helmet")
     for item, why in [
         ("legs-a", "already on Weekend"),
-        ("helmet", "have that already"),
-        ("lamp", "have that already"),
-        ("nothing", "don't have that blueprint"),
+        ("helmet", "Already added"),
+        ("lamp", "Already added"),
+        ("nothing", "Blueprint not found"),
     ]:
         with pytest.raises(ValueError, match=why):
             book.get(item, list=lid)

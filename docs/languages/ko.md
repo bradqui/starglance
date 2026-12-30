@@ -109,12 +109,13 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | commodity | 재화 (the game's) |
 | rented, a rental | 대여함 / 대여한 것 |
 | worked out (a purchase the log never confirmed) | 추정 |
-| taken back / Put it back | 구매를 취소했습니다, 취소한 구매 / 구매로 되돌리기 |
+| remove (a purchase) / Restore | 구매 제거 / 복원 |
 | the game's log / the game's files | 게임 로그 / 게임 파일 |
 | asked about / without asking / by itself | 물어봅니다 / 묻지 않고 / 자동으로 |
 | the 14 kinds of goods | 함선 부품과 무기 / 함선과 탑승물 / 페인트 / 아머와 언더슈트 / 개인 무기 / 도구와 채광 장비 / 컨테이너와 장비 / 탄약, 미사일, 폭탄 / 의약품 / 음식과 음료 / 의복 / 장식품 / 재화 / 그 밖의 모든 것 |
 | a blueprint: have / still to get / earned / added / everybody has it | 보유 / 미보유 / 획득 / 추가 / 모두가 보유 |
 | a contract: failed / abandoned / shared | 실패 / 포기 / 공유 |
+| assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | 목록에 배정됨 / 배정 / 보유, 미보유 / 표시 / 판매 확인 |
 
 Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the warning codes, ETA. So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 
@@ -152,8 +153,8 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 28. **The Ledger's new pages:** 구매 내역 (Bought), 추적하는 것 (What's tracked), 설계도 (Blueprints), 평판 (Reputation), under 내역 (History) and 필터 (Filters). 추적 is "tracked": what you buy of a kind goes in the Ledger by itself (페인트: 이제부터 추적합니다.). The page isn't 추적 대상, which players may read as a missile's target.
 29. **소지 중 for On me,** the place for what you carry (지금 소지 중입니다, {inside} 안, 소지 중). Players may say 인벤토리 or 몸에 지닌 것.
 30. **랭크 and 세력** for a faction's rank and a faction, the game's words (1랭크, 세력), beside 계급 for an org's rank. **재화 for a commodity** is the game's shop word. Players may say 상품 or 화물.
-31. **A purchase taken back:** 구매를 취소했습니다, 취소한 구매, and 구매로 되돌리기 for "Put it back", beside 실행 취소 for Undo. "It isn't yours, and cost nothing" is 내 것이 아니며, 지불한 금액도 없는 것으로 합니다.
-32. **Reputation** (`ledger.reputation.*`): 계약 #건, 지금쯤 {rank}일 것으로 보임 for "Should be {rank} by now", {rank}까지 약 {left} for "~{left} to {rank}", and the tabs 내 세력 and 전체 {n}.
+31. **A purchase that failed:** 구매 제거 for "Remove purchase" and 복원 for "Restore", beside 실행 취소 for Undo.
+32. **Reputation** (`ledger.reputation.*`): 계약 #건, 추정: {rank} for "Estimated: {rank}", {rank}까지 약 {left} for "~{left} to {rank}", and the tabs 내 세력 and 전체 {n}.
 33. **After a sale** (`sell.after.*`): 내 {name}, 판매했나요? with a comma after the name, as the Ledger's other questions have, and the one long sentence from the game's log (`sell.after.log.items`): 게임 로그에 따르면 {when}에 {place}에서 2개가 {got} aUEC에 판매되었습니다.
 34. **A page's name inside a sentence** stands in quotation marks, so no particle has to guess: “구매 내역”과 “이제 없는 것”에 최근 {days}일을 표시합니다. “{bought}” 페이지로 돌아가기.
 35. **A kind of goods in a sentence** (`ledger.buy.why.kind`, `ledger.buy.by.*`): the kind's name has 종류 after it ({name} 종류는 추적하지 않으므로…), and 그 밖의 모든 것 has its own case with its own particle (은, 과).

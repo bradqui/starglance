@@ -109,10 +109,10 @@ The form of address is "du", as the game's German uses.
 | commodity, commodities | Ware, Waren, as the game says it |
 | rented / a rental | ausgeliehen / etwas Ausgeliehenes |
 | worked out (a purchase the log never confirmed) | abgeleitet |
-| taken back / put it back | zurückgenommen / wiederherstellen |
+| remove (a purchase) / restore | Kauf entfernen / wiederherstellen |
 | the game's log / the game's files | das Log des Spiels / die Spieldateien |
 | blueprint (the Ledger's page: Blueprints) | Bauplan, Baupläne |
-| earned (a blueprint) / still to get | erhalten / noch zu holen |
+| earned (a blueprint) / not owned | erhalten / nicht im Besitz |
 | reputation / faction / rank (a faction's) | Ruf / Fraktion / Rang, as the game says them |
 | set (your rank, your reputation) / not set | setzen, gesetzt / nicht gesetzt |
 | left out (a contract counted for no faction) | ausgelassen |
@@ -120,6 +120,7 @@ The form of address is "du", as the game's German uses.
 | armor / undersuit / backpack / core | Panzerung / Unterzieher / Rucksack / Torso, as the game says them |
 | magazine / attachment / sight | Magazin / Aufsatz / Visier, as the game says them |
 | MedPen / glowstick / fabricator | Medi-Pen / Leuchtstab / Fabrikator |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | einer Liste zugewiesen / zuweisen / im Besitz, nicht im Besitz / markieren als / Verkauf bestätigen |
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
 
@@ -169,12 +170,12 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 36. **"Verbucht" for tracked** (`ledger.tracked.*`, `ledger.buy.track.*`, `error.bought.did_*tracked*`): "Was verbucht wird", "{name} immer verbuchen", "Lackierungen: ab jetzt verbucht." It was chosen over "erfasst", which is Capture Cargo's word and a missile's lock, and "verfolgt", which is a tracked contract. Would "erfasst" be expected all the same?
 37. **"Gekauft" for the page Bought,** beside "Weg" for Gone. In a sentence the page's name stands in quotation marks, so it needs no ending: "wieder unter „Gekauft“", "Zurück zu „Gekauft“". "Kauf" is a purchase.
 38. **"Bei mir" for On me** and "bei dir" in sentences ("jetzt bei dir"), which could also be read as at your place.
-39. **"Abgeleitet" for a purchase that was worked out,** "Zurückgenommen" for one taken back and "Wiederherstellen" for putting it back, and "Das habe ich nicht gekauft" on the button.
+39. **"Abgeleitet" for a purchase that was worked out,** "Kauf entfernen" for removing one that failed and "Wiederherstellen" for restoring it.
 40. **"Ausgeliehen" for rented,** the game's own word, where players may say "gemietet": "Gehört es dir?", "Nein, ich habe es ausgeliehen", "Etwas Ausgeliehenes könnte im Log des Spiels genauso aussehen."
 41. **The 14 kinds of goods** (`told.kind.*`, and `ledger.bought.within.*` inside a sentence, where only "persönliche Waffen", "medizinische Gegenstände" and "alles andere" lose their capital): "Waren" for commodities is the game's word and also just means goods, "Container und Geräte" for containers and equipment, "Torsos" for armor cores.
 42. **A kind's name in a sentence** (`ledger.buy.why.kind`, `ledger.buy.by.*`): "Kleidung" and "Alles andere" take "wird" and "ist", every other kind "werden" and "sind"; "Jetzt wie für {name} allgemein." avoids "alle", which would change the adjective's ending.
 43. **Reputation** (`ledger.reputation.*`): "Ruf", "Rang" and "Fraktion" are the game's. "Setzen" and "gesetzt" for setting your rank or reputation ("Rang nicht gesetzt" has to fit 18 letters, which "festgelegt" doesn't); "ihn" stands for the rank and the reputation alike, both masculine. A rank's name is the game's and stands as it is: "du bist {rank}", "Müsste inzwischen {rank} sein".
-44. **Blueprints** (`ledger.blueprints.*`): "erhalten" for earned, "Noch zu holen" for still to get, "Habe ich {n}" on the tab (12 letters at most), "abhaken" for ticking, "Welcher war es?"
+44. **Blueprints** (`ledger.blueprints.*`): "erhalten" for earned, "Nicht im Besitz" for not owned, "Deine {n}" on the tab (12 letters at most), "Bauplan auswählen"
 45. **After a sale** (`sell.after.*`): "Hast du {name} verkauft?" leaves out "your", since the name's gender isn't known; "Im Log des Spiels steht: eins verkauft …, aber nicht, welches."; "für eine Liste gezählt" where the English says a list counts on it.
 
 ## Errors

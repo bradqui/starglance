@@ -341,7 +341,7 @@ def test_the_ledger_and_selling_say_what_they_always_said():
         said = toolcargo._left_said(n, row, why, price)
         assert said == was and as_a_page_would(said.told) == was
     for (n, row), place in itertools.product(some, (None, "Lorville")):
-        was = f"{old_many(n, row)}: in the Ledger{f', at {place}' if place else ''}."
+        was = f"{old_many(n, row)} added to the Ledger{f', at {place}' if place else ''}."
         said = toolcargo._kept_said(n, {**row, "place": place})
         assert said == was and as_a_page_would(said.told) == was
     for why, whats in itertools.product(("sold", "handed in"), (["Gold"], ["Gold", "Quartz"])):
@@ -362,17 +362,15 @@ def test_the_ledger_and_selling_say_what_they_always_said():
 def test_blueprints_and_what_you_bought_say_what_main_says():
     """The Ledger's newer lines (decisions 400.1 and 403.1), each outcome a whole sentence: a
     blueprint by its name or how many, and whether the next one bought of an item is tracked,
-    where one nobody can name yet is "Something" in a sentence of its own, never a value."""
+    where one nobody can name yet is "Unnamed item" in a sentence of its own, never a value."""
     for count, got in itertools.product((1, 3), (True, False)):
         what = f"{count} blueprints" if count > 1 else "example Rifle blueprint"
-        was = f"You have {what}." if count > 1 else f"You have the {what}."
-        if not got:
-            was = f"{what[0].upper()}{what[1:]}: no longer recorded as yours."
+        was = f"{what[0].upper()}{what[1:]} {'added' if got else 'removed'}."
         said = toolcargo._blueprints_said(count, "example Rifle", got)
         assert said == was and as_a_page_would(said.told) == was
     for name, on in itertools.product(("Example Rifle", None), (True, False, None)):
-        how = {True: "tracked", False: "not tracked", None: "as its kind"}[on]
-        was = f"{name or 'Something'}: {how} from the next one you buy."
+        how = {True: "tracked", False: "not tracked", None: "tracked as its type"}[on]
+        was = f"{name or 'Unnamed item'}: {how} from now on."
         said = toolcargo._tracked_said(name, on)
         assert said == was and as_a_page_would(said.told) == was
         assert ("values" in said.told[0]) == (name is not None)
@@ -395,7 +393,7 @@ def test_a_kind_of_goods_goes_by_its_id_and_reputation_as_a_number():
     (kind,) = heard["track_kind"][1][0]["values"].values()
     assert set(kind) == {"kind"} and SORTS[kind["kind"]].label in heard["track_kind"][0]
     assert heard["rank"] == (
-        "Example Yards: you're Example Expert.",
+        "Example Yards: rank set to Example Expert.",
         [
             {
                 "code": "reputation.did_rank_set",
@@ -407,13 +405,13 @@ def test_a_kind_of_goods_goes_by_its_id_and_reputation_as_a_number():
     assert out["said"] == "Example Yards: 12,500 reputation, Example Expert."
     assert json.loads(json.dumps(out["said_told"]))[0]["values"]["rep"] == 12500
     out = ask(tools, "cargo", {"action": "rank", "track": "yards/haul", "rank": 1})
-    assert out["said"] == "Example Yards: still Example Expert. Counting from here."
+    assert out["said"] == "Example Yards: Example Expert kept. Progress restarts here."
     assert [t["code"] for t in out["said_told"]] == [
         "reputation.did_rank_again",
         "reputation.did_counting_from_here",
     ]
     out = ask(tools, "cargo", {"action": "show", "days": 7})
-    assert out["said"] == "Bought and Gone show the last 7 days. Nothing is deleted."
+    assert out["said"] == "Bought and Gone: last 7 days. Nothing is deleted."
     assert out["said_told"] == [
         {"code": "cargo.did_show_days", "values": {"days": 7}},
         {"code": "cargo.did_nothing_deleted"},

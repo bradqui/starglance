@@ -97,7 +97,7 @@ export function cameTo(x: Over): string {
 /** What's left is "~350", or "350" when you typed where you are and nothing came since: the
  * message has the "~", so a language can say "about" its own way. */
 const exact = (at: Standing) => (at.exact ? "yes" : "no");
-/** "~350 to Trusted", "Should be Trusted by now", "The highest rank"; "" when there's nothing to say. */
+/** "~350 to Trusted", "Estimated: Trusted", "Highest rank"; "" when there's nothing to say. */
 export function toNext(ranks: Rank[], at: Standing): string {
   if (at.should !== null) return t("ledger.reputation.next.should", { rank: ranks[at.should].name });
   if (at.rank === ranks.length - 1) return t("ledger.reputation.next.highest");

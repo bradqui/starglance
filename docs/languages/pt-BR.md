@@ -72,12 +72,12 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | counted for a list | contado para uma lista |
 | enter (type in) / entered | inserir / inserido |
 | craft / recipe / blueprint | fabricar / receita / projeto |
-| Blueprints (the Ledger's page) / still to get | Projetos / A conseguir |
+| Blueprints (the Ledger's page) / not owned | Projetos / Faltando |
 | buy / rent / shop | comprar / alugar / loja |
 | Bought (the Ledger's page) / purchase | Compras / compra |
 | tracked / What's tracked | rastreado, "rastreamento ligado" / O que é rastreado |
 | rented / rental | de aluguel, alugado / aluguel |
-| taken back (a purchase) / put it back | compra desfeita / Colocar de volta |
+| remove (a purchase) / restore | remover compra / Restaurar |
 | On me (the place) / on you | Comigo / com você |
 | commodity | commodity |
 | reputation / faction | reputação / facção |
@@ -119,6 +119,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | grade / class (a part's) | categoria / classe |
 | needed (a part a loadout still takes) | "Faltam {n}" |
 | salvo | salva |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | atribuído a uma lista / atribuir / seu, falta / marcar como / confirmar venda |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Abrir Market", "em Quarry", "Adicionar a Ledger", and the same where a string writes the name out ("em Market"). Where the English says "your Ledger" it's "o seu Ledger". UEX takes "o", as FleetYards does ("do UEX").
 
@@ -198,8 +199,8 @@ The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the questi
 55. **"Compras" for the page Bought** and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Compras", "Voltar para Compras", "Compras e Não são mais seus mostram tudo."
 56. **"rastreado" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "rastreamento ligado" or "rastreamento desligado" ("{kind}: rastreamento ligado de agora em diante."), and the page is "O que é rastreado".
 57. **"Comigo" for the place On me,** and "com você" where the player is spoken to ("agora com você"). One line is turned so it can't read as "like you": "Nada parecido entre o que está com você."
-58. **"compra desfeita" for a purchase that's taken back,** as a sale that's taken back is "Venda desfeita", with "Eu não comprei isto" on the button and "Colocar de volta" to put it back.
-59. **"De aluguel" for rented** on the small mark and after a name, "Pertence a você?" for "Is it yours?", and "Sim, eu comprei" beside "Não, eu aluguei" for "Yes, it's mine": none of them needs the gender of a ship or a vehicle.
+58. **"Remover compra" for a purchase that failed,** and "Restaurar" to restore it; a sale that's taken back is "Venda desfeita".
+59. **"De aluguel" for rented** on the small mark and after a name, "Compra ou aluguel?" for "Bought or rented?", and "Compra" beside "Aluguel" as its answers: none of them needs the gender of a ship or a vehicle.
 60. **"nível" for a faction's rank,** as the game's reputation says ("Nível 1"), while an org's rank stays "patente". A rank you haven't said is "não definido".
 61. **"commodity" for a commodity,** the game's own word ("Commodities" on its shops). "Mercadoria" was the other choice.
 62. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Peças e armas para naves", "Pinturas", "Armaduras e trajes de baixo" and "Utensílios" as the game says, "Contêineres e aparelhos" (not "equipamento", which is a loadout). A sentence never agrees with a kind's name: "{name}: tipo não rastreado", "o rastreamento de {name} está ligado", "Agora segue o próprio tipo: {name}."

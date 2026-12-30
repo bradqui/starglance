@@ -113,11 +113,12 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | commodity | 大宗商品 | 大宗商品 |
 | rented (a purchase that was one) / a rental | 租来的 / 租赁 | 租來的 / 租用 |
 | worked out (a purchase the log never confirmed) | 推算得出 | 推算得出 |
-| taken back / put it back | 已撤回 / 放回去 | 已撤回 / 放回去 |
+| remove (a purchase) / restore | 移除购买 / 恢复 | 移除購買 / 恢復 |
 | the game's log / the game's files | 游戏日志 / 游戏文件 | 遊戲日誌 / 遊戲檔案 |
 | earned (a blueprint) / shared (a contract) | 获得 / 共享 | 取得 / 分享 |
 | undersuit / backpack / magazine / attachment | 基底服 / 背包 / 弹匣 / 挂件 | 連體衫 / 背包 / 彈匣 / 附加組件 |
 | to pick (a row that waits for an answer) | 待选 | 待選 |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | 已分配给清单 / 分配 / 已拥有, 未拥有 / 标记为 / 确认出售 | 已分配給清單 / 分配 / 已擁有, 未擁有 / 標記為 / 確認出售 |
 
 Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A tool's name stays as English has it (decision 422.1) and stands in quotes where a sentence names it (“Quarry”, 「Quarry」). Compass points stay N, NE, E, since two characters won't fit a two-letter slot.
 
@@ -154,11 +155,11 @@ Ship and maker names keep their Latin letters, as do SCU, cSCU, aUEC and UEX. A 
 29. **已购买 / 已購買 for the page Bought,** beside 已不在手上 for Gone, and 追踪 / 追蹤 for tracked (追踪内容 for What's tracked). A purchase is 一笔购买. 种类 / 種類 is one of the 14 kinds of goods, kept apart from 类型 / 類型, the filter's kinds. The switches' sentences name a kind in quotes: “{name}”这一类是开着的。
 30. **等级 / 等級 for a faction's rank,** the leaderboard's word in the game, which has no word for a reputation rank; a part's grade is 等级 too, on other pages, and an org's rank stays 军衔 / 軍階. 派系 is the game's word for a faction and 声望 for reputation; the Traditional file has both in its own characters, since the game's has neither.
 31. **大宗商品 for a commodity,** the game's Simplified inventory filter. The game's shops say 商品, which is also any goods at all, so the longer word is used wherever a sentence would be unclear; the Market's tile still says 商品.
-32. **租来的 / 租來的 on a purchase that was a rental,** not the game's 已租, which reads as rented out. 推算得出 for a purchase the log never confirmed, the word the Ledger already had for Worked out. 已撤回 for Taken back, as for a sale that was undone, and 放回去 to put it back.
+32. **租来的 / 租來的 on a purchase that was a rental,** not the game's 已租, which reads as rented out. 推算得出 for a purchase the log never confirmed, the word the Ledger already had for Worked out. 移除购买 / 移除購買 for a purchase that failed, and 恢复 / 恢復 to restore it.
 33. **The lines under each kind's switch** (`ledger.bought.about.*`): 核心 for an armor core (the game's filter word), 挂件 / 附加組件 for attachments, 补充装 / 補充包 for refills, 制造机 / 製造機 for fabricators and 荧光棒 / 螢光棒 for glowsticks, the last three made up here. 货物集装箱 in Simplified, 貨櫃 in Traditional.
-34. **Sentences that follow one another in one line:** {name}：已撤回。它不是你的，也没有花钱。 / {faction}：仍是 {rank}。从这里开始重新计算。 / “已购买”和“已不在手上”显示最近 30 天。没有删除任何东西。 On the pages: 游戏日志说你今天获得了一张叫这个名字的蓝图。叫这个名字的不止一张，所以请选出你有的那一张。
-35. **After a sale** (`sell.after.*`): 游戏日志显示售出了 2 个，地点 {place}，时间 {when}，得 341 aUEC，但没说是哪一个。 The place and the time come after the count, each with its own word, so nothing stands against a name. 之所以问你，是因为… for "You're asked because…".
-36. **What a contract gave** (`ledger.reputation.*`): 来自你的合同 beside the title, 距 {rank} 还差约 350 for "~350 to Trusted" (约 for the ~), 共享 / 分享 for a contract shared with you, 待选 / 待選 on a row that waits for an answer, 不计入 for Leave it out.
+34. **Sentences that follow one another in one line:** {name}：购买已移除。它的花费也已移除。 / {faction}：保持 {rank}。进度从这里重新计算。
+35. **After a sale** (`sell.after.*`): 售出 2 个，地点 {place}，时间 {when}，得 341 aUEC。有多个符合。 The place and the time come after the count, each with its own word, so nothing stands against a name. 之所以询问，是因为… for "Asking because…".
+36. **What a contract gave** (`ledger.reputation.*`): 来自你的合同 beside the title, 距 {rank} 还差约 350 for "~350 to Trusted" (约 for the ~), 共享 / 分享 for a contract shared with you, 待选 / 待選 on a row that waits for an answer, 忽略 for Ignore.
 
 ## Errors
 

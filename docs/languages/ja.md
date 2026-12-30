@@ -111,12 +111,13 @@ One word for one thing. If you change a term, change it everywhere.
 | commodity | コモディティ |
 | rented, a rental | レンタル |
 | worked out (a purchase the log never confirmed) | 推定 |
-| taken back / Put it back | 購入を取り消しました, 取り消した購入 / 購入に戻す |
+| remove (a purchase) / Restore | 購入を削除 / 元に戻す |
 | the game's log / the game's files | ゲームのログ / ゲームファイル |
 | asked about / without asking / by itself | 確認します / 確認せずに / 自動で |
 | the 14 kinds of goods | 船のパーツと武器 / 船とビークル / ペイント / アーマーとアンダースーツ / 個人用武器 / ツールと採掘装備 / コンテナと機器 / 弾薬、ミサイル、爆弾 / 医療品 / 食べ物とドリンク / 衣服 / 装飾品 / コモディティ / その他すべて |
-| a blueprint: earned / added / still to get / everybody has it | 獲得 / 追加 / 未入手 / 全員が所持 (counted 設計図3枚) |
+| a blueprint: earned / added / not owned / owned from the start | 獲得 / 追加 / 未所有 / 最初から所有 (counted 設計図3枚) |
 | a contract: failed / abandoned / shared | 失敗 / 放棄 / 共有 |
+| assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | リストに割り当て済み / 割り当てる / 所有, 未所有 / 記録 / 売却の確認 |
 
 The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Short chips keep their Latin letters where Japanese wouldn't fit (ARM, SRV, SHLD, HP, O2, QT). So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 
@@ -167,8 +168,8 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 20. ポッド for a mining ship's pod, everywhere in Quarry, the Ledger and Spacedock (it was バッグ until the app took the game's word). The Ledger's small tile says POD.
 21. The Ledger's new pages: 購入履歴 (Bought), 追跡対象 (What's tracked), 設計図 (Blueprints), 評判 (Reputation), under 履歴 (History) and フィルター (Filters). 追跡 is "tracked": what you buy of a kind goes in the Ledger by itself (ペイント：今後は追跡します。). If 追跡 reads as following somebody, 記録 is taken by the records, so think of 管理 or 登録.
 22. 携行中 for On me, the place for what you carry (現在は携行中です, 携行中の{inside}内). Players may say 手持ち or 所持品, but 手元にないもの is already Gone.
-23. A purchase taken back: 購入を取り消しました, 取り消した購入, and 購入に戻す for "Put it back". "It isn't yours, and cost nothing" is あなたのものではなく、支払いもなかったものとします。
-24. Reputation (`ledger.reputation.*`): 勢力, ランク, ミッション#件, すでに{rank}のはずです for "Should be {rank} by now", {rank}まで約{left} for "~{left} to {rank}", and the tabs 自分 and 全{n}, which are short on purpose.
+23. A purchase that failed: 購入を削除 for "Remove purchase" and 元に戻す for "Restore".
+24. Reputation (`ledger.reputation.*`): 勢力, ランク, ミッション#件, 推定：{rank} for "Estimated: {rank}", {rank}まで約{left} for "~{left} to {rank}", and the tabs 自分 and 全{n}, which are short on purpose.
 25. After a sale (`sell.after.*`): あなたの{name}を売却しましたか？ and the one long sentence from the game's log (`sell.after.log.items`), which puts the time first: ゲームのログによると、{when}に{place}で2個が{got} aUECで売却されています。
 26. A page's name inside a sentence stands in 「」: 「購入履歴」と「手元にないもの」には、過去{days}日分を表示します。
 27. A kind of goods in a sentence (`ledger.buy.why.kind`, `ledger.buy.by.*`): the three cases read the same in Japanese, {name}は追跡していないため…, {name}はオンです.

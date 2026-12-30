@@ -208,7 +208,7 @@ def _aboard_asked(own: list[sqlite3.Row], holder: str) -> Invalid:
 
 def _wanted_again() -> Did:
     """Something a list counted on is lost."""
-    return did("A list in Requisitions wants it again.", "cargo.did_list_wants_again")
+    return did("Needed again on a list in Requisitions.", "cargo.did_list_wants_again")
 
 
 def _kept_said(n: float, h: sqlite3.Row) -> Did:
@@ -219,7 +219,7 @@ def _kept_said(n: float, h: sqlite3.Row) -> Did:
     match shape, bool(place):
         case "scu", True:
             return did(
-                "{scu} SCU of {name}: in the Ledger, at {place}.",
+                "{scu} SCU of {name} added to the Ledger, at {place}.",
                 "bought.did_kept_scu_at",
                 scu=scu(n),
                 name=name,
@@ -227,11 +227,14 @@ def _kept_said(n: float, h: sqlite3.Row) -> Did:
             )
         case "scu", _:
             return did(
-                "{scu} SCU of {name}: in the Ledger.", "bought.did_kept_scu", scu=scu(n), name=name
+                "{scu} SCU of {name} added to the Ledger.",
+                "bought.did_kept_scu",
+                scu=scu(n),
+                name=name,
             )
         case "many", True:
             return did(
-                "{count} × {name}: in the Ledger, at {place}.",
+                "{count} × {name} added to the Ledger, at {place}.",
                 "bought.did_kept_many_at",
                 count=short(n),
                 name=name,
@@ -239,71 +242,67 @@ def _kept_said(n: float, h: sqlite3.Row) -> Did:
             )
         case "many", _:
             return did(
-                "{count} × {name}: in the Ledger.",
+                "{count} × {name} added to the Ledger.",
                 "bought.did_kept_many",
                 count=short(n),
                 name=name,
             )
         case _, True:
             return did(
-                "{name}: in the Ledger, at {place}.", "bought.did_kept_at", name=name, place=place
+                "{name} added to the Ledger, at {place}.",
+                "bought.did_kept_at",
+                name=name,
+                place=place,
             )
         case _:
-            return did("{name}: in the Ledger.", "bought.did_kept", name=name)
+            return did("{name} added to the Ledger.", "bought.did_kept", name=name)
 
 
 def _blueprints_said(count: int, name: str, got: bool) -> Did:
     """Blueprints you have now, or no longer: one by its name, or how many."""
+    # A name that starts the sentence starts with a capital, whatever the game's log had.
+    name = name[:1].upper() + name[1:]
     if got and count > 1:
-        return did("You have {count} blueprints.", "blueprints.did_have_many", count=count)
+        return did("{count} blueprints added.", "blueprints.did_have_many", count=count)
     if got:
-        return did("You have the {name} blueprint.", "blueprints.did_have", name=name)
+        return did("{name} blueprint added.", "blueprints.did_have", name=name)
     if count > 1:
         return did(
-            "{count} blueprints: no longer recorded as yours.",
+            "{count} blueprints removed.",
             "blueprints.did_unlearned_many",
             count=count,
         )
-    # A name that starts the sentence starts with a capital, whatever the game's log had.
-    return did(
-        "{name} blueprint: no longer recorded as yours.",
-        "blueprints.did_unlearned",
-        name=name[:1].upper() + name[1:],
-    )
+    return did("{name} blueprint removed.", "blueprints.did_unlearned", name=name)
 
 
 def _tracked_said(name: str | None, on: bool | None) -> Did:
     """Whether the next one bought of an item goes in the Ledger: yes, no, or as its kind does.
-    One nobody can name yet is "Something"."""
+    One nobody can name yet is "Unnamed item"."""
     match name is not None, on:
         case True, True:
-            return did(
-                "{name}: tracked from the next one you buy.", "bought.did_item_tracked", name=name
-            )
+            return did("{name}: tracked from now on.", "bought.did_item_tracked", name=name)
         case True, False:
             return did(
-                "{name}: not tracked from the next one you buy.",
+                "{name}: not tracked from now on.",
                 "bought.did_item_not_tracked",
                 name=name,
             )
         case True, _:
             return did(
-                "{name}: as its kind from the next one you buy.",
+                "{name}: tracked as its type from now on.",
                 "bought.did_item_as_kind",
                 name=name,
             )
         case _, True:
-            return did(
-                "Something: tracked from the next one you buy.", "bought.did_item_tracked_unnamed"
-            )
+            return did("Unnamed item: tracked from now on.", "bought.did_item_tracked_unnamed")
         case _, False:
             return did(
-                "Something: not tracked from the next one you buy.",
+                "Unnamed item: not tracked from now on.",
                 "bought.did_item_not_tracked_unnamed",
             )
         case _:
             return did(
-                "Something: as its kind from the next one you buy.",
+                "Unnamed item: tracked as its type from now on.",
                 "bought.did_item_as_kind_unnamed",
             )
 
@@ -667,11 +666,9 @@ class Cargo(Changing):
                 (self.id, str(int(days)), self._now()),
             )
         if days:
-            shown = did(
-                "Bought and Gone show the last {days} days.", "cargo.did_show_days", days=days
-            )
+            shown = did("Bought and Gone: last {days} days.", "cargo.did_show_days", days=days)
         else:
-            shown = did("Bought and Gone show everything.", "cargo.did_show_everything")
+            shown = did("Bought and Gone: no limit.", "cargo.did_show_everything")
         said = sentences(shown, did("Nothing is deleted.", "cargo.did_nothing_deleted"))
         self.done([said])
         return {**self._saying(said), "thing": None, "undo": None}
@@ -804,7 +801,7 @@ class Cargo(Changing):
         if row is None:
             raise Invalid("Not found in your records.", "tools.not_in_records")
         if not self._changes(row):
-            raise Invalid("Another tool keeps that. Change it there.", "cargo.another_tools")
+            raise Invalid("Managed by another tool. Change it there.", "cargo.another_tools")
         return row
 
     def _like(self, h: sqlite3.Row) -> list[sqlite3.Row]:
@@ -880,7 +877,7 @@ class Cargo(Changing):
         if isinstance(n, bool) or not isinstance(n, int) or n < 1:
             raise Invalid("How many? A whole number.", "cargo.bad_count")
         if n > have:
-            raise Invalid("You have only {have}.", "cargo.only_have", have=have)
+            raise Invalid("Enter {have} or less.", "cargo.only_have", have=have)
         return n
 
     def _where(self, ask: Ask, kind: str) -> tuple[sqlite3.Row | None, str | None]:
@@ -888,11 +885,11 @@ class Cargo(Changing):
         if ask.body.get("into") is None:
             place = placed(" ".join(ask.text("place").split())[:MAX_TEXT])
             if place == ME and kind == "ship":
-                raise Invalid("You can't carry a ship. Where is it?", "cargo.cant_carry_ship")
+                raise Invalid("You can't carry a ship. Select a location.", "cargo.cant_carry_ship")
             return None, place or None
         ship = self.ledger.entry(ask.text("into"), "ship")
         if ship is None:
-            raise Invalid("That ship isn't in your records any more.", "cargo.ship_gone")
+            raise Invalid("Ship not found in your records.", "cargo.ship_gone")
         return ship, None
 
     def _put(
@@ -1079,7 +1076,7 @@ class Cargo(Changing):
             raise Invalid("Up to {most} ships at once.", "cargo.too_many_ships", most=MAX_OWN)
         if facts is None or any(c not in facts.ships for c in classes):
             raise Invalid(
-                "The game's files don't have that ship now. Open this again.",
+                "Ship not found in your game files. Open this again.",
                 "cargo.ship_not_in_files",
             )
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
@@ -1110,13 +1107,13 @@ class Cargo(Changing):
             raise Invalid("Which blueprints?", "blueprints.which")
         if any(tid not in known.recipes for tid in ids):
             raise Invalid(
-                "The game's files don't have that blueprint now. Open this again.",
+                "Blueprint not found in your game files. Open this again.",
                 "blueprints.not_in_files",
             )
         have = known.known().have
         new = [tid for tid in ids if tid not in have and not known.from_start(tid)]
         if not new:
-            raise Invalid("You have that already.", "blueprints.have_already")
+            raise Invalid("Already added.", "blueprints.have_already")
         return self._know(new, True)
 
     def do_unlearned(self, ask: Ask) -> dict:
@@ -1141,7 +1138,7 @@ class Cargo(Changing):
             raise Invalid("No longer in your records.", "tools.isnt_in_records")
         if tid not in known.recipes:
             raise Invalid(
-                "The game's files don't have that blueprint now. Open this again.",
+                "Blueprint not found in your game files. Open this again.",
                 "blueprints.not_in_files",
             )
         return self._know([tid], True, row["what"])
@@ -1175,7 +1172,7 @@ class Cargo(Changing):
             raise Invalid("No longer in your records.", "tools.isnt_in_records")
         if track and track not in rep.tracks:
             raise Invalid(
-                "The game's files don't have that faction now. Open this again.",
+                "Faction not found in your game files. Open this again.",
                 "reputation.faction_not_in_files",
             )
         by = rep.named(track)["by"] if track else ""
@@ -1187,7 +1184,7 @@ class Cargo(Changing):
                     "{title}: for {faction}.", "reputation.did_title_for", title=title, faction=by
                 )
             else:
-                said = did("{title}: left out.", "reputation.did_title_left_out", title=title)
+                said = did("{title}: ignored.", "reputation.did_title_left_out", title=title)
             return Said(said, "record", rid, {"title": title, "for": by}, None)
 
         return self._change("faction", work)
@@ -1200,7 +1197,7 @@ class Cargo(Changing):
         typed = ask.maybe_number("amount")
         if key not in rep.tracks:
             raise Invalid(
-                "The game's files don't have that faction now. Open this again.",
+                "Faction not found in your game files. Open this again.",
                 "reputation.faction_not_in_files",
             )
         ranks = rep.tracks[key]["ranks"]
@@ -1208,14 +1205,14 @@ class Cargo(Changing):
             raise Invalid("Which rank?", "reputation.which_rank")
         if n is not None and not 0 <= n < len(ranks):
             raise Invalid(
-                "The game's files don't have that rank now. Open this again.",
+                "Rank not found in your game files. Open this again.",
                 "reputation.rank_not_in_files",
             )
         was, by = rep.said().get(key), rep.named(key)["by"]
         at = None
         if typed is not None:
             if not abs(typed) <= MOST_REP or typed != int(typed):
-                raise Invalid("Your reputation is a whole number.", "reputation.bad_amount")
+                raise Invalid("Enter a whole number.", "reputation.bad_amount")
             if (n := rep.rank_at(key, typed)) is None:
                 raise Invalid(
                     "The lowest rank starts at {least_rep}.",
@@ -1246,16 +1243,16 @@ class Cargo(Changing):
             elif was is not None and was.rank == n:
                 said = sentences(
                     did(
-                        "{faction}: still {rank}.",
+                        "{faction}: {rank} kept.",
                         "reputation.did_rank_again",
                         faction=by,
                         rank=ranks[n]["name"],
                     ),
-                    did("Counting from here.", "reputation.did_counting_from_here"),
+                    did("Progress restarts here.", "reputation.did_counting_from_here"),
                 )
             else:
                 said = did(
-                    "{faction}: you're {rank}.",
+                    "{faction}: rank set to {rank}.",
                     "reputation.did_rank_set",
                     faction=by,
                     rank=ranks[n]["name"],
@@ -1285,7 +1282,7 @@ class Cargo(Changing):
                 text = _kept_said(left, first)
             else:
                 text = did(
-                    "{count} purchases are in the Ledger.",
+                    "{count} purchases added to the Ledger.",
                     "bought.did_kept_purchases",
                     count=len(ids),
                 )
@@ -1295,7 +1292,7 @@ class Cargo(Changing):
 
     def _called(self, item: str) -> str | None:
         """What something that was bought is called; None while nobody can say, and then a
-        sentence about it has "Something" for it, as a sentence of its own."""
+        sentence about it has "Unnamed item" for it, as a sentence of its own."""
         return self.sessions.bought.name(item, self.sessions.bought.said())
 
     def _item(self, ask: Ask) -> str:
@@ -1351,7 +1348,7 @@ class Cargo(Changing):
         if not name:
             raise Invalid("What is it?", "cargo.what_is_it")
         if shop.good(item) is not None:
-            raise Invalid("The game's files have a name for that.", "bought.has_name")
+            raise Invalid("Already named by your game files.", "bought.has_name")
 
         def work(db, touched, t):
             rid = touched("records", shop.say(db, NAME, t, item=item, what=name), new=True)
@@ -1366,7 +1363,7 @@ class Cargo(Changing):
         shop = self.sessions.bought
         row = shop.one(ask.text("id"))
         if not shop.is_ship(shop.item(row)):
-            raise Invalid("That isn't a ship or a vehicle.", "bought.not_a_ship")
+            raise Invalid("Not a ship or a vehicle.", "bought.not_a_ship")
         return row
 
     def do_mine(self, ask: Ask) -> dict:
@@ -1377,7 +1374,7 @@ class Cargo(Changing):
             h = self.ledger.entry(eid)
             if h["place"]:
                 said = did(
-                    "{name} is yours, at {place}.",
+                    "{name} added to your ships, at {place}.",
                     "bought.did_ship_yours_at",
                     name=_title(h),
                     place=h["place"],
@@ -1392,7 +1389,7 @@ class Cargo(Changing):
         row, shop = self._asked(ask), self.sessions.bought
         if shop.left_out(row) <= 0:
             raise Invalid(
-                "That's in the Ledger already. Remove it there first.",
+                "Already in the Ledger. Remove it there first.",
                 "bought.in_ledger_remove_first",
             )
 
@@ -1401,13 +1398,13 @@ class Cargo(Changing):
             shop.set(db, row, answer=RENTED)
             if (name := self._called(shop.item(row))) is not None:
                 said = did(
-                    "{name}: rented, so it isn't one of your ships.",
+                    "{name} marked as rented.",
                     "bought.did_rented",
                     name=name,
                 )
             else:
                 said = did(
-                    "Something: rented, so it isn't one of your ships.",
+                    "Unnamed item marked as rented.",
                     "bought.did_rented_unnamed",
                 )
             return Said(said, "record", row["id"], {}, None)
@@ -1418,15 +1415,15 @@ class Cargo(Changing):
         shop = self.sessions.bought
         row = shop.one(ask.text("id"))
         if row["type"] != PURCHASE:
-            raise Invalid("That was taken back already.", "bought.taken_back_already")
+            raise Invalid("Already removed.", "bought.taken_back_already")
 
         def work(db, touched, t):
             shop.take_back(db, touched, row["id"], t)
             if (name := self._called(shop.item(row))) is not None:
-                back = did("{name}: taken back.", "bought.did_taken_back", name=name)
+                back = did("{name}: purchase removed.", "bought.did_taken_back", name=name)
             else:
-                back = did("Something: taken back.", "bought.did_taken_back_unnamed")
-            never = did("It isn't yours, and cost nothing.", "bought.did_not_yours_cost_nothing")
+                back = did("Unnamed item: purchase removed.", "bought.did_taken_back_unnamed")
+            never = did("Its cost was removed too.", "bought.did_not_yours_cost_nothing")
             said = sentences(back, never)
             return Said(said, "record", row["id"], {}, None)
 
@@ -1436,14 +1433,14 @@ class Cargo(Changing):
         shop = self.sessions.bought
         row = shop.one(ask.text("id"))
         if row["type"] == PURCHASE:
-            raise Invalid("That wasn't taken back.", "bought.not_taken_back")
+            raise Invalid("Not removed.", "bought.not_taken_back")
 
         def work(db, touched, t):
             shop.put_back(db, touched, row["id"], t)
             if (name := self._called(shop.item(row))) is not None:
-                said = did("{name}: back in Bought.", "bought.did_back_in_bought", name=name)
+                said = did("{name}: purchase restored.", "bought.did_back_in_bought", name=name)
             else:
-                said = did("Something: back in Bought.", "bought.did_back_in_bought_unnamed")
+                said = did("Unnamed item: purchase restored.", "bought.did_back_in_bought_unnamed")
             return Said(said, "record", row["id"], {}, None)
 
         return self._change("bought", work)
@@ -1457,9 +1454,11 @@ class Cargo(Changing):
             touched("records", row["id"])
             shop.set(db, row, offered=None)
             if (name := self._called(shop.item(row))) is not None:
-                said = did("{name}: not for a list.", "bought.did_not_for_list", name=name)
+                said = did("{name}: not assigned to a list.", "bought.did_not_for_list", name=name)
             else:
-                said = did("Something: not for a list.", "bought.did_not_for_list_unnamed")
+                said = did(
+                    "Unnamed item: not assigned to a list.", "bought.did_not_for_list_unnamed"
+                )
             return Said(said, "record", row["id"], {}, None)
 
         return self._change("not_for_list", work)
@@ -1474,9 +1473,11 @@ class Cargo(Changing):
             rid = self.sessions.bought.say(db, LISTS, t, what=how)
             touched("records", rid, new=True)
             if how == COUNT:
-                said = did("What a list wants is counted from now on.", "bought.did_lists_count")
+                said = did(
+                    "Purchases are assigned to lists automatically.", "bought.did_lists_count"
+                )
             else:
-                said = did("What a list wants is asked about from now on.", "bought.did_lists_ask")
+                said = did("Asks before assigning purchases to a list.", "bought.did_lists_ask")
             return Said(said, "record", rid, {}, None)
 
         return self._change("for_lists", work)
@@ -1580,7 +1581,7 @@ class Cargo(Changing):
         """What you call a ship, in every tool. What it is stays."""
         h, name = self._mine(ask), " ".join(ask.text("name").split())[:MAX_TEXT]
         if h["kind"] != "ship":
-            raise Invalid("Only a ship has a name of its own.", "cargo.only_ship_named")
+            raise Invalid("Only ships can be renamed.", "cargo.only_ship_named")
         if not name:
             raise Invalid("A ship needs a name.", "mining.ship_needs_name")
         if name == h["name"]:
@@ -1614,13 +1615,13 @@ class Cargo(Changing):
             raise Invalid("Where is it now?", "cargo.where_now")
         there = into["id"] if into is not None else None
         if h["container_id"] == there and (there or alike(h["place"], place)):
-            raise Invalid("It's there already.", "cargo.there_already")
+            raise Invalid("Already there.", "cargo.there_already")
         own = [x for x in self._things_in(h["id"]) if x["how"] not in ON_IT and self._changes(x)]
         if h["kind"] in MATERIAL and h["container_id"]:
             pod = self.ledger.entry(h["container_id"], POD)
             if pod is not None:
                 raise Invalid(
-                    "It's in {pod}. Move the pod, and it goes along.",
+                    "Stored in {pod}. Move the pod instead.",
                     "cargo.move_its_pod",
                     pod=_title(pod),
                 )
@@ -1653,7 +1654,7 @@ class Cargo(Changing):
     def do_lost(self, ask: Ask) -> dict:
         if (h := self._mine(ask))["kind"] == "ship":
             raise Invalid(
-                "A ship that's destroyed is still yours: say Destroyed.",
+                "Mark a ship as destroyed, not lost. You keep it.",
                 "cargo.ship_say_destroyed",
             )
         return self._leave(ask, h, "lost")
@@ -1664,7 +1665,7 @@ class Cargo(Changing):
         tool is told. ``asked``: the question about it that this answers (380.3)."""
         h = self.ledger.entry(ask.text("id"), "ship")
         if h is None or not self.sessions.yours.mine(h):
-            raise Invalid("That isn't a ship of yours.", "cargo.not_your_ship")
+            raise Invalid("Not one of your ships.", "cargo.not_your_ship")
 
         def work(db, touched, t):
             counted = self.sessions.counted()
@@ -1687,7 +1688,7 @@ class Cargo(Changing):
         """For what all of it got, or with nothing said of that: then there's no Income."""
         price = ask.body.get("price")
         if (h := self._mine(ask))["kind"] == "ship":
-            raise Invalid("The game has nobody to sell a ship to.", "cargo.ship_not_sold")
+            raise Invalid("Ships can't be sold.", "cargo.ship_not_sold")
         return self._leave(ask, h, "sold", 0 if price is None else price_of(price, h["what"]))
 
     def _leave(self, ask: Ask, h: sqlite3.Row, why: str, price: int = 0) -> dict:
@@ -1759,7 +1760,7 @@ class Cargo(Changing):
                 self.ledger.known(db, touched("entry", r["id"]), t, None)
             eid = h["id"]
             name = _called(h) if len(rows) == 1 else pods(self.ledger, [r["id"] for r in rows])
-            said = did("{name}: still there.", "cargo.did_still_there", name=name)
+            said = did("{name}: location confirmed.", "cargo.did_still_there", name=name)
             return Said(said, "holding", eid, {"what": h["what"]}, eid)
 
         return self._change("known", work)
@@ -1773,7 +1774,8 @@ class Cargo(Changing):
         others = [self.ledger.others(r, self.id) for r in rows]
         if not all(self._removable(r, x) for r, x in zip(rows, others, strict=True)):
             raise Invalid(
-                "A list in Requisitions counts that. Take it off there.", "cargo.list_counts_it"
+                "Assigned to a list in Requisitions. Unassign it there first.",
+                "cargo.list_counts_it",
             )
         if any(x.claims for x in others) and ask.body.get("still") is not False:
             raise Invalid(
@@ -1832,8 +1834,8 @@ class Cargo(Changing):
         stay = bool(aboard) and ask.body["aboard"] == "stay"
         if stay and led.lines(eid, *RAW):
             raise Invalid(
-                "The material loose in {holder}'s hold can't stay behind. In Quarry, Remove… can "
-                "move it to another ship.",
+                "Loose material in {holder}'s hold can't stay behind. Move it "
+                "to another ship in Quarry, with Remove….",
                 "cargo.loose_cant_stay",
                 holder=name,
             )

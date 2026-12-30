@@ -437,9 +437,9 @@ class Purchases:
         own, item = self.own(row), self.item(row)
         name, n = self.name(item, said), self.left_out(row)
         if name is None:
-            raise Invalid("It has no name yet. Say what it is first.", "bought.no_name_yet")
+            raise Invalid("Enter a name first.", "bought.no_name_yet")
         if row["type"] != PURCHASE or n <= EPS:
-            raise Invalid("That's in the Ledger already.", "bought.in_ledger_already")
+            raise Invalid("Already in the Ledger.", "bought.in_ledger_already")
         kind, what_id, called = self.becomes(row, said), f"{UUID}{item}", None
         if kind == "ship":
             what_id = f"class:{own['cls']}"

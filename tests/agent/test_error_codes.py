@@ -1012,7 +1012,7 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
     }
     # A ship is never lost or sold here: one that's destroyed stays yours (decision 380.2).
     assert refused(tools, "cargo", {"action": "lost", "id": hauler}) == {
-        "error": "A ship that's destroyed is still yours: say Destroyed.",
+        "error": "Mark a ship as destroyed, not lost. You keep it.",
         "code": "cargo.ship_say_destroyed",
     }
     assert refused(tools, "cargo", {"action": "sold", "id": hauler, "price": 5})["code"] == (
@@ -1207,7 +1207,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
     # A ship is never on you (decision 405.1), and a commodity is asked for by the SCU (405.2).
     racer = next(t["id"] for t in tools.tool("cargo").state()["things"] if t["name"] == "Racer")
     assert refused(tools, "cargo", {"action": "move", "id": racer, "place": "on me"}) == {
-        "error": "You can't carry a ship. Where is it?",
+        "error": "You can't carry a ship. Select a location.",
         "code": "cargo.cant_carry_ship",
     }
     with tools.store.write() as db:

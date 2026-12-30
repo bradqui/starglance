@@ -22,9 +22,9 @@ describe("reputation", () => {
     const at = (rank: number, left: number | null, should: number | null = null): Standing => ({ rank, t: 0, gained: 0, n: 0, now: left === null ? null : ranks[rank + 1].min - left, typed: false, exact: false, left, should });
     expect(toNext(ranks, at(1, 1150))).toBe("~1,150 to Trusted");
     expect(way(ranks, at(1, 1150))).toBeCloseTo(0.233, 2);
-    expect(toNext(ranks, at(1, 0, 2))).toBe("Should be Trusted by now");
+    expect(toNext(ranks, at(1, 0, 2))).toBe("Estimated: Trusted");
     expect(way(ranks, at(1, 0, 2))).toBe(1);
-    expect(toNext(ranks, at(2, null))).toBe("The highest rank");
+    expect(toNext(ranks, at(2, null))).toBe("Highest rank");
     expect([toNext(ranks, at(0, null)), way(ranks, at(0, null))]).toEqual(["", null]);
     expect(way(ranks, at(1, 1540))).toBe(0); // one that failed cost some
   });

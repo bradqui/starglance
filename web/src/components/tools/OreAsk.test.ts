@@ -10,6 +10,6 @@ it("says what the log shows, and where when it's known", () => {
 });
 
 it("can only be answered where things can be changed", () => {
-  expect(asked({})).toMatch(/Say what I sold[\s\S]*No, I still have it/);
+  expect(asked({})).toMatch(/Say what I sold[\s\S]*Not sold/);
   expect(asked({ writes: false })).not.toContain("<button");
 });

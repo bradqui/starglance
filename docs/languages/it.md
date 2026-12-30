@@ -69,12 +69,12 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | met (a line) / finished (a list) | completa / conclusa |
 | counted for a list | contato per una lista |
 | craft / recipe / blueprint | fabbricare / ricetta / progetto |
-| Blueprints (the Ledger's page) / still to get | Progetti / Da ottenere |
+| Blueprints (the Ledger's page) / not owned | Progetti / Non posseduti |
 | buy / rent / shop | acquistare / noleggiare / negozio |
 | Bought (the Ledger's page) / purchase | Acquisti / acquisto |
 | tracked / What's tracked | tracciato, "tracciamento attivo" / Che cosa è tracciato |
 | rented / rental | a noleggio / noleggio |
-| taken back (a purchase) / put it back | acquisto annullato / Ripristinalo |
+| remove (a purchase) / restore | rimuovi acquisto / ripristina |
 | On me (the place) / on you | Su di me / su di te |
 | commodity | risorsa |
 | reputation / faction | reputazione / fazione |
@@ -114,6 +114,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | a part of the loadout on show / on its button / the part another is compared with | In questo equipaggiamento / Incluso / il componente attuale |
 | grade / class (a part's) | grado / classe |
 | salvo | salva |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | assegnato a una lista / assegnare / posseduto, non posseduto / segna come / conferma vendita |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Apri Market", "in Quarry", "Aggiungi a Ledger", and the same where a string writes the name out ("in Market"). Where the English says "your Ledger" it's "il tuo Ledger".
 
@@ -190,8 +191,8 @@ The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the questi
 52. **"Acquisti" for the page Bought** and "acquisto" for a purchase. The page's name goes into sentences as it stands: "di nuovo in Acquisti", "Torna ad Acquisti".
 53. **"tracciato" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "tracciamento attivo" or "tracciamento disattivato" ("{kind}: tracciamento attivo d’ora in poi."), and the page is "Che cosa è tracciato".
 54. **"Su di me" for the place On me,** and "su di te" where the player is spoken to ("ora su di te"). "Addosso" was the other choice.
-55. **"acquisto annullato" for a purchase that's taken back,** as a sale that's taken back is "Vendita annullata", with "Non l’ho acquistato" on the button and "Ripristinalo" to put it back. Undo is "Annulla" too.
-56. **"A noleggio" for rented** ("No, è a noleggio", "È un noleggio, quindi non ti appartiene."), and "Ti appartiene?" for "Is it yours?", which needs no gender for a ship or a vehicle.
+55. **"Rimuovi acquisto" for a purchase that failed,** and "Ripristina" to restore it; a sale that's taken back is "Vendita annullata", and Undo is "Annulla" too.
+56. **"A noleggio" for rented** ("Acquisto o noleggio?", and "Acquisto" beside "Noleggio" as its answers): nouns, which need no gender for a ship or a vehicle.
 57. **"grado" for a faction's rank,** the word a recipe already used ("dal grado {rank}"). It is also an org's rank and a part's grade. A rank you haven't said is "non indicato" ("Grado non indicato"), and "L’hai indicato oggi" stands for a rank or a reputation alike.
 58. **"risorsa" for a commodity,** the game's word ("Risorse" on its shops). "Merce" was the other choice.
 59. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Componenti e armi per navi", "Verniciature", "Utensili e attrezzatura mineraria", "Contenitori e apparecchiature" (not "equipaggiamento", which is a loadout), "Vestiario" and "Articoli medici" as the game says. A sentence never agrees with a kind's name: "{name}: tipo non tracciato", "il tracciamento di {name} è attivo", "Ora segue il suo tipo: {name}."

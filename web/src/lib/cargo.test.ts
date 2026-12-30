@@ -30,7 +30,7 @@ describe("where things are", () => {
       ["Digger", 0, ["bag", "gold", "gold2"]],
       ["Area18", 0, ["ship", "pens"]],
       ["Ruin Station", 3, ["pens2"]],
-      ["No place said", null, ["loose"]],
+      ["No location", null, ["loose"]],
     ]);
     expect(scuIn(w[0].things)).toBe(3.3);
     expect(whereSaid(by.get("gold")!, by)).toBe("Pod 1, in Digger");

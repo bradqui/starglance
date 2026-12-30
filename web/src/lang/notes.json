@@ -2858,6 +2858,7 @@
   "ledger.listed.some": { "note": "A small mark: {amount} is a number, or a number of SCU." },
   "ledger.listed.finished": { "note": "A small gray mark on an opened thing: it was got for a shopping list that is finished now." },
   "ledger.change.move": { "note": "A button: says the thing is somewhere else now. The form it opens ends in the same word." },
+  "ledger.change.mark": { "note": "Heads the buttons Used, Sold, Lost and Destroyed, on the same line: they only change the records." },
   "ledger.change.used": { "note": "A button: says you used it up." },
   "ledger.change.sold": { "note": "A button: says you sold it." },
   "ledger.change.lost": { "note": "A button: says you lost it." },

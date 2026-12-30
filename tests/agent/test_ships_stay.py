@@ -137,7 +137,7 @@ def test_the_ledger_only_destroys_a_ship_of_yours():
     friends = owned(tools, "Test Kite", source="seen", whose="Kestrel", tool="mining")
     shield = do(tools, "add", name="Example Shield")["thing"]
     for eid in (friends, shield, "x"):
-        with pytest.raises(ValueError, match="isn't a ship of yours"):
+        with pytest.raises(ValueError, match="Not one of your ships"):
             do(tools, "destroyed", id=eid)
     mine = {t["id"]: t["mine"] for t in tools.tool("cargo").state()["things"]}
     assert mine == {friends: False, shield: False}
@@ -244,7 +244,7 @@ def test_a_friends_ship_is_quarrys_only():
     (row,) = tools.tool("cargo").state()["things"]
     assert not (row["free"] or row["removable"] or row["mine"])
     for action in ("move", "rename", "known", "forget"):
-        with pytest.raises(ValueError, match="Another tool keeps that"):
+        with pytest.raises(ValueError, match="Managed by another tool"):
             do(tools, action, id=friends, place="Orison", name="Mine", still=False)
 
 

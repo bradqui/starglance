@@ -150,7 +150,7 @@ def test_only_an_open_list_wants_what_was_lost_again(shop, done):
     buy(shop)
     shop.do("list_done", list=lid, done=done)
     said = ledger(shop, "lost", id=row(shop)["entries"][0])["said"]
-    assert ("wants it again" in said) is not done
+    assert ("Needed again" in said) is not done
 
 
 @pytest.mark.parametrize("done", [True, False])
