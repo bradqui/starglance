@@ -101,7 +101,7 @@
 {"told": [{"code": "cargo.did_sold_for_scu", "values": {"scu": 5.0, "name": "Example Scrap", "auec": 9100}}], "english": "5.00 SCU of Example Scrap: sold for 9,100 aUEC."},
 {"told": [{"code": "cargo.did_sold_scu", "values": {"scu": 5.0, "name": "Gold"}}], "english": "5.00 SCU of Gold: sold."},
 {"told": [{"code": "tools.did_forgotten_many", "values": {"count": 6, "name": "Test Yards Ore Pod"}}], "english": "6 × Test Yards Ore Pod are no longer recorded as yours."},
-{"told": [{"code": "refinery.note_missing", "values": {"missing": 921, "all": 1392}}], "english": "921 of 1392 cSCU to refine isn't in the lines that were read. Check the rest of the list in the game."},
+{"told": [{"code": "refinery.note_missing", "values": {"missing": 921, "all": 1392}}], "english": "921 of 1392 cSCU to refine isn't in the lines that were read. Scroll down in the game and capture again: the lines are added up."},
 {"told": [{"code": "refinery.did_removed_used", "values": {"scu": 96.0, "what": "Gold"}}], "english": "96.00 SCU of Gold taken off your list: used."},
 {"told": [{"code": "shopping.did_line_added_many", "values": {"count": 9999, "what": "Bastion Shield Generator", "list": "Shopping list"}}], "english": "9999 × Bastion Shield Generator added to Shopping list."},
 {"told": [{"code": "cargo.did_list_wants_again"}], "english": "A list in Requisitions wants it again."},

@@ -2,17 +2,19 @@
 amounts and the picture are made up: the picture is drawn here, with the labels the game has."""
 
 import asyncio
+import json
 import time
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from starglance import readscreen
 from starglance import toolrefineryscreen as screen
 from starglance.actions import MESSAGES, Result
 from starglance.ocr import Box
 from starglance.placelist import Place, PlaceList
 from starglance.screenshots import NoScreenshot
-from starglance.toolmaterials import ORES
+from starglance.toolmaterials import INERT, ORES
 from starglance.toolrefinery import PROCESSES
 from starglance.toolshots import AnyScreen
 from starglance.toolstore import ToolStore
@@ -261,8 +263,8 @@ def test_what_wasnt_read_is_said():
     got = suggest(parse(going="1392", took="--", cost="--", process="Select an option"))
     assert not got["complete"]
     assert got["notes"] == [
-        "921 of 1392 cSCU to refine isn't in the lines that were read. Check the rest of the "
-        "list in the game.",
+        "921 of 1392 cSCU to refine isn't in the lines that were read. Scroll down in the game and "
+        "capture again: the lines are added up.",
         "The process wasn't read.",
         "The time wasn't read.",
         "The cost wasn't read.",
@@ -282,6 +284,94 @@ def test_what_wasnt_read_is_said():
         "The total to refine wasn't read, so check that every line is there."
     ]
     assert suggest(parse([]))["notes"][0] == "No ore was read. Enter the yields yourself."
+
+
+# ---------------------------------------------------------------- a list longer than the screen
+
+BELOW = [("TIN (ORE)", 787, 113, 50), ("BERYL (RAW)", 401, 300, 140), ("IRON (ORE)", 12, 88, None)]
+
+
+def test_a_long_list_adds_up_over_several_captures():
+    first = parse(going="771")
+    assert first.missing == 300
+    second = parse(BELOW, going="771")
+    screen.go_on(second, json.loads(json.dumps(screen.carried(first))))
+    assert second.missing == 0
+    got = [(r.what, r.quality, r.out) for r in second.rows]
+    assert got == [
+        ("Gold", 553, 105),
+        ("Gold", 892, 67),
+        ("Quartz", 510, 2),
+        ("Tin", 363, None),
+        ("Tin", 787, 50),  # on both, and once
+        ("Beryl", 401, 140),
+        ("Iron", 12, None),
+    ]
+
+
+def test_another_work_order_starts_anew():
+    before = screen.carried(parse(going="771"))
+    for other in ({"going": "772"}, {"going": "771", "cost": "99.00"}, {"going": "?"}):
+        setup = parse(BELOW, **other)
+        screen.go_on(setup, before)
+        assert len(setup.rows) == 3, other
+    setup = parse(BELOW, going="771", cost="--")
+    screen.go_on(setup, before)
+    assert len(setup.rows) == 7, "a cost that wasn't read is no other one"
+
+
+def test_what_a_page_sends_back_is_only_taken_as_it_should_be():
+    setup = parse(BELOW, going="771")
+    odd = [None, 5, [], {}, {"going": 771}, {"going": 771, "rows": 3}]
+    odd += [
+        {"going": 771, "rows": [None, [], ["Gold"], [1, True, 1, 1, 1], ["Gold", 1, "x", 1, 1]]}
+    ]
+    for before in odd:
+        screen.go_on(setup, before)
+        assert len(setup.rows) == 3, before
+
+
+def test_the_terminals_list_is_whats_in_the_ship(monkeypatch):
+    """For Update contents, with no quote, whether it goes in or not, and the inert too."""
+    blank = [(n, q, a, None) for n, q, a, _ in ROWS]
+    some = boxes(blank, going="0", process="Select an option", cost="--", took="--")
+    some += [Box(236, 745, 380, 759, "939 CSCU INERT", 0.97)]
+    some = [b if b.text != "2145" else Box(570, 310, 614, 330, "734", 1) for b in some]
+    monkeypatch.setattr(screen, "read_part", lambda *_: some)
+    panel = screen.contents(Path("x"), None)
+    assert panel.have == 16.73 and panel.missing == 0
+    out = readscreen.suggest(panel, [])
+    assert out["complete"] and out["notes"] == []
+    assert [(x["what"], x["quality"], x["amount"]) for x in out["lines"]] == [
+        ("Gold", 553, 2.16),
+        ("Gold", 892, 1.37),
+        ("Quartz", 510, 0.05),
+        ("Tin", 363, 2.63),
+        ("Tin", 787, 1.13),
+        ("Inert material", None, 9.39),
+    ]
+    monkeypatch.setattr(screen, "read_part", lambda *_: [Box(0, 0, 90, 20, "SETUP", 0.9)])
+    assert screen.contents(Path("x"), None) is None
+    monkeypatch.setattr(screen, "read_part", lambda *_: boxes()[:8])
+    assert screen.contents(Path("x"), None) is None, "the terminal, and no list on it"
+
+
+def test_capture_cargo_reads_the_terminal_when_theres_no_panel(monkeypatch):
+    asked = []
+
+    def part(_path, _reader, which):
+        asked.append(which)
+        return boxes() if which == screen.PART else []
+
+    monkeypatch.setattr(screen, "read_part", part)
+    monkeypatch.setattr(readscreen, "read_part", part)
+    got = readscreen.read(Path("x"), None, ORES, INERT, screen.contents)
+    assert len(got.lines) == 5 and asked == [readscreen.CORNER, screen.PART]
+    asked.clear()
+    panel = [Box(10, 10, 70, 26, "CARGO", 0.99), Box(80, 10, 200, 26, "0.00/48.00SCU", 0.99)]
+    monkeypatch.setattr(readscreen, "read_part", lambda *_: panel)
+    readscreen.read(Path("x"), None, ORES, INERT, screen.contents)
+    assert asked == [], "and only then"
 
 
 def test_why_the_key_didnt_go_is_said_whole_for_any_screen():

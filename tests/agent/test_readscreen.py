@@ -178,6 +178,31 @@ def test_the_panels_header_is_the_one_with_its_total():
     ]
 
 
+def test_a_list_thats_scrolled_and_read_again_adds_up():
+    """The lines of the first capture that the second doesn't show are there still."""
+    first = readscreen.parse(boxes("prospector-extraction"), ORES, INERT)
+    kept = json.loads(json.dumps(readscreen.carried(first)))
+    head = Box(10, 10, 70, 26, "CARGO", 0.99)
+
+    def below(total: str) -> readscreen.Panel:
+        rows = [Box(0, 40, 160, 56, "0.13SCU TIN(ORE)", 0.9), Box(180, 40, 200, 56, "77", 0.99)]
+        rows += [Box(0, 60, 160, 76, "X.XXSCU GOLD(ORE)", 0.9), Box(180, 60, 210, 76, "553", 0.99)]
+        return readscreen.parse([head, Box(80, 10, 200, 26, total, 0.99), *rows], ORES, INERT)
+
+    more = below("4.72/48.00SCU")
+    readscreen.go_on(more, kept)
+    assert more.missing == 0 and len(more.lines) == len(SEVEN) + 1
+    assert next(x for x in more.lines if x.quality == 553).amount == 0.22, "read the first time"
+    assert readscreen.suggest(more, [])["complete"]
+    other = below("5.00/48.00SCU")
+    readscreen.go_on(other, kept)
+    assert len(other.lines) == 2, "another total is another list"
+    for odd in (None, 3, {"have": 4.72}, {"have": 4.72, "lines": [None, [], [1, 2, 3, 4, 5, 6]]}):
+        again = below("4.72/48.00SCU")
+        readscreen.go_on(again, odd)
+        assert len(again.lines) == 2
+
+
 def test_no_cargo_header_is_no_panel():
     assert readscreen.parse([Box(0, 0, 50, 10, "LOCK", 0.9)], ORES, INERT) is None
 

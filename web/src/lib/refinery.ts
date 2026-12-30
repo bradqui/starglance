@@ -110,6 +110,8 @@ export interface SetupRead {
   notes_told?: Sentence[][];
   /** When the screenshot was taken (ms). */
   taken: number;
+  /** What was read so far, to send along with the next capture of the same list (decision 47Z.1). */
+  read?: unknown;
 }
 
 /** A new job's form with what was read in it. What wasn't read stays as it was typed; the lines are

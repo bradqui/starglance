@@ -24,10 +24,11 @@ from . import toolshots
 from .errors import Did, Names, did, telling
 from .ocr import Box, Reader
 from .placelist import fold
+from .readscreen import Line, Panel
 from .screenshots import NoScreenshot, Part
 from .screenshots import read as read_part
 from .screentext import nearest, whole
-from .toolmaterials import ORES
+from .toolmaterials import INERT, ORES, UNKNOWN
 
 if TYPE_CHECKING:
     from .localserver import LocalServer
@@ -60,6 +61,10 @@ class Setup:
     minutes: float | None = None
     going: int | None = None
     """cSCU that goes in, by the figure on top (TO REFINE)."""
+    manifest: int | None = None
+    """cSCU of ore in the ship, by the figure beside it (IN MANIFEST)."""
+    inert: int | None = None
+    """cSCU of inert in it, which the terminal has beside the ship."""
     rows: list[Row] = field(default_factory=list)
 
     @property
@@ -75,6 +80,43 @@ class Setup:
         some = [r for r in self.rows if r.out is not None]
         left = self.going - sum(r.amount or 0 for r in some)
         return left if left > max(1, len(some)) else 0
+
+
+def carried(setup: Setup) -> dict:
+    """What it said, for the next capture of the same list to go on from (``go_on``): the page keeps
+    it, and nobody else."""
+    return {
+        "going": setup.going,
+        "cost": setup.cost,
+        "rows": [[r.what, r.sure, r.quality, r.amount, r.out] for r in setup.rows],
+    }
+
+
+def go_on(setup: Setup, before: object) -> None:
+    """The terminal shows six rows of a list: the ones of the last captures that aren't on this one
+    are added, while it's the same work order by what goes in and what that costs. ``before``:
+    ``carried``, back from the page."""
+    if not isinstance(before, dict) or setup.going is None or before.get("going") != setup.going:
+        return
+    if None not in (setup.cost, before.get("cost")) and setup.cost != before.get("cost"):
+        return
+    now = {(r.what, r.quality): r for r in setup.rows}
+    missing = []
+    for b in before.get("rows")[:200] if isinstance(before.get("rows"), list) else []:
+        match b:
+            case [
+                str(what),
+                bool(sure),
+                int() | None as quality,
+                int() | None as amount,
+                int() | None as out,
+            ]:
+                if (same := now.get((what, quality))) is None:
+                    missing.append(Row(what[:80], sure, quality, amount, out))
+                else:
+                    same.amount = amount if same.amount is None else same.amount
+                    same.out = out if same.out is None else same.out
+    setup.rows = missing + setup.rows
 
 
 def _squeezed(text: str) -> str:
@@ -270,11 +312,46 @@ def parse(boxes: list[Box], ores: Iterable[str], processes: Iterable[str]) -> Se
         out.cost = _first(_beside(boxes, label), cost_of)
     if (label := _find(boxes, "PROCESSINGTIME")) is not None:
         out.minutes = _first(_beside(boxes, label), minutes_of)
-    if (label := _find(boxes, "TOREFINE")) is not None:
-        out.going = next(
-            (n for b in _under(boxes, label) if (n := whole(b.text.strip())) is not None), None
-        )
+    for name, label in (("going", _find(boxes, "TOREFINE")), ("manifest", _manifest(boxes))):
+        if label is not None:
+            some = (whole(b.text.strip()) for b in _under(boxes, label))
+            setattr(out, name, next((n for n in some if n is not None), None))
+    out.inert = next((whole(m[1]) for b in boxes if (m := _INERT.match(b.text)) is not None), None)
     return out
+
+
+_INERT = re.compile(r"^\W*([\dO]+)\s*C?SCU\s*INERT", re.I)
+
+
+def _manifest(boxes: list[Box]) -> Box | None:
+    """(The two strokes before it are often read as letters.)"""
+    return next((b for b in boxes if _squeezed(b.text).endswith("INMANIFEST")), None)
+
+
+def contents(path: Path, reader: Reader) -> Panel | None:
+    """The terminal's list as what's in the ship, for Update contents: every row, whether it goes in
+    or not, and the inert. No quote is needed for that. None when it isn't on the picture."""
+    try:
+        setup = parse(read_part(path, reader, PART), ORES, ())
+    except NoScreenshot:
+        return None
+    if setup is None or not setup.rows:
+        return None
+    lines = [
+        Line(
+            r.what if r.sure else f"{UNKNOWN} (read {r.what})",
+            "ore",
+            r.quality,
+            None if r.amount is None else r.amount / 100,
+            sure=r.sure,
+            name_read="" if r.sure else r.what,
+        )
+        for r in setup.rows
+    ]
+    if setup.inert:
+        lines.append(Line(INERT, "inert", None, setup.inert / 100))
+    total = None if setup.manifest is None else (setup.manifest + (setup.inert or 0)) / 100
+    return Panel(have=total, lines=lines)
 
 
 def read(path: Path, reader: Reader, ores: Iterable[str], processes: Iterable[str]) -> Setup:
@@ -447,8 +524,8 @@ def suggest(
     elif missing:
         notes.append(
             did(
-                "{missing} of {all} cSCU to refine isn't in the lines that were read. Check the "
-                "rest of the list in the game.",
+                "{missing} of {all} cSCU to refine isn't in the lines that were read. Scroll down "
+                "in the game and capture again: the lines are added up.",
                 "refinery.note_missing",
                 missing=missing,
                 all=setup.going,
@@ -484,10 +561,16 @@ def suggest(
 
 
 async def capture(
-    refinery: Refinery, desk: LocalServer, ship_id: str, *, press: bool, delay: float = 0
+    refinery: Refinery,
+    desk: LocalServer,
+    ship_id: str,
+    *,
+    press: bool,
+    delay: float = 0,
+    before: object = None,
 ) -> dict:
     """The terminal's setup as a suggestion for a new job: nothing is saved. ``press`` and
-    ``delay``: ``toolshots.take``."""
+    ``delay``: ``toolshots.take``. ``before``: what the last capture said (``go_on``)."""
     from .toolrefinery import PROCESSES
 
     taken = await toolshots.take(
@@ -498,10 +581,12 @@ async def capture(
         press=press,
         delay=delay,
     )
+    go_on(taken.read, before)
     state = refinery.state()
     out = suggest(
         taken.read, state["ships"], ship_id, refinery.ledger.known_places(), state["here"]
     )
+    out["read"] = carried(taken.read)
     out["taken"] = taken.t
     out.update(telling("notes", taken.notes + out["notes"]))
     return {"suggestion": out}

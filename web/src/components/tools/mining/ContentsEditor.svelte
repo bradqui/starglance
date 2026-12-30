@@ -115,6 +115,7 @@
     draft = {};
     added = [];
     readNote = null;
+    before = null;
   }
   $effect(() => {
     void target.id;
@@ -297,14 +298,18 @@
     pc: t("quarryform.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }),
     device: t("quarryform.capture.help.device"),
   });
+  /** What the last capture read, till it's saved or cleared: a long list is scrolled and read again,
+   * and adds up. */
+  let before: unknown = null;
   let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
   async function readScreen(how: How) {
     if (!ship) return;
     error = null;
     try {
-      const r = await capturing.run(how, (body) => miningCall<{ suggestion: ReadSuggestion }>({ ...body, ship: ship.id }));
+      const r = await capturing.run(how, (body) => miningCall<{ suggestion: ReadSuggestion }>({ ...body, ship: ship.id, before }));
       if (!r) return;
       const s = r.suggestion;
+      before = s.read ?? null;
       const keys = new Set<string>();
       const more: MLine[] = [];
       const next: Record<string, string> = {};

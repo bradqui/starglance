@@ -557,7 +557,7 @@
   "quarry.now.game_closed": "El juego se cerró. Termina la sesión si ya terminaste; si vuelves a entrar, continúa.",
   "quarry.have.none.view": "Aún no hay naves. Se añaden en la PC, o desde un dispositivo con Control total.",
 
-  "quarryform.capture.help.pc": "Lee con OCR la lista de carga en una captura de pantalla del juego, para sugerirte actualizaciones de tu carga. Tú las compruebas y guardas. {read}: presiona antes Impr Pant en la vista de minería de tu nave minera. {timed}: haz clic en él, vuelve al juego, y la captura se hace cuando termina la cuenta regresiva. Ningún dato sale de tu PC. Para obtener el mejor resultado, ten un fondo negro (espacio vacío) detrás de la lista de carga.",
+  "quarryform.capture.help.pc": "Lee con OCR la lista de carga en una captura de pantalla del juego, para sugerirte actualizaciones de tu carga. Tú las compruebas y guardas. {read}: presiona antes Impr Pant en la vista de minería de tu nave minera. {timed}: haz clic en él, vuelve al juego, y la captura se hace cuando termina la cuenta regresiva. Ningún dato sale de tu PC. Para obtener el mejor resultado, ten un fondo negro (espacio vacío) detrás de la lista de carga. También sirve la lista de la pantalla Setup Work Order de una refinería.",
   "quarryform.remove.what.happened": "¿Qué pasó?",
 
   "sell.form.why": "¿Qué pasó?",

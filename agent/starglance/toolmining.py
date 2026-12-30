@@ -874,13 +874,22 @@ class Mining(Selling, Changing):
         wait = ask.body.get("delay")
         number = isinstance(wait, int | float) and not isinstance(wait, bool)
         delay = float(wait) if number and 0 < wait <= 10 else 0.0
-        return await toolcapture.capture(self, ask.desk, ask.text("ship"), press=True, delay=delay)
+        return await toolcapture.capture(
+            self,
+            ask.desk,
+            ask.text("ship"),
+            press=True,
+            delay=delay,
+            before=ask.body.get("before"),
+        )
 
     async def do_read(self, ask: Ask) -> dict:
         """The newest screenshot, nothing pressed."""
         from . import toolcapture
 
-        return await toolcapture.capture(self, ask.desk, ask.text("ship"), press=False)
+        return await toolcapture.capture(
+            self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
+        )
 
     def do_captures_delete(self, ask: Ask) -> dict:
         return self.done(self.sessions.shots.delete_all())

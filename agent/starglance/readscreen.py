@@ -14,6 +14,7 @@ that don't add up to the header's total say so, and the player checks and saves.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -68,6 +69,46 @@ class Panel:
         if self.have is None:
             return 0.0
         return max(0.0, round(self.have - self.read_total, 2))
+
+
+def carried(panel: Panel) -> dict:
+    """What a panel said, for the next capture of the same list to go on from (``go_on``): the page
+    keeps it, and nobody else."""
+    return {
+        "have": panel.have,
+        "lines": [
+            [ln.what, ln.kind, ln.quality, ln.amount, ln.sure, ln.name_read] for ln in panel.lines
+        ],
+    }
+
+
+def go_on(panel: Panel, before: object) -> None:
+    """A list that's longer than its panel is read in several captures, scrolled between them: the
+    lines from the last ones that aren't on this one are added. Only while the total is the same,
+    for with another one it's another list. ``before``: ``carried``, back from the page."""
+    if not isinstance(before, dict) or panel.have is None or before.get("have") != panel.have:
+        return
+    had: list[Line] = []
+    for b in before.get("lines") if isinstance(before.get("lines"), list) else []:
+        match b:
+            case [
+                str(what),
+                "ore" | "inert" as kind,
+                int() | None as quality,
+                amount,
+                sure,
+                str(read),
+            ]:
+                n = amount if isinstance(amount, int | float) else None
+                had.append(Line(what[:80], kind, quality, n, None, "", sure is True, read[:40]))
+    now = {(ln.kind, ln.what, ln.quality): ln for ln in panel.lines}
+    missing = []
+    for ln in had[:200]:
+        if (same := now.get((ln.kind, ln.what, ln.quality))) is None:
+            missing.append(ln)
+        elif same.amount is None:
+            same.amount = ln.amount
+    panel.lines = missing + panel.lines
 
 
 _AMOUNT = re.compile(r"^\s*(\S{1,8}?)\s*S\s*[CG0O]\s*[UV]", re.I)
@@ -171,10 +212,17 @@ def parse(boxes: list[Box], ores: tuple[str, ...], inert: str) -> Panel | None:
 # ---------------------------------------------------------------- reading a screenshot
 
 
-def read(path: Path, reader: Reader, ores: tuple[str, ...], inert: str) -> Panel:
+def read(
+    path: Path,
+    reader: Reader,
+    ores: tuple[str, ...],
+    inert: str,
+    other: Callable[[Path, Reader], Panel | None] = lambda _path, _reader: None,
+) -> Panel:
     """Read the cargo panel in the screenshot at ``path``: only its bottom-right corner is
-    given to OCR, and the picture is closed and forgotten after."""
-    panel = parse(read_part(path, reader, CORNER), ores, inert)
+    given to OCR, and the picture is closed and forgotten after. ``other``: another screen that
+    lists what's in the ship, looked for when there's no panel."""
+    panel = parse(read_part(path, reader, CORNER), ores, inert) or other(path, reader)
     if panel is None:
         raise NoScreenshot(
             "No cargo panel in the newest screenshot. Take one in the game with the mining "

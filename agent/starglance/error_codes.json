@@ -525,7 +525,7 @@
   "refinery.how_much_sold": "{what}: how much did you sell?",
   "refinery.more_came_back": "{what}: more came back than went in.",
   "refinery.no_job": "No such job.",
-  "refinery.note_missing": "{missing} of {all} cSCU to refine isn't in the lines that were read. Check the rest of the list in the game.",
+  "refinery.note_missing": "{missing} of {all} cSCU to refine isn't in the lines that were read. Scroll down in the game and capture again: the lines are added up.",
   "refinery.note_no_cost": "The cost wasn't read.",
   "refinery.note_no_place": "The refinery's name wasn't read.",
   "refinery.note_no_process": "The process wasn't read.",

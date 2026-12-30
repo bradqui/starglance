@@ -106,14 +106,21 @@ class Refinery(Selling):
 
         wait = _num(ask.body.get("delay"), 10) or 0.0
         return await toolrefineryscreen.capture(
-            self, ask.desk, ask.text("ship"), press=True, delay=wait
+            self,
+            ask.desk,
+            ask.text("ship"),
+            press=True,
+            delay=wait,
+            before=ask.body.get("before"),
         )
 
     async def do_read(self, ask: Ask) -> dict:
         """The newest screenshot, nothing pressed."""
         from . import toolrefineryscreen
 
-        return await toolrefineryscreen.capture(self, ask.desk, ask.text("ship"), press=False)
+        return await toolrefineryscreen.capture(
+            self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
+        )
 
     def do_cancel(self, ask: Ask) -> dict:
         return self.cancel(ask.text("id"))

@@ -100,13 +100,16 @@
     pc: t("refinery.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }),
     device: t("refinery.capture.help.device"),
   });
+  /** What the last capture read: a long list is scrolled and captured again, and adds up. */
+  let before: unknown = null;
   let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
   async function readScreen(how: How) {
     error = null;
     try {
-      const got = await capturing.run(how, (body) => refineryCall<{ suggestion: SetupRead }>({ ...body, ship: from?.ship.id ?? "" }));
+      const got = await capturing.run(how, (body) => refineryCall<{ suggestion: SetupRead }>({ ...body, ship: from?.ship.id ?? "", before }));
       if (!got) return;
       const s = got.suggestion;
+      before = s.read ?? null;
       form = withSetup(form, s, r.ships.find((x) => x.id === s.ship));
       held = false;
       readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
@@ -148,6 +151,7 @@
     form.place = null;
     held = false;
     readNote = null;
+    before = null;
   }
 </script>
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import readscreen, toolshots
+from . import readscreen, toolrefineryscreen, toolshots
 from .errors import telling
 from .screenshots import NoScreenshot
 from .toolkit import Refused
@@ -18,10 +18,18 @@ if TYPE_CHECKING:
 
 
 async def capture(
-    mining: Mining, desk: LocalServer, ship_id: str, *, press: bool, delay: float = 0
+    mining: Mining,
+    desk: LocalServer,
+    ship_id: str,
+    *,
+    press: bool,
+    delay: float = 0,
+    before: object = None,
 ) -> dict:
     """The cargo panel as a suggestion for Update contents of ``ship_id``: nothing is saved, and
-    the picture is opened only to read its corner. ``press`` and ``delay``: ``toolshots.take``."""
+    the picture is opened only to read its corner. With no panel there, a refinery terminal's list
+    of the same ship is read (decision 47Z.1). ``press`` and ``delay``: ``toolshots.take``.
+    ``before``: what the last capture said, for a list that's longer than its panel."""
     toolshots.can_read()
     state = mining.state()
     ship = next((s for s in state["ships"] if s["id"] == ship_id), None)
@@ -33,12 +41,17 @@ async def capture(
     taken = await toolshots.take(
         mining,
         desk,
-        lambda path, reader: readscreen.read(path, reader, ORES, INERT),
+        lambda path, reader: readscreen.read(
+            path, reader, ORES, INERT, toolrefineryscreen.contents
+        ),
         CargoWords(),
         press=press,
         delay=delay,
     )
+    readscreen.go_on(taken.read, before)
+    kept = readscreen.carried(taken.read)
     out = readscreen.suggest(taken.read, have)
+    out["read"] = kept
     out["taken"] = taken.t
     # The notes as they always were, and their codes beside them (``notes_told``).
     out.update(telling("notes", taken.notes + out["notes"]))
