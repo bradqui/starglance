@@ -201,7 +201,7 @@ A short refusal that the English writes without a capital or a full stop (`no su
 | those who plan ops / manage wings | 策划行动的人 / 管理分队的人 | 策劃行動的人 / 管理分隊的人 |
 | NPC / defence turret | NPC / 防御炮塔 | NPC / 防禦炮塔 |
 | nav point / party member / point of interest | 航行点 / 团队成员 / 兴趣点 | 導航點 / 小隊成員 / 興趣點 |
-| refined material | 精炼后的材料 | 精煉後的材料 |
+| commodity / refined commodities | 大宗商品 / 精炼大宗商品 | 大宗商品 / 精煉大宗商品 |
 | stick / gamepad | 摇杆 / 手柄 | 搖桿 / 手把 |
 | a former member | 一位前成员 | 一位前成員 |
 | camera (a phone's) | 摄像头 | 相機 |

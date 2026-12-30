@@ -48,7 +48,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | records / history (in Tools) | 기록 / 내역 |
 | job (a refinery job) | 작업 |
 | process / yield / in / back / collected | 정제 방식 / 산출량 / 투입 / 회수 / 수령함 |
-| ore / refined / material | 광석 / 정제됨 / 재료 |
+| ore / refined / material (for crafting) | 광석 / 정제됨 / 재료 |
 | inert (inert material) | 불활성 / 불활성 물질 |
 | quality | 품질 |
 | pod (a mining ship's ore pod) / crate | 포드 / 상자 (광물 포드, the game's, for a kind the game's files don't name) |
@@ -192,7 +192,7 @@ Terms the table above doesn't have:
 | Try again. | 다시 시도하세요. |
 | NPC / defence turret | NPC / 방어 포탑 |
 | nav point / party member / point of interest | 항행 지점 / 파티 구성원 / 관심 지점 (a route's destination with no name of its own) |
-| refined material | 정제된 자원 |
+| commodity / refined commodities | 재화 / 정제된 재화 |
 | stick / gamepad | 조이스틱 / 게임패드 |
 | a former member | 이전 멤버 |
 | camera | 카메라 |

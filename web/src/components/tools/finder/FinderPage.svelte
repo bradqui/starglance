@@ -50,6 +50,7 @@
   import NameList from "../shopping/NameList.svelte";
   import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
+  import { commoditySaid } from "../../../lib/commodity";
   import { categorySaid, MATERIALS } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
@@ -543,7 +544,7 @@
                     <SectionTile section={r.section} />
                     <span class="what">
                       <span class="name">{nameSaid(r.name, categorySaid(r.section, r.category), r.twin)}</span>
-                      <span class="sub">{categorySaid(r.section, r.category)}</span>
+                      <span class="sub">{r.section === MATERIALS ? commoditySaid(r.category, r.piece ? "piece" : r.form) : r.category}</span>
                       <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
                       <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: much(on.reduce((n, x) => n + x.amount, 0), on[0].unit) })}</span>{/if}</span>
                     </span>

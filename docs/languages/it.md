@@ -82,7 +82,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | History (Bought and Gone) | Cronologia |
 | loot (the noun, the way to get something) / to loot / looted | bottino / saccheggiare / saccheggiato |
 | price lists | listini prezzi |
-| item / material | oggetto / materiale |
+| item / material (for crafting) / commodity | oggetto / materiale / risorsa |
 | used / sold / handed in / lost | usato / venduto / consegnato / perso |
 | gone | "non c’è più", and "Non più tuoi" for the list |
 | seen / worked out / entered | visto in gioco / dedotto / inserito |

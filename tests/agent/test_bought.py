@@ -134,6 +134,7 @@ def test_what_a_purchase_says(book):
         "id": book.row["id"],
         "item": COLA,
         "name": "Fernway Cola",
+        "group": None,
         "kind": "food",
         "thing": "item",
         "t": T0 - 5 * MIN + 1,

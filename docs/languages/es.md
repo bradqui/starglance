@@ -43,7 +43,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | nav point | marcador de navegación (punto de navegación in Latin America), as the game's two files say it |
 | party member / point of interest | miembro del grupo / punto de interés |
 | gamepad | mando (controlador in Latin America) |
-| refined material | material refinado |
+| commodity / refined commodities | mercancía / mercancías refinadas |
 | remove (uninstall) | quitar |
 | Tools / tool | Utilidades / utilidad |
 | Quarry / Refinery / Market / Requisitions / Ledger | The same: the tools' names, the same in every language (decision 422.1). A refinery in the game is a refinería |

@@ -2,7 +2,7 @@
   // One purchase (decision 408.1): what it is and where it went, put right with one press, and all
   // that can be said of any other thing of yours (`Changes`, 410.4). What's
   // about this one and what's about later ones are two headings, never mixed (408.2).
-  import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, kindName, kindOf, muchOf, nameOf, sectionOf, trackedBy, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
+  import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
   import { amount, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -72,7 +72,7 @@
   <header>
     <SectionTile section={sectionOf(p)} big />
     <div>
-      <p class="sub">{kind ? kindName(kind) : t("ledger.buy.kind_unknown")}</p>
+      <p class="sub">{sortOf(s, p) || t("ledger.buy.kind_unknown")}</p>
       <h2 class="display">{nameOf(p)}</h2>
       <p class="sub">{p.place ? t("ledger.buy.when_at", { day: dayOf(p.t, now), time: clock(p.t), place: p.place }) : whenSaid(p.t, now)}</p>
     </div>

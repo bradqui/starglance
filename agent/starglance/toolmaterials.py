@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
-from starglance_shared.prices import Thing
+from starglance_shared.prices import HAND, Thing
 
 from .toolledger import COMMODITY, respelled
 
@@ -78,6 +78,9 @@ def ore_id(what: str, kind: str = "ore") -> str | None:
 
 
 ORE, REFINED = "ore", "refined"
+COMMODITIES = (ORE, REFINED, COMMODITY)
+"""The kinds of commodity in the records. To a player they're one thing, by the SCU, and ore and
+refined are labels on it (decision 484.1)."""
 
 
 class Material(NamedTuple):
@@ -194,7 +197,8 @@ class Materials:
     def listed(self, name: str, item: str = "", form: str = "") -> Material:
         """One of a price list's. ``form``: what the list says it is. It counts for one nobody
         here knows, and for a metal of which the game's files have only the ore: its bare name
-        would be that."""
+        would be that. One mined by hand is goods to this rule: how it's counted isn't its kind."""
+        form = "" if form == HAND else form
         one = self.of(name, item)
         if one.kind == ORE and form != ORE and item.lower() not in self._by_id:
             return self.of(name, kind=form or COMMODITY)  # as goods of that name are (467.1)
@@ -217,6 +221,46 @@ class Materials:
         found += [x._replace(known=True) for x in listed if not _INERT.match(x.name)]
         one = {(x.name.casefold(), x.kind): x for x in reversed(found)}
         return sorted(one.values(), key=lambda x: (x.name.casefold(), x.kind != REFINED))
+
+
+def as_goods(kind: str, name: str) -> str:
+    """What a commodity is called where ore and its metal stand side by side, as the price lists
+    write it. The records have both by one name, with the kind beside it."""
+    return f"{name} (Ore)" if kind == ORE and not name.startswith(UNKNOWN) else name
+
+
+class Goods:
+    """What every commodity is called and which group it's in, as in the Market (decision 484.1), so
+    each tool says the same of it. Matched by the one rule, never by likeness of names. At
+    ``sessions.bought.market``."""
+
+    def __init__(self, materials: Materials, listed: Iterable[Thing] = ()) -> None:
+        self._by: dict[tuple[str, str], Thing] = {}
+        self.hand: dict[str, tuple[str, str]] = {}
+        """What the price lists say is mined by hand, as ``Blueprints.pieces`` has what recipes say:
+        its name and id, by the name in small letters."""
+        for thing in listed:
+            m = materials.listed(thing.name, thing.id, thing.form)
+            key = m.kind, m.name.casefold()
+            if key not in self._by or (thing.offers and not self._by[key].offers):
+                self._by[key] = thing
+            if thing.form == HAND and m.kind == COMMODITY:
+                self.hand[m.name.casefold()] = m.name, m.id or thing.id
+
+    def find(self, kind: str, what: str) -> Thing | None:
+        """The Market's own for something in the records; None: it has none, or isn't here.
+        ``kind``: an item is one that's counted in pieces."""
+        kinds = (kind,) if kind in COMMODITIES else (COMMODITY, REFINED, ORE)
+        return next((x for k in kinds if (x := self._by.get((k, what.casefold())))), None)
+
+    def name(self, kind: str, what: str) -> str:
+        thing = self.find(kind, what) if kind in COMMODITIES else None
+        return thing.name if thing is not None else as_goods(kind, what)
+
+    def said(self, kind: str, what: str) -> dict:
+        """For a page: what it's called, and its group where the Market has one."""
+        thing = self.find(kind, what)
+        return {"called": self.name(kind, what), "group": thing.category if thing else None}
 
 
 def ore_of(materials: Materials, name: str) -> str | None:
@@ -244,7 +288,7 @@ def rare(materials: Materials, goods: Iterable[Thing]) -> list[tuple[str, str]]:
         (m.kind, m.name.casefold()) for m in (materials.listed(t.name, t.id, t.form) for t in goods)
     }
     return [
-        (m.id, f"{m.name} (Ore)" if m.kind == ORE else m.name)
+        (m.id, as_goods(m.kind, m.name))
         for m in materials.games()
         if m.id and (m.kind, m.name.casefold()) not in had and not _INERT.match(m.name)
     ]

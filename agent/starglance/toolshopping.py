@@ -367,7 +367,7 @@ class Shopping(Changing):
         thing = catalog.get(ask.text("item")) if catalog is not None else None
         piece = None
         if thing is not None and thing.section == MATERIALS:
-            piece = self.sessions.blueprints.pieces.get(thing.name.casefold())
+            piece = self.sessions.bought.piece(thing.name)
             if piece is None:
                 return self._add_goods(ask, thing, catalog)
         if thing is None:
@@ -1789,6 +1789,7 @@ class Shopping(Changing):
             "quality": self._least(need, asked),
             "section": self._own(need).get("section", ""),
             "category": self._own(need).get("category", ""),
+            "form": self._form(need),
             "ref": self._own(need)["id"] if self._goods(need) else self._me(need)[0],
             "amount": self._shown(wanted, unit),
             "met": self._shown(met, unit),
@@ -1800,6 +1801,14 @@ class Shopping(Changing):
             **self._ships(need),
             **({"for": use["for"], "asked": asked} if use is not None else {}),
         }
+
+    def _form(self, need: sqlite3.Row) -> str | None:
+        """What a commodity is, as in the Market: ore, refined, a piece that's mined by hand, or
+        none of them; None for anything else too."""
+        if self._goods(need):
+            kind = self._is(need).kind
+            return kind if kind != COMMODITY else None
+        return "piece" if self._own(need).get("section") == MATERIALS else None
 
     def _print(self, need: sqlite3.Row, known: Known) -> dict:
         """A blueprint to get, in the shape every line has."""

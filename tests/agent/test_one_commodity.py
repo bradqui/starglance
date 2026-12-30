@@ -1,0 +1,162 @@
+"""Ore, refined metal, and any other goods are commodities to a player (decision 484.1): one name
+and one group for each, in every tool, whatever the records keep it as."""
+
+import asyncio
+
+import pytest
+from starglance.publiclists import PublicLists
+from starglance.toolkit import Ask
+from starglance.toolledger import COMMODITY
+from starglance.toolmaterials import Goods, Materials
+from starglance_shared.prices import HAND, Price, Thing
+
+from .test_finder import NOW, Uex, settled
+from .test_materials import FILES, GEM, METAL, ORE, SCRAP, STATION, add, by_hand
+
+SOLD = [Price(1, 100, NOW, "buy", "uex")]
+MARKET = [
+    Thing("uex-c1", "Shinium", "Commodities", "Metals", form="refined"),
+    Thing("uex-c2", "Shinium (Raw)", "Commodities", "Metals", form="ore"),
+    Thing("uex-c3", "Example Scrap", "Commodities", "Construction and scrap"),
+    Thing("uex-c4", "Example Gem", "Commodities", "Minerals", form=HAND),
+]
+
+
+@pytest.fixture
+def book():
+    book = by_hand()
+    book.tools.bought.name_goods(MARKET)
+    return book
+
+
+def test_the_market_and_the_ledger_call_it_the_same(book):
+    said = {
+        (t["what"], t["kind"]): (t["called"], t["group"])
+        for t in (
+            add(book, "Shinium", "ore"),
+            add(book, "Shinium", "refined"),
+            add(book, "Example Scrap", COMMODITY),
+            add(book, "Example Gem", "item", 3),
+            add(book, "Glimmerite", "item", 2),
+            add(book, "Whatsit", COMMODITY),
+        )
+    }
+    assert said == {
+        ("Shinium", "ore"): ("Shinium (Raw)", "Metals"),
+        ("Shinium", "refined"): ("Shinium", "Metals"),
+        ("Example Scrap", COMMODITY): ("Example Scrap", "Construction and scrap"),
+        ("Example Gem", "item"): ("Example Gem", "Minerals"),
+        ("Glimmerite", "item"): ("Glimmerite", None),
+        ("Whatsit", COMMODITY): ("Whatsit", None),
+    }
+
+
+def test_without_the_price_lists_ore_still_isnt_said_like_its_metal(book):
+    book.tools.bought.name_goods([])
+    ore, metal = add(book, "Shinium", "ore"), add(book, "Shinium", "refined")
+    assert [(t["called"], t["group"]) for t in (ore, metal)] == [
+        ("Shinium (Ore)", None),
+        ("Shinium", None),
+    ]
+
+
+def test_an_ore_nobody_could_name_keeps_the_name_it_has(book):
+    ore = add(book, "Unknown ore (read Jheph)", "ore")
+    assert ore["called"] == ore["what"] and ore["read"] == "Jheph"
+
+
+def test_a_thing_that_is_no_commodity_has_no_name_beside_its_own(book):
+    assert "called" not in add(book, "Medpen", "item", 1)
+
+
+def test_a_sentence_says_it_as_the_page_does(book):
+    out = book.do("add", name="Shinium", kind="ore", amount=2, place=STATION)
+    assert out["said"] == "Added 2.00 SCU of Shinium (Raw)."
+    eid = out["thing"]
+    assert book.do("move", id=eid, amount=1, place="On me")["said"].startswith(
+        "1.00 SCU of Shinium (Raw)"
+    )
+    assert book.do("known", id=eid)["said"] == "Shinium (Raw): location confirmed."
+    assert book.do("forget", id=eid)["said"] == "Shinium (Raw) removed from your records."
+
+
+def test_whats_offered_has_the_markets_names_and_each_once(book):
+    asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
+    offered = {(x["called"], x["kind"], x["group"]) for x in asked}
+    assert offered >= {
+        ("Shinium", "refined", "Metals"),
+        ("Shinium (Raw)", "ore", "Metals"),
+        ("Example Scrap", COMMODITY, "Construction and scrap"),
+        ("Example Gem", "item", "Minerals"),
+        ("Glimmerite", "item", None),
+    }
+    names = [x["called"].casefold() for x in asked]
+    assert len(names) == len(set(names)), "one name is one thing to pick"
+    assert names == sorted(names)
+
+
+def test_a_name_from_the_market_adds_what_it_is(book):
+    """What the page sends is the name it shows."""
+    for name, kind in (("Shinium (Raw)", "ore"), ("Shinium (Raw)", ""), ("Shinium", "refined")):
+        got = add(book, name, kind or COMMODITY)
+        assert (got["what"], got["kind"]) == ("Shinium", kind or "ore")
+
+
+def test_a_gem_the_lists_say_is_mined_by_hand_is_had_in_pieces(book):
+    gem = add(book, "example gem", "item", 3, quality=640)
+    assert (gem["what"], gem["unit"], gem["n"], gem["piece"]) == ("Example Gem", "count", 3, True)
+    row = book.tools.ledger.entry(gem["id"])
+    assert row["what_id"] is None, "a list's own number for it is no id of the game's"
+    made = add(book, "Glimmerite", "item", 1)
+    assert book.tools.ledger.entry(made["id"])["what_id"] == f"uuid:{GEM}"
+
+
+def test_what_recipes_take_by_the_piece_goes_before_the_lists(book):
+    book.tools.bought.name_goods([Thing("uex-c9", "Glimmerite", "", "Minerals", form=HAND)])
+    assert book.tools.bought.piece("glimmerite") == ("Glimmerite", GEM)
+
+
+def test_a_purchase_is_called_as_in_the_market(book):
+    from starglance.buying import Bought
+
+    from .test_tools import T0
+
+    for i, item in enumerate((METAL, ORE, SCRAP)):
+        book.tools.purchased(Bought(T0 - 9 + i, item, "", 2.0, "SCU", 100, False, STATION))
+    rows = {r["item"]: (r["name"], r["group"]) for r in book.c.state()["bought"]["rows"]}
+    assert rows == {
+        METAL: ("Shinium", "Metals"),
+        ORE: ("Shinium (Raw)", "Metals"),
+        SCRAP: ("Example Scrap", "Construction and scrap"),
+    }
+
+
+def test_of_two_spellings_the_one_thats_sold_is_the_name():
+    rule = Materials(FILES)
+    two = [
+        Thing("uex-c1", "Raw Shinium", "", "Other", form="ore"),
+        Thing("uex-c2", "Shinium (Ore)", "", "Metals", form="ore", offers=SOLD),
+    ]
+    for listed in (two, two[::-1]):
+        assert Goods(rule, listed).said("ore", "Shinium") == {
+            "called": "Shinium (Ore)",
+            "group": "Metals",
+        }
+
+
+def test_the_tools_are_told_what_the_market_has_and_when_its_gone():
+    async def work():
+        async with Uex() as site:
+            f = PublicLists(api=site.url, clock=lambda: NOW)
+            told = []
+            f.named = told.append
+            await f.set_on(True, "finder")
+            await settled(f)
+            f.trade({ORE: {"name": "Pebblite (Ore)", "kind": "trade"}})
+            assert {"Titanium", "Titanium (Ore)"} <= {t.name for t in told[-1]}
+            assert "Pebblite (Ore)" in {t.name for t in told[-1]}, "and what only the game has"
+            await f.set_on(False)
+            assert told[-1] == []
+            await f.stop()
+
+    asyncio.run(work())

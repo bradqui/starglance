@@ -71,6 +71,7 @@ from .errors import Invalid, answer, back, beside, failed, refusal, said, wrong
 from .report import Reports
 from .runtime import Pipeline
 from .spacedock import LIVERY, Dock, Yours
+from .toolledger import COMMODITY
 from .toolmaterials import ORES, Materials, ore_of, sells
 from .toolregistry import TOOLS
 
@@ -1098,7 +1099,7 @@ class LocalServer:
             offset=number("offset", 0),
             limit=number("limit", 40),
         )
-        rows = [{**r, "piece": self._by_piece(r)} for r in found["rows"]]
+        rows = [{**r, **self._label(r)} for r in found["rows"]]
         return web.json_response({**found, "rows": rows})
 
     async def _refineries(self, request: web.Request) -> web.Response:
@@ -1129,15 +1130,20 @@ class LocalServer:
                 "finder.not_sold",
             )
         fits = self.lists.goes_on(tid, self._your_ships())
-        more = {"fits": fits, "stats": self.lists.stats(tid), "piece": self._by_piece(item)}
+        more = {"fits": fits, "stats": self.lists.stats(tid), **self._label(item)}
         return web.json_response({**item, **more})
 
-    def _by_piece(self, thing: dict) -> str | None:
-        """For goods that are mined by hand, so counted in pieces and never by the SCU (468.1):
-        the game's id a list has them by."""
-        pieces = self.tools.blueprints.pieces if self.tools is not None else {}
-        one = pieces.get(thing["name"].casefold()) if thing["section"] == MATERIALS else None
-        return one[1] if one is not None else None
+    def _label(self, thing: dict) -> dict:
+        """What a commodity is, as in the Ledger (decision 484.1): ``form`` is ore, refined, or
+        neither. ``piece``: it's mined by hand, so counted in pieces and never by the SCU
+        (468.1), and this is the id a list has it by."""
+        if self.tools is None or thing["section"] != MATERIALS:
+            return {"piece": None, "form": None}
+        shop, listed = self.tools.bought, self.lists.catalog.get(thing["id"])
+        if (one := shop.piece(thing["name"])) is not None:
+            return {"piece": one[1], "form": None}
+        kind = shop.materials.listed(listed.name, listed.id, listed.form).kind
+        return {"piece": None, "form": kind if kind != COMMODITY else None}
 
     def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for

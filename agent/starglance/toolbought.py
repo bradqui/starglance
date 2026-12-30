@@ -30,11 +30,13 @@ from typing import TYPE_CHECKING, NamedTuple
 from .errors import Invalid
 from .goods import SORTS
 from .toolblueprints import KEEPER, UUID
-from .toolledger import COMMODITY, EPS, WRONG, Source, rounded
-from .toolmaterials import REFINED, Material, Materials
+from .toolledger import EPS, WRONG, Source, rounded
+from .toolmaterials import ORE, REFINED, Goods, Material, Materials
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
+    from starglance_shared.prices import Thing
+
     from .buying import Bought
     from .toolchanges import Touched
     from .toolkit import Wanted
@@ -83,6 +85,9 @@ class Purchases:
         """Name and kind of everything there is, by the game's id; empty until it's read."""
         self.materials = Materials({})
         """What any material is, in every tool's records."""
+        self._listed: list[Thing] = []
+        self.market = Goods(self.materials)
+        """What a page calls it, and its group."""
         self._told: dict[str, dict] | None = None
         """The same for what you bought, as it was last read: see ``good``."""
         self.read_goods: Callable[[], None] = lambda: None
@@ -97,10 +102,27 @@ class Purchases:
         """What things are was read from the game's files."""
         self.goods, self._nameless = goods, False
         self.materials = Materials(goods)
+        self.market = Goods(self.materials, self._listed)
         self._remember()
         self._sort()
         self._settle()
         self.sessions.changed()
+
+    def name_goods(self, listed: list[Thing]) -> None:
+        """Every commodity the Market has."""
+        self._listed = listed
+        self.market = Goods(self.materials, listed)
+        self.sessions.changed()
+
+    def pieces(self) -> dict[str, tuple[str, str]]:
+        """What's had in pieces, as what's mined by hand: what recipes take so (decision 468.1),
+        and what the price lists say is. Its name and id, by the name in small letters."""
+        return {**self.market.hand, **self.sessions.blueprints.pieces}
+
+    def piece(self, name: str) -> tuple[str, str] | None:
+        """One of those, by its name."""
+        named = name.casefold()
+        return self.sessions.blueprints.pieces.get(named) or self.market.hand.get(named)
 
     def good(self, item: str) -> dict | None:
         """What something is: as the game's files say, else as they did when it was bought, for
@@ -255,6 +277,19 @@ class Purchases:
     def name(self, item: str, said: Said) -> str | None:
         good = self.good(item)
         return good["name"] if good is not None else said.names.get(item)
+
+    def on_shelf(self, item: str) -> dict | None:
+        """What a page calls a commodity, and its group; None for what isn't one."""
+        good = self.good(item)
+        if good is None or good["kind"] != TRADE:
+            return None
+        m = self.materials.of(good["name"], item)
+        return self.market.said(m.kind, m.name)
+
+    def called(self, item: str, said: Said) -> str | None:
+        """The same for a page or a sentence: a commodity as the Market has it."""
+        shelf = self.on_shelf(item)
+        return shelf["called"] if shelf is not None else self.name(item, said)
 
     # ------------------------------------------------------------ what the log said
 
@@ -415,8 +450,8 @@ class Purchases:
         if good.get("ship"):
             return "ship"
         if self.own(row)["unit"] == "SCU":
-            refined = good.get("refined") or self._refined(good.get("name") or "", item)
-            return REFINED if refined else COMMODITY
+            kind = self.materials.of(good.get("name") or "", item).kind
+            return REFINED if good.get("refined") else kind
         return "item" if self.name(item, said) is not None else None
 
     def wanted(self, row: sqlite3.Row, said: Said) -> list[Wanted]:
@@ -446,6 +481,8 @@ class Purchases:
         if row["type"] != PURCHASE or n <= EPS:
             raise Invalid("Already in the Ledger.", "bought.in_ledger_already")
         kind, what_id, called = self.becomes(row, said), f"{UUID}{item}", None
+        if kind == ORE:
+            name = self.materials.of(name, item).name
         if kind == "ship":
             what_id = f"class:{own['cls']}"
             name = self._model(own["cls"], name)
@@ -534,7 +571,7 @@ class Purchases:
         out = []
         for r in rows:
             own, item, back = self.own(r), self.item(r), r["type"] == BACK
-            good, name = self.good(item), self.name(item, said)
+            good = self.good(item)
             live = [w for w in went.get(r["id"], []) if w.phase != "gone"]
             gone = [w.state for w in went.get(r["id"], []) if w.phase == "gone"]
             counts = []
@@ -560,7 +597,8 @@ class Purchases:
                 {
                     "id": r["id"],
                     "item": item,
-                    "name": name,
+                    "name": self.called(item, said),
+                    "group": (self.on_shelf(item) or {}).get("group"),
                     "kind": good["kind"] if good is not None else None,
                     "thing": self.becomes(r, said),
                     "t": r["t"],
@@ -602,7 +640,7 @@ class Purchases:
         own = [
             {
                 "item": item,
-                "name": self.name(item, said),
+                "name": self.called(item, said),
                 "kind": (self.good(item) or {}).get("kind"),
                 "on": on,
             }

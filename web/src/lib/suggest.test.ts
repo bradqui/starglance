@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lists } from "./lists.svelte";
-import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, kindsOf, pickStuff, type KnownPlaces, type Stuff } from "./suggest.svelte";
+import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, kindChoice, kindsOf, pickStuff, stuffNamed, type KnownPlaces, type Stuff } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -53,28 +53,28 @@ describe("asking the PC", () => {
   });
 });
 
-it("a name says what material is, and only one nobody knows can be anything", () => {
+describe("a commodity to add", () => {
   const all: Stuff[] = [
-    { name: "Shinium", kind: "ore", id: "a" },
-    { name: "Shinium", kind: "refined", id: "b" },
-    { name: "Example Scrap", kind: "commodity", id: "c" },
+    { called: "Old Shinium", group: null, kind: "commodity", id: null },
+    { called: "Shinium", group: "Metals", kind: "refined", id: "b" },
+    { called: "Shinium (Raw)", group: "Metals", kind: "ore", id: "a" },
+    { called: "Example Gem", group: "Minerals", kind: "item", id: "d" },
   ];
-  // What's mined by hand is told by nothing but a recipe that takes it by the piece (468.1).
-  expect(kindsOf(all, " shinium ")).toEqual(["refined", "ore", "item"]);
-  expect(kindsOf(all, "Example Scrap")).toEqual(["commodity", "item"]);
-  expect([kindsOf(all, "Shin"), kindsOf([], "Shinium")]).toEqual([["refined", "ore", "commodity", "item"], ["refined", "ore", "commodity", "item"]]);
-  all.push({ name: "Glimmerite", kind: "item", id: "d" });
-  expect(kindsOf(all, "glimmerite")).toEqual(["item"]);
-  expect(pickStuff(all, "glimm")[0].sub).toBe("Hand-mined");
-});
-
-it("offers ore and what's made of it by one name, told apart, as many as fit", () => {
-  const all = ["Example Gas", "Shinium", "Old Shinium"].map((name): Stuff => ({ name, kind: "commodity", id: null }));
-  all.push({ name: "Shinium", kind: "ore", id: "a" });
-  const found = pickStuff(all, " shin");
-  expect(found.map((c) => [c.label, c.sub])).toEqual([["Shinium", "Commodity"], ["Shinium", "Ore"], ["Old Shinium", "Commodity"]]);
-  expect(new Set(found.map((c) => c.id)).size).toBe(3);
-  expect(pickStuff(Array.from({ length: 20 }, (_, i) => ({ ...all[0], name: `Example ${i}` })), "ex")).toHaveLength(OFFERED);
+  it("is offered by the Market's name, with its group and label, as many as fit", () => {
+    expect(pickStuff(all, " shin").map((c) => [c.label, c.sub])).toEqual([
+      ["Shinium", "Metals · Refined"],
+      ["Shinium (Raw)", "Metals · Ore"],
+      ["Old Shinium", "Commodity"],
+    ]);
+    expect(pickStuff(all, "gem")[0].sub).toBe("Minerals · Hand-mined");
+    expect(pickStuff(Array.from({ length: 20 }, (_, i) => ({ ...all[0], called: `Example ${i}` })), "ex")).toHaveLength(OFFERED);
+  });
+  it("is what its name says, and only a name nobody knows is asked about", () => {
+    expect([" shinium ", "SHINIUM (raw)", "example gem", "Shin", ""].map((n) => stuffNamed(all, n)?.kind)).toEqual(["refined", "ore", "item", undefined, undefined]);
+    expect(kindsOf("Whatsit")[0]).toBe("commodity");
+    expect([kindsOf("Whatsit (Ore)")[0], kindsOf("Raw Whatsit")[0]]).toEqual(["ore", "ore"]);
+    expect(kindsOf("Whatsit").map(kindChoice)).toEqual(["Other", "Refined", "Ore", "Hand-mined"]);
+  });
 });
 
 describe("names that aren't places", () => {

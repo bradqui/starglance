@@ -95,13 +95,26 @@ it("finds by name, by what it's in and by place, and by kind", () => {
   expect(ids("", "ship")).toEqual(["ship"]);
 });
 
+it("has ore beside its metal, by the Market's names, and finds both by group and label", () => {
+  const of = (id: string, kind: string, more: Partial<Thing> = {}) => thing(id, { kind, what: "Shinium", unit: "SCU", ...more });
+  const ore = of("o", "ore", { called: "Shinium (Raw)", group: "Metals" });
+  const things = [of("z", "commodity", { what: "Aloe", called: "Aloe", group: null }), ore, of("r", "refined", { called: "Shinium", group: "Metals" }), of("i", "inert", { what: "Inert material" })];
+  expect(byWhat(things).map(called)).toEqual(["Aloe", "Shinium", "Shinium (Raw)", "Inert material"]);
+  expect(things.map(kindSaid)).toEqual(["Commodity", "Metals · Ore", "Metals · Refined", "Inert"]);
+  const found = (q: string) => pick(things, q, "material", things).map((x) => x.id);
+  expect([found("metals"), found("shinium ore"), found("refined"), found("(raw)")]).toEqual([["o", "r"], ["o"], ["r"], ["o"]]);
+  // From an agent that doesn't say so yet, ore still isn't called like its metal.
+  expect(title(of("p", "ore"))).toBe("Shinium (Ore)");
+  expect(title(of("u", "ore", { what: "Unknown ore (read Jheph)", unknown: true, read: "Jheph" }))).toBe("Unknown ore (read Jheph)");
+});
+
 it("leads to the tool that runs a thing, and to none for the rest", () => {
   expect(s.things.map(runs)).toEqual(["mining", "mining", "mining", "mining", null, null, null]);
   expect(runs(thing("s", { kind: "ship", also: { tools: ["shopping"], claims: [] } }))).toBeNull();
   expect(runs(thing("r", { kind: "refined" }))).toBe("refinery");
   expect(runs(thing("o", { kind: "ore", place: "Area18" })), "Quarry has what's in a ship").toBeNull();
   const gem = thing("g", { kind: "item", what: "Glimmerite", piece: true, quality: 640, n: 3 });
-  expect([kindSaid(gem), pick([gem], "", "material", [gem]).length, pick([gem], "", "item", [gem]).length]).toEqual(["Hand-mined", 1, 0]);
+  expect([kindSaid(gem), pick([gem], "", "material", [gem]).length, pick([gem], "", "item", [gem]).length]).toEqual(["Commodity · Hand-mined", 1, 0]);
   expect(byWhat([gem, { ...gem, id: "h" }, { ...gem, id: "i", quality: 700 }]).map((x) => [x.first.quality, x.n])).toEqual([[700, 3], [640, 6]]);
   expect([amount({ unit: "SCU" }, 0.004), amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["0.004 SCU", "1.50 SCU", "1,200"]);
 });
@@ -145,14 +158,14 @@ it("finds a ship by any words of its name, one that starts with them first", () 
 describe("the words for what a thing is", () => {
   it("are there for every kind, and one this page doesn't know is said by its id", () => {
     const said = (kind: string, state = "stored") => kindSaid(thing("x", { kind, state }));
-    expect(["ore", "refined", "inert", "item", "ship", "bag", "crate", "job"].map((k) => said(k))).toEqual(["Ore", "Refined", "Inert", "Item", "Ship", "Pod", "Crate", "Job"]);
+    expect(["ore", "refined", "inert", "item", "ship", "bag", "crate", "job"].map((k) => said(k))).toEqual(["Commodity · Ore", "Commodity · Refined", "Inert", "Item", "Ship", "Pod", "Crate", "Job"]);
     expect([said("job", "refining"), said("widget")]).toEqual(["Being refined", "widget"]);
     expect(["item", "bag", "crate", "job", "widget"].map((kind) => tileWord(thing("x", { kind })))).toEqual(["ITEM", "POD", "CRATE", "JOB", "WIDGET"]);
   });
   it("are there for every way it left, every ring and every filter", () => {
     expect(["used", "sold", "handed in", "lost", "eaten"].map(goneSaid)).toEqual(["Used", "Sold", "Handed in", "Lost", "Eaten"]);
     expect([0, 1, 2, 3, null, 9].map(nearSaid)).toEqual(["Where you are", "Around the same planet", "In this system", "Elsewhere", "", ""]);
-    expect(SORTS.map((x) => sortName(x.id))).toEqual(["All kinds", "Items", "Ships", "Material", "Pods and crates", "Blueprints", "Reputation"]);
+    expect(SORTS.map((x) => sortName(x.id))).toEqual(["All kinds", "Items", "Ships", "Commodities", "Pods and crates", "Blueprints", "Reputation"]);
   });
   it("says where something is from the inside out, however deep", () => {
     const all = [thing("hull", { kind: "ship", name: "Carrier" }), thing("rover", { kind: "ship", name: "Rover", in: "hull" }), thing("box", { kind: "crate", name: "Box", in: "rover" }), thing("pen", { in: "box" })];
@@ -200,7 +213,7 @@ describe("the app's own names for things, by what the agent says they are (decis
 
 describe("the filter's kinds", () => {
   it("say how many rows each gives, an empty one too", () => {
-    expect(thingKinds(s.things).map((x) => [x.label, x.n])).toEqual([["Items", 2], ["Ships", 1], ["Material", 1], ["Pods and crates", 1]]);
+    expect(thingKinds(s.things).map((x) => [x.label, x.n])).toEqual([["Items", 2], ["Ships", 1], ["Commodities", 1], ["Pods and crates", 1]]);
     expect(thingKinds([]).every((x) => x.n === 0 && !x.off)).toBe(true);
   });
   it("know what can be somewhere", () => {

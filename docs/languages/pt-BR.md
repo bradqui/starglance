@@ -86,7 +86,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | a list wants it | uma lista precisa |
 | to loot / looted / loot (the noun) | saquear / saqueado / saque |
 | price lists | tabelas de preços |
-| item / material | item / material |
+| item / material (for crafting) / commodity | item / material / commodity |
 | used / sold / handed in / lost | usado / vendido / entregue / perdido |
 | gone | "você não tem mais", and "Não são mais seus" for the list |
 | seen / worked out / entered | visto no jogo / deduzido / inserido |

@@ -205,6 +205,7 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             "is_raw": raw,
             "is_refinable": refinable,
             "is_refined": refined,
+            "is_harvestable": int(name in ("Example Gem", "Example Seed")),
             "price_sell": sells.get(name, 0),
         }
         for n, (name, kind, raw, refinable, refined) in enumerate(known, 1)

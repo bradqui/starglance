@@ -4,7 +4,7 @@
   // it (356.4). Everything is under them: what isn't a thing in some place has a kind, and what's
   // past is apart.
   import { age } from "../../../lib/finder.svelte";
-  import { amount, askGone, BLUEPRINTS, byWhat, called, goneSaid, isFitted, kindRow, kindSaid, lookAt, nearSaid, numbered, onMe, outside, pick, placed, REPUTATION, scuIn, SORTS, sortName, thingKinds, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
+  import { amount, askGone, BLUEPRINTS, byWhat, called, goneSaid, isCommodity, isFitted, kindRow, kindSaid, lookAt, nearSaid, numbered, onMe, outside, pick, placed, REPUTATION, scuIn, SORTS, sortName, thingKinds, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { readShips } from "../../../lib/boarded";
   import { askBlueprints, findBlueprints, findUnsure, latest, type Blueprint } from "../../../lib/blueprints";
   import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, openBought, type Purchase } from "../../../lib/bought";
@@ -17,6 +17,9 @@
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import type { RefineryState } from "../../../lib/refinery";
+  import { categorySaid } from "../../../lib/sections";
+  import { everySale } from "../../../lib/sold";
   import { snug } from "../../../lib/snug.svelte";
   import { pickTool, toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { nameSaid } from "../../../lib/twins";
@@ -57,7 +60,7 @@
   let known = $state.raw<Record<string, Known>>({});
   const items = $derived(
     all
-      .filter((x) => ["item", "ship", "commodity"].includes(x.kind))
+      .filter((x) => ["item", "ship"].includes(x.kind) || isCommodity(x))
       .map((x) => x.id)
       .join(),
   );
@@ -98,6 +101,7 @@
   const bps = $derived(s?.blueprints ?? null);
   const reps = $derived(s?.reputation ?? null);
   const shop = $derived(s?.bought ?? null);
+  const sales = $derived(everySale(shop?.sold ?? [], (host.part("refinery") as RefineryState | undefined)?.sold ?? []));
   const prints = $derived(!past && kind === BLUEPRINTS && !!bps);
   const stands = $derived(!past && kind === REPUTATION && !!reps);
   const bought = $derived(past === "bought" && !!shop);
@@ -378,8 +382,8 @@
   <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => (sel = picked("thing") === x.key || (lit(x) && x.parts.length === 1) ? null : { is: "thing", key: x.key })}>
     <Mark thing={it} known={known[it.id]} />
     <span class="what">
-      <span class="name">{nameSaid(called(x), known[it.id]?.category, known[it.id]?.twin)}</span>
-      <span class="sub">{[it.kind === "inert" ? "" : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
+      <span class="name">{nameSaid(called(x), categorySaid(known[it.id]?.section ?? "", known[it.id]?.category ?? ""), known[it.id]?.twin)}</span>
+      <span class="sub">{[it.kind === "inert" ? "" : isCommodity(it) ? kindSaid(it) : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
     <span class="cost">
@@ -438,7 +442,7 @@
         {@const ore = shop.sold_ore}
         <OreAsk seen={ore} {now} {writes} busy={cargo.busy} say={t("ledger.detail.open", { tool: toolName("mining") })} onsay={() => pickTool("mining")} onno={() => void changeCargo({ action: "not_sold", id: ore.id }, "mining")} />
       {/if}
-      <SoldAsk seen={shop?.sold ?? []} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
+      <SoldAsk seen={sales.seen} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body, sales.asker(String(body.id)))} />
       <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
     {/if}
     <div class="cols" class:aside class:open={panel && !single}>

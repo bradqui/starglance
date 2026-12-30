@@ -21,6 +21,7 @@ from starglance.toolmaterials import Materials
 from starglance_shared import Location, Snapshot, prices, uex
 from starglance_shared.prices import (
     ELSEWHERE,
+    HAND,
     HERE,
     MATERIALS,
     NEAR,
@@ -611,6 +612,7 @@ def test_uexs_kinds_and_marks_are_put_in_order():
     assert kinds["Example Seed"] == "Plants and animals" and kinds["Sample Alloy"] == OTHER
     ore = {n for n, g in goods.items() if g.form == "ore"}
     assert ore == {"Titanium (Ore)", "Example Ice (Raw)", "Shinium (Ore)"}
+    assert {n for n, g in goods.items() if g.form == HAND} == {"Example Gem"}, "no seed"
     rule = Materials({})
     assert rule.listed("Example Gem", form=goods["Example Gem"].form).kind == COMMODITY
     assert rule.listed("Example Ice (Raw)", form="ore")[:2] == ("ore", "Example Ice")

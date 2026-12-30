@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cameSaid } from "./refinery";
 import type { Thing } from "./cargo";
-import { some, spots, whyAsked, type SaleSeen } from "./sold";
+import { everySale, some, spots, whyAsked, type SaleSeen } from "./sold";
 
 const s: SaleSeen = { id: "s", item: "i", name: "Example Scrap", t: 0, place: "Example Station", got: 9100, have: 7.5 };
 
@@ -12,6 +12,10 @@ describe("some of it was sold", () => {
     for (const x of ["", "0", "-1", "8", "a lot"]) expect(some(s, x, "1")).toBe("Enter 7.50 SCU or less.");
     expect(some(s, "1", "much")).toMatch(/^Enter a number/);
   });
+});
+it("a refined one's sale is asked about in the Ledger too, and Refinery takes the answer", () => {
+  const { seen, asker } = everySale([{ ...s, t: 5 }, { ...s, id: "old", t: 1 }], [{ ...s, id: "metal", t: 3 }]);
+  expect(seen.map((x) => [x.id, asker(x.id)])).toEqual([["s", "cargo"], ["metal", "refinery"], ["old", "cargo"]]);
 });
 describe("an item that was sold", () => {
   const cooler: SaleSeen = { ...s, name: "Example Cooler", got: 341, have: 3, n: 2, lots: ["a", "b", "c"] };

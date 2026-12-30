@@ -315,6 +315,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     from .publiclists import PublicLists
 
     lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
+    lists.named = tools.name
     await lists.start()
     if playhead is None:  # from the game's own files (359.1, 360.1, 363.1 and 369.1)
         from .contracts import Contracts

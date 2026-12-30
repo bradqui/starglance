@@ -27,6 +27,8 @@ MAX_ROWS = 100
 SHIPS = "Ships and vehicles"
 MATERIALS = "Commodities"
 OTHER = "Other"
+HAND = "hand"
+"""A commodity's form: mined by hand, so had in pieces and not by the SCU."""
 """The section of something that's like nothing the shops sell."""
 CRAFT, LOOT = "craft", "loot"
 _ARMOR, _GUNS, _SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
@@ -147,7 +149,7 @@ class Thing:
     """A ship's SCU of cargo, which is all its ``note`` says ("96 SCU of cargo"): the number
     by itself, for a page in another language to say."""
     form: str = ""
-    """What a source says a commodity is: ``ore``, ``refined``, or nothing."""
+    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, or nothing."""
 
 
 class Catalog:

@@ -3,8 +3,9 @@ and 410.3).
 
 - **A commodity:** no line confirms the sale, the amount in it is wrong, and what it says you got
   is only probably for all of it. So it's never sold by itself: while you have some of that
-  material from before, the tool that runs it asks. The Ledger asks for a commodity, Refinery for
-  refined material, so each sale has one home and counts once as Income.
+  material from before, the tool that runs it asks. The Ledger records that of a commodity, and
+  Refinery that of refined metal, so each sale counts once as Income. The Ledger's page asks
+  about both (decision 484.2).
 - **An item** was sold: a kiosk said so, how many, and for what. Which one of yours it was isn't
   said, so the Ledger asks too. The player can have it recorded by itself instead (``AUTO``), and
   is still asked when it can't be told which one went (``_certain``). One recorded by itself is
@@ -320,11 +321,11 @@ class SalesSeen:
     def _question(self, item: str, kind: str, rows: list[sqlite3.Row], stock: Stock) -> dict:
         last = rows[0]
         lots = self._lots(item, stock, last["t"], self._own(last).get("place"))
-        good = self.sessions.bought.good(item)
         out = {
             "id": last["id"],
             "item": item,
-            "name": good["name"] if good is not None else lots[0].row["what"],
+            "name": self.sessions.bought.called(item, self.sessions.bought.said())
+            or lots[0].row["what"],
             "t": last["t"],
             "place": self._own(last).get("place"),
             "got": round(sum(r["amount"] for r in rows)),

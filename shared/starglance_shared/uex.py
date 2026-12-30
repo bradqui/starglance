@@ -11,7 +11,7 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import MATERIALS, OTHER, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .prices import HAND, MATERIALS, OTHER, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
 from .refineries import Refineries
 
 SOURCE = "uex"
@@ -44,7 +44,7 @@ PATHS = {
 }
 """What to ask UEX for where that isn't the list's name. It gives distances for one system at a
 time. All of them are always asked for, so where the player is doesn't show."""
-ADDED = {"terminals": "orbit", "commodities": "sell"}
+ADDED = {"terminals": "orbit", "commodities": "hand"}
 """What a list's rows had no room for in an earlier version: a kept copy without it is out of
 date."""
 SHOPS = tuple(LISTS)[:6]
@@ -235,13 +235,20 @@ def _commodity(r: dict) -> dict | None:
         return None
     # UEX's "raw" is whatever comes out of the ground, a plant too. It's ore when it can be
     # refined, or is called so: neither mark is on all of them.
-    ore = _RAW.search(name) or (_int(r.get("is_raw")) and _int(r.get("is_refinable")))
+    raw, refinable = _int(r.get("is_raw")), _int(r.get("is_refinable"))
+    ore = _RAW.search(name) or (raw and refinable)
+    mineral = _KIND.get(norm(_text(r, "kind"))) == "Minerals"
     return {
         "id": _int(r.get("id")),
         "name": name,
         "kind": _text(r, "kind"),
         "game": _text(r, "uuid"),
         "is": "ore" if ore else "refined" if _int(r.get("is_refined")) else "",
+        # Picked up, out of the ground, and nothing for a refinery: a gem mined by hand. A seed is
+        # no mineral, and what's left of a rock isn't picked up.
+        "hand": bool(
+            not ore and raw and not refinable and mineral and _int(r.get("is_harvestable"))
+        ),
         "sell": _int(r.get("price_sell")),  # by the SCU, on average; 0: nobody buys it
     }
 
@@ -380,7 +387,11 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
     ids = _ids(named, "c")
     goods = {
         c["id"]: Thing(
-            ids[c["id"]], c["name"], MATERIALS, _KIND.get(norm(c["kind"]), OTHER), form=c["is"]
+            ids[c["id"]],
+            c["name"],
+            MATERIALS,
+            _KIND.get(norm(c["kind"]), OTHER),
+            form=HAND if c.get("hand") else c["is"],
         )
         for c in named
     }

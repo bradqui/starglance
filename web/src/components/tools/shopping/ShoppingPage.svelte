@@ -20,7 +20,8 @@
   import Seg from "../../settings/Seg.svelte";
   import T from "../../T.svelte";
   import "../shop.css";
-  import { categorySaid } from "../../../lib/sections";
+  import { commoditySaid } from "../../../lib/commodity";
+  import { MATERIALS } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
   import MaterialDetail from "./MaterialDetail.svelte";
@@ -213,7 +214,7 @@
     <SectionTile section={l.section} />
     <span class="what">
       <span class="name">{lineName(l)}</span>
-      <span class="sub">{categorySaid(l.section, l.category)}</span>
+      <span class="sub">{l.section === MATERIALS ? commoditySaid(l.category, l.form) : l.category}</span>
       <span class="sub">{status(l)}</span>
       {#if l.blueprint}<span class="sub">{t("req.print.missing")}</span>{/if}
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}

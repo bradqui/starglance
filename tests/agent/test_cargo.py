@@ -8,6 +8,7 @@ import pytest
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY, HAD, ME, session
 from starglance_shared import Location
+from starglance_shared.prices import Thing
 
 from .test_tool_contract import SHELF, THING, ask, new, refinery_samples, shopping_samples
 from .test_tools import T0
@@ -309,16 +310,16 @@ def metal(hold_, amount=3.0, place="Lorville", key=METAL, came=None) -> str:
 def test_material_changes_here_like_anything_else(hold_):
     """Issue #433: refined metal had none of the buttons a trade good has."""
     ship = hold_.add("Hull", kind="ship", place="Area18")
-    for key in (METAL, ("Copper", "ore", None)):
+    for key, name in ((METAL, METAL[0]), (("Copper", "ore", None), "Copper (Ore)")):
         eid = metal(hold_, 6, key=key)
         assert hold_.all()[eid]["free"] and hold_.all()[eid]["removable"]
         moved = hold_.do("move", id=eid, amount=2, into=ship)
-        assert moved["said"] == f"2.00 SCU of {key[0]}: now in Hull."
+        assert moved["said"] == f"2.00 SCU of {name}: now in Hull."
         assert hold_.all()[moved["thing"]]["in"] == ship and hold_.all()[eid]["n"] == 4
         hold_.do("move", id=moved["thing"], place=ME)
         assert hold_.all()[moved["thing"]]["place"] == ME
         for action, said in (("used", "used"), ("lost", "lost")):
-            assert hold_.do(action, id=eid, amount=1)["said"] == f"1.00 SCU of {key[0]}: {said}."
+            assert hold_.do(action, id=eid, amount=1)["said"] == f"1.00 SCU of {name}: {said}."
         assert hold_.do("known", id=eid)["thing"] == eid
         hold_.do("forget", id=eid)
         assert eid not in hold_.all()
@@ -679,4 +680,8 @@ def test_quarrys_remove_takes_every_lot_to_the_station(hold_, n):
 
 def test_the_price_lists_know_a_commodity(hold_):
     eid = scrap(hold_)
-    assert hold_.do("look")["known"][eid]["id"] == THING
+    assert eid not in hold_.do("look")["known"], "an item isn't found by its name"
+    what = hold_.all()[eid]["what"]
+    hold_.tools.bought.name_goods([Thing("uex-c1", what, "Commodities", "Example kind")])
+    known = hold_.do("look")["known"][eid]
+    assert (known["id"], known["category"]) == ("uex-c1", "Example kind")

@@ -83,6 +83,8 @@ export interface Line {
   quality?: number | null;
   section: string;
   category: string;
+  /** What a commodity is: "ore", "refined", "piece", or null (decision 484.1). */
+  form?: string | null;
   /** The price lists' id for it, or "" when it had none. */
   ref: string;
   amount: number;
