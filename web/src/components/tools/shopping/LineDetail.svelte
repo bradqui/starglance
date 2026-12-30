@@ -8,7 +8,7 @@
   import { lists } from "../../../lib/lists.svelte";
   import { lootPicks, lootPlaceSaid, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
-  import { forShips, canCraft, changeShopping, much, parsePrice, shopping, type Line, type Material } from "../../../lib/shopping.svelte";
+  import { forShips, canCraft, changeShopping, much, parsePrice, shopping, lineName, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import PlaceField from "../PlaceField.svelte";
@@ -147,7 +147,7 @@
 </div>
 {#snippet words()}
   <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
-  <h2 class="display">{line.what}</h2>
+  <h2 class="display">{lineName(line)}</h2>
   {#if line.ships}<p class="sub">{forShips(line)}</p>{/if}
 {/snippet}
 <!-- A picture needs what the price lists know of it (its id and its maker): without that, the tile. -->

@@ -16,11 +16,13 @@
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
   import { snug } from "../../../lib/snug.svelte";
-  import { toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { pickTool, toolName, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
+  import { nameSaid } from "../../../lib/twins";
   import "../shop.css";
   import Said from "../Said.svelte";
   import SectionTile from "../SectionTile.svelte";
   import SoldAlone from "../SoldAlone.svelte";
+  import OreAsk from "../OreAsk.svelte";
   import SoldAsk from "../SoldAsk.svelte";
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
@@ -179,8 +181,8 @@
   const asked = $derived(purchases.some((p) => p.asks || p.wanted.length));
 
   const ships = $derived(spots.filter((x) => x.kind === "ship"));
-  const rowsIn = (x: Where) => byWhat(pick(x.things, "", kind, all)).length;
-  const spotRows = $derived(spots.map((x) => ({ key: x.key, name: x.name, ship: x.kind === "ship", n: past || !placed(kind) ? byWhat(x.things).length : rowsIn(x) })));
+  const rowsIn = (x: Where) => byWhat(pick(x.things, "", kind, all), known).length;
+  const spotRows = $derived(spots.map((x) => ({ key: x.key, name: x.name, ship: x.kind === "ship", n: past || !placed(kind) ? byWhat(x.things, known).length : rowsIn(x) })));
   const kinds = $derived.by(() => {
     if (tracks) return [];
     if (bought) return boughtKinds(shop!, purchases, !missing);
@@ -208,8 +210,8 @@
   );
   const grouped = $derived(!past && !at && tab === "where");
   /** By where: each heading's things, added up there. A row's key says which heading it's under. */
-  const heads = $derived(grouped && things ? shown.map((x) => ({ x, rows: byWhat(x.things).map((r) => ({ ...r, key: `${x.key} ${r.key}` })) })) : []);
-  const flat = $derived(things && !gone ? byWhat(pick(at?.things ?? all, q, kind, all)) : []);
+  const heads = $derived(grouped && things ? shown.map((x) => ({ x, rows: byWhat(x.things, known).map((r) => ({ ...r, key: `${x.key} ${r.key}` })) })) : []);
+  const flat = $derived(things && !gone ? byWhat(pick(at?.things ?? all, q, kind, all), known) : []);
   const left = $derived(gone ? pick(went, q, kind, all) : []);
   const STEP = 100;
   let mostGone = $state(STEP);
@@ -223,7 +225,7 @@
   const inFold = (x: { rows: unknown[]; asks: unknown[] }) => x.rows.length + x.asks.length;
   const nothing = $derived(!(at ? flat : grouped ? heads : flat).length);
   /** What a search would find without a place or a kind. */
-  const elsewhere = $derived(searching && things && !past && !whole && nothing ? byWhat(pick(all, q, "", all)).length + inFold(folds.print) + inFold(folds.faction) : 0);
+  const elsewhere = $derived(searching && things && !past && !whole && nothing ? byWhat(pick(all, q, "", all), known).length + inFold(folds.print) + inFold(folds.faction) : 0);
   /** What a search finds in what's past, where it isn't shown. */
   const also = $derived.by(() => {
     if (!searching || !things || past || at) return [];
@@ -353,7 +355,7 @@
   <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => (sel = picked("thing") === x.key || (lit(x) && x.parts.length === 1) ? null : { is: "thing", key: x.key })}>
     <Mark thing={it} known={known[it.id]} />
     <span class="what">
-      <span class="name">{called(x)}</span>
+      <span class="name">{nameSaid(called(x), known[it.id]?.category, known[it.id]?.twin)}</span>
       <span class="sub">{[it.kind === "inert" ? "" : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
       {#if there}<span class="sub">{spread(x)}</span>{/if}
     </span>
@@ -405,6 +407,10 @@
       </div>
     {/if}
     {#if listShown && !prints && !stands && !tracks}
+      {#if shop?.sold_ore}
+        {@const ore = shop.sold_ore}
+        <OreAsk seen={ore} {now} {writes} busy={cargo.busy} say={t("ledger.detail.open", { tool: toolName("mining") })} onsay={() => pickTool("mining")} onno={() => void changeCargo({ action: "not_sold", id: ore.id }, "mining")} />
+      {/if}
       <SoldAsk seen={shop?.sold ?? []} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
       <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
     {/if}
@@ -477,7 +483,7 @@
                   {#each latest(searching ? folds.print.rows : folds.print.rows.filter((b) => b.by !== "start"), FEW) as b (b.id)}
                     <button type="button" class="item pictured" data-row={b.id} class:on={picked("print") === b.id} aria-pressed={picked("print") === b.id} onclick={() => toggle("print", b.id)}>
                       <SectionTile section={b.section} />
-                      <span class="what"><span class="name">{b.name}</span><span class="sub">{b.category}</span></span>
+                      <span class="what"><span class="name">{nameSaid(b.name, b.category, b.twin)}</span><span class="sub">{b.category}</span></span>
                       <span class="chip">{t("ledger.fold.blueprint")}</span>
                     </button>
                   {/each}
@@ -518,7 +524,7 @@
           </section>
         {:else if sel?.is === "add"}
           <section class="card panel-frame detail" aria-label={t("ledger.add.title")}>
-            <AddThing ships={holds} models={s.models} first={kind === "ship" ? "ship" : "item"} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
+            <AddThing ships={holds} models={s.models} first={kind === "ship" || kind === "material" ? kind : "item"} {here} into={addTo} back={single} onadded={changed} onclose={() => (sel = null)} />
           </section>
         {:else if same}
           <section class="card panel-frame detail" aria-label={t("ledger.picked")}>

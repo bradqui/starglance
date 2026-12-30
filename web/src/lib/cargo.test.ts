@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { aboard, amount, byWhat, called, findShips, firstFew, holds, inside, isFitted, numbered, title, goneSaid, kindSaid, nearSaid, pick, placed, placeKey, ringOf, runs, samePlace, scuIn, sortName, SORTS, thingKinds, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
+import { aboard, amount, byWhat, called, emptyPods, findShips, firstFew, holds, inside, isFitted, numbered, title, goneSaid, kindSaid, nearSaid, pick, placed, placeKey, ringOf, runs, samePlace, scuIn, sortName, SORTS, thingKinds, tileWord, wheres, whereSaid, type CargoState, type Thing } from "./cargo";
 
 const thing = (id: string, o: Partial<Thing> = {}): Thing => ({
   id, what: id, name: null, kind: "item", n: 1, unit: "count", quality: null, in: null, how: null, place: null,
@@ -99,13 +99,26 @@ it("leads to the tool that runs a thing, and to none for the rest", () => {
   expect(s.things.map(runs)).toEqual(["mining", "mining", "mining", "mining", null, null, null]);
   expect(runs(thing("s", { kind: "ship", also: { tools: ["shopping"], claims: [] } }))).toBeNull();
   expect(runs(thing("r", { kind: "refined" }))).toBe("refinery");
-  expect([amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["1.50 SCU", "1,200"]);
+  expect(runs(thing("o", { kind: "ore", place: "Area18" })), "Quarry has what's in a ship").toBeNull();
+  const gem = thing("g", { kind: "item", what: "Glimmerite", piece: true, quality: 640, n: 3 });
+  expect([kindSaid(gem), pick([gem], "", "material", [gem]).length, pick([gem], "", "item", [gem]).length]).toEqual(["Hand-mined", 1, 0]);
+  expect(byWhat([gem, { ...gem, id: "h" }, { ...gem, id: "i", quality: 700 }]).map((x) => [x.first.quality, x.n])).toEqual([[700, 3], [640, 6]]);
+  expect([amount({ unit: "SCU" }, 0.004), amount({ unit: "SCU" }, 1.5), amount({ unit: "count" }, 1200)]).toEqual(["0.004 SCU", "1.50 SCU", "1,200"]);
 });
 
 describe("what's in a ship that moves or goes", () => {
   it("is asked about when it's yours to say, one level down", () => {
-    const all = [thing("hull", { kind: "ship" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
-    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["pen", "rover"]);
+    const all = [thing("hull", { kind: "ship" }), thing("bars", { kind: "refined", unit: "SCU", in: "hull" }), thing("raw", { kind: "ore", unit: "SCU", in: "hull" }), thing("rack", { kind: "bag", in: "hull", how: "attached" }), thing("pod", { kind: "bag", in: "hull", how: "stowed" }), thing("pen", { in: "hull" }), thing("rover", { kind: "ship", in: "hull" }), thing("deep", { in: "rover" }), thing("gold", { kind: "ore", in: "hull", free: false }), thing("gun", { in: "hull", how: "fitted" })];
+    expect(aboard(all[0], all).map((t) => t.id)).toEqual(["bars", "pod", "pen", "rover"]); // no station takes raw ore
+  });
+  it("has empty pods in one place as so many of a thing, and one with ore on its own", () => {
+    const pod = (id: string, o: Partial<Thing> = {}) => thing(id, { kind: "bag", in: "hull", ...o });
+    const three = [pod("a"), pod("b"), pod("c")];
+    const ore = thing("ore", { kind: "ore", unit: "SCU", in: "a" });
+    expect(emptyPods(three, three)).toMatchObject({ id: "a", n: 3 });
+    expect(emptyPods(three, [...three, ore])).toMatchObject({ id: "b", n: 2 });
+    expect(emptyPods([...three, pod("d", { in: null, place: "Area18" })], three)).toBeNull();
+    expect(emptyPods([pod("a")], three)).toBeNull();
   });
   it("isn't asked about when it's fitted to the ship", () => {
     expect([isFitted(thing("gun", { how: "fitted" })), isFitted(thing("pen", { how: "stowed" }))]).toEqual([true, false]);

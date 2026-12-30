@@ -4,7 +4,8 @@ and the kind (``SORTS``) of every item, vehicle and material, by the id the game
 - **By the game's own type,** and by the part of it (``SubType``) where a type has two kinds of
   thing in it. The kinds are what the player chooses by, so they're a shopper's, not the game's.
 - **Something with a name is never left out:** a type nobody sorted is ``rest``.
-- **A material a refinery makes** is one that another gives as its refined version.
+- **A material a refinery makes** is one that another gives as its refined version, and that
+  other is its raw ore. What that makes of them in the records is ``toolmaterials.Materials``.
 - **CIG's data stays on the PC and its own pages:** none ships with Starglance, is logged,
   goes to a hub or in a report. The tests' is made up.
 
@@ -19,7 +20,7 @@ from typing import Any, NamedTuple
 from .gamedb import GameDb, Record, Ref
 from .gamefacts import GameReading, Kind, Look, texts
 
-VERSION = 1
+VERSION = 2
 """Of what's kept, so a change in how it's read reads it again."""
 
 
@@ -142,6 +143,8 @@ HEALING = "Healing"
 
 _GRENADE = re.compile(r"(^|_)gren(ade)?(_|$)", re.IGNORECASE)
 """In the class of a real one: the game has light sticks under the same type."""
+_MARKUP = re.compile(r"</?[A-Za-z][^<>]*>")
+"""How a name is to be drawn, a small figure in it: no part of what it's called."""
 _HOLDER = re.compile(r"\[?PH\b")
 """The start of a name that only holds a place for one."""
 
@@ -157,7 +160,7 @@ def sort_of(type_: str, sub: str, cls: str) -> str:
 class _Reading(Look):
     def called(self, key: Any) -> str:
         """The name for a key, on one line; "" for none, or one that isn't real."""
-        name = " ".join(self.text(key).replace("\\n", " ").split())
+        name = " ".join(_MARKUP.sub("", self.text(key)).replace("\\n", " ").split())
         return "" if _HOLDER.match(name) else name
 
     def item(self, record: Record) -> dict | None:
@@ -183,9 +186,10 @@ class _Reading(Look):
 
 
 def extract(data: bytes, ini: str) -> dict:
-    """``{"goods": {id: {name, kind, refined, ship}}, "left": how many had no name}``. The ids
-    in lower case, as in the log. ``refined`` is only on a material a refinery makes, ``ship``
-    only on a vehicle that is one: a power suit goes by a vehicle's type and isn't."""
+    """``{"goods": {id: {name, kind, refined, raw, ship}}, "left": how many had no name}``. The
+    ids in lower case, as in the log. ``refined`` is only on a material a refinery makes, ``raw``
+    on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a power suit
+    goes by a vehicle's type and isn't."""
     look = _Reading(GameDb(data), texts(ini))
     found: dict[str, dict] = {}
     for record in look.db.of_type("EntityClassDefinition"):
@@ -197,6 +201,7 @@ def extract(data: bytes, ini: str) -> dict:
         found[record.id] = {"name": look.called(own.get("displayName")), "kind": "trade"}
         if isinstance(made := own.get("refinedVersion"), Ref) and made.id != record.id:
             refined.add(made.id)
+            found[record.id]["raw"] = made.id.lower()
     for rid in refined & set(found):
         found[rid]["refined"] = True
     goods = {rid.lower(): one for rid, one in found.items() if one["name"]}

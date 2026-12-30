@@ -6,7 +6,7 @@
   import type { Offer } from "../../../lib/finder.svelte";
   import { justBought, type Purchase } from "../../../lib/justbought";
   import { t, when } from "../../../lib/lang/lang.svelte";
-  import { changeShopping, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
+  import { changeShopping, forName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import Seg from "../../settings/Seg.svelte";
   import Toggle from "../../settings/Toggle.svelte";
@@ -122,7 +122,7 @@
   const priced = $derived(by === "bought" && ledger);
   const amount = $derived(weighed ? parseScu(n) : /^[1-9]\d{0,3}$/.test(n.trim()) ? Number(n) : NaN);
   const cost = $derived(priced ? parsePrice(paid) : null);
-  const grade = $derived(weighed ? parseQuality(quality) : null);
+  const grade = $derived(parseQuality(quality));
   const wrong = $derived(
     n.trim() && Number.isNaN(amount)
       ? weighed
@@ -176,7 +176,7 @@
   <section>
     <h3>{t("req.material.for")}</h3>
     {#each m.for as f (f.id)}
-      <button type="button" class="pickway" onclick={() => onpick(f.id)}><span class="at"><b>{f.what}</b></span><span class="num">{much(f.n, m.unit)}</span></button>
+      <button type="button" class="pickway" onclick={() => onpick(f.id)}><span class="at"><b>{forName(f)}</b></span><span class="num">{much(f.n, m.unit)}</span></button>
     {/each}
   </section>
 {:else}
@@ -204,7 +204,7 @@
     <Seg label={t("req.enter.by")} options={ways} value={by} disabled={shopping.busy} fill onchange={setBy} />
     <div class="form">
       <label class="set-field"><span>{weighed ? t("req.unit.scu") : t("req.form.how_many")}</span><input bind:this={amountField} class="set-input num" inputmode="decimal" maxlength="9" placeholder={t("req.material.to_go", { amount: much(m.left, "count") })} bind:value={n} /></label>
-      {#if weighed}<label class="set-field"><span>{t("req.form.quality")}</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? t("req.form.quality_min", { quality: String(m.quality) }) : t("req.form.optional")} bind:value={quality} /></label>{/if}
+      <label class="set-field"><span>{t("req.form.quality")}</span><input class="set-input num" inputmode="numeric" maxlength="4" placeholder={m.quality ? t("req.form.quality_min", { quality: String(m.quality) }) : t("req.form.optional")} bind:value={quality} /></label>
       <PlaceField bind:value={place} label={t("req.form.where_it")} placeholder={t("req.form.optional")} />
       {#if priced}<label class="set-field"><span>{weighed ? t("req.form.paid_all") : t("req.form.paid_each")}</span><input class="set-input num" inputmode="numeric" placeholder={t("req.form.optional")} bind:value={paid} /></label>{/if}
     </div>
@@ -241,13 +241,11 @@
     {/if}
   </section>
 
-  {#if weighed}
-    <section>
-      <h3>{t("req.aim.title")}</h3>
-      <Seg label={t("req.aim.title")} options={aims} value={m.quality ?? least} disabled={!writes || shopping.busy} fill onchange={(q) => changeShopping({ action: "quality", need: id, quality: q === least ? null : q })} />
-      <p class="sub">{t("req.aim.note")}</p>
-    </section>
-  {/if}
+  <section>
+    <h3>{t("req.aim.title")}</h3>
+    <Seg label={t("req.aim.title")} options={aims} value={m.quality ?? least} disabled={!writes || shopping.busy} fill onchange={(q) => changeShopping({ action: "quality", need: id, quality: q === least ? null : q })} />
+    {#if weighed}<p class="sub">{t("req.aim.note")}</p>{/if}
+  </section>
 {/if}
 
 <style>

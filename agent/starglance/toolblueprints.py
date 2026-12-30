@@ -21,6 +21,8 @@ import sqlite3
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, NamedTuple
 
+from starglance_shared.prices import OTHER, SHELVES, alike, type_of
+
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -33,34 +35,6 @@ MEASURE = "blueprint"
 KEEPER = "cargo"
 """The tool that shows them, whose records they are: the Ledger."""
 UUID = "uuid:"
-
-ARMOR, GUNS, SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
-KINDS = {
-    "Char_Armor_Helmet": (ARMOR, "Helmets"),
-    "Char_Armor_Torso": (ARMOR, "Torso"),
-    "Char_Armor_Arms": (ARMOR, "Arms"),
-    "Char_Armor_Legs": (ARMOR, "Legs"),
-    "Char_Armor_Backpack": (ARMOR, "Backpacks"),
-    "Char_Armor_Undersuit": ("Undersuits", "Undersuits"),
-    "WeaponPersonal": ("Personal Weapons", "Personal Weapons"),
-    "WeaponAttachment": ("Personal Weapons", "Attachments"),
-    "WeaponGun": (GUNS, "Guns"),
-    "MissileLauncher": (GUNS, "Missile Racks"),
-    "Missile": (GUNS, "Missiles"),
-    "Bomb": (GUNS, "Bombs"),
-    "Shield": (SYSTEMS, "Shield Generators"),
-    "Cooler": (SYSTEMS, "Coolers"),
-    "PowerPlant": (SYSTEMS, "Power Plants"),
-    "QuantumDrive": (SYSTEMS, "Quantum Drives"),
-    "JumpDrive": (SYSTEMS, "Jump Drives"),
-    "Radar": (SYSTEMS, "Radars"),
-    "WeaponMining": ("Utility", "Mining Laser Heads"),
-    "MiningModifier": ("Utility", "Mining Modules"),
-    "TractorBeam": ("Utility", "Tractor Beams"),
-}
-"""The game's word for what something is, as the price lists call it. From the game's own files
-only, so a blueprint is in the same group whether the price lists are here or not."""
-OTHER = ("Other", "Other")
 
 
 def plain(name: str) -> str:
@@ -81,7 +55,10 @@ class Blueprints:
         self.sessions = sessions
         self.recipes: dict[str, dict] = {}
         """Every item that can be crafted, by the game's id; empty until they're read. Two of
-        one name with the same recipe and sources are one here."""
+        one name that are the same thing (``prices.alike``) are one here."""
+        self.pieces: dict[str, tuple[str, str]] = {}
+        """What recipes take by the piece and not by the SCU, as what's mined by hand: its name and
+        the game's id, by the name in small letters (decision 468.1)."""
         self._one: dict[str, str] = {}
         """The id each item goes by here, where it's another's."""
         self._named: dict[str, list[str]] = {}
@@ -93,14 +70,20 @@ class Blueprints:
         self.recipes, self._one, self._named = {}, {}, {}
         for tid, r in recipes.items():
             ids = self._named.setdefault(plain(r["name"]), [])
-            like = ("parts", "pick", "s", "how")
             for other in ids:
-                if all(self.recipes[other].get(k) == r.get(k) for k in like):
+                if alike(self.recipes[other], r):
                     self._one[tid] = other
                     break
             else:
                 ids.append(tid)
                 self.recipes[tid] = r
+        self.pieces = {
+            m["name"].casefold(): (m["name"], m["id"])
+            for r in recipes.values()
+            for part in r.get("parts", ())
+            for m in part["of"]
+            if "n" in m and m["id"]
+        }
         self.sessions.changed()
 
     def one(self, tid: str) -> str:
@@ -211,11 +194,12 @@ class Blueprints:
 
     def shown(self, tid: str, name: str = "") -> dict:
         """``section`` and ``category`` are English, as the price lists have them; ``kind`` is
-        the game's own word they were worked out from ("" for none; Other for any that
-        isn't in ``KINDS``), for a page that says them in another language (decision 336.1)."""
+        the game's own word they were worked out from ("" for none; Other for any that isn't in
+        ``prices.SHELVES``), for a page that says them in another language (decision 336.1).
+        ``twin``: another kind of thing has its name too."""
         r = self.recipes.get(tid) or {"name": name, "kind": [], "maker": ""}
-        kind = r["kind"][0] if r["kind"] else ""
-        section, category = KINDS.get(kind, OTHER)
+        kind = type_of(r)
+        section, category = SHELVES.get(kind, (OTHER, OTHER))
         return {
             "id": tid,
             "name": r["name"],
@@ -223,7 +207,13 @@ class Blueprints:
             "category": category,
             "kind": kind,
             "maker": r["maker"],
+            **({"twin": True} if self._twin(r["name"]) else {}),
         }
+
+    def _twin(self, name: str) -> bool:
+        """Another kind of thing has this name too."""
+        ids = self._named.get(plain(name), ())
+        return len({type_of(self.recipes[i]) for i in ids}) > 1
 
     def everything(self) -> list[dict]:
         """Every blueprint the game's files have. ``source``: they say how it's got."""

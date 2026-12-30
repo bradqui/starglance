@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
-from starglance.buying import Bought, Sold
+from starglance.buying import Bought, OreSold, Sold
 from starglance.gamelog import Ended, Received
 from starglance.localserver import LocalServer
 from starglance.mounts import Livery
@@ -104,6 +104,7 @@ def mining_samples(tools):
     }
     yield {"action": "sales", "most": 40}
     yield {"action": "unsell", "id": m.state()["sales"][0]["id"]}
+    yield from ore_sale_samples(tools, lambda: m.state()["sold_ore"])
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
     yield {"action": "ship_lost", "id": ship("Liberator")}
@@ -242,6 +243,8 @@ def bought_samples(tools, c):
     yield {"action": "purchases", "before": rows()[odd]}
     yield {"action": "purchases", "of": ["thing"]}
     yield {"action": "gone", "most": 100}
+    yield {"action": "materials"}
+    yield {"action": "add", "name": "Gold", "kind": "refined", "amount": 1.5, "quality": 640}
     yield {"action": "show", "days": 7}
     yield {"action": "keep", "ids": [rows()[soda]]}
     yield {"action": "track", "item": soda, "on": True}
@@ -276,6 +279,12 @@ def sale_samples(tools, kind: str, asked):
     yield {"action": "sale", "id": asked()[0]["id"], "amount": 0.5, "price": 20}
     tools.sales(Sold(T0 + 2, metal, 50, "Area18"))
     yield {"action": "not_sold", "id": asked()[0]["id"]}
+
+
+def ore_sale_samples(tools, asked):
+    """The answer after a sale of raw ore in the game's log that wasn't one."""
+    tools.sales(OreSold(tools.clock.t + 1, "Area18"))
+    yield {"action": "not_sold", "id": asked()["id"]}
 
 
 def spacedock_samples(tools):
@@ -317,12 +326,13 @@ QUIET = {
         "purchases",
         "not_destroyed",
         "gone",
+        "materials",
         "show",
     },
 }
 """What changes no record of the player's: a switch, a file, a reading to check, a longer list."""
 EVERYBODYS = {
-    "refinery": {"ships"},
+    "refinery": {"ships", "stock"},
     "mining": {"owned"},
     "cargo": {"things", "gone", "places"},
 }

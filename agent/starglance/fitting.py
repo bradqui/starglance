@@ -7,7 +7,9 @@ are recorded as fitted to that ship, and those they took the place of are where 
 - **What's another ship's stays:** a part fitted to one, or got for one on a list. This ship's is
   then another, and is added.
 - **An open list that wants one for this ship** has it now, moved or added.
-- **Pods are Quarry's** (``Tool.wears``), with what's in them, so they're never added here.
+- **Pods are parts too** (``Rack``, decision 450.1), each an entry of its own that can have ore in
+  it. An empty one that's on no rack goes on, before one is added; one the loadout doesn't have
+  comes off. **One with ore in it is never moved,** so it can stay in the way, and that's said.
 - **Fitted isn't carried** (``how``): a spare gun in the hold is nobody's to take off.
 """
 
@@ -39,6 +41,22 @@ class On(NamedTuple):
     counts: Counts
 
 
+class Rack(NamedTuple):
+    """What a loadout does to the pods on a ship."""
+
+    on: tuple[tuple[str, Who], ...] = ()
+    """The entries of empty ones that go on it."""
+    add: tuple[Who, ...] = ()
+    off: tuple[str, ...] = ()
+    full: tuple[str, ...] = ()
+    """Those it doesn't have that stay on, as there's ore in them."""
+    over: int = 0
+    """How many of its own there's no room for."""
+
+
+NO_PODS = Rack()
+
+
 class Added(NamedTuple):
     part: Who
     n: int
@@ -54,21 +72,23 @@ class Moves(NamedTuple):
     add: list[Added]
     kept: list[str]
     """The names of those you have that were passed over, as another ship's, one for each."""
-    pods: int
-    """Those on it that aren't among its bags in Quarry."""
+    rack: Rack = Rack()
+    racked: tuple[Counts, ...] = ()
+    """What each of ``rack.on`` counts for from now on."""
 
     def parts(self) -> int:
         """How many aren't where they should be."""
-        return sum(x.n for x in (*self.on, *self.add)) + sum(n for _, n in self.off)
+        n = sum(x.n for x in (*self.on, *self.add)) + sum(n for _, n in self.off)
+        return n + len(self.rack.on) + len(self.rack.off)
 
     def __bool__(self) -> bool:
-        return bool(self.on or self.off or self.add)
+        return bool(self.parts())
 
     def says(self, inside: str | None, place: str | None) -> list[Did]:
         """For the page: a whole sentence for each thing that happened, with its code (spec
         decision 336.1). Where the ship is: what it's in (``inside``), or its ``place``; neither
         when nobody said."""
-        on, off = sum(x.n for x in self.on), sum(n for _, n in self.off)
+        on, off = sum(x.n for x in self.on), sum(n for _, n in self.off) + len(self.rack.off)
         add = sum(x.n for x in self.add)
         out = []
         if on:
@@ -98,6 +118,7 @@ class Moves(NamedTuple):
                 )
             )
         n = sum(k for x in (*self.on, *self.add) for _, k in x.counts)
+        n += sum(k for some in self.racked for _, k in some)
         if n == 1:
             out.append(
                 did("{count} of them counts for your list.", "spacedock.did_counts", count=n)
@@ -105,16 +126,6 @@ class Moves(NamedTuple):
         elif n:
             out.append(
                 did("{count} of them count for your list.", "spacedock.did_count_many", count=n)
-            )
-        if self.pods == 1:
-            out.append(did("Its pod isn't in Quarry: add it there.", "spacedock.did_pod_missing"))
-        elif self.pods:
-            out.append(
-                did(
-                    "{count} of its pods aren't in Quarry: add them there.",
-                    "spacedock.did_pods_missing",
-                    count=self.pods,
-                )
             )
         return out
 
@@ -190,11 +201,11 @@ def moves(
     maybe: Iterable[Who],
     meant: Iterable[Meant],
     awaited: Iterable[Awaited] = (),
-    pods: Iterable[Who] = (),
+    rack: Rack = NO_PODS,
 ) -> Moves:
     """``parts``: what's on the ship that it doesn't come with, one for each. ``maybe``: the
     same, for what isn't added when the ledger has none (a livery, which most got elsewhere).
-    ``pods``: those that aren't among its bags: one entered as an item moves, and none is added.
+    ``rack``: what becomes of its pods.
     ``meant``: what other tools say is for a ship. ``awaited``: what's still wanted for this one."""
     rows = [r for r in ledger.entries("item") if r["phase"] in ("available", "moving")]
     here = [[r, int(r["amount"])] for r in rows if _on(r, ship)]
@@ -220,18 +231,15 @@ def moves(
     ]
     taken: Counter[str] = Counter()
     add: Counter[Who] = Counter()
-    bags = 0
-    for wanted, kind in ((parts, "part"), (pods, "pod"), (maybe, "")):
+    for wanted, sure in ((parts, True), (maybe, False)):
         for part in wanted:
             if (x := _first(here, part)) is not None:
                 x[1] -= 1
             elif (x := _first(free, part)) is not None:
                 x[1] -= 1
                 taken[x[0]["id"]] += 1
-            elif kind == "part":
+            elif sure:
                 add[part] += 1
-            elif kind == "pod":
-                bags += 1
     # What you do have of those is another ship's: on it, or got for it.
     others = [
         [r, int(r["amount"] if r["how"] == FITTED else theirs.get(r["id"], 0))]
@@ -243,6 +251,7 @@ def moves(
         if (x := _first(others, part)) is not None:
             x[1] -= 1
             kept.append(part[1])
+    add.update(rack.add)
     left = [[a, a.n] for a in awaited]
 
     def counts(part: Who, n: int) -> Counts:
@@ -269,7 +278,8 @@ def moves(
         [(r, n) for r, n in here if n],
         [Added(part, n, counts(part, n)) for part, n in add.items()],
         kept,
-        bags,
+        rack,
+        tuple(() if counted.get(eid, 0) > EPS else counts(pod, 1) for eid, pod in rack.on),
     )
 
 
@@ -282,10 +292,23 @@ def _first(piles: list[list], part: Who) -> list | None:
 
 
 def move(
-    db, touched, ledger: Ledger, ship: sqlite3.Row, todo: Moves, t: int, *, tool: str, whose
+    db,
+    touched,
+    ledger: Ledger,
+    ship: sqlite3.Row,
+    todo: Moves,
+    t: int,
+    *,
+    tool: str,
+    whose,
+    put=None,
+    take_up=None,
+    onto: list[str] | None = None,
 ) -> list[str]:
     """Do it, in a change that can be undone. What counts on a part goes along with it. What was
-    added is ``tool``'s to say, under the name you play by (``whose``): their ids."""
+    added is ``tool``'s to say, under the name you play by (``whose``): their ids. ``put``: how
+    a pod is put somewhere, and ``take_up``: what makes one of what was added as a part; the pods
+    that are on the ship by this go in ``onto``."""
 
     def count(eid: str, some: Counts) -> None:
         for a, n in some:
@@ -297,6 +320,14 @@ def move(
             eid = touched("entry", ledger.split(db, eid, x.n, x.lines), new=True)
         ledger.move(db, eid, into=ship["id"], how=FITTED, t=t)
         count(eid, x.counts)
+    onto = [] if onto is None else onto
+    for eid in todo.rack.off:  # first, for the room
+        pod = ledger.entry(touched("entry", eid))
+        put(db, pod, ship["container_id"], ship["place"], t, rack=False)
+    for (eid, _), some in zip(todo.rack.on, todo.racked, strict=True):
+        put(db, ledger.entry(touched("entry", eid)), ship["id"], None, t)
+        count(eid, some)
+        onto.append(eid)
     for r, n in todo.off:
         eid = touched("entry", r["id"])
         if n < r["amount"]:
@@ -320,4 +351,5 @@ def move(
         ledger.set_came(db, eid, {})
         ledger.move(db, eid, into=ship["id"], how=FITTED, t=t)
         count(eid, some)
+        onto += take_up(db, touched, eid) if take_up is not None else []
     return new

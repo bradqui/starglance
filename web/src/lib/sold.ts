@@ -2,8 +2,9 @@
 // material, and never that it went through: the Ledger asks about a commodity, Refinery about refined
 // material. Of an item it says it was sold, but not which of yours it was, so the Ledger asks too.
 import { whereSaid, isFitted, type Thing } from "./cargo";
-import { fixed, t } from "./lang/lang.svelte";
+import { t } from "./lang/lang.svelte";
 import { parseAmount } from "./sales";
+import { scuText, slack } from "./scu";
 import { parseScu } from "./shopping.svelte";
 
 export interface SaleSeen {
@@ -23,6 +24,15 @@ export interface SaleSeen {
   lots?: string[];
 }
 
+/** Raw ore was sold, by the game's log, which doesn't say what, how much or for what (decision 446.1). */
+export interface OreSeen {
+  id: string;
+  t: number;
+  place: string | null;
+  /** The ships in Quarry that have ore from before it, the likeliest first. */
+  ships: string[];
+}
+
 /** An item's sale that was recorded without asking, and not seen yet. */
 export interface SoldAlone {
   id: string;
@@ -40,7 +50,7 @@ export interface SoldAlone {
 export function some(s: SaleSeen, amount: string, got: string): { amount: number; price: number } | string {
   const n = s.n ? Number(amount) : parseScu(amount);
   if (s.n && !(Number.isInteger(n) && n >= 1 && n <= s.n)) return t("sell.after.bad.count", { n: String(s.n) });
-  if (!(n <= s.have + 0.0005)) return t("sell.after.bad.scu", { amount: fixed(s.have, 2) });
+  if (!(n <= s.have + slack(s.have))) return t("sell.after.bad.scu", { amount: scuText(s.have) });
   const price = got.trim() ? parseAmount(got) : 0;
   return price == null || Number.isNaN(price) ? t("sell.after.bad.price") : { amount: n, price: Math.round(price) };
 }

@@ -88,7 +88,7 @@ def test_collecting_into_the_station(two_runs):
     assert s["jobs"] == [] and s["done"][0]["lines"][0]["got"] == 4.4
     assert s["done"][0]["early"] is False
     (stock,) = s["stock"]
-    assert (stock["what"], stock["quality"], stock["amount"]) == ("Quantanium", 720, 4.4)
+    assert (stock["what"], stock["quality"], stock["amount"]) == ("Quantainium", 720, 4.4)
     assert stock["place"] == "HUR-L1" and stock["ship"] is None
     assert [(r["id"], r["amount"]) for r in stock["runs"]] == [
         (a, pytest.approx(4)),
@@ -261,9 +261,10 @@ def test_any_ship_you_have_can_be_refined_from_and_bought_material_isnt_a_jobs(t
         led.put(db, hull, ("Gold", "refined", 640), 96, {HAD: 96}, **kw)
     ship = next(s for s in r.state()["ships"] if s["id"] == hull)
     assert [(x["what"], x["amount"]) for x in ship["lines"]] == [("Gold", 7)]
-    assert r.state()["stock"] == []
+    (stock,) = r.state()["stock"]
+    assert (stock["ship"], stock["had"], stock["runs"][0]["id"]) == (hull, True, None)
     with pytest.raises(ValueError):
-        r.remove(led.entries("refined")[0]["id"], "used")
+        r.remove(led.entries("ship")[0]["id"], "used")
     j = job(tools, hull, [{"what": "Gold", "quality": 640, "amount": 7}], cost=50)
     assert fees(tools) == {None: 50} and j["runs"] == [{"id": None, "started": None, "amount": 7}]
     r.cancel(j["id"])

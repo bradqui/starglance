@@ -6,7 +6,9 @@
 
 import type { Sentence } from "./didsay";
 import { fixed, t, whole } from "./lang/lang.svelte";
+import type { OreSeen } from "./sold";
 import type { Sale } from "./sales";
+import { scuText } from "./scu";
 import { toolCall, type Also, type Materials, type ToolResult, type UndoState } from "./tools.svelte";
 import { madeName, whatAt, type Named } from "./toolwords";
 
@@ -142,7 +144,7 @@ export interface AboardTold {
  * the agent sends beside its phrase, and the phrase as it came from an agent that sends none. */
 export function aboardSaid(came: string | undefined, told: AboardTold | undefined): string {
   if (!told || typeof told.bags !== "number" || !Array.isArray(told.things) || typeof told.scu !== "number") return came ?? "";
-  return andList([told.bags ? t("ledger.holds.bags", { n: told.bags }) : "", thingsSaid(told.things), told.scu ? t("ledger.holds.scu", { amount: fixed(told.scu, 2) }) : ""].filter(Boolean));
+  return andList([told.bags ? t("ledger.holds.bags", { n: told.bags }) : "", thingsSaid(told.things), told.scu ? t("ledger.holds.scu", { amount: scuText(told.scu) }) : ""].filter(Boolean));
 }
 
 /** "a, b and c". */
@@ -224,6 +226,8 @@ export interface MiningState {
   sales?: Sale[];
   /** How many there are in all: `sales` is the last ones. */
   sales_count?: number;
+  /** Raw ore was sold, by the game's log, and no sale was entered since (decision 446.1). */
+  sold_ore?: OreSeen | null;
   result: ToolResult | null;
   /** The screenshots Capture Cargo had the game take, still there (decision 280.3); never
    * the player's own. Absent from an agent before them. */
@@ -274,17 +278,9 @@ export function parseQuality(s: string): number | null {
 
 export const lineKey = (l: { what: string; kind: string; quality: number | null }) => `${l.kind}|${l.what}|${l.quality ?? ""}`;
 
-/** 12.3 (SCU to one place; two under 10), as the language on show writes it (12,3 in French).
- * It's for showing: a field that's typed in and read back takes `scuPlain`. */
-export function scu(x: number): string {
-  const a = Math.abs(x);
-  return a < 0.005 ? "0" : fixed(x, a < 10 ? 2 : 1);
-}
-/** The same with a point, whatever the language: for what code reads back as a number. */
-export function scuPlain(x: number): string {
-  const a = Math.abs(x);
-  return a < 0.005 ? "0" : a < 10 ? x.toFixed(2) : x.toFixed(1);
-}
+/** 12.3: an amount in SCU for a gauge or a table, to one place; two under 10, and as exact as
+ * it's kept under 1 (`scuText`). For showing: a field starts from `exact`. */
+export const scu = (x: number): string => scuText(x, Math.abs(x) < 10 ? 2 : 1);
 /** 1.24M, 160k, 940. */
 export function auec(x: number): string {
   const a = Math.abs(x);
@@ -301,13 +297,23 @@ export const marks = (l: Named): Pick<Named, "unknown" | "read"> => (l.unknown =
  * game's class, and by its name only where an older agent sent no class. */
 export const sameBag = (kind: Pick<BagKind, "name" | "cls">, preset: Pick<BagKind, "name" | "cls">): boolean => (preset.cls ? kind.cls === preset.cls : kind.name === preset.name);
 
-export const sameOre = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** An ore the app had by another spelling than the game's: a color is still kept under it, and it
+ * can be typed (`RESPELLED` in the agent's toolledger.py). */
+const ONCE = { was: "quantanium", is: "quantainium" };
+const plainOre = (s: string): string => {
+  const low = s.trim().toLowerCase();
+  return low === ONCE.was ? ONCE.is : low;
+};
+export const sameOre = (a: string, b: string): boolean => plainOre(a) === plainOre(b);
 
 /** A typed name as `names` spell it, when it's one of them. */
 export const spelled = (what: string, names: string[]): string => names.find((n) => sameOre(n, what)) ?? what.trim();
 
 /** Your rate for an ore, however its name was typed; undefined for none. */
 export const rateOf = (rates: Record<string, number>, what: string): number | undefined => rates[what] ?? rates[Object.keys(rates).find((k) => sameOre(k, what)) ?? ""];
+
+/** Pods of a kind you have that are on no ship and empty: to use before others are added. */
+export const freePods = (bags: MBag[], kind: Pick<BagKind, "id"> | undefined): MBag[] => bags.filter((b) => kind && !b.in && b.type === kind.id && b.fill < 0.0005);
 
 /** Sum lines by what, kind and quality. */
 export function addUp(lists: MLine[][]): MLine[] {
@@ -404,7 +410,11 @@ const COLOUR_KEY = "sg.mining.ore-colours";
 export function loadSlots(): Record<string, number> {
   try {
     const v = JSON.parse(localStorage.getItem(COLOUR_KEY) ?? "{}");
-    return v && typeof v === "object" ? v : {};
+    if (!v || typeof v !== "object") return {};
+    const now = Object.entries(v as Record<string, number>).filter(([ore]) => ore.toLowerCase() !== ONCE.was);
+    const has = now.some(([ore]) => sameOre(ore, ONCE.is));
+    const old = Object.entries(v as Record<string, number>).filter(([ore]) => !has && ore.toLowerCase() === ONCE.was);
+    return Object.fromEntries([...now, ...old.map(([, slot]) => [ONCE.is[0].toUpperCase() + ONCE.is.slice(1), slot])]);
   } catch {
     return {};
   }

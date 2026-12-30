@@ -13,7 +13,7 @@ from starglance.toolstore import ToolStore
 
 from .test_tools import MIN, ORIGIN, T0, keeper, snap
 
-Q7 = {"what": "Quantanium", "quality": 720}
+Q7 = {"what": "Quantainium", "quality": 720}
 INERT = {"what": "Inert material", "kind": "inert"}
 
 
@@ -39,7 +39,7 @@ def bag(m, name):
     return next(b for b in m.state()["bags"] if b["name"] == name)
 
 
-def amount(b, what="Quantanium", quality=720):
+def amount(b, what="Quantainium", quality=720):
     return sum(x["amount"] for x in b["lines"] if x["what"] == what and x["quality"] == quality)
 
 
@@ -51,7 +51,7 @@ def test_the_tables_are_there():
 
 def test_a_ship_update_is_split_by_capacity_and_mined(rig):
     tools, m, ships, _ = rig
-    m.rate_set("Quantanium", 13000)
+    m.rate_set("Quantainium", 13000)
     tools.feed(snap(T0, operator="mining"))
     tools.start("mining")
     res = m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
@@ -62,7 +62,7 @@ def test_a_ship_update_is_split_by_capacity_and_mined(rig):
     totals = m.state()["session"]
     assert totals["ore"] == 6.0 and totals["inert"] == 2.0, "inert is never counted as mined"
     assert totals["value"] == 78000 and totals["unrated"] == 0
-    assert "Mined: Quantanium 720 +6.00" in res["lines"][0]
+    assert "Mined: Quantainium 720 +6.00" in res["lines"][0]
     assert "inert +2.00" in res["lines"][0]
     # Only what changed is new: the same again mines nothing.
     m.update(ships["Prospector"], [line(Q7, 6.0), line(INERT, 2.0)])
@@ -164,7 +164,7 @@ def test_unload_moves_full_bags_and_attaches_the_empties_picked(rig):
         "Pod 8",
     ]
     assert state["session"]["ore"] == 40.0, "moving is never mined"
-    assert "40.0 SCU" in res["lines"][0]
+    assert "40.00 SCU" in res["lines"][0]
     lib = next(s for s in state["ships"] if s["name"] == "Liberator")
     assert lib["fill"] == 40.0
     # The whole Prospector now reads only what's on its rack.
@@ -185,7 +185,7 @@ def test_racks_have_room_for_what_they_have(rig):
 def test_bags_are_removed_with_what_is_in_them(rig):
     """Lost isn't un-mined (308.1): the session keeps what it mined, and says what was lost."""
     tools, m, ships, _ = rig
-    m.rate_set("Quantanium", 1000)
+    m.rate_set("Quantainium", 1000)
     tools.feed(snap(T0, operator="mining"))
     sid = tools.start("mining")["id"]
     m.update(ships["Prospector"], [line(Q7, 8.0), line(INERT, 4.0)])
@@ -357,9 +357,9 @@ def test_a_rate_is_kept_with_the_record():
     m.bags_add(mole, 1, ship=ship, how="attached")
     tools.feed(snap(T0))
     tools.start("mining")
-    m.rate_set("Quantanium", 100)
+    m.rate_set("Quantainium", 100)
     m.update(ship, [line(Q7, 2.0)])
-    m.rate_set("Quantanium", 200)  # a later price never rewrites history
+    m.rate_set("Quantainium", 200)  # a later price never rewrites history
     m.update(ship, [line(Q7, 3.0)])
     assert m.state()["session"]["value"] == 2 * 100 + 1 * 200
     assert m.state()["bags"][0]["lines"][0]["basis"] == "entered", "one bag: nothing assumed"
@@ -375,12 +375,12 @@ def test_a_rate_is_the_ores_however_its_name_is_typed(rig):
     tools.feed(snap(T0))
     tools.start("mining")
     m.rate_set(" quantanium ", 100)
-    assert m.state()["rates"] == {"Quantanium": 100}
+    assert m.state()["rates"] == {"Quantainium": 100}
     m.update(ships["Prospector"], [line(Q7, 2.0)])
     assert m.state()["session"]["value"] == 200
     m.rate_set("newstone", 7)  # not on the list: as it was typed last
     m.rate_set("Newstone", 8)
-    assert m.state()["rates"] == {"Newstone": 8, "Quantanium": 100}
+    assert m.state()["rates"] == {"Newstone": 8, "Quantainium": 100}
     assert m.rate("NEWSTONE") == 8
     with pytest.raises(ValueError):
         m.rate_set("inert material", 5)
@@ -396,7 +396,7 @@ def test_rates_kept_in_another_case_work_and_become_one(rig):
             old,
         )
     assert m.rates() == {"Gold": 20, "Tin": 6}, "the one set last"
-    assert m.rate("Gold") == 20 and m.rate("Quantanium") is None
+    assert m.rate("Gold") == 20 and m.rate("Quantainium") is None
     assert len(kept_rates(m)) == 4, "looking changes nothing"
     with pytest.raises(ValueError):
         m.rate_set("Gold", -1)
@@ -409,16 +409,16 @@ def test_rates_kept_in_another_case_work_and_become_one(rig):
 def test_bad_input_is_refused(rig):
     _, m, ships, _ = rig
     with pytest.raises(ValueError):
-        m.update(ships["Prospector"], [{"what": "Quantanium", "quality": 1200, "amount": 1}])
+        m.update(ships["Prospector"], [{"what": "Quantainium", "quality": 1200, "amount": 1}])
     with pytest.raises(ValueError):
         m.update(
             ships["Prospector"],
-            [{"what": "Quantanium", "quality": "high", "amount": 1}],
+            [{"what": "Quantainium", "quality": "high", "amount": 1}],
         )
     with pytest.raises(ValueError):
-        m.update(ships["Prospector"], [{"what": "Quantanium", "quality": 650.5, "amount": 1}])
+        m.update(ships["Prospector"], [{"what": "Quantainium", "quality": 650.5, "amount": 1}])
     with pytest.raises(ValueError):
-        m.update(ships["Prospector"], [{"what": "Quantanium", "amount": "lots"}])
+        m.update(ships["Prospector"], [{"what": "Quantainium", "amount": "lots"}])
     with pytest.raises(ValueError):
         m.ship_add("", "MISC Prospector", "mining", 4, None)
     with pytest.raises(ValueError):
@@ -486,10 +486,44 @@ def test_thirds_never_leave_slivers():
     tools.start("mining")
     m.update(ship, [line(Q7, 10.0), line(INERT, 3.1)])
     held = sum(b["fill"] for b in m.state()["bags"])
+    assert held == pytest.approx(13.1, abs=1e-9), "a third three times is all of it"
     res = m.update(ship, [line(Q7, 10.0), line(INERT, 3.1)])
     assert res["lines"] == ["Prospector: nothing changed."]
     assert sum(b["fill"] for b in m.state()["bags"]) == held
     assert m.store.db.execute("SELECT COUNT(*) FROM records").fetchone()[0] == 2
+
+
+def test_a_thousandth_is_an_amount(rig):
+    """Under 1 SCU the game counts in thousandths (decision 465.1): what's typed is what's there,
+    however many pods share it, and none of it is dropped for being small."""
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    sid = tools.start("mining")["id"]
+
+    def held():
+        return round(sum(b["fill"] for b in m.state()["bags"] if b["in"] == p), 6)
+
+    for scu in (0.004, 0.001, 0.504, 0.5, 0.503, 0.999, 1.237, 0.002):
+        m.update(p, [line(Q7, scu)])  # four pods
+        assert (held(), m.totals(sid)["ore"]) == (scu, scu)
+    assert m.update(p, [line(Q7, 0.007)])["lines"] == ["Mined: Quantainium 720 +0.005."]
+    one = bag(m, "Pod 1")["id"]
+    m.update(one, [line(Q7, 0.006)])
+    assert amount(bag(m, "Pod 1")) == 0.006
+    m.update(p, [])
+    assert (held(), m.totals(sid)["ore"]) == (0, 0), "nothing left is nothing left"
+
+
+def test_the_panels_two_places_are_no_change(rig):
+    """The game's panel has two places of the three that are kept: the same amount as it shows
+    it isn't a sliver more."""
+    tools, m, ships, _ = rig
+    p = ships["Prospector"]
+    sid = tools.start("mining")["id"]
+    m.update(p, [line(Q7, 4.718)])
+    assert m.update(p, [line(Q7, 4.72)])["lines"] == ["Prospector: nothing changed."]
+    m.update(p, [line(Q7, 5.72)])
+    assert m.totals(sid)["ore"] == pytest.approx(5.718)
 
 
 def test_quality_is_kept_as_the_game_shows_it(rig):
@@ -522,7 +556,7 @@ def test_a_mining_ship_without_bags_mines_into_its_own_hold():
     tools.start("mining")  # adds the Prospector (272.4), no bags yet
     [ship] = m.state()["ships"]
     res = m.update(ship["id"], [line(Q7, 2.0)])
-    assert res["lines"][0].startswith("Mined: Quantanium 720 +2.00")
+    assert res["lines"][0].startswith("Mined: Quantainium 720 +2.00")
     assert m.state()["session"]["ore"] == pytest.approx(2.0)
     assert m.state()["ships"][0]["fill"] == pytest.approx(2.0)
 
@@ -532,7 +566,7 @@ def test_a_carriers_hold_is_never_mined(rig):
     tools.feed(snap(T0, operator="mining"))
     tools.start("mining")
     res = m.update(ships["Liberator"], [line(Q7, 2.0)])
-    assert res["lines"] == ["Already had: Quantanium 720 +2.00 (a carrier's hold, so not mined)."]
+    assert res["lines"] == ["Already had: Quantainium 720 +2.00 (a carrier's hold, so not mined)."]
     assert m.state()["session"]["ore"] == 0
 
 

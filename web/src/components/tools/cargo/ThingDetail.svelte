@@ -2,13 +2,14 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, emptyPods, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
+  import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
@@ -37,6 +38,7 @@
   const inside = $derived(same.parts.length > 1 ? [] : all.filter((x) => x.in === it.id));
   const tool = $derived(runs(it));
   const gone = $derived(!by.has(it.id));
+  const pods = $derived(gone ? null : emptyPods(same.parts, all));
   // What a ship's part does, as in the Market (decision 372.1). By value: only another thing asks.
   let stats = $state.raw<Stats | null>(null);
   const part = $derived(it.kind === "item" ? (known?.id ?? "") : "");
@@ -66,7 +68,7 @@
 </div>
 {#snippet words()}
   {#if it.kind !== "inert"}<p class="sub">{known ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(it)}</p>{/if}
-  <h2 class="display">{called(same)}</h2>
+  <h2 class="display">{nameSaid(called(same), known?.category, known?.twin)}</h2>
   {#if same.parts.length === 1 && it.name && it.name !== it.what}<p class="sub">{it.what}</p>{/if}
 {/snippet}
 {#if known}
@@ -84,7 +86,8 @@
 {/if}
 
 {#snippet listed(x: Thing)}
-  {#if x.counted}<span class="chip waychip listed" title={t("ledger.listed.title", { tool: toolName("shopping") })}>{x.counted === x.n ? t("ledger.row.listed") : t("ledger.listed.some", { amount: amount(x, x.counted) })}</span>{/if}
+  {#if x.counted}<span class="chip waychip listed" title={t("ledger.listed.title", { tool: toolName("shopping") })}>{x.counted === x.n ? t("ledger.row.listed") : t("ledger.listed.some", { amount: amount(x, x.counted) })}</span>
+  {:else if x.finished}<span class="chip">{t("ledger.listed.finished")}</span>{/if}
 {/snippet}
 
 {#if it.name === null || same.parts.length > 1}
@@ -97,7 +100,7 @@
     {#if x.name !== null && same.parts.length > 1}
       {@const full = all.filter((y) => y.in === x.id && y.unit === "SCU").reduce((n, y) => n + y.n, 0)}
       <button type="button" class="part" onclick={() => onpick(x)}>
-        <span class="at"><b>{x.name}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : t("ledger.detail.empty")}</span>
+        <span class="at"><b>{title(x)}</b><span class="sub">{whereSaid(x, by)}</span></span><span class="n num">{full ? amount({ unit: "SCU" }, full) : t("ledger.detail.empty")}</span>
       </button>
     {:else if writes && x.free && same.parts.length > 1}
       <button type="button" class="part" title={t("ledger.detail.change")} onclick={() => onpick(x)}>
@@ -115,6 +118,8 @@
 
 {#if writes && it.free && !gone && same.parts.length === 1}
   <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
+{:else if writes && pods}
+  <Changes thing={pods} {all} {ships} {here} {onchanged} />
 {/if}
 
 {#if bought.length}

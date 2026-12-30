@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lists } from "./lists.svelte";
-import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, type KnownPlaces } from "./suggest.svelte";
+import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, kindsOf, pickStuff, type KnownPlaces, type Stuff } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -51,6 +51,30 @@ describe("asking the PC", () => {
     await askPlaces(70_000);
     expect(asked).toBe(3);
   });
+});
+
+it("a name says what material is, and only one nobody knows can be anything", () => {
+  const all: Stuff[] = [
+    { name: "Shinium", kind: "ore", id: "a" },
+    { name: "Shinium", kind: "refined", id: "b" },
+    { name: "Example Scrap", kind: "commodity", id: "c" },
+  ];
+  // What's mined by hand is told by nothing but a recipe that takes it by the piece (468.1).
+  expect(kindsOf(all, " shinium ")).toEqual(["refined", "ore", "item"]);
+  expect(kindsOf(all, "Example Scrap")).toEqual(["commodity", "item"]);
+  expect([kindsOf(all, "Shin"), kindsOf([], "Shinium")]).toEqual([["refined", "ore", "commodity", "item"], ["refined", "ore", "commodity", "item"]]);
+  all.push({ name: "Glimmerite", kind: "item", id: "d" });
+  expect(kindsOf(all, "glimmerite")).toEqual(["item"]);
+  expect(pickStuff(all, "glimm")[0].sub).toBe("Hand-mined");
+});
+
+it("offers ore and what's made of it by one name, told apart, as many as fit", () => {
+  const all = ["Example Gas", "Shinium", "Old Shinium"].map((name): Stuff => ({ name, kind: "commodity", id: null }));
+  all.push({ name: "Shinium", kind: "ore", id: "a" });
+  const found = pickStuff(all, " shin");
+  expect(found.map((c) => [c.label, c.sub])).toEqual([["Shinium", "Commodity"], ["Shinium", "Ore"], ["Old Shinium", "Commodity"]]);
+  expect(new Set(found.map((c) => c.id)).size).toBe(3);
+  expect(pickStuff(Array.from({ length: 20 }, (_, i) => ({ ...all[0], name: `Example ${i}` })), "ex")).toHaveLength(OFFERED);
 });
 
 describe("names that aren't places", () => {

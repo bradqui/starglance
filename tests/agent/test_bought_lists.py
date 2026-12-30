@@ -4,7 +4,7 @@ made up."""
 import json
 
 import pytest
-from starglance.buying import Bought
+from starglance.buying import Bought, Sold
 from starglance.toolkit import Ask
 from starglance_shared import uex
 
@@ -76,7 +76,9 @@ def test_a_purchase_ticks_the_line_that_wants_it(shop):
     )
     assert not got["entered"], "it isn't Got it's to take back"
     assert shop.view()["spent"] == 8400
-    assert row(shop)["counts"] == [{"need": line["id"], "list": "Shopping list", "n": 2}]
+    assert row(shop)["counts"] == [
+        {"need": line["id"], "list": "Shopping list", "n": 2, "done": False}
+    ]
 
 
 def test_more_than_the_line_wants_is_free_for_another(shop):
@@ -102,6 +104,77 @@ def test_a_finished_list_wants_nothing(shop):
     shop.do("list_done", list=lid, done=True)
     buy(shop)
     assert shop.line(SHIELD, lid)["met"] == 0
+
+
+def mark(shop: Shop, what: str = SHIELD) -> tuple[float, bool]:
+    """How much of it an open list counts on, as the Ledger has it, and whether a finished one
+    has some."""
+    (t,) = [t for t in shop.tools.tool("cargo").state()["things"] if t["what"] == what]
+    return t["counted"], t["finished"]
+
+
+def test_the_ledger_says_on_a_list_only_while_the_list_is_open(shop):
+    lid = new_list(shop, "Refit", 2)
+    buy(shop, n=3)
+    assert mark(shop) == (2, False) and not row(shop)["counts"][0]["done"]
+    shop.do("list_done", list=lid, done=True)
+    assert mark(shop) == (0, True) and row(shop)["counts"][0]["done"]
+    assert shop.line(SHIELD, lid)["met"] == 2, "it remembers what was got"
+    shop.do("list_done", list=lid, done=False)
+    assert mark(shop) == (2, False) and not row(shop)["counts"][0]["done"]
+
+
+def test_an_open_list_and_a_finished_one_are_told_apart(shop):
+    done, still = new_list(shop, "Done"), new_list(shop, "Still")
+    buy(shop, n=2)
+    shop.do("list_done", list=done, done=True)
+    assert mark(shop) == (1, True)
+    told = {c["list"]: c["done"] for c in row(shop)["counts"]}
+    assert told == {"Done": True, "Still": False}
+    assert shop.line(SHIELD, still)["met"] == 1
+
+
+def test_what_a_finished_list_has_isnt_counted_for_a_new_one(shop):
+    """One thing is got for one list: else the finished one would forget it."""
+    lid = new_list(shop, "Done")
+    buy(shop)
+    shop.do("list_done", list=lid, done=True)
+    other = new_list(shop, "New")
+    assert shop.line(SHIELD, other)["have"] == [] and shop.line(SHIELD, other)["left"] == 1
+
+
+@pytest.mark.parametrize("done", [True, False])
+def test_only_an_open_list_wants_what_was_lost_again(shop, done):
+    lid = new_list(shop, "Refit")
+    buy(shop)
+    shop.do("list_done", list=lid, done=done)
+    said = ledger(shop, "lost", id=row(shop)["entries"][0])["said"]
+    assert ("wants it again" in said) is not done
+
+
+@pytest.mark.parametrize("done", [True, False])
+def test_a_sale_isnt_held_up_by_a_finished_list(shop, done):
+    lid = new_list(shop, "Refit")
+    buy(shop)
+    shop.do("list_done", list=lid, done=done)
+    ledger(shop, "for_sales", how="auto")
+    shop.tools.sales(Sold(shop.tick(), SHIELD_ID, 900, "Example Station", n=1))
+    state = shop.tools.tool("cargo").state()["bought"]
+    assert (len(state["by_itself"]), len(state["sold"])) == ((1, 0) if done else (0, 1))
+    assert shop.line(SHIELD, lid)["met"] == 1, "what was sold was got all the same"
+
+
+def test_a_ship_on_a_finished_list_was_really_yours(shop):
+    """Removing it asks, and keeps what it cost and that it was got (decision 380.4)."""
+    lid = shop.do("list_add", name="Fleet")["list"]
+    shop.add("Example Heron", 1, lid)
+    shop.do("got", need=shop.line("Example Heron", lid)["id"], amount=1, price=900)
+    eid = shop.line("Example Heron", lid)["got"][0]["id"]
+    shop.do("list_done", list=lid, done=True)
+    with pytest.raises(ValueError, match="Do you still have"):
+        ledger(shop, "forget", id=eid)
+    ledger(shop, "forget", id=eid, still=False)
+    assert (shop.line("Example Heron", lid)["met"], shop.view(lid)["spent"]) == (1, 900)
 
 
 def test_only_the_very_item_counts(shop):

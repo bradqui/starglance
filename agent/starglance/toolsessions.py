@@ -25,7 +25,7 @@ from collections.abc import Callable, Iterable
 from starglance_shared import Location, Snapshot
 from starglance_shared.shipid import ship_words
 
-from .buying import Bought, Sold
+from .buying import Bought, OreSold, Sold
 from .errors import Invalid, beside, said
 from .gamelog import Destroyed, Ended, Received
 from .runtime import GameState, now_ms
@@ -121,6 +121,8 @@ class ToolSessions:
         """The ship named last, and the records as they were then: see ``_name_ships``."""
         self._known: int | None = None
         """The records as they were when ``_name_known`` last went through them."""
+        self._taken: int | None = None
+        """The same for ``_take_up_all``."""
         self._ship_id: str | None = None
         """The ship's id then: the same for everyone aboard, and another on another server."""
         self.ledger = Ledger(store)
@@ -171,6 +173,42 @@ class ToolSessions:
 
     def tool(self, tid: str) -> Tool:
         return self.tools[tid]
+
+    def keeper(self, kind: str) -> Tool | None:
+        """The tool every one of these is on the page of."""
+        return next((t for t in self.tools.values() if kind in t.keeps), None)
+
+    def take_up(self, db, touched, eid: str) -> list[str]:
+        """Something was just entered as an item: when it's a kind that a tool keeps, it's
+        that from the start. The entries it is then; none when it's an item."""
+        return next((x for t in self.tools.values() if (x := t.takes_up(db, touched, eid))), [])
+
+    def _take_up_all(self) -> None:
+        """What was entered as an item before, or while the game's files weren't read, is what
+        it is now (decision 450.1): all in one write, and never a second time, as none of it is
+        an item then."""
+        if self.ships is None or self.store.newer or self._taken == self.store.db.total_changes:
+            return
+        try:
+            if strays := [(t, eid) for t in self.tools.values() for eid in t.strays()]:
+                with self.store.write(watching=True) as db:
+                    for tool, eid in strays:
+                        tool.takes_up(db, None, eid)
+                self.changed()
+        except NotNow:
+            return  # the next half minute asks again
+        except Exception:
+            self._failed("sessions", "pods")
+        self._taken = self.store.db.total_changes
+
+    def remembered(self) -> set[tuple[str, str]]:
+        """Every tool's claims that only remember what was got (``Tool.remembers``)."""
+        return {x for t in self.tools.values() for x in t.remembers()}
+
+    def counted(self) -> dict[str, float]:
+        """How much of each entry something still waits for or keeps, as ``Ledger.counts`` has
+        it, without what's only remembered."""
+        return self.ledger.counts(self.remembered())
 
     def activity(self) -> str | None:
         """What the running session is of."""
@@ -242,12 +280,16 @@ class ToolSessions:
         except Exception:
             self._failed("sessions", "purchases")
 
-    def sales(self, *said: Sold) -> None:
+    def sales(self, *said: Sold | OreSold) -> None:
         """The game's log says you asked to sell something, just now or before this was opened."""
         try:
             self.sold.came(*said)
         except Exception:
             self._failed("sessions", "sales")
+
+    def unsaid_sale(self) -> dict | None:
+        """The sale in the log a tool asks about since nothing says what was sold."""
+        return next((x for t in self.tools.values() if (x := t.unsaid_sale())), None)
 
     @property
     def place(self) -> str | None:
@@ -344,8 +386,9 @@ class ToolSessions:
     def know(self, ships: ShipFacts | None) -> None:
         """What ships are came from the game's files: every tool's page may show more."""
         self.ships = ships
-        self._known = None
+        self._known = self._taken = None
         self._name()
+        self._take_up_all()
         self.changed()
 
     def _name_known(self) -> None:
@@ -432,6 +475,7 @@ class ToolSessions:
         forgotten session, and make today's copy of the file."""
         now = self.clock() if now is None else now
         self._name()  # one added while the game isn't running
+        self._take_up_all()
         self.blueprints.again()
         self.reputation.again()
         self.bought.again()

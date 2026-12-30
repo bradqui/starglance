@@ -30,8 +30,8 @@ from typing import TYPE_CHECKING
 
 from .errors import Invalid, did, scu, sentences
 from .toolkit import Ask
-from .toolledger import EPS, Came, by_run, merge, rounded, shares
-from .toolmaterials import ore_id, unknown_ore
+from .toolledger import EPS, Came, by_run, merge, rounded, shares, slack
+from .toolmaterials import ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, price_of
 
 if TYPE_CHECKING:
@@ -193,9 +193,9 @@ class Refinery(Selling):
         return mine(self.ledger.entries("job")), mine(self.ledger.past("job", "collected"))
 
     def _stock(self, hid: str) -> sqlite3.Row:
+        """Some refined material, however you got it."""
         row = self.ledger.entry(hid, "refined")
-        ids = {r["id"] for r in self._jobs()[1]}
-        if row is None or not any(s.via in ids for s in self.ledger.came(hid)):
+        if row is None:
             raise Invalid("No such material.", "ledger.no_material")
         return row
 
@@ -235,7 +235,7 @@ class Refinery(Selling):
         for ln in lines:
             if not isinstance(ln, dict):
                 raise Invalid("Bad line.", "mining.bad_line")
-            what, quality = str(ln.get("what") or ""), ln.get("quality")
+            what, quality = spelled(str(ln.get("what") or "")), ln.get("quality")
             if isinstance(quality, bool) or not isinstance(quality, int | None):
                 raise Invalid("Bad line.", "mining.bad_line")
             key, name = (what, "ore", quality), _name(what, quality)
@@ -436,11 +436,12 @@ class Refinery(Selling):
                     s._replace(via=jid, what=ln["what"], quality=ln["quality"]): x
                     for s, x in led.came(ln["id"]).items()
                 }
-                key = (ln["what"], "refined", ln["quality"])
+                metal = self.sessions.bought.materials.made_of(ln["what"])
+                key = (metal.name, "refined", ln["quality"])
                 kept = {
                     "source": "entered",
                     "t": t,
-                    "what_id": ore_id(ln["what"]),
+                    "what_id": metal.what_id,
                     "whose": self.sessions.handle,
                 }
                 if ship:
@@ -528,16 +529,17 @@ class Refinery(Selling):
         h = self._stock(hid)
         name = _name(h["what"], h["quality"])
         got = price_of(price, name)
-        if amount <= 0 or amount < 0.005 <= h["amount"]:  # a sliver goes all at once
+        if amount <= EPS:
             raise Invalid("{what}: how much did you sell?", "refinery.how_much_sold", what=name)
-        if amount > h["amount"] + 0.006:
+        off = slack(h["amount"])
+        if amount > h["amount"] + off:
             raise Invalid(
                 "You have {scu} SCU of {what} there.",
                 "refinery.have_only",
                 scu=scu(h["amount"]),
                 what=name,
             )
-        amount = h["amount"] if amount > h["amount"] - 0.006 else amount
+        amount = h["amount"] if amount > h["amount"] - off else amount
         t = self.sessions.clock()
         with self.store.write() as db:
             sale = Sale(h["what"], h["kind"], h["quality"], [(hid, amount)], got)
@@ -595,9 +597,8 @@ class Refinery(Selling):
             "to": d.get("to"),
             "lines": [
                 {
-                    **{
-                        k: ln.get(k) for k in ("id", "what", "quality", "amount", "expected", "got")
-                    },
+                    **{k: ln.get(k) for k in ("id", "quality", "amount", "expected", "got")},
+                    "what": spelled(ln["what"]),
                     **unknown_ore(ln["what"]),
                 }
                 for ln in d["lines"]
@@ -633,15 +634,13 @@ class Refinery(Selling):
         return out
 
     def _stock_state(self, collected: dict[str, int], ships: dict[str, str]) -> list[dict]:
-        """The refined material that came out of these jobs or that the game's log says you
-        bought, and that you still have. What you got for a list is Requisitions' to show."""
+        """The refined material you have, however you got it: out of these jobs, bought, or
+        entered by hand (``had``), for a list too (decision 448.1)."""
         out = []
         for h in self.ledger.entries("refined"):
             came = self.ledger.came(h["id"])
             times = [collected[s.via] for s in came if s.via in collected]
             bought = not times and any(s.kind == "purchase" for s in came)
-            if not times and (not bought or self.ledger.details(h, "shopping")):
-                continue
             out.append(
                 {
                     "id": h["id"],
@@ -653,6 +652,7 @@ class Refinery(Selling):
                     "place": h["place"],
                     "since": max(times, default=h["created"]),
                     "bought": bought,
+                    "had": not times and not bought,
                     "runs": self.runs(came),
                     **unknown_ore(h["what"]),
                 }

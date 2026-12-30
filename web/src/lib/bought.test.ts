@@ -61,6 +61,8 @@ describe("what you bought", () => {
     expect(mark(bought("a", { asks: true }))?.text).toBe("Is it yours?");
     expect(mark(bought("a", { entries: ["x"], wanted: [need] }))?.text).toBe("A list wants it");
     expect(mark(bought("a", { entries: ["x"], counts: [need] }))?.text).toBe("On a list");
+    expect(mark(bought("a", { entries: ["x"], counts: [{ ...need, done: true }] }))?.text, "that list is finished").toBe("In the Ledger");
+    expect(mark(bought("a", { entries: ["x"], counts: [{ ...need, done: true }, need] }))?.text).toBe("On a list");
     expect(mark(bought("a", { entries: ["x"] }))?.text).toBe("In the Ledger");
     expect(mark(bought("a", { became: "handed in" }))?.text).toBe("Handed in");
   });

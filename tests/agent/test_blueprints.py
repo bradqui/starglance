@@ -219,3 +219,21 @@ def test_what_the_log_said_before_the_records_were_open_counts():
             await host.close()
 
     asyncio.run(main())
+
+
+def test_a_helmet_and_a_torso_piece_by_one_name_are_two_blueprints():
+    """Made alike or not (decision 440.1): the log gives a name only, so it's asked which."""
+    book = Book(read=False)
+    slate = {
+        "helm": recipe("Test Slate", kind="Char_Armor_Helmet"),
+        "chest": recipe("Test Slate", kind="Char_Armor_Torso"),
+    }
+    book.tools.blueprints.know({**RECIPES, **slate})
+    known = {b["id"]: b for b in book.tools.blueprints.everything()}
+    assert [known[i]["category"] for i in slate] == ["Helmets", "Torso"]
+    assert known["helm"]["twin"] and known["chest"]["twin"] and "twin" not in known["helmet"]
+    assert "legs-b" not in known and "twin" not in known["legs-a"], "the same again"
+    book.log("Test Slate")
+    assert book.unsure() == [("Test Slate", ["helm", "chest"])] and book.have() == []
+    book.do("which", name="Test Slate", id="helm")
+    assert book.have() == ["helm"]

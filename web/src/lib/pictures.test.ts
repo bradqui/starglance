@@ -27,6 +27,12 @@ describe("which of FleetYards' things an item is", () => {
   it("is never one of the same name with another id", () => {
     expect(sameItem(item(), [part("Bastion Shield Generator", OTHER)])).toBeNull();
   });
+  it("is never found by a name that two kinds of thing have", () => {
+    const helmet = item({ name: "Comet Core Slate", section: "Armor", twin: true });
+    expect(sameItem(helmet, [gear("Comet Core Slate")])).toBeNull();
+    expect(sameItem(helmet, [part("Comet Core Slate", OTHER)])).toBeNull();
+    expect(sameItem(helmet, [part("Comet Helmet Slate", GAME)])).not.toBeNull(); // its id, whatever it's called
+  });
   it("is the one thing of exactly its name where an id is missing", () => {
     const named = gear("Bastion Shield Generator");
     expect(sameItem(item(), [named])).toBe(named); // gear has no id there

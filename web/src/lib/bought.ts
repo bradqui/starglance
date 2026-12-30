@@ -3,7 +3,7 @@
 import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
 import { maybe, t, when, whole } from "./lang/lang.svelte";
 import { SECTIONS } from "./sections";
-import type { SaleSeen, SoldAlone } from "./sold";
+import type { OreSeen, SaleSeen, SoldAlone } from "./sold";
 import { toolCall, toolName } from "./tools.svelte";
 
 export interface Purchase {
@@ -45,6 +45,8 @@ export interface Counted {
   need: string;
   list: string;
   n: number;
+  /** That list is finished: it has it, and waits for nothing (decision 439.1). */
+  done?: boolean;
 }
 export interface Kind {
   id: string;
@@ -83,6 +85,8 @@ export interface BoughtState {
   sales?: "ask" | "auto";
   /** Those recorded by themselves that weren't seen yet, the last first. */
   by_itself?: SoldAlone[];
+  /** Raw ore that was sold: Quarry's to ask about, and the Ledger leads there. */
+  sold_ore?: OreSeen | null;
 }
 
 /** The page was opened: the agent reads the names from the game's files, once per build. */
@@ -238,7 +242,7 @@ export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchas
 export function mark(p: Purchase): { text: string; tone: "warn" | "on" | "waychip listed" | "" } | null {
   if (p.asks) return { text: t("ledger.bought.mark.asks"), tone: "warn" };
   if (p.wanted.length) return { text: t("ledger.bought.mark.wanted"), tone: "warn" };
-  if (p.counts.length) return { text: t("ledger.row.listed"), tone: "waychip listed" };
+  if (p.counts.some((x) => !x.done)) return { text: t("ledger.row.listed"), tone: "waychip listed" };
   if (p.entries.length) return { text: t("ledger.bought.mark.in", { tool: toolName("cargo") }), tone: "on" };
   if (p.became) return { text: goneSaid(p.became), tone: "" };
   return p.name === null ? { text: t("ledger.bought.mark.unnamed"), tone: "warn" } : null;

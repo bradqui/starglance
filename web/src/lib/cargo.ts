@@ -3,8 +3,9 @@
 // cargo.svelte.ts.
 import type { BlueprintsState } from "./blueprints";
 import type { BoughtState } from "./bought";
-import { fixed, maybe, t, whole } from "./lang/lang.svelte";
+import { maybe, t, whole } from "./lang/lang.svelte";
 import type { ReputationState } from "./reputation";
+import { scuText } from "./scu";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId, type UndoState } from "./tools.svelte";
 import { bagName, whatName } from "./toolwords";
@@ -26,6 +27,8 @@ export interface Thing {
   /** "SCU" for material, "count" for things: never added together. */
   unit: string;
   quality: number | null;
+  /** It's material counted in pieces, as what's mined by hand (468.1). */
+  piece?: boolean;
   /** What it's in. */
   in: string | null;
   how: string | null;
@@ -34,8 +37,10 @@ export interface Thing {
   ready: number | null;
   source: string;
   t: number | null;
-  /** How much of it a list counts on. */
+  /** How much of it an open list counts on. */
   counted: number;
+  /** Some of it was got for a list that's finished (decision 439.1). */
+  finished?: boolean;
   /** What else uses it: other tools' details, and lists. */
   also: Also;
   /** It's changed here: no other tool runs it (decision 356.4), or it's a ship of yours (380.4). */
@@ -80,6 +85,8 @@ export interface Known {
   section: string;
   category: string;
   maker: string;
+  /** Another kind of thing has this name too (440.1). */
+  twin?: boolean;
 }
 export const lookAt = () => toolCall<{ known: Record<string, Known> }>("cargo", { action: "look" }).then((r) => r.known);
 
@@ -112,7 +119,9 @@ export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { 
 export const SPANS = [7, 30, 90, 0];
 export const spanSaid = (days: number): string => (days ? t("ledger.span.days", { n: days }) : t("ledger.span.all"));
 
-export const MATERIAL = ["ore", "refined", "inert", "commodity"];
+/** An item that's material counted in pieces, as what's mined by hand (decision 468.1). */
+export const PIECE = "piece";
+export const MATERIAL = ["ore", "refined", "inert", "commodity", PIECE];
 /** A kind the filter has. Its name is `ledger.sort.<id>` (`sortName`), "" being all of them. */
 export interface Sort {
   id: string;
@@ -284,11 +293,12 @@ const SINGLE = ["ship", "job"];
 const ORDER = ["ship", "item", "job", "refined", "commodity", "ore", "inert", "crate", "bag"];
 const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
 
-/** The same item, material of one quality, or kind of bag, wherever it is. */
-export function byWhat(things: Thing[]): Same[] {
+/** The same item, material of one quality, or kind of bag, wherever it is. `known`: what the price
+ * lists know, which tells two kinds of thing by one name apart. */
+export function byWhat(things: Thing[], known: Record<string, Known> = {}): Same[] {
   const out = new Map<string, Same>();
   for (const t of things) {
-    const key = SINGLE.includes(t.kind) ? t.id : [t.kind, t.unit, low(t.what), t.quality ?? ""].join("|");
+    const key = SINGLE.includes(t.kind) ? t.id : [t.kind, t.unit, low(t.what), t.quality ?? "", ...(known[t.id]?.twin ? [known[t.id].category] : [])].join("|");
     const was = out.get(key);
     if (was) {
       was.n = Math.round((was.n + t.n) * 1000) / 1000;
@@ -305,7 +315,7 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
   if (!words.length && !kinds) return things;
   const by = new Map(all.map((t) => [t.id, t]));
   return things.filter((t) => {
-    if (kinds && !kinds.includes(t.kind)) return false;
+    if (kinds && !kinds.includes(t.piece ? PIECE : t.kind)) return false;
     if (!words.length) return true;
     const outer = around(t, by);
     // (By what the page calls it too: "Sac 3" finds the bag the records call "Bag 3".)
@@ -319,13 +329,14 @@ export function runs(t: Thing): ToolId | null {
   // Material bought for a list is that list's: the Refinery shows what its own jobs made.
   if (t.kind === "refined" && t.also.tools.includes("shopping")) return "shopping";
   if (t.kind === "refined" || t.kind === "job") return "refinery";
-  if (["ore", "inert", "bag"].includes(t.kind)) return "mining";
+  if (["ore", "inert"].includes(t.kind)) return t.in ? "mining" : null; // Quarry has what's in a ship
+  if (t.kind === "bag") return "mining";
   return t.also.tools.includes("mining") ? "mining" : null;
 }
 
 /** It's told by the SCU, not by how many. */
 export const weighed = (x: Pick<Thing, "unit">): boolean => x.unit === "SCU";
-export const amount = (x: Pick<Thing, "unit">, n: number): string => (x.unit === "SCU" ? t("ledger.amount.scu", { n: fixed(n, 2) }) : whole(n));
+export const amount = (x: Pick<Thing, "unit">, n: number): string => (x.unit === "SCU" ? t("ledger.amount.scu", { n: scuText(n) }) : whole(n));
 
 /** SCU of material in a ship, its bags included. */
 export const scuIn = (things: Thing[]): number => Math.round(things.reduce((n, t) => n + (t.unit === "SCU" ? t.n : 0), 0) * 1000) / 1000;
@@ -352,7 +363,7 @@ export function whereSaid(x: Thing, by: Map<string, Thing>): string {
 /** What kind of thing it is, in a word (`ledger.kind.<kind>`): a kind this page doesn't know is
  * said by its id. A job that's still being refined says so. */
 export function kindSaid(x: Thing): string {
-  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.kind}`) ?? x.kind;
+  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.piece ? PIECE : x.kind}`) ?? x.kind;
 }
 
 /** How something left your hands (`ledger.gone.<state>`: used, sold, handed in, lost, rented); one
@@ -370,8 +381,17 @@ export function tileWord(x: Thing): string {
 export const isFitted = (it: Thing): boolean => it.how === "fitted";
 
 /** What's directly in it that's the player's to say about when it moves: what another tool
- * runs goes along, and so does what's fitted to it. */
-export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && !isFitted(x));
+ * runs goes along, and so do the pods on its rack, what's fitted to it and raw ore, which no station takes. */
+export const aboard = (it: Thing, all: Thing[]): Thing[] => all.filter((x) => x.in === it.id && x.free && x.kind !== "ore" && !isFitted(x) && x.how !== "attached");
+
+/** Empty pods of a kind in one place are told as so many of a thing, as any item is (decision
+ * 450.1): the first of them, for all. Null when they aren't all in one place, or none is empty. */
+export function emptyPods(parts: Thing[], all: Thing[]): Thing | null {
+  const held = new Set(all.map((x) => x.in));
+  const empty = parts.filter((x) => x.kind === "bag" && !held.has(x.id));
+  const [first] = empty;
+  return empty.length > 1 && empty.every((x) => x.free && x.in === first.in && x.place === first.place) ? { ...first, n: empty.length } : null;
+}
 
 /** Everything in it, at any depth. */
 export function inside(it: Thing, all: Thing[]): Thing[] {

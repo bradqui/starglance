@@ -15,6 +15,9 @@ bought there has. **A commodity's sale has none at all,** and its line has the a
 ``Sold`` says which of the two it is (``n``), and neither says which one of yours it was.
 Only a kiosk's sale of an item has been seen: a shelf may have one that isn't read here.
 
+**Raw ore sold to a refinery** says nothing at all of what it was (``OreSold``): three lines have
+to follow each other, since the last of them alone may be an order to refine it.
+
 The lines have your account's number too: it isn't read, and a line this knows is never to be
 kept. This is read by ``gamelog.py``, so it takes nothing from there.
 """
@@ -30,12 +33,24 @@ SHELF_MS = 60_000
 BOXES_MS = 10_000
 """How long after the request a commodity's boxes come: 2.5 seconds is the longest seen."""
 MAX_WAITING = 20
+ORE_YES_MS = 10 * 60_000
+"""How long the game's own question ("Sell to refinery?") can stay open: 14 seconds is the only
+one seen."""
+ORE_SENT_MS = 10_000
+"""How long after the answer to it the request can be."""
 
 _LINE = re.compile(
     r"^(?:<[^>]*> ?)?\[Notice\] "
     r"<CEntityComponent(ShopUI|Shopping|CommodityUI)Provider::(\w+)> (.*)"
 )
 """From the line's start, so nothing a player can write is taken for one."""
+_ORE = re.compile(
+    r"^(?:<[^>]*> ?)?\[Notice\] <?(?:"
+    r"CShoppingKioskContextComponent::(?:FlashCallback_)?(OnSellToRefineryPressed"
+    r"|OnConfirmPopupReturned)\b"
+    r"|CEntityComponentMiningShopUIProvider::(OnRefineryRequest)> )"
+)
+"""Selling raw ore: the button, the answer to the game's question, and the request."""
 _FIELD = re.compile(r"(\w+) ?\[([^\[\]]*)\]")
 _GUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _IN_SCU = {"cSCU": 100, "SCU": 1}
@@ -43,6 +58,11 @@ _IN_SCU = {"cSCU": 100, "SCU": 1}
 KIOSK, SHELF, COMMODITY, SALE = "kiosk", "shelf", "commodity", "sale"
 SOLD = "sold"
 """An item sold at a kiosk."""
+ORE = {
+    "OnSellToRefineryPressed": "ore pressed",
+    "OnConfirmPopupReturned": "ore answered",
+    "OnRefineryRequest": "ore sent",
+}
 
 
 class Line(NamedTuple):
@@ -94,6 +114,15 @@ class Sold(NamedTuple):
     """How many items, which were sold; 0 for a commodity."""
 
 
+class OreSold(NamedTuple):
+    """Raw ore you asked to sell to a refinery: the log has neither what, how much nor for
+    what, nor whether it went through."""
+
+    t: int
+    place: str | None = None
+    whose: str | None = None
+
+
 def _number(text: str) -> float | None:
     try:
         x = float(text)
@@ -128,7 +157,8 @@ def _material(at: tuple[str, ...], of: dict[str, str]) -> Line | None:
 
 def parse(line: str) -> Line | None:
     if not (m := _LINE.match(line)):
-        return None
+        ore = _ORE.match(line)
+        return Line(ORE[ore[1] or ore[2]]) if ore else None
     of: dict[str, str] = {}
     for name, value in _FIELD.findall(m[3]):
         of.setdefault(name, value)
@@ -162,13 +192,30 @@ class Till:
 
     def __init__(self) -> None:
         self._waiting: list[tuple[int, Line]] = []
+        self._ore: tuple[str, int] | None = None
+        """How far a sale of raw ore is, and since when."""
 
     def new_log(self) -> None:
         """The game was started again: what's waiting won't be answered."""
-        self._waiting = []
+        self._waiting, self._ore = [], None
 
-    def take(self, line: Line, t: int) -> Bought | Sold | None:
+    def _ore_sold(self, step: str, t: int) -> OreSold | None:
+        pressed, answered, sent = ORE.values()
+        was, since = self._ore or ("", 0)
+        if step == pressed:
+            self._ore = (step, t)
+        elif step == answered:
+            self._ore = (step, t) if was == pressed and t - since <= ORE_YES_MS else None
+        elif step == sent:
+            self._ore = None
+            if was == answered and t - since <= ORE_SENT_MS:
+                return OreSold(t)
+        return None
+
+    def take(self, line: Line, t: int) -> Bought | Sold | OreSold | None:
         """``t``: when the game wrote the line."""
+        if line.sort in ORE.values():
+            return self._ore_sold(line.sort, t)
         if line.sort == SALE:
             return Sold(t, line.item, line.paid)
         most = {SHELF: SHELF_MS, COMMODITY: BOXES_MS}

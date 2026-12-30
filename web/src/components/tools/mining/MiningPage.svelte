@@ -14,6 +14,7 @@
     bagNames,
     bagRows,
     bagsFor,
+    freePods,
     bandOf,
     inertShare,
     loadSlots,
@@ -37,7 +38,8 @@
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { didSayAll } from "../../../lib/didsay";
   import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
-  import { t } from "../../../lib/lang/lang.svelte";
+  import { placeSaid } from "../../../lib/cargo";
+  import { listed, t } from "../../../lib/lang/lang.svelte";
   import { onMount, tick, untrack } from "svelte";
   import { dialog, fold } from "../../../lib/motion";
   import { duration, undoSaid, unsaved, type ToolHostInfo } from "../../../lib/tools.svelte";
@@ -55,6 +57,8 @@
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
+  import OreAsk from "../OreAsk.svelte";
+  import SellForm from "./SellForm.svelte";
   import ShipCard from "./ShipCard.svelte";
   import Wanted from "./Wanted.svelte";
 
@@ -293,6 +297,12 @@
     }
   }
 
+  // Did you sell ore? The form for it is in the question itself (decision 446.1).
+  let soldOpen = $state(false);
+  let soldFrom = $state("");
+  const soldShips = $derived((m.sold_ore?.ships ?? []).map((id) => m.ships.find((s) => s.id === id)).filter((s) => !!s));
+  const soldShip = $derived(soldShips.find((s) => s.id === soldFrom) ?? soldShips[0]);
+
   // + Ship: one you own that isn't here yet (`shipPick`), or another, typed.
   const owned = $derived(m.owned ?? []);
   let shipPick = $state("");
@@ -374,6 +384,13 @@
     const ship = m.ships.find((s) => s.id === bagWhere);
     return ship?.role === "mining" && bagHow === "attached" ? misfit(bagKinds.find((k) => k.id === bagType), ship.room, ship.name) : "";
   });
+  /** Pods of the kind picked that are on no ship: those first, so none is there twice (450.1). */
+  const spare = $derived(bagWhere === "station" ? [] : freePods(m.bags, bagKinds.find((k) => k.id === bagType)));
+  const spareAt = $derived([...new Set(spare.map((b) => (b.place ? placeSaid(b.place) : t("ledger.unsaid"))))]);
+  const useN = $derived(Math.min(spare.length, Math.max(1, bagCount)));
+  async function useSpare() {
+    if (await call({ action: "bags_move", ids: spare.slice(0, useN).map((b) => b.id), to: bagWhere, how: bagHow })) addingBags = false;
+  }
   function openBags(shipId?: string) {
     const ship = m.ships.find((s) => s.id === shipId);
     bagWhere = shipId ?? m.ships[0]?.id ?? "station";
@@ -521,6 +538,19 @@
 {/snippet}
 
 <div class="mining" class:framed bind:clientWidth={width}>
+  {#if m.sold_ore && soldShip}
+    {@const seen = m.sold_ore}
+    <OreAsk {seen} {now} {writes} {busy} say={t("sell.ore.say")} open={soldOpen} onsay={() => (soldOpen = true)} onno={() => void call({ action: "not_sold", id: seen.id })}>
+      {#snippet form()}
+        {#if soldShips.length > 1}
+          <label class="set-field soldfrom"><span>{t("sell.ore.ship")}</span><select class="set-select" value={soldShip.id} onchange={(e) => (soldFrom = e.currentTarget.value)}>{#each soldShips as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
+        {/if}
+        {#key soldShip.id}
+          <SellForm ship={soldShip} lines={shipLines(m, soldShip)} {slots} dirty={open && dirty} at={seen.place} onclose={() => (soldOpen = false)} onresult={fail} />
+        {/key}
+      {/snippet}
+    </OreAsk>
+  {/if}
   <section class="card panel-frame summary" aria-label={t("quarry.now.title")}>
     <div class="nowrow">
       <span class="label">{t("quarry.now.title")}</span>
@@ -647,6 +677,9 @@
             {:else if m.ships.find((s) => s.id === bagWhere)?.role === "mining"}
               <div class="set-field">{t("quarry.bags.add.how")}<Seg options={[{ id: "attached", label: t("quarry.how.attached") }, { id: "stowed", label: t("quarry.how.stowed") }]} bind:value={bagHow} label={t("quarry.how.label")} /></div>
             {/if}
+            {#if spare.length}
+              <p class="small full spare" aria-live="polite">{t("quarry.bags.add.have", { n: spare.length, where: listed(spareAt) })} <button type="button" class="set-btn small" disabled={busy} onclick={useSpare}>{t("quarry.bags.add.use", { n: useN })}</button></p>
+            {/if}
             {#if bagMisfit}<p class="muted small full" aria-live="polite">{bagMisfit}</p>{/if}
             <span class="btns full">
               <button type="button" class="set-btn" onclick={() => (addingBags = false)}>{t("kit.cancel")}</button>
@@ -768,6 +801,9 @@
 {#if settings}<MiningSettings {m} {mats} {now} {writes} history={host.session.history} onClose={() => (settings = false)} />{/if}
 
 <style>
+  .soldfrom {
+    max-width: 260px;
+  }
   .mining {
     display: flex;
     flex-direction: column;

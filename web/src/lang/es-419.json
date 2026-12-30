@@ -500,6 +500,8 @@
   "tools.foot.kept": "Se guarda en esta PC, con una copia al día. Nada de lo que hay aquí va a ninguna flota.",
   "tools.foot.full": "Introducir o eliminar una sesión se hace en la PC.",
   "tools.foot.device": "Inicia y termina sesiones aquí; los demás cambios se hacen en la PC, o desde un dispositivo con Control total.",
+  "item.piece.torso": "Torso",
+  "item.piece.undersuit": "Enterizo",
   "item.model.failed": "Su modelo 3D no se cargó.",
   "tools.destroyed.label": "Una de tus naves fue destruida",
   "tools.destroyed.one": "<b>Tu {ship} fue destruida</b> ({when}). ¿Se perdió lo que llevaba dentro? {aboard}. La nave sigue siendo tuya.",

@@ -141,8 +141,8 @@
       {/if}
       {#each p.counts as x (x.need)}
         <div class="counts">
-          <span>{t("ledger.buy.counted", { amount: muchOf(p, x.n), list: x.list })}</span>
-          {#if writes}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void release(x)}>{t("ledger.buy.not_for_list")}</button>{/if}
+          <span>{t("ledger.buy.counted", { amount: muchOf(p, x.n), list: x.done ? t("req.list.option.done", { name: x.list }) : x.list })}</span>
+          {#if writes && !x.done}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => void release(x)}>{t("ledger.buy.not_for_list")}</button>{/if}
         </div>
       {/each}
     {:else if p.became}

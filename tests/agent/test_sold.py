@@ -183,7 +183,7 @@ def test_a_metal_you_bought_is_in_refinery_where_its_run(book):
     assert (stock["place"], stock["since"]) == (STATION, book.row["t"])
 
 
-def test_what_a_list_runs_isnt_refinerys_to_sell(book):
+def test_what_was_got_for_a_list_is_refinerys_too(book):
     with book.tools.store.write() as db:
         kept = {"t": T0 - 9 * MIN, "source": "entered", "unit": "SCU", "tool": "shopping"}
         eid = book.led.add(
@@ -192,7 +192,7 @@ def test_what_a_list_runs_isnt_refinerys_to_sell(book):
         book.led.set_came(db, eid, {Source("purchase", "x"): 4})
     book.sell(item=METAL)
     state = book.refinery.state()
-    assert not state["sold"] and not state["stock"]
+    assert state["sold"][0]["have"] == 4 and state["stock"][0]["bought"]
 
 
 def test_what_was_sold_before_its_name_was_known_is_asked_about_then(book):
