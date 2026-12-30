@@ -56,7 +56,7 @@ def bay() -> Bay:
 
 def test_the_first_change_to_a_ship_starts_a_loadout(bay):
     out = bay.fit(["left/gun", "right/gun"], "gun_b")
-    assert out["said"] == "Loadout 1: 2 × Gun B fitted."
+    assert out["said"] == "Loadout 1: 2 × Gun B equipped."
     (one,) = bay.all()
     assert (one["id"], one["name"], one["model"]) == (out["loadout"], "Loadout 1", "Test Kite")
     assert (one["ship"], one["fitted"], one["changes"]) == (None, False, 2), "planned"
@@ -73,14 +73,14 @@ def test_undo_takes_back_the_loadout_it_started(bay):
 
 
 def test_what_came_off_is_said(bay):
-    assert bay.fit("rack", "dual")["said"].endswith("4 parts came off with what was there.")
-    assert bay.fit("left", "gimbal_s2")["said"].endswith("Gun came off with what was there.")
-    assert bay.fit("right/gun", "")["said"] == "Loadout 3: taken out."
+    assert bay.fit("rack", "dual")["said"].endswith("4 parts unequipped with it.")
+    assert bay.fit("left", "gimbal_s2")["said"].endswith("Gun unequipped with it.")
+    assert bay.fit("right/gun", "")["said"] == "Loadout 3: part unequipped."
 
 
 def test_only_some_of_those_alike_have_it_already(bay):
     lid = bay.fit("left/gun", "gun_b")["loadout"]
-    assert "fitted" in bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)["said"]
+    assert "equipped" in bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)["said"]
     with pytest.raises(ValueError, match="all of them"):
         bay.fit(["left/gun", "right/gun"], "gun_b", id=lid)
 
@@ -92,14 +92,14 @@ def test_copies_names_and_deleting(bay):
     assert bay.dock.parts(second) == bay.dock.parts(first)
     bay.fit("left/gun", "gun", id=second)
     assert bay.dock.parts(first)[1] == {"left/gun": "gun_b"}, "each is its own"
-    with pytest.raises(ValueError, match="another loadout"):
+    with pytest.raises(ValueError, match="already in use"):
         bay.do("rename", id=second, name="loadout 1")
     bay.do("rename", id=second, name="  Bounty   hunting ")
     out = bay.do("delete", id=second)
     assert out["loadout"] is None and len(bay.all()) == 1
     bay.do("undo", rev=out["undo"])
     assert [r["name"] for r in bay.all()] == ["Loadout 1", "Bounty hunting"]
-    assert bay.do("new", cls="KITE")["said"] == "Started Loadout 2."
+    assert bay.do("new", cls="KITE")["said"] == "Loadout 2 created."
 
 
 def test_which_one_is_fitted_is_the_players_to_say(bay):
@@ -110,16 +110,16 @@ def test_which_one_is_fitted_is_the_players_to_say(bay):
     with pytest.raises(ValueError, match="Which of your ships"):
         bay.do("fitted", id=a)
     out = bay.do("fitted", id=a, ship=ship)
-    assert out["said"] == "Loadout 1 is on Test Kite now. 1 part added to your Ledger."
+    assert out["said"] == "Loadout 1 marked as equipped on Test Kite. 1 part added to your Ledger."
     assert [(r["fitted"], r["ship"]) for r in bay.all()] == [(True, ship), (False, ship)]
     bay.do("fitted", id=b, ship=ship)
     assert [r["fitted"] for r in bay.all()] == [False, True], "one at a time"
-    with pytest.raises(ValueError, match="another ship's"):
+    with pytest.raises(ValueError, match="belongs to another ship"):
         bay.do("fitted", id=a, ship=other)
     with pytest.raises(ValueError, match="already"):
         bay.do("fitted", id=b, ship=ship)
     out = bay.do("fitted", cls="KITE", ship=ship)
-    assert out["said"] == "What it comes with is on Test Kite now."
+    assert out["said"] == "Stock loadout marked as equipped on Test Kite."
     assert not any(r["fitted"] for r in bay.all())
     bay.do("undo", rev=out["undo"])
     assert [r["fitted"] for r in bay.all()] == [False, True]
@@ -139,10 +139,10 @@ def test_a_loadout_stays_when_its_ship_goes(bay):
     [
         ({"at": []}, "Where"),
         ({"at": ["left/gun"], "cls": "NOPE"}, "game files"),
-        ({"at": ["left/gun"], "part": "shield"}, "doesn't go"),
-        ({"at": ["left/gun"], "ship": "x"}, "isn't a ship of yours"),
-        ({"at": ["left/gun"], "id": "x"}, "isn't there"),
-        ({"at": ["drive"], "part": ""}, "part of the ship"),
+        ({"at": ["left/gun"], "part": "shield"}, "doesn't fit"),
+        ({"at": ["left/gun"], "ship": "x"}, "Not one of your ships"),
+        ({"at": ["left/gun"], "id": "x"}, "Loadout not found"),
+        ({"at": ["drive"], "part": ""}, "is fixed"),
     ],
 )
 def test_what_cant_be_done_changes_nothing(bay, body, why):
@@ -153,7 +153,7 @@ def test_what_cant_be_done_changes_nothing(bay, body, why):
 
 def test_a_loadout_needs_the_ships_mounts(bay):
     bay.lists.mounts.ships.clear()
-    with pytest.raises(ValueError, match="mounts first"):
+    with pytest.raises(ValueError, match="No mount data"):
         bay.fit("left/gun", "gun_b")
 
 
@@ -311,9 +311,9 @@ def test_a_livery_is_a_part_of_the_loadout(bay):
     bay.do("undo", rev=out["undo"])
     assert bay.shown(lid)["livery"]["name"] == "Solar Winds"
     for body, why in (
-        ({"id": lid, "livery": "p2"}, "on it already"),
-        ({"id": copy, "livery": "p9"}, "doesn't list"),
-        ({"cls": "KITE", "livery": ""}, "on it already"),
+        ({"id": lid, "livery": "p2"}, "already equipped"),
+        ({"id": copy, "livery": "p9"}, "no longer listed"),
+        ({"cls": "KITE", "livery": ""}, "already equipped"),
     ):
         with pytest.raises(ValueError, match=why):
             bay.do("livery", **body)

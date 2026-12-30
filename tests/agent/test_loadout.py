@@ -130,13 +130,13 @@ def test_a_place_is_emptied_and_filled():
 @pytest.mark.parametrize(
     ("at", "cls", "why"),
     [
-        ("left/gun", "shield", "doesn't go"),
-        ("left/gun", "gun_s2", "doesn't go"),
-        ("left/gun", "nothing", "doesn't go"),
-        ("left/gun", "gun", "already"),
-        ("drive", "", "part of the ship"),
-        ("nowhere", "gun", "isn't on this ship"),
-        ("left/class_2", "gun", "isn't on this ship"),
+        ("left/gun", "shield", "doesn't fit"),
+        ("left/gun", "gun_s2", "doesn't fit"),
+        ("left/gun", "nothing", "Doesn't fit"),
+        ("left/gun", "gun", "Already equipped"),
+        ("drive", "", "is fixed"),
+        ("nowhere", "gun", "not found on this ship"),
+        ("left/class_2", "gun", "not found on this ship"),
     ],
 )
 def test_what_cant_be_done_is_refused(at, cls, why):

@@ -77,7 +77,7 @@ One word for one thing. If you change a term, change it everywhere.
 | Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | マウント (never スロット, which is a mining pod's or a module's) |
 | a ship's part | パーツ |
-| as it comes / comes with it / comes empty | 標準状態 / 標準装備 / 標準では空 |
+| as it comes / comes with it / comes empty | 標準状態 / 標準装備 / 標準装備：なし |
 | goes on / goes inside / fits | 取り付けられる / 内部に取り付ける / 適合する |
 | gun / gun mount / turret / missile rack / bomb rack | 銃 / 銃マウント / タレット / ミサイルラック / 爆弾ラック (the game's) |
 | shield (the part) / power plant / cooler | シールドジェネレーター / 動力装置 / クーラー (the game's) |
@@ -86,12 +86,12 @@ One word for one thing. If you change a term, change it everywhere.
 | pod (the same word as Quarry's) / module / tool arm / flight blade / interdiction device | ポッド / モジュール / ツールアーム / フライトブレード / 量子実行装置 |
 | livery | ペイント (the game's) |
 | loadout | ロードアウト (the game's) |
-| fit / fitted / on it, on it now / take out | 装着 / 装着済み / 装着中 / 取り外す |
-| a livery: put it on / on it now | 適用する / 適用中 |
+| equip / equipped, just done / equipped / unequip | 装着 / 装着済み / 装着中 / 取り外す |
+| a livery: equip / equipped | 適用 / 適用中 |
 | painted (the 3D ship in its colors) / the paint it comes in | 塗装 / 標準の塗装 |
 | back to stock | 標準に戻す |
 | grade / class (a part's) | グレード / 分類 |
-| to get (parts a loadout still takes) | 未入手 |
+| needed (parts a loadout still takes) | {n}個必要 |
 | salvo | 斉射 |
 | a ship's size | ビークル / スナブ / 小型 / 中型 / 大型 / 主力艦 |
 | damage / a second / a shot / range / rate of fire | ダメージ / 毎秒 / 1発 / 射程 / 発射速度 |
@@ -158,9 +158,9 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 12. マウント (mount), and the parts' names against the game's own: 銃, 銃マウント, 量子実行装置, シールドジェネレーター.
 13. A destroyed ship (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 破壊された, 再請求, and 空の状態で引き続きあなたのものです for "stays yours, empty".
 14. 拾得 for loot, now a way to get a line too (拾得する, 残り3を拾得), and the ten places under `market.loot.kind.*`. Players may say ルート or the English names.
-15. A part's figures (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (毎秒ダメージ 350), units stay as they are (s, m, km, kN), and a rate of fire is 毎分750発. The short ones a pilot would know better: 持続時 (sustained), 復帰まで (back after), 安全解除まで (arms after), 全力が届く距離 (full force to), ディストーション耐久 (distortion it takes).
+15. A part's figures (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (毎秒ダメージ 350), units stay as they are (s, m, km, kN), and a rate of fire is 毎分750発. The short ones a pilot would know better: 持続時 (sustained), 復帰時間 (recovery time), 起爆準備時間 (arming time), 全力が届く距離 (full-force range), ディストーション限界 (distortion limit).
 16. Where a mount is (`spacedock.where.*`): 機首, 機首下 (chin), 翼, 翼端, 胴体, 尾部, 腹部.
-17. Loadouts (`spacedock.loadouts.*`, `spacedock.fit.*`, `error.spacedock.*`): ロードアウト, and 装着中 for all of "On it", "On it now" and "This is on it now" (今これを装着している), whether it's a part on a mount or a loadout on your ship. A livery is 適用中 instead, because a paint isn't 装着. 装着済み is "Fitted", on the button and in the Ledger.
+17. Loadouts (`spacedock.loadouts.*`, `spacedock.fit.*`, `error.spacedock.*`): ロードアウト, and 装着中 for "Equipped", whether it's a part on a mount or a loadout on your ship, and 装着中として記録 for "Mark as equipped", which only changes the records. A livery is 適用中 instead, because a paint isn't 装着. 装着済み is "Fitted", on the button and in the Ledger.
 18. 未入手 for what a loadout still takes (未入手3個, 未入手のパーツ4個), where Requisitions says 残り3を入手 for a line.
 19. 塗装 for the 3D ship shown in its colors (the button beside ホログラム) and 標準の塗装 for the paint a ship comes in, beside ペイント for a livery.
 20. ポッド for a mining ship's pod, everywhere in Quarry, the Ledger and Spacedock (it was バッグ until the app took the game's word). The Ledger's small tile says POD.
@@ -222,7 +222,7 @@ How they're written:
 - **What a device did** (`error.notice.*`) follows the device's name. The frame `act.device.did` was `{device} {did}` and is now `{device}：{did}`, and each string is a ました sentence without 。: レイアのタブレット：あなたのレイアウトを変更しました.
 - **Capture Cargo** is 貨物キャプチャ, the tool's name on Quarry's page, here too.
 - **What a tool did** (`error.<tool>.did_*`) is a ました sentence with its 。: {ship}を削除しました。 A line on the page is one or more of them with a space between. One that says what something is now, after its name, has a full-width colon: {name}：現在は{place}にあります。
-- **What Spacedock did** (`error.spacedock.did_*`) starts with the loadout's name and a full-width colon where the English does ({loadout}：{part}を装着しました。). The sentences about the Ledger that follow say パーツ{count}個 for one and for many, and "it" is この船. A loadout that's on a ship is a state, not something done: {ship}は{loadout}を装着しています。
+- **What Spacedock did** (`error.spacedock.did_*`) starts with the loadout's name and a full-width colon where the English does ({loadout}：{part}を装着しました。). The sentences about the Ledger that follow say パーツ{count}個 for one and for many, and "it" is この船. A loadout marked as equipped is {loadout}を{ship}に装着中として記録しました。, since nothing happens in the game.
 - **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`) is a few words with no 。, listed after 持っています and a full-width colon: {ship}に装着, {holder}の中（{place}）, {list}用に入手, 場所未指定. "For a ship" after a sentence is in brackets: （{ship}用）。
 - **A list of names** ({bags}, {materials}, {lines}) comes joined as ポッド1、ポッド2、ポッド3 and takes a particle that fits one name or several: {bags}を削除しました。 After it, "plus" is と、.
 - **One and many** are two codes in English (`did_ship_lost_bag`, `did_ship_lost_bags`). Japanese says both the same way, with a counter after the number: ポッド{count}個, アイテム{count}個, スクリーンショット{count}枚, {most}隻.

@@ -426,17 +426,17 @@ def old_moves(m: fitting.Moves, at: str) -> str:
     out = []
     if on:
         more = f", {add} added to your Ledger" if add else ""
-        out.append(f"{parts(on)} moved onto it{more}.")
+        out.append(f"{parts(on)} moved to the ship{more}.")
     elif add:
         out.append(f"{parts(add)} added to your Ledger.")
     if off:
-        out.append(f"{parts(off)} taken off, now {at or 'with no place said'}.")
+        out.append(f"{parts(off)} unequipped, {f'now {at}' if at else 'with no location'}.")
     if len(m.kept) == 1:
         out.append(f"The {m.kept[0]} you had is another ship's, and stays there.")
     elif m.kept:
         out.append(f"{len(m.kept)} you had are other ships', and stay there.")
     if n := sum(k for x in (*m.on, *m.add) for _, k in x.counts):
-        out.append(f"{n} of them count{'s' if n == 1 else ''} for your list.")
+        out.append(f"{parts(n)} assigned to your list.")
     return " ".join(out)
 
 
@@ -463,7 +463,8 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
             assert said == old_moves(moves, at)
             assert as_a_page_would(said.told) == said
     for name, already in itertools.product((None, "Hunter"), (False, True)):
-        was = f"{name or 'What it comes with'} is on Kite{'' if already else ' now'}."
+        did = "updated" if already else "marked as equipped"
+        was = f"{name or 'Stock loadout'} {did} on Kite."
         assert Spacedock._on_said(name, "Kite", already) == was
     dock = SimpleNamespace(ledger=SimpleNamespace(called=lambda eid: eid))
     pod = ("Pod 1", "Pod 2", "My pod")
@@ -471,9 +472,9 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
         named = lambda n: f"{', '.join(pod[: n - 1])} and {pod[n - 1]}" if n > 1 else pod[0]  # noqa: E731
         was = [f"{named(on)} on Kite."] if on else []
         if full:
-            has = "has ore in it, so it stays" if full == 1 else "have ore in them, so they stay"
-            was.append(f"{named(full)} {has} on.")
-        was += [f"The rack has no room for {over} of its pods."] if over else []
+            does = "stays on: contains" if full == 1 else "stay on: contain"
+            was.append(f"{named(full)} {does} ore.")
+        was += [f"{over} pod{'' if over == 1 else 's'} not equipped: rack full."] if over else []
         rack = fitting.Rack(full=pod[:full], over=over)
         said = sentences(*Spacedock._rack_said(dock, "Kite", rack, list(pod[:on])))
         assert said == " ".join(was) and as_a_page_would(said.told) == said
@@ -481,7 +482,7 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     for here, done in itertools.product((None, gun), (1, 2)):
         what = here.name if here is not None else "Nothing"
         many = f"{done} × " if done > 1 and here is not None else ""
-        was = f"Hunter: {many}{what} fitted." if here else "Hunter: taken out."
+        was = f"Hunter: {many}{what} equipped." if here else "Hunter: part unequipped."
         assert Spacedock._fitted_said("Hunter", here, done) == was
 
 
@@ -772,7 +773,7 @@ def test_spacedock_says_what_was_fitted_and_what_the_ledger_took_up():
     yard = Yard()
     yard.have("Gun B", 3, place="Orison")
     out = yard.fit(["left/gun", "right/gun"], "gun_b")
-    assert out["said"] == "Loadout 1: 2 × Gun B fitted."
+    assert out["said"] == "Loadout 1: 2 × Gun B equipped."
     assert out["said_told"] == [
         {
             "code": "spacedock.did_fitted_many",
@@ -781,7 +782,7 @@ def test_spacedock_says_what_was_fitted_and_what_the_ledger_took_up():
     ]
     lid = out["loadout"]
     out = yard.fit("left", "gimbal_s2", id=lid)
-    assert out["said"] == "Loadout 1: Small fitted. Gun B came off with what was there."
+    assert out["said"] == "Loadout 1: Small equipped. Gun B unequipped with it."
     assert [t["code"] for t in out["said_told"]] == [
         "spacedock.did_fitted",
         "spacedock.did_came_off",
@@ -801,7 +802,7 @@ def test_spacedock_says_what_was_fitted_and_what_the_ledger_took_up():
     assert (shield["at"], shield["at_told"]) == ([], [])
     out = yard.do("fitted", id=lid, ship=yard.kite)
     assert out["said"] == (
-        "Loadout 1 is on Kite now. 2 parts moved onto it, 1 added to your Ledger."
+        "Loadout 1 marked as equipped on Kite. 2 parts moved to the ship, 1 added to your Ledger."
     )
     assert out["said_told"] == [
         {"code": "spacedock.did_on_now", "values": {"loadout": "Loadout 1", "ship": "Kite"}},
@@ -814,7 +815,10 @@ def test_spacedock_says_what_was_fitted_and_what_the_ledger_took_up():
         ({"code": "spacedock.where_on", "values": {"ship": "Kite"}},),
     )
     out = yard.do("fitted", cls="KITE", ship=yard.kite)
-    assert out["said"] == "What it comes with is on Kite now. 3 parts taken off, now at Lorville."
+    assert (
+        out["said"]
+        == "Stock loadout marked as equipped on Kite. 3 parts unequipped, now at Lorville."
+    )
     assert out["said_told"][1] == {
         "code": "spacedock.did_taken_off_many_at",
         "values": {"count": 3, "place": "Lorville"},

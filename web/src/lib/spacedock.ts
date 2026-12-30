@@ -411,7 +411,7 @@ export function figures(part: DockPart, own: DockPart | null): Figure[] {
   return rows.map((r) => ({ ...r, beside: beside(r.key, stats, own?.stats ?? null) }));
 }
 /** The message that says a figure with its number, in a mount's box ("350 damage per second",
- * "Aim assist to 978 m"): `spacedock.fig.<its key>`, with the number as `<n>{value}</n>`. One
+ * "978 m aim assist"): `spacedock.fig.<its key>`, with the number as `<n>{value}</n>`. One
  * the page has no such words for is said by its name as it comes (`{label}`). */
 export function figureKey(f: Pick<Figure, "key">): Key {
   const key = `spacedock.fig.${f.key}`;
@@ -560,7 +560,7 @@ export function aboutSaid(a: ShipAbout, price: (v: number) => string): string[] 
 /** How many loadouts a ship has, for its card. */
 export const loadoutsSaid = (many: number): string => (many ? t("spacedock.ship.loadouts", { n: many }) : "");
 
-/** What a loadout still takes, in words: "4 parts to get, 120,000 aUEC at the least". Each way
+/** What a loadout still takes, in words: "4 parts needed, from 120,000 aUEC". Each way
  * it can go is a message of its own (`spacedock.wants.*`), with no full stop at its end. */
 export function wantsSaid(wants: DockShip["wants"], price: (v: number) => string): string {
   if (!wants) return "";

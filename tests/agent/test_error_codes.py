@@ -1076,12 +1076,12 @@ def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
 
     lid = bay.fit("left/gun", "gun_b")["loadout"]
     assert refused("fit", cls="KITE", at=["left/gun"], part="shield_b", id=lid) == {
-        "error": "Shield B doesn't go there.",
+        "error": "Shield B doesn't fit this mount.",
         "code": "spacedock.part_doesnt_go_there",
         "values": {"part": "Shield B"},
     }
     assert refused("fit", cls="KITE", at=["left/gun"], part="no_such_part", id=lid) == {
-        "error": "That doesn't go there.",
+        "error": "Doesn't fit this mount.",
         "code": "spacedock.doesnt_go_there",
     }
     assert refused("fit", cls="KITE", at=["nowhere"], part="gun_b")["code"] == (
@@ -1094,13 +1094,13 @@ def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
     }
     bay.do("new", cls="KITE")
     assert refused("rename", id=lid, name="loadout 2") == {
-        "error": "There's another loadout called loadout 2.",
+        "error": "Name already in use: loadout 2.",
         "code": "spacedock.name_taken",
         "values": {"name": "loadout 2"},
     }
     assert refused("fitted", id=lid)["code"] == "spacedock.which_ship"
     assert refused("delete", id="nope") == {
-        "error": "That loadout isn't there any more.",
+        "error": "Loadout not found.",
         "code": "spacedock.loadout_gone",
     }
     assert refused("new", cls="NOPE") == {

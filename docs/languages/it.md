@@ -109,8 +109,8 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | livery / the paint it comes in | livrea / la verniciatura di serie |
 | painted (the 3D ship) | verniciata |
 | loadout (the parts picked for a ship in Spacedock) | equipaggiamento |
-| fit a part / fitted / take out | montare / montato / togliere |
-| on it now (a part / a livery / a loadout on your ship) | Montato ora / Applicata ora / Sulla nave |
+| equip / equipped / unequip | montare / montato / smontare |
+| equipped (a part, a loadout / a livery) | Montato / Applicata |
 | grade / class (a part's) | grado / classe |
 | salvo | salva |
 
@@ -164,7 +164,7 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happen
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Italian has no names for them yet, so these are this file's: "Zone contese", "Centri di distribuzione", "Strutture Onyx", "Piattaforme laser orbitali", "Centri dati Farro", "Complessi Lazarus", "Stazioni QV Breaker", "Stazioni di estrazione QV", "Stazioni logistiche QV", "Assedio di Orison".
 34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Il sito vede così il tuo indirizzo IP e quali navi scegli qui." These ask for trust and must say exactly what the English says.
 35. **A destroyed ship:** "Distrutta", "La richiederai di nuovo all’assicurazione", "resta tua, vuota". The game's "Claim" is "Richiesta".
-36. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Fuoco continuo" for Sustained, "Danni per colpo", "Riprende dopo", "Guida" for what a missile follows, "Sezione radar" for cross section, "A regime in" for a quantum drive's spool and "Recupero" for its cooldown, "Energia prodotta" and "Energia consumata" for power, "Salute propria" for a part's own health.
+36. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Fuoco continuo" for Sustained, "Danni per colpo", "Tempo di recupero", "Guida" for what a missile follows, "Sezione radar" for cross section, "A regime in" for a quantum drive's spool and "Recupero" for its cooldown, "Energia prodotta" and "Consumo di energia" for power, "Salute del componente" for a part's own health.
 37. **What a mining laser changes about a rock** (`item.stat.rock.*`) follows the game's mining screen: "Finestra di carica", "Indice di carica", "Aggregamento", "Danno da frantumazione", "Indice di sovraccarico".
 38. **Where a mount is** (`spacedock.where.*`): "muso", "mento", "punta alare", "fusoliera", "ventre", and "prua" and "poppa" for front and rear.
 39. **"elenco" for Quarry's list of ships** ("Fuori elenco", "resta nell’elenco"), since "lista" is a list in Requisitions.
@@ -172,12 +172,12 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happen
 Spacedock's loadouts, liveries, a loadout's totals and the one question about FleetYards were added on 2026-12-26, by a machine too:
 
 40. **"equipaggiamento" for a loadout,** the game's own word ("Equipaggiamento della nave"). Quarry's "dotazione" stays for the pods a ship carries.
-41. **"Montato" for fitted,** with "Monta" and "Togli" on the buttons, "Montato ora" for the part on a mount now and "Niente montato" for an empty one. "Di serie" stays for what the ship comes with ("Rimetti quello di serie").
-42. **Three ways to say "on it now",** by what is on the ship: "Montato ora" for a part, "Applicata ora" for a livery ("Applicala" puts it on), and "Sulla nave" for the loadout your real ship has ("Ora sulla nave c’è questo", "È sulla tua nave ora").
-43. **"livrea" for a livery and "verniciatura" for paint:** "La verniciatura di serie" for the paint a ship is sold in, "Verniciata" for the 3D ship in its colors. The game's label for the paint slot is "Verniciatura", and its descriptions say "livrea".
+41. **"Montato" for fitted,** with "Monta" and "Smonta" on the buttons, "Segna come montato" for what only changes the records, and "Niente montato" for an empty one. "Di serie" stays for what the ship comes with ("Rimetti quello di serie").
+42. **Two ways to say "equipped",** by what is on the ship: "Montato" for a part or a loadout, and "Applicata" for a livery ("Applica" puts it on).
+43. **"livrea" for a livery and "verniciatura" for paint:** "Verniciatura di serie" for the paint a ship is sold in, "Verniciata" for the 3D ship in its colors. The game's label for the paint slot is "Verniciatura", and its descriptions say "livrea".
 44. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Un sì vale per tutto ciò che Starglance mostra da lì", "FleetYards.net vede così il tuo indirizzo IP e quali navi e oggetti apri." These ask for trust and must say exactly what the English says.
-45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Il componente {part} è venuto via con ciò che c’era lì.", "{count} componente spostato sulla nave, {added} in più nel tuo Ledger." where the second number may be one or several, "Su {ship} c’è ciò che ha di serie."
-46. **A loadout's totals** (`spacedock.total.*`): "Danni per salva", "Fuoco continuo", "Energia consumata al massimo", "A regime in", "Minerale che contiene".
+45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Smontato insieme: {part}.", "{count} componente spostato sulla nave, {added} in più nel tuo Ledger." where the second number may be one or several, "Equipaggiamento di serie segnato come montato su {ship}."
+46. **A loadout's totals** (`spacedock.total.*`): "Danni per salva", "Fuoco continuo", "Consumo di energia max.", "A regime in", "Capacità di minerale".
 47. **A mining module's figures** (`spacedock.fig.*`) use the game's mining words after "di": "di finestra di carica", "di indice di carica", "di aggregamento", "di danno da frantumazione", "di indice di sovraccarico".
 48. **Views of the 3D ship:** "Angolata", "Dall’alto", "Di lato", and "Ologramma" beside "Verniciata".
 49. **A ship's size** (`spacedock.about.size.*`) is feminine, as on the Hangar page: "Piccola", "Media", "Grande". "Snub" and "Capital" stay; the game says "ausiliario" and "Vascello di punta".
