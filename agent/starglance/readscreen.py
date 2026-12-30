@@ -346,7 +346,7 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             unread.append(ln)
             continue
         key = (ln.what, ln.kind, q)
-        lines[key] = round(lines.get(key, 0.0) + ln.amount, 2)
+        lines[key] = round(lines.get(key, 0.0) + ln.amount, 3)
     if unread:
         names = [f"{u.what}{'' if u.quality is None else ' ' + str(u.quality)}" for u in unread]
         notes.append(

@@ -9,6 +9,7 @@
   import { lineKey, miningCall, oreColour, qualityLabel, scu, type MLine, type MShip } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import { shared } from "../../../lib/sales";
+  import { exact, LEAST, slack } from "../../../lib/scu";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Seg from "../../settings/Seg.svelte";
   import PlaceField from "../PlaceField.svelte";
@@ -43,17 +44,17 @@
   /** The lines of each ore, whatever their quality: the console pays for the ore. */
   const ores = $derived.by(() => {
     const by = new Map<string, MLine[]>();
-    for (const l of lines) if (l.amount >= 0.005) by.set(`${l.kind}|${l.what}`, [...(by.get(`${l.kind}|${l.what}`) ?? []), l]);
+    for (const l of lines) if (l.amount > LEAST) by.set(`${l.kind}|${l.what}`, [...(by.get(`${l.kind}|${l.what}`) ?? []), l]);
     return [...by].map(([key, own]) => {
       const name = own.length > 1 ? whatName(own[0]) : whatAt(own[0]);
       const got = typed[key] ?? "";
       const price = parseAmount(got);
       const rows = own.map((l) => {
         const k = lineKey(l);
-        const amount = typed[k] ?? typedAmount(Math.round(l.amount * 100) / 100);
+        const amount = typed[k] ?? typedAmount(exact(l.amount));
         const x = parseAmount(amount);
         // One quality of several can stay: 0, or nothing.
-        const bad = x == null ? own.length === 1 : Number.isNaN(x) || (x < 0.005 && (own.length === 1 || x !== 0)) || x > l.amount + 0.006;
+        const bad = x == null ? own.length === 1 : Number.isNaN(x) || (x <= LEAST && (own.length === 1 || x !== 0)) || x > l.amount + slack(l.amount);
         return { l, key: k, name: whatAt(l), amount, x: x ?? 0, bad };
       });
       const off = rows.find((r) => r.bad);

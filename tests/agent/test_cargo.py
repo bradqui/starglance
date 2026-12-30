@@ -599,7 +599,7 @@ def test_a_commodity_is_changed_by_the_scu_and_each_change_can_be_undone(hold_):
         ("move", {"amount": 0.75, "place": ME}, "0.75 SCU of Example Scrap: now on you."),
         ("used", {"amount": 1}, "1.00 SCU of Example Scrap: used."),
         ("lost", {}, "2.50 SCU of Example Scrap: lost."),
-        ("sold", {"amount": 0.5, "price": 900}, "0.50 SCU of Example Scrap: sold for 900 aUEC."),
+        ("sold", {"amount": 0.5, "price": 900}, "0.5 SCU of Example Scrap: sold for 900 aUEC."),
         ("known", {}, "Example Scrap: still there."),
         ("forget", {}, "Example Scrap is no longer recorded as yours."),
     ]:
@@ -617,6 +617,22 @@ def test_a_commodity_is_changed_by_the_scu_and_each_change_can_be_undone(hold_):
             hold_.do("used", id=eid, amount=bad)
     hold_.do("used", id=eid, amount=1.9999)
     assert eid not in hold_.all(), "a rounding's crumb isn't left behind"
+
+
+def test_a_few_thousandths_are_an_amount_like_any_other(hold_):
+    """Under 1 SCU the game counts in thousandths; from there up, what's shown has two places,
+    and typing that means all of it (decision 465.1)."""
+    eid = scrap(hold_, 0.012)
+    done = hold_.do("used", id=eid, amount=0.004)
+    assert done["said"] == "0.004 SCU of Example Scrap: used."
+    assert hold_.all()[eid]["n"] == 0.008
+    with pytest.raises(ValueError, match=r"You have 0\.008 SCU"):
+        hold_.do("used", id=eid, amount=0.01)
+    more = scrap(hold_, 1.236)
+    with pytest.raises(ValueError, match=r"You have 1\.24 SCU"):
+        hold_.do("used", id=more, amount=1.25)
+    assert hold_.do("used", id=more, amount=1.24)["said"] == "1.24 SCU of Example Scrap: used."
+    assert more not in hold_.all()
 
 
 def test_things_are_still_counted_in_whole_numbers(hold_):
