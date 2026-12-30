@@ -254,6 +254,9 @@
   /** On a phone a mount's page is under the ship, which stays in view close to it (decision 470.1). */
   const pinned = $derived(three && single && !coats && !!pick.at && pick.at !== TOGET);
   const panel = $derived(!!shown && !!pick.at && !pinned && (!coats || flank));
+  /** On a phone what's open is a page of its own (decision 48U.1): the ship's name, figures and
+   * loadouts are on the main view, and nothing of that is over it. */
+  const alone = $derived(phone.on && !!shown && !!pick.at && !instead);
   const livery = $derived(shown ? liveryBox(shown) : null);
   const coat = $derived(shown ? coatOf(shown, pick) : null);
   let coatState = $state<CoatState>("");
@@ -289,7 +292,8 @@
   leftOff({
     open: () => (single && coats ? LIVERY : single && (panel || pinned) ? `${pick.at} ${pick.part}` : null),
     row: (key) => root?.querySelector(`.mounts [data-at="${CSS.escape(key.split(" ")[0])}"]`),
-    top: (key) => (key === LIVERY || pinned ? root?.querySelector(".stage") : null),
+    // (Where nothing is over the ship, that's the page's own top.)
+    top: (key) => (!alone && (key === LIVERY || pinned) ? root?.querySelector(".stage") : null),
   });
 </script>
 
@@ -369,13 +373,13 @@
   </div>
 {/snippet}
 
-<div class="shop dock" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop dock" class:single class:alone class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed?.() || (socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none"))}</p>
   {:else if !fleet}
     <p class="wait">{t("spacedock.wait.files", { tool: toolName("spacedock"), remote: view.remote ? "yes" : "no" })}</p>
   {:else}
-    {#if !aside && !(single && panel)}
+    {#if !aside && !(single && panel) && !alone}
       {@render find()}
     {/if}
     <div class="cols" class:aside class:open={panel && !single && !flank && !instead} class:beside={panel && flank}>
@@ -415,7 +419,7 @@
           {:else if shipFailed}
             <p class="set-alert warn">{shipFailed()}</p>
           {:else if shown}
-            <div class="head">
+            {#if !alone}<div class="head">
               <div class="row">
                 <h2 class="display">{shown.name}</h2>
                 {#if have.length}<span class="chip on">{have.length > 1 ? t("spacedock.ship.have", { n: have.length }) : t("spacedock.ship.yours")}</span>
@@ -432,7 +436,7 @@
               {:else if missing.includes(shown.cls)}
                 <p class="note">{t("spacedock.model.missing")}</p>
               {/if}
-            </div>
+            </div>{/if}
             {#if three}
               <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={single && (coats || pinned)} near={pinned} folded={pinned && typed} {lead} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
@@ -474,6 +478,18 @@
 <style>
   .dock {
     scroll-margin-top: calc(var(--top-h, 46px) + 26px + var(--safe-top)); /* the top bar stays over the page */
+  }
+  /* Nor the button for another tool: the bar along the bottom has them all too, tapped again. */
+  :global(html.phone .tools:has(> .set-page > .alone) > .pick) {
+    display: none;
+  }
+  /* As far under the bar as it stays while the page scrolls (DockStage): it never moves at all. */
+  .alone .results:has(> :global(.stage)) {
+    padding-top: 1px;
+  }
+  .alone .results > :global(.stage),
+  .alone .results > .under {
+    border-top: 0;
   }
   .cols {
     position: relative;
