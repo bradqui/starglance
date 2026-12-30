@@ -640,7 +640,7 @@ class Cargo(Changing):
         if h["kind"] in COMMODITIES:
             shop = self.sessions.bought
             if h["kind"] != ORE and shop.materials.is_bare(h["what"]):
-                return shop.market.name(ORE, h["what"])  # as refined, from before (@@.1)
+                return shop.market.name(ORE, h["what"])  # as refined, from before (489.1)
             return shop.materials.gem(h["what"], h["kind"])
         if h["kind"] != "item":
             return None

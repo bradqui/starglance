@@ -269,7 +269,7 @@ class Catalog:
         self._find_twins()
 
     def fold(self, same: dict[str, str]) -> None:
-        """Which commodities are another one by a second name, by their ids here (decision @@.1).
+        """Which commodities are another one by a second name, by their ids here (decision 489.1).
         They're found by both names. Said again, it's that and no more."""
         for tid, (thing, other) in self._folded.items():
             self.goods[tid] = thing

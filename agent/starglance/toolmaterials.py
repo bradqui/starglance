@@ -141,7 +141,7 @@ class Materials:
         named = {own["name"].casefold() for own in trade}
         self.bare: set[str] = set()
         """Names of ore that nothing is made of: the game has it by the piece, with no refined one,
-        and nothing by its name without "(Ore)". So that name is the ore's too (decision @@.1)."""
+        and nothing by its name without "(Ore)". So that name is the ore's too (decision 489.1)."""
         for own in trade:
             name, ore = own["name"].casefold(), (_of_ore(own["name"]) or "").casefold()
             if ore and name in pieces and not own.get("raw") and ore not in named:

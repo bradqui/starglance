@@ -1819,7 +1819,7 @@ class Shopping(Changing):
         }
 
     def _called(self, need: sqlite3.Row) -> str:
-        """Its name: goods that are ore by its bare name say so (decision @@.1)."""
+        """Its name: goods that are ore by its bare name say so (decision 489.1)."""
         bought = self.sessions.bought
         if self._goods(need) and bought.materials.is_bare(need["what"]):
             return bought.market.name(ORE, need["what"])
