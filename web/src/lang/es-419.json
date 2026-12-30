@@ -574,7 +574,7 @@
   "fleetyards.mounts.at_pc": "Puedes activarlo en la PC, en {settings}, en {display}.",
   "spacedock.total.shield": "Estado del escudo",
   "req.bought.ask.label": "¿Agregar más?",
-  "req.bought.ask.said": "{how, select, one_one {¿Agregar otro?} one_many {¿Agregar otro? Acabas de comprar {bought}.} many_one {¿Agregar {amount} más? Acabas de comprar uno.} many_many {¿Agregar {amount} más? Acabas de comprar {bought}.} other {¿Agregar {amount} más? Acabas de comprar {bought}.}}",
+  "req.received.more": "{how, select, one_one {¿Agregar otro?} one_many {¿Agregar otro? Acabas de recibir {got}.} many_one {¿Agregar {amount} más? Acabas de recibir uno.} many_many {¿Agregar {amount} más? Acabas de recibir {got}.} other {¿Agregar {amount} más? Acabas de recibir {got}.}}",
   "req.bought.ask.yes": "{one, select, yes {Agregar 1 más} other {Agregar {amount} más}}",
   "req.bought.same": "Ya asignado. No se agregó nada.",
   "sell.after.log.material": "Venta{placed, select, yes { en {place}} other {}}, {when}, por unos {got} aUEC. El juego no la confirmó.",

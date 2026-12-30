@@ -5,6 +5,8 @@ import json
 
 import pytest
 from starglance.buying import Bought, Sold
+from starglance.errors import Invalid
+from starglance.looting import Looted
 from starglance.toolkit import Ask
 from starglance_shared import uex
 from starglance_shared.prices import Thing
@@ -80,6 +82,58 @@ def test_a_purchase_ticks_the_line_that_wants_it(shop):
     assert row(shop)["counts"] == [
         {"need": line["id"], "list": "Shopping list", "n": 2, "done": False}
     ]
+
+
+def loot(shop: Shop, n: int = 1) -> str:
+    shop.tools.looted(Looted(shop.tick(), "example_shield", n, place="Example Outpost"))
+    return row(shop)["id"]
+
+
+def with_classes(shop: Shop) -> None:
+    """The log has only a thing's class, when it's loot."""
+    shop.tools.bought.know(GOODS | {SHIELD_ID: GOODS[SHIELD_ID] | {"cls": "Example_Shield"}})
+
+
+def test_loot_ticks_the_line_that_wants_it_and_cost_nothing(shop):
+    with_classes(shop)
+    shop.add(SHIELD, 3)
+    loot(shop, 2)
+    line = shop.line(SHIELD)
+    assert (line["met"], line["left"]) == (2, 1)
+    (got,) = line["got"]
+    assert (got["n"], got["place"], got["by"], got["price"]) == (2, "On me", "looted", None)
+    assert not got["entered"] and shop.view()["spent"] == 0
+    buy(shop)
+    assert {(h["by"], h["price"]) for h in shop.line(SHIELD)["got"]} == {
+        ("looted", None),
+        ("bought", 4200),
+    }
+
+
+def test_loot_is_asked_about_where_purchases_are(shop):
+    with_classes(shop)
+    ledger(shop, "track_kind", kind="parts", on=False)
+    ledger(shop, "for_lists", how="ask")
+    shop.add(SHIELD, 2)
+    rid = loot(shop)
+    line = shop.line(SHIELD)
+    assert line["met"] == 0 and row(shop)["wanted"][0]["need"] == line["id"]
+    shop.do("count", need=line["id"], purchase=rid)
+    assert shop.line(SHIELD)["met"] == 1 and shop.line(SHIELD)["got"][0]["by"] == "looted"
+    ledger(shop, "not_for_list", id=loot(shop))
+    assert shop.line(SHIELD)["met"] == 1 and not row(shop)["wanted"]
+    ledger(shop, "not_bought", id=rid)
+    assert shop.line(SHIELD)["met"] == 0
+    with pytest.raises(Invalid):
+        shop.do("count", need=line["id"], purchase=rid)
+
+
+def test_loot_of_no_known_quality_is_not_for_a_line_that_wants_one(shop):
+    with_classes(shop)
+    shop.tools.tool("shopping")._least = lambda need, asked: 500
+    shop.add(SHIELD, 1)
+    loot(shop)
+    assert shop.line(SHIELD)["met"] == 0
 
 
 def test_more_than_the_line_wants_is_free_for_another(shop):
