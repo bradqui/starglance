@@ -601,6 +601,7 @@
   "ledger.blueprints.known.today": "{by, select, seen {Según el log del juego, lo conseguiste hoy.} other {Lo añadiste hoy.}}",
   "ledger.reputation.since.today": "{n, plural, one {{gained} de # contrato desde que lo definiste, hoy.} other {{gained} de # contratos desde que lo definiste, hoy.}}",
   "ledger.reputation.set.today": "Lo definiste hoy.",
+  "ledger.reputation.capture.help.pc": "Lee con OCR tu rango con una facción en una captura de pantalla de la aplicación Rep del juego. Compruébalo y luego establécelo. {read}: antes, en el juego, abre Rep en tu mobiGlas, selecciona la facción y su pestaña Career, y presiona Impr Pant. {timed}: haz clic en él, vuelve al juego, y la captura se hace cuando termina la cuenta regresiva. Ningún dato sale de tu PC.",
   "ledger.older.failed": "No se pudieron obtener los más antiguos.",
   "ledger.older.failed_n": "{n, plural, one {No se pudo obtener # más antiguo.} other {No se pudieron obtener # más antiguos.}}",
   "ledger.older.on_pc": "{n, plural, one {# más antiguo no está aquí: está en la PC.} other {# más antiguos no están aquí: están en la PC.}}",

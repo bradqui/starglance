@@ -1209,6 +1209,23 @@ class Cargo(Changing):
 
         return self._change("faction", work)
 
+    async def do_rank_capture(self, ask: Ask) -> dict:
+        """The Rep app's page of a faction, read as your rank to set (decision 48W.1); ``delay``: as
+        Capture Cargo's."""
+        from . import toolrankscreen
+
+        wait = ask.body.get("delay")
+        number = isinstance(wait, int | float) and not isinstance(wait, bool)
+        return await toolrankscreen.capture(
+            self, ask.desk, press=True, delay=float(wait) if number and 0 < wait <= 10 else 0.0
+        )
+
+    async def do_rank_read(self, ask: Ask) -> dict:
+        """The same from the newest screenshot, nothing pressed."""
+        from . import toolrankscreen
+
+        return await toolrankscreen.capture(self, ask.desk, press=False)
+
     def do_rank(self, ask: Ask) -> dict:
         """The rank you have with a faction now, by its place among its ranks, or your
         reputation itself (``amount``), which says the rank too; neither, you don't say. The

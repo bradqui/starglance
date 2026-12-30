@@ -1,0 +1,283 @@
+"""Your rank with a faction, read from the Rep app of the game's mobiGlas on its own screenshot
+(spec decision 48W.1; ``toolshots.py`` for taking it). What it says is a **suggestion** for the
+Ledger's reputation, never saved here.
+
+The app says a rank's name in words, and which one is yours only by how it's drawn: there's a frame
+around it, the bars of those before it are full, and its own is as full as you've come. Both are
+looked at, and only when they don't contradict each other is it said. How full the bar is isn't
+taken for a reputation: that would be a guess, and the Ledger makes none.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from statistics import median
+from typing import TYPE_CHECKING
+
+from . import toolshots
+from .errors import Did, did, telling
+from .ocr import Box, Reader
+from .screenshots import NoScreenshot, Part, cut
+from .screentext import nearest, without_private
+from .toolkit import Refused
+
+if TYPE_CHECKING:
+    import numpy as np
+    from PIL.Image import Image
+
+    from .localserver import LocalServer
+    from .toolcargo import Cargo
+
+PART = Part(x0=0.33, y0=0.14, y1=0.86)
+"""The player's name is in the bar at the app's foot, without a label to know it by. Left of this
+is the list of factions."""
+
+
+@dataclass
+class Tile:
+    """One rank as it's drawn."""
+
+    rank: int
+    at: Box
+    """The first line of its name."""
+    full: float | None = None
+    """How much of its bar is, from 0 to 1; None when no bar was found."""
+    framed: float = 0.0
+    """How much of the frame around the one that's yours was found."""
+
+
+@dataclass
+class Career:
+    """What the app says of one faction's kind of work."""
+
+    track: str
+    tiles: list[Tile] = field(default_factory=list)
+    rank: int | None = None
+    """None when it isn't clear."""
+
+
+def _squeezed(text: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", text.upper())
+
+
+# ---------------------------------------------------------------- which faction
+
+
+def _track(boxes: list[Box], tracks: dict[str, dict]) -> tuple[str, Box] | None:
+    """The faction's kind of work the page is about, and where that's said: both their names are
+    on it, the faction's the largest. None when no faction there is has both."""
+    heads = sorted(boxes, key=lambda b: -b.height)
+    factions: dict[str, list[str]] = {}
+    for key, x in tracks.items():
+        factions.setdefault(_squeezed(x["by"]), []).append(key)
+    for head in heads[:4]:
+        by, sure = nearest(_squeezed(head.text), factions)
+        if by is None or not sure:
+            continue
+        works = {_squeezed(tracks[k]["work"]): k for k in factions[by]}
+        under = sorted((b for b in boxes if b.cy > head.cy), key=lambda b: b.cy)
+        for b in under:
+            work, sure = nearest(_squeezed(b.text), works)
+            if work is not None and sure:
+                return works[work], b
+    return None
+
+
+# ---------------------------------------------------------------- its ranks
+
+
+def _tiles(boxes: list[Box], head: Box, ranks: list[dict]) -> list[Tile]:
+    """The ranks under their heading. A name can be in two lines, with what the rank gives under
+    it."""
+    names = {_squeezed(r["name"]): i for i, r in enumerate(ranks)}
+    under = sorted((b for b in boxes if b.y0 > head.y1), key=lambda b: b.cy)
+    out: dict[int, Tile] = {}
+    for b in under:
+        said, last, hit = _squeezed(b.text), b, None
+        for _ in range(3):
+            if said in names:
+                hit = names[said]  # the longest: "Guild" can go on as "Guild Steward"
+            nexts = (
+                x
+                for x in under
+                if 0 < x.cy - last.cy < 1.9 * last.height
+                and abs(x.x0 - last.x0) < last.height
+                and x is not last
+            )
+            if (last := next(nexts, None)) is None:  # type: ignore[assignment]
+                break
+            said += _squeezed(last.text)
+        if hit is not None and not any(_of(t.at, b) for t in out.values()):
+            out.setdefault(hit, Tile(hit, b))
+    return [out[i] for i in sorted(out)]
+
+
+def _of(first: Box, b: Box) -> bool:
+    """Whether a line belongs to a name that starts higher up ("Member" of "Junior Guild Member",
+    where there's a rank of that name too)."""
+    return 0 < b.cy - first.cy < 1.9 * first.height and abs(b.x0 - first.x0) < first.height
+
+
+# ---------------------------------------------------------------- which one is yours
+
+
+def _apart(tiles: list[Tile]) -> float | None:
+    """How far a rank is from the one beside it: what all the rest is measured by, for the text's
+    height isn't found as exactly. None when there's only one."""
+    gaps = []
+    for t in tiles:
+        row = [x.at.x0 for x in tiles if abs(x.at.cy - t.at.cy) < 3 * t.at.height]
+        if beside := [x - t.at.x0 for x in row if x - t.at.x0 > 2 * t.at.height]:
+            gaps.append(min(beside))
+    return median(gaps) if gaps else None
+
+
+def _look(picture: Image, tiles: list[Tile]) -> None:
+    """How full each rank's bar is, and whether there's a frame around it. By how much brighter
+    something is than what's behind it, never by its color: each maker's mobiGlas has its own."""
+    import numpy as np
+
+    apart = _apart(tiles)
+    if apart is None:
+        return
+    light = np.asarray(picture.convert("RGB"), dtype=np.int16).max(axis=2)
+    for t in tiles:
+        text = light[t.at.y0 : t.at.y1, t.at.x0 : t.at.x1]
+        if text.size:
+            behind = float(np.median(text))
+            # What's lit is about as light as the letters, and the rest isn't half that.
+            lit = max(30.0, 0.5 * (float(np.percentile(text, 97)) - behind))
+            t.full = _bar(light, t.at, apart, lit)
+            t.framed = _frame(light, t.at, apart, lit)
+
+
+def _bar(light: np.ndarray, at: Box, apart: float, lit: float) -> float | None:
+    """The bar is right over the name, from its left, and half as long as the ranks are apart."""
+    import numpy as np
+
+    y0, y1 = max(0, int(at.cy - 0.115 * apart)), int(at.cy - 0.035 * apart)
+    over = light[y0:y1, max(0, at.x0) : int(at.x0 + 0.5 * apart)]
+    if over.shape[0] < 4 or over.shape[1] < 40:
+        return None
+    rise = over.max(axis=0) - np.median(over, axis=0)
+    there = rise >= lit * 0.15
+    if there.mean() < 0.85:
+        return None
+    lit_up = rise[int(np.argmax(there)) :] >= lit
+    start = int(np.argmax(lit_up))
+    if not lit_up.any() or start > 0.03 * apart:
+        return 0.0  # a light behind it further along is none of it
+    rest = lit_up[start:]
+    end = int(np.argmin(rest)) if not rest.all() else rest.size
+    return end / rest.size if end >= 2 else 0.0
+
+
+def _frame(light: np.ndarray, at: Box, apart: float, lit: float) -> float:
+    """How much of both its sides is there: a thin line that's lit, left and right of the name
+    and what's over it."""
+    import numpy as np
+
+    y0, y1 = max(0, int(at.cy - 0.5 * apart)), int(at.cy)
+    found = []
+    for a, b in ((-0.24, -0.1), (0.65, 0.79)):
+        x0, x1 = max(0, int(at.x0 + a * apart)), int(at.x0 + b * apart)
+        side = light[y0:y1, x0:x1]
+        if side.shape[0] < 20 or side.shape[1] < 8:
+            return 0.0
+        rise = side.max(axis=1) - np.median(side, axis=1)
+        found.append(float((rise >= lit).mean()))
+    return min(found)
+
+
+FULL = 0.9
+
+
+def _by_bars(tiles: list[Tile], n: int) -> int | None:
+    """By the bars alone: those before yours are full, and those after it empty. The lowest rank's
+    can be empty too, for it isn't one you work up from."""
+    bars = {t.rank: t.full for t in tiles}
+    some = [i for i, full in bars.items() if full]
+    if not some:
+        return None
+    last = max(some)
+    if any((bars.get(i) or 0) < FULL for i in range(min(some), last)) or min(some) > 1:
+        return None
+    if any(bars[i] != 0 for i in bars if i > last):
+        return None
+    if (bars[last] or 0) < FULL or last == n - 1:
+        return last
+    return last + 1 if bars.get(last + 1) == 0 else None  # only just reached
+
+
+def _yours(tiles: list[Tile], n: int) -> int | None:
+    """The rank that's yours, of ``n``; None when that isn't clear."""
+    framed = [t.rank for t in tiles if t.framed >= 0.6]
+    if len(framed) > 1:
+        return None
+    by_bars = _by_bars(tiles, n)
+    if framed and by_bars not in (None, framed[0]):
+        return None
+    return framed[0] if framed else by_bars
+
+
+# ---------------------------------------------------------------- the whole of it
+
+
+def career(boxes: list[Box], picture: Image, tracks: dict[str, dict]) -> Career | None:
+    """What the page says; None when it's another one, or of a faction the files don't have."""
+    found = _track(boxes, tracks)
+    if found is None:
+        return None
+    ranks = tracks[found[0]]["ranks"]
+    out = Career(found[0], _tiles(boxes, found[1], ranks))
+    if out.tiles:
+        _look(picture, out.tiles)
+        out.rank = _yours(out.tiles, len(ranks))
+    return out
+
+
+def read(path: Path, reader: Reader, tracks: dict[str, dict]) -> Career:
+    """The career on the screenshot at ``path``. The list of factions and the bar at the foot
+    aren't given to OCR."""
+    picture = cut(path, PART)
+    out = career(without_private(reader.read(picture)), picture, tracks)
+    if out is None or not out.tiles:
+        raise NoScreenshot(
+            "No faction's ranks in the newest screenshot. In the game, open Rep on your mobiGlas, "
+            "select the faction and its Career tab, and capture again.",
+            "reputation.read_no_ranks",
+        )
+    return out
+
+
+async def capture(cargo: Cargo, desk: LocalServer, *, press: bool, delay: float = 0) -> dict:
+    """Your rank as a suggestion: nothing is saved. ``press`` and ``delay``: ``toolshots.take``."""
+    rep = cargo.sessions.reputation
+    if (reading := getattr(desk, "contracts", None)) is not None:
+        reading.touch()
+    if not rep.tracks:
+        raise Refused(
+            409,
+            "Starglance hasn't read the factions from the game's files yet. Try again in a moment.",
+            "reputation.read_not_yet",
+        )
+    tracks = dict(rep.tracks)
+    taken = await toolshots.take(
+        cargo,
+        desk,
+        lambda path, reader: read(path, reader, tracks),
+        toolshots.AnyScreen(),
+        press=press,
+        delay=delay,
+    )
+    got = taken.read
+    notes: list[Did] = list(taken.notes)
+    if got.rank is None:
+        notes.append(
+            did("It isn't clear which rank is yours. Select it here.", "reputation.note_unclear")
+        )
+    out = {"track": got.track, "rank": got.rank, "taken": taken.t}
+    out.update(telling("notes", notes))
+    return {"suggestion": out}

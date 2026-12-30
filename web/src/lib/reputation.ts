@@ -1,5 +1,6 @@
 // The reputation you gained with each faction, in the Ledger (spec decisions 401.1 to 402.2).
 import { fixed, t, whole } from "./lang/lang.svelte";
+import type { Sentence } from "./told";
 import { toolCall } from "./tools.svelte";
 
 /** A faction's kind of work, which has ranks of its own. */
@@ -70,6 +71,16 @@ export interface ReputationState {
   waiting: number;
   tracks: Gained[];
   unsure: Untold[];
+}
+
+/** Your rank as the game's Rep app has it (decision 48W.1): a suggestion, never saved by itself. */
+export interface RankRead {
+  track: string;
+  /** By its place among the ranks; null when it isn't clear which one is yours. */
+  rank: number | null;
+  notes: string[];
+  notes_told?: Sentence[][];
+  taken: number;
 }
 
 export const askFactions = () => toolCall<{ all: Faction[]; reads: boolean }>("cargo", { action: "factions" });

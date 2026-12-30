@@ -3,11 +3,12 @@
   // rank ahead is, and what your contracts gave (402.1, 402.2). Or a title whose faction the player has to say (401.2).
   import { age, days } from "../../../lib/finder.svelte";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { t } from "../../../lib/lang/lang.svelte";
-  import { cameTo, count, findTracks, nothing, parseRep, signed, toGo, toNext, way, type Faction, type ReputationState } from "../../../lib/reputation";
+  import { didSayAll } from "../../../lib/didsay";
+  import { t, when } from "../../../lib/lang/lang.svelte";
+  import { cameTo, count, findTracks, nothing, parseRep, signed, toGo, toNext, way, type Faction, type RankRead, type ReputationState } from "../../../lib/reputation";
   import { typedExample } from "../../../lib/typed";
 
-  let { of, s, all, now, back, writes, onpick, onclose }: { of: string; s: ReputationState; all: Faction[] | null; now: number; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
+  let { of, read = null, onleave, s, all, now, back, writes, onpick, onclose }: { of: string; /** What the game's own screen said (48W.1). */ read?: RankRead | null; onleave?: () => void; s: ReputationState; all: Faction[] | null; now: number; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
 
   const untold = $derived(of.startsWith("?") ? s.unsure.find((u) => u.title === of.slice(1)) : undefined);
   const other = $derived(all?.find((f) => f.id === of));
@@ -16,6 +17,10 @@
   const ranks = $derived(x?.ranks ?? []);
   const part = $derived(at ? way(ranks, at) : null);
   const setRank = (rank: number | null) => void changeCargo({ action: "rank", track: of, rank });
+  const readAs = $derived(read?.rank == null || !ranks[read.rank] ? "unclear" : at?.rank === read.rank ? "same" : "new");
+  async function setRead() {
+    if (read?.rank != null && (await changeCargo({ action: "rank", track: of, rank: read.rank })) !== undefined) onleave?.();
+  }
   // The reputation, as it's typed; null: as it's counted.
   let typing = $state<string | null>(null);
   $effect(() => {
@@ -76,7 +81,16 @@
 {:else if x}
   <p class="sub">{x.work}</p>
   <h2 class="display">{x.by}</h2>
-  {#if at && at.should !== null}
+  {#if read}
+    <div class="ask" role="status">
+      <b>{t("ledger.reputation.capture.read", { as: readAs, rank: readAs === "unclear" ? "" : ranks[read.rank!].name, time: when(read.taken, { hour: "2-digit", minute: "2-digit" }) })}</b>
+      {#each didSayAll(read.notes, read.notes_told) as n, i (i)}<p>{n()}</p>{/each}
+      <div class="does">
+        {#if readAs === "new" && writes}<button type="button" class="set-btn primary" disabled={cargo.busy} onclick={setRead}>{t("ledger.reputation.capture.set")}</button>{/if}
+        <button type="button" class="set-btn" onclick={onleave}>{readAs === "new" ? t("kit.cancel") : t("kit.close")}</button>
+      </div>
+    </div>
+  {:else if at && at.should !== null}
     <div class="ask">
       <b>{t("ledger.reputation.should.title", { rank: ranks[at.should].name })}</b>
       <p>{t("ledger.reputation.should.ask")}</p>

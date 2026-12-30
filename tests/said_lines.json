@@ -247,6 +247,7 @@
 {"told": [{"code": "spacedock.did_fitted_many", "values": {"loadout": "Hunter", "count": 2, "part": "Gun B"}}], "english": "Hunter: 2 × Gun B fitted."},
 {"told": [{"code": "spacedock.did_fitted", "values": {"loadout": "Hunter", "part": "Gun B"}}], "english": "Hunter: Gun B fitted."},
 {"told": [{"code": "spacedock.did_taken_out", "values": {"loadout": "Hunter"}}], "english": "Hunter: taken out."},
+{"told": [{"code": "reputation.note_unclear"}], "english": "It isn't clear which rank is yours. Select it here."},
 {"told": [{"code": "bought.did_not_yours_cost_nothing"}], "english": "It isn't yours, and cost nothing."},
 {"told": [{"code": "tools.did_stays_on_list"}], "english": "It stays on the list, empty."},
 {"told": [{"code": "mining.did_ship_still_yours"}], "english": "It's still yours, empty."},

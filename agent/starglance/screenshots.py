@@ -16,11 +16,14 @@ from __future__ import annotations
 
 import time
 from pathlib import Path
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import Coded
 from .ocr import Box, Reader
 from .screentext import without_private
+
+if TYPE_CHECKING:
+    from PIL.Image import Image
 
 RECENT_S = 10 * 60
 """How old a screenshot may be to read: one taken for this, not last week's."""
@@ -69,13 +72,18 @@ def made_since(where: Path, since: float) -> Path | None:
     return max(shots, key=lambda p: p.stat().st_mtime) if shots else None
 
 
-def read(path: Path, reader: Reader, part: Part) -> list[Box]:
-    """The text in that part of a screenshot, without what's the player's own (their name and
-    their money). Nothing of the rest is given to OCR."""
+def cut(path: Path, part: Part) -> Image:
+    """That part of a screenshot, in memory."""
     from PIL import Image
 
     with Image.open(path) as im:
         w, h = im.size
         piece = im.crop((int(w * part.x0), int(h * part.y0), int(w * part.x1), int(h * part.y1)))
         piece.load()
-    return without_private(reader.read(piece))
+    return piece
+
+
+def read(path: Path, reader: Reader, part: Part) -> list[Box]:
+    """The text in that part of a screenshot, without what's the player's own (their name and
+    their money). Nothing of the rest is given to OCR."""
+    return without_private(reader.read(cut(path, part)))

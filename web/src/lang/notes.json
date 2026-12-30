@@ -3757,6 +3757,8 @@
   "ledger.reputation.about_title": { "note": "The hint on 'ledger.reputation.about'. How you stand: your reputation and rank with a faction, which the game shows only in its own app." },
   "ledger.reputation.show.yours": { "max": 10, "note": "One of two tabs: the factions you did contracts for." },
   "ledger.reputation.show.all": { "max": 12, "note": "One of two tabs: every faction the game's files have ranks for. {n} is how many." },
+  "ledger.reputation.capture.button": { "max": 26, "note": "A button on a phone or tablet: the game takes a screenshot of a faction's page in its Rep app, and Starglance reads your rank from it." },
+  "error.reputation.read_no_ranks": { "note": "Rep and Career are the game's own words, which are only read in English: leave them as they are." },
   "ledger.reputation.unsure.title": { "note": "A heading over contracts whose title more than one faction has, or none the game's files have." },
   "ledger.reputation.contracts": { "note": "One of a row's facts, after a dot." },
   "ledger.reputation.ago": { "note": "One of a row's facts: when the last contract was over. {age} is short, like '3 d' or '2 mo'. Today is 'market.age.today'." },

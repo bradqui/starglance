@@ -233,6 +233,8 @@ def cargo_samples(tools):
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
     tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
+    yield {"action": "rank_capture"}
+    yield {"action": "rank_read"}
     yield from bought_samples(tools, c)
     yield from boarded_samples(tools, c)
 
@@ -359,6 +361,8 @@ QUIET = {
         "blueprints",
         "recipe",
         "factions",
+        "rank_capture",
+        "rank_read",
         "purchases",
         "not_destroyed",
         "gone",
