@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, inertShare, marks, misfit, podKind, podShort, oreColour, sameBag, ownedTwin, parseQuality, rateOf, roomOf, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
+import { aboardSaid, addUp, andList, assignSlots, auec, bagNames, bagRows, bagsFor, bandOf, freePods, inertShare, loadSlots, marks, misfit, podKind, podShort, oreColour, sameBag, ownedTwin, parseQuality, rateOf, roomOf, saveSlots, scu, segments, shipChanges, spelled, thingsSaid, type MBag } from "./mining";
 import { alsoSaid } from "./tools.svelte";
 
 const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
@@ -15,7 +15,7 @@ const bag = (n: number, fill: number, extra: Partial<MBag> = {}): MBag => ({
   place: null,
   last_known: null,
   fill,
-  lines: fill ? [{ what: "Quantanium", kind: "ore", quality: 720, amount: fill, basis: "assumed" }] : [],
+  lines: fill ? [{ what: "Quantainium", kind: "ore", quality: 720, amount: fill, basis: "assumed" }] : [],
   mates: [],
   entered: null,
   ...extra,
@@ -52,6 +52,24 @@ describe("bagRows", () => {
   });
 });
 
+it("has an ore the app once spelled its own way as the one it is, with its color", () => {
+  expect(spelled(" quantanium", ["Gold", "Quantainium"])).toBe("Quantainium");
+  expect(rateOf({ Quantainium: 100 }, "Quantanium")).toBe(100);
+  const kept = { v: "" };
+  vi.stubGlobal("localStorage", { getItem: () => kept.v, setItem: (_: string, v: string) => (kept.v = v) });
+  saveSlots({ Quantanium: 3, Gold: 1 });
+  expect(loadSlots()).toEqual({ Quantainium: 3, Gold: 1 });
+  saveSlots({ Quantanium: 3, Quantainium: 5 });
+  expect(loadSlots()).toEqual({ Quantainium: 5 });
+  vi.unstubAllGlobals();
+});
+
+it("has the empty pods of a kind that are on no ship", () => {
+  const all = [bag(1, 0, { in: null }), bag(2, 3, { in: null }), bag(3, 0, { in: "s" }), bag(4, 0, { in: null, type: "other" })];
+  expect(freePods(all, { id: all[0].type }).map((b) => b.id)).toEqual(["b1"]);
+  expect(freePods(all, undefined)).toEqual([]);
+});
+
 describe("numbers", () => {
   it("adds lines up by what and quality", () => {
     const l = (what: string, q: number | null, amount: number) => ({ what, kind: "ore", quality: q, amount });
@@ -69,7 +87,7 @@ describe("numbers", () => {
     expect(["382", " 0 ", "", "1000", "1001", "5.5", "high"].map(parseQuality)).toEqual([382, 0, null, 1000, NaN, NaN, NaN]);
   });
   it("formats", () => {
-    expect([scu(0.001), scu(4.567), scu(23.45)]).toEqual(["0", "4.57", "23.4"]);
+    expect([scu(0), scu(0.001), scu(0.5), scu(4.567), scu(23.45)]).toEqual(["0", "0.001", "0.5", "4.57", "23.4"]);
     expect([auec(940), auec(160_400), auec(1_240_000)]).toEqual(["940", "160k", "1.24M"]);
     expect(bagNames([bag(3, 0), bag(5, 0), bag(8, 0)])).toBe("Pods 3, 5 and 8");
   });
@@ -77,10 +95,10 @@ describe("numbers", () => {
 
 describe("ore colours (decision 289.1)", () => {
   it("keep each ore's slot, give new ones free slots, and fold past eight into other", () => {
-    let s = assignSlots(["Quantanium", "Laranite"], {});
-    expect(s).toEqual({ Laranite: 1, Quantanium: 2 });
-    s = assignSlots(["Quantanium", "Laranite", "Agricium"], s);
-    expect([s.Laranite, s.Quantanium, s.Agricium]).toEqual([1, 2, 3]); // a new ore never repaints the others
+    let s = assignSlots(["Quantainium", "Laranite"], {});
+    expect(s).toEqual({ Laranite: 1, Quantainium: 2 });
+    s = assignSlots(["Quantainium", "Laranite", "Agricium"], s);
+    expect([s.Laranite, s.Quantainium, s.Agricium]).toEqual([1, 2, 3]); // a new ore never repaints the others
     s = assignSlots(["Agricium", "Bexalite"], s);
     expect(s.Agricium).toBe(3);
     expect(s.Bexalite).toBe(4); // a slot no ore has had, before one that's free again

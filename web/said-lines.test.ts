@@ -105,11 +105,13 @@ describe("what a tool said it did (lib/told.ts)", () => {
     expect(didSay(listed, CAME)()).toBe("Zak 3: precies ingevoerd.");
   });
 
-  it("writes a number as Python does", () => {
+  it("writes a number as the agent does", () => {
     const lost = (scu: number) => didSay([{ code: "mining.did_ship_lost_scu", values: { scu } }], CAME)();
     expect(lost(7.46)).toBe("7.46 SCU lost.");
     expect(lost(12)).toBe("12.00 SCU lost.");
-    expect(lost(-0)).toBe("-0.00 SCU lost.");
+    // Under 1 SCU every place it's kept with, and no zeros at the end (465.1).
+    expect([lost(0.004), lost(0.5), lost(0.999), lost(1)]).toEqual(["0.004 SCU lost.", "0.5 SCU lost.", "0.999 SCU lost.", "1.00 SCU lost."]);
+    expect(lost(-0)).toBe("0 SCU lost.");
     const got = (amount: number) => didSay([{ code: "shopping.did_got_scu", values: { amount, what: "Titanium" } }], CAME)();
     expect(got(2.5)).toBe("Got 2.5 SCU of Titanium.");
     expect(got(3)).toBe("Got 3 SCU of Titanium.");

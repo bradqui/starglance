@@ -187,7 +187,7 @@ def test_something_made_of_two_materials_names_both(led):
     with led.store.write() as db:
         rifle = thing(led, db, "item", "Karna rifle")
         gold = Source("session", "a", "craft", "Gold", 640)
-        quant = Source("session", "b", "craft", "Quantanium", 720)
+        quant = Source("session", "b", "craft", "Quantainium", 720)
         led.set_came(db, rifle, {gold: 0.12, quant: 0.05})
         assert led.came(rifle) == {gold: 0.12, quant: 0.05}, "not 71% and 29% of a rifle"
 

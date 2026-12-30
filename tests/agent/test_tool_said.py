@@ -21,12 +21,13 @@ from __future__ import annotations
 
 import itertools
 import json
+from types import SimpleNamespace
 
 import pytest
 from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
-from starglance.errors import did, listed, sentences, telling
+from starglance.errors import did, listed, scu, sentences, telling
 from starglance.goods import SORTS
 from starglance.ocr import Box
 from starglance.spacedock import Dock, Yours
@@ -66,12 +67,17 @@ def bags(*numbers: int) -> list[dict]:
 # ------------------------------------------------- the old way, for each family of sentences
 
 
+def signed(n: float) -> str:
+    """An amount in SCU with its sign: as it's written since decision 465.1."""
+    return f"{'-' if n < 0 else '+'}{scu(abs(n))}"
+
+
 def old_fmt(m: dict) -> str:
     """Update contents' lines, as ``Mining._said`` wrote them before there were codes."""
     if len(m) > 2:
-        return f"{sum(m.values()):+.2f} SCU"
+        return f"{signed(sum(m.values()))} SCU"
     return ", ".join(
-        f"{w}{'' if q is None or k == 'inert' else f' {q}'} {v:+.2f}"
+        f"{w}{'' if q is None or k == 'inert' else f' {q}'} {signed(v)}"
         for (w, k, q), v in sorted(
             m.items(),
             key=lambda x: (x[0][1] == "inert", x[0][0], -1 if x[0][2] is None else x[0][2]),
@@ -83,7 +89,7 @@ def old_thing(row: dict) -> tuple[str, float]:
     """``toolships.as_thing``, as it's written on main."""
     name = row["name"] or row["what"]
     if row["unit"] == "SCU":
-        return f"{row['amount']:.2f} SCU of {name}", 1
+        return f"{scu(row['amount'])} SCU of {name}", 1
     return name, row["amount"]
 
 
@@ -106,10 +112,10 @@ def old_aboard(rows: list[dict]) -> str:
     """What's in a ship, in a few words, as ``toolships.aboard_said`` wrote it."""
     bags = sum(r["kind"] == "bag" for r in rows)
     things = [r for r in rows if r["unit"] == "count" and r["kind"] != "bag"]
-    scu = sum(r["amount"] for r in rows if r["unit"] == "SCU")
+    load = sum(r["amount"] for r in rows if r["unit"] == "SCU")
     out = [f"{bags} pod{'' if bags == 1 else 's'}"] if bags else []
     out += [old_things(things)] if things else []
-    out += [f"{scu:.2f} SCU"] if scu > EPS else []
+    out += [f"{scu(load)} SCU"] if load > EPS else []
     return old_and(out) if out else ""
 
 
@@ -185,7 +191,7 @@ def test_update_contents_says_what_it_always_said():
             continue  # nothing to be worth anything
         text = f"Mined: {old_fmt(ore)}" if ore else "Mined: no ore"
         if inert:
-            text += f"; inert {inert:+.2f}"
+            text += f"; inert {signed(inert)}"
         if value:
             text += f" (≈ {value:,} aUEC at your rates)"
         assert tm._mined_said(ore, inert, value) == text + "."
@@ -268,7 +274,7 @@ def test_what_a_removed_ship_left_says_what_it_always_said():
             continue
         parts = [old_names(left)] if left else []
         if refined:
-            parts.append(f"{sum(h['amount'] for h in refined):.2f} SCU of refined material")
+            parts.append(f"{scu(sum(h['amount'] for h in refined))} SCU of refined material")
         if aboard:
             parts.append(old_things(aboard))
         said = tm._left_said(tm._bag_names(left), refined, aboard, "ARC-L1")
@@ -288,7 +294,7 @@ def test_what_a_removed_ship_left_says_what_it_always_said():
         (0, 0.001, 4),
         {"it": " in it ", "them": " in them ", "hold": " in its own hold "}.items(),
     ):
-        old = f" {amount:.2f} SCU in it is lost; what you mined still counts." if amount else ""
+        old = f" {scu(amount)} SCU in it is lost; what you mined still counts." if amount else ""
         old = old.replace(" in it ", words)
         assert "".join(f" {x}" for x in tm.Mining._lost_said(amount, where)) == old
 
@@ -311,14 +317,14 @@ def test_new_bags_say_what_they_always_said():
 
 def test_the_ledger_and_selling_say_what_they_always_said():
     h = "Example Shield"
-    shield = {"name": None, "what": h, "unit": "count"}
-    lot = {"name": None, "what": "Example Scrap", "unit": "SCU"}
+    shield = {"name": None, "what": h, "unit": "count", "kind": "item"}
+    lot = {"name": None, "what": "Example Scrap", "unit": "SCU", "kind": "commodity"}
     some = ((1, shield), (3, shield), (2.5, lot))
 
     def old_many(n: float, row: dict) -> str:
         """``toolcargo._many``, as it's written on main."""
         if row["unit"] == "SCU":
-            return f"{n:.2f} SCU of {row['what']}"
+            return f"{scu(n)} SCU of {row['what']}"
         return f"{n:g} × {row['what']}" if n > 1 else row["what"]
 
     wheres = (("Hauler", None), (None, "Lorville"), (None, ME))
@@ -437,9 +443,6 @@ def old_moves(m: fitting.Moves, at: str) -> str:
         out.append(f"{len(m.kept)} you had are other ships', and stay there.")
     if n := sum(k for x in (*m.on, *m.add) for _, k in x.counts):
         out.append(f"{n} of them count{'s' if n == 1 else ''} for your list.")
-    if m.pods:
-        its = "Its pod isn't" if m.pods == 1 else f"{m.pods} of its pods aren't"
-        out.append(f"{its} in Quarry: add {'it' if m.pods == 1 else 'them'} there.")
     return " ".join(out)
 
 
@@ -447,12 +450,11 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     """What the ledger took up with a loadout on a ship: every outcome a whole sentence, one
     part or several, wherever the ship is."""
     wheres = (("Hauler", None, "in Hauler"), (None, "Lorville", "at Lorville"), (None, None, ""))
-    for on, add, off, kept, counted, pods in itertools.product(
+    for on, add, off, kept, counted in itertools.product(
         (0, 1, 3),
         (0, 1, 2),
         (0, 1, 4),
         ([], ["Gun B"], ["Gun B", "Shield B"]),
-        (0, 1, 2),
         (0, 1, 2),
     ):
         counts = ((None, counted),) if counted else ()
@@ -461,7 +463,6 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
             [(None, off)] if off else [],
             [fitting.Added(("", "Gun B"), add, () if on else counts)] if add else [],
             kept,
-            pods,
         )
         for inside, place, at in wheres:
             said = sentences(*moves.says(inside, place))
@@ -470,6 +471,18 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     for name, already in itertools.product((None, "Hunter"), (False, True)):
         was = f"{name or 'What it comes with'} is on Kite{'' if already else ' now'}."
         assert Spacedock._on_said(name, "Kite", already) == was
+    dock = SimpleNamespace(ledger=SimpleNamespace(called=lambda eid: eid))
+    pod = ("Pod 1", "Pod 2", "My pod")
+    for on, full, over in itertools.product((0, 1, 3), (0, 1, 2), (0, 1, 2)):
+        named = lambda n: listed(pod[:n])  # noqa: E731
+        was = [f"{named(on)} on Kite."] if on else []
+        if full:
+            has = "has ore in it, so it stays" if full == 1 else "have ore in them, so they stay"
+            was.append(f"{named(full)} {has} on.")
+        was += [f"The rack has no room for {over} of its pods."] if over else []
+        rack = fitting.Rack(full=pod[:full], over=over)
+        said = sentences(*Spacedock._rack_said(dock, "Kite", rack, list(pod[:on])))
+        assert said == " ".join(was) and as_a_page_would(said.told) == said
     gun = FACTS.part("gun_b")
     for here, done in itertools.product((None, gun), (1, 2)):
         what = here.name if here is not None else "Nothing"

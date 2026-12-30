@@ -848,7 +848,7 @@ class Shopping(Changing):
     def do_quality(self, ask: Ask) -> dict:
         """The quality to aim for in a material, on this list. None: any."""
         need, least = self._need(ask), ask.body.get("quality")
-        if not self._material(need) or need["unit"] != "SCU":
+        if not self._material(need):
             raise Invalid("Bad request.", "request.bad")
         if least is not None and (
             isinstance(least, bool) or not isinstance(least, int) or not 1 <= least <= QUALITY_MAX
@@ -905,6 +905,7 @@ class Shopping(Changing):
                 "entry", self._bought(db, need, amount, place, None, t, by=CRAFTED), new=True
             )
             self.ledger.claim(db, FOR, need["id"], eid, amount, t)
+            self.sessions.take_up(db, touched, eid)
             if amount > 1:
                 said = did(
                     "Crafted {count} × {what}.",
@@ -1077,7 +1078,9 @@ class Shopping(Changing):
                 "{most} ships at once is the most.", "shopping.too_many_ships", most=MAX_SHIPS
             )
         place = self._text(ask, "place", 80) or None
-        quality = ask.body.get("quality") if weighed else None
+        # What's mined by hand comes in pieces, and has a quality too (decision 468.1).
+        graded = weighed or self._material(need)
+        quality = ask.body.get("quality") if graded else None
         if quality is not None and (
             isinstance(quality, bool)
             or not isinstance(quality, int)
@@ -1087,7 +1090,7 @@ class Shopping(Changing):
                 "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
             )
         least = self._least(need, self._asked(need))
-        if least and weighed and (quality or 0) < least:
+        if least and graded and (quality or 0) < least:
             raise Invalid(
                 "This list wants quality {least} or better.",
                 "shopping.quality_too_low",
@@ -1114,6 +1117,7 @@ class Shopping(Changing):
                 if (use := min(n, over)) > EPS:
                     self.ledger.claim(db, FOR, need["id"], eid, use, t)
                     over -= use
+                self.sessions.take_up(db, touched, eid)
             said = self._got_said(need["what"], amount, weighed, place)
             if weighed and amount - left > EPS:
                 rest = did(
@@ -1229,6 +1233,13 @@ class Shopping(Changing):
         from that purchase; with no price, it's something you had. ``price``: for each, or for all
         of it where it's weighed."""
         weighed = need["unit"] == "SCU"
+        kind, what, what_id = need["kind"], need["what"], need["what_id"]
+        if weighed:
+            # What a craft takes is on the list as refined, whatever it is (decision 448.1). Raw
+            # ore isn't what it takes, and what nobody knows is what the list says.
+            m = self.sessions.bought.materials.of(what, (what_id or "").removeprefix("uuid:"))
+            if m.known and m.kind in WEIGHED:
+                kind, what, what_id = m.kind, m.name, m.what_id or what_id
         led, whose = self.ledger, self.sessions.handle
         own = {**self._own(need), "price": round(price / n, 4) if weighed and price else price}
         if weighed:
@@ -1236,9 +1247,9 @@ class Shopping(Changing):
         own["by"] = by
         eid = led.add(
             db,
-            need["kind"],
-            need["what"],
-            what_id=need["what_id"],
+            kind,
+            what,
+            what_id=what_id,
             amount=n,
             t=t,
             source="entered",
@@ -1350,6 +1361,17 @@ class Shopping(Changing):
         ).fetchone()
         return row["name"] if row is not None else None
 
+    def remembers(self) -> set[tuple[str, str]]:
+        """What the finished lists have. Opened again, a list counts on it as before."""
+        return {
+            (FOR, r["id"])
+            for r in self.db.execute(
+                "SELECT n.id FROM needs n JOIN needs_lists l ON l.id = n.list_id "
+                "WHERE l.tool = ? AND l.state = 'done'",
+                (self.id,),
+            )
+        }
+
     def do_count(self, ask: Ask) -> dict:
         """A purchase counts for a line that wants it: the player's yes, where purchases are
         asked about. It goes in the Ledger if it isn't there. More than the line wants stays
@@ -1365,9 +1387,10 @@ class Shopping(Changing):
         def work(db, touched, t):
             touched("records", row["id"])
             if shop.left_out(row) > EPS:
-                eid = shop.keep(db, touched, row["id"], t)
-                for kind, line, _ in self.ledger.claims_on([eid]):  # it's for this line instead
-                    self.ledger.unclaim(db, kind, line, eid)
+                shop.keep(db, touched, row["id"], t)
+                for w in self.ledger.went([row["id"]]).get(row["id"], []):
+                    for kind, line, _ in self.ledger.claims_on([w.id]):  # for this line instead
+                        self.ledger.unclaim(db, kind, line, w.id)
             went = self.ledger.went([row["id"]]).get(row["id"], [])
             its = {w.id: w.amount for w in went if w.phase != "gone"}
             left = most = self._left(need)

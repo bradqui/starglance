@@ -34,20 +34,6 @@ class Sale(NamedTuple):
     """The ship it was sold from: a bag it was in can be gone when it's taken back."""
 
 
-def portions(held: list[float], amount: float) -> list[float]:
-    """``amount`` out of several by how much each holds, to three places, adding up to it."""
-    have = [round(x * 1000) for x in held]
-    total = sum(have)
-    want = min(round(amount * 1000), total)
-    out, seen, given = [], 0, 0
-    for x in have:
-        seen += x
-        upto = (2 * want * seen + total) // (2 * total) if total else 0  # rounded, halves up
-        out.append((upto - given) / 1000)
-        given = upto
-    return out
-
-
 def price_of(v: object, name: str) -> int:
     if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v <= MAX_PRICE:
         raise Invalid("{what}: how many aUEC did you get?", "sales.bad_price", what=name)
@@ -59,7 +45,16 @@ class Selling(Tool):
 
     asks = frozenset({"sales"})
 
-    sells: tuple[str, ...] = ()
+    def sold(self, db: sqlite3.Connection, h: sqlite3.Row, n: float, price: int, t: int) -> str:
+        # What's in a pod is taken back into its ship, when the pod is gone by then.
+        into = self.ledger.entry(h["container_id"]) if h["container_id"] else None
+        ship = (
+            into["container_id"]
+            if into is not None and into["kind"] == "bag"
+            else h["container_id"]
+        )
+        sale = Sale(h["what"], h["kind"], h["quality"], [(h["id"], n)], price, ship)
+        return self._sell(db, sale, why="sold", place=None, t=t)
 
     def do_unsell(self, ask: Ask) -> dict:
         return self.unsell(ask.text("id"))
@@ -73,7 +68,8 @@ class Selling(Tool):
 
     def _sell(
         self, db: sqlite3.Connection, sale: Sale, *, why: str, place: str | None, t: int
-    ) -> None:
+    ) -> str:
+        """The first of the entries that are gone, which the sale is kept on."""
         if why not in WHYS:
             raise Invalid("Was it sold, or handed in?", "sales.bad_why")
         led = self.ledger
@@ -103,6 +99,7 @@ class Selling(Tool):
         )
         data = {**d, "what": sale.what, "kind": sale.kind, "quality": sale.quality, "why": why}
         self.event(db, "sold", "holding", gone[0], data, t)
+        return gone[0]
 
     @staticmethod
     def _sold_said(why: str, total: float, whats: list[str], got: int) -> Did:

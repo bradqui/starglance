@@ -319,6 +319,18 @@ export const nearestOf = (m: DockMount): string[][] =>
     return [...p, ...steps.slice(1).map((_, i) => steps.slice(0, steps.length - 1 - i).join("/"))];
   });
 
+/** The line from a mount's row to its places on the ship (decision 447.1): straight out of the column,
+ * then there. Several places share it, and it parts near them, so no two leave one row side by side. */
+export function lineTo([x, y]: [number, number], spots: [number, number][], out: 1 | -1): string {
+  if (!spots.length) return "";
+  const n = (v: number) => v.toFixed(1);
+  const start = x + 14 * out;
+  const middle = [0, 1].map((i) => spots.reduce((sum, p) => sum + p[i], 0) / spots.length);
+  const [fx, fy] = spots.length > 1 ? [start + (middle[0] - start) * 0.7, y + (middle[1] - y) * 0.7] : middle;
+  const ends = spots.length > 1 ? spots.map((p) => `M${n(fx)} ${n(fy)}L${n(p[0])} ${n(p[1])}`).join("") : "";
+  return `M${n(x)} ${n(y)}H${n(start)}L${n(fx)} ${n(fy)}${ends}`;
+}
+
 /** The places that can be picked on the 3D ship, as ``placesOf``: all but the ship's own. */
 export const pickable = (mounts: DockMount[]): string[][] => mounts.flatMap((m) => [...(m.fixed ? [] : placesOf(m)), ...pickable(m.on)]);
 
@@ -484,6 +496,11 @@ export function sortsFor(parts: FitPart[]): { id: string; label: string }[] {
     ...(parts.some((p) => p.sold?.near) ? [{ id: "near", label: t("market.sort.near") }, { id: "price", label: t("market.sort.price") }] : []),
     { id: "name", label: t("market.sort.name") },
   ];
+}
+/** The parts whose name has every word that's typed, in any order; all of them with none. */
+export function partsLike(parts: FitPart[], typed: string): FitPart[] {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length ? parts.filter((p) => words.every((w) => p.name.toLowerCase().includes(w))) : parts;
 }
 export function sortParts(parts: FitPart[], by: string): FitPart[] {
   const value = (p: FitPart): number => {

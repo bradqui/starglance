@@ -6,6 +6,7 @@ import pytest
 from starglance.gamelog import Destroyed, LogState, parse_line
 from starglance.runtime import Pipeline
 from starglance.toolkit import Ask
+from starglance.toolledger import HAD
 from starglance.toolstore import ToolStore
 from starglance_shared.models import Aboard, Location
 
@@ -166,7 +167,7 @@ def test_quarrys_ship_moves_and_is_renamed_in_the_ledger(rig):  # noqa: F811
         ]
         assert now["session"] == was["session"]
 
-    with pytest.raises(ValueError, match="There's Example Shield in Prospector"):
+    with pytest.raises(ValueError, match="There's 2 things in Prospector"):  # and refined Gold
         do(tools, "move", id=p, place="Orison")
     moved = do(tools, "move", id=p, place="Orison", aboard="along")
     assert next(s for s in m.state()["ships"] if s["id"] == p)["place"] == "Orison"
@@ -195,8 +196,12 @@ def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F81
         do(tools, "forget", id=p, aboard="along")
     with pytest.raises(ValueError, match="There's 4 pods, Example Shield, and 11.00 SCU in Pros"):
         do(tools, "forget", id=p, still=False)
+    with tools.store.write() as db:
+        tools.ledger.put(db, p, ("Gold", "ore", 640), 1, {HAD: 1}, source="entered", t=T0)
     with pytest.raises(ValueError, match="can't stay behind"):
-        do(tools, "forget", id=p, still=False, aboard="stay")  # the refined Gold
+        do(tools, "forget", id=p, still=False, aboard="stay")  # raw ore in its own hold
+    with tools.store.write() as db:
+        tools.ledger.take(db, p, ("Gold", "ore", 640), 1, source="entered", t=T0)
     assert dump(tools) == before
     done = do(tools, "forget", id=p, still=False, aboard="along")
     assert done["said"] == (
@@ -207,16 +212,14 @@ def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F81
     tools.feed(snap(T0 + MIN, ship="Prospector", place="Orison"))  # you're still in it
     do(tools, "undo", rev=done["undo"])
     assert dump(tools) == before
-    gold = next(iter(tools.ledger.lines(p, "refined").values()))["id"]
-    with tools.store.write() as db:
-        tools.ledger.gone(db, gold, "sold", T0)
-    full = m.state()["ships"][0]["fill"]
-    before = dump(tools)
+    gold = next(iter(tools.ledger.lines(p, "refined").values()))
+    full = m.state()["ships"][0]["fill"] - gold["amount"]
     done = do(tools, "forget", id=p, still=False, aboard="stay")
     left = [b for b in m.state()["bags"] if b["in"] is None]
     assert len(left) == 4 and sum(b["fill"] for b in left) == full, "its bags keep their ore"
     assert {(b["how"], b["place"]) for b in left} == {("station", "Area18")}
     assert tools.ledger.entry(shield)["place"] == "Area18"
+    assert tools.ledger.entry(gold["id"])["place"] == "Area18", "a station takes refined material"
     assert m.state()["session"]["lost"] == 0
     do(tools, "undo", rev=done["undo"])
     assert dump(tools) == before

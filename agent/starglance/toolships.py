@@ -21,7 +21,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from .errors import Did, Names, did, listed, scu, sentences
+from .errors import Did, Names, Own, did, listed, scu, sentences
 from .toolledger import EPS, Key, rounded
 
 if TYPE_CHECKING:
@@ -42,6 +42,16 @@ def as_thing(row: sqlite3.Row) -> tuple[str, float]:
     if row["unit"] == "SCU":
         return did("{scu} SCU of {what}", "tools.lot_of", scu=scu(row["amount"]), what=name), 1
     return name, row["amount"]
+
+
+def pods(ledger, eids: Iterable[str]) -> Names:
+    """Pods as a sentence names them: "Pod 1, Pod 2 and Pod 3". The app made those names up, so
+    a page says each by its number."""
+    out = []
+    for name in (ledger.called(eid) or "" for eid in eids):
+        n = name.removeprefix("Pod ")
+        out.append(Own("bag", int(n), name) if name != n and n.isdecimal() else name)
+    return Names(out)
 
 
 @dataclass(frozen=True)
@@ -95,7 +105,7 @@ class Aboard:
         out = [f"{self.bags} pod{'' if self.bags == 1 else 's'}"] if self.bags else []
         if self.things:
             out.append(self.thing if self.thing is not None else f"{self.items} items")
-        return andlist([*out, *([f"{self.load:.2f} SCU"] if self.load > EPS else [])])
+        return andlist([*out, *([f"{scu(self.load)} SCU"] if self.load > EPS else [])])
 
     def told(self) -> dict:
         """The same as figures, for a page to say in its own language: how many pods, each
@@ -103,7 +113,7 @@ class Aboard:
         return {
             "bags": self.bags,
             "things": [{"name": name, "amount": rounded(n)} for name, n in self.things],
-            "scu": round(self.load, 2) if self.load > EPS else 0,
+            "scu": float(scu(self.load)) if self.load > EPS else 0,
         }
 
 

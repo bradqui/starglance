@@ -28,6 +28,7 @@ from .spacedock import Dock
 from .toolchanges import Changing, Said
 from .toolkit import Ask
 from .toolledger import FITTED, who
+from .toolships import pods as pods_said
 
 MAX_NAME = 60
 MOST = 200
@@ -152,7 +153,7 @@ class Spacedock(Changing):
         paint = Dock(lists).paint(cls, livery) if livery and lists is not None else None
         # Every tool is asked the same: none knows another.
         sid, tools = ship["id"], self.sessions.tools.values()
-        new, pods = self._pods(new, [w[:2] for t in tools for w in t.wears(sid) if w.on])
+        meant = [m for t in tools for m in t.meant(sid, cls)]
         catalog = getattr(lists, "catalog", None)
 
         def named(p: Part) -> loadout.Who:
@@ -160,33 +161,111 @@ class Spacedock(Changing):
             sold = catalog.find(p.id, p.name) if catalog is not None else None
             return p.id, sold.name if sold is not None else p.name
 
+        kinds = {c.lower() for c in self.sessions.ships.bags} if self.sessions.ships else set()
+        pods = [p for p in new if p.cls in kinds]
         return fitting.moves(
             self.ledger,
             ship,
-            [named(p) for p in new],
+            [named(p) for p in new if p.cls not in kinds],
             [(paint.id, paint.name)] if paint else [],
-            [m for t in tools for m in t.meant(sid, cls)],
+            meant,
             [a for t in tools for a in t.awaits(sid, cls)],
-            [named(p) for p in pods],
+            self._rack(lists, ship, cls, parts, pods, meant, named),
         )
 
-    def _pods(self, new: list[Part], worn: list[tuple[str, float]]) -> tuple[list, list]:
-        """A loadout's parts but its pods, and of those the ones that aren't among what another
-        tool keeps on the ship (``worn``): by the game's class, or for one of the player's own
-        kind by how much it holds."""
-        bags = {c.lower(): b.scu for c, b in self.sessions.ships.bags.items()} if new else {}
-        left, rest, out = list(worn), [], []
-        for p in new:
-            if p.cls not in bags:
-                rest.append(p)
+    def _rack(self, lists, ship, cls, parts, new, meant, named) -> fitting.Rack:
+        """What a loadout does to the pods on a ship. ``new``: those of its own that the ship
+        doesn't come with. The ones it comes with are nobody's to enter, as for any part: they
+        stay when they're on it, and none is added. One of the player's own kind goes by how
+        much it holds."""
+        facts, mounts = self.sessions.ships, getattr(lists, "mounts", None)
+        known = mounts.ships.get(cls) if mounts is not None else None
+        keeper = self.sessions.keeper("bag")
+        if facts is None or known is None or keeper is None:
+            return fitting.Rack()
+        holds = {c.lower(): b.scu for c, b in facts.bags.items()}
+        every = facts.full(known)
+        if not any(p.cls in holds for p in loadout.aboard(facts, every, {})):
+            return fitting.Rack()  # its places aren't among the ship's mounts: nothing says
+        left = [p.cls for p in loadout.aboard(facts, every, parts) if p.cls in holds]
+        worn = [w for t in self.sessions.tools.values() for w in t.wears(ship["id"])]
+
+        def fits(w, c: str) -> bool:
+            return w.cls.lower() == c if w.cls else w.holds == holds[c]
+
+        off, full, new = [], [], list(new)
+        for w in (w for w in worn if w.racked):
+            if (c := next((c for c in left if fits(w, c)), None)) is None:
+                (off if w.empty else full).append(w.id)
                 continue
-            has = next((w for w in left if w[0].lower() == p.cls), None)
-            has = has or next((w for w in left if not w[0] and w[1] == bags[p.cls]), None)
-            if has is None:
-                out.append(p)
+            left.remove(c)
+            if (p := next((p for p in new if p.cls == c), None)) is not None:
+                new.remove(p)
+        others = {m.entry for m in meant if not m.yours}
+        ours = {m.entry for m in meant if m.yours}
+        where = (ship["container_id"], ship["place"])
+
+        def likely(w) -> tuple:
+            """As for any part: in the ship already, then got for it, then where it is."""
+            r = self.ledger.entry(w.id)
+            near = any(where) and (r["container_id"], r["place"]) == where
+            return (not w.on, w.id not in ours, not near)
+
+        free = [w for w in worn if w.empty and not w.racked and w.id not in others]
+        free.sort(key=likely)
+        room, on, add = keeper.room(ship) + len(off), [], []
+        for p in new:
+            if len(on) + len(add) >= room:
+                break
+            if (w := next((w for w in free if fits(w, p.cls)), None)) is not None:
+                free.remove(w)
+                on.append((w.id, named(p)))
             else:
-                left.remove(has)
-        return rest, out
+                add.append(named(p))
+        over = len(new) - len(on) - len(add)
+        return fitting.Rack(tuple(on), tuple(add), tuple(off), tuple(full), over)
+
+    def _rack_said(self, ship: str, rack: fitting.Rack, onto: list[str]) -> list[Did]:
+        """Which pods are on it now, and why others aren't."""
+        out = []
+        if onto:
+            out.append(
+                did(
+                    "{bags} on {ship}.",
+                    "mining.did_bags_on",
+                    bags=pods_said(self.ledger, onto),
+                    ship=ship,
+                )
+            )
+        if len(rack.full) == 1:
+            out.append(
+                did(
+                    "{bags} has ore in it, so it stays on.",
+                    "spacedock.did_full_pod_stays",
+                    bags=pods_said(self.ledger, rack.full),
+                )
+            )
+        elif rack.full:
+            out.append(
+                did(
+                    "{bags} have ore in them, so they stay on.",
+                    "spacedock.did_full_pods_stay",
+                    bags=pods_said(self.ledger, rack.full),
+                )
+            )
+        if rack.over == 1:
+            out.append(
+                did("The rack has no room for 1 of its pods.", "spacedock.did_no_room_for_pod")
+            )
+        elif rack.over:
+            out.append(
+                did(
+                    "The rack has no room for {count} of its pods.",
+                    "spacedock.did_no_room_for_pods",
+                    count=rack.over,
+                )
+            )
+        return out
 
     # ------------------------------------------------------------ what was sent, checked
 
@@ -467,9 +546,13 @@ class Spacedock(Changing):
                 )
                 said = sentences(said, not_moved)
             else:
+                keeper = self.sessions.keeper("bag")
                 mine = {"tool": self.id, "whose": self.sessions.handle}
+                mine["put"] = keeper.put if keeper is not None else None
+                mine |= {"take_up": self.sessions.take_up, "onto": (onto := [])}
                 new = fitting.move(db, touched, self.ledger, whose, todo, t, **mine)
                 said = sentences(said, *todo.says(*self._where(whose)))
+                said = sentences(said, *self._rack_said(name, todo.rack, onto))
                 data |= {"on": [[x.row["id"], x.n] for x in todo.on], "added": new}
                 data |= {"off": [[r["id"], n] for r, n in todo.off]}
             return Said(said, "loadout", data["loadout"] or ship, data, data["loadout"])

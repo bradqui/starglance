@@ -9,6 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addToList, shopping, wantedOn, type ForShip } from "../../../lib/shopping.svelte";
   import { SHIPS } from "../../../lib/pictures";
+  import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import T from "../../T.svelte";
@@ -83,7 +84,7 @@
 {:else if item}
   <ItemPicture {item} {prefs}>
     <p class="sub">{item.section}{item.category !== item.section ? ` › ${item.category}` : ""}</p>
-    <h2 class="display">{item.name}</h2>
+    <h2 class="display">{nameSaid(item.name, item.category, item.twin)}</h2>
     {#if item.maker || item.note}<p class="sub">{[item.maker, noteSaid(item)].filter(Boolean).join(" · ")}</p>{/if}
   </ItemPicture>
   <ItemText name={item.name} id={item.id} ship={item.section === SHIPS} said />

@@ -22,7 +22,7 @@ from starglance_shared import Event, Snapshot, Status, Vitals
 from starglance_shared.shipid import has_entity, whole_id
 
 from . import client, game50, gamebuild, gamepass, gameproc
-from .buying import Bought, Sold
+from .buying import Bought, OreSold, Sold
 from .direct import STATES, Direct, Overlay, game_state
 from .errors import said
 from .events import EventDeriver
@@ -439,7 +439,7 @@ class Pipeline:
         return self._log.bought
 
     @property
-    def sold(self) -> list[Sold]:
+    def sold(self) -> list[Sold | OreSold]:
         """Everything the game's log so far says you asked to sell."""
         return self._log.sold
 

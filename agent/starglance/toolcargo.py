@@ -6,8 +6,9 @@ for it, with no store of its own: what it shows is what's in that one, whichever
 thing there, and which of them keep something about it.
 
 - **It changes the items no other tool runs** (decision 356.4), **and any ship of yours,**
-  whichever tool added it (380.4). Ore, bags, jobs and refined material are changed by the tool
-  that runs them, whose rules a bare change here would skip.
+  whichever tool added it (380.4), and refined material and raw ore that's in no pod or job
+  (442.1). Pods with what's in them, and jobs, are changed by the tool that runs them, whose
+  rules a bare change here would skip.
 - **What's in a ship that's moved or gone is asked about,** never dropped silently.
 """
 
@@ -25,12 +26,12 @@ from .toolblueprints import plain
 from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
-from .toolledger import COMMODITY, EPS, FITTED, ME, Users, placed, rounded
-from .toolmaterials import unknown_ore
+from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
+from .toolmaterials import QUALITY_MAX, unknown_ore
 from .toolsales import price_of
-from .toolships import Aboard
+from .toolships import Aboard, Destroyed, pods
 from .toolsold import ITEM as ITEMS
-from .toolsold import KEPT, SOLD
+from .toolsold import KEPT, ON_IT, SOLD
 
 LEFT = ("used", "sold", "handed in", "lost")
 """How things leave that a player asks about. The rest is bookkeeping: ore that became
@@ -42,15 +43,20 @@ SPANS = (30, 7, 90, 0)
 """For how many days Gone and Bought show something, the usual first; 0: no limit."""
 DAY_MS = 24 * 3600_000
 IN_LISTS = ("item", "ship")
-"""Kinds that can be added here."""
+"""Kinds that are counted, and that the public price lists can know."""
 OWN = (*IN_LISTS, COMMODITY)
-"""Kinds the public price lists can know, and the ones that can be changed here."""
+"""Kinds that are always changed here, whichever tool added them."""
 KEEPERS = {"shopping", "spacedock"}
 """Whose details on an entry, besides this tool's, leave it free to change here: Requisitions'
 only say it was got for a list, and Spacedock's that it was on a ship when it was added (395.1).
 Any other tool runs what it keeps."""
 MATERIAL = ("ore", "refined")
-"""Kinds whose name can be an ore Capture Cargo couldn't name (``unknown_ore``)."""
+"""Kinds one line of which is all there is of it in one place (``Ledger.pour``). They're changed
+here like anything else, but in a refinery's job. What's in a pod moves with the pod. Their name
+can be an ore Capture Cargo couldn't name (``unknown_ore``)."""
+POD = "bag"
+RAW = ("ore", "inert")
+"""What no place takes: loose in a ship, it goes where the ship goes."""
 MAX_AMOUNT = 9999
 MAX_SHIPS = 20
 """Added at once: each ship is an entry of its own, because it can hold things."""
@@ -67,10 +73,18 @@ def _title(h: sqlite3.Row) -> str:
     return h["name"] or h["what"]
 
 
+def _called(h: sqlite3.Row) -> str | Own:
+    """The same in a sentence of what was done. A pod's name is the app's own, so a page says it
+    by its number."""
+    name = _title(h)
+    n = name.removeprefix("Pod ")
+    return Own("bag", int(n), name) if h["kind"] == POD and name != n and n.isdecimal() else name
+
+
 def _moved_said(n: float, h: sqlite3.Row, holder: str | None, place: str | None) -> Did:
     """Something is somewhere else now: one, several or so much of a commodity, in something,
     at a place or on you."""
-    name = _title(h)
+    name = _called(h)
     shape = "scu" if h["unit"] == "SCU" else "many" if n > 1 else "one"
     where = "in" if holder is not None else "on" if place == ME else "at"
     match shape, where:
@@ -131,7 +145,7 @@ def _moved_said(n: float, h: sqlite3.Row, holder: str | None, place: str | None)
 def _left_said(n: float, h: sqlite3.Row, why: str, price: int) -> Did:
     """Something left your hands: one, several or so much of a commodity, used, lost or sold,
     for a price or none said."""
-    name = _title(h)
+    name = _called(h)
     shape = "scu" if h["unit"] == "SCU" else "many" if n > 1 else "one"
     match shape, why, bool(price):
         case "scu", "used", _:
@@ -554,7 +568,9 @@ class Cargo(Changing):
 
     id = "cargo"
     label = "Ledger"
-    asks = frozenset({"look", "ships", "blueprints", "recipe", "factions", "purchases", "gone"})
+    asks = frozenset(
+        {"look", "ships", "blueprints", "recipe", "factions", "purchases", "gone", "materials"}
+    )
     about = "thing"
     tables = ("records",)
 
@@ -562,8 +578,18 @@ class Cargo(Changing):
         """What the tools that keep them call these, where that isn't what was entered."""
         return {i: n for t in self.sessions.tools.values() for i, n in t.titles(rows).items()}
 
-    def _thing(self, h: sqlite3.Row, counted: dict[str, float], titles: dict[str, str]) -> dict:
-        also = self.ledger.others(h, self.id)
+    def _things(self, rows: list[sqlite3.Row], titles: dict[str, str]) -> list[dict]:
+        counted, every = self.sessions.counted(), self.ledger.counts()
+        return [self._thing(h, counted, every, titles) for h in rows]
+
+    def _thing(
+        self,
+        h: sqlite3.Row,
+        counted: dict[str, float],
+        every: dict[str, float],
+        titles: dict[str, str],
+    ) -> dict:
+        also, n = self.ledger.others(h, self.id), counted.get(h["id"], 0.0)
         return {
             "id": h["id"],
             "what": titles.get(h["id"], h["what"]),
@@ -579,23 +605,30 @@ class Cargo(Changing):
             "ready": h["ready_at"],
             "source": h["source"],
             "t": h["last_known"],
-            "counted": rounded(counted.get(h["id"], 0.0)),
+            "counted": rounded(n),
+            "finished": every.get(h["id"], 0.0) - n > EPS,
             "also": also._asdict(),
             "free": self._changes(h, also),
             "removable": self._changes(h, also) and (self._yours(h) or self._removable(h, also)),
             "mine": self._yours(h),
             **(unknown_ore(h["what"]) if h["kind"] in MATERIAL else {}),
+            **({"piece": True} if self._piece(h) else {}),
         }
+
+    def _piece(self, h: sqlite3.Row) -> bool:
+        """Material that's counted in pieces: an item with a quality, or one recipes take."""
+        return h["kind"] == "item" and (
+            h["quality"] is not None or h["what"].casefold() in self.sessions.blueprints.pieces
+        )
 
     def state(self) -> dict:
         led, since = self.ledger, self._since()
-        counted = led.counts()
         have, gone = led.everything(), led.left(LEFT, RECENT, since)
         late, past = led.left_count(LEFT, since)
         titles = self._titles([*have, *gone])
         return {
-            "things": [self._thing(h, counted, titles) for h in have],
-            "gone": [self._thing(h, counted, titles) for h in gone],
+            "things": self._things(have, titles),
+            "gone": self._things(gone, titles),
             "gone_older": late - len(gone),
             "gone_past": past,
             "days": self.days,
@@ -647,8 +680,7 @@ class Cargo(Changing):
         """More of what's gone than the page gets by itself: the last ``most``."""
         most = int(min(max(ask.number("most"), 0), MOST_GONE))
         gone = self.ledger.left(LEFT, most, self._since())
-        counted, titles = self.ledger.counts(), self._titles(gone)
-        return {"rows": [self._thing(h, counted, titles) for h in gone]}
+        return {"rows": self._things(gone, self._titles(gone))}
 
     def do_look(self, ask: Ask) -> dict:
         """What the public price lists this PC has know of your items and ships: their section,
@@ -667,6 +699,7 @@ class Cargo(Changing):
                     "section": thing.section,
                     "category": thing.category,
                     "maker": thing.maker,
+                    **catalog.twin(thing.id),
                 }
         return {"known": known}
 
@@ -705,6 +738,21 @@ class Cargo(Changing):
             reading.touch()
         return {"all": self.sessions.reputation.factions(), "reads": reading is not None}
 
+    def do_materials(self, ask: Ask) -> dict:
+        """Every material to pick from, to add some. Asking is when the player's game files are
+        read, once per build. What recipes take by the piece is among them, as an ``item``."""
+        self.sessions.bought.read_goods()
+        if (reading := getattr(ask.desk, "recipes", None)) is not None:
+            reading.touch()
+        catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
+        sold = [m.name for m in catalog.materials.values()] if catalog is not None else []
+        every = self.sessions.bought.materials.every(sold)
+        pieces = self.sessions.blueprints.pieces.values()
+        return {
+            "all": [{"name": m.name, "kind": m.kind, "id": m.id} for m in every]
+            + [{"name": name, "kind": "item", "id": rid} for name, rid in sorted(pieces)]
+        }
+
     # ------------------------------------------------------------ what a page sent, checked
 
     def do_purchases(self, ask: Ask) -> dict:
@@ -721,7 +769,20 @@ class Cargo(Changing):
     def _free(self, h: sqlite3.Row, also: Users | None = None) -> bool:
         """No other tool runs it."""
         also = self.ledger.others(h, self.id) if also is None else also
-        return h["kind"] in OWN and KEEPERS.issuperset(also.tools)
+        keeper = self.sessions.keeper(h["kind"])
+        if h["kind"] in MATERIAL:
+            ours = self._held(h)
+        else:
+            ours = h["kind"] in OWN or (keeper is not None and keeper.id in also.tools)
+        # A pod is changed here as in Quarry, which has every one (decision 450.1).
+        return ours and (KEEPERS | ({keeper.id} if keeper else set())).issuperset(also.tools)
+
+    def _held(self, h: sqlite3.Row) -> bool:
+        """It's in no job: in a ship's own hold, in a pod that's Quarry's, or at a place."""
+        into = self.ledger.entry(h["container_id"]) if h["container_id"] else None
+        if into is None or into["kind"] == "ship":
+            return True
+        return into["kind"] == POD and bool(self.ledger.details(into, "mining"))
 
     def _yours(self, h: sqlite3.Row) -> bool:
         return h["kind"] == "ship" and self.sessions.yours.mine(h)
@@ -745,14 +806,71 @@ class Cargo(Changing):
             raise Invalid("Another tool keeps that. Change it there.", "cargo.another_tools")
         return row
 
+    def _like(self, h: sqlite3.Row) -> list[sqlite3.Row]:
+        """The pods one answers for, itself first: empty ones of a kind in one place are told as
+        so many of a thing, as any item is. One with ore in it is only itself."""
+        if self.ledger.inside(h["id"]):
+            return [h]
+        kind = self.ledger.details(h, "mining").get("type")
+        same = [
+            r
+            for r in self.ledger.entries(POD)
+            if (r["container_id"], r["place_id"]) == (h["container_id"], h["place_id"])
+            and self.ledger.details(r, "mining").get("type") == kind
+            and not self.ledger.inside(r["id"])
+        ]
+        return [h, *(r for r in same if r["id"] != h["id"])]
+
+    def _these(self, ask: Ask, h: sqlite3.Row) -> list[sqlite3.Row]:
+        """The entries it's about: some pods (one when it isn't said), or the one."""
+        if h["kind"] != POD:
+            return [h]
+        like = self._like(h)
+        return (
+            like[: self._some(ask, {"unit": "count", "amount": len(like)})]
+            if (ask.body.get("amount") is not None)
+            else [h]
+        )
+
+    def _many(self, rows: list[sqlite3.Row]) -> sqlite3.Row | dict:
+        """What to call them in a sentence: one by its name, several by what they are."""
+        h = rows[0]
+        if len(rows) == 1:
+            return h
+        return {**dict(h), "name": None, "what": self._titles([h]).get(h["id"], h["what"])}
+
+    def _on_rack(self, ship: sqlite3.Row, eids: list[str]) -> list[Did]:
+        """Where in a ship pods went: on its rack, stowed since that's full, or only stowed."""
+        how = {i: self.ledger.entry(i)["how"] for i in eids}
+        on, stowed = ([i for i in eids if (how[i] == "attached") is x] for x in (True, False))
+        name, out = _title(ship), []
+        if on:
+            out.append(
+                did(
+                    "{bags} on {ship}.", "mining.did_bags_on", bags=pods(self.ledger, on), ship=name
+                )
+            )
+        if stowed:
+            out.append(
+                did(
+                    "{bags} stowed in {ship}.",
+                    "mining.did_bags_stowed",
+                    bags=pods(self.ledger, stowed),
+                    ship=name,
+                )
+            )
+            if any(b["how"] == "attached" for b in self.ledger.entries(POD, within=ship["id"])):
+                out.append(did("The rack is full.", "mining.did_rack_full"))
+        return out
+
     @staticmethod
-    def _some(ask: Ask, h: sqlite3.Row) -> float:
+    def _some(ask: Ask, h: sqlite3.Row | dict) -> float:
         """How many of it, or how much by the SCU; all, when it isn't said."""
         n = ask.body.get("amount")
         if h["unit"] == "SCU":
             have = h["amount"]
             n = have if n is None else rounded(ask.number("amount"))
-            if not EPS < n <= have + EPS:
+            if not EPS < n <= have + slack(have):
                 raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
             return have if n >= have - EPS else n
         have = int(h["amount"])
@@ -776,14 +894,33 @@ class Cargo(Changing):
             raise Invalid("That ship isn't in your records any more.", "cargo.ship_gone")
         return ship, None
 
-    def _put(self, db, eid: str, kind: str, ship: str | None, place: str | None, t: int) -> None:
-        """Into a ship, or to a place (none: nobody said)."""
+    def _put(
+        self, db, touched: Touched, eid: str, kind: str, ship: str | None, place: str | None, t: int
+    ) -> str:
+        """Into a ship, or to a place (none: nobody said). The entry it's now: material joins
+        what's there of the same."""
+        if kind in MATERIAL:
+            if (there := self.ledger.joins(db, eid, ship, place=place)) is not None:
+                touched("entry", there)
+            eid = self.ledger.pour(db, eid, ship, t, place=place)
+            if ship is None:
+                self.ledger.known(db, eid, t, place, self.sessions.where)
+            return eid
+        if (keeper := self.sessions.keeper(kind)) is not None:
+            keeper.put(db, self.ledger.entry(eid), ship, place, t)
+            return eid
         if ship is not None:
             self.ledger.move(db, eid, into=ship, how="stowed", t=t)
-            return
+            return eid
         state = "owned" if kind == "ship" else "stored"
         self.ledger.move(db, eid, place=place, state=state, phase="available", t=t)
         self.ledger.known(db, eid, t, place, self.sessions.where)
+        return eid
+
+    def _things_in(self, ship: str) -> list[sqlite3.Row]:
+        """What's directly in a ship that could stay where it is: refined material too, which a
+        station takes, but no raw ore."""
+        return [*self.ledger.things(ship), *self.ledger.lines(ship, "refined").values()]
 
     @staticmethod
     def _answer(ask: Ask, h: sqlite3.Row, own: list[sqlite3.Row]) -> bool:
@@ -799,17 +936,21 @@ class Cargo(Changing):
     def _stay(self, db, touched: Touched, h: sqlite3.Row, own: list[sqlite3.Row], t: int) -> None:
         """What was in a ship is where the ship is."""
         for x in own:
-            self._put(db, touched("entry", x["id"]), x["kind"], h["container_id"], h["place"], t)
+            eid = touched("entry", x["id"])
+            self._put(db, touched, eid, x["kind"], h["container_id"], h["place"], t)
 
     # ------------------------------------------------------------ changes
 
     def do_add(self, ask: Ask) -> dict:
         """Something you have, typed or picked from the price lists. It cost nothing here: what
-        was bought for a list is entered in Requisitions."""
+        was bought for a list is entered in Requisitions. What's mined by hand is counted in
+        pieces and has a quality, so it's an item with one (decision 468.1)."""
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         name = " ".join(ask.text("name").split())[:MAX_TEXT]
         if not name:
             raise Invalid("What is it?", "cargo.what_is_it")
+        if ask.text("kind") in (*MATERIAL, COMMODITY):
+            return self._add_material(ask, name)
         thing = catalog.find(ask.text("item"), name) if catalog is not None else None
         kind = ask.text("kind") or "item"
         if thing is not None:
@@ -822,26 +963,90 @@ class Cargo(Changing):
             raise Invalid(
                 "How many? A whole number from 1 to {most}.", "tools.bad_count", most=most
             )
+        quality = self._quality(ask) if kind == "item" else None
         into, place = self._where(ask, kind)
         own = thing is not None and games_own(thing.id)
+        # By the id recipes ask for it by: the price lists can have the name for goods by the SCU.
+        piece = self.sessions.blueprints.pieces.get(name.casefold()) if kind == "item" else None
 
         def work(db, touched, t):
-            details = {"id": thing.id} if thing is not None and not own else {}
-            what_id = f"uuid:{thing.id}" if own else None
+            details = {"id": thing.id} if thing is not None and not own and not piece else {}
+            what_id = f"uuid:{piece[1]}" if piece else f"uuid:{thing.id}" if own else None
             for count in [1] * n if kind == "ship" else [n]:
-                eid = self._enter(db, touched, t, kind, name, what_id, count, **details)
-                self._put(db, eid, kind, into["id"] if into else None, place, t)
+                what = piece[0] if piece else name
+                eid = self._enter(db, touched, t, kind, what, what_id, count, quality, **details)
+                self._put(db, touched, eid, kind, into["id"] if into else None, place, t)
+                made = self.sessions.take_up(db, touched, eid)
             data = {"what": name, "kind": kind, "amount": n, **self._to(into, place)}
             if n > 1:
                 said = did("Added {count} × {name}.", "cargo.did_added_many", count=n, name=name)
             else:
                 said = did("Added {name}.", "tools.did_added", name=name)
+            if made and into:
+                said = sentences(said, *self._on_rack(into, made))
+            return Said(said, "holding", eid, data, eid)
+
+        return self._change("added", work)
+
+    @staticmethod
+    def _quality(ask: Ask) -> int | None:
+        """A quality that was typed; None: none was."""
+        q = ask.body.get("quality")
+        if q is not None and (
+            isinstance(q, bool) or not isinstance(q, int) or not 0 <= q <= QUALITY_MAX
+        ):
+            raise Invalid(
+                "A quality from 0 to {most}, or nothing.", "shopping.bad_quality", most=QUALITY_MAX
+            )
+        return q
+
+    def _add_material(self, ask: Ask, name: str) -> dict:
+        """Ore, refined material or a trade good you have, by the SCU (decision 448.1): the entry a
+        job, a ship's update or a purchase would make."""
+        m = self.sessions.bought.materials.of(name, ask.text("item"), ask.text("kind"))
+        n = ask.body.get("amount")
+        number = isinstance(n, int | float) and not isinstance(n, bool)
+        if not number or not EPS < n <= MAX_AMOUNT:
+            raise Invalid(
+                "How much? SCU, up to {most}.", "shopping.bad_amount", most=short(MAX_AMOUNT)
+            )
+        quality = self._quality(ask) if m.kind != COMMODITY else None
+        n, (into, place) = rounded(n), self._where(ask, m.kind)
+
+        def work(db, touched, t):
+            eid = self.ledger.add(
+                db,
+                m.kind,
+                m.name,
+                what_id=m.what_id,
+                amount=n,
+                unit="SCU",
+                quality=quality,
+                t=t,
+                source="entered",
+                state="stored",
+                whose=self.sessions.handle,
+            )
+            touched("entry", eid, new=True)
+            self.ledger.set_came(db, eid, {HAD: n})
+            eid = self._put(db, touched, eid, m.kind, into["id"] if into else None, place, t)
+            data = {"what": m.name, "kind": m.kind, "amount": n, **self._to(into, place)}
+            said = did("Added {scu} SCU of {name}.", "cargo.did_added_scu", scu=scu(n), name=m.name)
             return Said(said, "holding", eid, data, eid)
 
         return self._change("added", work)
 
     def _enter(
-        self, db, touched: Touched, t: int, kind: str, what: str, what_id: str | None, n=1, **own
+        self,
+        db,
+        touched: Touched,
+        t: int,
+        kind: str,
+        what: str,
+        what_id: str | None,
+        n=1,
+        quality: int | None = None,
+        **own,
     ) -> str:
         """A new entry, by hand. A ship can hold things, so it has a name of its own."""
         eid = self.ledger.add(
@@ -850,6 +1055,7 @@ class Cargo(Changing):
             what,
             what_id=what_id,
             amount=n,
+            quality=quality,
             t=t,
             source="entered",
             whose=self.sessions.handle,
@@ -1070,11 +1276,12 @@ class Cargo(Changing):
             raise Invalid("Which ones? Up to {most} at once.", "bought.which_ones", most=MAX_KEEP)
 
         def work(db, touched, t):
+            left = shop.left_out(shop.one(ids[0]))
             eids = [shop.keep(db, touched, rid, t) for rid in ids]
             first = self.ledger.entry(eids[0])
             one = len(ids) == 1
             if one:
-                text = _kept_said(first["amount"], first)
+                text = _kept_said(left, first)
             else:
                 text = did(
                     "{count} purchases are in the Ledger.",
@@ -1278,7 +1485,11 @@ class Cargo(Changing):
     def _sales(self) -> dict:
         """What's asked about, and what was recorded without asking."""
         seen = self.sessions.sold
-        return {"sold": seen.asks(COMMODITY, ITEMS), "by_itself": seen.by_itself()}
+        return {
+            "sold": seen.asks(COMMODITY, ITEMS),
+            "by_itself": seen.by_itself(),
+            "sold_ore": self.sessions.unsaid_sale(),
+        }
 
     def do_sale(self, ask: Ask) -> dict:
         """Yes, that was sold: all of it, or as much as is said, for what the game's log has or
@@ -1396,13 +1607,22 @@ class Cargo(Changing):
         run and the parts fitted to it; the rest goes along or stays, as the player says."""
         h = self._mine(ask)
         into, place = self._where(ask, h["kind"])
-        n = self._some(ask, h)
+        rows = self._these(ask, h)
+        n = len(rows) if h["kind"] == POD else self._some(ask, h)
         if into is None and place is None:
             raise Invalid("Where is it now?", "cargo.where_now")
         there = into["id"] if into is not None else None
         if h["container_id"] == there and (there or alike(h["place"], place)):
             raise Invalid("It's there already.", "cargo.there_already")
-        own = [x for x in self.ledger.things(h["id"]) if x["how"] != FITTED and self._changes(x)]
+        own = [x for x in self._things_in(h["id"]) if x["how"] not in ON_IT and self._changes(x)]
+        if h["kind"] in MATERIAL and h["container_id"]:
+            pod = self.ledger.entry(h["container_id"], POD)
+            if pod is not None:
+                raise Invalid(
+                    "It's in {pod}. Move the pod, and it goes along.",
+                    "cargo.move_its_pod",
+                    pod=_title(pod),
+                )
         stay = self._answer(ask, h, own)
 
         def work(db, touched, t):
@@ -1411,10 +1631,16 @@ class Cargo(Changing):
                 eid = touched("entry", self.ledger.split(db, eid, n), new=True)
             if stay:
                 self._stay(db, touched, h, own, t)
-            self._put(db, eid, h["kind"], there, place, t)
+            eid = self._put(db, touched, eid, h["kind"], there, place, t)
+            for r in rows[1:]:
+                self._put(db, touched, touched("entry", r["id"]), POD, there, place, t)
             holder = _title(into) if into is not None else None
             data = {"what": h["what"], "amount": n, "stay": stay, **self._to(into, place)}
-            return Said(_moved_said(n, h, holder, place), "holding", eid, data, eid)
+            if h["kind"] == POD and into is not None:
+                said = sentences(*self._on_rack(into, [r["id"] for r in rows]))
+            else:
+                said = _moved_said(n, self._many(rows), holder, place)
+            return Said(said, "holding", eid, data, eid)
 
         return self._change("moved", work)
 
@@ -1440,7 +1666,7 @@ class Cargo(Changing):
             raise Invalid("That isn't a ship of yours.", "cargo.not_your_ship")
 
         def work(db, touched, t):
-            counted = self.ledger.counts()
+            counted = self.sessions.counted()
             gone = self.sessions.yours.destroyed(db, touched, h, t)
             said = gone.emptied_said()
             if any(r["id"] in counted for r in gone.lost):
@@ -1465,13 +1691,27 @@ class Cargo(Changing):
 
     def _leave(self, ask: Ask, h: sqlite3.Row, why: str, price: int = 0) -> dict:
         """All or some of an item or a commodity leaves your hands."""
-        n = self._some(ask, h)
+        rows, full = self._these(ask, h), []
+        n = len(rows) if h["kind"] == POD else self._some(ask, h)
+        if h["kind"] == POD:
+            full = [r for r in map(self.ledger.entry, self.ledger.inside(h["id"])) if r is not None]
+            if full and why != "lost":
+                raise Invalid("{bag} isn't empty.", "mining.bag_not_empty", bag=_title(h))
 
         def work(db, touched, t):
             eid = touched("entry", h["id"])
-            gone = self.ledger.part(db, eid, n, why, t)
+            for r in full:
+                touched("entry", r["id"])
+            # The sale of some material is kept by its own tool, wherever it's said.
+            keeps = [x for x in self.sessions.tools.values() if h["kind"] in x.sells]
+            if why == "sold" and keeps:
+                gone = keeps[0].sold(db, h, n, price, t)
+            else:
+                gone = self.ledger.part(db, eid, 1 if h["kind"] == POD else n, why, t)
+            for r in rows[1:]:
+                self.ledger.gone(db, touched("entry", r["id"]), why, t)
             touched("entry", gone, new=True)  # when it was split off; else it's named already
-            if price:
+            if price and not keeps:
                 self.ledger.money(
                     db,
                     tool=self.id,
@@ -1483,22 +1723,42 @@ class Cargo(Changing):
                     t=t,
                     whose=self.sessions.handle,
                 )
-            said = _left_said(n, h, why, price)
-            if why == "lost" and gone in self.ledger.counts():
+            said = _left_said(n, self._many(rows), why, price)
+            if why == "lost":
+                self._lost(db, [h, *full] if full else [h], n, t, gone)
+                if full:
+                    said = sentences(said, *Destroyed(h, full, []).lost_said())
+            if why == "lost" and not self.sessions.counted().keys().isdisjoint(
+                [gone, *(r["id"] for r in rows)]
+            ):
                 said = sentences(said, _wanted_again())
             data = {"what": h["what"], "amount": n, "price": price or None}
             return Said(said, "holding", gone, data, eid)
 
         return self._change(why, work)
 
+    def _lost(self, db, rows: list[sqlite3.Row], n: float, t: int, about: str) -> None:
+        """Ore that's lost is a Loss in a running session, as it is when Quarry's told."""
+        lost: dict = {}
+        for i, r in enumerate(rows):
+            if r["unit"] == "SCU":
+                key = (r["what"], r["kind"], r["quality"])
+                lost[key] = lost.get(key, 0.0) + (r["amount"] if i else n)
+        if lost:
+            for tool in self.sessions.tools.values():
+                tool.material_lost(db, lost, t, about)
+
     def do_known(self, ask: Ask) -> dict:
         """Still there: seen just now, where it was."""
         h = self._mine(ask)
+        rows = self._these(ask, h)
 
         def work(db, touched, t):
-            eid = touched("entry", h["id"])
-            self.ledger.known(db, eid, t, None)
-            said = did("{name}: still there.", "cargo.did_still_there", name=_title(h))
+            for r in rows:
+                self.ledger.known(db, touched("entry", r["id"]), t, None)
+            eid = h["id"]
+            name = _called(h) if len(rows) == 1 else pods(self.ledger, [r["id"] for r in rows])
+            said = did("{name}: still there.", "cargo.did_still_there", name=name)
             return Said(said, "holding", eid, {"what": h["what"]}, eid)
 
         return self._change("known", work)
@@ -1508,25 +1768,37 @@ class Cargo(Changing):
         is asked about first (decision 357.1): ``still`` false, you don't have it."""
         if (h := self._mine(ask))["kind"] == "ship":
             return self._part_with(ask, h)
-        also = self.ledger.others(h, self.id)
-        if not self._removable(h, also):
+        rows = self._these(ask, h)
+        others = [self.ledger.others(r, self.id) for r in rows]
+        if not all(self._removable(r, x) for r, x in zip(rows, others, strict=True)):
             raise Invalid(
                 "A list in Requisitions counts that. Take it off there.", "cargo.list_counts_it"
             )
-        if also.claims and ask.body.get("still") is not False:
+        if any(x.claims for x in others) and ask.body.get("still") is not False:
             raise Invalid(
                 "Do you still have {name}? Something else here uses it too.",
                 "tools.still_have",
-                name=_title(h),
+                name=_title(self._many(rows)),
             )
 
         def work(db, touched, t):
-            eid = touched("entry", h["id"])
-            self._never(db, touched, eid, t)
-            data = {"what": h["what"], "amount": h["amount"], "place": h["place"]}
-            said = did(
-                "{name} is no longer recorded as yours.", "tools.did_forgotten", name=_title(h)
-            )
+            for r in rows:
+                self._never(db, touched, touched("entry", r["id"]), t)
+            eid, n = h["id"], len(rows) if h["kind"] == POD else h["amount"]
+            data = {"what": h["what"], "amount": n, "place": h["place"]}
+            if len(rows) > 1:
+                said = did(
+                    "{count} × {name} are no longer recorded as yours.",
+                    "tools.did_forgotten_many",
+                    count=len(rows),
+                    name=self._many(rows)["what"],
+                )
+            else:
+                said = did(
+                    "{name} is no longer recorded as yours.",
+                    "tools.did_forgotten",
+                    name=_called(h),
+                )
             return Said(said, "holding", eid, data, None)
 
         return self._change("forgotten", work)
@@ -1535,6 +1807,8 @@ class Cargo(Changing):
         """It was entered wrong, and what it cost with it."""
         for other in self.ledger.bought_with(eid):  # some of it may be an entry of its own
             touched("entry", other)
+        for one in self.ledger.inside(eid):
+            touched("entry", one)
         self.ledger.unbuy(db, eid)
         self.ledger.gone(db, eid, "entered wrong", t)
 
@@ -1555,7 +1829,7 @@ class Cargo(Changing):
         if aboard and ask.body.get("aboard") not in ("along", "stay"):
             raise _gone_too_asked(aboard, name)
         stay = bool(aboard) and ask.body["aboard"] == "stay"
-        if stay and led.lines(eid):
+        if stay and led.lines(eid, *RAW):
             raise Invalid(
                 "The material loose in {holder}'s hold can't stay behind. In Quarry, Remove… can "
                 "move it to another ship.",
@@ -1565,10 +1839,10 @@ class Cargo(Changing):
 
         def work(db, touched, t):
             touched("entry", eid)
-            data, counted = {}, led.counts()
+            data, counted = {}, self.sessions.counted()
             said = [did("{name} is no longer recorded as yours.", "tools.did_forgotten", name=name)]
             if stay:
-                self._stay(db, touched, h, led.things(eid), t)
+                self._stay(db, touched, h, self._things_in(eid), t)
                 said.append(_still_have_said(aboard))
             elif aboard:
                 gone = self.sessions.yours.destroyed(db, touched, h, t)

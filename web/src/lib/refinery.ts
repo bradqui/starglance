@@ -56,11 +56,13 @@ export interface RStock {
   since: number;
   /** It was bought, by the game's log, and came out of no job. */
   bought?: boolean;
+  /** Entered by hand: out of no job, and bought in no shop the log told of. */
+  had?: boolean;
   runs: RRun[];
 }
 /** How it got here, and when: "collected 18:02". In the language on show, so it's called where
  * it's drawn. */
-export const cameSaid = (s: Pick<RStock, "bought">, at: string): string => t(s.bought ? "refinery.stock.bought" : "refinery.stock.collected", { when: at });
+export const cameSaid = (s: Pick<RStock, "bought" | "had">, at: string): string => t(s.bought ? "refinery.stock.bought" : s.had ? "refinery.stock.entered" : "refinery.stock.collected", { when: at });
 
 /** A ship of yours, whichever tool added it, with the ore and inert in it and its bags. */
 export interface RShip {

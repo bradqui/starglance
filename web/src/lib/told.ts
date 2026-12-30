@@ -25,6 +25,7 @@
 import { asCame, type Said } from "./actions/said";
 import { fixed, lang, listed, listedOr, maybe, t, wants, whole, type Values } from "./lang/lang.svelte";
 import { ENGLISH } from "./lang/languages";
+import { scuText } from "./scu";
 
 /** A code's shape, as the hub and the agent make them: `invite.used`, `op.not_found`. */
 const CODE = /^[a-z][a-z0-9]*(\.[a-z0-9_]+)+$/;
@@ -62,12 +63,12 @@ function short(n: number): string {
 const grouped = (n: number) => (lang.tag === ENGLISH ? String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",") : whole(n));
 
 /** A number, written by what its value's name ends in, which is how the agent says what it
- *  is (agent/starglance/errors.py): `scu` is an amount to two places, `1` to one (`scu1`,
- *  `mb1`), `auec` money and `rep` reputation (whole, in thousands), and anything else a
+ *  is (agent/starglance/errors.py): `scu` is an amount in SCU (`scuText`), `1` a number to one place
+ *  (`mb1`), `auec` money and `rep` reputation (whole, in thousands), and anything else a
  *  count, a limit, a port or an amount as short as it is. Null for a number that can't be what its name says. */
 function numberAs(name: string, n: number): Writes | null {
   if (!Number.isFinite(n)) return null;
-  if (name.endsWith("scu")) return () => places(n, 2);
+  if (name.endsWith("scu")) return () => scuText(n);
   if (name.endsWith("1")) return () => places(n, 1);
   if (name.endsWith("auec") || name.endsWith("rep")) return Number.isSafeInteger(n) ? () => grouped(n) : null;
   return () => short(n);

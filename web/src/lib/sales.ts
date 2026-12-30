@@ -48,10 +48,11 @@ export function runsLabel(runs: RRun[]): string {
   return t(had ? "sell.runs.of_and_had" : "sell.runs.of", { n: days.length, days: listed(days) });
 }
 
-/** A sale in a line: "4.40 SCU for 26,000 aUEC at Area18 · run of Sun 20 Dec". */
+/** A sale in a line: "4.40 SCU for 26,000 aUEC at Area18 · run of Sun 20 Dec". One said in the Ledger
+ * can be without a price, and then it's only how much. */
 export const saleLine = (s: Sale) =>
   [
-    t(s.why === "handed in" ? "sell.line.handed" : "sell.line.sold", { amount: scu(s.amount), price: whole(s.price), placed: s.place ? "yes" : "no", place: s.place ?? "" }),
+    !s.price && !s.place ? t("ledger.amount.scu", { n: scu(s.amount) }) : t(s.why === "handed in" ? "sell.line.handed" : "sell.line.sold", { amount: scu(s.amount), price: whole(s.price), placed: s.place ? "yes" : "no", place: s.place ?? "" }),
     runsLabel(s.runs),
   ]
     .filter(Boolean)
@@ -103,4 +104,19 @@ export function madeLabel(run: MTotals, active = 0): string {
   }
   if (m.left_unrated >= 0.005) out.push(t("sell.made.unrated", { amount: scu(m.left_unrated) }));
   return out.join(", ");
+}
+
+/** What one price covers, shared by how much there was of each, in whole aUEC that add up to it:
+ * the console pays for an ore, not for each quality of it (decision 446.1). */
+export function shared(price: number, amounts: number[]): number[] {
+  const total = amounts.reduce((a, x) => a + x, 0);
+  let seen = 0;
+  let given = 0;
+  return amounts.map((x) => {
+    seen += x;
+    const upto = total ? Math.round((price * seen) / total) : 0;
+    const part = upto - given;
+    given = upto;
+    return part;
+  });
 }

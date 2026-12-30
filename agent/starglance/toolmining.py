@@ -35,6 +35,7 @@ app works out the rest.
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 import uuid
 from pathlib import Path
@@ -44,9 +45,22 @@ from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, 
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn, where_said
-from .toolledger import EPS, Came, Key, merge, rounded, session
+from .toolledger import (
+    EPS,
+    WRONG,
+    Came,
+    Key,
+    merge,
+    portions,
+    rounded,
+    session,
+    slack,
+    spellings,
+    split,
+    what_of,
+)
 from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled, unknown_ore
-from .toolsales import Sale, Selling, portions, price_of
+from .toolsales import Sale, Selling, price_of
 from .toolships import Aboard, as_thing
 from .toolstore import NotNow
 
@@ -92,6 +106,8 @@ HOWS = ("attached", "stowed", "station", "transit")
 MAX_SLOTS = 12
 """The most bag slots a ship can be given."""
 MAX_BAGS_AT_ONCE = 64
+MOST_PODS = 200
+"""More of an item than this is a slip of the finger, and no pods."""
 """The most bags Add bags adds in one go."""
 
 CARGO = ("ore", "inert")
@@ -722,6 +738,16 @@ def _bad_amount(what: str) -> Invalid:
     return Invalid("A line: how many SCU?", "mining.bad_amount_unnamed")
 
 
+def _more(now: float, had: float) -> float:
+    """How much more there is than the records had (less, below 0; 0 for the same). From 1 SCU up
+    a page and the game's panel show two places of the three the records have: an amount to two
+    is compared at two there, so a split's thousandths never turn into a sliver of "mined".
+    Below that, and for none left, it's as it was typed (decision 465.1)."""
+    if had >= 1 and now > EPS and abs(now - round(now, 2)) < 1e-6:
+        return round(now - round(had, 2), 2)
+    return d if abs(d := rounded(now - had)) > EPS else 0.0
+
+
 class Mining(Selling, Changing):
     """The Quarry tool: your ships, bags and what's in them, and what your sessions mined."""
 
@@ -729,6 +755,7 @@ class Mining(Selling, Changing):
     label = "Quarry"
     activity = Activity("mining", "Mining", operator="mining")
     sells = CARGO
+    keeps = ("bag",)
     about = "ship"
 
     def __init__(self, sessions: ToolSessions) -> None:
@@ -797,6 +824,45 @@ class Mining(Selling, Changing):
         return self.sell(
             ask.text("ship"), ask.items("lines"), ask.text("why") or "sold", ask.text("place")
         )
+
+    def do_not_sold(self, ask: Ask) -> dict:
+        """No ore was sold, whatever the game's log has: it isn't asked again."""
+        t = self._now()
+        with self.store.write() as db:
+            self.sessions.sold.ore_kept(db, ask.text("id"))
+            self.event(db, "not_sold", self.id, "", {}, t)
+        return self.done([did("Your ore is still yours.", "sales.did_ore_still_yours")])
+
+    def unsaid_sale(self) -> dict | None:
+        """Raw ore sold, by the game's log, while a ship here had some and no sale was said
+        since. ``ships``: those with ore from before it, the one you're in or were in last
+        first."""
+        # The last sale recorded, whichever tool it was said in.
+        said = max(
+            (d["t"] for r, d in self._sales() if (r["kind"], r["state"]) == ("ore", "sold")),
+            default=0,
+        )
+        if not (rows := self.sessions.sold.ore_open(said)):
+            return None
+        last, aboard = rows[0], self._aboard[0] if self._aboard else None
+        ships = [
+            s
+            for s in self._yours("ship")
+            if any(
+                h["created"] <= last["t"]
+                for cid in (s["id"], *(b["id"] for b in self._bags_in(s["id"])))
+                for h in self.ledger.lines(cid, "ore").values()
+            )
+        ]
+        ships.sort(key=lambda s: (s["id"] != aboard, -(s["last_known"] or 0)))
+        if not ships:
+            return None
+        return {
+            "id": last["id"],
+            "t": last["t"],
+            "place": self.sessions.sold.ore_place(last),
+            "ships": [s["id"] for s in ships],
+        }
 
     def do_rate(self, ask: Ask) -> dict:
         return self.rate_set(ask.text("what"), ask.maybe_number("rate"))
@@ -910,7 +976,7 @@ class Mining(Selling, Changing):
         )
 
     def rate(self, what: str) -> float | None:
-        what = what.casefold()
+        what = spelled(what).casefold()
         return next((r for ore, r in self.rates().items() if ore.casefold() == what), None)
 
     def _record(
@@ -959,8 +1025,8 @@ class Mining(Selling, Changing):
             "SELECT id, amount, rate, rate_date, (SELECT COALESCE(SUM(c.amount), 0) "
             "FROM records c WHERE c.corrects = r.id) AS back FROM records r "
             "WHERE session_id = ? AND tool = 'mining' AND direction = 'in' AND amount > 0 "
-            "AND what = ? AND kind = ? AND quality IS ? ORDER BY t DESC, rowid DESC",
-            (sid, *key),
+            "AND what IN (?, ?) AND kind = ? AND quality IS ? ORDER BY t DESC, rowid DESC",
+            (sid, *spellings(key[0]), *key[1:]),
         ).fetchall()
         left = back = min(amount, self._recorded(sid, key))
         for r in rows:
@@ -988,8 +1054,9 @@ class Mining(Selling, Changing):
         what, kind, quality = key
         row = self.db.execute(
             "SELECT COALESCE(SUM(amount), 0) AS s FROM records WHERE session_id = ? "
-            "AND tool = 'mining' AND direction = 'in' AND what = ? AND kind = ? AND quality IS ?",
-            (sid, what, kind, quality),
+            "AND tool = 'mining' AND direction = 'in' AND what IN (?, ?) AND kind = ? "
+            "AND quality IS ?",
+            (sid, *spellings(what), kind, quality),
         ).fetchone()
         return float(row["s"])
 
@@ -1349,6 +1416,96 @@ class Mining(Selling, Changing):
                         db, sid, key, amount, t=t, details={"ship": about}, lost=True, about=about
                     )
 
+    def material_lost(self, db, lost, t, about) -> None:
+        if sid := self.session():
+            for key, amount in lost.items():
+                if key[1] == "ore":
+                    self._record(db, sid, key, amount, t=t, details={}, lost=True, about=about)
+
+    # ------------------------------------------------------------ pods entered elsewhere
+
+    def _game_id(self, bag: Bag) -> str | None:
+        """The game's own id for a kind of pod, as a purchase and a list have it."""
+        part = self.sessions.ships.part(bag.cls.lower()) if self.sessions.ships else None
+        return f"uuid:{part.id}" if part is not None and part.id else None
+
+    def _pod_of(self, row: sqlite3.Row) -> Bag | None:
+        """The kind of pod an item is: by the game's id, else by the very name the game has for
+        one, as it has several records of some. None: it isn't, or the game's files aren't read,
+        so nobody can say."""
+        if row["kind"] != "item" or not 1 <= row["amount"] <= MOST_PODS:
+            return None
+        bags = self.sessions.ships.bags.values() if self.sessions.ships is not None else ()
+        if (row["what_id"] or "").startswith("uuid:"):
+            its = row["what_id"].lower()
+            if one := next((b for b in bags if (self._game_id(b) or "").lower() == its), None):
+                return one
+        name = row["what"].casefold()
+        return next((b for b in bags if b.name.casefold() == name), None)
+
+    def takes_up(self, db, touched, eid) -> list[str] | None:
+        row = self.ledger.entry(eid)
+        bag = self._pod_of(row) if row is not None else None
+        if bag is None:
+            return None
+        cls = {t["cls"]: t["id"] for t in self.bag_types()}
+        kind = cls.get(bag.cls) or self._bag_type_put(db, bag.name, bag.scu, cls=bag.cls)
+        into = self.ledger.entry(row["container_id"]) if row["container_id"] else None
+        n, t = int(row["amount"]), self._now()
+        first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
+        # The entry itself is the first of them: it's the last to be left when the others are off.
+        made = [(first + i % n, self._turned(db, eid, bag, first + i % n)) for i in range(1, n + 1)]
+        for _, one in sorted(made):
+            if touched is not None:
+                touched("entry", one, new=True)
+            self.ledger.start_details(db, one, self.id, {"type": kind})
+            if row["what_id"] is None and self._game_id(bag):
+                self.ledger.identify(db, one, self._game_id(bag))
+            if into is not None:
+                how = "attached" if self.room(into) > 0 else "stowed"
+                self.ledger.move(db, one, into=into["id"], how=how, t=t)
+            how = _how(self.ledger.entry(one))
+            data = {"kind": "bag", "in": row["container_id"], "how": how, "was": "item"}
+            self.event(db, "added", "container", one, data, t)
+        return [one for _, one in sorted(made)]
+
+    def _turned(self, db: sqlite3.Connection, eid: str, bag: Bag, n: int) -> str:
+        return self.ledger.turn(db, eid, "bag", bag.name, f"Pod {n}", bag.scu)
+
+    def strays(self) -> list[str]:
+        return [
+            r["id"]
+            for r in self.ledger.entries("item")
+            if r["phase"] in ("available", "moving") and self._pod_of(r) is not None
+        ]
+
+    def room(self, ship: sqlite3.Row) -> float:
+        """On its rack: as the player set it, else as the model comes, on the list or not."""
+        d = self.details(ship)
+        if d:
+            rack = self._rack(ship) if d.get("role") == "mining" else 0
+        else:
+            model = self.sessions.yours.model(ship)
+            rack = model.slots if model is not None else 0
+        used = sum(b["how"] == "attached" for b in self.ledger.entries("bag", within=ship["id"]))
+        return math.inf if rack is None else max(0, rack - used)
+
+    def put(self, db, h, ship, place, t, *, rack=True) -> None:
+        was = self.ledger.entry(h["container_id"], "ship") if h["container_id"] else None
+        if ship is not None:
+            free = rack and self.room(self.ledger.entry(ship)) > 0
+            how = "attached" if free else "stowed"
+            self.ledger.move(db, h["id"], into=ship, how=how, t=t)
+            self.set_details(db, h["id"], came_from=None)
+        else:
+            how = "station"
+            self.ledger.move(db, h["id"], place=place, state="stored", phase="available", t=t)
+            self.ledger.known(db, h["id"], t, place, self.sessions.where)
+            if was is not None:
+                self.set_details(db, h["id"], came_from=was["name"])
+        data = {"from": h["container_id"], "from_how": _how(h), "to": ship, "how": how}
+        self.event(db, "moved", "container", h["id"], data, t)
+
     def wears(self, ship: str) -> list[Worn]:
         """Pods: this ship's, and those on no other's rack."""
         cls = {t["id"]: t["cls"] for t in self.bag_types()}
@@ -1360,7 +1517,8 @@ class Mining(Selling, Changing):
                 inside = self.ledger.called(into) if into else None
                 at = where_said(None if into else b["place"], inside)
                 kind = cls.get(self.details(b).get("type")) or ""
-                out.append(Worn(kind, b["capacity"] or 0, on, at))
+                racked, empty = on and b["how"] == "attached", self.ledger.fill(b["id"]) <= EPS
+                out.append(Worn(kind, b["capacity"] or 0, on, at, b["id"], racked, empty))
         return out
 
     def ship_remove(
@@ -1658,6 +1816,17 @@ class Mining(Selling, Changing):
     def bag_type_save(
         self, name: str, capacity: float, tid: str | None = None, *, cls: str | None = None
     ) -> str:
+        with self.store.write() as db:
+            return self._bag_type_put(db, name, capacity, tid, cls)
+
+    def _bag_type_put(
+        self,
+        db: sqlite3.Connection,
+        name: str,
+        capacity: float,
+        tid: str | None = None,
+        cls: str | None = None,
+    ) -> str:
         name = name.strip()
         if not name or not 0 < capacity <= 1000:
             raise Invalid("A pod type has a name and a capacity in SCU.", "mining.bad_bag_type")
@@ -1666,13 +1835,12 @@ class Mining(Selling, Changing):
         own = {"typed": True} if tid else {}  # called something else by the player
         tid = tid or uuid.uuid4().hex[:12]
         data = {"name": name, "capacity": capacity, **({"cls": cls} if cls else {}), **own}
-        with self.store.write() as db:
-            db.execute(
-                "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
-                "VALUES ('mine', 'mining', 'bag_type', ?, ?, ?)",
-                (tid, json.dumps(data), self.sessions.clock()),
-            )
-            self.event(db, "bag_type_set", "ref", f"mining.bag_type.{tid}", data, self._now())
+        db.execute(
+            "INSERT OR REPLACE INTO refs (scope, tool, name, key, value, updated) "
+            "VALUES ('mine', 'mining', 'bag_type', ?, ?, ?)",
+            (tid, json.dumps(data), self.sessions.clock()),
+        )
+        self.event(db, "bag_type_set", "ref", f"mining.bag_type.{tid}", data, self._now())
         return tid
 
     def _bag_type(self, tid: str) -> dict:
@@ -1764,6 +1932,10 @@ class Mining(Selling, Changing):
                     "Where are they? Pick a ship or name the station.", "mining.where_are_they"
                 )
         bag_type = self._own_type(bag_type) or bag_type
+        # The game's id for it, so that a purchase in its log is known to be of these.
+        facts = self.sessions.ships
+        game = facts.bags.get(self._bag_type(bag_type)["cls"] or "") if facts is not None else None
+        its_id = self._game_id(game) if game is not None else None
         t = self._now()
         first = 1 + max((_n(name) for name in self.ledger.names("bag")), default=0)
         with self.store.write() as db:
@@ -1784,7 +1956,9 @@ class Mining(Selling, Changing):
                     capacity=kind["capacity"],
                     tool="mining",
                     details={"type": bag_type},
+                    what_id=its_id,
                 )
+                self.ledger.set_came(db, cid, {})
                 self.event(
                     db, "added", "container", cid, {"kind": "bag", "in": ship, "how": how}, t
                 )
@@ -2038,11 +2212,11 @@ class Mining(Selling, Changing):
         if full:
             lines.append(
                 did(
-                    "{bags} to {ship}, with {scu1} SCU in them. Not mined: moved.",
+                    "{bags} to {ship}, with {scu} SCU in them. Not mined: moved.",
                     "mining.did_unloaded",
                     bags=_bag_names(full),
                     ship=carrier["name"],
-                    scu1=tenth(sum(self.ledger.fill(b["id"]) for b in full)),
+                    scu=scu(sum(self.ledger.fill(b["id"]) for b in full)),
                 )
             )
         if empties:
@@ -2077,9 +2251,10 @@ class Mining(Selling, Changing):
             name = key[0] if key[2] is None else f"{key[0]} {key[2]}"
             rows = [x[key] for x in held if key in x]
             total = sum(r["amount"] for r in rows)
-            if amount < 0.005:
+            if amount <= EPS:
                 raise _bad_amount(name)
-            if amount > total + 0.006:  # the panel's two places, against thousandths
+            off = slack(total)
+            if amount > total + off:
                 raise Invalid(
                     "{ship} has {scu} SCU of {what}.",
                     "tools.ship_has",
@@ -2087,9 +2262,7 @@ class Mining(Selling, Changing):
                     scu=scu(total),
                     what=name,
                 )
-            taken = portions(
-                [r["amount"] for r in rows], amount if amount < total - 0.006 else total
-            )
+            taken = portions([r["amount"] for r in rows], amount if amount < total - off else total)
             parts = [(r["id"], x) for r, x in zip(rows, taken, strict=True) if x]
             sales.append(Sale(*key, parts, prices[key], ship_id))
         if not sales:
@@ -2109,7 +2282,7 @@ class Mining(Selling, Changing):
         for ln in lines:
             if not isinstance(ln, dict):
                 raise Invalid("Bad line.", "mining.bad_line")
-            what = str(ln.get("what") or "").strip()
+            what = spelled(str(ln.get("what") or ""))
             kind = "inert" if ln.get("kind") == "inert" or what == INERT else "ore"
             quality = ln.get("quality")
             if kind == "inert":
@@ -2160,16 +2333,16 @@ class Mining(Selling, Changing):
                 set(cur) | set(new),
                 key=lambda k: (k[1] == "inert", k[0], -1 if k[2] is None else k[2]),
             ):
-                # The panel shows two places: compare at two, so a split's thousandths
-                # never turn into a sliver of "mined".
-                d = round(new.get(key, 0.0) - round(cur.get(key, 0.0), 2), 2)
-                if abs(d) < 0.005:
+                if not (d := _more(new.get(key, 0.0), cur.get(key, 0.0))):
                     continue
                 if d > 0:
                     if attached and cap > 0:
                         basis = "assumed" if len(attached) > 1 else "entered"
-                        for b in attached:
-                            part = d * b["capacity"] / cap
+                        for b, part in zip(
+                            attached, split(d, [b["capacity"] or 0 for b in attached]), strict=True
+                        ):
+                            if part <= EPS:
+                                continue
                             came = {session(sid): part}
                             self._put(db, b["id"], key, part, came, source=basis, t=t)
                         if sid:
@@ -2226,15 +2399,12 @@ class Mining(Selling, Changing):
                 row = self.ledger.lines(c["id"]).get(key)
                 own[c["id"]] = self.ledger.came(row["id"]).get(first, 0.0) if row else 0.0
             total = sum(own.values())
-            part = min(amount, total)
-            if part <= EPS:
+            if min(amount, total) <= EPS:
                 continue
-            for cid, x in own.items():
-                if x > 0:
-                    self.ledger.take(
-                        db, cid, key, part * x / total, source="assumed", t=t, first=first
-                    )
-            amount -= part
+            for cid, x in zip(own, portions(list(own.values()), amount), strict=True):
+                if x > EPS:
+                    self.ledger.take(db, cid, key, x, source="assumed", t=t, first=first)
+                    amount -= x
         if amount <= EPS:
             return
         for group in (attached, [ship], stowed):
@@ -2262,8 +2432,7 @@ class Mining(Selling, Changing):
         resplit = False
         with self.store.write() as db:
             for key in set(cur) | set(new):
-                d = round(new.get(key, 0.0) - round(cur.get(key, 0.0), 2), 2)
-                if abs(d) < 0.005:
+                if not (d := _more(new.get(key, 0.0), cur.get(key, 0.0))):
                     continue
                 if d > 0:  # found among its mates first: it was split away from it
                     took = self.ledger.take_from(
@@ -2300,10 +2469,13 @@ class Mining(Selling, Changing):
                     )
                     if gives:
                         resplit = True
-                        for m in mates:
-                            share = m["capacity"] / cap
-                            part = {s: x * share for s, x in came.items()}
-                            self._put(db, m["id"], key, -d * share, part, source="assumed", t=t)
+                        for m, n in zip(
+                            mates, split(-d, [m["capacity"] or 0 for m in mates]), strict=True
+                        ):
+                            if n <= EPS:
+                                continue
+                            part = {s: x * n / -d for s, x in came.items()}
+                            self._put(db, m["id"], key, n, part, source="assumed", t=t)
                     elif sid:
                         back = self._correct(db, sid, key, own, t=t, details={"bag": bag["id"]})
                         if back:
@@ -2527,7 +2699,7 @@ class Mining(Selling, Changing):
         if rate is not None and not 0 <= rate <= 10_000_000:
             raise Invalid("A rate in aUEC per SCU.", "mining.bad_rate")
         t = self.sessions.clock()
-        was = [r["key"] for r in self._rates() if r["key"].casefold() == what.casefold()]
+        was = [r["key"] for r in self._rates() if spelled(r["key"]).casefold() == what.casefold()]
         with self.store.write() as db:
             db.executemany(
                 "DELETE FROM refs WHERE scope = 'mine' AND tool = 'mining' AND name = 'rate' "
@@ -2556,7 +2728,8 @@ class Mining(Selling, Changing):
         of two spellings, the rate set last counts."""
         out: dict[str, tuple[str, float]] = {}
         for r in self._rates():
-            out.setdefault(r["key"].casefold(), (spelled(r["key"]), float(r["value"])))
+            ore = spelled(r["key"])
+            out.setdefault(ore.casefold(), (ore, float(r["value"])))
         return dict(out.values())
 
     # ------------------------------------------------------------ what the page gets
@@ -2566,14 +2739,15 @@ class Mining(Selling, Changing):
         what became of it (decision 327.2): what it sold for and cost, and the estimate of the
         rest, without what was sold or lost."""
         lines = []
-        parted = self.ledger.parted(sid, "sold", "handed in", "lost")
+        parted = self.ledger.parted(sid, "sold", "handed in", "lost", WRONG)
         left = left_unrated = 0.0
         ore = inert = value = unrated = 0.0
         for r in self.db.execute(
-            "SELECT what, kind, quality, SUM(amount) AS amount, SUM(value) AS value, "
+            f"SELECT {what_of('what')} AS its, kind, quality, SUM(amount) AS amount, "
+            "SUM(value) AS value, "
             "COUNT(value) AS valued, COUNT(*) AS n FROM records WHERE session_id = ? "
             "AND tool = 'mining' AND direction = 'in' AND measure != 'aUEC' "
-            "GROUP BY what, kind, quality",
+            "GROUP BY its, kind, quality",
             (sid,),
         ):
             amount = float(r["amount"] or 0)
@@ -2584,7 +2758,7 @@ class Mining(Selling, Changing):
                 continue
             ore += amount
             v = r["value"]
-            away, pieces = parted.get((r["what"], r["quality"]), (0.0, 0))
+            away, pieces = parted.get((r["its"], r["quality"]), (0.0, 0))
             # 10 SCU in 3 bags is 9.999: what the split rounded off isn't ore you still have.
             stays = max(0.0, amount - away)
             stays = 0.0 if pieces and stays < 0.005 + EPS * pieces else stays / amount
@@ -2595,11 +2769,11 @@ class Mining(Selling, Changing):
             value += float(v or 0)
             lines.append(
                 {
-                    "what": r["what"],
+                    "what": r["its"],
                     "quality": r["quality"],
                     "amount": rounded(amount),
                     "value": v,
-                    **unknown_ore(r["what"]),
+                    **unknown_ore(r["its"]),
                 }
             )
         lost = self.db.execute(
@@ -2764,6 +2938,7 @@ class Mining(Selling, Changing):
             "result": self.result,
             "undo": self.undo_state(),
             **self.sales_state(),
+            "sold_ore": self.unsaid_sale(),
             "captures": self.captures_state(),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

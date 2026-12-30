@@ -103,6 +103,41 @@ export async function findModels(q: string): Promise<Choice[]> {
   return findShips(all, q).map((m) => ({ label: m.name, id: m.cls }));
 }
 
+/** Some material to add: the same name can be ore and what's made of it. */
+export interface Stuff {
+  name: string;
+  /** `item`: what's mined by hand, counted in pieces (decision 468.1). */
+  kind: "ore" | "refined" | "commodity" | "item";
+  /** The game's id for it, when its files say. */
+  id: string | null;
+}
+/** What a kind of material is called, in the language on show. */
+export const stuffKind = (kind: Stuff["kind"]): string => t(`ledger.kind.${kind === "item" ? "piece" : kind}`);
+/** The materials with what's typed in their name: those that start with it first. */
+export function pickStuff(all: Stuff[], q: string): (Choice & { stuff: Stuff })[] {
+  const typed = q.trim().toLowerCase();
+  const at = (s: Stuff) => s.name.toLowerCase().indexOf(typed);
+  return all
+    .filter((s) => at(s) >= 0)
+    .sort((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
+    .slice(0, OFFERED)
+    .map((stuff) => ({ label: stuff.name, sub: stuffKind(stuff.kind), id: `${stuff.kind} ${stuff.name}`, stuff }));
+}
+const KINDS: Stuff["kind"][] = ["refined", "ore", "commodity"];
+/** What material of this name can be: what's known by it, ore and what's made of it at most, or
+ * any of them for a name nobody knows (decision 467.1). And mined by hand, which the game's files
+ * don't say of every one: first where they do (468.1). */
+export function kindsOf(all: Stuff[], name: string): Stuff["kind"][] {
+  const typed = name.trim().toLowerCase();
+  const known = KINDS.filter((k) => all.some((s) => s.kind === k && s.name.toLowerCase() === typed));
+  const piece = all.some((s) => s.kind === "item" && s.name.toLowerCase() === typed);
+  if (piece) return ["item", ...known];
+  return [...(known.length ? known : KINDS), "item"];
+}
+/** Every material, by the player's game files. They're read when this is asked, so for a while
+ * it's a shorter list: it's asked again as the page types on. */
+export const askStuff = () => toolCall<{ all: Stuff[] }>("cargo", { action: "materials" }).then((r) => r.all);
+
 const KEEP_MS = 60_000;
 let kept: { t: number; ask: Promise<KnownPlaces> } | null = null;
 /** The PC's list, asked for when a field needs it and kept for a minute. None: null. */

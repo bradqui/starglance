@@ -22,7 +22,7 @@ import json
 import logging
 import sqlite3
 import uuid
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Container, Iterable
 from typing import NamedTuple
 
 from starglance_shared import Location
@@ -55,6 +55,30 @@ sold or installed did what it was got for, so it still counts."""
 FITTED = "fitted"
 """How a part is in a ship when it's one of the ship's (``how``): in use, so never spare."""
 
+RESPELLED = {"Quantanium": "Quantainium"}
+"""Ores the app had by another spelling than the game's. What's in the records keeps it, and is
+read as the game has it, so old and new are one line (decision 448.2)."""
+
+
+def respelled(what: str) -> str:
+    """An ore's name as the game has it, however the app once spelled it, in any case."""
+    low = what.casefold()
+    return next((new for old, new in RESPELLED.items() if low == old.casefold()), what)
+
+
+def spellings(what: str) -> tuple[str, str]:
+    """The name something is kept by, and the one it can also be kept by: for a query's
+    ``what IN (?, ?)``."""
+    new = RESPELLED.get(what, what)
+    return new, next((o for o, n in RESPELLED.items() if n == new), new)
+
+
+def what_of(column: str) -> str:
+    """The same as it's read out of a table."""
+    cases = " ".join(f"WHEN '{old}' THEN '{new}'" for old, new in RESPELLED.items())
+    return f"CASE {column} {cases} ELSE {column} END"
+
+
 NAME = (
     "CASE WHEN h.kind = 'bag' AND c.name GLOB 'Bag [0-9]*' AND substr(c.name, 5) NOT GLOB "
     "'*[^0-9]*' THEN 'Pod' || substr(c.name, 4) ELSE c.name END"
@@ -63,10 +87,13 @@ NAME = (
 from Starglance before decision 398.1, and is kept so."""
 
 ENTRY = (
-    f"SELECT h.*, {NAME} AS name, c.capacity, p.label AS place FROM holdings h "
-    "LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
+    f"SELECT {what_of('h.what')} AS what, h.*, {NAME} AS name, c.capacity, p.label AS place "
+    "FROM holdings h LEFT JOIN containers c ON c.id = h.id LEFT JOIN places p ON p.id = h.place_id "
 )
-"""An entry with what it has as a container, and its place as shown."""
+"""An entry with what it has as a container, and its place as shown. Of two columns by one name
+a row gives the first."""
+HELD = f"SELECT {what_of('what')} AS what, * FROM holdings WHERE id = ?"
+"""One as it is in its own table."""
 
 
 class Source(NamedTuple):
@@ -110,6 +137,31 @@ Came = dict[Source, float]
 
 def rounded(x: float) -> float:
     return round(x + 0.0, 3)
+
+
+def slack(have: float) -> float:
+    """How far over what's there a typed amount can be and still mean all of it: from 1 SCU up a
+    page shows two places of the three that are kept, and under it all of them (465.1)."""
+    return 0.006 if have >= 1 else EPS
+
+
+def split(amount: float, weights: list[float]) -> list[float]:
+    """``amount`` by weight, to three places, adding up to it: a third of 10 three times is 10,
+    and a thousandth goes to one of them instead of to none."""
+    each = [round(w * 1000) for w in weights]
+    total, want = sum(each), round(amount * 1000)
+    out, seen, given = [], 0, 0
+    for w in each:
+        seen += w
+        upto = (2 * want * seen + total) // (2 * total) if total else 0  # rounded, halves up
+        out.append((upto - given) / 1000)
+        given = upto
+    return out
+
+
+def portions(held: list[float], amount: float) -> list[float]:
+    """``amount`` out of several by how much each holds, and never more than there is."""
+    return split(min(amount, sum(round(x * 1000) for x in held) / 1000), held)
 
 
 def placed(label: str | None) -> str:
@@ -341,14 +393,17 @@ class Ledger:
         )
         return [Place(r["label"], **self._located(r)) for r in rows]
 
-    def counts(self) -> dict[str, float]:
-        """How much of each entry something counts on: a list, an op."""
-        return {
-            r["holding_id"]: float(r["n"])
-            for r in self.db.execute(
-                "SELECT holding_id, SUM(amount) AS n FROM claims GROUP BY holding_id"
-            )
-        }
+    def counts(self, but: Container[tuple[str, str]] = ()) -> dict[str, float]:
+        """How much of each entry something counts on: a list, an op. Every claim there is, so
+        nothing is counted for two; ``but``: without these (``for_kind``, ``for_id``)."""
+        out: dict[str, float] = {}
+        for r in self.db.execute(
+            "SELECT holding_id, for_kind, for_id, SUM(amount) AS n FROM claims "
+            "GROUP BY holding_id, for_kind, for_id"
+        ):
+            if (r["for_kind"], r["for_id"]) not in but:
+                out[r["holding_id"]] = out.get(r["holding_id"], 0.0) + float(r["n"])
+        return out
 
     def names(self, kind: str) -> list[str]:
         """Every name one of this kind has had, gone ones' too."""
@@ -566,7 +621,8 @@ class Ledger:
         if row is None or row["name"] is not None or not 0 < amount < row["amount"]:
             raise Invalid("That can't be split.", "tools.cant_split")
         new = uuid.uuid4().hex
-        cols = [k for k in row.keys() if k not in ("name", "capacity", "place", "id", "amount")]  # noqa: SIM118
+        apart = ("name", "capacity", "place", "id", "amount")
+        cols = [k for k in dict.fromkeys(row.keys()) if k not in apart]
         db.execute(
             f"INSERT INTO holdings (id, amount, {', '.join(cols)}) "
             f"VALUES (?, ?, {', '.join('?' * len(cols))})",
@@ -591,6 +647,39 @@ class Ledger:
         db.execute("INSERT INTO containers VALUES (?,?,?)", (one, name, capacity))
         return one
 
+    def turn(
+        self, db, eid: str, kind: str, what: str, name: str, capacity: float | None = None
+    ) -> str:
+        """The same for one that's of another ``kind`` than it was entered as, called ``what``:
+        with where it is, what it cost and what counts on it."""
+        one = self.hold_things(db, eid, name, capacity)
+        db.execute("UPDATE holdings SET kind = ?, what = ? WHERE id = ?", (kind, what, one))
+        return one
+
+    def goods(self) -> list[tuple[str, str]]:
+        """The name and the game's id of every commodity in the records, what's gone too."""
+        sql = "SELECT DISTINCT what, COALESCE(what_id, '') FROM holdings WHERE kind = ?"
+        return [tuple(r) for r in self.db.execute(sql, (COMMODITY,))]
+
+    def refined(self, db: sqlite3.Connection, metals: dict[tuple[str, str], str]) -> None:
+        """Commodities that are what a refinery makes after all (``metals``: which of ``goods``,
+        and the name of each) are refined material from now on (decision 467.1), in the line
+        that's there of the same, with where they came from and what counts on them."""
+        for r in db.execute("SELECT * FROM holdings WHERE kind = ?", (COMMODITY,)).fetchall():
+            if (name := metals.get((r["what"], r["what_id"] or ""))) is None:
+                continue
+            key, there = (name, "refined", r["quality"]), None
+            if r["container_id"] is not None and r["phase"] == "moving":
+                there = self._line(r["container_id"], key)
+            elif r["container_id"] is None and r["phase"] == "available":
+                there = self._line_at(r["place_id"], key)
+            db.execute(
+                "UPDATE holdings SET kind = 'refined', what = ?, how = NULL WHERE id = ?",
+                (name, r["id"]),
+            )
+            if there is not None:
+                self._into(db, r, there, r["last_known"])
+
     # ------------------------------------------------------------ material
 
     def lines(self, cid: str, *kinds: str) -> dict[Key, sqlite3.Row]:
@@ -600,10 +689,14 @@ class Ledger:
             "WHERE h.container_id = ? AND h.phase = 'moving' AND h.unit = 'SCU' AND h.amount > ? "
             "AND h.kind != ?"
         )
-        rows = self.db.execute(sql, (cid, EPS, COMMODITY))
-        return {
-            (r["what"], r["kind"], r["quality"]): r for r in rows if not kinds or r["kind"] in kinds
-        }
+        out: dict[Key, sqlite3.Row] = {}
+        for r in self.db.execute(sql, (cid, EPS, COMMODITY)):
+            if not kinds or r["kind"] in kinds:
+                key = (r["what"], r["kind"], r["quality"])
+                # Only an older version can have made one by each spelling: none is left out.
+                old = next((o for o, n in RESPELLED.items() if n == r["what"]), r["what"])
+                out[(old, *key[1:]) if key in out else key] = r
+        return out
 
     def amounts(self, cids: Iterable[str], *kinds: str) -> dict[Key, float]:
         out: dict[Key, float] = {}
@@ -628,18 +721,19 @@ class Ledger:
     def _line(self, cid: str, key: Key) -> sqlite3.Row | None:
         what, kind, quality = key
         return self.db.execute(
-            "SELECT * FROM holdings WHERE container_id = ? AND what = ? AND kind = ? "
+            "SELECT * FROM holdings WHERE container_id = ? AND what IN (?, ?) AND kind = ? "
             "AND quality IS ? AND phase = 'moving' AND unit = 'SCU'",
-            (cid, what, kind, quality),
+            (cid, *spellings(what), kind, quality),
         ).fetchone()
 
-    def _line_at(self, pid: int, key: Key) -> sqlite3.Row | None:
+    def _line_at(self, pid: int | None, key: Key) -> sqlite3.Row | None:
         """The line of material that's at a place and in nothing."""
         what, kind, quality = key
         return self.db.execute(
-            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id = ? AND what = ? "
+            "SELECT * FROM holdings WHERE container_id IS NULL AND place_id IS ? "
+            "AND what IN (?, ?) "
             "AND kind = ? AND quality IS ? AND phase = 'available' AND unit = 'SCU'",
-            (pid, what, kind, quality),
+            (pid, *spellings(what), kind, quality),
         ).fetchone()
 
     def put_at(
@@ -683,7 +777,7 @@ class Ledger:
         if row is None:
             if amount <= EPS:
                 return
-            what, kind, quality = key
+            what, kind, quality = RESPELLED.get(key[0], key[0]), *key[1:]
             eid, new = uuid.uuid4().hex, rounded(amount)
             at = isinstance(where, int)
             db.execute(
@@ -772,14 +866,31 @@ class Ledger:
         part = min(amount, total)
         if part <= EPS:
             return {}
+        parts = zip(have, portions(list(have.values()), part), strict=True)
         return {
-            cid: (
-                part * h / total,
-                self.take(db, cid, key, part * h / total, source=source, t=t, first=first),
-            )
-            for cid, h in have.items()
-            if h > EPS
+            cid: (n, self.take(db, cid, key, n, source=source, t=t, first=first))
+            for cid, n in parts
+            if n > EPS
         }
+
+    def joins(
+        self, db: sqlite3.Connection, eid: str, into: str | None, *, place: str | None = None
+    ) -> str | None:
+        """The line there that ``pour`` would join it to, for a change that can be undone to
+        name first. None: there's none, or it's there already."""
+        row = self.db.execute(HELD, (eid,)).fetchone()
+        there = self._there(db, row, into, place)
+        return there["id"] if there is not None and there["id"] != eid else None
+
+    def _there(self, db, row: sqlite3.Row, into: str | None, place: str | None):
+        """The line of the same material in a container, or at a place (none: nobody said)."""
+        key = (row["what"], row["kind"], row["quality"])
+        if into is not None:
+            return self._line(into, key)
+        pid = self.place(db, place)
+        if pid is None and place is not None:
+            raise Invalid("Name the place.", "ledger.name_place")
+        return self._line_at(pid, key)
 
     def pour(
         self,
@@ -790,17 +901,11 @@ class Ledger:
         *,
         place: str | None = None,
     ) -> str:
-        """Move a whole line of material into another container, or to a ``place``, joining the
-        line that's there, with where it came from and what counts on it. The line it's now."""
-        row = self.db.execute("SELECT * FROM holdings WHERE id = ?", (eid,)).fetchone()
-        key = (row["what"], row["kind"], row["quality"])
-        if into is not None:
-            there = self._line(into, key)
-        else:
-            pid = self.place(db, place)
-            if pid is None:
-                raise Invalid("Name the place.", "ledger.name_place")
-            there = self._line_at(pid, key)
+        """Move a whole line of material into another container, or to a ``place`` (none: nobody
+        said), joining the line that's there, with where it came from and what counts on it. The
+        line it's now."""
+        row = self.db.execute(HELD, (eid,)).fetchone()
+        there = self._there(db, row, into, place)
         if there is not None and there["id"] == eid:
             return eid  # it's there already
         if there is None:
@@ -809,6 +914,12 @@ class Ledger:
             else:
                 self.move(db, eid, t=t, place=place, state="stored", phase="available")
             return eid
+        return self._into(db, row, there, t)
+
+    def _into(self, db: sqlite3.Connection, row: sqlite3.Row, there: sqlite3.Row, t: int) -> str:
+        """A line joins another of the same material, with where it came from and what counts on
+        it."""
+        eid = row["id"]
         db.execute(
             "UPDATE holdings SET amount = ?, source = ?, last_known = ? WHERE id = ?",
             (rounded(there["amount"] + row["amount"]), row["source"], t, there["id"]),
@@ -858,22 +969,21 @@ class Ledger:
 
     def came(self, eid: str) -> Came:
         """What went into an entry, and how much of each, in its own unit."""
-        row = self.db.execute("SELECT what, quality FROM holdings WHERE id = ?", (eid,)).fetchone()
+        row = self.db.execute(HELD, (eid,)).fetchone()
         out: Came = {}
         for r in self.db.execute(
             "SELECT * FROM origins WHERE holding_id = ? ORDER BY amount DESC, rowid", (eid,)
         ):
-            same = row is not None and (r["what"], r["quality"]) == (row["what"], row["quality"])
-            what = ("", None) if same else (r["what"], r["quality"])
+            its = RESPELLED.get(r["what"], r["what"])
+            same = row is not None and (its, r["quality"]) == (row["what"], row["quality"])
+            what = ("", None) if same else (its, r["quality"])
             out[Source(r["kind"], r["source_id"], r["via"], *what)] = float(r["amount"])
         return out
 
     def set_came(self, db: sqlite3.Connection, eid: str, came: Came) -> None:
         """Keep what an entry came from. While it's still what its sources were, their amounts
         add up to its own: a rounding's crumb is nobody's, and the largest is always kept."""
-        row = db.execute(
-            "SELECT what, quality, amount, unit FROM holdings WHERE id = ?", (eid,)
-        ).fetchone()
+        row = db.execute(HELD, (eid,)).fetchone()
         db.execute("DELETE FROM origins WHERE holding_id = ?", (eid,))
         came = {s: x for s, x in came.items() if x > 0} or {HAD: row["amount"]}
         if all(not s.via and not s.what for s in came):
@@ -903,12 +1013,13 @@ class Ledger:
         """How much of what a session mined left your hands as one of ``whys``, and in how many
         pieces, by what it was when it was mined: as it was, or as what was made of it."""
         return {
-            (r["what"], r["quality"]): (float(r["x"]), r["n"])
+            (r["its"], r["quality"]): (float(r["x"]), r["n"])
             for r in self.db.execute(
-                "SELECT o.what, o.quality, SUM(o.amount) AS x, COUNT(*) AS n FROM origins o "
+                f"SELECT {what_of('o.what')} AS its, o.quality, SUM(o.amount) AS x, COUNT(*) AS n "
+                "FROM origins o "
                 "JOIN holdings h ON h.id = o.holding_id WHERE o.kind = 'session' "
                 "AND o.source_id = ? AND h.phase = 'gone' "
-                f"AND h.state IN ({','.join('?' * len(whys))}) GROUP BY o.what, o.quality",
+                f"AND h.state IN ({','.join('?' * len(whys))}) GROUP BY its, o.quality",
                 (sid, *whys),
             )
         }
@@ -1058,11 +1169,24 @@ class Ledger:
             },
         }
 
-    def put_back(self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict) -> None:
+    def put_back(
+        self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict | None
+    ) -> None:
         """Take one change to an entry back: only what it changed (``before`` against
         ``after``), and refused when that isn't as the change left it. What's in the entry
         is never touched. The game naming a ship since (``identify``) isn't a change to it, so
-        that stays."""
+        that stays. ``after`` None: the change poured it into another line, so it's a line of
+        its own again."""
+        if after is None:
+            for table in ("holdings", *(t for t, _, _ in self._ABOUT)):
+                for r in before[table]:
+                    # What's about it by no more than its id (a record) outlived it.
+                    db.execute(
+                        f"INSERT OR IGNORE INTO {table} ({', '.join(r)}) "
+                        f"VALUES ({', '.join('?' * len(r))})",
+                        tuple(r.values()),
+                    )
+            return
 
         def kept(picture: dict, part: str) -> list[dict]:
             rows = picture[part]
@@ -1070,6 +1194,12 @@ class Ledger:
                 rows = [{k: v for k, v in r.items() if k != "what_id"} for r in rows]
             return rows
 
+        # It couldn't hold anything before, so what's in it came since.
+        turned = before is not None and after["containers"] and not before["containers"]
+        if turned and self.inside(eid):
+            raise Invalid(
+                "There's something in it now, so that can't be undone.", "ledger.not_empty_now"
+            )
         now = self.picture(eid)
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):

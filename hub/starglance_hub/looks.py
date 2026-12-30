@@ -8,7 +8,8 @@ reads one: it checks that each is an object of a sane size, keeps it, and decide
 What a PC sends (``POST /api/agent/looks``)::
 
     {"level": "off" | "me" | "fleet" | "save",
-     "showing": {"follow", "theme", "design", "layout", "custom", "shows": [ids], "card": [...]},
+     "showing": {"follow", "theme", "design", "layout", "grid", "custom", "shows": [ids],
+                 "card": [...]},
      "layouts": [...], "themes": [...]}
 
 - ``me``: only the member gets it back, wherever they're signed in to this fleet's page.
@@ -115,7 +116,7 @@ def for_card(level: str, look: dict, at: int) -> dict | None:
         "theme": _worn(look),
         "design": s.get("design") if isinstance(s.get("design"), str) else None,
         "card": card[:MAX_CARD] if isinstance(card, list) else [],
-        "page": bool(shown(look)),
+        "page": bool(shown(look)) or ready_made(look),
     }
     if level == "save":
         out["save"] = {"layouts": len(look["layouts"]), "themes": len(look["themes"])}
@@ -129,8 +130,19 @@ def shown(look: dict) -> list[dict]:
     return [one for one in look["layouts"] if one.get("id") in ids]
 
 
+def ready_made(look: dict) -> bool:
+    """They have one of Starglance's own layouts on, not one somebody made."""
+    layout = look["showing"].get("layout")
+    return isinstance(layout, str) and layout not in ("", "custom")
+
+
 def for_page(level: str, look: dict) -> dict | None:
-    """What a page gets when it opens that member."""
+    """What a page gets when it opens that member. ``layout``: which kind they have on; only
+    with ``custom`` is it one of ``layouts``. ``grid``: how they arranged Grid's panels."""
     if level not in SEEN:
         return None
-    return {"custom": look["showing"].get("custom"), "layouts": shown(look)}
+    s = look["showing"]
+    out = {"layout": s.get("layout"), "custom": s.get("custom"), "layouts": shown(look)}
+    if s.get("layout") == "grid" and isinstance(s.get("grid"), list):
+        out["grid"] = s["grid"]
+    return out

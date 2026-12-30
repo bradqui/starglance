@@ -4,8 +4,8 @@ This is the whole of what a page has to know to say a line, in English here:
 
 - a line is its sentences, a space between them;
 - a string is a name, as it is;
-- a number is written by what its name ends in: ``scu`` to two places, ``1`` to one, ``auec``
-  and ``rep`` grouped in thousands, anything else as it is;
+- a number is written by what its name ends in: ``scu`` as ``errors.scu`` does, ``1`` to one place,
+  ``auec`` and ``rep`` grouped in thousands, anything else as it is;
 - a list is several names, joined ("A, B, and C"), and in it ``{"bag": 3}`` is one of Quarry's
   pods by its number (a pod was a bag before decision 398.1, and its value still is);
 - ``{"kind": "paint"}`` is one of the kinds of goods by its id, which a page has a name for,
@@ -20,6 +20,7 @@ from functools import cache
 from pathlib import Path
 
 import starglance
+from starglance.errors import scu
 from starglance.goods import SORTS
 from starglance_shared.errors import listed
 
@@ -55,7 +56,7 @@ def shown(code: str, name: str, value: object) -> str:
     assert not isinstance(value, bool) and value is not None, (code, name, value)
     if isinstance(value, int | float):
         if name.endswith("scu"):
-            return f"{value:.2f}"
+            return str(scu(value))
         if name.endswith("1"):
             return f"{value:.1f}"
         if name.endswith(("auec", "rep")):
