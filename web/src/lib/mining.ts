@@ -260,7 +260,7 @@ export interface ReadSuggestion {
 export interface OfferRead {
   /** For each ore, whatever its qualities. */
   prices: { what: string; kind: string; price: number }[];
-  /** Whose price wasn't read, or can't be gone by: it's the player's to type (decision 49Z.1). */
+  /** Whose price wasn't read, or can't be gone by: it's the player's to type (decision 497.1). */
   missing?: { what: string; kind: string }[];
   /** Of the prices, the one that wasn't read and is what's left of the total. */
   worked_out?: { what: string; kind: string; price: number } | null;
