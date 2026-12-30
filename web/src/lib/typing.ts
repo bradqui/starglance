@@ -1,5 +1,5 @@
 // While something is typed on a touch screen, its keyboard takes half of the page: what can wait
-// gives up its room till then (decision 460.1).
+// gives up its room till then (decision 470.1).
 
 import { touch } from "./touch.svelte";
 

@@ -251,7 +251,7 @@
   const three = $derived(!!shown && drawable && choice === "real" && !missing.includes(shown.cls));
   /** Boxes on both sides of the ship, and with a mount open its page in a column beside it. */
   const flank = $derived(three && aside && width >= 1100);
-  /** On a phone a mount's page is under the ship, which stays in view close to it (decision 460.1). */
+  /** On a phone a mount's page is under the ship, which stays in view close to it (decision 470.1). */
   const pinned = $derived(three && single && !coats && !!pick.at && pick.at !== TOGET);
   const panel = $derived(!!shown && !!pick.at && !pinned && (!coats || flank));
   const livery = $derived(shown ? liveryBox(shown) : null);

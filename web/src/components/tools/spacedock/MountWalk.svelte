@@ -1,6 +1,6 @@
 <script lang="ts">
   // Through all of a ship's mounts, or straight to one of them: over what fits the one that's
-  // open, or on a phone in the row under the ship (decision 460.1).
+  // open, or on a phone in the row under the ship (decision 470.1).
   import { t } from "../../../lib/lang/lang.svelte";
   import { inOrder, mountName, timesName, type DockShip } from "../../../lib/spacedock";
 
