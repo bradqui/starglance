@@ -84,19 +84,23 @@ __all__ = [
 
 
 class Scu(float):
-    """An amount in SCU as a value. The English has it to two places, as the game's panels
-    do; a page gets the number, to the same two places, and writes it its language's way.
-    Its name in a sentence ends in ``scu``, which is how a page knows
-    (``tests/agent/test_error_codes.py`` holds the two together)."""
+    """An amount in SCU as a value. Under 1 SCU the game counts in thousandths, so there it has
+    up to three places and no zeros at its end (0.004, 0.5); from 1 SCU up it has two
+    (decision 465.1). A page gets the number, to the same places, and writes it its language's
+    way (``web/src/lib/scu.ts``). Its name in a sentence ends in ``scu``, which is how a page
+    knows (``tests/agent/test_error_codes.py`` holds the two together)."""
 
     def __new__(cls, amount: float) -> Scu:
-        return super().__new__(cls, round(amount, 2))
+        amount = round(amount, 3) + 0.0
+        return super().__new__(cls, amount if abs(amount) < 1 else round(amount, 2))
 
     def __format__(self, spec: str) -> str:
-        return format(float(self), spec or ".2f")
+        return format(float(self), spec) if spec else str(self)
 
     def __str__(self) -> str:
-        return format(float(self), ".2f")
+        if abs(self) >= 1:
+            return format(float(self), ".2f")
+        return format(float(self), ".3f").rstrip("0").rstrip(".")
 
 
 def scu(amount: float) -> Scu:
@@ -120,7 +124,7 @@ def plain(number: float) -> int | Plain:
 
 
 class Tenth(float):
-    """A number the English has to one place (megabytes; the SCU in bags that were unloaded).
+    """A number the English has to one place (megabytes).
     Its name in a sentence ends in ``1``."""
 
     def __new__(cls, number: float) -> Tenth:
