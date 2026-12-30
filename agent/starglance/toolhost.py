@@ -101,6 +101,7 @@ class ToolHost:
         tools.over(*pipeline.over)
         tools.purchased(*pipeline.bought)
         tools.sales(*pipeline.sold)
+        tools.aboard(*pipeline.boarded)
         tools.changed()
 
     def _place_sources(self) -> tuple:

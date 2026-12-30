@@ -27,7 +27,7 @@ from .direct import STATES, Direct, Overlay, game_state
 from .errors import said
 from .events import EventDeriver
 from .gameapi import Session
-from .gamelog import Ended, LogState, Received, parse_line, private
+from .gamelog import Boarding, Ended, LogState, Received, parse_line, private
 from .installs import Install
 from .normalize import Normalizer, raw_game_events
 from .scrub import scrub_frame
@@ -399,6 +399,7 @@ class Pipeline:
         ship = self.latest.ship if self.latest else None
         got, over = len(self._log.blueprints), len(self._log.over)
         bought, sold = len(self._log.bought), len(self._log.sold)
+        boarded = len(self._log.boarded)
         events = self._log.on_log(
             ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
         )
@@ -411,6 +412,8 @@ class Pipeline:
             self._notify("bought", purchase)
         for sale in self._log.sold[sold:]:
             self._notify("sold", sale)
+        for ship_ in self._log.boarded[boarded:]:
+            self._notify("boarded", ship_)
         if not quiet:
             for event in events:
                 if not self._stream_says(event.kind):
@@ -442,6 +445,11 @@ class Pipeline:
     def sold(self) -> list[Sold | OreSold]:
         """Everything the game's log so far says you asked to sell."""
         return self._log.sold
+
+    @property
+    def boarded(self) -> list[Boarding]:
+        """Every ship the game's log so far says you walked aboard (decision 466.1)."""
+        return self._log.boarded
 
     def on_new_log(self) -> None:
         """The game was relaunched (a new Game.log): session state starts over."""

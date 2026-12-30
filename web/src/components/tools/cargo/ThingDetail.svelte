@@ -8,6 +8,7 @@
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
@@ -115,6 +116,13 @@
     {/if}
   {/each}
 </section>
+
+{#if it.rented && !gone}
+  <section class="rented">
+    <span class="at"><b>{t("ledger.rented.title")}</b><span class="sub">{t("ledger.rented.note")}</span></span>
+    {#if writes}<button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void changeCargo({ action: "owned_after_all", id: it.id })}>{t("ledger.boarded.yes")}</button>{/if}
+  </section>
+{/if}
 
 {#if writes && it.free && !gone && same.parts.length === 1}
   <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
@@ -248,6 +256,14 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 3px;
+  }
+  .rented {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    font-size: 0.86rem;
   }
   .foot {
     display: flex;

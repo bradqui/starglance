@@ -376,6 +376,7 @@
   "error.capture.switch_to_game_too_fast": "Demasiado rápido. Puedes usar 10 acciones por segundo como máximo. Cambia al juego antes de que termine la cuenta regresiva, con la lista de carga a la vista.",
   "error.capture.switch_to_game_unknown": "Esta versión del juego no tiene esa acción. Cambia al juego antes de que termine la cuenta regresiva, con la lista de carga a la vista.",
   "error.capture.switch_to_game_unsupported": "Presionar teclas solo funciona en Windows. Cambia al juego antes de que termine la cuenta regresiva, con la lista de carga a la vista.",
+  "error.cargo.did_ships_added_alone": "Las naves a las que subes se agregan sin preguntar.",
   "error.device.full_off": "El Control total está desactivado para este dispositivo. Puedes activarlo en la PC.",
   "error.device.paused": "Los otros dispositivos están en pausa en la PC.",
   "error.device.pc_only": "Solo en la propia PC.",
@@ -591,5 +592,12 @@
   "ledger.bought.about_used.ammo": "Lo que se dispara, cargadores incluidos. El juego no dice cuándo usas uno, así que presiona «{used}» en {tool}",
   "ledger.bought.about_used.meds": "Inyectores (MedPen) y repuestos. El juego no dice cuándo usas uno, así que presiona «{used}» en {tool}",
   "ledger.bought.about_used.food": "Todo lo que comes o bebes. El juego no dice cuándo usas algo, así que presiona «{used}» en {tool}",
-  "ledger.buy.never.button": "No compré esto"
+  "ledger.buy.never.button": "No compré esto",
+  "ledger.boarded.rental": "Es rentada o prestada",
+  "ledger.boarded.always": "Agregar las próximas naves sin preguntar",
+  "ledger.boarded.added.label": "Naves agregadas sin preguntar",
+  "ledger.boarded.added.title": "{n, plural, one {Nave agregada después de subir a bordo} other {# naves agregadas después de subir a bordo}}",
+  "ledger.boarded.setting.label": "Agregarla sin preguntar",
+  "ledger.boarded.setting.hint": "Para las naves a tu nombre. El juego no distingue una nave rentada o prestada de una tuya, así que esas también se agregan. Si ya tuviste una de ese modelo, se sigue preguntando.",
+  "ledger.rented.note": "Rentada o prestada. No cuenta como tuya en las demás herramientas."
 }

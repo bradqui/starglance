@@ -187,6 +187,11 @@ class Purchases:
         """Every purchase of an item, the newest first."""
         return [r for r in self._rows(PURCHASE) if self.item(r) == item]
 
+    def ships_of(self, cls: str) -> list[sqlite3.Row]:
+        """Every purchase of a ship's model, or rental of one, by the game's class for it."""
+        cls = cls.lower()
+        return [r for r in self._rows(PURCHASE) if (self.own(r).get("cls") or "").lower() == cls]
+
     def set(self, db: sqlite3.Connection, row: sqlite3.Row, **changes) -> None:
         own = self.own(self.one(row["id"])) | changes
         db.execute(

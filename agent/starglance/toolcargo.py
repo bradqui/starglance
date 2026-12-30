@@ -272,6 +272,21 @@ def _blueprints_said(count: int, name: str, got: bool) -> Did:
     )
 
 
+def _next_ships_said() -> Did:
+    return did("Ships you board are added without asking.", "cargo.did_ships_added_alone")
+
+
+def _not_owned_said(name: str, kept: bool) -> Did:
+    """``kept``: another tool has it, so it's still there."""
+    if kept:
+        return did(
+            "{name}: marked as not owned. It stays on its list in Quarry.",
+            "cargo.did_not_owned_kept",
+            name=name,
+        )
+    return did("{name}: marked as not owned.", "cargo.did_not_owned", name=name)
+
+
 def _tracked_said(name: str | None, on: bool | None) -> Did:
     """Whether the next one bought of an item goes in the Ledger: yes, no, or as its kind does.
     One nobody can name yet is "Something"."""
@@ -611,6 +626,7 @@ class Cargo(Changing):
             "free": self._changes(h, also),
             "removable": self._changes(h, also) and (self._yours(h) or self._removable(h, also)),
             "mine": self._yours(h),
+            "rented": h["kind"] == "ship" and self.sessions.yours.rented(h),
             **(unknown_ore(h["what"]) if h["kind"] in MATERIAL else {}),
             **({"piece": True} if self._piece(h) else {}),
         }
@@ -637,6 +653,7 @@ class Cargo(Changing):
             "blueprints": self.sessions.blueprints.state(),
             "reputation": self.sessions.reputation.state(),
             "bought": {**self.sessions.bought.state(since), **self._sales()},
+            "boarded": self.sessions.boarded.state(),
             "undo": self.undo_state(),
         }
 
@@ -1399,6 +1416,9 @@ class Cargo(Changing):
         def work(db, touched, t):
             touched("records", row["id"])
             shop.set(db, row, answer=RENTED)
+            facts, cls = self.sessions.ships, shop.own(row).get("cls")
+            if facts is not None and (ship := facts.ship(f"class:{cls}", None)) is not None:
+                self.sessions.boarded.disown(db, touched, ship)
             if (name := self._called(shop.item(row))) is not None:
                 said = did(
                     "{name}: rented, so it isn't one of your ships.",
@@ -1576,6 +1596,114 @@ class Cargo(Changing):
         self.done([])
         return {**self._saying(Did("")), "thing": None, "undo": None}
 
+    # ------------------------------------------------------------ ships you boarded (466.1)
+
+    def do_boarded(self, ask: Ask) -> dict:
+        """You own the ship you boarded: it's one of yours, where you boarded it. ``auto``: the
+        next ones are added without asking."""
+        seen, auto = self.sessions.boarded, ask.body.get("auto") is True
+        one = seen.asked(ask.text("id"))
+        catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
+        row, ship = one.rows[0], one.ship
+
+        def work(db, touched, t):
+            eid = seen.owned(db, touched, one)
+            if eid is None:
+                sold = catalog.find(ship.id, ship.name) if catalog is not None else None
+                name = sold.name if sold is not None else ship.name
+                eid = self._enter(db, touched, t, "ship", name, f"class:{ship.cls}")
+                self.ledger.known(db, eid, row["t"], seen.place(one))
+            h = self.ledger.entry(eid)
+            if h["place"]:
+                said = did(
+                    "{name} is yours, at {place}.",
+                    "bought.did_ship_yours_at",
+                    name=_title(h),
+                    place=h["place"],
+                )
+            else:
+                said = did("{name} is yours.", "cargo.did_ship_yours", name=_title(h))
+            if auto:
+                seen.say(db, touched, t, AUTO)
+                said = sentences(said, _next_ships_said())
+            return Said(said, "holding", eid, {"ships": [ship.cls]}, None)
+
+        return self._change("owned", work)
+
+    def do_not_owned(self, ask: Ask) -> dict:
+        """It's rented or a loaner. That model isn't asked about again."""
+        seen = self.sessions.boarded
+        one = seen.asked(ask.text("id"))
+
+        def work(db, touched, t):
+            kept = seen.disown(db, touched, one.ship, one.rows)
+            said = _not_owned_said(one.ship.name, kept)
+            return Said(said, "record", one.rows[0]["id"], {"ships": [one.ship.cls]}, None)
+
+        return self._change("not_owned", work)
+
+    def do_owned_after_all(self, ask: Ask) -> dict:
+        """One that was marked as not owned is yours: rented first and bought since, or a slip."""
+        h = self.ledger.entry(ask.text("id"), "ship")
+        if h is None or not self.sessions.yours.rented(h):
+            raise Invalid("That isn't in your records any more.", "tools.isnt_in_records")
+
+        def work(db, touched, t):
+            self.sessions.yours.rent(db, touched("entry", h["id"]), False)
+            said = did("{name} is yours.", "cargo.did_ship_yours", name=_title(h))
+            return Said(said, "holding", h["id"], {"what": h["what"]}, h["id"])
+
+        return self._change("owned", work)
+
+    def do_boarded_back(self, ask: Ask) -> dict:
+        """One that was added by itself isn't owned."""
+        seen = self.sessions.boarded
+        row, h = seen.added(ask.text("id"))
+        kept = "mining" in self.ledger.others(h, self.id).tools
+        if not kept and self.ledger.inside(h["id"]):
+            raise Invalid(
+                "There are things in {holder}. Take them out first.",
+                "tools.things_inside",
+                holder=_title(h),
+            )
+
+        def work(db, touched, t):
+            seen.take_back(db, touched, row)
+            eid = touched("entry", h["id"])
+            if kept:
+                self.sessions.yours.rent(db, eid)
+            else:
+                self._never(db, touched, eid, t)
+            return Said(_not_owned_said(_title(h), kept), "holding", eid, {"what": h["what"]}, None)
+
+        return self._change("not_owned", work)
+
+    def do_boarded_seen(self, ask: Ask) -> dict:
+        """The ones added by themselves were seen, up to this one: Undo stays with the last
+        change, as with sales."""
+        rid = ask.text("id")
+        with self.store.write() as db:
+            self.sessions.boarded.seen(db, rid)
+            self.event(db, "boarded_seen", "record", rid, {}, self._now())
+        self.done([])
+        return {**self._saying(Did("")), "thing": None, "undo": None}
+
+    def do_for_boarded(self, ask: Ask) -> dict:
+        """Whether a ship you board is asked about, or added without asking."""
+        how = ask.text("how")
+        if how not in (AUTO, ASK):
+            raise Invalid("Bad request.", "request.bad")
+
+        def work(db, touched, t):
+            rid = self.sessions.boarded.say(db, touched, t, how)
+            if how == AUTO:
+                said = _next_ships_said()
+            else:
+                said = did("Ships you board are asked about.", "cargo.did_ships_asked")
+            return Said(said, "record", rid, {}, None)
+
+        return self._change("for_boarded", work)
+
     def do_rename(self, ask: Ask) -> dict:
         """What you call a ship, in every tool. What it is stays."""
         h, name = self._mine(ask), " ".join(ask.text("name").split())[:MAX_TEXT]
@@ -1663,13 +1791,14 @@ class Cargo(Changing):
         claimed again (decision 380.2). For any ship of yours, whichever tool runs it: that
         tool is told. ``asked``: the question about it that this answers (380.3)."""
         h = self.ledger.entry(ask.text("id"), "ship")
-        if h is None or not self.sessions.yours.mine(h):
+        yours = self.sessions.yours
+        if h is None or not yours.under_yours(h):
             raise Invalid("That isn't a ship of yours.", "cargo.not_your_ship")
 
         def work(db, touched, t):
             counted = self.sessions.counted()
-            gone = self.sessions.yours.destroyed(db, touched, h, t)
-            said = gone.emptied_said()
+            gone = yours.destroyed(db, touched, h, t)
+            said = gone.emptied_said(yours.mine(h))
             if any(r["id"] in counted for r in gone.lost):
                 said = sentences(said, _wanted_again())
             return Said(said, "holding", h["id"], {"what": h["what"], **gone.data()}, h["id"])

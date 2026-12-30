@@ -15,6 +15,7 @@ itself.
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections import Counter
 from collections.abc import Iterable
@@ -220,6 +221,10 @@ def _lost(a: Aboard) -> Did:
             )
 
 
+RENTED = "rented"
+"""In an entry's details, beside the tools' own."""
+
+
 class Destroyed(NamedTuple):
     """What became of a ship and all that was in it."""
 
@@ -284,9 +289,23 @@ class YourShips:
         self.sessions = sessions
 
     def mine(self, row: sqlite3.Row) -> bool:
-        """It's yours, as far as anybody said: under any name you've played by on this PC, as
-        a handle can be changed. Only the game says a ship is somebody else's, so one that was
-        entered is yours whatever it's under."""
+        """It's yours, as far as anybody said: under your name, and not one you said is rented
+        or a loaner."""
+        return self.under_yours(row) and not self.rented(row)
+
+    @staticmethod
+    def rented(row: sqlite3.Row) -> bool:
+        """The player said it's under their name and not theirs (decision 466.1)."""
+        return json.loads(row["details"] or "{}").get(RENTED) is True
+
+    def rent(self, db: sqlite3.Connection, eid: str, rented: bool = True) -> None:
+        """The player says so. It's no tool's detail, so it doesn't keep the entry in any."""
+        self.sessions.ledger.mark(db, eid, RENTED, rented)
+
+    def under_yours(self, row: sqlite3.Row) -> bool:
+        """It's under any name you've played by on this PC, as a handle can be changed. Only
+        the game says a ship is somebody else's, so one that was entered is yours whatever it's
+        under."""
         whose = (row["whose"] or "").lower()
         if not whose or row["source"] != "seen":
             return True
@@ -312,8 +331,9 @@ class YourShips:
             r
             for r in (self.sessions.ledger.entries("ship") if among is None else among)
             if r["phase"] != "pending"
-            and ((r["whose"] or "").lower() == owner if owner else self.mine(r))
+            and ((r["whose"] or "").lower() == owner if owner else self.under_yours(r))
         ]
+        rows.sort(key=self.rented)  # one you own first, where you have both
         facts, low = self.sessions.ships, name.lower()
         meant = facts.ship(None, name) if facts is not None else None
 
@@ -352,13 +372,15 @@ class YourShips:
         return Aboard.of(r for r in map(led.entry, led.inside(eid)) if r is not None)
 
     def of(self, cls: str) -> list[sqlite3.Row]:
-        """The ones you own of a model, by the game's class for it."""
+        """The ones under your name of a model, by the game's class for it: what's in a rented
+        one is lost with it too."""
         facts = self.sessions.ships
         known = facts.ship(f"class:{cls}", None) if facts is not None else None
         want = (known.cls if known is not None else cls).lower()
         return [
             r
-            for r in self.ships()
+            for r in self.sessions.ledger.entries("ship")
+            if r["phase"] != "pending" and self.under_yours(r)
             if (r["what_id"] or "").lower() == f"class:{want}"
             or ((m := self.model(r)) is not None and m.cls.lower() == want)
         ]

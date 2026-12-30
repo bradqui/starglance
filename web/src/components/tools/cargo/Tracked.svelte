@@ -1,7 +1,7 @@
 <script lang="ts">
   // What goes in the Ledger by itself when you buy it (decision 408.2): a switch for each kind,
   // with the items that aren't as their kind is. It's about later purchases only. Below them, what
-  // happens when a list wants one, and when you sell one (410.3).
+  // happens when a list wants one, when you sell one (410.3), and when you board a ship (466.2).
   import { aboutKind, exceptions, kindName, nameOf, type BoughtState, type Own } from "../../../lib/bought";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -9,7 +9,7 @@
   import Seg from "../../settings/Seg.svelte";
   import TrackSwitch from "./TrackSwitch.svelte";
 
-  let { s, writes, onclose }: { s: BoughtState; writes: boolean; onclose: () => void } = $props();
+  let { s, boards, writes, onclose }: { s: BoughtState; /** Ships you board are added without asking; undefined: an older agent. */ boards?: boolean; writes: boolean; onclose: () => void } = $props();
 
   const unnamed = $derived(exceptions(s, null));
   let lists = $derived(s.lists);
@@ -50,6 +50,12 @@
     <div class="kind">
       <h3>{t("ledger.tracked.sales.title")}</h3>
       <TrackSwitch label={t("ledger.tracked.sales.label")} hint={t("ledger.tracked.sales.hint")} on={s.sales === "auto"} {writes} body={(on) => ({ action: "for_sales", how: on ? "auto" : "ask" })} />
+    </div>
+  {/if}
+  {#if boards !== undefined}
+    <div class="kind">
+      <h3>{t("ledger.boarded.setting.title")}</h3>
+      <TrackSwitch label={t("ledger.boarded.setting.label")} hint={t("ledger.boarded.setting.hint")} on={boards} {writes} body={(on) => ({ action: "for_boarded", how: on ? "auto" : "ask" })} />
     </div>
   {/if}
   <div class="kind last">
