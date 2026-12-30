@@ -1,9 +1,11 @@
 """Crafting on a shopping list (decisions 361.1 to 361.3): the list works its materials out.
 Every recipe, shop and price is made up."""
 
+import asyncio
 import json
 
 import pytest
+from starglance.toolkit import Ask
 from starglance.toolledger import Source
 from starglance.toolshopping import takes
 from starglance_shared import uex
@@ -81,6 +83,66 @@ def test_what_nobody_sells_goes_on_a_list_to_craft(shop):
     assert shop.view(lid)["met"] == 0, "materials are never lines of the list"
 
 
+def test_a_blueprint_goes_on_a_list_by_the_games_id(shop):
+    """The Ledger knows it by the game's id; the shops' lists may have a number of their own."""
+    game, catalog = "00000000-0000-0000-0000-00000000c01a", shop.desk.lists.catalog
+    assert catalog.find("", COLA).id != game and catalog.get(game) is None
+    catalog.craft({**made(), game: recipe(COLA, part("Can", ("Tin", 0.1, 0)))})
+    assert catalog.get(game).name == COLA
+    lid = shop.do("add", list=None, item=game, amount=2, way="craft")["list"]
+    assert shop.line(COLA)["how"] == {"t": "craft"} and material(shop, "Tin")["amount"] == 0.2
+    shop.add(COLA, 1, lid)
+    assert [x["amount"] for x in shop.view(lid)["lines"]] == [3], "one line, however it's added"
+    catalog.craft(made())
+    assert catalog.get(game) is None
+
+
+def test_a_craft_says_that_its_blueprint_is_missing(shop):
+    """It doesn't wait for it: the records may just not have it (decision 453.2)."""
+    lid = gun(shop)
+    assert "blueprint" not in shop.line("Kestrel Carbine"), "the game's files aren't read"
+    prints = shop.tools.blueprints
+    prints.know(made())
+    before = shop.line("Kestrel Carbine")
+    assert before["blueprint"] == GUN
+    shop.do("add", list=lid, item=GUN, amount=1, way="blueprint")
+    assert [(x["kind"], x["amount"]) for x in shop.view(lid)["lines"]] == [
+        ("item", 1),
+        ("blueprint", 1),
+    ]
+    gun(shop, 2, lid)
+    assert [x["amount"] for x in shop.view(lid)["lines"]] == [3, 1], "each on its own line"
+    asyncio.run(shop.tools.tool("cargo").act(Ask({"action": "learned", "ids": [GUN]}, shop.desk)))
+    assert "blueprint" not in shop.line("Kestrel Carbine") and shop.view(lid)["met"] == 1
+    shop.do("way", need=shop.line("Kestrel Carbine")["id"], way="loot")
+    assert shop.view(lid)["materials"] == []
+
+
+def test_a_craft_the_shops_have_by_a_number_knows_its_blueprint(shop):
+    """Two recipes by its name: the one that was picked is the one that's missing (453.2)."""
+    first, second = (f"00000000-0000-0000-0000-00000000c0{n}a" for n in (1, 2))
+    two = {first: recipe(COLA, part("Can", ("Tin", 0.1, 0)))}
+    two[second] = {**two[first], "how": {"from": [], "start": False, "event": True}}
+    prints = shop.tools.blueprints
+    shop.desk.lists.catalog.craft(two)
+    prints.know(two)
+    assert prints.missing("uex-i7", COLA, "") is None, "its name alone doesn't tell"
+    out = shop.do("add", list=None, item=second, amount=1, way="craft")
+    assert out["said"].endswith(" Blueprint not owned.")
+    assert shop.line(COLA)["blueprint"] == second
+    number = shop.desk.lists.catalog.get(second).id
+    assert number not in two
+    for other in ({"item": number}, {"item": first}):  # the Market's own pick, and the other
+        lid = shop.do("add", list=None, name="Another", amount=1, way="craft", **other)["list"]
+        assert shop.line(COLA, lid)["blueprint"] == first
+    asyncio.run(shop.tools.tool("cargo").act(Ask({"action": "learned", "ids": [first]}, shop.desk)))
+    assert "blueprint" not in shop.line(COLA, lid)
+    out = shop.do("add", list=lid, item=first, amount=1, way="craft")
+    assert "Blueprint" not in out["said"]
+    shop.do("way", need=shop.line(COLA, lid)["id"])
+    assert "blueprint" not in shop.line(COLA, lid)
+
+
 def test_two_crafts_share_one_material_and_it_follows_the_lines(shop):
     lid = gun(shop, 2)
     shop.add(SHIELD, 1, lid, way="craft")
@@ -125,16 +187,19 @@ def test_what_cant_be_done_says_why(shop):
     titanium, line = material(shop, "Titanium")["id"], shop.line("Kestrel Carbine")["id"]
     shop.add(COLA, 1, lid)
     for wrong, why in [
-        (lambda: shop.do("way", need=shop.line(COLA)["id"], way="craft"), "no recipe"),
-        (lambda: shop.do("amount", need=titanium, amount=1), "works that out"),
-        (lambda: shop.do("remove", need=titanium), "works that out"),
-        (lambda: shop.do("way", need=titanium), "works that out"),
+        (lambda: shop.do("way", need=shop.line(COLA)["id"], way="craft"), "No recipe data"),
+        (lambda: shop.do("amount", need=titanium, amount=1), "Set by the recipes"),
+        (lambda: shop.do("remove", need=titanium), "Set by the recipes"),
+        (lambda: shop.do("way", need=titanium), "Set by the recipes"),
         (lambda: shop.do("material", need=line, way="mine"), "Bad request"),
         (lambda: shop.do("material", need=titanium, way="rent"), "Bad request"),
-        (lambda: shop.do("material", need=titanium, way="buy", shop=2), "doesn't list it"),
+        (lambda: shop.do("material", need=titanium, way="buy", shop=2), "No longer listed"),
         (lambda: shop.do("quality", need=titanium, quality=1001), "1 to 1000"),
-        (lambda: shop.do("crafted", need=shop.line(COLA)["id"], amount=1), "isn't one"),
-        (lambda: shop.do("crafted", need=line, amount=2), "more than"),
+        (
+            lambda: shop.do("crafted", need=shop.line(COLA)["id"], amount=1),
+            "isn't set to be crafted",
+        ),
+        (lambda: shop.do("crafted", need=line, amount=2), "[Mm]ore than"),
         (lambda: shop.do("got", need=titanium, amount=0), "SCU"),
     ]:
         with pytest.raises(ValueError, match=why):
@@ -218,7 +283,7 @@ def test_bought_material_is_yours_with_what_all_of_it_cost(shop):
     gun(shop)
     titanium = material(shop, "Titanium")["id"]
     said = shop.do("got", need=titanium, amount=1, place="Area 18", price=900)["said"]
-    over = " 0.5 SCU counts here, and the rest is yours to use."
+    over = " 0.5 SCU assigned here. You keep the rest."
     assert said == "Got 1 SCU of Titanium at Area 18." + over
     assert shop.rows("SELECT role, amount FROM records") == [("expense", 900)]
     (held,) = material(shop, "Titanium")["got"]
@@ -239,7 +304,7 @@ def test_crafting_uses_what_was_counted_and_no_more(shop):
     titanium, line = material(shop, "Titanium"), shop.line("Kestrel Carbine")["id"]
     shop.do("use", need=titanium["id"], holding=titanium["have"][0]["id"])
     out = shop.do("crafted", need=line, amount=1, place="Area 18")
-    assert out["said"] == "Crafted Kestrel Carbine. Not all of its Glowstone was counted here."
+    assert out["said"] == "Crafted Kestrel Carbine. Some of its Glowstone wasn't assigned here."
     (made_one,) = shop.line("Kestrel Carbine")["got"]
     assert (made_one["n"], made_one["place"], made_one["price"]) == (1, "Area 18", None)
     titanium = material(shop, "Titanium")
@@ -338,7 +403,7 @@ def test_what_one_list_counts_no_other_can(shop):
     shop.do("use", need=first["id"], holding=pile)
     second = material(shop, "Titanium", other)
     assert second["have"][0]["n"] == 0.2
-    with pytest.raises(ValueError, match=r"0\.2 is the most"):
+    with pytest.raises(ValueError, match=r"can use 0\.2 at most"):
         shop.do("use", need=second["id"], holding=pile, amount=0.5)
     shop.do("release", need=first["id"], holding=pile)
     assert material(shop, "Titanium", other)["have"][0]["n"] == 1.2
@@ -351,7 +416,7 @@ def test_what_you_enter_is_more_or_less_than_the_list_wants(shop):
     now = material(shop, "Titanium")
     assert (now["met"], now["left"], now["got"][0]["by"]) == (0.2, 0.3, "mined")
     said = shop.do("got", need=titanium, amount=4, by="looted")["said"]
-    assert said == "Got 4 SCU of Titanium. 0.3 SCU counts here, and the rest is yours to use."
+    assert said == "Got 4 SCU of Titanium. 0.3 SCU assigned here. You keep the rest."
     assert material(shop, "Titanium")["left"] == 0
     assert shop.rows("SELECT SUM(amount) FROM holdings") == [(4.2,)]
     assert shop.rows("SELECT COUNT(*) FROM records") == [(0,)], "only what's bought costs"
@@ -372,7 +437,7 @@ def test_what_stays_out_of_the_ledger_counts_for_this_list_alone(shop):
     assert material(shop, "Titanium", other)["have"] == []
     shop.do("drop", need=titanium, loose=now["loose"][1]["id"])
     assert material(shop, "Titanium", lid)["left"] == 0.6
-    with pytest.raises(ValueError, match="any more"):
+    with pytest.raises(ValueError, match="No longer assigned"):
         shop.do("drop", need=titanium, loose=now["loose"][1]["id"])
 
 

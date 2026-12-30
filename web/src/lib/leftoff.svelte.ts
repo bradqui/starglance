@@ -37,6 +37,37 @@ export function hold(go: () => boolean | void): () => void {
   return end;
 }
 
+/** Something changes over `at`, which stays where it is on the screen meanwhile. Returns what goes on
+ * with that for a while more: call it when the change was made, for what it shows comes after. */
+export function stays(at: Element | null | undefined): () => void {
+  if (!at) return () => {};
+  const top = at.getBoundingClientRect().top;
+  const go = () => {
+    if (!at.isConnected) return true;
+    const off = at.getBoundingClientRect().top - top;
+    if (Math.abs(off) >= 1) scrollBy({ top: off, behavior: "instant" });
+  };
+  // Not any more once the player does something, between the two as well.
+  let on = true;
+  const end = () => (on = false);
+  for (const h of HANDS) addEventListener(h, end, { capture: true, passive: true });
+  // As its page or anything over it gets another height, and before that's on the screen; and at
+  // every frame besides.
+  const grown = new ResizeObserver(() => void (on && go()));
+  if (at.parentElement) grown.observe(at.parentElement);
+  for (let x = at.previousElementSibling; x; x = x.previousElementSibling) grown.observe(x);
+  const free = () => {
+    HANDS.forEach((h) => removeEventListener(h, end, true));
+    grown.disconnect();
+  };
+  const stop = hold(go);
+  return () => {
+    stop();
+    if (on) hold(go);
+    setTimeout(free, HOLD_MS);
+  };
+}
+
 /** Call it as a page's component starts. */
 export function leftOff({ open, row, top }: Left): void {
   let was = "";

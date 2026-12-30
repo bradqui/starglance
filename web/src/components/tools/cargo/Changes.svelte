@@ -22,6 +22,8 @@
   let { thing, all, ships, here, from, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; here: string; /** Where it was bought, null when nobody knows; left out when it wasn't. */ from?: string | null; onchanged: (id: string | null) => void } = $props();
 
   type What = "move" | "rename" | "used" | "sold" | "lost" | "destroyed" | "forget";
+  /** What became of it: these only change the records, so they stand under "Mark as" (452.1). */
+  const MARKS: readonly What[] = ["used", "sold", "lost", "destroyed"];
   const ship = $derived(thing.kind === "ship");
   const inIt = $derived(aboard(thing, all));
   /** A list counts on it, or another tool runs the ship: removing it asks first, in the words every
@@ -112,13 +114,14 @@
     open = null;
     onchanged(id);
   }
-  /** "What about Bag 1 in it?", "What about the 3 things in it?" */
+  /** "Contents: Pod 1", "Contents: 3 items" */
   const restAsk = $derived(inIt.length === 1 ? t("ledger.change.rest.one", { name: title(inIt[0]) }) : t("ledger.change.rest.many", { n: inIt.length }));
   /** What can be said of it that asks something first, or (destroyed) is done at once. A button
    * and the one that answers its question say the same word: `ledger.change.<what>`. */
   const CHOICES = ["move", "rename", "used", "sold", "lost", "destroyed"] as const;
   /** The game has no way to sell a ship, and one that's destroyed is claimed again (decision 380.2). */
   const choices = $derived(CHOICES.filter((c) => !((bought || inPod) && c === "move") && !(pod && full && (c === "used" || c === "sold")) && (ship ? c === "move" || c === "rename" || (c === "destroyed" && thing.mine) : c !== "rename" && c !== "destroyed")));
+  const marks = $derived(choices.filter((c) => MARKS.includes(c)));
   const removing = $derived(ship ? t("ledger.change.remove.title_ship") : bought ? t("ledger.change.remove.title_bought", { tool: toolName("cargo"), bought: t("ledger.bought.title") }) : t("ledger.change.remove.title"));
   /** What becomes of what's in a ship that goes: one whole sentence for each outcome. */
   const goes = $derived.by(() => {
@@ -138,6 +141,10 @@
   <button type="button" class="set-btn small" class:primary={elsewhere} aria-expanded={open === "move"} disabled={cargo.busy} onclick={() => ask("move")}>{elsewhere ? whereSaid(thing, new Map(all.map((x) => [x.id, x]))) : bySCU ? t("ledger.change.else.scu") : thing.n > 1 ? t("ledger.change.else.some") : t("ledger.change.else.one")}</button>
 {/snippet}
 
+{#snippet choice(c: (typeof CHOICES)[number])}
+  <button type="button" class="set-btn small" title={c === "destroyed" ? t("ledger.change.destroyed_title") : undefined} aria-expanded={c === "destroyed" ? undefined : open === c} disabled={cargo.busy} onclick={() => ask(c)}>{t(`ledger.change.${c}`)}</button>
+{/snippet}
+
 <section>
   {#if bought}
     <p class="sub">{unsaid ? t("ledger.change.spots.unsaid") : t("ledger.add.where")}</p>
@@ -149,11 +156,15 @@
     </div>
   {/if}
   <div class="acts">
-    {#each choices as c (c)}
-      <button type="button" class="set-btn small" title={c === "destroyed" ? t("ledger.change.destroyed_title") : undefined} aria-expanded={c === "destroyed" ? undefined : open === c} disabled={cargo.busy} onclick={() => ask(c)}>{t(`ledger.change.${c}`)}</button>
-    {/each}
+    {#each choices.filter((c) => !MARKS.includes(c)) as c (c)}{@render choice(c)}{/each}
     <button type="button" class="set-btn small" title={t("ledger.change.still.title")} disabled={cargo.busy} onclick={() => say("known")}>{t("ledger.change.still.button")}</button>
     {#if thing.removable}<button type="button" class="set-btn small danger" title={removing} disabled={cargo.busy} aria-expanded={also || full ? open === "forget" : undefined} onclick={() => ask("forget")}>{bought && !ship ? t("ledger.change.remove.button_bought", { tool: toolName("cargo") }) : t("ledger.change.remove.button")}</button>{/if}
+    {#if marks.length}
+      <div class="marks" role="group" aria-labelledby="ledger-mark-as">
+        <span class="label" id="ledger-mark-as">{t("ledger.change.mark")}</span>
+        {#each marks as c (c)}{@render choice(c)}{/each}
+      </div>
+    {/if}
   </div>
   {#if open === "forget"}
     <div class="still" transition:fold onintroend={clear} role="group" aria-label={t("ledger.change.forget.ask")}>
@@ -220,6 +231,14 @@
     .acts {
       gap: 6px;
     }
+  }
+  /* A row of its own: what's beside it isn't under its label. */
+  .marks {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: inherit;
   }
   .spots {
     margin: 8px 0 14px;

@@ -1,11 +1,12 @@
 // The question after a sale (spec decisions 410.1 and 410.3). The game's log says you asked to sell a
-// material, and never that it went through: the Ledger asks about a commodity, Refinery about refined
-// material. Of an item it says it was sold, but not which of yours it was, so the Ledger asks too.
+// material, and never that it went through: the Ledger asks about any commodity, and Refinery about
+// refined ones too (484.2). Of an item it says it was sold, but not which of yours it was, so the Ledger asks too.
 import { whereSaid, isFitted, type Thing } from "./cargo";
 import { t } from "./lang/lang.svelte";
 import { parseAmount } from "./sales";
 import { scuText, slack } from "./scu";
 import { parseScu } from "./shopping.svelte";
+import type { ToolId } from "./tools.svelte";
 
 export interface SaleSeen {
   id: string;
@@ -22,6 +23,13 @@ export interface SaleSeen {
   n?: number;
   /** Items only: which of your things it can have been, the likeliest first. */
   lots?: string[];
+}
+
+/** What the Ledger asks about: its own, and Refinery's, which asks there as well (decision 484.2). The
+ * tool that runs it takes the answer, so a sale is recorded once. The last first. */
+export function everySale(ledger: SaleSeen[], refinery: SaleSeen[]): { seen: SaleSeen[]; asker: (id: string) => ToolId } {
+  const metal = new Set(refinery.map((s) => s.id));
+  return { seen: [...ledger, ...refinery].sort((a, b) => b.t - a.t), asker: (id) => (metal.has(id) ? "refinery" : "cargo") };
 }
 
 /** Raw ore was sold, by the game's log, which doesn't say what, how much or for what (decision 446.1). */

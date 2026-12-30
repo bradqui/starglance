@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, tenth
+from .gamelog import Boarding
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn, where_said
@@ -311,8 +312,8 @@ def _left_said(
     match bool(bags), bool(stores), t:
         case True, True, "lot":
             return did(
-                "{bags}, plus {scu} SCU of refined material, plus {lot_scu} SCU of {what} "
-                "left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities, plus {lot_scu} "
+                "SCU of {what} left at {place}.",
                 "mining.did_left_bags_refined_lot",
                 bags=bags,
                 scu=scu(refined),
@@ -331,7 +332,7 @@ def _left_said(
             )
         case False, True, "lot":
             return did(
-                "{scu} SCU of refined material, plus {lot_scu} SCU of {what} left at {place}.",
+                "{scu} SCU of refined commodities, plus {lot_scu} SCU of {what} left at {place}.",
                 "mining.did_left_refined_lot",
                 scu=scu(refined),
                 lot_scu=scu(lot_scu),
@@ -348,7 +349,7 @@ def _left_said(
             )
         case True, True, "thing":
             return did(
-                "{bags}, plus {scu} SCU of refined material, plus {thing} left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities, plus {thing} left at {place}.",
                 "mining.did_left_bags_refined_thing",
                 bags=bags,
                 scu=scu(refined),
@@ -357,7 +358,8 @@ def _left_said(
             )
         case True, True, "items":
             return did(
-                "{bags}, plus {scu} SCU of refined material, plus {count} items left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities, plus {count} "
+                "items left at {place}.",
                 "mining.did_left_bags_refined_items",
                 bags=bags,
                 scu=scu(refined),
@@ -366,7 +368,7 @@ def _left_said(
             )
         case True, True, _:
             return did(
-                "{bags}, plus {scu} SCU of refined material left at {place}.",
+                "{bags}, plus {scu} SCU of refined commodities left at {place}.",
                 "mining.did_left_bags_refined",
                 bags=bags,
                 scu=scu(refined),
@@ -390,7 +392,7 @@ def _left_said(
             )
         case False, True, "thing":
             return did(
-                "{scu} SCU of refined material, plus {thing} left at {place}.",
+                "{scu} SCU of refined commodities, plus {thing} left at {place}.",
                 "mining.did_left_refined_thing",
                 scu=scu(refined),
                 thing=thing,
@@ -398,7 +400,7 @@ def _left_said(
             )
         case False, True, "items":
             return did(
-                "{scu} SCU of refined material, plus {count} items left at {place}.",
+                "{scu} SCU of refined commodities, plus {count} items left at {place}.",
                 "mining.did_left_refined_items",
                 scu=scu(refined),
                 count=items,
@@ -406,7 +408,7 @@ def _left_said(
             )
         case False, True, _:
             return did(
-                "{scu} SCU of refined material left at {place}.",
+                "{scu} SCU of refined commodities left at {place}.",
                 "mining.did_left_refined",
                 scu=scu(refined),
                 place=place,
@@ -831,7 +833,7 @@ class Mining(Selling, Changing):
         with self.store.write() as db:
             self.sessions.sold.ore_kept(db, ask.text("id"))
             self.event(db, "not_sold", self.id, "", {}, t)
-        return self.done([did("Your ore is still yours.", "sales.did_ore_still_yours")])
+        return self.done([did("Ore unchanged.", "sales.did_ore_still_yours")])
 
     def unsaid_sale(self) -> dict | None:
         """Raw ore sold, by the game's log, while a ship here had some and no sale was said
@@ -1182,7 +1184,7 @@ class Mining(Selling, Changing):
         new = {**was, **sent}
         changed = {k: [was[k], new[k]] for k in was if new[k] != was[k]}
         if not changed:
-            raise Invalid("Nothing is changed.", "mining.nothing_changed")
+            raise Invalid("No changes.", "mining.nothing_changed")
         name = new["name"]
         if not name:
             raise Invalid("A ship needs a name.", "mining.ship_needs_name")
@@ -1190,9 +1192,7 @@ class Mining(Selling, Changing):
             r["id"] != cid and (r["name"] or "").lower() == name.lower()
             for r in self.ledger.entries("ship")
         ):
-            raise Invalid(
-                "You have another ship named {name}.", "mining.ship_name_taken", name=name
-            )
+            raise Invalid("Name already in use: {name}.", "mining.ship_name_taken", name=name)
         self._ship_fits(new["role"], new["rack"], new["bag_type"])
         on = self._bags_in(cid, "attached")
         mines = new["role"] == "mining"
@@ -1273,7 +1273,14 @@ class Mining(Selling, Changing):
         return (self.ledger.called(self._left(bag["id"]) or "") or was) if was else None
 
     def _insert_ship(
-        self, name: str, type_: str, details: dict, source: str = "entered", whose=None
+        self,
+        name: str,
+        type_: str,
+        details: dict,
+        source: str = "entered",
+        whose=None,
+        *,
+        rented: bool = False,
     ) -> str:
         t = self._now()
         details = {k: v for k, v in details.items() if v is not None or k == "rack"}
@@ -1290,6 +1297,8 @@ class Mining(Selling, Changing):
                 tool="mining",
                 details=details,
             )
+            if rented:
+                self.sessions.yours.rent(db, cid)
             data = {"kind": "ship", "name": name, "source": source}
             self.event(db, "added", "container", cid, data, t, source)
         return cid
@@ -1297,7 +1306,8 @@ class Mining(Selling, Changing):
     def session_started(self, ship: str | None) -> None:
         """A mining session started in ``ship`` (the game's name for it, ``"MISC Prospector"``):
         if it isn't one of yours yet, it's added as a mining ship with no bags, so its own hold
-        counts until bags are added (decision 272.4). Never a carrier: you mine in it."""
+        counts until bags are added (decision 272.4). Never a carrier: you mine in it. Whether
+        you own one that's under your name is asked (decision 466.1)."""
         if not ship or self.store.newer or self._ship_named(ship) is not None:
             return
         words = ship.split()
@@ -1315,12 +1325,17 @@ class Mining(Selling, Changing):
                 self.event(db, "added", "container", owned, {"kind": "ship"}, self._now(), "seen")
             self.changed()
             return
-        self._insert_ship(name, ship, details, source="seen", whose=owner)
+        seen = self.sessions.boarded
+        rented = not owner and seen.not_owned(ship)
+        self._insert_ship(name, ship, details, source="seen", whose=owner, rented=rented)
+        if not owner and self.sessions.handle:
+            me, place = self.sessions.handle, self.sessions.place
+            self.sessions.aboard(Boarding(self._now(), ship, me, me, place))
         self.done(
             [
                 did(
-                    "Added {ship}, the ship you're in, as a mining ship. Until it has pods, what"
-                    " you mine is in its own hold: + Pods when you use them.",
+                    "Added {ship}, your current ship, as a mining ship. Add pods "
+                    "with + Pods. Until then, ore goes in its own hold.",
                     "mining.did_ship_added_seen",
                     ship=name,
                 )
@@ -1615,12 +1630,12 @@ class Mining(Selling, Changing):
         def work(db: sqlite3.Connection, touched: Touched, t: int) -> Said:
             self.ledger.end_details(db, touched("entry", cid), self.id)
             # (The tool's own name is part of its sentence: each tool says its own.)
-            off = did("{ship} is off Quarry's list.", "mining.did_ship_off_list_only", ship=name)
+            off = did("{ship} removed from Quarry.", "mining.did_ship_off_list_only", ship=name)
             if mine and aboard:
                 said = sentences(off, _still_yours_with(aboard))
             elif mine:
                 said = did(
-                    "{ship} is off Quarry's list. It's still yours.",
+                    "{ship} removed from Quarry. You keep the ship.",
                     "mining.did_ship_off_list",
                     ship=name,
                 )
@@ -2212,7 +2227,7 @@ class Mining(Selling, Changing):
         if full:
             lines.append(
                 did(
-                    "{bags} to {ship}, with {scu} SCU in them. Not mined: moved.",
+                    "{bags} moved to {ship} with {scu} SCU. Doesn't count as mined.",
                     "mining.did_unloaded",
                     bags=_bag_names(full),
                     ship=carrier["name"],
@@ -2876,7 +2891,7 @@ class Mining(Selling, Changing):
                     "id": r["id"],
                     "name": r["name"],
                     "type": r["what"],
-                    "whose": None if self.sessions.yours.mine(r) else r["whose"],
+                    "whose": None if self.sessions.yours.mine(r) else r["whose"] or r["name"],
                     "role": d.get("role", "carrier"),
                     "rack": self._rack(r),  # None: not set yet (added by a session)
                     "room": self._room(r),

@@ -57,6 +57,7 @@
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
+  import { followWorks } from "../../../lib/refineries.svelte";
   import OreAsk from "../OreAsk.svelte";
   import SellForm from "./SellForm.svelte";
   import ShipCard from "./ShipCard.svelte";
@@ -68,6 +69,8 @@
   const framed = $derived(host.framed);
   const mats = $derived(host.materials);
   const running = $derived(host.session.running);
+  // The best refinery for each ship's ore, where the player said yes to UEX's lists.
+  followWorks("mining", () => host);
 
   let settings = $state(false);
 

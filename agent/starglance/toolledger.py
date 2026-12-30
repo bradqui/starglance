@@ -26,6 +26,7 @@ from collections.abc import Callable, Container, Iterable
 from typing import NamedTuple
 
 from starglance_shared import Location
+from starglance_shared.prices import MISSPELLED
 
 from .errors import Invalid
 from .placelist import Place, PlaceList, fold, where_you_are
@@ -55,9 +56,13 @@ sold or installed did what it was got for, so it still counts."""
 FITTED = "fitted"
 """How a part is in a ship when it's one of the ship's (``how``): in use, so never spare."""
 
-RESPELLED = {"Quantanium": "Quantainium"}
-"""Ores the app had by another spelling than the game's. What's in the records keeps it, and is
-read as the game has it, so old and new are one line (decision 448.2)."""
+RESPELLED = {
+    "Quantanium": "Quantainium",
+    **{f"{old}{raw}": new for old, new in MISSPELLED.items() for raw in ("", " (Raw)")},
+}
+"""An ore the app had, and a gem a price list has, by another spelling than the game's. What's in
+the records keeps it, and is read as the game has it, so old and new are one line (decisions
+448.2 and 486.2)."""
 
 
 def respelled(what: str) -> str:
@@ -332,6 +337,10 @@ class Ledger:
             (kind, why),
         ).fetchall()
 
+    def over(self, kind: str) -> list[sqlite3.Row]:
+        """The ones of a kind that aren't yours any more, however they left."""
+        return self.db.execute(ENTRY + "WHERE h.phase = 'gone' AND h.kind = ?", (kind,)).fetchall()
+
     def entries(self, *kinds: str, within: str | None = None) -> list[sqlite3.Row]:
         """The ones you still have of these kinds, oldest first; ``within``: only those directly
         in this container."""
@@ -500,6 +509,13 @@ class Ledger:
             else:
                 mine[k] = v
         every[tool] = mine
+        db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
+
+    def mark(self, db: sqlite3.Connection, eid: str, what: str, on: bool) -> None:
+        """Something the player said of an entry that's no tool's own, beside their details:
+        yes or no, never a dict, so it isn't taken for a tool that uses it."""
+        row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+        every = {**json.loads(row["details"] or "{}"), what: on}
         db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
 
     def end_details(self, db: sqlite3.Connection, eid: str, tool: str) -> None:
@@ -1204,9 +1220,7 @@ class Ledger:
         parts = [p for p in after if before is None or before[p] != after[p]]
         if now is None or any(kept(now, p) != kept(after, p) for p in parts):
             # As ``toolchanges`` says it: an Undo that came too late, whoever found out.
-            raise Invalid(
-                "Something else changed since, so that can't be undone.", "tools.changed_since"
-            )
+            raise Invalid("Changed since, so it can't be undone.", "tools.changed_since")
         if before is None:
             if self.inside(eid):
                 raise Invalid(

@@ -6,7 +6,7 @@
 import type { Snippet } from "svelte";
 import { asCame, sayOf, Told, type Said } from "./actions/said";
 import { ownWindow } from "./appwin.svelte";
-import { didSay, type Sentence } from "./didsay";
+import { didSay, didSayAll, type Sentence } from "./didsay";
 import { listed, maybe, t, when as whenIn } from "./lang/lang.svelte";
 import { beside, told } from "./told";
 import type { AboardTold, MTotals } from "./mining";
@@ -336,6 +336,11 @@ export interface UndoState {
 
 /** What a change did, for the result line. */
 export const changeSaid = (out: Changed): ChangeSaid => ({ say: didSay(out.said_told, out.said), undo: out.undo, error: false });
+/** The same for a tool that writes its lines on its own page (`ToolResult`), where something of its was
+ * answered on another's: that page has the Undo. */
+export const linesSaid = (out: ToolResult): ChangeSaid => ({ say: () => didSayAll(out.lines, out.lines_told)
+    .map((line) => line())
+    .join(" "), undo: null, error: false });
 /** Why one couldn't be made. */
 export const changeFailed = (e: unknown): ChangeSaid => ({ say: sayOf(e), undo: null, error: true });
 /** What Undo would take back, for its button's title. */

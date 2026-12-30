@@ -3,7 +3,9 @@
   // tool's page"): a header band with its name, role and fill; its slots, loadout and where
   // it was last known, with its actions; then its bags (those sharing an assumed split as one
   // row ×N, empties folded by type), each bar split by ore colour, and its own hold.
+  import { best, loadOf } from "../../../lib/bestrefinery";
   import { handoff } from "../../../lib/refinery";
+  import { works } from "../../../lib/refineries.svelte";
   import { duration, pickTool, when } from "../../../lib/tools.svelte";
   import {
     addUp,
@@ -25,7 +27,7 @@
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { LEAST } from "../../../lib/scu";
   import { bagName, whatName } from "../../../lib/toolwords";
-  import { t } from "../../../lib/lang/lang.svelte";
+  import { t, whole } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
   import T from "../../T.svelte";
   import EditForm from "./EditForm.svelte";
@@ -146,6 +148,15 @@
     else if (folds) expanded = !expanded;
   }
   const stale = $derived(ship.mined_since_ms >= 60000);
+  /** The best refinery for its ore, as a line: none without UEX's lists, or a system. */
+  const refinery = $derived.by(() => {
+    const b = works.known && refines ? best(works.known, loadOf(allLines.filter((l) => l.kind === "ore" && !l.unknown && l.amount > LEAST))) : null;
+    if (!b) return null;
+    const more = Math.round(b.gain * 100);
+    const values = { place: b.pick.name, away: whole(b.pick.away ?? 0), percent: t("amount.percent", { n: String(more) }) };
+    const id = b.pick.here ? "here" : !b.closest || !b.pick.away ? "plain" : b.pick === b.closest ? "closest" : "far";
+    return { id: `quarry.ship.best.${id}` as const, values };
+  });
   /** Its ore to a new refinery job, in Refinery (decision 309.1). */
   const hasOre = $derived(allLines.some((l) => l.kind === "ore" && l.amount > LEAST));
   function refine() {
@@ -229,6 +240,7 @@
         <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>{t("quarry.remove.open")}</button>
       </span>
     {/if}
+    {#if refinery}<span class="muted small bestat"><T id={refinery.id} values={refinery.values} /></span>{/if}
     {#if stale}<span class="nudge">{t("quarry.nudge", { time: duration(ship.mined_since_ms) })}</span>{/if}
   </div>
   {#if editing && writes}

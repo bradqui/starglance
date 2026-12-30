@@ -67,14 +67,13 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | your rates / unrated | quotazioni / senza quotazione |
 | list / line / stop | lista / riga / tappa |
 | met (a line) / finished (a list) | completa / conclusa |
-| counted for a list | contato per una lista |
 | craft / recipe / blueprint | fabbricare / ricetta / progetto |
-| Blueprints (the Ledger's page) / still to get | Progetti / Da ottenere |
+| Blueprints (the Ledger's page) / not owned | Progetti / Non posseduti |
 | buy / rent / shop | acquistare / noleggiare / negozio |
 | Bought (the Ledger's page) / purchase | Acquisti / acquisto |
 | tracked / What's tracked | tracciato, "tracciamento attivo" / Che cosa è tracciato |
 | rented / rental | a noleggio / noleggio |
-| taken back (a purchase) / put it back | acquisto annullato / Ripristinalo |
+| remove (a purchase) / restore | rimuovi acquisto / ripristina |
 | On me (the place) / on you | Su di me / su di te |
 | commodity | risorsa |
 | reputation / faction | reputazione / fazione |
@@ -83,7 +82,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | History (Bought and Gone) | Cronologia |
 | loot (the noun, the way to get something) / to loot / looted | bottino / saccheggiare / saccheggiato |
 | price lists | listini prezzi |
-| item / material | oggetto / materiale |
+| item / material (for crafting) / commodity | oggetto / materiale / risorsa |
 | used / sold / handed in / lost | usato / venduto / consegnato / perso |
 | gone | "non c’è più", and "Non più tuoi" for the list |
 | seen / worked out / entered | visto in gioco / dedotto / inserito |
@@ -109,10 +108,14 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | livery / the paint it comes in | livrea / la verniciatura di serie |
 | painted (the 3D ship) | verniciata |
 | loadout (the parts picked for a ship in Spacedock) | equipaggiamento |
-| fit a part / fitted / take out | montare / montato / togliere |
-| on it now (a part / a livery / a loadout on your ship) | Montato ora / Applicata ora / Sulla nave |
+| equip / equipped / unequip | montare / montato / smontare |
+| equipped (a loadout / a livery) | Montato / Applicata |
+| a part of the loadout on show / on its button / the part another is compared with | In questo equipaggiamento / Incluso / il componente attuale |
 | grade / class (a part's) | grado / classe |
 | salvo | salva |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | assegnato a una lista / assegnare / posseduto, non posseduto / segna come / conferma vendita |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | annulla assegnazione / segna come ottenuto / fonte / qualità desiderata / nessun negozio indicato / in lavorazione |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | segna come ritirata / in entrata / in uscita / ruolo / tipo di capsula / elimina lavorazione |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Apri Market", "in Quarry", "Aggiungi a Ledger", and the same where a string writes the name out ("in Market"). Where the English says "your Ledger" it's "il tuo Ledger".
 
@@ -142,7 +145,7 @@ The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2
 17. **"Saccheggiato" for looted.** The game's own "Loot" is "Perquisisci".
 18. **"Stamp" for the Print Screen key.** The game's key list says "Stampa".
 19. **What's gone:** "Che cosa non c’è più?", "No, non c’è più", "Non c’è più in nessuno strumento", and the list "Non più tuoi".
-20. **Short labels cut to fit:** "OGG." and "LAV." on the Ledger's tiles, "Messi", "Attesi", and "Resi, cSCU" over a job's columns, "Entra, cSCU", "Raffinazione", "Op. in corso".
+20. **Short labels cut to fit:** "OGG." and "LAV." on the Ledger's tiles, "Messi", "Attesi", and "Resi (cSCU)" over a job's columns, "Raffinazione", "Op. in corso".
 21. **Ages and times:** "3 g" for days, "{d}g {h}h" for a job's time left, "pronto alle {time}".
 22. **Words that agree with a thing nobody named** are masculine ("Usato", "Venduto", "Perso", "Ce l’hai ancora?"), and feminine where it's a ship, a pod, a list, or a job ("Rimuovila", "Tienila", "Pronta").
 
@@ -160,11 +163,11 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards, and what happe
 
 30. **Spacedock goes into sentences without an article,** like the other tools.
 31. **"alloggiamento" for a mount,** the place on a ship where a gun, a rack, a shield, or a cooler goes. "Slot" is a mining pod's and an op's, and "attacco" also reads as an attack. The game says "Supporto per armamento" for a gun mount, and that is kept for the gimbal itself.
-32. **"Bottino" on the two small chips** (`market.way.loot`, `req.way.loot`), where "Saccheggiare" is too long beside "Acquistare", "Noleggiare", and "Fabbricare". Sentences use the verb: "da saccheggiare", "Saccheggialo ovunque". The game's own "Loot" is "Perquisisci".
+32. **"Bottino" on the two small chips** (`market.way.loot`, `req.way.loot`), where "Saccheggiare" is too long beside "Acquistare", "Noleggiare", and "Fabbricare". Sentences use the verb: "da saccheggiare", "Saccheggia ovunque". The game's own "Loot" is "Perquisisci".
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Italian has no names for them yet, so these are this file's: "Zone contese", "Centri di distribuzione", "Strutture Onyx", "Piattaforme laser orbitali", "Centri dati Farro", "Complessi Lazarus", "Stazioni QV Breaker", "Stazioni di estrazione QV", "Stazioni logistiche QV", "Assedio di Orison".
 34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Il sito vede così il tuo indirizzo IP e quali navi scegli qui." These ask for trust and must say exactly what the English says.
 35. **A destroyed ship:** "Distrutta", "La richiederai di nuovo all’assicurazione", "resta tua, vuota". The game's "Claim" is "Richiesta".
-36. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Fuoco continuo" for Sustained, "Danni per colpo", "Riprende dopo", "Guida" for what a missile follows, "Sezione radar" for cross section, "A regime in" for a quantum drive's spool and "Recupero" for its cooldown, "Energia prodotta" and "Energia consumata" for power, "Salute propria" for a part's own health.
+36. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Fuoco continuo" for Sustained, "Danni per colpo", "Tempo di recupero", "Guida" for what a missile follows, "Sezione radar" for cross section, "A regime in" for a quantum drive's spool and "Recupero" for its cooldown, "Energia prodotta" and "Consumo di energia" for power, "Salute del componente" for a part's own health.
 37. **What a mining laser changes about a rock** (`item.stat.rock.*`) follows the game's mining screen: "Finestra di carica", "Indice di carica", "Aggregamento", "Danno da frantumazione", "Indice di sovraccarico".
 38. **Where a mount is** (`spacedock.where.*`): "muso", "mento", "punta alare", "fusoliera", "ventre", and "prua" and "poppa" for front and rear.
 39. **"elenco" for Quarry's list of ships** ("Fuori elenco", "resta nell’elenco"), since "lista" is a list in Requisitions.
@@ -172,12 +175,12 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards, and what happe
 Spacedock's loadouts, liveries, a loadout's totals, and the one question about FleetYards were added on 2026-12-26, by a machine too:
 
 40. **"equipaggiamento" for a loadout,** the game's own word ("Equipaggiamento della nave"). Quarry's "dotazione" stays for the pods a ship carries.
-41. **"Montato" for fitted,** with "Monta" and "Togli" on the buttons, "Montato ora" for the part on a mount now, and "Niente montato" for an empty one. "Di serie" stays for what the ship comes with ("Rimetti quello di serie").
-42. **Three ways to say "on it now",** by what is on the ship: "Montato ora" for a part, "Applicata ora" for a livery ("Applicala" puts it on), and "Sulla nave" for the loadout your real ship has ("Ora sulla nave c’è questo", "È sulla tua nave ora").
-43. **"livrea" for a livery and "verniciatura" for paint:** "La verniciatura di serie" for the paint a ship is sold in, "Verniciata" for the 3D ship in its colors. The game's label for the paint slot is "Verniciatura", and its descriptions say "livrea".
+41. **"Montato" for fitted,** with "Monta" and "Smonta" on the buttons, "Segna come montato" for what only changes the records, and "Niente montato" for an empty one. "Di serie" stays for what the ship comes with ("Rimetti quello di serie").
+42. **Two ways to say "equipped",** by what is on the ship: "Montato" for a part or a loadout, and "Applicata" for a livery ("Applica" puts it on).
+43. **"livrea" for a livery and "verniciatura" for paint:** "Verniciatura di serie" for the paint a ship is sold in, "Verniciata" for the 3D ship in its colors. The game's label for the paint slot is "Verniciatura", and its descriptions say "livrea".
 44. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Un sì vale per tutto ciò che Starglance mostra da lì", "FleetYards.net vede così il tuo indirizzo IP e quali navi e oggetti apri." These ask for trust and must say exactly what the English says.
-45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Il componente {part} è venuto via con ciò che c’era lì.", "{count} componente spostato sulla nave, {added} in più nel tuo Ledger." where the second number may be one or several, "Su {ship} c’è ciò che ha di serie."
-46. **A loadout's totals** (`spacedock.total.*`): "Danni per salva", "Fuoco continuo", "Energia consumata al massimo", "A regime in", "Minerale che contiene".
+45. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: montato {part}.", "Smontato insieme: {part}.", "{count} componente spostato sulla nave, {added} in più nel tuo Ledger." where the second number may be one or several, "Equipaggiamento di serie segnato come montato su {ship}."
+46. **A loadout's totals** (`spacedock.total.*`): "Danni per salva", "Fuoco continuo", "Consumo di energia max.", "A regime in", "Capacità di minerale".
 47. **A mining module's figures** (`spacedock.fig.*`) use the game's mining words after "di": "di finestra di carica", "di indice di carica", "di aggregamento", "di danno da frantumazione", "di indice di sovraccarico".
 48. **Views of the 3D ship:** "Angolata", "Dall’alto", "Di lato", and "Ologramma" beside "Verniciata".
 49. **A ship's size** (`spacedock.about.size.*`) is feminine, as on the Hangar page: "Piccola", "Media", "Grande". "Snub" and "Capital" stay; the game says "ausiliario" and "Vascello di punta".
@@ -189,8 +192,8 @@ The Ledger's pages Bought, What's tracked, Blueprints, and Reputation, the quest
 52. **"Acquisti" for the page Bought** and "acquisto" for a purchase. The page's name goes into sentences as it stands: "di nuovo in Acquisti", "Torna ad Acquisti".
 53. **"tracciato" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "tracciamento attivo" or "tracciamento disattivato" ("{kind}: tracciamento attivo d’ora in poi."), and the page is "Che cosa è tracciato".
 54. **"Su di me" for the place On me,** and "su di te" where the player is spoken to ("ora su di te"). "Addosso" was the other choice.
-55. **"acquisto annullato" for a purchase that's taken back,** as a sale that's taken back is "Vendita annullata", with "Non l’ho acquistato" on the button and "Ripristinalo" to put it back. Undo is "Annulla" too.
-56. **"A noleggio" for rented** ("No, è a noleggio", "È un noleggio, quindi non ti appartiene."), and "Ti appartiene?" for "Is it yours?", which needs no gender for a ship or a vehicle.
+55. **"Rimuovi acquisto" for a purchase that failed,** and "Ripristina" to restore it; a sale that's taken back is "Vendita annullata", and Undo is "Annulla" too.
+56. **"A noleggio" for rented** ("Acquisto o noleggio?", and "Acquisto" beside "Noleggio" as its answers): nouns, which need no gender for a ship or a vehicle.
 57. **"grado" for a faction's rank,** the word a recipe already used ("dal grado {rank}"). It is also an org's rank and a part's grade. A rank you haven't said is "non indicato" ("Grado non indicato"), and "L’hai indicato oggi" stands for a rank or a reputation alike.
 58. **"risorsa" for a commodity,** the game's word ("Risorse" on its shops). "Merce" was the other choice.
 59. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Componenti e armi per navi", "Verniciature", "Utensili e attrezzatura mineraria", "Contenitori e apparecchiature" (not "equipaggiamento", which is a loadout), "Vestiario", and "Articoli medici" as the game says. A sentence never agrees with a kind's name: "{name}: tipo non tracciato", "il tracciamento di {name} è attivo", "Ora segue il suo tipo: {name}."

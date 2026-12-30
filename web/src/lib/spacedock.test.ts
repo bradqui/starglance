@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutSaid, aimedFor, calledAt, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, partsLike, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
+import { aboutSaid, aimedFor, calledAt, changedRows, coatOf, compared, FACTORY, figures, figureSaid, findMount, groupName, howMany, inOrder, inShort, lineTo, LIVERY, liveryBox, loadoutsOf, meant, mountGroups, mountName, nearestOf, partsLike, pickable, placesOf, planned, rowOf, sidesOf, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, totalRows, wantedAt, wantsSaid, whereOf, wornOf, type DockMount, type DockShip, type FitPart, type Loadout, type Wanted } from "./spacedock";
 
 const mount = (at: string, kind: string, o: Partial<DockMount> = {}): DockMount => ({ at, n: 1, kind, least: 3, most: 3, fixed: false, has: null, unknown: false, spots: [], changed: false, get: 0, on: [], ...o });
 const gun = (name: string, dps: number, o: Partial<FitPart> = {}): FitPart => ({ id: name, cls: name, name, size: 3, grade: "", make: "", stats: { kind: "WeaponGun", size: 3, dps, range: 2000 }, now: false, stock: false, have: 0, wanted: 0, listed: false, sold: null, ...o });
@@ -28,8 +28,8 @@ describe("a ship's mounts", () => {
     const [has, bare] = [gun("Laser", 1), gun("", 1)];
     expect(calledAt(mount("0", "WeaponMining", { has }))).toBe("Laser");
     expect(calledAt(mount("0", "UtilityTurret", { has: bare, on: [mount("0.0", "WeaponMining", { has })] }))).toBe("");
-    expect(calledAt(mount("0", "UtilityTurret", { has: bare }))).toBe("Something your game files don't name");
-    expect(calledAt(mount("0", "WeaponGun", { unknown: true }))).toBe("Something your game files don't name");
+    expect(calledAt(mount("0", "UtilityTurret", { has: bare }))).toBe("Unnamed part");
+    expect(calledAt(mount("0", "WeaponGun", { unknown: true }))).toBe("Unnamed part");
     expect([calledAt(mount("0", "WeaponGun")), calledAt(mount("0", "ToolArm", { fixed: true }))]).toEqual(["Empty", ""]);
   });
   it("are found by their path, counted all the way down", () => {
@@ -63,22 +63,22 @@ describe("a mount's figure in a few words", () => {
     expect(said("WeaponGun", { dps: 589 })).toBe("589 damage per second");
     expect(said("WeaponGun", { alpha: 40 })).toBe("40 damage per shot");
     expect(said("Missile", { damage: 900, lock: 2 })).toBe("900 damage");
-    expect(said("Missile", { lock: 2 })).toBe("Locks in 2 s");
+    expect(said("Missile", { lock: 2 })).toBe("2 s lock time");
     expect(said("Shield", { shield: 2527 })).toBe("2,527 shield health");
-    expect(said("PowerPlant", { made: 24 })).toBe("24 power made");
+    expect(said("PowerPlant", { made: 24 })).toBe("24 power output");
     expect(said("Cooler", { cooling: 41 })).toBe("41 cooling");
     expect(said("QuantumDrive", { speed: 219e6 })).toBe("219 Mm/s");
-    expect(said("Radar", { aim: 978 })).toBe("Aim assist to 978 m");
+    expect(said("Radar", { aim: 978 })).toBe("978 m aim assist");
     expect(said("WeaponMining", { power_most: 1890 })).toBe("1,890 laser power");
     expect(said("TractorBeam", { force: 5000 })).toBe("5 kN force");
-    expect(said("Container", { scu: 12 })).toBe("Holds 12 SCU");
-    expect(said("MissileLauncher", { holds: 4, holds_size: 2 })).toBe("Holds 4 × S2");
+    expect(said("Container", { scu: 12 })).toBe("12 SCU capacity");
+    expect(said("MissileLauncher", { holds: 4, holds_size: 2 })).toBe("4 × S2 capacity");
   });
   it("is what a module changes, before how it works", () => {
     expect(said("MiningModifier", { works: "passive", laser: 20, resistance: -15 })).toBe("+20% laser power");
     expect(said("MiningModifier", { works: "active", lasts: 15, instability: -35 })).toBe("−35% instability");
-    expect(said("MiningModifier", { works: "passive" })).toBe("Works all the time");
-    expect(said("MiningModifier", { works: "active", uses: 3 })).toBe("Works when you use it, 3 times");
+    expect(said("MiningModifier", { works: "passive" })).toBe("Passive");
+    expect(said("MiningModifier", { works: "active", uses: 3 })).toBe("Active, 3 uses");
     expect(said("ToolArm", {})).toBe("");
   });
 });
@@ -202,15 +202,27 @@ describe("loadouts", () => {
       ["QuantumDrive.speed", "161 Mm/s", "", 0],
     ]);
   });
+  it("say in short what one change moved, and nothing of the rest", () => {
+    const was = { "WeaponGun.dps": 9220, "WeaponGun.alpha": 800, power: 40, "Shield.shield": 5000, "Shield.regen": 100 };
+    const said = (now: Record<string, number>) => changedRows({ ...was, ...now }, was).map((r) => [r.label, r.value, r.diff, r.beside]);
+    expect(said({ "WeaponGun.dps": 9840, "WeaponGun.alpha": 700, power: 42 })).toEqual([
+      ["Damage/sec", "9,840", "+620", 1],
+      ["Damage/salvo", "700", "−100", -1],
+      ["Max. power", "42", "+2", -1],
+    ]);
+    expect(said({})).toEqual([]);
+    expect(said({ "Shield.regen": 0 })).toEqual([["Regen/sec", "0", "−100", -1]]);
+    expect(said({ "WeaponGun.dps": 8000, uncounted: 1 })[1]).toEqual(["Guns not counted", "1", "+1", 0]);
+  });
   it("say what they still take", () => {
     const want = (name: string, o: Partial<Wanted>): Wanted => ({ cls: name, id: name, name, kind: "WeaponGun", size: 3, have: 0, listed: 0, get: 0, spots: [name], low: 100, at: [], lists: [], ...o });
     const said = (parts: Wanted[], priced = true) => wantsSaid({ priced, parts }, String);
     expect([wantsSaid(null, String), said([])]).toEqual(["", ""]);
-    expect(said([want("a", { get: 2 }), want("b", { get: 1, low: null })])).toBe("3 parts to get, 200 aUEC at the least, and 1 of them sold in no shop UEX knows");
-    expect(said([want("a", { get: 1, have: 1 }), want("b", { listed: 2 })])).toBe("1 part to get, 100 aUEC at the least. 1 you have already, 2 on a list");
-    expect(said([want("a", { get: 1, low: null })])).toBe("1 part to get, sold in no shop UEX knows");
-    expect(said([want("a", { get: 1, low: null })], false)).toBe("1 part to get");
-    expect(said([want("a", { listed: 1 })])).toBe("Nothing left to get: 1 on a list");
+    expect(said([want("a", { get: 2 }), want("b", { get: 1, low: null })])).toBe("3 parts needed, from 200 aUEC, 1 with no shop listed");
+    expect(said([want("a", { get: 1, have: 1 }), want("b", { listed: 2 })])).toBe("1 part needed, from 100 aUEC. 1 owned, 2 on a list");
+    expect(said([want("a", { get: 1, low: null })])).toBe("1 part needed, no shop listed");
+    expect(said([want("a", { get: 1, low: null })], false)).toBe("1 part needed");
+    expect(said([want("a", { listed: 1 })])).toBe("Nothing needed: 1 on a list");
   });
   it("go on a list whole, or one mount with what's on it", () => {
     const at = (cls: string, ...spots: string[]) => ({ cls, spots }) as Wanted;
@@ -237,7 +249,7 @@ describe("a ship's livery", () => {
   const dawn = { id: "p1", name: "Dawn" };
   it("is a box of its own, while any are known for it", () => {
     expect(liveryBox(ship(null, 0))).toBeNull();
-    expect(liveryBox(ship(null))).toMatchObject({ at: LIVERY, changed: false, has: { name: "The paint it comes in" } });
+    expect(liveryBox(ship(null))).toMatchObject({ at: LIVERY, changed: false, has: { name: "Factory paint" } });
     expect(liveryBox(ship(dawn, 0))).toMatchObject({ changed: true, has: { name: "Dawn" } });
   });
   it("shows on the ship when it's looked at, or when the ship is shown painted", () => {

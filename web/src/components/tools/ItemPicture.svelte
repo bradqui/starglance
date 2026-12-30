@@ -15,6 +15,7 @@
   import { canDraw, modelsAllowed, modelsChoice } from "../../lib/holo/support.svelte";
   import { didntLoad, lookUp, modelOf, noneNow, SHIPS, type Pictured } from "../../lib/pictures";
   import type { Prefs } from "../../lib/prefs.svelte";
+  import { MATERIALS } from "../../lib/sections";
   import FleetYardsAsk from "../FleetYardsAsk.svelte";
   import PictureFrame from "./PictureFrame.svelte";
   import SectionTile from "./SectionTile.svelte";
@@ -30,7 +31,9 @@
     children: Snippet;
   } = $props();
 
-  const on = $derived(picturesShown(prefs) === "on");
+  /** Goods have none there: nothing is asked for them, FleetYards or the player. */
+  const goods = $derived(item.section === MATERIALS);
+  const on = $derived(!goods && picturesShown(prefs) === "on");
   const id = $derived(item.id);
   /** What was found and for which item, so an answer for one is never shown on another. */
   let found = $state.raw<{ id: string; url: string } | null>(null);
@@ -115,7 +118,7 @@
   {#if !framed}<SectionTile section={item.section} big />{/if}
   <div>{@render children()}</div>
 </header>
-{#if prefs.fleetyards === "ask"}
+{#if prefs.fleetyards === "ask" && !goods}
   <div class="ask" transition:fold><FleetYardsAsk what={t("item.picture.ask.what")} {prefs} /></div>
 {/if}
 

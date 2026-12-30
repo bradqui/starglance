@@ -301,8 +301,8 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             if len(same) == 1:
                 notes.append(
                     did(
-                        '"{read}" at {quality} is no ore the game has: taken as {what}, your ore '
-                        "at {quality}.",
+                        '"{read}" at {quality} isn\'t a known ore. Read as {what}, which'
+                        " you have at {quality}.",
                         "capture.note_taken_as",
                         read=read,
                         quality=q,
@@ -313,7 +313,7 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             elif ln.what == UNKNOWN:  # (no name could be read at all)
                 notes.append(
                     did(
-                        '"{read}" is no ore the game has: rename Unknown ore before saving.',
+                        '"{read}" isn\'t a known ore. Rename Unknown ore before saving.',
                         "capture.note_unknown_ore_unread",
                         read=read,
                     )
@@ -321,7 +321,7 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             else:
                 notes.append(
                     did(
-                        '"{read}" is no ore the game has: rename Unknown ore (read {read}) '
+                        '"{read}" isn\'t a known ore. Rename Unknown ore (read {read}) '
                         "before saving.",
                         "capture.note_unknown_ore",
                         read=read,
@@ -334,8 +334,8 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
             if near:
                 notes.append(
                     did(
-                        "{what} read as {quality}, and you have {what} {had}: "
-                        "check which the game shows.",
+                        "{what} read as {quality}. You have {what} {had}. Check which "
+                        "one the game shows.",
                         "capture.note_one_digit_off",
                         what=ln.what,
                         quality=q,
@@ -351,7 +351,7 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
         names = [f"{u.what}{'' if u.quality is None else ' ' + str(u.quality)}" for u in unread]
         notes.append(
             did(
-                "Couldn't read the SCU of {lines}: type it in.",
+                "SCU not read for {lines}. Enter it manually.",
                 "capture.note_scu_unread",
                 lines=Names(names, joined=", "),
             )
@@ -385,8 +385,8 @@ def suggest(panel: Panel, have: list[dict]) -> dict:
     if not complete and missing > 0:
         notes.append(
             did(
-                "{missing_scu} SCU of the {aboard_scu} aboard isn't in what was read: "
-                "check the list, or scroll it in the game and read again.",
+                "{missing_scu} of {aboard_scu} SCU not read. Check the list, or"
+                " scroll it in the game and read again.",
                 "capture.note_missing",
                 missing_scu=scu(missing),
                 aboard_scu=scu(panel.have),

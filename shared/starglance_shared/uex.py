@@ -11,7 +11,22 @@ import math
 import re
 from collections.abc import Callable
 
-from .prices import MATERIALS, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .prices import (
+    EACH,
+    HAND,
+    MATERIALS,
+    MISSPELLED,
+    OTHER,
+    PICKED,
+    SHIPS,
+    Catalog,
+    Patch,
+    Price,
+    Thing,
+    games_own,
+    norm,
+)
+from .refineries import Refineries
 
 SOURCE = "uex"
 API = "https://api.uexcorp.uk/2.0/"
@@ -26,12 +41,34 @@ LISTS = {
     "data_parameters": 24 * HOUR,
     "game_versions_all": 24 * HOUR,
     "commodities_prices_all": 12 * HOUR,
+    "commodities": 24 * HOUR,
+    "refineries_yields": 24 * HOUR,
+    "distances_stanton": 7 * 24 * HOUR,
+    "distances_pyro": 7 * 24 * HOUR,
+    "distances_nyx": 7 * 24 * HOUR,
 }
-"""Each list and how long UEX's docs say a copy is good for."""
+"""Each list and how long UEX's docs say a copy is good for. (Of the commodities they say an hour,
+and that it changes with a patch of the game: a day is enough. The refineries' and the distances'
+are our own guess: places don't move, and bonuses are reported once in weeks.)"""
+_WAYS = "orbits_distances?id_star_system_origin={0}&id_star_system_destination={0}"
+PATHS = {
+    "distances_stanton": _WAYS.format(68),
+    "distances_pyro": _WAYS.format(64),
+    "distances_nyx": _WAYS.format(55),
+}
+"""What to ask UEX for where that isn't the list's name. It gives distances for one system at a
+time. All of them are always asked for, so where the player is doesn't show."""
+ADDED = {"terminals": "orbit", "commodities": "mined"}
+"""What a list's rows had no room for in an earlier version: a kept copy without it is out of
+date."""
 SHOPS = tuple(LISTS)[:6]
 """What finding something in a shop takes."""
-GOODS = ("commodities_prices_all",)
-"""What finding material for crafting takes (decision 361.2). The rest is fine without it."""
+GOODS = ("commodities_prices_all", "commodities")
+"""What's sold by the SCU (decisions 361.2 and 454.1): the prices, and all there is, sold or not.
+The rest is fine without them."""
+REFINERIES = ("terminals", "refineries_yields", "commodities", *PATHS)
+"""What finding the best refinery takes. It works without the last ones: with no prices and no
+distances."""
 AGES = ("data_parameters", "game_versions_all")
 """What says how much a price's age matters. Prices are fine without them."""
 
@@ -105,6 +142,7 @@ def _terminal(r: dict) -> dict | None:
         "system": _text(r, "star_system_name"),
         "planet": _text(r, "planet_name"),
         "moon": _text(r, "moon_name"),
+        "orbit": _int(r.get("id_orbit")),
     }
 
 
@@ -181,6 +219,87 @@ def _good(r: dict) -> dict | None:
         "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
         "name": _text(r, "commodity_name"),
         "box": min(sizes, default=1),
+        "boxes": sorted(set(sizes)),
+    }
+
+
+KINDS = {
+    "Metals": ("metal", "alloy"),
+    "Minerals": ("mineral", "minteral", "nonmetal", "rawmaterials", "liquid"),
+    "Gases and chemicals": ("gas", "halogen", "chemical", "explosive"),
+    "Fuel": ("fuel",),
+    "Ammunition": ("ammunition",),
+    "Food and farming": ("food", "agricultural", "seed"),
+    "Medical": ("medical", "medicine"),
+    "Plants and animals": ("natural", "animal", "organic", "organics"),
+    "Manufactured goods": ("manmade", "electronics", "crafting"),
+    "Construction and scrap": ("scrap", "waste"),
+    "Vice": ("vice", "drug"),
+}
+"""UEX has dozens of kinds of commodity, some of them twice by another spelling (as ``norm`` has
+them): ours, for the Market. Any other is ``OTHER``. The page has a word for each in every
+language (``lib/sections.ts``)."""
+_KIND = {uexs: ours for ours, all_ in KINDS.items() for uexs in all_}
+_RAW = re.compile(r"\((?:ore|raw)\)$", re.IGNORECASE)
+
+
+def _commodity(r: dict) -> dict | None:
+    name = _text(r, "name")
+    if not name:
+        return None
+    # UEX's "raw" is whatever comes out of the ground, a plant too. Picked up there, a mineral, and
+    # nothing for a refinery, it's a gem mined by hand, also when it's called "(Raw)". A seed is no
+    # mineral, and raw ice or what's left of a rock isn't picked up.
+    raw, refinable = _int(r.get("is_raw")), _int(r.get("is_refinable"))
+    mineral = _KIND.get(norm(_text(r, "kind"))) == "Minerals"
+    picked = mineral and not refinable and _int(r.get("is_harvestable"))
+    hand = bool(picked and raw)
+    # Any other is ore when it can be refined, or is called so: neither mark is on all of them.
+    ore = not hand and (_RAW.search(name) or (raw and refinable))
+    refined = _int(r.get("is_refined"))
+    # It isn't said of every gem that it's raw. But a few ores look the same then, which only the
+    # agent can tell, by those it knows.
+    maybe = bool(picked and not ore and not refined)
+    return {
+        "id": _int(r.get("id")),
+        "name": name,
+        "kind": _text(r, "kind"),
+        "game": _text(r, "uuid"),
+        "is": "ore" if ore else "refined" if refined else "",
+        "mined": HAND if hand else PICKED if maybe else "",
+        "sell": _int(r.get("price_sell")),  # by the SCU, on average; 0: nobody buys it
+    }
+
+
+def _yield(r: dict) -> dict | None:
+    name = _text(r, "commodity_name")
+    if not name or not _int(r.get("id_terminal")):
+        return None
+    return {
+        "id": _int(r.get("id")),
+        "at": _int(r.get("id_terminal")),
+        "name": name,
+        "value": _int(r.get("value")),
+        "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
+    }
+
+
+def _way(r: dict) -> dict | None:
+    """From one orbit to another, in Gm. UEX writes the number as text."""
+    try:
+        gm = round(float(r.get("distance") or 0))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    a, b = _int(r.get("id_orbit_origin")), _int(r.get("id_orbit_destination"))
+    if gm <= 0 or not a or not b:
+        return None
+    return {
+        "id": _int(r.get("id")),
+        "a": a,
+        "b": b,
+        "d": gm,
+        "name": _text(r, "orbit_origin_name"),
+        "system": _text(r, "star_system_origin_name", "star_system_name"),
     }
 
 
@@ -193,6 +312,9 @@ TRIM: dict[str, Callable[[dict], dict | None]] = {
     "vehicles_rentals_prices_all": _price("id_vehicle", "price_rent"),
     "game_versions_all": _version,
     "commodities_prices_all": _good,
+    "commodities": _commodity,
+    "refineries_yields": _yield,
+    **dict.fromkeys(PATHS, _way),
 }
 
 
@@ -228,6 +350,17 @@ def _ids(rows: list[dict], letter: str) -> dict[int, str]:
     return {
         n: g if games_own(g) and seen[g] == 1 else f"{SOURCE}-{letter}{n}" for n, g in game.items()
     }
+
+
+def _twice(commodities: list[dict]) -> dict[int, int]:
+    """The rows that are another one by a wrong spelling (``MISSPELLED``), raw or not, and which."""
+    by = {c["name"]: c["id"] for c in commodities}
+    out = {}
+    for c in commodities:
+        right = MISSPELLED.get(_RAW.sub("", c["name"]).strip())
+        if right in by:
+            out[c["id"]] = by[right]
+    return out
 
 
 def patch(lists: dict[str, list[dict]]) -> Patch | None:
@@ -279,18 +412,46 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
                     cargo=v["scu"] if v else 0,
                 )
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
-    goods: dict[int, Thing] = {}
+    named = lists.get("commodities", [])
+    sold = {t.name.casefold() for t in things.values()}
+    ids = _ids(named, "c")
+    twice = _twice(named)
+    goods = {
+        c["id"]: Thing(
+            ids[c["id"]],
+            c["name"],
+            MATERIALS,
+            _KIND.get(norm(c["kind"]), OTHER),
+            form=c.get("mined") or c["is"] or (EACH if c["name"].casefold() in sold else ""),
+            aka=tuple(old for old, new in MISSPELLED.items() if new == c["name"]),
+        )
+        for c in named
+        if c["id"] not in twice
+    }
     for p in lists.get("commodities_prices_all", []):
-        if p["at"] in shops and p["name"]:
+        if p["at"] in shops and p["name"] and p["id"] not in twice:
             tid = f"{SOURCE}-c{p['id']}"
-            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, MATERIALS))
-            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"]))
+            good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, OTHER))
+            sizes = tuple(p.get("boxes", ()))  # not in a copy kept by an older version
+            good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"], sizes))
     days = next((r["days"] for r in lists.get("data_parameters", [])), None)
     return Catalog(
         lists.get("terminals", []),
         things.values(),
         materials=goods.values(),
+        also={ids[n]: goods[own] for n, own in twice.items()},
         old_days=days,
         patch=patch(lists),
         **kw,
+    )
+
+
+def refineries(lists: dict[str, list[dict]]) -> Refineries:
+    """What's known of the refineries, from the trimmed lists."""
+    return Refineries(
+        lists.get("terminals", []),
+        lists.get("refineries_yields", []),
+        [w for name in PATHS for w in lists.get(name, [])],
+        lists.get("commodities", []),
+        patch(lists),
     )

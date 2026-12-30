@@ -48,7 +48,7 @@ def test_a_ship_off_quarrys_list_keeps_all_thats_in_it(rig):  # noqa: F811
         m.ship_remove(p, "lost")
     said = m.ship_remove(p, still=True)["said"]
     aboard = "4 pods, Example Shield, and 11.00 SCU"
-    assert said == f"Prospector is off Quarry's list. It's still yours, with {aboard} in it."
+    assert said == f"Prospector removed from Quarry. It's still yours, with {aboard} in it."
     now = m.state()
     assert [s["name"] for s in now["ships"]] == ["Liberator"]
     assert {b["in"] for b in now["bags"]} == {ships["Liberator"]}, "its bags are in it, not loose"
@@ -111,7 +111,7 @@ def test_a_ship_inside_a_destroyed_one_is_still_yours(rig):  # noqa: F811
     said = m.ship_lost(lib)["said"]
     assert said == (
         "Liberator was destroyed. 8 pods, Example Shield, and 11.00 SCU lost. "
-        "What you mined still counts. Liberator and Prospector are still yours, empty."
+        "What you mined still counts. You keep Liberator and Prospector, empty."
     )
     assert names(m) == ["Prospector", "Liberator"]
     assert [tools.ledger.inside(s) for s in (p, lib)] == [[], []]
@@ -137,12 +137,12 @@ def test_the_ledger_only_destroys_a_ship_of_yours():
     friends = owned(tools, "Test Kite", source="seen", whose="Kestrel", tool="mining")
     shield = do(tools, "add", name="Example Shield")["thing"]
     for eid in (friends, shield, "x"):
-        with pytest.raises(ValueError, match="isn't a ship of yours"):
+        with pytest.raises(ValueError, match="Not one of your ships"):
             do(tools, "destroyed", id=eid)
     mine = {t["id"]: t["mine"] for t in tools.tool("cargo").state()["things"]}
     assert mine == {friends: False, shield: False}
     # In Quarry a friend's ship can be emptied, and it goes off the list unasked.
-    assert "stays on the list" in tools.tool("mining").ship_lost(friends)["said"]
+    assert "stays in Quarry" in tools.tool("mining").ship_lost(friends)["said"]
     tools.tool("mining").ship_remove(friends)
     assert tools.ledger.entry(friends) is None
 
@@ -183,7 +183,7 @@ def test_quarrys_ship_moves_and_is_renamed_in_the_ledger(rig):  # noqa: F811
     assert dump(tools) == before
     do(tools, "known", id=p)
     same()
-    with pytest.raises(ValueError, match="another ship named"):
+    with pytest.raises(ValueError, match="already in use"):
         do(tools, "rename", id=p, name="liberator")
 
 
@@ -205,7 +205,7 @@ def test_quarrys_ship_is_removed_in_the_ledger_as_it_is_there(rig):  # noqa: F81
     assert dump(tools) == before
     done = do(tools, "forget", id=p, still=False, aboard="along")
     assert done["said"] == (
-        "Prospector is no longer recorded as yours. 4 pods, Example Shield, and 11.00 SCU lost. "
+        "Prospector removed from your records. 4 pods, Example Shield, and 11.00 SCU lost. "
         "What you mined still counts."
     )
     assert names(m) == ["Liberator"] and m.state()["session"]["lost"] == 6.0
@@ -244,7 +244,7 @@ def test_a_friends_ship_is_quarrys_only():
     (row,) = tools.tool("cargo").state()["things"]
     assert not (row["free"] or row["removable"] or row["mine"])
     for action in ("move", "rename", "known", "forget"):
-        with pytest.raises(ValueError, match="Another tool keeps that"):
+        with pytest.raises(ValueError, match="Managed by another tool"):
             do(tools, action, id=friends, place="Orison", name="Mine", still=False)
 
 

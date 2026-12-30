@@ -31,7 +31,10 @@
     oncoat,
     livery,
     stay,
-    onback,
+    near,
+    folded,
+    changed,
+    lead,
     wheel,
     painted,
     unpainted,
@@ -56,8 +59,15 @@
     livery: DockMount | null;
     /** The ship stays in view while the page scrolls under it, and what turns it with it. */
     stay: boolean;
-    /** The way back from what's under it, which stays there too. */
-    onback: () => void;
+    /** It's a mount that's under it, not a livery: it comes close to that, and so is lower. */
+    near: boolean;
+    /** Only the row under it stays: the room is somebody else's for now. */
+    folded: boolean;
+    /** What the last change on that mount did to the ship; null for nothing. It's over the foot of
+     * the picture, so nothing moves for it. */
+    changed: Snippet | null;
+    /** What's in that row before the views: the way back from what's under it. */
+    lead: Snippet;
     /** The page has nothing to scroll here, so the wheel brings the ship closer. */
     wheel: boolean;
     /** Shown painted for good, and how to change that; null while its liveries are open. */
@@ -242,7 +252,7 @@
     if (!holo || !here) return;
     const mount = picked ? findMount(ship.mounts, picked)?.mount : null;
     holo.light(mount?.spots ?? []);
-    if (mount) holo.turnTo(nearestOf(mount).flat());
+    if (mount) holo.turnTo(nearestOf(mount).flat(), near ? { w: host.clientWidth, h: host.clientHeight } : null);
     else untrack(() => turned && holo?.turnTo(null));
     turned = !!mount;
   });
@@ -264,7 +274,7 @@
   {/each}
 {/snippet}
 
-<div class="stage" class:flank class:focus class:stay class:shy bind:clientWidth={width}>
+<div class="stage" class:flank class:focus class:stay class:near class:folded class:shy bind:clientWidth={width}>
   <div class="sight" aria-hidden="true">
     <div class="view" bind:this={host}></div>
     <svg bind:this={svg} class:quiet={!!lit}>
@@ -276,8 +286,10 @@
       <div class="tip" class:left={hovered.at[0] > width / 2} style:left="{hovered.at[0]}px" style:top="{hovered.at[1]}px"><span class="sub">{mountName({ ...under, n: 1 })}</span> {calledAt(under)}</div>
     {/if}
   </div>
+  {#if near && changed && !folded}<div class="news"><div>{@render changed()}</div></div>{/if}
   <div class="views">
-    {#if stay}<button type="button" class="set-btn back" aria-label={t("spacedock.livery.back")} onclick={onback}>{t("kit.back")}</button>{/if}
+    {#if stay}{@render lead()}{/if}
+    {#if !near}
     <div class="view-tabs small" use:slides={view} role="group" aria-label={t("spacedock.view.label")}>
       {#each LOOKS as l (l)}<button type="button" class:on={view === l} aria-pressed={view === l} onclick={() => holo?.look(l)}>{t(`spacedock.view.${l}`)}</button>{/each}
     </div>
@@ -288,6 +300,7 @@
       </div>
     {/if}
     {#if unpainted}<span class="note" role="status">{unpainted}</span>{/if}
+    {/if}
   </div>
   {#if flank}
     <div class="col" style:width="{column}px" bind:this={left} onscroll={measure} onpointerover={point} onpointerleave={unpoint} onfocusin={point} onfocusout={unpoint} inert={focus} role="group" aria-label={t("spacedock.stage.left")}>
@@ -339,15 +352,48 @@
      they turn it. The card's own color over the page's: some designs' cards are see-through. */
   .stay {
     --tall: clamp(110px, 22vh, 210px);
+    --high: var(--tall);
+  }
+  /* A mount's: the ship has turned to it and come closer, so a lower strip shows it larger. */
+  .stay.near {
+    --tall: clamp(90px, 16vh, 150px);
+  }
+  .stay.folded {
+    --high: 0px;
   }
   .stay > .sight {
     top: calc(var(--under) + 14px);
+    height: var(--high);
+    overflow: clip;
+  }
+  /* (Folded away it keeps its size, so nothing is drawn again for it.) */
+  .stay > .sight > .view {
+    bottom: auto;
     height: var(--tall);
   }
+  .stay.near > .views {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
   .stay > .views {
-    top: calc(var(--under) + 14px + var(--tall));
+    top: calc(var(--under) + 14px + var(--high));
     margin-bottom: -1px; /* its line takes the place of the list's */
     border-bottom: 1px solid var(--line-2);
+  }
+  .news {
+    position: sticky;
+    z-index: 1;
+    top: calc(var(--under) + 14px + var(--high));
+    flex: none;
+    height: 0;
+  }
+  .news > div {
+    position: absolute;
+    inset: auto 0 0;
+  }
+  /* On its side the row is there, so it's at the head of the picture. */
+  :global(html.phone.sideways) .news > div {
+    inset: calc(-1 * var(--high)) 0 auto;
   }
   .stay > .sight,
   .stay > .views,
@@ -365,12 +411,16 @@
     height: 14px;
     margin-bottom: -14px;
   }
-  .back {
-    margin-right: auto;
-  }
   /* On a phone on its side there's no room under the ship, and plenty beside it. */
   :global(html.phone.sideways) .stay > .sight {
     box-shadow: 0 1px 0 var(--line-2);
+  }
+  /* (Folded, it's as high as those buttons.) */
+  :global(html.phone.sideways) .stay.folded {
+    --high: 50px;
+  }
+  .stay.folded > .sight > * {
+    visibility: hidden;
   }
   :global(html.phone.sideways) .stay > .views {
     height: 0;

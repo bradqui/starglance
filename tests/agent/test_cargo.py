@@ -8,6 +8,7 @@ import pytest
 from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY, HAD, ME, session
 from starglance_shared import Location
+from starglance_shared.prices import Thing
 
 from .test_tool_contract import SHELF, THING, ask, new, refinery_samples, shopping_samples
 from .test_tools import T0
@@ -236,7 +237,7 @@ def test_what_is_in_a_ship_that_goes_is_asked_about(hold_):
         hold_.do("forget", id=ship)
     assert hold_.dump() == before
     done = hold_.do("forget", id=ship, aboard="along")
-    said = "Hull is no longer recorded as yours. 3 items lost. Rover is still yours, empty."
+    said = "Hull removed from your records. 3 items lost. You keep Rover, empty."
     assert done["said"] == said
     assert set(hold_.all()) == {inner}
     hold_.do("undo", rev=done["undo"])
@@ -279,14 +280,14 @@ def test_what_another_tool_runs_is_never_changed_or_dropped_here(hold_):
     before = hold_.dump()
     for action in ("move", "used", "sold", "lost", "known", "forget"):
         for eid in (gold, bag):
-            with pytest.raises(ValueError, match="Another tool keeps that"):
+            with pytest.raises(ValueError, match="Managed by another tool"):
                 hold_.do(action, id=eid, place="Lorville")
     for eid in (ship, quarrys):
-        with pytest.raises(ValueError, match="nobody to sell a ship to"):
+        with pytest.raises(ValueError, match="Ships can't be sold"):
             hold_.do("sold", id=eid)
     with pytest.raises(ValueError, match="can't stay behind"):
         hold_.do("forget", id=ship, aboard="stay")
-    with pytest.raises(ValueError, match="say Destroyed"):
+    with pytest.raises(ValueError, match="as destroyed, not lost"):
         hold_.do("lost", id=ship, aboard="along")
     assert hold_.dump() == before
     pens = hold_.add("Medpen", into=quarrys)
@@ -309,16 +310,16 @@ def metal(hold_, amount=3.0, place="Lorville", key=METAL, came=None) -> str:
 def test_material_changes_here_like_anything_else(hold_):
     """Issue #433: refined metal had none of the buttons a trade good has."""
     ship = hold_.add("Hull", kind="ship", place="Area18")
-    for key in (METAL, ("Copper", "ore", None)):
+    for key, name in ((METAL, METAL[0]), (("Copper", "ore", None), "Copper (Ore)")):
         eid = metal(hold_, 6, key=key)
         assert hold_.all()[eid]["free"] and hold_.all()[eid]["removable"]
         moved = hold_.do("move", id=eid, amount=2, into=ship)
-        assert moved["said"] == f"2.00 SCU of {key[0]}: now in Hull."
+        assert moved["said"] == f"2.00 SCU of {name}: now in Hull."
         assert hold_.all()[moved["thing"]]["in"] == ship and hold_.all()[eid]["n"] == 4
         hold_.do("move", id=moved["thing"], place=ME)
         assert hold_.all()[moved["thing"]]["place"] == ME
         for action, said in (("used", "used"), ("lost", "lost")):
-            assert hold_.do(action, id=eid, amount=1)["said"] == f"1.00 SCU of {key[0]}: {said}."
+            assert hold_.do(action, id=eid, amount=1)["said"] == f"1.00 SCU of {name}: {said}."
         assert hold_.do("known", id=eid)["thing"] == eid
         hold_.do("forget", id=eid)
         assert eid not in hold_.all()
@@ -342,7 +343,7 @@ def test_material_moved_onto_the_same_is_one_line_and_undo_parts_them(hold_):
         assert hold_.dump() == before
     moved = hold_.do("move", id=here, place="Area18")
     hold_.do("used", id=there, amount=1)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=moved["undo"])
 
 
@@ -407,7 +408,7 @@ def test_material_sold_here_is_its_own_tools_sale(hold_):
         assert not hold_.rows(INCOME), "nothing said of the price"
         page.unsell(sold["thing"])
         assert hold_.all()[eid]["n"] == 5
-        with pytest.raises(ValueError, match="changed since"):
+        with pytest.raises(ValueError, match="Changed since"):
             hold_.do("undo", rev=sold["undo"])
 
 
@@ -416,7 +417,7 @@ def test_a_ship_isnt_used_and_a_mistake_is_only_of_what_was_entered_here(hold_):
     with pytest.raises(ValueError, match="isn't used up"):
         hold_.do("used", id=ship)
     got, _ = hold_.bought(1, 50)
-    with pytest.raises(ValueError, match="A list in Requisitions counts that"):
+    with pytest.raises(ValueError, match="Assigned to a list in Requisitions"):
         hold_.do("forget", id=got)
     hold_.do("add", name="Medpen", into=ship)
     with pytest.raises(ValueError, match="There's Medpen in Hull"):
@@ -432,7 +433,7 @@ def test_what_a_list_counts_still_counts_unless_its_lost(hold_):
     hold_.do("used", id=got, amount=1)
     assert met() == 4
     lost = hold_.do("lost", id=got, amount=1)
-    assert met() == 3 and "wants it again" in lost["said"]
+    assert met() == 3 and "Needed again" in lost["said"]
     hold_.do("undo", rev=lost["undo"])
     assert met() == 4
 
@@ -460,11 +461,11 @@ def test_undo_is_of_the_last_change_and_only_while_its_as_it_was_left(hold_):
     }
     release = {"action": "release", "need": need, "holding": got}
     ask(hold_.tools, "shopping", release)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=last["undo"])
     assert len(hold_.all()) == 1 and hold_.dump() != before
     again = hold_.do("known", id=got)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=last["undo"])
     hold_.do("undo", rev=again["undo"])
     assert hold_.c.state()["undo"] is None
@@ -542,8 +543,8 @@ def test_a_list_wants_again_what_was_lost_in_a_ship(hold_):
     got, _ = hold_.bought(2, 50)
     ship = hold_.add("Hull", kind="ship", place="Area18")
     hold_.do("move", id=got, into=ship)
-    assert "wants it again" in hold_.do("destroyed", id=ship)["said"]
-    assert "wants it again" not in hold_.do("destroyed", id=ship)["said"], "empty now"
+    assert "Needed again" in hold_.do("destroyed", id=ship)["said"]
+    assert "Needed again" not in hold_.do("destroyed", id=ship)["said"], "empty now"
 
 
 @pytest.mark.parametrize(
@@ -557,7 +558,7 @@ def test_undo_never_puts_a_thing_in_a_ship_thats_gone(hold_, action, body):
     done = hold_.do(action, id=pens, **body)
     ask(hold_.tools, "mining", {"action": "ship_remove", "id": mole, "still": False})
     before = hold_.dump()
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         hold_.do("undo", rev=done["undo"])
     assert hold_.dump() == before, "refused, it changed nothing"
 
@@ -580,7 +581,7 @@ def test_on_you_is_one_place_however_its_typed_and_never_a_ships(hold_):
     assert hold_.all()[moved["thing"]]["place"] == ME
     hold_.do("move", id=pens, place=ME)
     assert [p["label"] for p in hold_.c.state()["places"]] == [ME]
-    with pytest.raises(ValueError, match="there already"):
+    with pytest.raises(ValueError, match="Already there"):
         hold_.do("move", id=pens, place="on me")
     ship = hold_.add("Hull", kind="ship")
     before = hold_.dump()
@@ -600,8 +601,8 @@ def test_a_commodity_is_changed_by_the_scu_and_each_change_can_be_undone(hold_):
         ("used", {"amount": 1}, "1.00 SCU of Example Scrap: used."),
         ("lost", {}, "2.50 SCU of Example Scrap: lost."),
         ("sold", {"amount": 0.5, "price": 900}, "0.5 SCU of Example Scrap: sold for 900 aUEC."),
-        ("known", {}, "Example Scrap: still there."),
-        ("forget", {}, "Example Scrap is no longer recorded as yours."),
+        ("known", {}, "Example Scrap: location confirmed."),
+        ("forget", {}, "Example Scrap removed from your records."),
     ]:
         before = hold_.dump()
         hold_.tools.clock.t += 1000
@@ -626,10 +627,10 @@ def test_a_few_thousandths_are_an_amount_like_any_other(hold_):
     done = hold_.do("used", id=eid, amount=0.004)
     assert done["said"] == "0.004 SCU of Example Scrap: used."
     assert hold_.all()[eid]["n"] == 0.008
-    with pytest.raises(ValueError, match=r"You have 0\.008 SCU"):
+    with pytest.raises(ValueError, match=r"Enter 0\.008 SCU or less"):
         hold_.do("used", id=eid, amount=0.01)
     more = scrap(hold_, 1.236)
-    with pytest.raises(ValueError, match=r"You have 1\.24 SCU"):
+    with pytest.raises(ValueError, match=r"Enter 1\.24 SCU or less"):
         hold_.do("used", id=more, amount=1.25)
     assert hold_.do("used", id=more, amount=1.24)["said"] == "1.24 SCU of Example Scrap: used."
     assert more not in hold_.all()
@@ -679,4 +680,8 @@ def test_quarrys_remove_takes_every_lot_to_the_station(hold_, n):
 
 def test_the_price_lists_know_a_commodity(hold_):
     eid = scrap(hold_)
-    assert hold_.do("look")["known"][eid]["id"] == THING
+    assert eid not in hold_.do("look")["known"], "an item isn't found by its name"
+    what = hold_.all()[eid]["what"]
+    hold_.tools.bought.name_goods([Thing("uex-c1", what, "Commodities", "Example kind")])
+    known = hold_.do("look")["known"][eid]
+    assert (known["id"], known["category"]) == ("uex-c1", "Example kind")

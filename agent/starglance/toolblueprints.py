@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from starglance_shared.prices import OTHER, SHELVES, alike, type_of
 
+from .toolmaterials import by_piece
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -57,8 +58,7 @@ class Blueprints:
         """Every item that can be crafted, by the game's id; empty until they're read. Two of
         one name that are the same thing (``prices.alike``) are one here."""
         self.pieces: dict[str, tuple[str, str]] = {}
-        """What recipes take by the piece and not by the SCU, as what's mined by hand: its name and
-        the game's id, by the name in small letters (decision 468.1)."""
+        """What recipes take by the piece (``toolmaterials.by_piece``)."""
         self._one: dict[str, str] = {}
         """The id each item goes by here, where it's another's."""
         self._named: dict[str, list[str]] = {}
@@ -77,13 +77,7 @@ class Blueprints:
             else:
                 ids.append(tid)
                 self.recipes[tid] = r
-        self.pieces = {
-            m["name"].casefold(): (m["name"], m["id"])
-            for r in recipes.values()
-            for part in r.get("parts", ())
-            for m in part["of"]
-            if "n" in m and m["id"]
-        }
+        self.pieces = by_piece(recipes)
         self.sessions.changed()
 
     def one(self, tid: str) -> str:
@@ -189,6 +183,22 @@ class Blueprints:
     def has(self, tid: str) -> bool:
         tid = self.one(tid)
         return self.from_start(tid) or tid in self.known().have
+
+    def missing(self, tid: str, name: str, category: str, known: Known | None = None) -> str | None:
+        """The blueprint that crafting something on a list wants and you haven't got, by the
+        game's id. None as well when that can't be told: the files don't say which it is, or a
+        name in the log that might be it still waits for an answer."""
+        tid = self.one(tid)
+        if tid not in self.recipes:  # a number of the shops' own
+            ids = self._named.get(plain(name), ())
+            if len(ids) > 1:
+                ids = [i for i in ids if self.shown(i)["category"] == category]
+            if len(ids) != 1:
+                return None
+            tid = ids[0]
+        have, unsure = known or self.known()
+        got = tid in have or self.from_start(tid) or plain(self.recipes[tid]["name"]) in unsure
+        return None if got else tid
 
     # ------------------------------------------------------------ for the page
 

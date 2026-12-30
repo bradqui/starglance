@@ -3,8 +3,9 @@ and 410.3).
 
 - **A commodity:** no line confirms the sale, the amount in it is wrong, and what it says you got
   is only probably for all of it. So it's never sold by itself: while you have some of that
-  material from before, the tool that runs it asks. The Ledger asks for a commodity, Refinery for
-  refined material, so each sale has one home and counts once as Income.
+  material from before, the tool that runs it asks. The Ledger records that of a commodity, and
+  Refinery that of refined metal, so each sale counts once as Income. The Ledger's page asks
+  about both (decision 484.2).
 - **An item** was sold: a kiosk said so, how many, and for what. Which one of yours it was isn't
   said, so the Ledger asks too. The player can have it recorded by itself instead (``AUTO``), and
   is still asked when it can't be told which one went (``_certain``). One recorded by itself is
@@ -157,7 +158,7 @@ class SalesSeen:
         rows = self.ore_open(0)
         last = next((r for r in rows if r["id"] == rid), None)
         if last is None:
-            raise Invalid("That was answered already.", "sales.answered_already")
+            raise Invalid("Already answered.", "sales.answered_already")
         for r in rows:
             if (r["t"], r["rowid"]) <= (last["t"], last["rowid"]):
                 self._set(db, r, answer=KEPT)
@@ -320,11 +321,11 @@ class SalesSeen:
     def _question(self, item: str, kind: str, rows: list[sqlite3.Row], stock: Stock) -> dict:
         last = rows[0]
         lots = self._lots(item, stock, last["t"], self._own(last).get("place"))
-        good = self.sessions.bought.good(item)
         out = {
             "id": last["id"],
             "item": item,
-            "name": good["name"] if good is not None else lots[0].row["what"],
+            "name": self.sessions.bought.called(item, self.sessions.bought.said())
+            or lots[0].row["what"],
             "t": last["t"],
             "place": self._own(last).get("place"),
             "got": round(sum(r["amount"] for r in rows)),
@@ -348,7 +349,7 @@ class SalesSeen:
         open_ = self._open().get(self._item(last), []) if last is not None else []
         upto = [r for r in open_ if (r["t"], r["rowid"]) <= (last["t"], last["rowid"])]
         if not (rows := self._about(upto, kind, stock)):
-            raise Invalid("That was answered already.", "sales.answered_already")
+            raise Invalid("Already answered.", "sales.answered_already")
         return rows, self._lots(self._item(last), stock, last["t"], self._own(last).get("place"))
 
     def sold(self, ask: Ask, kind: str) -> Answer:
@@ -361,7 +362,7 @@ class SalesSeen:
         have = rounded(sum(x.row["amount"] for x in lots))
         n = have if ask.body.get("amount") is None else rounded(ask.number("amount"))
         if not EPS < n <= have + slack(have):
-            raise Invalid("How much? You have {scu} SCU.", "tools.how_much", scu=scu(have))
+            raise Invalid("Enter {scu} SCU or less.", "tools.how_much", scu=scu(have))
         got = round(sum(r["amount"] for r in rows))
         parts, left = [], min(n, have)
         for x in lots:
@@ -374,13 +375,13 @@ class SalesSeen:
         """The same for items, and which one it was (``from``), where that was asked."""
         first, n = ask.text("from"), ask.body.get("amount")
         if first and all(x.row["id"] != first for x in lots):
-            raise Invalid("That's not in your records any more.", "tools.not_in_records")
+            raise Invalid("Not found in your records.", "tools.not_in_records")
         most = round(sum(x for _, x in self._taken(rows, stock)[0]))
         if n is None:
             n = most
         if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= most:
             raise Invalid(
-                "How many? A whole number, up to the {most} that can be yours.",
+                "Enter a whole number, {most} at most.",
                 "sales.bad_count",
                 most=most,
             )
@@ -503,7 +504,7 @@ class SalesSeen:
         gone = {h["id"]: h for h in led.past(ITEM, SOLD)}
         took = [(x, gone.get(x["id"])) for x in own.get("took", ())]
         if own.get("answer") != BY_ITSELF or any(h is None for _, h in took):
-            raise Invalid("That changed since, so it can't be undone.", "sales.changed_since")
+            raise Invalid("Changed since, so it can't be undone.", "tools.changed_since")
         touched("records", rid)
         for x, h in took:
             eid, into = touched("entry", x["id"]), h["container_id"]

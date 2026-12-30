@@ -41,7 +41,7 @@ The form of address is "du", as the game's German uses.
 | wallet | Brieftasche |
 | NPC / defence turret | NPC / Verteidigungsgeschütz, as the game says it |
 | nav point / party member / point of interest | Navigationspunkt / Gruppenmitglied / Interessanter Ort |
-| refined material | raffiniertes Material |
+| commodity / refined commodities | Ware / raffinierte Waren |
 | uninstall | deinstallieren, and „entfernen“ where Windows' box says remove |
 | tool, Tools (the view) | Werkzeug, Werkzeuge |
 | Quarry / Refinery / Market | Quarry / Refinery / Market: the tools' names, the same in every language (decision 422.1). A refinery in the game is a Raffinerie |
@@ -84,10 +84,11 @@ The form of address is "du", as the game's German uses.
 | loadout | Ausrüstung, as the game says it |
 | livery / the paint a ship comes in | Lackierung / Lackierung ab Werk |
 | painted (the 3D ship) | lackiert |
-| fit / fitted / take out | montieren / montiert / herausnehmen |
-| on it / on it now (a part, a livery, a loadout) | am Schiff / jetzt am Schiff |
+| fit / fitted / take out | montieren / montiert / abnehmen |
+| equipped (a loadout / a livery) | montiert / aufgetragen |
+| a part of the loadout on show / on its button / the part another is compared with | In dieser Ausrüstung / Enthalten / das aktuelle Teil |
 | back to stock / as it comes (the first tab) | Wieder wie ab Werk / Ab Werk |
-| to get (parts of a loadout) | zu beschaffen |
+| needed (parts of a loadout) | benötigt |
 | grade / class (a part's) | Stufe / Klasse, as the game says them |
 | salvo | Salve |
 | a ship's size | Fahrzeug, Snub, Klein, Mittel, Groß, Großkampfschiff |
@@ -97,7 +98,7 @@ The form of address is "du", as the game's German uses.
 | damage / damage a second / rate of fire | Schaden / Schaden pro Sekunde / Feuerrate |
 | lock (a missile's) / arms | Erfassung / scharf |
 | shield health / a part's own health | Schildleistung, as the game's shop says it / eigene Haltbarkeit |
-| power made / power used / laser power | erzeugte Energie / Energieverbrauch / Laserleistung |
+| power output / power draw / laser power | Leistungsabgabe / Energieverbrauch / Laserleistung |
 | spool / cooldown (a quantum drive's) | Anlauf / Abkühlung |
 | distortion / stun | Verzerrung / Betäubung |
 | Bought (the Ledger's page) / purchase | Gekauft / Kauf |
@@ -108,10 +109,10 @@ The form of address is "du", as the game's German uses.
 | commodity, commodities | Ware, Waren, as the game says it |
 | rented / a rental | ausgeliehen / etwas Ausgeliehenes |
 | worked out (a purchase the log never confirmed) | abgeleitet |
-| taken back / put it back | zurückgenommen / wiederherstellen |
+| remove (a purchase) / restore | Kauf entfernen / wiederherstellen |
 | the game's log / the game's files | das Log des Spiels / die Spieldateien |
 | blueprint (the Ledger's page: Blueprints) | Bauplan, Baupläne |
-| earned (a blueprint) / still to get | erhalten / noch zu holen |
+| earned (a blueprint) / not owned | erhalten / nicht im Besitz |
 | reputation / faction / rank (a faction's) | Ruf / Fraktion / Rang, as the game says them |
 | set (your rank, your reputation) / not set | setzen, gesetzt / nicht gesetzt |
 | left out (a contract counted for no faction) | ausgelassen |
@@ -119,6 +120,9 @@ The form of address is "du", as the game's German uses.
 | armor / undersuit / backpack / core | Panzerung / Unterzieher / Rucksack / Torso, as the game says them |
 | magazine / attachment / sight | Magazin / Aufsatz / Visier, as the game says them |
 | MedPen / glowstick / fabricator | Medi-Pen / Leuchtstab / Fabrikator |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | einer Liste zugewiesen / zuweisen / im Besitz, nicht im Besitz / markieren als / Verkauf bestätigen |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | Zuweisung aufheben / als beschafft markieren / Quelle / Zielqualität / kein Laden aufgeführt / in Arbeit |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | als abgeholt markieren / Einsatz / Ausbeute / Rolle / Kapseltyp / Job löschen |
 
 The five designs and the themes keep their names. Layouts are translated: Mittelpunkt, Raster, Kontext-Deck, Eigenes, Kompakt.
 
@@ -153,27 +157,27 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 21. **What FleetYards sees and what a destroyed ship loses:** `market.mounts.*`, `spacedock.ship.whole`, `fetching`, and `inside_ask`, `spacedock.mounts.get`, `spacedock.model.*`, `quarryform.remove.says.*`. They must say exactly what the English says.
 22. **"Bei der Versicherung wieder einfordern" for claiming a ship again** (`ledger.change.destroyed_title`), after the game's "Fahrzeugversicherung einfordern". Players say "claimen".
 23. **The game's own words for parts and figures, where they sound odd:** "Schildleistung" for shield health, "Raketenständer" beside "Bombenhalter", "Flugadapter" for a flight blade, "Quantenverzögerungsgerät" for an interdiction device, "Bergbaumodul" for a mining laser's module, "Kapsel" for a pod on a ship's mount and for a mining pod alike, and "Streuung" for a gun's spread and for a rock's cluster alike.
-24. **Words the game has none for:** "Nutzgeräte" over the mounts for mining, salvage, and tractor beams (the game's menus say "Versorgung" and "Nutzen" for Utility), "Nutzgeschütz", "Werkzeugarm", "Bergungsmodul", "Durchschlag" for penetration, "Im Dauerfeuer" for sustained damage, "Erfasst in" and "Scharf nach" for a missile, "Verträgt Verzerrung".
+24. **Words the game has none for:** "Nutzgeräte" over the mounts for mining, salvage, and tractor beams (the game's menus say "Versorgung" and "Nutzen" for Utility), "Nutzgeschütz", "Werkzeugarm", "Bergungsmodul", "Durchschlag" for penetration, "Im Dauerfeuer" for sustained damage, "Erfassungszeit" and "Schärfungszeit" for a missile, "Verzerrungsgrenze".
 25. **The places loot turns up,** which the game's German doesn't name yet: Umkämpfte Zonen, Verteilzentren, Onyx-Anlagen, Orbitale Laserplattformen, Farro-Rechenzentren, Lazarus-Komplexe, QV-Breaker-Stationen, QV-Abbaustationen, QV-Logistikstationen, Belagerung von Orison. Would players keep "Contested Zones"?
 26. **"Energie" for a part's power,** as the cockpit says it, where the game's engineering screen says "Leistung"; and "Tempo" for a missile's and a quantum drive's speed beside "Mündungsgeschwindigkeit" for a shot's.
 27. **Where a mount is** (`spacedock.where.*`): nouns keep their capital (Bug, Kinn, Flügel, Heck, Bauch), the others are small (vorn, hinten, oben, unten, seitlich, mittig).
 28. **The one question about FleetYards.net** (`fleetyards.ask.*`, `fleetyards.mounts.ask.*`, `fleetyards.mounts.coming.*`, `fleetyards.mounts.from`, `holo.ask.question`, `display.fleetyards.hint.*`, `item.picture.ask.what`, `spacedock.model.what`, `spacedock.livery.ask`): "Ein Ja gilt für alles, was Starglance von dort zeigt" and "FleetYards.net sieht dann deine IP-Adresse und welche Schiffe und Gegenstände du öffnest" must say exactly what the English says, no softer and no stronger.
 29. **"Ausrüstung" for a loadout,** the game's own word, which is also the everyday word for gear. Would players keep "Loadout"?
-30. **"Montieren" and "montiert" for fit and fitted,** for a shield or a drive as for a gun. The game says "Ausrüsten" and "Ausgerüstet" for a person's gear, which is too long for the button and too close to "Ausrüstung". "Herausnehmen" is take out.
-31. **"Am Schiff" and "Jetzt am Schiff"** for what's on it: a part on its mount, a livery, and the loadout that's on your ship ("Das ist jetzt am Schiff"). The agent says "{loadout} ist an {ship}." and "an {ship}" for where a part is.
+30. **"Montieren" and "montiert" for fit and fitted,** for a shield or a drive as for a gun. The game says "Ausrüsten" and "Ausgerüstet" for a person's gear, which is too long for the button and too close to "Ausrüstung". "Abnehmen" is unequip, "Als montiert markieren" is what only changes the records, and a livery is "aufgetragen".
+31. **"Montiert" for equipped:** the loadout that's on your ship. The agent says "{loadout} an {ship} als montiert markiert." and "an {ship}" for where a part is.
 32. **"Snub" for a snub,** where the game's German says "Annexjäger" for a snub fighter, and "Großkampfschiff" for the size Capital.
 33. **"Lackierung ab Werk" for the paint a ship comes in,** "Auftragen" for the button that puts a livery on, and "Lackiert" beside "Hologramm" under the 3D ship.
-34. **Short ones made to fit:** "{n} zu holen" on a ship's tag where the page says "zu beschaffen", "Schaden/s", "Schaden/Schuss", and "Regen./s" as column heads on a phone.
-35. **A mining module's figures** (`spacedock.fig.laser` to `overcharge`) are the game's own words, as `item.stat.rock.*` has them. "Wirkt bei Verwendung", "Wirkt ständig", and "Wirkt {n} lang" are this file's.
+34. **Short ones made to fit:** "Schaden/s", "Schaden/Schuss", and "Regen./s" as column heads on a phone.
+35. **A mining module's figures** (`spacedock.fig.laser` to `overcharge`) are the game's own words, as `item.stat.rock.*` has them. "Aktiv", "Passiv", and "Dauer" are this file's.
 36. **"Verbucht" for tracked** (`ledger.tracked.*`, `ledger.buy.track.*`, `error.bought.did_*tracked*`): "Was verbucht wird", "{name} immer verbuchen", "Lackierungen: ab jetzt verbucht." It was chosen over "erfasst", which is Capture Cargo's word and a missile's lock, and "verfolgt", which is a tracked contract. Would "erfasst" be expected all the same?
 37. **"Gekauft" for the page Bought,** beside "Weg" for Gone. In a sentence the page's name stands in quotation marks, so it needs no ending: "wieder unter „Gekauft“", "Zurück zu „Gekauft“". "Kauf" is a purchase.
 38. **"Bei mir" for On me** and "bei dir" in sentences ("jetzt bei dir"), which could also be read as at your place.
-39. **"Abgeleitet" for a purchase that was worked out,** "Zurückgenommen" for one taken back and "Wiederherstellen" for putting it back, and "Das habe ich nicht gekauft" on the button.
+39. **"Abgeleitet" for a purchase that was worked out,** "Kauf entfernen" for removing one that failed and "Wiederherstellen" for restoring it.
 40. **"Ausgeliehen" for rented,** the game's own word, where players may say "gemietet": "Gehört es dir?", "Nein, ich habe es ausgeliehen", "Etwas Ausgeliehenes könnte im Log des Spiels genauso aussehen."
 41. **The 14 kinds of goods** (`told.kind.*`, and `ledger.bought.within.*` inside a sentence, where only "persönliche Waffen", "medizinische Gegenstände", and "alles andere" lose their capital): "Waren" for commodities is the game's word and also just means goods, "Container und Geräte" for containers and equipment, "Torsos" for armor cores.
 42. **A kind's name in a sentence** (`ledger.buy.why.kind`, `ledger.buy.by.*`): "Kleidung" and "Alles andere" take "wird" and "ist", every other kind "werden" and "sind"; "Jetzt wie für {name} allgemein." avoids "alle", which would change the adjective's ending.
 43. **Reputation** (`ledger.reputation.*`): "Ruf", "Rang", and "Fraktion" are the game's. "Setzen" and "gesetzt" for setting your rank or reputation ("Rang nicht gesetzt" has to fit 18 letters, which "festgelegt" doesn't); "ihn" stands for the rank and the reputation alike, both masculine. A rank's name is the game's and stands as it is: "du bist {rank}", "Müsste inzwischen {rank} sein".
-44. **Blueprints** (`ledger.blueprints.*`): "erhalten" for earned, "Noch zu holen" for still to get, "Habe ich {n}" on the tab (12 letters at most), "abhaken" for ticking, "Welcher war es?"
+44. **Blueprints** (`ledger.blueprints.*`): "erhalten" for earned, "Nicht im Besitz" for not owned, "Deine {n}" on the tab (12 letters at most), "Bauplan auswählen"
 45. **After a sale** (`sell.after.*`): "Hast du {name} verkauft?" leaves out "your", since the name's gender isn't known; "Im Log des Spiels steht: eins verkauft …, aber nicht, welches."; "für eine Liste gezählt" where the English says a list counts on it.
 
 ## Errors
@@ -225,12 +229,12 @@ Read these first:
 7. **"gesperrt" for a suspended membership** against "blockiert" for what Windows or a port does.
 8. **What a tool did, as short lines:** "{name}: verkauft.", "{bags} abgenommen: unterwegs.", "Abgebaut: {what} +{scu}; inert +{inert_scu}.", "Schon vorhanden: … (Frachtraum eines Trägers, also nicht abgebaut)." Do they read as a person would write them?
 9. **"an {ship}" for a pod on a ship's rack** (`error.mining.did_bags_on`, `did_bag_added_on`) against "in {ship} verstaut", and "an der Halterung von {ship}".
-10. **The lines that follow another** and lean on it: "{count} Kapsel verloren." (with the ship) and "Seine Kosten wurden auch zurückgenommen." (the job's), "{bags} darin verstaut, mit dem, was drin ist.", "{scu} SCU darin sind verloren; …" for one pod and for several.
+10. **The lines that follow another** and lean on it: "{count} Kapsel verloren." (with the ship) and "Die Kosten wurden auch entfernt." (the job's), "{bags} darin verstaut, mit dem, was drin ist.", "{scu} SCU darin sind verloren; …" for one pod and for several.
 11. **`error.mining.did_had_*_not_filling`,** "(wurde nicht befüllt, also nicht abgebaut)": the English "it" is whatever the ore was in, so the German names nothing.
 12. **`error.shopping.did_not_all_counted`,** "Nicht das ganze Material dafür ({materials}) wurde hier gezählt.", and **`error.shopping.did_had_counted`,** "{amount} aus deinem Bestand gezählt."
 13. **What a device did to a tool** (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "hat dein Ledger geändert", "hat deine Quarry-Aufzeichnungen geändert", "hat deine Listen in Requisitions geändert".
 14. **The screenshots Capture Cargo deletes** (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says.
-15. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: {part} montiert.", "{loadout} ist jetzt an {ship}.", "An {ship} ist, was ab Werk kommt.", "{count} Teil ans Schiff verschoben, {added} zu deinem Ledger hinzugefügt.", "{count} Teile abgenommen, jetzt ohne Ortsangabe." They stand with a participle, so one and many read alike, and "{part} aus deinem Bestand gehört zu einem anderen Schiff und bleibt dort." needs no article for the part.
+15. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: {part} montiert.", "{loadout} an {ship} als montiert markiert.", "{count} Teil ans Schiff verschoben, {added} zu deinem Ledger hinzugefügt.", "{count} Teile abgenommen, ohne Ort." They stand with a participle, so one and many read alike, and "{part} aus deinem Bestand gehört zu einem anderen Schiff und bleibt dort." needs no article for the part.
 16. **Where a part is, in a few words** (`error.shopping.where_*`, `error.spacedock.where_on`): "in {holder}", "an {ship}", "für {list} erhalten", "ohne Ortsangabe". They follow "Du hast es, " on the page.
 17. **`error.spacedock.needs_blade`** says "Flugadapter", this file's word for a flight blade, and **`error.notice.changed_loadout`** "hat die Ausrüstung eines Schiffs geändert".
 18. **What the Ledger says about a purchase** (`error.bought.*`): "{name}: in Ledger.", "{name}: zurückgenommen." followed by "Es gehört dir nicht und hat nichts gekostet.", "{kind}: ab jetzt verbucht." with a participle, so that a kind in the singular or the plural reads alike, and "Etwas: …" for a purchase with no name yet.

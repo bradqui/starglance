@@ -5,8 +5,10 @@
   import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
   import T from "../../T.svelte";
+  import { best, loadOf, WORTH, worksAt } from "../../../lib/bestrefinery";
+  import { works } from "../../../lib/refineries.svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
-  import { t } from "../../../lib/lang/lang.svelte";
+  import { t, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
   import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type NewJobForm, type RefineryState } from "../../../lib/refinery";
   import { whatName } from "../../../lib/toolwords";
@@ -53,6 +55,14 @@
     }),
   );
   const going = $derived(rows.filter((x) => x.on && x.amount > 0));
+  /** Another refinery that gives more for what's going in than the one that's typed. */
+  const better = $derived.by(() => {
+    const b = works.known ? best(works.known, loadOf(going.map((x) => ({ what: x.l.what, amount: x.amount || 0 })))) : null;
+    const typed = b ? worksAt(b, at) : undefined;
+    if (!b || !typed || typed === b.pick) return null;
+    const more = Math.round((b.pick.value / typed.value - 1) * 100);
+    return more >= WORTH * 100 ? { name: b.pick.name, more, away: b.pick.away } : null;
+  });
   const leftOut = $derived(rows.filter((x) => !x.on || (!x.bad && cscu(x.amount) < cscu(x.l.amount))));
   const minutes = $derived(parseTime(form.time));
   const paid = $derived(parseAmount(form.cost));
@@ -120,6 +130,7 @@
   <Chips label={t("refinery.new.from")} value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: t("quarryform.amount.scu", { amount: scu(s.ore.reduce((x, l) => x + l.amount, 0)) }) }))} />
   <div class="fields">
     <PlaceField bind:value={() => at, (v) => (form.place = v)} label={t("refinery.new.place.label")} first={r.places} />
+    {#if better}<p class="better small"><T id={better.away ? "refinery.best.job" : "refinery.best.job_plain"} values={{ place: better.name, percent: t("amount.percent", { n: String(better.more) }), away: whole(better.away ?? 0) }} /></p>{/if}
     <label class="set-field">
       {t("refinery.new.process.label")}
       <select class="set-select" bind:value={form.process}>
@@ -169,6 +180,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 8px 10px;
+  }
+  .better {
+    grid-column: 1 / -1;
+    order: 1;
+    color: var(--text-2);
   }
   .lines {
     container-type: inline-size;

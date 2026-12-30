@@ -142,9 +142,9 @@ describe("a ship you own already", () => {
   it("says what else uses it, in the tools' names", () => {
     expect(alsoSaid({ tools: [], claims: [] })).toBe("");
     expect(alsoSaid(undefined)).toBe("");
-    expect(alsoSaid({ tools: ["shopping"], claims: ["need"] })).toBe("Requisitions uses it too.");
-    expect(alsoSaid({ tools: ["refinery"], claims: ["need"] })).toBe("Refinery and Requisitions use it too.");
-    expect(alsoSaid({ tools: ["newer"], claims: [] })).toBe("Something else here uses it too.");
+    expect(alsoSaid({ tools: ["shopping"], claims: ["need"] })).toBe("Also used by Requisitions.");
+    expect(alsoSaid({ tools: ["refinery"], claims: ["need"] })).toBe("Also used by Refinery and Requisitions.");
+    expect(alsoSaid({ tools: ["newer"], claims: [] })).toBe("Also used by another tool.");
   });
   it("says what's aboard", () => {
     expect([undefined, [], [{ name: "Example Shield", amount: 1 }], [{ name: "Medpen", amount: 2 }, { name: "Crate", amount: 1 }]].map(thingsSaid)).toEqual(["", "", "Example Shield", "3 items"]);
@@ -180,7 +180,7 @@ describe("what the game's files say of a ship", () => {
     expect(bagsFor({ ...m, bag_presets: [{ name: "Prospector bag", capacity: 8 }] }, null)).toHaveLength(3);
   });
   it("says when a bag doesn't go on it, and nothing when nobody knows", () => {
-    expect(misfit(m.bag_types[0], room, "Digger")).toBe("The game doesn't let a MOLE bag go on Digger.");
+    expect(misfit(m.bag_types[0], room, "Digger")).toBe("MOLE bag doesn't fit Digger.");
     expect(misfit(m.bag_types[0], { slots: 0, bags: [] }, "Hauler")).toBe("Hauler has no room for pods on a rack.");
     expect([misfit(m.bag_types[1], room, "x"), misfit(m.bag_types[2], room, "x"), misfit(m.bag_types[0], null, "x"), misfit(undefined, room, "x")]).toEqual(["", "", "", ""]);
   });

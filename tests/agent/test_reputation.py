@@ -127,13 +127,13 @@ def test_a_title_for_two_factions_is_asked_about_once(book):
     (one,) = book.state["unsure"]
     assert one["n"] == 2 and {w["id"] for w in one["which"]} == {GUARD, HAUL}
     assert not book.gained()
-    with pytest.raises(ValueError, match="have that faction"):
+    with pytest.raises(ValueError, match="Faction not found"):
         book.do("faction", title="Clear the depot", track="gone")
     said = book.do("faction", title="clear the depot", track=GUARD)
     assert said["said"] == "clear the depot: for Example Watch."
     book.over("Clear the depot")
     assert book.gained() == {GUARD: 450} and not book.state["unsure"]
-    with pytest.raises(ValueError, match="isn't in your records"):
+    with pytest.raises(ValueError, match="No longer in your records"):
         book.do("faction", title="Clear the depot", track=HAUL)
     book.do("undo", rev=said["undo"])
     assert book.state["unsure"][0]["n"] == 3
@@ -144,7 +144,7 @@ def test_a_title_nobody_knows_can_be_given_one_or_left_out(book):
     book.over("Odder job", tag=20)
     book.do("faction", title="Odd job", track=BOUNTY)
     out = book.do("faction", title="Odder job")
-    assert out["said"] == "Odder job: left out."
+    assert out["said"] == "Odder job: ignored."
     assert book.gained() == {BOUNTY: 30} and not book.state["unsure"]
 
 
@@ -229,7 +229,7 @@ def test_what_you_gain_since_you_said_your_rank_counts_to_the_next(book):
     book.over("Big haul", "c-big")
     assert standing(book) is None
     out = book.do("rank", track=HAUL, rank=1)
-    assert out["said"] == "Example Yards: you're Regular."
+    assert out["said"] == "Example Yards: rank set to Regular."
     at = standing(book)
     assert (at["rank"], at["gained"], at["n"], at["left"]) == (1, 0, 0, 1500)
     later = book.tools.clock()
@@ -255,7 +255,7 @@ def test_enough_for_the_next_rank_is_asked_about_and_never_set(book):
     assert standing(book)["should"] == 2, "past one of them"
     book.tools.clock.t += 60_000
     out = book.do("rank", track=HAUL, rank=0)
-    assert out["said"] == "Example Yards: still Newcomer. Counting from here."
+    assert out["said"] == "Example Yards: Newcomer kept. Progress restarts here."
     at = standing(book)
     assert (at["gained"], at["left"], at["should"]) == (0, 500, None)
 

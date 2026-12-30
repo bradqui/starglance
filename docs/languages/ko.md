@@ -48,7 +48,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | records / history (in Tools) | 기록 / 내역 |
 | job (a refinery job) | 작업 |
 | process / yield / in / back / collected | 정제 방식 / 산출량 / 투입 / 회수 / 수령함 |
-| ore / refined / material | 광석 / 정제됨 / 재료 |
+| ore / refined / material (for crafting) | 광석 / 정제됨 / 재료 |
 | inert (inert material) | 불활성 / 불활성 물질 |
 | quality | 품질 |
 | pod (a mining ship's ore pod) / crate | 포드 / 상자 (광물 포드, the game's, for a kind the game's files don't name) |
@@ -62,7 +62,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | unload | 하역 |
 | your rates / unrated | 내 단가 / 단가 없음 |
 | list / line | 목록 / 항목 |
-| met (a line you have all of) / counted for a list | 충족됨 / 목록에 반영 |
+| met (a line you have all of) | 충족됨 |
 | stop (a place the plan goes to) / plan | 경유지 / 계획 |
 | buy / rent / craft / mine | 구매 / 대여 / 제작 / 채광 |
 | bought / looted / mined | 구매 / 습득 / 채광 |
@@ -70,12 +70,12 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | shop / price lists | 상점 / 가격표 |
 | used / sold / handed in / lost | 사용함 / 판매함 / 납품함 / 잃음 (an amount lost: 손실) |
 | Gone (what left your hands) | 이제 없는 것 |
-| on its way (ore that becomes a material) | 확보 예정 |
+| in progress (ore that becomes a material) | 진행 중 |
 | entered / assumed / seen in the game | 입력 / 추정 / 게임에서 확인 |
 | Spacedock | Spacedock, the same way |
 | mount (the place on a ship a part goes on) | 마운트 (never 거치대, a rack, or 슬롯, a mining pod's or a module's) |
 | a ship's part | 부품 |
-| as it comes / comes with it / comes empty | 기본 상태 / 기본 장착 / 기본은 비어 있음 |
+| as it comes / comes with it / comes empty | 기본 상태 / 기본 장착 / 기본 장착: 없음 |
 | goes on / goes inside / fits | 장착되는 / 내부에 장착되는 / 맞는 |
 | gun / gun mount / turret / missile rack / bomb rack | 기총 / 기총 마운트 / 포탑 / 미사일 거치대 / 폭탄 거치대 |
 | shield (the part) / power plant / cooler | 방어막 생성 장치 / 동력 장치 / 냉각기 (the game's) |
@@ -84,12 +84,13 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | pod (the same word as Quarry's) / module / tool arm / flight blade / interdiction device | 포드 / 모듈 / 도구 암 / 비행 블레이드 / 퀀텀 저지 장치 |
 | livery | 페인트 (the game's) |
 | loadout | 무장 (the game's) |
-| fit / fitted / on it, on it now / take out | 장착 / 장착됨 / 장착 중 / 장착 해제 (the game's words for equipped) |
-| a livery: put it on / on it now | 적용 / 적용 중 |
+| equip / equipped, just done / equipped / unequip | 장착 / 장착됨 / 장착 중 / 장착 해제 (the game's words for equipped) |
+| a part of the loadout on show / on its button / the part another is compared with | 이 무장에 포함 / 포함됨 / 현재 부품 |
+| a livery: equip / equipped | 적용 / 적용 중 |
 | painted (the 3D ship in its colors) / the paint it comes in | 도색 / 기본 도색 |
 | back to stock | 기본으로 되돌리기 |
 | grade / class (a part's) | 등급 / 분류 (the game's) |
-| to get (parts a loadout still takes) | 구할 것, 구할 부품 |
+| needed (parts a loadout still takes) | {n}개 필요 |
 | salvo | 일제 사격 |
 | a ship's size | 탑승물 / 초소형 / 소형 / 중형 / 대형 / 주력함 |
 | damage / a second / a shot / range / rate of fire | 피해량 / 초당 / 1발당 / 사거리 / 발사 속도 |
@@ -98,7 +99,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | physical / energy / distortion / thermal / biochemical / stun | 물리 / 에너지 / 디스토션 / 열 / 생화학 / 스턴 |
 | loot (a way to get something) / it can turn up | 습득 / 나올 수 있습니다 |
 | destroyed / claim again | 파괴됨 / 다시 청구 |
-| stays yours, empty | 빈 채로 계속 내 것으로 남습니다 |
+| stays yours, empty | 빈 채로 남습니다 |
 | Quarry's list of ships (not a list in Requisitions) | 함선 목록 |
 | Bought (the Ledger's page) / a purchase / something bought with no name yet | 구매 내역 / 구매 (구매 {count}건) / 구매한 것 |
 | History (heads Bought and Gone) | 내역 |
@@ -108,12 +109,15 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | commodity | 재화 (the game's) |
 | rented, a rental | 대여함 / 대여한 것 |
 | worked out (a purchase the log never confirmed) | 추정 |
-| taken back / Put it back | 구매를 취소했습니다, 취소한 구매 / 구매로 되돌리기 |
+| remove (a purchase) / Restore | 구매 제거 / 복원 |
 | the game's log / the game's files | 게임 로그 / 게임 파일 |
 | asked about / without asking / by itself | 물어봅니다 / 묻지 않고 / 자동으로 |
 | the 14 kinds of goods | 함선 부품과 무기 / 함선과 탑승물 / 페인트 / 아머와 언더슈트 / 개인 무기 / 도구와 채광 장비 / 컨테이너와 장비 / 탄약, 미사일, 폭탄 / 의약품 / 음식과 음료 / 의복 / 장식품 / 재화 / 그 밖의 모든 것 |
 | a blueprint: have / still to get / earned / added / everybody has it | 보유 / 미보유 / 획득 / 추가 / 모두가 보유 |
 | a contract: failed / abandoned / shared | 실패 / 포기 / 공유 |
+| assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | 목록에 배정됨 / 배정 / 보유, 미보유 / 표시 / 판매 확인 |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | 배정 해제 / 확보로 표시 / 입수처 / 목표 품질 / 등록된 상점 없음 / 진행 중 |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | 수령함으로 표시 / 투입 / 회수량 / 역할 / 포드 종류 / 작업 삭제 |
 
 Chips that are already short forms keep their Latin letters: NAV, SCM, QT, the warning codes, ETA. So do the small tiles in the Market and the Ledger (SHIP, FPS, ARM, ITEM, POD, CRATE, JOB), SCU, cSCU, and aUEC, and a time typed as the refinery terminal writes it (9h 20m).
 
@@ -132,7 +136,7 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 9. **The tools' names** were 채광장, 정제소, 마켓, 조달, 우주 도크, and 장부 until decision 422.1, and are Quarry, Refinery, Market, Requisitions, Spacedock, and Ledger now, as in every language. Does a sentence read right with one in Latin letters (Ledger에 넣었습니다.)?
 10. **포드 for a mining ship's pod,** everywhere in Quarry, the Ledger, and Spacedock. The game's item is 광물 포드 (Ore Pod), and that is what a ready-made kind without a name is called here. It was 가방 until the app took the game's word. The Ledger's small tile says POD.
 11. **재료 for material.** The game has 원료, 소재, and 자원 in different places; 재료 is what crafting games usually say.
-12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 반영 (counted for a list), 경유지 (stop), 내 단가 (your rates).
+12. **Tools' words a miner would know better:** 하역 (unload), 보관 (stowed), 거치대에 장착 (on the rack), 운반선 (carrier), 산출량 (yield), 정제 방식 (process), 습득 (looted), 충족됨 (met), 목록에 배정 (assigned to a list), 경유지 (stop), 내 단가 (your rates).
 13. **What can't be undone in Tools:** removing a ship or pods with what's aboard (the sentences that end 채광한 양은 그대로 집계됩니다), starting new records, and switching UEX's price lists on and off.
 14. **내역 for History inside Tools,** because 기록 there is your records. Elsewhere history is still 기록.
 15. **The one switch and the one question for everything from FleetYards.net** (`display.fleetyards.*`, `fleetyards.ask.*`, `holo.ask.question`, `spacedock.model.show_title`): they are locked. A yes is “예”는 Starglance가 거기서 가져와 표시하는 모든 것에 해당합니다, and what FleetYards sees is 내 IP 주소와 내가 어떤 함선과 아이템을 여는지 알게 됩니다.
@@ -140,19 +144,19 @@ A tool's name is filled into sentences, so they are built so no particle has to 
 17. **The parts' names against the game's own.** 기총 (gun), 포탑 (turret), 방어막 생성 장치, 동력 장치, 인양 헤드, and 퀀텀 저지 장치 are the game's. 폭탄 거치대 (bomb rack) is not: the game says 대포 거치대, which reads as a cannon's. 도구 암, 유틸리티 포탑, and 인양 모듈 have no name in the game's Korean.
 18. **A destroyed ship** (`tools.destroyed.*`, `quarryform.remove.says.*`, `ledger.change.goes.*`): 파괴됨, 다시 청구, and what's lost after a label (잃는 것: 포드 4개, …), because the list can be one thing or several.
 19. **습득 for loot,** now a way to get a line too (3개 습득 예정), and the ten places under `market.loot.kind.*`. The game's Korean has none of them yet and shows their English names: this file says 분쟁 지대 (Contested zones), 유통 센터 (Distribution centers), 궤도 레이저 플랫폼, QV 브레이커 스테이션, QV 추출 스테이션, QV 물류 스테이션, and 오리슨 공성전, and keeps Onyx, Farro, Lazarus, and QV in Latin letters. Players may say 루팅 and 컨테스티드 존.
-20. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (초당 피해량 350), units stay as they are (s, m, km, kN), and a rate of fire is 분당 750발. 락온 for a missile's lock isn't the game's word. The short ones a pilot would know better: 지속 시 (sustained), 재발사까지 (back after), 기폭 준비까지 (arms after), 최대 견인력 거리 (full force to), 견디는 디스토션 (distortion it takes), 탄 퍼짐 (spread).
+20. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): the label stands before the number (초당 피해량 350), units stay as they are (s, m, km, kN), and a rate of fire is 분당 750발. 락온 for a missile's lock isn't the game's word. The short ones a pilot would know better: 지속 시 (sustained), 회복 시간 (recovery time), 기폭 준비 시간 (arming time), 최대 견인력 거리 (full-force range), 디스토션 한계 (distortion limit), 탄 퍼짐 (spread).
 21. **What a mining laser changes about a rock:** 저항, 불안정도, 충전 윈도우, 충전율, 응집도, 분쇄 피해, and 과충전율, as the game's mining screen has them.
 22. **Where a mount is** (`spacedock.where.*`): 기수, 기수 아래 (chin), 날개, 날개 끝, 동체, 꼬리, 동체 아래 (belly).
 23. **무장 for a loadout.** It's the game's word (함선 무장), but it also reads as "armament", and a loadout here has shields, coolers, and a paint too. Players may say 로드아웃 or 세팅. If you change it, change it in `spacedock.*`, `fleetyards.mounts.kept`, `display.fleetyards.hint.pc`, and `error.spacedock.*` alike.
-24. **장착 중 for all of "On it", "On it now", and "This is on it now"** (지금 이것을 장착 중), whether it's a part on a mount or a loadout on your ship, and 장착됨 for "Fitted", on the button and in the Ledger. A livery is 적용 중 instead. Taking a part out is 장착 해제, the game's word, where a mining pod is 분리.
+24. **장착 중 for "Equipped",** whether it's a part on a mount or a loadout on your ship, 장착 중으로 표시 for "Mark as equipped", which only changes the records, and 장착됨 on the button once it's done and in the Ledger. A livery is 적용 중 instead. Unequipping a part is 장착 해제, the game's word, where a mining pod is 분리.
 25. **구할 것 3개 and 구할 부품 4개** for what a loadout still takes, where Requisitions says 3개 구할 예정 for a line.
 26. **도색 for the 3D ship shown in its colors** (the button beside 홀로그램) and 기본 도색 for the paint a ship comes in, beside 페인트 for a livery.
 27. **초소형 for a snub** and 소형 for small. The game writes a snub fighter both ways.
-28. **The Ledger's new pages:** 구매 내역 (Bought), 추적하는 것 (What's tracked), 설계도 (Blueprints), 평판 (Reputation), under 내역 (History) and 필터 (Filters). 추적 is "tracked": what you buy of a kind goes in the Ledger by itself (페인트: 이제부터 추적합니다.). The page isn't 추적 대상, which is what a missile follows in `item.stat.missile.follows`.
+28. **The Ledger's new pages:** 구매 내역 (Bought), 추적하는 것 (What's tracked), 설계도 (Blueprints), 평판 (Reputation), under 내역 (History) and 필터 (Filters). 추적 is "tracked": what you buy of a kind goes in the Ledger by itself (페인트: 이제부터 추적합니다.). The page isn't 추적 대상, which players may read as a missile's target.
 29. **소지 중 for On me,** the place for what you carry (지금 소지 중입니다, {inside} 안, 소지 중). Players may say 인벤토리 or 몸에 지닌 것.
 30. **랭크 and 세력** for a faction's rank and a faction, the game's words (1랭크, 세력), beside 계급 for an org's rank. **재화 for a commodity** is the game's shop word. Players may say 상품 or 화물.
-31. **A purchase taken back:** 구매를 취소했습니다, 취소한 구매, and 구매로 되돌리기 for "Put it back", beside 실행 취소 for Undo. "It isn't yours, and cost nothing" is 내 것이 아니며, 지불한 금액도 없는 것으로 합니다.
-32. **Reputation** (`ledger.reputation.*`): 계약 #건, 지금쯤 {rank}일 것으로 보임 for "Should be {rank} by now", {rank}까지 약 {left} for "~{left} to {rank}", and the tabs 내 세력 and 전체 {n}.
+31. **A purchase that failed:** 구매 제거 for "Remove purchase" and 복원 for "Restore", beside 실행 취소 for Undo.
+32. **Reputation** (`ledger.reputation.*`): 계약 #건, 추정: {rank} for "Estimated: {rank}", {rank}까지 약 {left} for "~{left} to {rank}", and the tabs 내 세력 and 전체 {n}.
 33. **After a sale** (`sell.after.*`): 내 {name}, 판매했나요? with a comma after the name, as the Ledger's other questions have, and the one long sentence from the game's log (`sell.after.log.items`): 게임 로그에 따르면 {when}에 {place}에서 2개가 {got} aUEC에 판매되었습니다.
 34. **A page's name inside a sentence** stands in quotation marks, so no particle has to guess: “구매 내역”과 “이제 없는 것”에 최근 {days}일을 표시합니다. “{bought}” 페이지로 돌아가기.
 35. **A kind of goods in a sentence** (`ledger.buy.why.kind`, `ledger.buy.by.*`): the kind's name has 종류 after it ({name} 종류는 추적하지 않으므로…), and 그 밖의 모든 것 has its own case with its own particle (은, 과).
@@ -188,7 +192,7 @@ Terms the table above doesn't have:
 | Try again. | 다시 시도하세요. |
 | NPC / defence turret | NPC / 방어 포탑 |
 | nav point / party member / point of interest | 항행 지점 / 파티 구성원 / 관심 지점 (a route's destination with no name of its own) |
-| refined material | 정제된 자원 |
+| commodity / refined commodities | 재화 / 정제된 재화 |
 | stick / gamepad | 조이스틱 / 게임패드 |
 | a former member | 이전 멤버 |
 | camera | 카메라 |

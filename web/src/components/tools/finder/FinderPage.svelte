@@ -37,7 +37,7 @@
   import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
-  import { addToList, changeShopping, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
+  import { howMuch, addToList, changeShopping, much, listedIds, shopping, wantedOn, type ShoppingPart } from "../../../lib/shopping.svelte";
   import { beside } from "../../../lib/told";
   import type { ToolHostInfo } from "../../../lib/tools.svelte";
   import { nameSaid } from "../../../lib/twins";
@@ -50,6 +50,8 @@
   import NameList from "../shopping/NameList.svelte";
   import MountsNote from "../MountsNote.svelte";
   import Said from "../Said.svelte";
+  import { commoditySaid } from "../../../lib/commodity";
+  import { categorySaid, MATERIALS } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
@@ -71,6 +73,7 @@
   const recipes = $derived(s?.recipes ?? 0);
   /** And how many are loot, the same way. */
   const loot = $derived(s?.loot ?? 0);
+  const goods = $derived(s?.goods ?? 0);
 
   // Asked for on opening and when the agent is back. That's also when the PC checks
   // whether its lists are due.
@@ -144,7 +147,7 @@
       return;
     }
     void s.uex.fetched;
-    void recipes;
+    void [recipes, goods];
     void loot;
     void known;
     void mounted;
@@ -226,7 +229,7 @@
     const id = picked.id;
     void where;
     void s?.uex.fetched;
-    void recipes;
+    void [recipes, goods];
     void loot;
     void known;
     void mounts?.known.length;
@@ -308,7 +311,7 @@
     [
       query.shop || !query.section ? SHOPS.find((x) => x.id === query.shop)?.label : "",
       query.section,
-      query.category !== query.section ? query.category : "",
+      query.category !== query.section ? categorySaid(query.section, query.category) : "",
       fitsOn && t("market.crumb.fits", { ship: fitsOn }),
     ]
       .filter(Boolean)
@@ -456,7 +459,7 @@
               {#if query.section === sec.name && parted(sec)}
                 {#each sec.categories as c (c.name)}
                   <button type="button" class="sec sub" class:on={query.category === c.name} onclick={() => section(sec.name, c.name)}
-                    ><span>{c.name}</span><span class="n num">{c.n}</span></button
+                    ><span>{categorySaid(sec.name, c.name)}</span><span class="n num">{c.n}</span></button
                   >
                 {/each}
               {/if}
@@ -476,7 +479,7 @@
                   {#each sections as sec (sec.name)}
                     <option value="{sec.name}|">{sec.name} ({sec.n})</option>
                     {#if parted(sec)}
-                      {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{c.name} ({c.n})</option>{/each}
+                      {#each sec.categories as c (c.name)}<option value="{sec.name}|{c.name}">&nbsp;&nbsp;{categorySaid(sec.name, c.name)} ({c.n})</option>{/each}
                     {/if}
                   {/each}
                 </select>
@@ -520,14 +523,14 @@
                     <SectionTile section={sec.name} />
                     <span class="what">
                       <span class="name">{sec.name}</span>
-                      {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => c.name).join(", ")}</span>{/if}
+                      {#if single && sec.categories.length > 1}<span class="sub">{sec.categories.map((c) => categorySaid(sec.name, c.name)).join(", ")}</span>{/if}
                     </span>
                     <span class="sub num">{price(sec.n)}</span>
                   </button>
                   {#if !single && sec.categories.length > 1}
                     <div class="cats">
                       {#each sec.categories as c (c.name)}
-                        <button type="button" class="set-btn small" onclick={() => enter(sec.name, c.name)}>{c.name} <span class="muted num">{price(c.n)}</span></button>
+                        <button type="button" class="set-btn small" onclick={() => enter(sec.name, c.name)}>{categorySaid(sec.name, c.name)} <span class="muted num">{price(c.n)}</span></button>
                       {/each}
                     </div>
                   {/if}
@@ -540,20 +543,21 @@
                   <button type="button" class="item pictured" aria-pressed={picked.id === r.id} data-id={r.id} onclick={() => pick(r.id)}>
                     <SectionTile section={r.section} />
                     <span class="what">
-                      <span class="name">{nameSaid(r.name, r.category, r.twin)}</span>
-                      <span class="sub">{r.category}</span>
+                      <span class="name">{nameSaid(r.name, categorySaid(r.section, r.category), r.twin)}</span>
+                      <span class="sub">{r.section === MATERIALS ? commoditySaid(r.category, r.piece ? "piece" : r.form) : r.category}</span>
                       <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
-                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: String(x.amount) })).join(", ")}>{t("market.row.listed", { n: String(on.reduce((n, x) => n + x.amount, 0)) })}</span>{/if}</span>
+                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: howMuch(on) })}</span>{/if}</span>
                     </span>
                     {#if r.near}
                       <span class="cost">
                         <span class="price num">{price(r.near.price)}</span>
+                        {#if r.section === MATERIALS}<span class="sub">{t("market.scu.per")}</span>{/if}
                         <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
                         {#if r.low !== null && r.low < r.near.price}<span class="sub num">{t("market.row.from", { price: price(r.low) })}</span>{/if}
                       </span>
                     {/if}
                   </button>
-                  {#if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
+                  {#if adds && r.section === MATERIALS}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={r.piece ? null : t("market.scu.add_one")} onclick={() => addToList({ item: r.id, amount: 1 })}>{t("market.add.button")}</button>{:else if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}

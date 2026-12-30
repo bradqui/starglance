@@ -27,10 +27,11 @@ from starglance_shared.shipid import ship_words
 
 from .buying import Bought, OreSold, Sold
 from .errors import Invalid, beside, said
-from .gamelog import Destroyed, Ended, Received
+from .gamelog import Boarding, Destroyed, Ended, Received
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
 from .toolblueprints import Blueprints
+from .toolboarded import Boarded
 from .toolbought import Purchases
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
@@ -136,6 +137,8 @@ class ToolSessions:
         """What you bought, as the game's log told it."""
         self.sold = SalesSeen(self)
         """And what it says you asked to sell, which only you can say you did."""
+        self.boarded = Boarded(self)
+        """The ships you boarded under your own name, which only you can say you own."""
         self.asked: list[dict] = []
         """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
@@ -246,6 +249,8 @@ class ToolSessions:
             self.purchased(payload)  # type: ignore[arg-type]
         elif kind == "sold":
             self.sales(payload)  # type: ignore[arg-type]
+        elif kind == "boarded":
+            self.aboard(payload)  # type: ignore[arg-type]
         elif kind == "event" and getattr(payload, "kind", None) == "game_exit":
             self._game_left(payload.t)  # type: ignore[attr-defined]
         elif kind == "state" and isinstance(payload, GameState):
@@ -286,6 +291,13 @@ class ToolSessions:
             self.sold.came(*said)
         except Exception:
             self._failed("sessions", "sales")
+
+    def aboard(self, *said: Boarding) -> None:
+        """The game's log says you walked aboard a ship, just now or before this was opened."""
+        try:
+            self.boarded.came(*said)
+        except Exception:
+            self._failed("sessions", "ships you boarded")
 
     def unsaid_sale(self) -> dict | None:
         """The sale in the log a tool asks about since nothing says what was sold."""
@@ -348,6 +360,7 @@ class ToolSessions:
         self.where, self.owner = snap.location, _owner_of(snap, self.handle)
         self.ledger.here = snap.location
         self.ship_class = (snap.ship.cls, snap.ship.model) if snap.ship else (None, None)
+        self._look()
         # The ship you're seated in, while that's the one named (not one inside a carrier).
         words = ship_words(snap.ship.model) if snap.ship else set()
         named = bool(words) and words <= ship_words(self._seen[0])
@@ -376,6 +389,12 @@ class ToolSessions:
         if changed:
             self.changed()
 
+    def _look(self) -> None:
+        try:
+            self.boarded.look()
+        except Exception:
+            self._failed("sessions", "ships you boarded")
+
     def _name(self) -> None:
         try:
             self._name_known()
@@ -389,6 +408,7 @@ class ToolSessions:
         self._known = self._taken = None
         self._name()
         self._take_up_all()
+        self.boarded.know()
         self.changed()
 
     def _name_known(self) -> None:
@@ -480,6 +500,7 @@ class ToolSessions:
         self.reputation.again()
         self.bought.again()
         self.sold.again()
+        self.boarded.again()
         if now - self._swept >= HOUR_MS:  # what a page shows for so many days gets too old
             self._swept = now
             self.changed()

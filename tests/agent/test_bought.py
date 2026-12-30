@@ -134,6 +134,7 @@ def test_what_a_purchase_says(book):
         "id": book.row["id"],
         "item": COLA,
         "name": "Fernway Cola",
+        "group": None,
         "kind": "food",
         "thing": "item",
         "t": T0 - 5 * MIN + 1,
@@ -323,11 +324,11 @@ def test_an_items_choice_wins_over_its_kinds(book):
 def test_adding_some_changes_nothing_for_later(book):
     first, second = book.buy(COLA, n=2), book.buy(COLA, n=1)
     said = book.do("keep", ids=[first])
-    assert said["said"] == f"2 × Fernway Cola: in the Ledger, at {STATION}."
+    assert said["said"] == f"2 × Fernway Cola added to the Ledger, at {STATION}."
     assert not book.row["tracked"] and book.state["rows"][1]["left"] == 2
     said = book.do("keep", ids=[second])
     assert sum(t["n"] for t in book.c.state()["things"]) == 3
-    with pytest.raises(ValueError, match="already"):
+    with pytest.raises(ValueError, match="[Aa]lready"):
         book.do("keep", ids=[second])
     book.do("undo", rev=said["undo"])
     assert not book.row["entries"] and len(book.state["rows"]) == 2
@@ -338,7 +339,7 @@ def test_what_nobody_can_name_waits_for_one(book):
     assert book.read == 1, "the game's files are asked for"
     book.shop.again()
     assert book.read == 1, "once"
-    with pytest.raises(ValueError, match="no name"):
+    with pytest.raises(ValueError, match="Enter a name first"):
         book.do("keep", ids=[rid])
     book.do("track", item=ODD, on=True)
     later = book.buy(ODD)
@@ -395,7 +396,7 @@ def test_a_name_of_your_own(book):
     assert "My thing" in book.things()
     book.do("undo", rev=said["undo"])
     assert not book.things() and book.row["name"] is None
-    with pytest.raises(ValueError, match="have a name"):
+    with pytest.raises(ValueError, match="Already named"):
         book.do("call", item=book.buy(COLA) and COLA, name="Soda")
 
 
@@ -438,7 +439,7 @@ def test_a_ship_is_asked_about(book):
     rid = book.buy(ROVER, cls="EXMP_Rover")
     assert book.row["asks"] and not book.things()
     said = book.do("mine", id=rid)
-    assert said["said"] == f"Example Rover is yours, at {STATION}."
+    assert said["said"] == f"Example Rover added to your ships, at {STATION}."
     ship = book.c.state()["things"][0]
     assert (ship["kind"], ship["mine"], ship["name"]) == ("ship", True, "Example Rover")
     assert not book.row["asks"] and book.row["left"] == 1
@@ -453,7 +454,7 @@ def test_a_suit_is_a_thing_and_asked_about_too(book):
     assert book.row["asks"]
     book.do("mine", id=rid)
     assert book.things() == {"Example Suit": ("item", 1, STATION)}
-    with pytest.raises(ValueError, match="isn't a ship"):
+    with pytest.raises(ValueError, match="Not a ship"):
         book.do("mine", id=book.buy(COLA))
 
 
@@ -499,7 +500,7 @@ def test_what_became_of_it(book):
     book.tools.clock.t += 1000
     book.do("sold", id=eid, price=50)
     assert (book.row["left"], book.row["became"]) == (0, "sold")
-    with pytest.raises(ValueError, match="already"):
+    with pytest.raises(ValueError, match="[Aa]lready"):
         book.do("keep", ids=[book.row["id"]])
 
 

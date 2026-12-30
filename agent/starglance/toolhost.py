@@ -21,6 +21,8 @@ from .toolsessions import ToolSessions
 from .toolstore import CantOpen, ToolStore, universe
 
 if TYPE_CHECKING:
+    from starglance_shared.prices import Thing
+
     from .localserver import LocalServer
 
 log = logging.getLogger(__name__)
@@ -42,6 +44,7 @@ class ToolHost:
         self.contracts: dict = {}
         """The game's contracts and what they give, from the same files."""
         self.goods: dict[str, dict] = {}
+        self.named: list[Thing] = []
         """What the things a shop sells are, from the same files."""
         self.read_goods: Callable[[], None] = lambda: None
         self.places = KnownPlaces(self._place_sources)
@@ -95,12 +98,14 @@ class ToolHost:
         tools.blueprints.know(self.recipes)
         tools.reputation.know(self.contracts)
         tools.bought.read_goods = lambda: self.read_goods()
+        tools.bought.name_goods(self.named)
         tools.bought.know(self.goods)
         self._stop_watching = pipeline.subscribe(tools.on_pipeline)
         tools.received(*pipeline.blueprints)  # the log is read from its start before this
         tools.over(*pipeline.over)
         tools.purchased(*pipeline.bought)
         tools.sales(*pipeline.sold)
+        tools.aboard(*pipeline.boarded)
         tools.changed()
 
     def _place_sources(self) -> tuple:
@@ -130,6 +135,12 @@ class ToolHost:
         self.goods = goods
         if self.server.tools is not None:
             self.server.tools.bought.know(goods)
+
+    def name(self, goods: list[Thing]) -> None:
+        """The Market's commodities, now that the price lists are here or changed; none without."""
+        self.named = goods
+        if self.server.tools is not None:
+            self.server.tools.bought.name_goods(goods)
 
     def _close(self) -> None:
         tools, self.server.tools = self.server.tools, None

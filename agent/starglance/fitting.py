@@ -120,12 +120,10 @@ class Moves(NamedTuple):
         n = sum(k for x in (*self.on, *self.add) for _, k in x.counts)
         n += sum(k for some in self.racked for _, k in some)
         if n == 1:
-            out.append(
-                did("{count} of them counts for your list.", "spacedock.did_counts", count=n)
-            )
+            out.append(did("{count} part assigned to your list.", "spacedock.did_counts", count=n))
         elif n:
             out.append(
-                did("{count} of them count for your list.", "spacedock.did_count_many", count=n)
+                did("{count} parts assigned to your list.", "spacedock.did_count_many", count=n)
             )
         return out
 
@@ -134,61 +132,61 @@ def _moved_on(on: int, add: int) -> Did:
     """Parts the ledger had that are on the ship now, one or several, and how many it hadn't."""
     if add and on == 1:
         return did(
-            "{count} part moved onto it, {added} added to your Ledger.",
+            "{count} part moved to the ship, {added} added to your Ledger.",
             "spacedock.did_moved_on_and_added",
             count=on,
             added=add,
         )
     if add:
         return did(
-            "{count} parts moved onto it, {added} added to your Ledger.",
+            "{count} parts moved to the ship, {added} added to your Ledger.",
             "spacedock.did_moved_on_many_and_added",
             count=on,
             added=add,
         )
     if on == 1:
-        return did("{count} part moved onto it.", "spacedock.did_moved_on", count=on)
-    return did("{count} parts moved onto it.", "spacedock.did_moved_on_many", count=on)
+        return did("{count} part moved to the ship.", "spacedock.did_moved_on", count=on)
+    return did("{count} parts moved to the ship.", "spacedock.did_moved_on_many", count=on)
 
 
 def _taken_off(off: int, inside: str | None, place: str | None) -> Did:
     """Parts that came off the ship, one or several, and where they are now: where it is."""
     if inside and off == 1:
         return did(
-            "{count} part taken off, now in {holder}.",
+            "{count} part unequipped, now in {holder}.",
             "spacedock.did_taken_off_in",
             count=off,
             holder=inside,
         )
     if inside:
         return did(
-            "{count} parts taken off, now in {holder}.",
+            "{count} parts unequipped, now in {holder}.",
             "spacedock.did_taken_off_many_in",
             count=off,
             holder=inside,
         )
     if place and off == 1:
         return did(
-            "{count} part taken off, now at {place}.",
+            "{count} part unequipped, now at {place}.",
             "spacedock.did_taken_off_at",
             count=off,
             place=place,
         )
     if place:
         return did(
-            "{count} parts taken off, now at {place}.",
+            "{count} parts unequipped, now at {place}.",
             "spacedock.did_taken_off_many_at",
             count=off,
             place=place,
         )
     if off == 1:
         return did(
-            "{count} part taken off, now with no place said.",
+            "{count} part unequipped, with no location.",
             "spacedock.did_taken_off_nowhere",
             count=off,
         )
     return did(
-        "{count} parts taken off, now with no place said.",
+        "{count} parts unequipped, with no location.",
         "spacedock.did_taken_off_many_nowhere",
         count=off,
     )

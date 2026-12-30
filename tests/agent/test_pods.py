@@ -220,7 +220,7 @@ def test_whats_entered_while_nobody_can_say_is_a_pod_once_the_files_are_read(yar
     assert not yard.pods and len(yard.things("item")) == 1
     yard.tools.know(yard.facts)
     assert len(yard.pods) == 2
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         yard.do("undo", rev=added["undo"])
     assert len(yard.pods) == 2
 
@@ -260,7 +260,7 @@ def test_a_pod_moves_with_whats_in_it(full):
     full.do("move", id=one, into=full.digger)
     assert ("Pod 1", "Digger", "attached", 5) in full.pods, "back on the rack"
     (ore,) = full.things("ore")
-    with pytest.raises(ValueError, match="It's in Pod 1. Move the pod"):
+    with pytest.raises(ValueError, match="Stored in Pod 1. Move the pod"):
         full.do("move", id=ore["id"], into=full.mule)
     full.do("sold", id=ore["id"], amount=2, price=900)
     assert full.m.state()["sales"][0]["price"] == 900 and full.pods[0][3] == 3
@@ -368,8 +368,8 @@ def test_empty_pods_alike_in_one_place_are_changed_together(yard):
         f"3 × {POD}: sold for 900 aUEC.",
         f"2 × {POD}: used.",
         f"6 × {POD}: lost.",
-        "Pod 1, Pod 2, Pod 3, Pod 4, and Pod 5: still there.",
-        f"6 × {POD} are no longer recorded as yours.",
+        "Pod 1, Pod 2, Pod 3, Pod 4, and Pod 5: location confirmed.",
+        f"6 × {POD} removed from your records.",
     ]
     for bad in (0, 7, 1.5, True):
         with pytest.raises(ValueError):
@@ -381,9 +381,9 @@ def test_empty_pods_alike_in_one_place_are_changed_together(yard):
 
 def test_a_pod_with_ore_in_it_is_only_itself(full):
     one, two = (t["id"] for t in full.things())
-    with pytest.raises(ValueError, match="You have only 1"):
+    with pytest.raises(ValueError, match="Enter 1 or less"):
         full.do("move", id=one, amount=2, into=full.mule)
-    with pytest.raises(ValueError, match="You have only 1"):
+    with pytest.raises(ValueError, match="Enter 1 or less"):
         full.do("move", id=two, amount=2, into=full.mule)
 
 

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sayOf, Told } from "./actions/said";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { changeFailed, changeSaid, leaveAnyway, leaveTools, partSaid, pickTool, problemSaid, toolCall, toolLine, toolName, toolPick, toolSub, TOOLS, undoSaid, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
+import { changeFailed, changeSaid, leaveAnyway, leaveTools, linesSaid, partSaid, pickTool, problemSaid, toolCall, toolLine, toolName, toolPick, toolSub, TOOLS, undoSaid, unsaved, type ToolId, type ToolSession } from "./tools.svelte";
 
 // Two tools' names, whatever the list has: only their being different matters here.
 const [here, there] = ["mining", "another"] as ToolId[];
@@ -105,6 +105,9 @@ describe("what the agent says to a tool's page (decisions 336.1 and 375.1)", () 
   it("gives a change's answer, and its Undo, from an older agent as it came", () => {
     expect(changeSaid({ said: "Added MedPen.", undo: 4 })).toMatchObject({ undo: 4, error: false });
     expect(changeSaid({ said: "Added MedPen.", undo: 4 }).say()).toBe("Added MedPen.");
+    // Another tool's page has these as lines, and its own Undo.
+    const lines = linesSaid({ t: 0, lines: ["Gold: not sold.", "No changes."], lines_told: [[{ code: "sales.did_still_yours", values: { name: "Gold" } }]] });
+    expect([lines.say(), lines.undo]).toEqual(["Gold: not sold. No changes.", null]);
     expect(changeSaid({ said: "Added MedPen.", said_told: [{ code: "tools.did_added", values: { name: "MedPen" } }], undo: null }).say()).toBe("Added MedPen.");
     expect(undoSaid({ rev: 4, said: "MedPen: lost." })).toBe("MedPen: lost.");
   });
