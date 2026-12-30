@@ -561,6 +561,7 @@
   "quarryform.remove.what.happened": "¿Qué pasó?",
 
   "sell.form.why": "¿Qué pasó?",
+  "sell.capture.help.pc": "Lee con OCR los precios de la consola de comercio en una captura de pantalla del juego y rellena esta venta. Compruébala y luego confírmala. {read}: con tu nave seleccionada en la consola, presiona antes Impr Pant en el juego. {timed}: haz clic en él, vuelve al juego, y la captura se hace cuando termina la cuenta regresiva. Ningún dato sale de tu PC.",
   "sell.list.older_where": "En la PC, o en un dispositivo con Control total.",
   "sell.made.costs": "menos {amount} de costos",
 

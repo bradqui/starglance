@@ -3140,6 +3140,8 @@
   "quarryform.settings.shots.delete_ask": { "locked": true },
   "quarryform.settings.shots.auto.label": { "locked": true },
   "quarryform.settings.shots.auto.hint": { "locked": true },
+  "sell.capture.button": { "max": 26, "note": "A button on a phone or tablet: the game takes a screenshot of the trading console's offer for the ore, and Starglance reads it." },
+  "error.mining.read_no_sale": { "note": "Source is a heading on the game's console, which is only read in English: leave it as it is." },
   "sell.why.handed": { "note": "Handed in for a contract, not sold." },
   "sell.form.head.got": { "max": 14, "note": "A column's head: what a sale brought in." },
   "sell.form.head.paid": { "max": 14, "note": "A column's head: what a contract paid." },

@@ -118,6 +118,8 @@ def mining_samples(tools):
     yield {"action": "captures_delete"}
     yield {"action": "capture", "ship": ship("Prospector")}
     yield {"action": "read", "ship": ship("Prospector")}
+    yield {"action": "sale_capture", "ship": ship("Prospector")}
+    yield {"action": "sale_read", "ship": ship("Prospector")}
 
 
 def refinery_samples(tools):
@@ -339,7 +341,15 @@ SAMPLES = {
     "cargo": cargo_samples,
 }
 QUIET = {
-    "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
+    "mining": {
+        "captures_auto",
+        "captures_delete",
+        "capture",
+        "read",
+        "sale_capture",
+        "sale_read",
+        "sales",
+    },
     "refinery": {"capture", "read", "sales"},
     "shopping": {"plan", "offers", "unsold"},
     "cargo": {

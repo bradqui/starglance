@@ -891,6 +891,30 @@ class Mining(Selling, Changing):
             self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
         )
 
+    async def do_sale_capture(self, ask: Ask) -> dict:
+        """The trading console's offer for the ore in a ship, read into the form for its sale
+        (decision 47W.1); ``delay``: as Capture Cargo's."""
+        from . import toolsalescreen
+
+        wait = ask.body.get("delay")
+        number = isinstance(wait, int | float) and not isinstance(wait, bool)
+        return await toolsalescreen.capture(
+            self,
+            ask.desk,
+            ask.text("ship"),
+            press=True,
+            delay=float(wait) if number and 0 < wait <= 10 else 0.0,
+            before=ask.body.get("before"),
+        )
+
+    async def do_sale_read(self, ask: Ask) -> dict:
+        """The same from the newest screenshot, nothing pressed."""
+        from . import toolsalescreen
+
+        return await toolsalescreen.capture(
+            self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
+        )
+
     def do_captures_delete(self, ask: Ask) -> dict:
         return self.done(self.sessions.shots.delete_all())
 

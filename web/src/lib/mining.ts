@@ -255,6 +255,20 @@ export interface ReadSuggestion {
   read?: unknown;
 }
 
+/** What the trading console offered for the ore in a ship (decision 47W.1): a suggestion for the
+ * form of its sale, never saved by itself. */
+export interface OfferRead {
+  /** For each ore, whatever its qualities. */
+  prices: { what: string; kind: string; price: number }[];
+  /** The console's sum is made up, and all of it is ore the ship has. */
+  complete: boolean;
+  notes: string[];
+  notes_told?: Sentence[][];
+  taken: number;
+  /** What was read so far, to send along with the next capture of the same list (decision 475.1). */
+  read?: unknown;
+}
+
 export const miningCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("mining", body);
 
 /** The band a quality is shown in, "na" for none entered. */
