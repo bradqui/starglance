@@ -6511,6 +6511,8 @@
   "spacedock.only.damage": "Tous les dégâts",
   "spacedock.only.lock": "Tous les verrouillages",
   "spacedock.only.class": "Toutes les classes",
+  "spacedock.fits.find": "Chercher une pièce",
+  "spacedock.fits.find_none": "Aucune pièce ne correspond",
   "spacedock.sort.label": "Trier",
   "spacedock.fits.no_prices": "Il n’y a pas encore de prix.",
   "spacedock.fits.open": "Ouvrir {tool}",

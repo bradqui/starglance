@@ -6511,6 +6511,8 @@
   "spacedock.only.damage": "Any damage",
   "spacedock.only.lock": "Any lock",
   "spacedock.only.class": "Any class",
+  "spacedock.fits.find": "Find a part",
+  "spacedock.fits.find_none": "No matching parts",
   "spacedock.sort.label": "Sort",
   "spacedock.fits.no_prices": "There are no prices yet.",
   "spacedock.fits.open": "Open the {tool}",

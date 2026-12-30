@@ -6589,6 +6589,8 @@
   "spacedock.only.damage": "任意傷害類型",
   "spacedock.only.lock": "任意追蹤訊號",
   "spacedock.only.class": "任意類別",
+  "spacedock.fits.find": "尋找組件",
+  "spacedock.fits.find_none": "沒有符合的組件",
   "spacedock.sort.label": "排序",
   "spacedock.fits.no_prices": "還沒有價格。",
   "spacedock.fits.open": "開啟「{tool}」",

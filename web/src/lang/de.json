@@ -6589,6 +6589,8 @@
   "spacedock.only.damage": "Jede Schadensart",
   "spacedock.only.lock": "Jede Erfassung",
   "spacedock.only.class": "Jede Klasse",
+  "spacedock.fits.find": "Teil suchen",
+  "spacedock.fits.find_none": "Keine Treffer",
   "spacedock.sort.label": "Sortieren",
   "spacedock.fits.no_prices": "Es gibt noch keine Preise.",
   "spacedock.fits.open": "{tool} öffnen",

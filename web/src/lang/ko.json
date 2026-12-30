@@ -6589,6 +6589,8 @@
   "spacedock.only.damage": "모든 피해 유형",
   "spacedock.only.lock": "모든 락온 방식",
   "spacedock.only.class": "모든 분류",
+  "spacedock.fits.find": "부품 찾기",
+  "spacedock.fits.find_none": "일치하는 부품 없음",
   "spacedock.sort.label": "정렬",
   "spacedock.fits.no_prices": "아직 가격이 없습니다.",
   "spacedock.fits.open": "{tool} 열기",
