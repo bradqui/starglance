@@ -3802,6 +3802,7 @@
   "ledger.me": { "note": "A place: what you carry on you. It stands in lists of places, and is a choice of where a thing is." },
   "ledger.kind.commodity": { "note": "A kind of thing: goods you haul and sell by the SCU." },
   "ledger.kind.piece": { "note": "A kind of material, beside Ore, Refined and Commodity: gems and the like, mined by hand and counted in pieces." },
+  "ledger.kind.harvested": { "note": "The same kind of label as Hand-mined, for what is picked up one by one and is no mineral: a plant, a shell, an animal's horn or fang." },
   "ledger.gone.rented": { "max": 12, "note": "A small mark on a purchase that turned out to be a rental." },
   "ledger.none.like_in": { "note": "A search found nothing. {name} is one of your ships." },
   "ledger.none.like_at": { "note": "{name} is a place." },

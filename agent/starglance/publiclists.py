@@ -51,7 +51,7 @@ from starglance_shared.uex import BadList
 from . import __version__, paths
 from .errors import beside, said
 from .shipfacts import INSIDE
-from .toolmaterials import Materials, rare
+from .toolmaterials import Goods, Materials, by_piece, rare, single
 
 if TYPE_CHECKING:
     from .mounts import Mounts
@@ -245,9 +245,15 @@ class PublicLists:
         self._trade(catalog)
 
     def _trade(self, catalog: Catalog) -> None:
-        materials = Materials(self.trades, catalog.goods.values())
-        catalog.trade(rare(materials, catalog.goods.values()))
-        self.named([*catalog.goods.values(), *catalog.rare.values()])
+        goods = catalog.goods.values()
+        materials = Materials(self.trades, goods)
+        catalog.trade(
+            [*rare(materials, goods), *single(self.trades, goods, catalog.things.values())]
+        )
+        listed = [*goods, *catalog.rare.values()]
+        rule = Goods(Materials(self.trades, listed), listed)
+        catalog.by_piece(rule.ids(by_piece(self.recipes)))
+        self.named(listed)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -261,6 +267,7 @@ class PublicLists:
         self.recipes = recipes
         if self.catalog is not None:
             self.catalog.craft(recipes)
+            self._trade(self.catalog)  # a recipe has the game's id for what it takes by the piece
             self._notify(self.state())
 
     def loot(self, items: dict[str, dict], sites: dict[str, list[dict]]) -> None:

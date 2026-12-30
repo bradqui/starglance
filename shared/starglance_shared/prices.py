@@ -27,9 +27,14 @@ MAX_ROWS = 100
 SHIPS = "Ships and vehicles"
 MATERIALS = "Commodities"
 OTHER = "Other"
-HAND, PICKED = "hand", "picked"
+GROWN = "Plants and animals"
+"""The group of what only the game's files have by the piece: ``uex.KINDS`` says it of the rest."""
+HAND, PICKED, EACH = "hand", "picked", "each"
 """A commodity's forms: mined by hand, so had in pieces and not by the SCU; and picked up the same
-way, by a source that doesn't say it's raw, so it's that unless it's one of the ores."""
+way, by a source that doesn't say it's raw, so it's that unless it's one of the ores. ``EACH``:
+shops sell it one by one too, which is an entry of its own (decision 488.2)."""
+CARGO = "Cargo"
+"""The game's type for goods in a box."""
 MISSPELLED = {"Caranite": "Carinite"}
 """One gem a source has twice, by two spellings. The game and that source's own prices have only the
 second (decision 486.2). The owner's exception for this pair: every other name stays as it came."""
@@ -153,7 +158,8 @@ class Thing:
     """A ship's SCU of cargo, which is all its ``note`` says ("96 SCU of cargo"): the number
     by itself, for a page in another language to say."""
     form: str = ""
-    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, ``PICKED``, or nothing."""
+    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, ``PICKED``, ``EACH``, or
+    nothing."""
     aka: tuple[str, ...] = ()
     """Other spellings it's found by."""
 
@@ -197,6 +203,11 @@ class Catalog:
         lists have by a number of their own. A line may have been kept by one of them (which id
         is the thing's can change with a build of the game), and the Ledger's blueprints go by
         them."""
+        self._pieces: dict[str, Thing] = {}
+        """The commodities that are had by the piece (``by_piece``), by the game's ids for them and
+        by their names."""
+        self._items: dict[str, str] = {}
+        """And the game's id for the item each one is, where nobody sells that."""
         self.also = also or {}
         """A source's other ids for something that's here once."""
         self.old_days = old_days or {}
@@ -250,8 +261,34 @@ class Catalog:
     def trade(self, rare: Iterable[tuple[str, str]]) -> None:
         """The commodities no source knows, by the game's id and their names."""
         self.rare = {i: Thing(i, name, MATERIALS, OTHER) for i, name in rare if i not in self.goods}
+        for t in self.rare.values():
+            t.form = EACH if t.name.casefold() in self._by_name else ""
         self._index(self.rare.values())
         self._find_twins()
+
+    def by_piece(self, some: dict[str, Iterable[str]]) -> None:
+        """Which commodities are had by the piece, by their ids here, with the game's own ids for
+        each. The game has an item for such a one besides, which would be here a second time
+        (decision 488.1)."""
+        every = {**self.goods, **self.rare}
+        self._pieces = {}
+        for gid in some.keys() & self.rare.keys():
+            self.rare[gid].category = GROWN
+        self._index(self.rare.values())
+        for gid, ids in some.items():
+            self._pieces |= dict.fromkeys((every[gid].name.casefold(), *ids), every[gid])
+        self._shelve()
+
+    def _commodity(self, rid: str, item: dict) -> Thing | None:
+        """The commodity that an item nobody sells is: one that's had by the piece, or a box of it,
+        which the game has as cargo. Never by its name alone."""
+        name = item["name"].casefold()
+        if (thing := self._pieces.get(rid) or self._pieces.get(name)) is not None:
+            return thing
+        if type_of(item) != CARGO:
+            return None
+        every = (*self.goods.values(), *self.rare.values())
+        return next((t for t in every if t.name.casefold() == name), None)
 
     def _shelve(self) -> None:
         """What nobody sells goes in the section where the shops have most of its kind."""
@@ -283,10 +320,17 @@ class Catalog:
                 return thing
             return thing if SHELVES.get(type_of(item), ("", ""))[1] == thing.category else None
 
-        self._merged = {}
+        self._merged = {i: t for i, t in self._pieces.items() if games_own(i)}
+        self._items = {}
         for known, crafted in ((self._made, True), (self._found, False)):
             for rid, item in known.items():
                 thing = sold(rid, item)
+                one = None if thing or rid in self._made else self._commodity(rid, item)
+                if one is not None:
+                    self._merged[rid] = one
+                    self._items.setdefault(one.id, rid)
+                    turns_up(one.id, item)
+                    continue  # it says nothing of where the rest of its type goes
                 if thing is None:
                     unsold.append((rid, item, crafted))
                     continue
@@ -420,6 +464,10 @@ class Catalog:
             if (thing := among.get(tid)) is not None:
                 return thing
         return None
+
+    def game_id(self, tid: str) -> str:
+        """The game's id for the item that a commodity here is as well; "" for none."""
+        return self._items.get(tid, "")
 
     def find(self, tid: str, name: str) -> Thing | None:
         """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
@@ -578,7 +626,7 @@ class Catalog:
         everything = self._all()
         among = everything.values()
         if ids is not None:
-            ids = [self.also[i].id if i in self.also else i for i in ids]
+            ids = [t.id for i in ids if (t := self.get(i)) is not None]
             among = [everything[i] for i in dict.fromkeys(ids) if i in everything]
         for t in among:
             if only is not None and t.id not in only:

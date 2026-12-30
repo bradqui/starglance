@@ -12,6 +12,7 @@ import re
 from collections.abc import Callable
 
 from .prices import (
+    EACH,
     HAND,
     MATERIALS,
     MISSPELLED,
@@ -412,6 +413,7 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
                 )
             thing.offers.append(Price(p["at"], p["price"], p["t"], way, SOURCE))
     named = lists.get("commodities", [])
+    sold = {t.name.casefold() for t in things.values()}
     ids = _ids(named, "c")
     twice = _twice(named)
     goods = {
@@ -420,7 +422,7 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
             c["name"],
             MATERIALS,
             _KIND.get(norm(c["kind"]), OTHER),
-            form=c.get("mined") or c["is"],
+            form=c.get("mined") or c["is"] or (EACH if c["name"].casefold() in sold else ""),
             aka=tuple(old for old, new in MISSPELLED.items() if new == c["name"]),
         )
         for c in named

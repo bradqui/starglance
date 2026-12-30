@@ -369,7 +369,9 @@ class Shopping(Changing):
         thing = catalog.get(ask.text("item")) if catalog is not None else None
         piece = None
         if thing is not None and thing.section == MATERIALS:
-            piece = self.sessions.bought.piece(thing.name)
+            # Some of what's harvested comes in boxes too, and shops sell those.
+            boxes = ask.text("unit") == "SCU" or ask.body.get("shop") is not None
+            piece = None if boxes else self.sessions.bought.piece(thing.name)
             if piece is None:
                 return self._add_goods(ask, thing, catalog)
         if thing is None:
@@ -382,8 +384,8 @@ class Shopping(Changing):
         if (picked := prints.one(ask.text("item"))) in prints.recipes:
             what["print"] = picked  # of two by one name, the one that was picked
         if piece is not None:
-            # Mined by hand: the lists have it by the SCU, but it's had in pieces, and no shop
-            # sells it (decision 468.1). An item, so what's in the Ledger counts for it.
+            # The lists have it by the SCU, but it's had in pieces, and no shop sells one (decision
+            # 468.1). An item, so what's in the Ledger counts for it.
             what = {"name": piece[0], "id": piece[1], "section": thing.section}
             what["category"], how = thing.category, None
 
@@ -1657,7 +1659,14 @@ class Shopping(Changing):
         if self._goods(need):
             m = self._is(need)
             return m.id or "", m.name
-        return _who(need, self._own(need))
+        return self._same(need, _who(need, self._own(need)))
+
+    def _same(self, row: sqlite3.Row, me: tuple[str, str]) -> tuple[str, str]:
+        """What's had by the piece goes by one id, whichever of the game's it was kept by: its
+        commodity has one, and the item it is another (decision 488.1)."""
+        if row["kind"] != "item" or not (piece := self.sessions.bought.piece(me[1], me[0])):
+            return me
+        return piece[1], piece[0]
 
     def _is(self, need: sqlite3.Row) -> Material:
         """What goods on a list are in the records: asked of the rule each time, since the game's
@@ -1700,12 +1709,14 @@ class Shopping(Changing):
         """What an entry is, for ``same``: a ship by the game's id for its model, however it
         got here, so one marked as yours is the one a list wants (decision 377.1)."""
         tid, name = _who(h, self.details(h))
-        return self.sessions.yours.game_id(h) or tid, name
+        return self._same(h, (self.sessions.yours.game_id(h) or tid, name))
 
     def _thing(self, need: sqlite3.Row, catalog: Catalog | None) -> Thing | None:
         if self._goods(need):
             return self._sells(need, catalog)
-        return catalog.find(*self._me(need)) if catalog is not None else None
+        if catalog is None:
+            return None
+        return catalog.find(*_who(need, self._own(need))) or catalog.find(*self._me(need))
 
     # ------------------------------------------------------------ what a page shows
 
@@ -1789,8 +1800,7 @@ class Shopping(Changing):
             "kind": need["kind"],
             "unit": unit,
             "quality": self._least(need, asked),
-            "section": self._own(need).get("section", ""),
-            "category": self._own(need).get("category", ""),
+            **self._shelf(need),
             "form": self._form(need),
             "ref": self._own(need)["id"] if self._goods(need) else self._me(need)[0],
             "amount": self._shown(wanted, unit),
@@ -1804,6 +1814,18 @@ class Shopping(Changing):
             **({"for": use["for"], "asked": asked} if use is not None else {}),
         }
 
+    def _shelf(self, need: sqlite3.Row) -> dict:
+        """Its section and category: as they were when it was put there, but it may have been known
+        only as an item then."""
+        own = self._own(need)
+        kept = {k: own.get(k, "") for k in ("section", "category")}
+        if need["kind"] == "item" and not self._material(need) and kept["section"] != MATERIALS:
+            bought = self.sessions.bought
+            piece = bought.piece(need["what"], need["what_id"])
+            if piece and (thing := bought.market.find("item", piece[0])) is not None:
+                return {"section": thing.section, "category": thing.category}
+        return kept
+
     def _form(self, need: sqlite3.Row) -> str | None:
         """What a commodity is, as in the Market: ore, refined, a piece that's mined by hand, or
         none of them; None for anything else too."""
@@ -1812,7 +1834,7 @@ class Shopping(Changing):
                 return "piece"
             kind = self._is(need).kind
             return kind if kind != COMMODITY else None
-        return "piece" if self._own(need).get("section") == MATERIALS else None
+        return "piece" if self._shelf(need)["section"] == MATERIALS else None
 
     def _print(self, need: sqlite3.Row, known: Known) -> dict:
         """A blueprint to get, in the shape every line has."""
@@ -1967,6 +1989,8 @@ class Shopping(Changing):
                     renew.append(n["id"])
             elif how is not None and how["t"] in (LOOT, MINE):
                 continue  # no shop is wanted
+            elif thing.section == MATERIALS and n["unit"] == "count":
+                continue  # its price is for an SCU
             elif (left := self._left(n)) > EPS:
                 many = left if n["unit"] == "SCU" else int(left)
                 wants.append((n["id"], thing, how, many))

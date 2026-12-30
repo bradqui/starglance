@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
-from starglance_shared.prices import HAND, PICKED, Thing
+from starglance_shared.prices import EACH, HAND, PICKED, Thing, games_own
 
 from .toolledger import COMMODITY, respelled
 
@@ -78,6 +78,8 @@ def ore_id(what: str, kind: str = "ore") -> str | None:
 
 
 ORE, REFINED = "ore", "refined"
+MINERALS = "Minerals"
+"""The Market's group of what's mined and is no metal (``uex.KINDS``)."""
 COMMODITIES = (ORE, REFINED, COMMODITY)
 """The kinds of commodity in the records. To a player they're one thing, by the SCU, and ore and
 refined are labels on it (decision 484.1)."""
@@ -134,11 +136,24 @@ class Materials:
         trade = [own for own in goods.values() if own["kind"] == "trade"]
         ores = {_as_gem(own["name"])[1] for own in trade if own.get("raw") or _of_ore(own["name"])}
         ores |= {ore.casefold() for ore in ORES}
-        self._hand = {
-            _as_gem(t.name): t.name
-            for t in listed
-            if t.form == HAND or (t.form == PICKED and t.name.casefold() not in ores)
-        }
+        pieces = {own["name"].casefold() for own in goods.values() if own.get("piece")}
+
+        # The one place that says what's had by the piece (decision 488.2): by the price list's
+        # marks, or because the game has an item of its own for it.
+        self._hand: dict[tuple[bool, str], str] = {}
+        self.either: set[str] = set()
+        """What the game has by the piece too, but is ore, or made of it. It stays that here, for a
+        ship's hold and a refinery: only a price list's entry for it is had both ways."""
+        for t in listed:
+            name = t.name.casefold()
+            ore = name in ores or (_of_ore(name) or "") in ores
+            if t.form == HAND or (t.form == PICKED and name not in ores):
+                self._hand[_as_gem(t.name)] = t.name
+            elif name in pieces and t.form != EACH:
+                if ore or t.form in (ORE, REFINED):
+                    self.either.add(name)
+                else:
+                    self._hand[_as_gem(t.name)] = t.name
         self._by_id: dict[str, Material] = {}
         self._by_name: dict[str, list[Material]] = {}
         """By what it's called here, and by the game's own name for it."""
@@ -240,7 +255,7 @@ class Materials:
         if gem is not None:
             # As ore only for a line of a list from before it was known.
             return self.of(name, item, ORE) if form == ORE else gem
-        form = "" if form in (HAND, PICKED) else form
+        form = "" if form in (HAND, PICKED, EACH) else form
         one = self.of(name, item)
         if one.kind == ORE and form != ORE and item.lower() not in self._by_id:
             return self.of(name, kind=form or COMMODITY)  # as goods of that name are (467.1)
@@ -282,13 +297,33 @@ class Goods:
         self.hand: dict[str, tuple[str, str]] = {}
         """What the price lists say is mined by hand, as ``Blueprints.pieces`` has what recipes say:
         its name and id, by the name in small letters."""
+        self._single: set[str] = set()
+        """What only the game's files have, and not as a commodity (``single``)."""
+        self.either: dict[str, tuple[Thing, Material]] = {}
+        """What's by the piece and is ore, or made of it, by its name in small letters."""
         for thing in listed:
             m = materials.listed(thing.name, thing.id, thing.form)
+            if thing.name.casefold() in materials.either:
+                self.either[thing.name.casefold()] = thing, m
             key = m.kind, m.name.casefold()
             if key not in self._by or (thing.offers and not self._by[key].offers):
                 self._by[key] = thing
             if materials.gem(thing.name) is not None:
+                if m.id is None and games_own(thing.id):
+                    self._single.add(m.name.casefold())
                 self.hand[m.name.casefold()] = m.name, m.id or thing.id
+
+    def ids(self, recipes: Mapping[str, tuple[str, str]]) -> dict[str, set[str]]:
+        """What's had in pieces and the price lists have, by their id for it, with the game's own
+        ids: a recipe's, which is an item's, and the commodity's."""
+        out: dict[str, set[str]] = {}
+        for key, (name, tid) in self.pieces(recipes).items():
+            if (thing := self.find("item", key)) is not None and thing.name == name:
+                goods = (
+                    self.either[key][1].id if key in self.either else self.hand.get(key, "  ")[1]
+                )
+                out[thing.id] = {i for i in (tid, goods or "") if games_own(i)}
+        return out
 
     def pieces(self, recipes: Mapping[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
         """Everything had in pieces: those, and what recipes take so (``Blueprints.pieces``), each
@@ -297,14 +332,30 @@ class Goods:
         out, short = {}, set()
         for key, (name, tid) in self.hand.items():
             raw, bare = _as_gem(name)
+            raw = raw and bare not in self.either  # the game has one by just that name
             asked = recipes.get(key) or (recipes.get(bare) if raw else None)
             out[key] = name, asked[1] if asked else tid
             short |= {bare} if raw else set()
+        for key, (thing, m) in self.either.items():
+            out[key] = recipes.get(key) or (thing.name, m.id or thing.id)
         return {**{k: v for k, v in recipes.items() if k not in out and k not in short}, **out}
+
+    def boxed(self, name: str) -> str | None:
+        """What it is to the records by the SCU, of what's had by the piece; None for a gem, which
+        never is, and for what the game has no commodity of."""
+        key = name.casefold()
+        if key in self.either:
+            return self.either[key][1].kind
+        thing = self.find("item", name) if key in self.hand else None
+        if thing is None or thing.category == MINERALS or key in self._single:
+            return None
+        return COMMODITY
 
     def find(self, kind: str, what: str) -> Thing | None:
         """The Market's own for something in the records; None: it has none, or isn't here.
         ``kind``: an item is one that's counted in pieces."""
+        if kind not in COMMODITIES and what.casefold() in self.either:
+            return self.either[what.casefold()][0]
         kinds = (kind,) if kind in COMMODITIES else (COMMODITY, REFINED, ORE)
         return next((x for k in kinds if (x := self._by.get((k, what.casefold())))), None)
 
@@ -321,6 +372,18 @@ class Goods:
         """For a page: what it's called, and its group where the Market has one."""
         thing = self.find(kind, what)
         return {"called": self.name(kind, what), "group": thing.category if thing else None}
+
+
+def by_piece(recipes: Mapping[str, dict]) -> dict[str, tuple[str, str]]:
+    """What recipes take by the piece and not by the SCU, as what's mined by hand: its name and the
+    game's id, by the name in small letters (decision 468.1)."""
+    return {
+        m["name"].casefold(): (m["name"], m["id"])
+        for r in recipes.values()
+        for part in r.get("parts", ())
+        for m in part["of"]
+        if "n" in m and m["id"]
+    }
 
 
 def ore_of(materials: Materials, name: str) -> str | None:
@@ -352,6 +415,21 @@ def rare(materials: Materials, goods: Iterable[Thing]) -> list[tuple[str, str]]:
         for m in materials.games()
         if m.id and (m.kind, m.name.casefold()) not in had and not _INERT.match(m.name)
     ]
+
+
+def single(
+    goods: Mapping[str, dict], listed: Iterable[Thing], sold: Iterable[Thing]
+) -> list[tuple[str, str]]:
+    """What the game's files have only by the piece, by its id: an animal's fang, that is made of a
+    commodity but has a name of its own. ``sold``: shops have it as an item."""
+    had = {t.name.casefold() for t in (*listed, *sold)}
+    had |= {own["name"].casefold() for own in goods.values() if own["kind"] == "trade"}
+    out: dict[str, tuple[str, str]] = {}
+    for rid, own in sorted(goods.items()):
+        name = own["name"].casefold()
+        if own.get("piece") and own.get("matter") and name not in had:
+            out.setdefault(name, (rid, own["name"]))
+    return list(out.values())
 
 
 def unknown_ore(what: str) -> dict:

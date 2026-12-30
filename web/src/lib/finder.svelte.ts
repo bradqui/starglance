@@ -48,6 +48,8 @@ export interface FinderRow {
   /** Goods mined by hand, which are had in pieces and not by the SCU (468.1): the game's id
    * a list has them by. Absent from an agent before it. */
   piece?: string | null;
+  /** And whether it comes in boxes too, by the SCU. */
+  boxes?: boolean;
   /** What a commodity is: "ore", "refined", or null (decision 484.1). */
   form?: string | null;
   id: string;
@@ -85,6 +87,8 @@ export interface FinderItem {
   /** Goods mined by hand, which are had in pieces and not by the SCU (468.1): the game's id
    * a list has them by. Absent from an agent before it. */
   piece?: string | null;
+  /** And whether it comes in boxes too, by the SCU. */
+  boxes?: boolean;
   /** What a commodity is: "ore", "refined", or null (decision 484.1). */
   form?: string | null;
   /** Another kind of thing has this name too (440.1). */

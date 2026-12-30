@@ -27,7 +27,7 @@ from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PURCHASE, REN
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
-from .toolmaterials import COMMODITIES, ORE, QUALITY_MAX, unknown_ore
+from .toolmaterials import COMMODITIES, QUALITY_MAX, unknown_ore
 from .toolsales import price_of
 from .toolships import Aboard, Destroyed, pods
 from .toolsold import ITEM as ITEMS
@@ -776,7 +776,7 @@ class Cargo(Changing):
     def do_materials(self, ask: Ask) -> dict:
         """Every commodity to pick from, to add some, by the Market's names. Asking is when the
         player's game files are read, once per build. What's had in pieces is among them, as an
-        ``item``, and only so: how it's counted isn't the player's to say."""
+        ``item``; ``scu``: what it is by the SCU, where it's had in boxes too."""
         self.sessions.bought.read_goods()
         if (reading := getattr(ask.desk, "recipes", None)) is not None:
             reading.touch()
@@ -786,9 +786,15 @@ class Cargo(Changing):
         found = [
             {"kind": m.kind, "id": m.id, **market.said(m.kind, m.name)}
             for m in every
-            if m.kind == ORE or m.name.casefold() not in pieces
+            if market.name(m.kind, m.name).casefold() not in pieces
         ] + [
-            {"kind": "item", "id": rid, **market.aka(name), **market.said("item", name)}
+            {
+                "kind": "item",
+                "id": rid,
+                **({"scu": scu} if (scu := market.boxed(name)) else {}),
+                **market.aka(name),
+                **market.said("item", name),
+            }
             for name, rid in pieces.values()
         ]
         return {"all": sorted(found, key=lambda x: x["called"].casefold())}
