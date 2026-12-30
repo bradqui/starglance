@@ -113,6 +113,8 @@ export interface Stuff {
   kind: "ore" | "refined" | "commodity" | "item";
   /** The game's id for it, when its files say. */
   id: string | null;
+  /** What's had by the piece: its kind by the SCU, when it comes in boxes too (decision @@.2). */
+  scu?: "ore" | "refined" | "commodity" | null;
   /** Other spellings it's found by (decision 486.2). */
   aka?: string[];
 }

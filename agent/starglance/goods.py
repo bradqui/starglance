@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 from .gamedb import GameDb, Record, Ref
 from .gamefacts import GameReading, Kind, Look, texts
 
-VERSION = 2
+VERSION = 3
 """Of what's kept, so a change in how it's read reads it again."""
 
 
@@ -49,6 +49,8 @@ SORTS: dict[str, Sort] = {
 """In the order they're shown. The ids are kept in the player's file: never change one."""
 
 VEHICLE = "NOITEM_Vehicle"
+HARVEST = ("Misc", "Harvestable")
+"""What's picked up where it grows or lies, one by one: a plant, a gem, a shell."""
 TYPES = {
     VEHICLE: "ships",
     "Paints": "paint",
@@ -143,6 +145,8 @@ HEALING = "Healing"
 
 _GRENADE = re.compile(r"(^|_)gren(ade)?(_|$)", re.IGNORECASE)
 """In the class of a real one: the game has light sticks under the same type."""
+_SPECIAL = "_Special_"
+"""In the class of what's only there for an event: a gift, a box with a model in it."""
 _MARKUP = re.compile(r"</?[A-Za-z][^<>]*>")
 """How a name is to be drawn, a small figure in it: no part of what it's called."""
 _HOLDER = re.compile(r"\[?PH\b")
@@ -182,6 +186,16 @@ class _Reading(Look):
         out = {"name": self.called(self.go(what.get("Localization")).get("Name")), "kind": kind}
         if kind == "ships" and "VehicleComponentParams" in parts:
             out["ship"] = True
+        picked = (what.get("Type"), what.get("SubType")) == HARVEST
+        # What it's made of. With a quality of its own it's one by one, unless it's a box: some of
+        # those have one too. Without, only what's picked up is.
+        holds = self.go(parts.get("ResourceContainer"))
+        graded = holds.get("generateRandomQuality") is True and what.get("Type") != "Cargo"
+        made = (self.go(x).get("entry") for x in holds.get("defaultComposition") or ())
+        if picked or graded:
+            out["piece"] = True
+            if graded or (_SPECIAL not in cls and any(isinstance(x, Ref) for x in made)):
+                out["matter"] = True
         return out
 
 
@@ -189,7 +203,8 @@ def extract(data: bytes, ini: str) -> dict:
     """``{"goods": {id: {name, kind, refined, raw, ship}}, "left": how many had no name}``. The
     ids in lower case, as in the log. ``refined`` is only on a material a refinery makes, ``raw``
     on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a power suit
-    goes by a vehicle's type and isn't."""
+    goes by a vehicle's type and isn't. ``piece`` on what's had one by one: it has a quality, or is picked up (``HARVEST``). ``matter``
+    beside it on what's made of some commodity, whatever its name: a fang, not a favor."""
     look = _Reading(GameDb(data), texts(ini))
     found: dict[str, dict] = {}
     for record in look.db.of_type("EntityClassDefinition"):

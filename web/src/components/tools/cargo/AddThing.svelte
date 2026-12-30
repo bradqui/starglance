@@ -37,8 +37,11 @@
   /** Its name is being typed, and could still become one that's known. */
   let naming = $state(false);
   const asks = $derived(material && !one && !!name.trim() && !(naming && pickStuff(known, name).length));
+  /** Some of what's had by the piece comes in boxes too: only the player can say which. */
+  const either = $derived(material && !!one?.scu);
+  let boxed = $state(false);
   /** Told by the SCU, not by how many. */
-  const weighed = $derived(material && what !== "item");
+  const weighed = $derived(material && (what !== "item" || (either && boxed)));
   let some = $state("");
   let quality = $state("");
   const much = $derived(parseScu(some));
@@ -83,7 +86,7 @@
       if (weighed !== was) return;
     }
     const of = weighed
-      ? { kind: what, amount: much, ...(one?.id ? { item: one.id } : {}) }
+      ? { kind: one?.scu ?? what, amount: much, ...(one?.id ? { item: one.id } : {}) }
       : { kind: material ? "item" : kind, amount: Math.min(n, most), ...(item ? { item: item.id } : {}) };
     const id = await changeCargo({ action: "add", name, ...of, ...(q !== null ? { quality: q } : {}), ...(to.into ? { into: to.into } : { place: to.place }) });
     if (id !== undefined) onadded(id);
@@ -114,6 +117,9 @@
   <div class="fields">
     {#if asks}
       <label class="set-field"><span>{t("ledger.add.kind")}</span><select class="set-select" bind:value={() => what, (k) => (said = k)}>{#each kinds as k (k)}<option value={k}>{kindChoice(k)}</option>{/each}</select></label>
+    {/if}
+    {#if either}
+      <Seg options={[{ id: "piece", label: t("ledger.count.label") }, { id: "scu", label: t("req.unit.scu") }]} bind:value={() => (boxed ? "scu" : "piece"), (v) => (boxed = v === "scu")} label={t("ledger.add.unit")} />
     {/if}
     {#if weighed}
       <label class="set-field"><span>{t("req.unit.scu")}</span><input class="set-input num" inputmode="decimal" maxlength="9" autocomplete="off" bind:value={some} /></label>

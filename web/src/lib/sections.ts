@@ -97,6 +97,8 @@ const GOODS = {
   Other: "other",
 } as const;
 
+/** The id of a group of commodities, as in `item.goods.<id>`; "" for one this page doesn't know. */
+export const groupId = (group: string): string => (Object.hasOwn(GOODS, group) ? GOODS[group as keyof typeof GOODS] : "");
 /** A category as it's shown. */
 export function categorySaid(section: string, category: string): string {
   return section === MATERIALS && Object.hasOwn(GOODS, category) ? t(`item.goods.${GOODS[category as keyof typeof GOODS]}`) : category;

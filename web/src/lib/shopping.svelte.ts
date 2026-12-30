@@ -501,7 +501,7 @@ async function put(what: Record<string, unknown>): Promise<void> {
 }
 
 /** + Add. */
-export const addToList = (what: { item: string; amount: number; way?: Get; shop?: number; for?: ForShip }): Promise<void> => put({ action: "add", ...what });
+export const addToList = (what: { item: string; amount: number; way?: Get; shop?: number; unit?: "SCU"; for?: ForShip }): Promise<void> => put({ action: "add", ...what });
 
 /** The blueprint itself, by the game's id for its item: on this list, or the one that's picked. */
 export const addBlueprint = (item: string, list?: string): Promise<unknown> => {

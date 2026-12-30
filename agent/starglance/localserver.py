@@ -1141,7 +1141,7 @@ class LocalServer:
             return {"piece": None, "form": None}
         shop, listed = self.tools.bought, self.lists.catalog.get(thing["id"])
         if (one := shop.piece(thing["name"])) is not None:
-            return {"piece": one[1], "form": None}
+            return {"piece": one[1], "form": None, "boxes": shop.market.boxed(one[0]) is not None}
         kind = shop.materials.listed(listed.name, listed.id, listed.form).kind
         return {"piece": None, "form": kind if kind != COMMODITY else None}
 
@@ -1313,6 +1313,9 @@ class LocalServer:
         typed and with no price lists. The first one waits for the game's files to be read."""
         ask, text = request.query, None
         name, tid = ask["about"][:120], ask.get("id", "")[:80]
+        catalog = self.lists.catalog if self.lists is not None else None
+        if catalog is not None:
+            tid = catalog.game_id(tid) or tid  # a gem's own words are the item's
         if self.descriptions is not None and name.strip():
             text = await self.descriptions.of(name, tid, ship=ask.get("ship") == "1")
         return web.json_response({"text": text})
