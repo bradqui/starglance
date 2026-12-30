@@ -1,5 +1,6 @@
-// What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
-// the live feed with the rest of the Ledger; older purchases are asked for.
+// What you received, by the game's log, in the Ledger: what you bought (spec decisions 408.1, 408.2 and
+// 406.1 to 406.3) and what came another way (492.1). It comes in the live feed with the rest of the
+// Ledger; older ones are asked for.
 import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
 import { commoditySaid } from "./commodity";
 import { maybe, t, when, whole } from "./lang/lang.svelte";
@@ -7,9 +8,18 @@ import { SECTIONS } from "./sections";
 import type { OreSeen, SaleSeen, SoldAlone } from "./sold";
 import { toolCall, toolName } from "./tools.svelte";
 
+/** The ways to get something that the game's log tells apart. */
+export const WAYS = ["bought", "looted"] as const;
+export type Way = (typeof WAYS)[number];
+
+/** One thing you received: a purchase, unless `how` says another way. */
 export interface Purchase {
   /** The record's id. */
   id: string;
+  /** Several of the same in one row (`joined`): the ids of all of them. */
+  ids?: string[];
+  /** How you got it; an older agent says nothing, and has only purchases. */
+  how?: Way;
   /** The game's id for what it is. */
   item: string;
   /** null: nobody can say yet. */
@@ -23,13 +33,13 @@ export interface Purchase {
   t: number;
   n: number;
   unit: "count" | "SCU";
-  /** aUEC for all of it. */
+  /** aUEC for all of it; 0 for what wasn't bought. */
   paid: number;
-  /** Where it was bought. */
+  /** Where it was bought, or got. */
   place: string | null;
   /** false: worked out, as the game's log never says that it went through. */
   sure: boolean;
-  /** The next one you buy goes in the Ledger. */
+  /** The next one goes in the Ledger. */
   tracked: boolean;
   /** A ship or vehicle nobody said yes or no to. */
   asks: boolean;
@@ -70,7 +80,7 @@ export interface BoughtState {
   read: boolean;
   kinds: Kind[];
   own: Own[];
-  /** When a list wants what you bought. */
+  /** When a list wants what you received. */
   lists: "count" | "ask";
   /** The last ones, the newest first, without what was taken back. */
   rows: Purchase[];
@@ -106,6 +116,14 @@ export async function askOlder(s: BoughtState): Promise<Purchase[]> {
 }
 /** These purchases, and the ones these things of yours came from, however long ago. */
 export const askBehind = (of: string[]) => toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", of }).then((r) => r.rows);
+
+/** Every record a row is of. */
+export const idsOf = (p: Purchase): string[] => p.ids ?? [p.id];
+export const wayOf = (p: Purchase): Way => p.how ?? "bought";
+/** The word for it, as a list in Requisitions has it too. */
+export const waySaid = (way: Way): string => (way === "looted" ? t("req.by.looted") : t("req.by.bought"));
+/** The ways to filter by: those there's something of, and the picked one. */
+export const waysIn = (rows: Purchase[], picked: Way | "" = ""): Way[] => WAYS.filter((w) => w === picked || rows.some((p) => wayOf(p) === w));
 
 /** What it is: a commodity by its group and label, as everywhere, anything else by its kind here. "": nobody can say. */
 export function sortOf(s: BoughtState, p: Purchase): string {
@@ -183,8 +201,40 @@ export interface Day {
   paid: number;
   all: number;
 }
-/** By the day they were bought, as they come: the newest first. `every`: all of them, when `rows`
- * are what a filter left. */
+/** How long after one the next of the same still goes in its row. */
+const TOGETHER_MS = 5 * 60_000;
+/** Loot comes in bursts, one line of the log for each: the same thing from the same place, minutes
+ * apart, is one row, as long as the same became of it. A purchase is a row of its own, as it has
+ * its price. Newest first, and a row goes by the id of its oldest, which a later one doesn't change. */
+export function joined(rows: Purchase[]): Purchase[] {
+  const lines = (xs: Counted[]) => xs.map((x) => `${x.need} ${!!x.done}`).join();
+  const last = new Map<string, number>();
+  const out: Purchase[][] = [];
+  for (const p of rows) {
+    const key = wayOf(p) === "bought" ? p.id : JSON.stringify([new Date(p.t).toDateString(), p.how, p.item, p.name, p.unit, p.sure, p.place, !!p.entries.length, p.became, lines(p.counts), lines(p.wanted)]);
+    const at = last.get(key);
+    if (at !== undefined && out[at].at(-1)!.t - p.t <= TOGETHER_MS) out[at].push(p);
+    else last.set(key, out.push([p]) - 1);
+  }
+  return out.map((parts) => (parts.length > 1 ? together(parts) : parts[0]));
+}
+function together(parts: Purchase[]): Purchase {
+  const sum = (of: (p: Purchase) => number) => parts.reduce((n, p) => n + of(p), 0);
+  // (they all have the same lists: that's what makes them one row)
+  const lists = (of: (p: Purchase) => Counted[]) => of(parts[0]).map((x, i) => ({ ...x, n: sum((p) => of(p)[i].n) }));
+  return {
+    ...parts[0],
+    id: parts.at(-1)!.id,
+    ids: parts.map((p) => p.id),
+    n: sum((p) => p.n),
+    left: sum((p) => p.left),
+    entries: parts.flatMap((p) => p.entries),
+    counts: lists((p) => p.counts),
+    wanted: lists((p) => p.wanted),
+  };
+}
+
+/** By the day they came, the newest first. `every`: all of them, when `rows` are what a filter left. */
 export function byDay(rows: Purchase[], now: number, every: Purchase[] = rows): Day[] {
   const keyOf = (p: Purchase) => new Date(p.t).toDateString();
   const spent = new Map<string, number>();
@@ -197,10 +247,11 @@ export function byDay(rows: Purchase[], now: number, every: Purchase[] = rows): 
     day.rows.push(p);
     day.paid += p.paid;
   }
+  for (const day of out.values()) day.rows = joined(day.rows);
   return [...out.values()];
 }
-/** "12,930 aUEC", and of how much when a filter leaves something out. */
-export const daySaid = (d: Day): string => (d.paid === d.all ? aUEC(d.all) : t("ledger.bought.day.of", { paid: whole(Math.round(d.paid)), all: whole(Math.round(d.all)) }));
+/** "12,930 aUEC", and of how much when a filter leaves something out; "" for a day of loot only. */
+export const daySaid = (d: Day): string => (!d.paid ? "" : d.paid === d.all ? aUEC(d.all) : t("ledger.bought.day.of", { paid: whole(Math.round(d.paid)), all: whole(Math.round(d.all)) }));
 /** The first `most` rows, still under their days, whose sums stay the whole day's. */
 export function firstRows(days: Day[], most: number): Day[] {
   let left = most;
@@ -220,7 +271,7 @@ export function ofKind(p: Purchase, kind: string): boolean {
   if (kind.startsWith(UNDER)) return p.thing === "item" && p.kind === kind.slice(UNDER.length);
   return !!p.thing && !!SORTS.find((x) => x.id === kind)?.kinds?.includes(p.thing);
 }
-/** The filter in Bought. `all` false: not every purchase is here, so there are no numbers. */
+/** The filter by kind in Received. `all` false: not every one is here, so there are no numbers. */
 export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean): KindRow[] {
   const line = (id: string, label?: string, under = false) => kindRow({ id, label, group: "things" }, all ? rows.filter((p) => ofKind(p, id)).length : null, { under });
   const some = (id: string) => rows.some((p) => ofKind(p, id));
@@ -235,7 +286,7 @@ export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean): Kin
 /** How many a kind leaves out because nobody can say what they are. */
 export const untold = (rows: Purchase[], kind: string): number => (kind && kind !== UNKNOWN ? rows.filter((p) => p.kind === null && !ofKind(p, kind)).length : 0);
 
-/** The ones a search leaves: every word of it in the name, the kind or where it was bought. */
+/** The ones a search leaves: every word of it in the name, the kind or where it came from. */
 export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchase[] {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return rows;
@@ -259,7 +310,7 @@ export function mark(p: Purchase): { text: string; tone: "warn" | "on" | "waychi
 
 /** Not in the Ledger, and it can be: it has a name, and nothing became of it. */
 export const canAdd = (p: Purchase): boolean => p.name !== null && !p.entries.length && !p.became && !p.asks;
-/** Every purchase of the same item that can go in with it, itself too: as many as go in at once. */
+/** Every one of the same item that can go in with it, itself too: as many as go in at once. */
 export const alike = (p: Purchase, rows: Purchase[]): Purchase[] => rows.filter((x) => x.item === p.item && canAdd(x)).slice(0, 200);
 /** `more` that aren't among them, or taken back since. */
 function fresh(s: BoughtState, rows: Purchase[], more: Purchase[]): Purchase[] {
@@ -290,7 +341,7 @@ export function trackedBy(s: BoughtState, p: Purchase): string {
   const own = s.own.find((o) => o.item === p.item);
   const name = k ? kindWithin(k) : "";
   return [
-    t("ledger.buy.by.next"),
+    t("ledger.received.next"),
     !k ? (p.name === null ? t("ledger.buy.by.name") : "") : own ? (k.on ? t("ledger.buy.by.own_on", { kind: k.id, name }) : t("ledger.buy.by.own_off", { kind: k.id, name })) : t("ledger.buy.by.kind", { kind: k.id, name }),
     k?.id === "ships" ? t("ledger.buy.by.asks") : "",
   ]
@@ -312,12 +363,13 @@ export interface Place {
   /** It's there now. */
   on: boolean;
 }
-/** Where something bought most likely is: where it was bought, on you, or in a ship of yours that's
- * there. The page can't tell which of them you flew, so it offers the last two seen. */
-export function likely(x: Thing, from: string | null, ships: Thing[]): Place[] {
+/** Where something you received most likely is: where it was bought, on you, or in a ship of yours that's
+ * there. The page can't tell which of them you flew, so it offers the last two seen. Loot is never left
+ * where it was found, so that place isn't one of them. */
+export function likely(x: Thing, from: string | null, ships: Thing[], way: Way = "bought"): Place[] {
   const out: Place[] = [];
   const at = (place: string) => ({ label: placeSaid(place), into: null, place, on: !x.in && samePlace(x.place, place) });
-  if (from) out.push(at(from));
+  if (from && way === "bought") out.push(at(from));
   if (x.kind === "ship") return out;
   out.push(at(ME));
   const there = ships.filter((s) => s.id !== x.in && !!from && !s.in && samePlace(s.place, from)).sort((a, b) => (b.t ?? 0) - (a.t ?? 0));

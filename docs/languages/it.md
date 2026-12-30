@@ -70,7 +70,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | craft / recipe / blueprint | fabbricare / ricetta / progetto |
 | Blueprints (the Ledger's page) / not owned | Progetti / Non posseduti |
 | buy / rent / shop | acquistare / noleggiare / negozio |
-| Bought (the Ledger's page) / purchase | Acquisti / acquisto |
+| Received (the Ledger's page) / purchase | Ricevuti / acquisto |
 | tracked / What's tracked | tracciato, "tracciamento attivo" / Che cosa è tracciato |
 | rented / rental | a noleggio / noleggio |
 | remove (a purchase) / restore | rimuovi acquisto / ripristina |
@@ -79,7 +79,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | reputation / faction | reputazione / fazione |
 | rank (a faction's, in the game) / not set | grado / non indicato |
 | the game's log / the game's files | il log del gioco / i file del gioco |
-| History (Bought and Gone) | Cronologia |
+| History (Received and Gone) | Cronologia |
 | loot (the noun, the way to get something) / to loot / looted | bottino / saccheggiare / saccheggiato |
 | price lists | listini prezzi |
 | item / material (for crafting) / commodity | oggetto / materiale / risorsa |
@@ -189,7 +189,7 @@ Spacedock's loadouts, liveries, a loadout's totals and the one question about Fl
 The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the question after a sale, and "pod" in place of "bag" were added on 2026-12-28, by a machine too:
 
 51. **"capsula" for a mining pod, everywhere,** as the game says ("capsula per minerali") and as Spacedock already did. "CAPS." is what fits on the Ledger's small tile.
-52. **"Acquisti" for the page Bought** and "acquisto" for a purchase. The page's name goes into sentences as it stands: "di nuovo in Acquisti", "Torna ad Acquisti".
+52. **"Ricevuti" for the page Received,** which lists what you bought and looted, and "acquisto" for a purchase. The page's name goes into sentences as it stands: "di nuovo in Ricevuti", "Torna a Ricevuti".
 53. **"tracciato" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "tracciamento attivo" or "tracciamento disattivato" ("{kind}: tracciamento attivo d’ora in poi."), and the page is "Che cosa è tracciato".
 54. **"Su di me" for the place On me,** and "su di te" where the player is spoken to ("ora su di te"). "Addosso" was the other choice.
 55. **"Rimuovi acquisto" for a purchase that failed,** and "Ripristina" to restore it; a sale that's taken back is "Vendita annullata", and Undo is "Annulla" too.

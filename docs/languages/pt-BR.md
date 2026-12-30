@@ -73,7 +73,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | craft / recipe / blueprint | fabricar / receita / projeto |
 | Blueprints (the Ledger's page) / not owned | Projetos / Faltando |
 | buy / rent / shop | comprar / alugar / loja |
-| Bought (the Ledger's page) / purchase | Compras / compra |
+| Received (the Ledger's page) / purchase | Recebidos / compra |
 | tracked / What's tracked | rastreado, "rastreamento ligado" / O que é rastreado |
 | rented / rental | de aluguel, alugado / aluguel |
 | remove (a purchase) / restore | remover compra / Restaurar |
@@ -82,7 +82,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | reputation / faction | reputação / facção |
 | rank (a faction's, in the game) / not set | nível / não definido |
 | the game's log / the game's files | o log do jogo / os arquivos do jogo |
-| History (Bought and Gone) | Histórico |
+| History (Received and Gone) | Histórico |
 | a list wants it | uma lista precisa |
 | to loot / looted / loot (the noun) | saquear / saqueado / saque |
 | price lists | tabelas de preços |
@@ -197,7 +197,7 @@ Spacedock's loadouts, liveries, a loadout's totals and the one question about Fl
 The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the question after a sale, and "pod" in place of "bag" were added on 2026-12-28, by a machine too:
 
 54. **"cápsula" for a mining pod, everywhere,** as the game says ("cápsula de minérios") and as Spacedock already did. The word is feminine where "saco" was masculine, so what agrees with it changed too: "Quantas", "Nenhuma", "Todas", "Está vazia.", "O conteúdo dela", "Cápsulas vazias para pôr no suporte". "CÁPS." is what fits on the Ledger's small tile.
-55. **"Compras" for the page Bought** and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Compras", "Voltar para Compras", "Compras e Não são mais seus mostram tudo."
+55. **"Recebidos" for the page Received,** which lists what you bought and looted, and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Recebidos", "Voltar para Recebidos", "Recebidos e Não são mais seus: sem limite."
 56. **"rastreado" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "rastreamento ligado" or "rastreamento desligado" ("{kind}: rastreamento ligado de agora em diante."), and the page is "O que é rastreado".
 57. **"Comigo" for the place On me,** and "com você" where the player is spoken to ("agora com você"). One line is turned so it can't read as "like you": "Nada parecido entre o que está com você."
 58. **"Remover compra" for a purchase that failed,** and "Restaurar" to restore it; a sale that's taken back is "Venda desfeita".

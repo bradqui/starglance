@@ -22,7 +22,7 @@ describe("a purchase", () => {
     const own = [{}, { name: null, kind: null }, { asks: true, kind: "ships" }, { became: "used" as const }, { entries: ["t"], left: 2 }];
     for (const o of own) {
       const text = page(o, true, [cola]);
-      expect(text.indexOf("This purchase")).toBeLessThan(text.indexOf("Future purchases"));
+      expect(text.indexOf("This purchase")).toBeLessThan(text.indexOf("Future items"));
       expect(text).toMatch(/Always track (Fernway Cola|this)/);
       expect(text).toContain("Remove purchase");
     }
@@ -52,6 +52,16 @@ describe("a purchase", () => {
     expect(thing({ finished: true })).toContain("Assigned to a finished list");
     expect(thing({ finished: true })).not.toContain("On a list");
     expect(thing({ counted: 1, finished: true })).toContain("1 on a list");
+  });
+  it("is the same page for loot, without a price or a shop to have left it at", () => {
+    const loot = { how: "looted" as const, paid: 0, ids: ["p", "q"], n: 4 };
+    const on = { ...cola, place: "On me", n: 4 };
+    const text = page({ ...loot, entries: ["t"], left: 4 }, true, [on]);
+    expect(text).toMatch(/Source<\/dt><dd[^>]*>Looted/);
+    for (const no of ["Paid", "aUEC", "This purchase", "Remove purchase"]) expect(text).not.toContain(no);
+    expect(buttons(text)).toEqual(expect.arrayContaining(["On me", "Used", "Sold", "Lost", "Remove from the Ledger", "Remove from Received"]));
+    expect(buttons(text)).not.toContain("Example Station");
+    expect(buttons(page(loot)), "the row is both of them, and there's no other").not.toContain("Add all 2");
   });
   it("is only to read on a device that can't change it", () => {
     for (const o of [{}, { name: null, kind: null }, { asks: true, kind: "ships" }, { entries: ["t"], left: 2 }]) {

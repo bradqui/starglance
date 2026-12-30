@@ -440,6 +440,7 @@
   "error.pc.not_found": "no existe esa PC",
   "error.pc.unlinked": "Esta PC se desvinculó.",
   "error.pc.unlinked_for_newer": "Esta PC se desvinculó: la cuenta tiene otras más recientes.",
+  "error.received.did_kept_many": "{count} objetos agregados a Ledger.",
   "error.refinery.bad_cost": "Costo: un número.",
   "error.refinery.how_long": "¿Cuánto dice la terminal que tarda?",
   "error.refinery.how_much_back": "{what}: ¿cuánto volvió?",
@@ -603,5 +604,5 @@
   "ledger.boarded.added.label": "Naves agregadas automáticamente",
   "ledger.boarded.setting.label": "Agregar automáticamente",
   "ledger.boarded.setting.hint": "Solo naves a tu nombre. Las alquiladas y prestadas también se agregan, porque el juego no las distingue. Aun así pregunta por un modelo que ya tuviste.",
-  "ledger.tracked.note": "Las compras de estos tipos se agregan automáticamente a {tool}. Los cambios se aplican a las próximas compras. «{bought}» siempre muestra todo."
+  "ledger.tracked.received": "Los objetos recibidos de estos tipos se agregan automáticamente a {tool}. Los cambios se aplican a los próximos objetos. «{received}» siempre muestra todo."
 }

@@ -411,9 +411,9 @@ def test_a_kind_of_goods_goes_by_its_id_and_reputation_as_a_number():
         "reputation.did_counting_from_here",
     ]
     out = ask(tools, "cargo", {"action": "show", "days": 7})
-    assert out["said"] == "Bought and Gone: last 7 days. Nothing is deleted."
+    assert out["said"] == "Received and Gone: last 7 days. Nothing is deleted."
     assert out["said_told"] == [
-        {"code": "cargo.did_show_days", "values": {"days": 7}},
+        {"code": "received.did_show_days", "values": {"days": 7}},
         {"code": "cargo.did_nothing_deleted"},
     ]
 
@@ -973,6 +973,7 @@ def test_the_list_has_what_tools_say_and_no_word_is_in_a_value():
         "capture",
         "cargo",
         "mining",
+        "received",
         "refinery",
         "blueprints",
         "bought",

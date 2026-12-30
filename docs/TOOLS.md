@@ -115,11 +115,11 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **Your tool wants something?** Answer `wants(what, unit)` with what it still wants of an item, in the order it counts, and `list_of(kind, line)` with the name of a claim's list. Then a purchase is claimed by itself. Go by the game's id only.
 - **`bought.keep(db, touched, id, t)`** puts a purchase in the ledger, in your own change. With "Ask me" on, make the claim yourself.
 - **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined` or `crafted`.
-- **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
+- **Every purchase is shown,** on the Ledger's page **Received** (492.1), which was called Bought. Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
 - **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
 - **A sale that says nothing of what was sold** (raw ore, 446.1) is the question of the tool that keeps such sales: it answers `unsaid_sale()`, and the Ledger leads to it. Its own form is the answer, and a sale recorded since ends the question.
 - **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
-- **`unbuy` leaves these alone.** What the log told of is taken back in Bought only.
+- **`unbuy` leaves these alone.** What the log told of is taken back in Received only.
 
 ## A new kind in the Ledger
 

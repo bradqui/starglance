@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import en from "../lang/en.json";
-import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, firstRows, inAll, kindName, likely, mark, ofKind, trackedBy, untold, whyNot, type BoughtState, type Purchase } from "./bought";
+import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, daySaid, eachOf, every, exceptions, findBought, firstRows, inAll, joined, kindName, likely, mark, ofKind, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
@@ -43,6 +43,22 @@ describe("what you bought", () => {
     expect(days.map(daySaid)).toEqual(["4,200 of 12,930 aUEC", "6 aUEC"]);
     const first = firstRows(byDay(all, NOON), 1);
     expect(first.map((d) => [d.rows.length, daySaid(d)]), "the rest of the day is only further down").toEqual([[1, "12,930 aUEC"]]);
+  });
+  it("is one row for the same loot from one place, minutes apart", () => {
+    const loot = (id: string, min: number, o: Partial<Purchase> = {}) => bought(id, { how: "looted", item: "pen", paid: 0, t: NOON - min * 60_000, ...o });
+    const ids = (rows: Purchase[]) => joined(rows).map((p) => p.ids ?? p.id);
+    const burst = [loot("e", 0), loot("ammo", 1, { item: "ammo" }), loot("d", 4), loot("c", 8), loot("b", 20), loot("a", 21, { place: "Another Station" })];
+    expect(ids(burst)).toEqual([["e", "d", "c"], "ammo", "b", "a"]);
+    expect(joined(burst)[0]).toMatchObject({ id: "c", n: 3, t: NOON });
+    expect(ids([loot("b", 0), loot("a", 1, { became: "used" })]), "not once something else became of one").toEqual(["b", "a"]);
+    expect(ids([bought("b"), bought("a")]), "a purchase has its price").toEqual(["b", "a"]);
+    const listed = (id: string, min: number) => loot(id, min, { entries: [`${id}1`], left: 1, counts: [need] });
+    expect(joined([listed("b", 0), listed("a", 1)])[0]).toMatchObject({ entries: ["b1", "a1"], left: 2, counts: [{ ...need, n: 2 }] });
+  });
+  it("offers the ways there's something of, and the picked one", () => {
+    expect(waysIn([bought("a")])).toEqual(["bought"]);
+    expect(waysIn([bought("a", { how: "looted" }), bought("b", { how: "bought" })])).toEqual(["bought", "looted"]);
+    expect(waysIn([bought("a")], "looted")).toEqual(["bought", "looted"]);
   });
   it("is filtered by the Ledger's kinds, with those of Tracking under Items", () => {
     const rows = [
@@ -89,9 +105,9 @@ describe("this purchase", () => {
 
 describe("from now on", () => {
   it("is as the kind is, unless the item has a choice of its own", () => {
-    expect(trackedBy(state(), bought("a"))).toBe("Applies to future purchases. Currently follows food and drinks.");
+    expect(trackedBy(state(), bought("a"))).toBe("Applies to future items. Currently follows food and drinks.");
     const s = state({ own: [{ item: "cola", name: "Fernway Cola", kind: "food", on: true }] });
-    expect(trackedBy(s, bought("a", { tracked: true }))).toBe("Applies to future purchases. Set for this item: food and drinks are off.");
+    expect(trackedBy(s, bought("a", { tracked: true }))).toBe("Applies to future items. Set for this item: food and drinks are off.");
     expect(trackedBy(state(), bought("a", { kind: "ships" }))).toContain("Always asks");
     expect(trackedBy(state(), bought("a", { kind: null, name: null }))).toContain("once it has a name");
   });
@@ -128,6 +144,9 @@ describe("where it is", () => {
     const spots = likely(thing("x", { place: "example station" }), "Example Station", ships);
     expect(spots.map((x) => [x.label, x.on])).toEqual([["Example Station", true], ["On me", false], ["In Hauler", false], ["In Rover", false]]);
     expect(likely(thing("x", { in: "Far" }), "Example Station", ships).map((x) => [x.label, x.on])).toEqual([["Example Station", false], ["On me", false], ["In Far", true], ["In Hauler", false]]);
+  });
+  it("never offers to have left loot where it was found", () => {
+    expect(likely({ id: "t", kind: "item", place: "On me", in: null } as unknown as Thing, "Example Station", [], "looted").map((x) => x.label)).toEqual(["On me"]);
   });
   it("never has a ship on you", () => {
     expect(likely(ship("Rover"), "Example Station", [ship("Hauler")]).map((x) => x.label)).toEqual(["Example Station"]);

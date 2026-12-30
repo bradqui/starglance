@@ -103,8 +103,8 @@ One word for one thing. If you change a term, change it everywhere.
 | destroyed / claim again | 破壊された / 再請求 |
 | stays yours, empty | 空の状態で引き続きあなたのものです |
 | Quarry's list of ships (not a list in Requisitions) | 一覧 |
-| Bought (the Ledger's page) / a purchase / something bought with no name yet | 購入履歴 / 購入 (購入{count}件) / 購入品 |
-| History (heads Bought and Gone) | 履歴 |
+| Received (the Ledger's page) / a purchase / something bought with no name yet | 入手履歴 / 購入 / 購入品 |
+| History (heads Received and Gone) | 履歴 |
 | tracked / not tracked / What's tracked | 追跡する / 追跡しない / 追跡対象 |
 | On me (the place) / on you (in a sentence) | 携行中 (現在は携行中です) |
 | rank (a faction's, the game's) / faction | ランク / 勢力 (an org's rank stays 階級) |
@@ -168,12 +168,12 @@ The design names (Precision, Holo, Glass, Instrument, Bold) stay in English. Sho
 18. 未入手 for what a loadout still takes (未入手3個, 未入手のパーツ4個), where Requisitions says 残り3を入手 for a line.
 19. 塗装 for the 3D ship shown in its colors (the button beside ホログラム) and 標準の塗装 for the paint a ship comes in, beside ペイント for a livery.
 20. ポッド for a mining ship's pod, everywhere in Quarry, the Ledger and Spacedock (it was バッグ until the app took the game's word). The Ledger's small tile says POD.
-21. The Ledger's new pages: 購入履歴 (Bought), 追跡対象 (What's tracked), 設計図 (Blueprints), 評判 (Reputation), under 履歴 (History) and フィルター (Filters). 追跡 is "tracked": what you buy of a kind goes in the Ledger by itself (ペイント：今後は追跡します。). If 追跡 reads as following somebody, 記録 is taken by the records, so think of 管理 or 登録.
+21. The Ledger's new pages: 入手履歴 (Received: what you bought and looted), 追跡対象 (What's tracked), 設計図 (Blueprints), 評判 (Reputation), under 履歴 (History) and フィルター (Filters). 追跡 is "tracked": what you buy of a kind goes in the Ledger by itself (ペイント：今後は追跡します。). If 追跡 reads as following somebody, 記録 is taken by the records, so think of 管理 or 登録.
 22. 携行中 for On me, the place for what you carry (現在は携行中です, 携行中の{inside}内). Players may say 手持ち or 所持品, but 手元にないもの is already Gone.
 23. A purchase that failed: 購入を削除 for "Remove purchase" and 元に戻す for "Restore".
 24. Reputation (`ledger.reputation.*`): 勢力, ランク, ミッション#件, 推定：{rank} for "Estimated: {rank}", {rank}まで約{left} for "~{left} to {rank}", and the tabs 自分 and 全{n}, which are short on purpose.
 25. After a sale (`sell.after.*`): あなたの{name}を売却しましたか？ and the one long sentence from the game's log (`sell.after.log.items`), which puts the time first: ゲームのログによると、{when}に{place}で2個が{got} aUECで売却されています。
-26. A page's name inside a sentence stands in 「」: 「購入履歴」と「手元にないもの」には、過去{days}日分を表示します。
+26. A page's name inside a sentence stands in 「」: 「入手履歴」と「手元にないもの」：過去{days}日間。
 27. A kind of goods in a sentence (`ledger.buy.why.kind`, `ledger.buy.by.*`): the three cases read the same in Japanese, {name}は追跡していないため…, {name}はオンです.
 
 ## Errors

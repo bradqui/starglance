@@ -93,8 +93,8 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | livery, paint / the paint it comes in | pintura, the game's name for that mount (its paints' own texts say "aspecto") / la pintura de serie |
 | loot, the way to get something / what turns up | saquear / botín |
 | contested zones | zonas disputadas (zonas en disputa in Latin America) |
-| Bought (the Ledger's page) / a purchase | Compras / compra |
-| Gone (the page), named in a sentence | «Ya no lo tienes», in quotes, as «Compras» is |
+| Received (the Ledger's page) / a purchase | Recibidos / compra |
+| Gone (the page), named in a sentence | «Ya no lo tienes», in quotes, as «Recibidos» is |
 | tracked / not tracked / What's tracked / to track | con seguimiento / sin seguimiento / Qué se sigue / seguir, after the game's "En seguimiento" for a contract |
 | On me (the place) / on you | Conmigo / contigo |
 | blueprint | plano |
@@ -163,12 +163,12 @@ The game's Spanish HUD has its own short forms, and this file uses them: MCE (SC
 29. The sizes of ships (`spacedock.about.size.*`) are feminine, as "nave": "Pequeña", "Mediana", "Grande", "Capital", "Compacta", and "Vehículo".
 30. Where a part is (`error.spacedock.where_on`, `error.shopping.where_*`), a few words after "Lo tienes," or "Tienes {n},": "en los anclajes de {ship}" for fitted on a ship, so that it can't be read as carried in it ("en {holder}"), "de lo conseguido para {list}", "sin lugar indicado".
 31. "Daño por salva" for damage per salvo, "Sostenido", "Capacidad de mena", and the short column heads "Daño/s", "Daño/disparo", "Regen./s".
-32. "Compras" for the page Bought and "Qué se sigue" for What's tracked, with "con seguimiento" and "sin seguimiento" for a kind of goods ("Pinturas: con seguimiento a partir de ahora.") and "Seguir siempre {name}" for one item. Does "seguir" read as tracking what you buy?
+32. "Recibidos" for the page Received, which lists what you bought and looted, and "Qué se sigue" for What's tracked, with "con seguimiento" and "sin seguimiento" for a kind of goods ("Pinturas: con seguimiento a partir de ahora.") and "Seguir siempre {name}" for one item. Does "seguir" read as tracking what you buy?
 33. "Conmigo" for the place On me and "contigo" where the player is told ("ahora contigo", "No llevas contigo nada parecido.", "Has comprado {amount}: {where}." with "contigo" as the where).
 34. The 14 kinds of goods (`told.kind.*`, `ledger.bought.within.*`, `ledger.bought.about.*`) against the game's shops: "Armas personales" where the game's Spanish shop is "Armas para personal", "Contenedores y equipo" ("equipo", because "equipamiento" is a loadout here), "Decoraciones", "Inyectores (MedPen) y repuestos" for pens and refills, "Barras luminosas" for glowsticks and "fabricadoras" for fabricators, which the game's Spanish doesn't name yet.
 35. A ship or vehicle that could be a rental is asked about with "pertenecer" (`ledger.buy.asks.*`, `ledger.bought.mark.asks`, `error.bought.did_ship_yours_at`): "¿{name} ya te pertenece?", "Sí, me pertenece", "No, es de alquiler", where the rest of the file says "es tuya" of a ship. A vehicle's name would not take "tuya".
 36. A purchase that failed is removed with "Quitar la compra" (heading "Quitadas", "Recuperar" to restore it), and what became of one is a word: "Vendido".
-37. The page names inside sentences stand in quotes: "«Compras» y «Ya no lo tienes» muestran los últimos {days} días.", "Hasta cuándo se remontan «{bought}» y «{gone}»", "Volver a «{bought}»". The Ledger's own name has no article and no quotes, as every tool's ("No está en {tool}.").
+37. The page names inside sentences stand in quotes: "«Recibidos» y «Ya no lo tienes»: últimos {days} días.", "Hasta cuándo se remontan «{bought}» y «{gone}»", "Volver a «{bought}»". The Ledger's own name has no article and no quotes, as every tool's ("No está en {tool}.").
 38. Reputation: "rango" for a faction's rank, with the rank's name after a colon or "es" so that nothing agrees with it ("{faction}: tu rango es {rank}.", "Tu rango ya debería ser {rank}.", "Faltan ~{left} para {rank}"), and "definir" for setting it ("Rango sin definir", "Lo definiste hace {age}.").
 39. After a sale (`sell.after.*`): "¿Vendiste tu {name}?", "Según el log del juego, se vendió uno en {place}, {when}, por {got} aUEC, pero no dice cuál.", "Se te pregunta porque…", "Sí, lo vendí" and "No, aún lo tengo".
 40. Blueprints: "Plano", "Tienes {n}" and "Por conseguir" for the two tabs, "Marcar los {n} que se muestran" for ticking, "¿Cuál era?" over the names that fit several.
@@ -248,7 +248,7 @@ Read these first:
 16. `error.shopping.did_had_counted` ("{what}: {amount} de lo que ya tenías, para esta lista."), `did_counted_here` ("{what}: {amount}, solo para esta lista.") and `did_rest_is_yours` ("Aquí solo cuenta una parte, {amount} UCE, y el resto es tuyo para usarlo."): each says less literally what the English says, so that no verb has to agree with the amount.
 17. What a device did to a tool (`error.notice.changed_cargo`, `changed_mining`, `changed_refinery`, `changed_shopping`): "cambió tu Ledger", "cambió tus registros de Quarry", "cambió tus listas de Requisitions".
 18. The screenshots Capture Cargo deletes (`error.capture.did_deleted_once_read`, `error.mining.did_capture_deleted`, `did_captures_deleted`, `did_captures_deleted_once_read`): they say files are gone from the PC, so they must say exactly what the English says. "CARGO … SCU" in `error.capture.note_no_total` is the game's panel as the English has it: does a game in Spanish show "UCE" there?
-19. What the Ledger says after a purchase (`error.bought.*`): "{name}: en tu Ledger.", "{name}: compra retirada." followed by "No es tuyo, y no costó nada.", "{name}: de alquiler, así que no es una de tus naves.", and "Algo" where a purchase has no name yet ("Algo: de nuevo en «Compras».").
+19. What the Ledger says after a purchase (`error.bought.*`): "{name}: en tu Ledger.", "{name}: fuera de «Recibidos»." followed by what became of its cost, "{name}: de alquiler, así que no es una de tus naves.", and "Objeto sin nombre" where a purchase has no name yet ("Objeto sin nombre: de nuevo en «Recibidos».").
 20. An amount in UCE is feminine and plural, as elsewhere in the file: "{scu} UCE de {name}: vendidas.", "perdidas", "usadas", beside "{name}: vendido." for a thing.
 21. `error.shopping.did_counted` is "Contado para {list}: {amount} × {what}.", a word and a colon in front so that nothing agrees with the amount, and `error.reputation.did_rank_again` and `did_counting_from_here` are two sentences in one line: "{faction}: tu rango sigue siendo {rank}." "Se cuenta desde aquí."
 22. Where a thing is, with the place On me as a label with its capital (`error.shopping.where_on_me`, `where_in_on_me`): "Conmigo", "en {holder}, Conmigo".

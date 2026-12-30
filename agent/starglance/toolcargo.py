@@ -40,7 +40,7 @@ RECENT = 50
 """How many of those the page gets, the last first. It asks for more."""
 MOST_GONE = 5000
 SPANS = (30, 7, 90, 0)
-"""For how many days Gone and Bought show something, the usual first; 0: no limit."""
+"""For how many days Gone and Received show something, the usual first; 0: no limit."""
 DAY_MS = 24 * 3600_000
 IN_LISTS = ("item", "ship")
 """Kinds that are counted, and that the public price lists can know."""
@@ -680,7 +680,7 @@ class Cargo(Changing):
 
     @property
     def days(self) -> int:
-        """For how many days Gone and Bought show something: only shown, never deleted."""
+        """For how many days Gone and Received show something: only shown, never deleted."""
         row = self.db.execute(
             "SELECT value FROM private WHERE tool = ? AND name = 'setting' AND key = 'days'",
             (self.id,),
@@ -691,7 +691,7 @@ class Cargo(Changing):
         return self._now() - self.days * DAY_MS if self.days else 0
 
     def do_show(self, ask: Ask) -> dict:
-        """How long Gone and Bought show something. How the page looks, not a change to what
+        """How long Gone and Received show something. How the page looks, not a change to what
         you have: Undo stays with the last one of those."""
         days = ask.body.get("days")
         if isinstance(days, bool) or days not in SPANS:
@@ -703,9 +703,9 @@ class Cargo(Changing):
                 (self.id, str(int(days)), self._now()),
             )
         if days:
-            shown = did("Bought and Gone: last {days} days.", "cargo.did_show_days", days=days)
+            shown = did("Received and Gone: last {days} days.", "received.did_show_days", days=days)
         else:
-            shown = did("Bought and Gone: no limit.", "cargo.did_show_everything")
+            shown = did("Received and Gone: no limit.", "received.did_show_everything")
         said = sentences(shown, did("Nothing is deleted.", "cargo.did_nothing_deleted"))
         self.done([said])
         return {**self._saying(said), "thing": None, "undo": None}
@@ -1334,8 +1334,8 @@ class Cargo(Changing):
                 text = _kept_said(left, self._as(first))
             else:
                 text = did(
-                    "{count} purchases added to the Ledger.",
-                    "bought.did_kept_purchases",
+                    "{count} items added to the Ledger.",
+                    "received.did_kept_many",
                     count=len(ids),
                 )
             return Said(text, "holding", eids[0], {"ids": ids}, eids[0] if one else None)
@@ -1467,20 +1467,27 @@ class Cargo(Changing):
         return self._change("rented", work)
 
     def do_not_bought(self, ask: Ask) -> dict:
-        shop = self.sessions.bought
-        row = shop.one(ask.text("id"))
-        if row["type"] != PURCHASE:
+        """It never came: one, or several of an item that are one row on the page (``ids``)."""
+        shop, ids = self.sessions.bought, list(dict.fromkeys(ask.ids("ids")))
+        if len(ids) > MAX_KEEP:
+            raise Invalid("Which ones? Up to {most} at once.", "bought.which_ones", most=MAX_KEEP)
+        rows = [shop.one(rid) for rid in ids or [ask.text("id")]]
+        if any(row["type"] != PURCHASE for row in rows):
             raise Invalid("Already removed.", "bought.taken_back_already")
+        if len({shop.item(row) for row in rows}) > 1:
+            raise Invalid("Bad request.", "request.bad")
 
         def work(db, touched, t):
-            shop.take_back(db, touched, row["id"], t)
-            if (name := self._called(shop.item(row))) is not None:
-                back = did("{name}: purchase removed.", "bought.did_taken_back", name=name)
+            for row in rows:
+                shop.take_back(db, touched, row["id"], t)
+            if (name := self._called(shop.item(rows[0]))) is not None:
+                back = did("{name}: removed from Received.", "received.did_removed", name=name)
             else:
-                back = did("Unnamed item: purchase removed.", "bought.did_taken_back_unnamed")
-            never = did("Its cost was removed too.", "bought.did_not_yours_cost_nothing")
-            said = sentences(back, never)
-            return Said(said, "record", row["id"], {}, None)
+                back = did("Unnamed item: removed from Received.", "received.did_removed_unnamed")
+            if any(row["amount"] for row in rows):
+                never = did("Its cost was removed too.", "bought.did_not_yours_cost_nothing")
+                back = sentences(back, never)
+            return Said(back, "record", rows[0]["id"], {}, None)
 
         return self._change("not_bought", work)
 
@@ -1493,9 +1500,9 @@ class Cargo(Changing):
         def work(db, touched, t):
             shop.put_back(db, touched, row["id"], t)
             if (name := self._called(shop.item(row))) is not None:
-                said = did("{name}: purchase restored.", "bought.did_back_in_bought", name=name)
+                said = did("{name}: restored to Received.", "received.did_restored", name=name)
             else:
-                said = did("Unnamed item: purchase restored.", "bought.did_back_in_bought_unnamed")
+                said = did("Unnamed item: restored to Received.", "received.did_restored_unnamed")
             return Said(said, "record", row["id"], {}, None)
 
         return self._change("bought", work)
@@ -1529,10 +1536,13 @@ class Cargo(Changing):
             touched("records", rid, new=True)
             if how == COUNT:
                 said = did(
-                    "Purchases are assigned to lists automatically.", "bought.did_lists_count"
+                    "Received items are assigned to lists automatically.",
+                    "received.did_lists_count",
                 )
             else:
-                said = did("Asks before assigning purchases to a list.", "bought.did_lists_ask")
+                said = did(
+                    "Asks before assigning received items to a list.", "received.did_lists_ask"
+                )
             return Said(said, "record", rid, {}, None)
 
         return self._change("for_lists", work)

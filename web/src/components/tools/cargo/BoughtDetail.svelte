@@ -1,8 +1,8 @@
 <script lang="ts">
-  // One purchase (decision 408.1): what it is and where it went, put right with one press, and all
+  // One thing you received, or several of the same (decisions 408.1 and 492.1): what it is and where it went, put right with one press, and all
   // that can be said of any other thing of yours (`Changes`, 410.4). What's
   // about this one and what's about later ones are two headings, never mixed (408.2).
-  import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
+  import { alike, aUEC, canAdd, choice, clock, dayOf, eachOf, idsOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, wayOf, waySaid, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
   import { amount, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -47,6 +47,7 @@
   const parts = $derived((p?.entries ?? []).flatMap((id) => by.get(id) ?? []));
   const same = $derived(p ? alike(p, rows) : []);
   const one = $derived(parts.length === 1 ? parts[0] : null);
+  const loot = $derived(!!p && wayOf(p) !== "bought");
 
   let name = $state("");
   const id = $derived(p?.id);
@@ -56,7 +57,7 @@
   });
   const say = (action: string, body: Record<string, unknown> = {}) => changeCargo({ action, id: p!.id, ...body });
   async function takeBack() {
-    if ((await say("not_bought")) !== undefined) onclose();
+    if ((await changeCargo({ action: "not_bought", ids: idsOf(p!) })) !== undefined) onclose();
   }
   /** Counting for a list is Requisitions' to change. */
   const count = (x: Counted) => void changeCargo({ action: "count", need: x.need, purchase: p!.id }, "shopping");
@@ -67,7 +68,7 @@
 
 <div class="top"><button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button></div>
 {#if !p}
-  <p class="sub">{t("ledger.buy.gone", { bought: t("ledger.bought.title") })}</p>
+  <p class="sub">{t("ledger.buy.gone", { bought: t("ledger.received.title") })}</p>
 {:else}
   <header>
     <SectionTile section={sectionOf(p)} big />
@@ -79,7 +80,11 @@
   </header>
   <dl>
     <div><dt>{p.unit === "SCU" ? t("ledger.buy.amount") : t("ledger.count.label")}</dt><dd class="num">{muchOf(p, p.n)}</dd></div>
-    <div><dt>{t("ledger.buy.paid")}</dt><dd class="num">{aUEC(p.paid)}{#if p.n > 1 && p.unit === "count"}<span class="sub">{eachOf(p)}</span>{/if}</dd></div>
+    {#if loot}
+      <div><dt>{t("ledger.received.by.label")}</dt><dd>{waySaid(wayOf(p))}</dd></div>
+    {:else}
+      <div><dt>{t("ledger.buy.paid")}</dt><dd class="num">{aUEC(p.paid)}{#if p.n > 1 && p.unit === "count"}<span class="sub">{eachOf(p)}</span>{/if}</dd></div>
+    {/if}
   </dl>
   {#if !p.sure}
     <p><span class="chip">{t("ledger.buy.worked_out")}</span></p>
@@ -125,12 +130,12 @@
   {/each}
 
   <section>
-    <h3>{t("ledger.buy.this")}</h3>
+    <h3>{loot ? t("ledger.received.this") : t("ledger.buy.this")}</h3>
     {#if parts.length}
       {#if p.left < p.n}<p>{t("ledger.buy.left", { left: muchOf(p, p.left), all: muchOf(p, p.n) })}</p>{/if}
       {#if one}
         {#if writes && one.free}
-          <Changes thing={one} from={p.place} {all} {ships} {here} onchanged={() => {}} />
+          <Changes thing={one} from={p.place} way={wayOf(p)} {all} {ships} {here} onchanged={() => {}} />
         {:else}
           <p>{whereSaid(one, by)}</p>
         {/if}
@@ -151,8 +156,8 @@
       <p class="sub">{whyNot(s, p)}</p>
       {#if writes}
         <div class="acts">
-          <button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: [p.id] })}>{t("ledger.buy.add.one")}</button>
-          {#if same.length > 1}<button type="button" class="set-btn" title={t("ledger.buy.add.all_title", { name: nameOf(p), tool: ledger })} disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: same.map((x) => x.id) })}>{t("ledger.buy.add.all", { n: String(same.length) })}</button>{/if}
+          <button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: idsOf(p) })}>{t("ledger.buy.add.one")}</button>
+          {#if same.length > idsOf(p).length}<button type="button" class="set-btn" title={t("ledger.buy.add.all_title", { name: nameOf(p), tool: ledger })} disabled={cargo.busy} onclick={() => void changeCargo({ action: "keep", ids: same.map((x) => x.id) })}>{t("ledger.buy.add.all", { n: String(same.length) })}</button>{/if}
         </div>
       {/if}
     {:else if p.asks}
@@ -163,14 +168,14 @@
     {#if one}<div class="acts foot"><button type="button" class="set-btn small" onclick={() => onthing(one.id)}>{t("ledger.buy.see", { tool: ledger })}</button></div>{/if}
     {#if writes}
       <div class="never">
-        <p class="sub">{t("ledger.buy.never.why")}</p>
-        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={takeBack}>{t("ledger.buy.never.button")}</button>
+        <p class="sub">{loot ? t("ledger.received.never.why") : t("ledger.buy.never.why")}</p>
+        <button type="button" class="set-btn small danger" disabled={cargo.busy} onclick={takeBack}>{loot ? t("ledger.received.never.button", { received: t("ledger.received.title") }) : t("ledger.buy.never.button")}</button>
       </div>
     {/if}
   </section>
 
   <section>
-    <h3>{t("ledger.buy.later")}</h3>
+    <h3>{t("ledger.received.later")}</h3>
     <TrackSwitch label={p.name === null ? t("ledger.buy.track.this") : t("ledger.buy.track.named", { name: p.name })} hint={trackedBy(s, p)} on={p.tracked} {writes} body={(on) => ({ action: "track", item: p.item, on: choice(s, p, on) })} />
   </section>
 {/if}

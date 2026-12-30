@@ -457,7 +457,7 @@ class Purchases:
         return (self.good(item) or {}).get("kind") == SHIPS
 
     def becomes(self, row: sqlite3.Row, said: Said) -> str | None:
-        """The ledger's kind for it, once it's one of your things: so Bought and the rest of
+        """The ledger's kind for it, once it's one of your things: so Received and the rest of
         the Ledger go by the same kinds. None: nobody can say yet."""
         item = self.item(row)
         good = self.good(item) or {}
@@ -610,6 +610,7 @@ class Purchases:
             out.append(
                 {
                     "id": r["id"],
+                    "how": "bought",
                     "item": item,
                     "name": self.called(item, said),
                     "group": (self.on_shelf(item) or {}).get("group"),

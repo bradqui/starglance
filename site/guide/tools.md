@@ -188,7 +188,7 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **By where or by what.** **By where** has a heading for each ship with something in it and for each place, nearest to you first. An empty ship is under the place it's at. **By what** adds up the same thing wherever it is.
 - **Where** and **Kind** narrow it down: one ship or place, one kind of thing, or both. **Blueprints** and **Reputation** are kinds too, but they're in no place, so they're gray while one is picked. A number says how many rows you'd get.
 - **Everything** has your things first, then **Blueprints** and **Reputation**, folded. Click one to open it.
-- **Search the Ledger** by a name, or by the ship, pod or station it's in. A search covers everything you have, and says when **Bought** or **Gone** has it too.
+- **Search the Ledger** by a name, or by the ship, pod or station it's in. A search covers everything you have, and says when **Received** or **Gone** has it too.
 - **Click a thing** to see how much you have, where each part of it is, whether the game showed it or you entered it and when, and whether an open list in Requisitions counts on it. For an item or a ship, you also see what the game says about it, as in the Market.
 - **Add your ships** with **Add**, then **Ship**. Search every ship in your game's files and pick as many as you like, even two of the same. The other tools then know they're yours: the Market lists them first under **Fits my ship**, and Quarry offers them under **+ Ship**.
 - **When you board a ship** the Ledger doesn't have, it asks whether you own it, at the top of the page once you're out of your seat. That's for ships under your own name, and it finds the ones you boarded before you opened Starglance too. **Mark as owned** adds it where you boarded it. **Mark as not owned** is for a rental or a loaner, and that model isn't asked about again. If you have two of a model, add the second one yourself.
@@ -204,11 +204,11 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **Commodities** can be changed the same way, with how much in SCU. If the same metal or ore of the same quality is already where you move it, the two become one line. Metal or ore you sell is also under **Sold** in Refinery or Quarry, and counts for the session you mined it in.
 - **Ore pods** are the same ones in every tool, whether you add them here, buy them in the game or put them on in Spacedock or Quarry. **Move** them into a mining ship and they go on its rack while there's room; the rest are stowed. You can move, sell or remove several empty ones at once. A pod with ore in it goes on its own, and the ore goes along.
 - **A refinery job** is changed in Refinery. There's a button that takes you there. If you remove a ship and still have the raw ore lying loose in its hold, move that to another ship first.
-- **What you buy in the game** is under **Bought**, by itself: what, where and for how much. That goes for everything, down to a drink. If you open Starglance later, it still finds what you bought since you started the game.
-- **Kind** works in **Bought** too. Under **Items** are the kinds you bought something of. If Starglance doesn't know what something is yet, it's under **Unknown type**.
+- **What you buy in the game** is under **Received**, by itself: what, where, and for how much. That goes for everything, down to a drink. If you open Starglance later, it still finds what you bought since you started the game.
+- **Kind** works in **Received** too. Under **Items** are the kinds you received something of. If Starglance doesn't know what something is yet, it's under **Unknown type**.
 - **Tracking** says which kinds also become your things in the Ledger. Ship parts, armor and weapons start switched on; food, ammo and commodities start switched off. Something a shopping list wants always goes in.
-- **To make an exception,** open a purchase. **Add to the Ledger** puts that one in. **Always track** is for the next ones you buy.
-- **Change something you bought** right there or on its own page in the Ledger, the same as anything you added: mark it as **Used**, **Sold** or **Lost**, or say where it is now. **Remove from the Ledger** keeps the purchase in **Bought**.
+- **To make an exception,** open something in **Received**. **Add to the Ledger** puts that one in. **Always track** is for the next ones.
+- **Change something you bought** right there or on its own page in the Ledger, the same as anything you added: mark it as **Used**, **Sold** or **Lost**, or say where it is now. **Remove from the Ledger** keeps it in **Received**.
 - **Where it went** isn't in the game's log, so a purchase is put at the station you were at. If you have it with you, move it to **On me**; if you put it in a ship, move it there. **On me** stays as it is until you say otherwise.
 - **A ship or vehicle** is only added once you say it's yours, because a rental may look the same in the log.
 - **Remove purchase** takes a purchase back, for when something went wrong at the shop. **Worked out** on a commodity means the log shows its boxes arriving but never says the purchase went through.
@@ -226,7 +226,7 @@ The Ledger shows everything you have in one place: your ships and what's in them
 - **Undo** takes back the last change you made here, until you make another one or the thing itself changes.
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read the Ledger.
 - **Gone** has the things you used, sold, handed in or lost.
-- **How far back:** **Bought** and **Gone** show the last 30 days. Change that at the top of either to 7 days, 90 days or no limit. Nothing is deleted, and a purchase you still have to answer a question about stays until you do.
+- **How far back:** **Received** and **Gone** show the last 30 days. Change that at the top of either to 7 days, 90 days or no limit. Nothing is deleted, and something you still have to answer a question about stays until you do.
 
 Starglance only knows what your tools know, the blueprints the game's log names as you receive them, the contracts it says you finished, and what it says you bought. The game doesn't tell it what's in your inventory or your ship's hold.
 

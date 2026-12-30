@@ -72,7 +72,7 @@ export interface CargoState {
   /** How many more did, and how many before that. */
   gone_older: number;
   gone_past: number;
-  /** For how many days Gone and Bought show something; 0: no limit (decision 411.2). */
+  /** For how many days Gone and Received show something; 0: no limit (decision 411.2). */
   days: number;
   places: Spot[];
   /** How many ships the player's game files know: 0 until they're read (decision 377.2). */
@@ -126,7 +126,7 @@ export const onMe = (place: string | null | undefined): boolean => low(place) ==
 export const placeSaid = (place: string): string => (onMe(place) ? t("ledger.me") : place);
 
 export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { action: "gone", most }).then((r) => r.rows);
-/** How long Bought and Gone can go back, in days; 0: no limit. */
+/** How long Received and Gone can go back, in days; 0: no limit. */
 export const SPANS = [7, 30, 90, 0];
 export const spanSaid = (days: number): string => (days ? t("ledger.span.days", { n: days }) : t("ledger.span.all"));
 

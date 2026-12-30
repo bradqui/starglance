@@ -101,10 +101,10 @@ The form of address is "du", as the game's German uses.
 | power output / power draw / laser power | Leistungsabgabe / Energieverbrauch / Laserleistung |
 | spool / cooldown (a quantum drive's) | Anlauf / Abkühlung |
 | distortion / stun | Verzerrung / Betäubung |
-| Bought (the Ledger's page) / purchase | Gekauft / Kauf |
+| Received (the Ledger's page) / purchase | Erhalten / Kauf |
 | tracked / What's tracked | verbucht / Was verbucht wird |
 | On me (the place) / on you | Bei mir / bei dir |
-| History (Bought and Gone) | Verlauf |
+| History (Received and Gone) | Verlauf |
 | kind (of goods, of thing) | Art |
 | commodity, commodities | Ware, Waren, as the game says it |
 | rented / a rental | ausgeliehen / etwas Ausgeliehenes |
@@ -170,7 +170,7 @@ The game's German HUD writes "WKM" for SCM, so this file does too. Some short fo
 34. **Short ones made to fit:** "Schaden/s", "Schaden/Schuss" and "Regen./s" as column heads on a phone.
 35. **A mining module's figures** (`spacedock.fig.laser` to `overcharge`) are the game's own words, as `item.stat.rock.*` has them. "Aktiv", "Passiv" and "Dauer" are this file's.
 36. **"Verbucht" for tracked** (`ledger.tracked.*`, `ledger.buy.track.*`, `error.bought.did_*tracked*`): "Was verbucht wird", "{name} immer verbuchen", "Lackierungen: ab jetzt verbucht." It was chosen over "erfasst", which is Capture Cargo's word and a missile's lock, and "verfolgt", which is a tracked contract. Would "erfasst" be expected all the same?
-37. **"Gekauft" for the page Bought,** beside "Weg" for Gone. In a sentence the page's name stands in quotation marks, so it needs no ending: "wieder unter „Gekauft“", "Zurück zu „Gekauft“". "Kauf" is a purchase.
+37. **"Erhalten" for the page Received,** beside "Weg" for Gone: it lists what you bought ("Gekauft") and looted ("Erbeutet"). In a sentence the page's name stands in quotation marks, so it needs no ending: "aus „Erhalten“ entfernt", "Zurück zu „Erhalten“". "Kauf" is a purchase.
 38. **"Bei mir" for On me** and "bei dir" in sentences ("jetzt bei dir"), which could also be read as at your place.
 39. **"Abgeleitet" for a purchase that was worked out,** "Kauf entfernen" for removing one that failed and "Wiederherstellen" for restoring it.
 40. **"Ausgeliehen" for rented,** the game's own word, where players may say "gemietet": "Gehört es dir?", "Nein, ich habe es ausgeliehen", "Etwas Ausgeliehenes könnte im Log des Spiels genauso aussehen."
