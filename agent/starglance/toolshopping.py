@@ -1663,7 +1663,7 @@ class Shopping(Changing):
 
     def _same(self, row: sqlite3.Row, me: tuple[str, str]) -> tuple[str, str]:
         """What's had by the piece goes by one id, whichever of the game's it was kept by: its
-        commodity has one, and the item it is another (decision @@.1)."""
+        commodity has one, and the item it is another (decision 488.1)."""
         if row["kind"] != "item" or not (piece := self.sessions.bought.piece(me[1], me[0])):
             return me
         return piece[1], piece[0]

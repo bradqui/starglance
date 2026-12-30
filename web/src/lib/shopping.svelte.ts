@@ -427,6 +427,13 @@ export function wantedOn(s: ShoppingPart | null, thing: { id: string; name: stri
     .flatMap((l) => l.lines.filter((x) => isIt(x, thing)).map((x) => ({ list: l.name, amount: x.amount, met: x.met, unit: x.unit })));
 }
 
+/** How much of one thing the lists want in all: "5", or "1, 4 SCU" for what's wanted both ways. */
+export function howMuch(wanted: { amount: number; unit: string }[]): string {
+  const all = new Map<string, number>();
+  for (const w of wanted) all.set(w.unit, (all.get(w.unit) ?? 0) + w.amount);
+  return [...all].map(([unit, n]) => much(n, unit)).join(", ");
+}
+
 /** What's on the open lists, as the ids to look up, each once: as many as one answer has. */
 export function listedIds(s: ShoppingPart | null): string[] {
   const ids = (s?.lists ?? []).filter((l) => !l.done).flatMap((l) => l.lines.filter((x) => !isPrint(x)).map((x) => x.ref));

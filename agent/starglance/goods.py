@@ -203,8 +203,9 @@ def extract(data: bytes, ini: str) -> dict:
     """``{"goods": {id: {name, kind, refined, raw, ship}}, "left": how many had no name}``. The
     ids in lower case, as in the log. ``refined`` is only on a material a refinery makes, ``raw``
     on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a power suit
-    goes by a vehicle's type and isn't. ``piece`` on what's had one by one: it has a quality, or is picked up (``HARVEST``). ``matter``
-    beside it on what's made of some commodity, whatever its name: a fang, not a favor."""
+    goes by a vehicle's type and isn't. ``piece`` on what's had one by one: it has a quality, or is
+    picked up (``HARVEST``). ``matter`` beside it on what's made of some commodity, whatever its
+    name: a fang, not a favor."""
     look = _Reading(GameDb(data), texts(ini))
     found: dict[str, dict] = {}
     for record in look.db.of_type("EntityClassDefinition"):

@@ -116,7 +116,7 @@
     {#if !item.fits}<p class="fits"><span class="label">{t("item.stat.size", { size: String(item.stats.size) })}</span></p>{/if}
     <PartStats stats={item.stats} {fitted} />
   {/if}
-  {#each wantedOn(shopping.part, item) as w (w.list)}
+  {#each wantedOn(shopping.part, item) as w, i (i)}
     <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: much(w.amount, w.unit), met: much(w.met, w.unit) }) : t("market.listed.wanted", { list: w.list, n: much(w.amount, w.unit) })}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}

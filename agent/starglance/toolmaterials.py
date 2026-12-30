@@ -138,7 +138,7 @@ class Materials:
         ores |= {ore.casefold() for ore in ORES}
         pieces = {own["name"].casefold() for own in goods.values() if own.get("piece")}
 
-        # The one place that says what's had by the piece (decision @@.2): by the price list's
+        # The one place that says what's had by the piece (decision 488.2): by the price list's
         # marks, or because the game has an item of its own for it.
         self._hand: dict[tuple[bool, str], str] = {}
         self.either: set[str] = set()
@@ -297,6 +297,8 @@ class Goods:
         self.hand: dict[str, tuple[str, str]] = {}
         """What the price lists say is mined by hand, as ``Blueprints.pieces`` has what recipes say:
         its name and id, by the name in small letters."""
+        self._single: set[str] = set()
+        """What only the game's files have, and not as a commodity (``single``)."""
         self.either: dict[str, tuple[Thing, Material]] = {}
         """What's by the piece and is ore, or made of it, by its name in small letters."""
         for thing in listed:
@@ -307,6 +309,8 @@ class Goods:
             if key not in self._by or (thing.offers and not self._by[key].offers):
                 self._by[key] = thing
             if materials.gem(thing.name) is not None:
+                if m.id is None and games_own(thing.id):
+                    self._single.add(m.name.casefold())
                 self.hand[m.name.casefold()] = m.name, m.id or thing.id
 
     def ids(self, recipes: Mapping[str, tuple[str, str]]) -> dict[str, set[str]]:
@@ -338,12 +342,14 @@ class Goods:
 
     def boxed(self, name: str) -> str | None:
         """What it is to the records by the SCU, of what's had by the piece; None for a gem, which
-        never is."""
+        never is, and for what the game has no commodity of."""
         key = name.casefold()
         if key in self.either:
             return self.either[key][1].kind
-        thing = self.find("item", name)
-        return COMMODITY if key in self.hand and thing and thing.category != MINERALS else None
+        thing = self.find("item", name) if key in self.hand else None
+        if thing is None or thing.category == MINERALS or key in self._single:
+            return None
+        return COMMODITY
 
     def find(self, kind: str, what: str) -> Thing | None:
         """The Market's own for something in the records; None: it has none, or isn't here.

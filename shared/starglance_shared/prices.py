@@ -32,7 +32,7 @@ GROWN = "Plants and animals"
 HAND, PICKED, EACH = "hand", "picked", "each"
 """A commodity's forms: mined by hand, so had in pieces and not by the SCU; and picked up the same
 way, by a source that doesn't say it's raw, so it's that unless it's one of the ores. ``EACH``:
-shops sell it one by one too, which is an entry of its own (decision @@.2)."""
+shops sell it one by one too, which is an entry of its own (decision 488.2)."""
 CARGO = "Cargo"
 """The game's type for goods in a box."""
 MISSPELLED = {"Caranite": "Carinite"}
@@ -261,13 +261,15 @@ class Catalog:
     def trade(self, rare: Iterable[tuple[str, str]]) -> None:
         """The commodities no source knows, by the game's id and their names."""
         self.rare = {i: Thing(i, name, MATERIALS, OTHER) for i, name in rare if i not in self.goods}
+        for t in self.rare.values():
+            t.form = EACH if t.name.casefold() in self._by_name else ""
         self._index(self.rare.values())
         self._find_twins()
 
     def by_piece(self, some: dict[str, Iterable[str]]) -> None:
         """Which commodities are had by the piece, by their ids here, with the game's own ids for
         each. The game has an item for such a one besides, which would be here a second time
-        (decision @@.1)."""
+        (decision 488.1)."""
         every = {**self.goods, **self.rare}
         self._pieces = {}
         for gid in some.keys() & self.rare.keys():

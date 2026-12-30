@@ -8,6 +8,7 @@ import pytest
 from starglance.itemtext import key_of
 from starglance.publiclists import PublicLists
 from starglance.toolkit import Ask
+from starglance.toolledger import COMMODITY
 from starglance.toolmaterials import Materials, ore_of, single
 from starglance_shared import uex
 from starglance_shared.prices import EACH, HAND, MATERIALS, Catalog, Price, Thing
@@ -223,7 +224,7 @@ def test_whats_harvested_is_had_by_the_piece_with_a_quality_even_zero():
     ledger = shop.tools.tool("cargo")
     asked = ledger.do_materials(Ask({"action": "materials"}, shop.desk))["all"]
     (root,) = [x for x in asked if x["called"] == "Example Root"]
-    assert (root["kind"], root["group"]) == ("item", "Plants and animals")
+    assert (root["kind"], root["scu"], root["group"]) == ("item", COMMODITY, "Plants and animals")
     body = {"action": "add", "name": "Example Root", "kind": "item", "amount": 3}
     for quality in (0, None):
         ledger.do_add(Ask({**body, "quality": quality}, shop.desk))
@@ -291,8 +292,18 @@ def test_a_fang_no_price_list_has_is_there_all_the_same():
     shop.do("add", list=None, item=SHELL, amount=3)
     (line,) = shop.view()["lines"]
     assert (line["unit"], line["form"], [h["n"] for h in line["have"]]) == ("count", "piece", [2])
+    boxed = shop.tools.bought.market.boxed
+    assert boxed("Example Fang (Adult)") is None, "there's no commodity to be in a box"
     sold = Thing("uex-i3", "Example Fang (Adult)", "Misc", "Misc", offers=ROOT.offers)
     assert single(files, [], [sold]) == []
+
+
+def test_goods_only_the_game_has_and_shops_sell_one_by_one_are_left_alone():
+    sold = Thing("uex-i3", "Example Root", "Misc", "Misc", offers=ROOT.offers)
+    market = lists(sold=[sold], found={})
+    market.trade(FILES)
+    (root,) = [t for t in market.catalog.rare.values() if t.name == "Example Root"]
+    assert (root.form, root.category) == (EACH, "Other")
 
 
 def test_a_box_of_goods_is_the_goods():
