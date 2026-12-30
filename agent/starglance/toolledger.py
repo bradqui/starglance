@@ -307,6 +307,10 @@ class Ledger:
             (kind, why),
         ).fetchall()
 
+    def over(self, kind: str) -> list[sqlite3.Row]:
+        """The ones of a kind that aren't yours any more, however they left."""
+        return self.db.execute(ENTRY + "WHERE h.phase = 'gone' AND h.kind = ?", (kind,)).fetchall()
+
     def entries(self, *kinds: str, within: str | None = None) -> list[sqlite3.Row]:
         """The ones you still have of these kinds, oldest first; ``within``: only those directly
         in this container."""
@@ -475,6 +479,13 @@ class Ledger:
             else:
                 mine[k] = v
         every[tool] = mine
+        db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
+
+    def mark(self, db: sqlite3.Connection, eid: str, what: str, on: bool) -> None:
+        """Something the player said of an entry that's no tool's own, beside their details:
+        yes or no, never a dict, so it isn't taken for a tool that uses it."""
+        row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
+        every = {**json.loads(row["details"] or "{}"), what: on}
         db.execute("UPDATE holdings SET details = ? WHERE id = ?", (json.dumps(every), eid))
 
     def end_details(self, db: sqlite3.Connection, eid: str, tool: str) -> None:

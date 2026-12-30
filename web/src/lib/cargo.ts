@@ -1,6 +1,7 @@
 // The Ledger tool (id `cargo`, spec decisions 356.1 to 356.5): everything in the shared ledger,
 // sorted out by where it is or by what it is. It comes in the live feed; changes are in
 // cargo.svelte.ts.
+import type { BoardedState } from "./boarded";
 import type { BlueprintsState } from "./blueprints";
 import type { BoughtState } from "./bought";
 import { fixed, maybe, t, whole } from "./lang/lang.svelte";
@@ -46,6 +47,8 @@ export interface Thing {
   removable: boolean;
   /** A ship that's yours, whichever tool added it. */
   mine?: boolean;
+  /** A ship under your name that you marked as not owned (decision 466.1). */
+  rented?: boolean;
 }
 export interface Spot {
   label: string;
@@ -71,6 +74,8 @@ export interface CargoState {
   reputation?: ReputationState;
   /** What you bought (decision 406.1); an older agent has none. */
   bought?: BoughtState;
+  /** The ships you boarded (decision 466.1); an older agent has none. */
+  boarded?: BoardedState;
   /** The last change, while it can be undone. */
   undo: UndoState | null;
 }

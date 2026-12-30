@@ -5,9 +5,10 @@
   // past is apart.
   import { age } from "../../../lib/finder.svelte";
   import { amount, askGone, BLUEPRINTS, byWhat, called, goneSaid, isFitted, kindRow, kindSaid, lookAt, nearSaid, numbered, onMe, outside, pick, placed, REPUTATION, scuIn, SORTS, sortName, thingKinds, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
+  import { readShips } from "../../../lib/boarded";
   import { askBlueprints, findBlueprints, findUnsure, latest, type Blueprint } from "../../../lib/blueprints";
   import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, openBought, type Purchase } from "../../../lib/bought";
-  import { cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
+  import { boardedSeen, cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { t, whole as written } from "../../../lib/lang/lang.svelte";
   import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
   import { lists } from "../../../lib/lists.svelte";
@@ -27,6 +28,7 @@
   import AddThing from "./AddThing.svelte";
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
+  import Boarded from "./Boarded.svelte";
   import Bought from "./Bought.svelte";
   import BoughtDetail from "./BoughtDetail.svelte";
   import FactionRow from "./FactionRow.svelte";
@@ -59,6 +61,11 @@
   );
   // The host is made anew on every clock tick: by value, so a tick doesn't ask again.
   const live = $derived(host.socket === "open");
+  // A ship you boarded waits for the game's files to say what model it is.
+  const unread = $derived(live && asPC() && !!s?.boarded?.unread);
+  $effect(() => {
+    if (unread) readShips();
+  });
   /** This page can ask for more than comes by itself. */
   const asks = $derived(live && asPC());
   const listed = $derived(`${lists.state?.ready} ${lists.state?.uex.fetched}`);
@@ -376,10 +383,13 @@
   <div class="more"><button type="button" class="set-btn small" onclick={() => toKind(to)}>{n > FEW ? t("ledger.fold.all", { n: String(n) }) : t("ledger.fold.open", { name: sortName(to) })}</button></div>
 {/snippet}
 
+{#snippet boarded()}{#if s?.boarded}<Boarded s={s.boarded} {now} {writes} busy={cargo.busy} onsay={(body) => void changeCargo(body)} onseen={(id) => void boardedSeen(id)} />{/if}{/snippet}
+
 <div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none")}</p>
   {:else if things && !past && !kind && !sel && !all.length && !goneN && !s.gone_past && !bps?.have.some((b) => b.by !== "start") && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length && !(shop && inAll(shop) + shop.past + shop.back.length)}
+    {@render boarded()}
     <div class="wait">
       <p>{t("ledger.empty", { mining: toolName("mining"), refinery: toolName("refinery"), shopping: toolName("shopping") })}</p>
       {#if writes}<button type="button" class="set-btn" onclick={openAdd}>{t("ledger.add.title")}</button>{/if}
@@ -407,6 +417,7 @@
       </div>
     {/if}
     {#if listShown && !prints && !stands && !tracks}
+      {@render boarded()}
       {#if shop?.sold_ore}
         {@const ore = shop.sold_ore}
         <OreAsk seen={ore} {now} {writes} busy={cargo.busy} say={t("ledger.detail.open", { tool: toolName("mining") })} onsay={() => pickTool("mining")} onno={() => void changeCargo({ action: "not_sold", id: ore.id }, "mining")} />
@@ -419,7 +430,7 @@
 
       {#if listShown && tracks}
         <section class="card panel-frame results" aria-label={t("ledger.tracked.title")}>
-          <Tracked s={shop!} {writes} onclose={() => show({ past: "bought" })} />
+          <Tracked s={shop!} boards={s.boarded?.auto} {writes} onclose={() => show({ past: "bought" })} />
         </section>
       {:else if listShown && bought}
         <section class="card panel-frame results" aria-label={boughtName}>

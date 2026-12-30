@@ -104,6 +104,19 @@ class Ended(NamedTuple):
     whose: str | None
 
 
+class Boarding(NamedTuple):
+    """You walked aboard a ship, for the tools on this PC only (decision 466.1)."""
+
+    t: int
+    """When the game wrote it, so reading the line again is the same one."""
+    ship: str
+    owner: str
+    """Whose it is, by the handle in its comms channel."""
+    whose: str | None
+    """Your own handle then."""
+    place: str | None
+
+
 MAX_HELD = 8
 """Ship channels kept as still held: more than any carrier, the ship in its hangar and the
 vehicle in that one; a forgotten "left" never piles up past it."""
@@ -185,7 +198,13 @@ _INTERESTING = (
 )
 
 
-TIMED = ("incapacitated", "blueprint", "contract_complete", "contract_failed")
+TIMED = (
+    "incapacitated",
+    "blueprint",
+    "contract_complete",
+    "contract_failed",
+    "channel_join",
+)
 """Notices whose own time is kept: to know an echo, or the same line read again."""
 MAX_KNOWN = 200
 """Missions the log has said something about before they're accepted, or after."""
@@ -677,6 +696,8 @@ class LogState:
         """Everything this log says you bought, for the same."""
         self.sold: list[Sold | OreSold] = []
         """And everything it says you asked to sell."""
+        self.boarded: list[Boarding] = []
+        """Every ship it says you walked aboard, whoever's it was."""
         self._till = Till()
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
@@ -777,6 +798,7 @@ class LogState:
         # -- the ship you're aboard
         if k == "channel_join":
             key, a = (d["ship"], d["owner"]), self.aboard
+            self.boarded.append(Boarding(d.get("at", t), *key, self.handle, self._here()))
             self._held = [h for h in self._held if (h.ship, h.owner) != key]
             if a and (a.ship, a.owner) == key:
                 self._held.append(a)
@@ -821,9 +843,7 @@ class LogState:
             return []
         if k == "shop":
             if (one := self._till.take(d["line"], d["at"])) is not None:
-                landing = self._place_name(self.landing_id) if self.landing_id else None
-                here = landing or self._body_name(self.landing_id or self.body_id)
-                one = one._replace(place=here, whose=self.handle)
+                one = one._replace(place=self._here(), whose=self.handle)
                 (self.bought if isinstance(one, Bought) else self.sold).append(one)
             return []
         if k in ("contract_is", "shared_with_you"):
@@ -1119,6 +1139,11 @@ class LogState:
             body=body,
             aboard=self.aboard.model_copy() if self.aboard else None,
         )
+
+    def _here(self) -> str | None:
+        """Where you are, by name: the landing area, else the planet or moon."""
+        landing = self._place_name(self.landing_id) if self.landing_id else None
+        return landing or self._body_name(self.landing_id or self.body_id)
 
     def _place_name(self, raw: str) -> str | None:
         return self.names.place(raw) if self.names else None

@@ -13,6 +13,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
+| Ships you boarded | `toolboarded.py` | The question whether you own a ship you boarded, and adding it without asking |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
 | What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
 | Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
@@ -134,6 +135,7 @@ The Ledger's page has one set of filters (411.1), and a new kind joins it instea
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
 - **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
 - **`yours.called(name)`** is a name no other ship has, for one your tool adds.
+- **One under the player's name can still not be theirs** (466.1): rented or a loaner, by the player's word. `yours.rented(row)` says so (`Ledger.mark`, no tool's own details). It isn't in `ships()` or `models()`, but `named`, `of` and `destroyed` know it, since the player flies it.
 - **It stays yours** (380.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
 - **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (380.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.

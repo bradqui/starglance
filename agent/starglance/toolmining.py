@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, tenth
+from .gamelog import Boarding
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Activity, Ask, Worn, where_said
@@ -1250,7 +1251,14 @@ class Mining(Selling, Changing):
         return (self.ledger.called(self._left(bag["id"]) or "") or was) if was else None
 
     def _insert_ship(
-        self, name: str, type_: str, details: dict, source: str = "entered", whose=None
+        self,
+        name: str,
+        type_: str,
+        details: dict,
+        source: str = "entered",
+        whose=None,
+        *,
+        rented: bool = False,
     ) -> str:
         t = self._now()
         details = {k: v for k, v in details.items() if v is not None or k == "rack"}
@@ -1267,6 +1275,8 @@ class Mining(Selling, Changing):
                 tool="mining",
                 details=details,
             )
+            if rented:
+                self.sessions.yours.rent(db, cid)
             data = {"kind": "ship", "name": name, "source": source}
             self.event(db, "added", "container", cid, data, t, source)
         return cid
@@ -1274,7 +1284,8 @@ class Mining(Selling, Changing):
     def session_started(self, ship: str | None) -> None:
         """A mining session started in ``ship`` (the game's name for it, ``"MISC Prospector"``):
         if it isn't one of yours yet, it's added as a mining ship with no bags, so its own hold
-        counts until bags are added (decision 272.4). Never a carrier: you mine in it."""
+        counts until bags are added (decision 272.4). Never a carrier: you mine in it. Whether
+        you own one that's under your name is asked (decision 466.1)."""
         if not ship or self.store.newer or self._ship_named(ship) is not None:
             return
         words = ship.split()
@@ -1292,7 +1303,12 @@ class Mining(Selling, Changing):
                 self.event(db, "added", "container", owned, {"kind": "ship"}, self._now(), "seen")
             self.changed()
             return
-        self._insert_ship(name, ship, details, source="seen", whose=owner)
+        seen = self.sessions.boarded
+        rented = not owner and seen.not_owned(ship)
+        self._insert_ship(name, ship, details, source="seen", whose=owner, rented=rented)
+        if not owner and self.sessions.handle:
+            me, place = self.sessions.handle, self.sessions.place
+            self.sessions.aboard(Boarding(self._now(), ship, me, me, place))
         self.done(
             [
                 did(
@@ -2855,7 +2871,7 @@ class Mining(Selling, Changing):
                     "id": r["id"],
                     "name": r["name"],
                     "type": r["what"],
-                    "whose": None if self.sessions.yours.mine(r) else r["whose"],
+                    "whose": None if self.sessions.yours.mine(r) else r["whose"] or r["name"],
                     "role": d.get("role", "carrier"),
                     "rack": self._rack(r),  # None: not set yet (added by a session)
                     "room": self._room(r),
