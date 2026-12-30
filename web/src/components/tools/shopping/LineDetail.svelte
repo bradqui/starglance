@@ -3,12 +3,13 @@
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { shelfSaid } from "../../../lib/commodity";
   import { justBought, type Purchase } from "../../../lib/justbought";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
   import { lootPicks, lootPlaceSaid, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
-  import { forShips, canCraft, changeShopping, much, parsePrice, shopping, lineName, type Line, type Material } from "../../../lib/shopping.svelte";
+  import { addBlueprint, forShips, canCraft, changeShopping, much, parsePrice, shopping, lineName, type Line, type Material } from "../../../lib/shopping.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool } from "../../../lib/tools.svelte";
   import PlaceField from "../PlaceField.svelte";
@@ -24,7 +25,10 @@
 
   let {
     line,
+    list,
     materials,
+    printed,
+    onown,
     purchases,
     renew,
     now,
@@ -37,6 +41,12 @@
     onclose,
   }: {
     line: Line;
+    /** The list it's on. */
+    list: string;
+    /** The blueprint it wants is on that list too. */
+    printed: boolean;
+    /** You have that blueprint, by the game's id; null: that can't be said from here. */
+    onown: ((id: string) => void) | null;
     /** The list's, for one that's crafted. */
     materials: Material[];
     /** What the game's log says you bought. */
@@ -146,7 +156,7 @@
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("req.back") : t("kit.close")}</button>
 </div>
 {#snippet words()}
-  <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
+  <p class="sub">{shelfSaid(line.section, line.category, line.form)}</p>
   <h2 class="display">{lineName(line)}</h2>
   {#if line.ships}<p class="sub">{forShips(line)}</p>{/if}
 {/snippet}
@@ -179,6 +189,13 @@
 {#if line.craft && line.left}
   <section>
     <h3><span class="chip waychip craft">{t("req.way.craft")}</span><span class="sub">{t("req.craft.each", { time: craftTime(line.craft.s) })}</span></h3>
+    {#if line.blueprint}
+      <div class="print">
+        <span class="sub">{printed ? t("req.print.listed") : t("req.print.missing")}</span>
+        {#if writes && !printed}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => addBlueprint(line.blueprint!, list)}>{t("req.print.add")}</button>{/if}
+        {#if onown}<button type="button" class="set-btn small" onclick={() => onown(line.blueprint!)}>{t("req.print.own")}</button>{/if}
+      </div>
+    {/if}
     {#if renew}
       <p class="set-alert warn">
         {t("req.renew.note")}
@@ -389,7 +406,11 @@
   :global(:root:not([lang="en"])) .spot {
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   }
-  .form .set-btn {
+  /* A row of its own: "Mark as crafted" is wider than a field in some languages. (The amount's
+     own − and + are inside its field.) */
+  .form > .set-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
     justify-content: center;
   }
   .foot {
@@ -406,6 +427,13 @@
     list-style: none;
     margin: 0 0 8px;
     padding: 0;
+  }
+  .print {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin: 0 0 8px;
   }
   .after {
     margin: 8px 0;

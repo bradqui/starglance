@@ -9,24 +9,34 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import type { Recipe as Made } from "../../../lib/recipes";
   import { asPC } from "../../../lib/remote.svelte";
+  import { addBlueprint, addsTo, addToList, printOn, shopping, wantedOn } from "../../../lib/shopping.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import { nameSaid } from "../../../lib/twins";
   import Recipe from "../finder/Recipe.svelte";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
   import SectionTile from "../SectionTile.svelte";
+  import AddingTo from "../shopping/AddingTo.svelte";
+  import Amount from "../shopping/Amount.svelte";
 
-  let { of, s, all, now, prefs, back, writes, onpick, onclose }: { of: string; s: BlueprintsState; all: Blueprint[] | null; now: number; prefs: Prefs; back: boolean; writes: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
+  let { of, s, all, now, prefs, back, writes, adds, onpick, onclose }: { of: string; s: BlueprintsState; all: Blueprint[] | null; now: number; prefs: Prefs; back: boolean; writes: boolean; /** It can go on a list from here. */ adds: boolean; onpick: (key: string) => void; onclose: () => void } = $props();
 
   const unsure = $derived(of.startsWith("?") ? s.unsure.find((u) => u.name === of.slice(1)) : undefined);
   const have = $derived(s.have.find((b) => b.id === of));
   const b = $derived(have ?? all?.find((x) => x.id === of));
 
+  /** A list can craft it: what it adds is looked up among the Market's. */
+  const crafts = $derived(!!lists.state?.ready && !!lists.state.recipes);
+  /** The open lists that have the blueprint itself. */
+  const on = $derived(printOn(shopping.part, of));
+  /** How many to craft. */
+  let amount = $state(1);
   let made = $state.raw<Made | null>(null);
   const id = $derived(b?.id ?? "");
   $effect(() => {
     const asked = id;
     made = null;
+    amount = 1;
     if (!asked || !asPC()) return;
     let left = false;
     askRecipe(asked).then(
@@ -76,6 +86,24 @@
       <button type="button" class="set-btn" class:primary={!have} disabled={cargo.busy} onclick={() => changeCargo({ action: have ? "unlearned" : "learned", ids: [b.id] })}>{have ? t("ledger.blueprints.mine.no") : t("ledger.blueprints.mine.yes")}</button>
     </div>
   {/if}
+  {#if adds && (crafts || !have)}
+    {#each wantedOn(shopping.part, b) as w (w.list)}
+      <p class="sub"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: String(w.amount), met: String(w.met) }) : t("market.listed.wanted", { list: w.list, n: String(w.amount) })}</p>
+    {/each}
+    {#if !have}
+      {#each on as l (l.id)}<p class="sub"><span class="chip waychip listed">{t("market.listed.chip")}</span> {t("ledger.blueprints.on_list", { list: l.name })}</p>{/each}
+    {/if}
+    <div class="does addbar">
+      <AddingTo />
+      {#if !have}<button type="button" class="set-btn" disabled={shopping.busy || on.some((l) => l.id === addsTo()?.id)} onclick={() => addBlueprint(b.id)}>{t("ledger.blueprints.to_list")}</button>{/if}
+      {#if crafts}
+        <span class="craft">
+          <Amount label={t("market.add.how_many")} bind:value={amount} />
+          <button type="button" class="set-btn" disabled={shopping.busy} onclick={() => addToList({ item: b.id, amount, way: "craft" })}>{t("market.add.craft")}</button>
+        </span>
+      {/if}
+    </div>
+  {/if}
   <ItemText name={b.name} id={b.id} ship={false} />
   {#if made}<Recipe recipe={made} />{/if}
   {#if lists.state?.ready}
@@ -114,6 +142,16 @@
     align-items: center;
     gap: 6px 10px;
     margin: 10px 0;
+  }
+  .craft {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .addbar {
+    padding: 10px 0;
+    border-block: 1px solid var(--line);
   }
   .choice {
     all: unset;

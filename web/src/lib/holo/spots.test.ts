@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, dockDistance, faceOn, heldIn, middled, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
+import { closeUp, dockDistance, faceOn, heldIn, middled, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, stripUp, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -41,6 +41,12 @@ describe("turning to a mount", () => {
   });
   it("comes closer to one on a bigger ship, within reason", () => {
     expect([20, 44, 126].map(closeUp)).toEqual([1.45, 2, 2.6]);
+  });
+  it("comes closer still in a low strip, the more its height is what kept the ship small", () => {
+    const at = (w: number, h: number, y: number) => stripUp({ w, h, half: { x: 0.9, y, z: 1.2 }, pitch: 0.2, fov: 30 });
+    expect(at(348, 135, 0.1), "a flat ship fills it across already").toBe(1.25);
+    expect(at(348, 135, 0.5)).toBeGreaterThan(at(348, 186, 0.5));
+    expect(at(718, 90, 0.8)).toBe(1.9);
   });
   it("goes the short way round", () => {
     expect(shortWay(0.1, 2 * Math.PI - 0.1)).toBeCloseTo(-0.1);

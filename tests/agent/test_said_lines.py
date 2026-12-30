@@ -65,6 +65,7 @@ FROM = (
     "test_blueprints.py",
     "test_reputation.py",
     "test_sold.py",
+    "test_boarded.py",
     "test_said_lines.py::test_what_no_other_test_has_a_tool_say",
 )
 """The tests whose tools' lines are collected."""
@@ -206,7 +207,7 @@ def test_what_no_other_test_has_a_tool_say():
     assert out["said"] == as_a_page_would(out["said_told"])
     gun(shop, 1, lid)
     out = shop.do("got", need=material(shop, "Glowstone", lid)["id"], amount=2, ledger=False)
-    assert out["said"] == "Glowstone: 2 counted for this list only."
+    assert out["said"] == "Glowstone: 2 assigned to this list only."
     assert out["said_told"] == [
         {"code": "shopping.did_counted_here", "values": {"what": "Glowstone", "amount": 2}}
     ]
@@ -219,20 +220,20 @@ def test_what_no_other_test_has_a_tool_say():
     # several purchases put in the Ledger at once, a lot of a commodity in a mining ship,
     # and an amount in SCU counted for a list.
     for text, code, values, english in (
-        ("Something: back in Bought.", "bought.did_back_in_bought_unnamed", {}, None),
-        ("Something: not for a list.", "bought.did_not_for_list_unnamed", {}, None),
+        ("Unnamed item: purchase restored.", "bought.did_back_in_bought_unnamed", {}, None),
+        ("Unnamed item: not assigned to a list.", "bought.did_not_for_list_unnamed", {}, None),
         (
-            "Something: rented, so it isn't one of your ships.",
+            "Unnamed item marked as rented.",
             "bought.did_rented_unnamed",
             {},
             None,
         ),
-        ("Something: taken back.", "bought.did_taken_back_unnamed", {}, None),
+        ("Unnamed item: purchase removed.", "bought.did_taken_back_unnamed", {}, None),
         (
-            "{count} purchases are in the Ledger.",
+            "{count} purchases added to the Ledger.",
             "bought.did_kept_purchases",
             {"count": 3},
-            "3 purchases are in the Ledger.",
+            "3 purchases added to the Ledger.",
         ),
         (
             "{lot_scu} SCU of {what} in {ship}.",
@@ -247,10 +248,10 @@ def test_what_no_other_test_has_a_tool_say():
             "2.50 SCU of Example Scrap in MOLE;",
         ),
         (
-            "{what}: {amount} SCU counted for {list}.",
+            "{what}: {amount} SCU assigned to {list}.",
             "shopping.did_counted_scu",
             {"what": "Glowstone", "amount": 2, "list": "Example Heron"},
-            "Glowstone: 2 SCU counted for Example Heron.",
+            "Glowstone: 2 SCU assigned to Example Heron.",
         ),
     ):
         said = did(text, code, **values)
@@ -265,25 +266,25 @@ def test_what_no_other_test_has_a_tool_say():
         (["Titanium", "Copper", "Glowstone"], "Titanium and Copper and Glowstone"),
     ):
         said = did(
-            "Not all of its {materials} was counted here.",
+            "Some of its {materials} wasn't assigned here.",
             "shopping.did_not_all_counted",
             materials=Names(metals, joined=" and "),
         )
-        assert said == f"Not all of its {joined} was counted here."
+        assert said == f"Some of its {joined} wasn't assigned here."
     said = did(
-        "Couldn't read the SCU of {lines}: type it in.",
+        "SCU not read for {lines}. Enter it manually.",
         "capture.note_scu_unread",
         lines=Names(["Gold 640", "Quartz"], joined=", "),
     )
-    assert said == "Couldn't read the SCU of Gold 640, Quartz: type it in."
+    assert said == "SCU not read for Gold 640, Quartz. Enter it manually."
     said = did(
-        "{what} read as {quality}, and you have {what} {had}: check which the game shows.",
+        "{what} read as {quality}. You have {what} {had}. Check which one the game shows.",
         "capture.note_one_digit_off",
         what="Gold",
         quality=302,
         had=AnyOf([382, 392, 802]),
     )
-    assert "you have Gold 382 or 392 or 802:" in said
+    assert "You have Gold 382 or 392 or 802." in said
     said = did(
         "Sold {scu} SCU of {what} for {auec} aUEC.",
         "sales.did_sold",

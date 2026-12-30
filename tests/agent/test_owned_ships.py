@@ -121,7 +121,7 @@ def test_a_ship_has_your_name_for_it_and_no_two_the_same(tools):
     out = do(tools, "rename", id=second, name="  Night   Kite ")
     row = tools.ledger.entry(second)
     assert (row["name"], row["what"]) == ("Night Kite", "Test Kite")
-    with pytest.raises(ValueError, match="another ship"):
+    with pytest.raises(ValueError, match="already in use"):
         do(tools, "rename", id=first, name="night kite")
     do(tools, "undo", rev=out["undo"])
     assert tools.ledger.entry(second)["name"] == "Test Kite 2"

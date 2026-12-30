@@ -138,14 +138,17 @@ def test_an_odd_amount_is_refused_and_changes_nothing(shop, amount):
 def test_what_cant_be_done_says_why(shop):
     lid = shop.add(SHIELD, 9999)["list"]
     for wrong, why in [
-        (lambda: shop.add(SHIELD, 1, lid), "the most"),
-        (lambda: shop.add(COLA, 1, lid, way="buy", shop=3), "doesn't list it"),
-        (lambda: shop.do("add", list=lid, item="uex-i999", amount=1), "doesn't list that"),
-        (lambda: shop.do("amount", need="gone", amount=1), "gone"),
+        (lambda: shop.add(SHIELD, 1, lid), "at most"),
+        (lambda: shop.add(COLA, 1, lid, way="buy", shop=3), "No longer listed"),
+        (
+            lambda: shop.do("add", list=lid, item="uex-i999", amount=1),
+            "No longer listed in the Market",
+        ),
+        (lambda: shop.do("amount", need="gone", amount=1), "not found on the list"),
         (lambda: shop.do("list_add", name="  "), "a name"),
         (lambda: shop.do("nonsense"), "Bad request"),
         (lambda: shop.do("__init__"), "Bad request"),
-        (lambda: shop.do("plan", list="gone"), "gone"),
+        (lambda: shop.do("plan", list="gone"), "List not found"),
     ]:
         with pytest.raises(ValueError, match=why):
             wrong()
@@ -209,7 +212,7 @@ def test_a_ship_you_got_can_hold_things_and_each_is_its_own(shop):
     assert shop.line("Example Heron")["left"] == 0 and shop.view()["spent"] == 10
     with shop.store.write() as db:
         shop.led.add(db, "bag", "Bag", t=1, source="entered", name="Pod 1", inside=ships[0]["id"])
-    with pytest.raises(ValueError, match="things in Example Heron"):
+    with pytest.raises(ValueError, match="Example Heron isn't empty"):
         shop.do("forget", holding=ships[0]["id"])
 
 
@@ -225,7 +228,7 @@ def test_what_another_tool_added_counts_and_stays_its_own(shop):
     assert mine["id"] == eid and not mine["entered"], "one that isn't here yet isn't offered"
     shop.do("use", need=line["id"], holding=eid)
     assert shop.line("Example Heron")["met"] == 1
-    with pytest.raises(ValueError, match="Another tool"):
+    with pytest.raises(ValueError, match="Managed by another tool"):
         shop.do("forget", holding=eid)
     assert shop.led.details(shop.led.entry(eid), "mining") == {"rack": 2}
 
@@ -292,9 +295,9 @@ def test_part_of_an_scu_is_part_of_an_scu(shop):
         shop.do("use", need="n", holding=h["id"])
     line = shop.line("Gold")
     assert (line["met"], line["left"]) == (0.12, 0) and line["have"][0]["n"] == 1.93
-    with pytest.raises(ValueError, match="all of those already"):
+    with pytest.raises(ValueError, match="All of these are owned"):
         shop.do("got", need="n", amount=1)
-    assert shop.do("amount", need="n", amount=0.5)["said"] == "Gold: 0.5 SCU wanted."
+    assert shop.do("amount", need="n", amount=0.5)["said"] == "Gold: 0.5 SCU needed."
 
 
 def test_more_than_the_line_needs_is_free_for_another_list(shop):
@@ -330,7 +333,7 @@ def test_something_else_cant_be_counted_for_a_line(shop):
     lid = shop.add(SHIELD)["list"]
     shop.add(COLA, 1, lid)
     shop.do("got", need=shop.line(COLA)["id"], amount=3)
-    with pytest.raises(ValueError, match="can't be counted"):
+    with pytest.raises(ValueError, match="Can't be assigned"):
         cola = shop.line(COLA)["got"][0]["id"]
         shop.do("use", need=shop.line(SHIELD)["id"], holding=cola)
 
@@ -350,7 +353,7 @@ def test_minings_ore_is_never_touched(shop):
         shop.led.put_at(db, "ARC-L1", (SHIELD, "ore", None), 5, {}, source="entered", t=1)
     shop.add(SHIELD)
     assert shop.line(SHIELD)["have"] == []
-    with pytest.raises(ValueError, match="Another tool"):
+    with pytest.raises(ValueError, match="Managed by another tool"):
         shop.do("forget", holding=shop.led.entries("ore")[0]["id"])
 
 
@@ -432,7 +435,7 @@ def test_undo_is_refused_when_what_it_touched_changed_since(shop):
         shop.do("undo", rev=out["undo"])
     with shop.store.write() as db:
         shop.led.set_details(db, eid, "mining", rack=2)
-    with pytest.raises(ValueError, match="changed since"):
+    with pytest.raises(ValueError, match="Changed since"):
         shop.do("undo", rev=out["undo"])
     assert before["needs"] == everything(shop)["needs"] and shop.led.entry(eid)
 
@@ -566,7 +569,7 @@ def test_the_pc_changes_lists_over_http(tmp_path, monkeypatch, cat):
                 assert (await post(action="list_add", name="A"))[0] == 503
                 server.tools = ToolSessions(ToolStore(None))
                 status, out = await post(action="list_add", name="Outfit")
-                assert status == 200 and out["said"] == "Outfit is ready to fill."
+                assert status == 200 and out["said"] == "Outfit created."
                 item = {"list": out["list"], "item": str(uuid.UUID(int=1)), "amount": 1}
                 status, said = await post(action="add", **item)
                 assert status == 400 and "Market" in said["error"], "no price lists yet"

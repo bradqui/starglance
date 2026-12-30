@@ -63,7 +63,7 @@ from urllib.parse import urlencode
 from aiohttp import WSMsgType, web
 from starglance_shared import Event, Snapshot
 from starglance_shared.pagepolicy import page_policy
-from starglance_shared.prices import MAX_ROWS
+from starglance_shared.prices import MATERIALS, MAX_ROWS
 from starglance_shared.webfiles import page_file
 
 from . import __version__, kept, localcall, looks, paths, winenv, words
@@ -71,6 +71,8 @@ from .errors import Invalid, answer, back, beside, failed, refusal, said, wrong
 from .report import Reports
 from .runtime import Pipeline
 from .spacedock import LIVERY, Dock, Yours
+from .toolledger import COMMODITY
+from .toolmaterials import ORES, Materials, ore_of, sells
 from .toolregistry import TOOLS
 
 if TYPE_CHECKING:
@@ -372,6 +374,7 @@ class LocalServer:
                 web.get("/api/lists", self._lists),
                 web.post("/api/lists", self._lists_set),
                 web.get("/api/finder/search", self._finder_search),
+                web.get("/api/refineries", self._refineries),
                 web.get("/api/finder/item", self._finder_item),
                 web.get("/api/finder/ships", self._finder_ships),
                 web.post("/api/finder/mounts", self._finder_mounts),
@@ -1058,13 +1061,13 @@ class LocalServer:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
-        if on:
+        if on and body.get("for") not in ("refinery", "mining"):  # they show nothing of it
             self._read_game()
         return web.json_response(self.lists.state())
 
     def _read_game(self) -> None:
         """What the Market shows from the game's own files: read now, once per build."""
-        for reading in (self.recipes, self.ships, self.loot):
+        for reading in (self.recipes, self.ships, self.loot, self.goods):
             if reading is not None:
                 reading.touch()
 
@@ -1074,7 +1077,7 @@ class LocalServer:
 
     async def _finder_search(self, request: web.Request) -> web.Response:
         if self.lists is None or self.lists.catalog is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         ask = request.query
         fits = ask.get("fits", "")
         self._want_mounts(fits)
@@ -1083,37 +1086,64 @@ class LocalServer:
             v = ask.get(name, "")
             return int(v) if v.isdecimal() and len(v) < 7 else default
 
-        return web.json_response(
-            self.lists.catalog.search(
-                self._where(),
-                q=ask.get("q", "")[:80],
-                section=ask.get("section", ""),
-                category=ask.get("category", ""),
-                way=ask.get("way", ""),
-                here=ask.get("here") == "1",
-                ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
-                only=self.lists.fitting(fits) if fits else None,
-                sort=ask.get("sort", "near"),
-                offset=number("offset", 0),
-                limit=number("limit", 40),
-            )
+        found = self.lists.catalog.search(
+            self._where(),
+            q=ask.get("q", "")[:80],
+            section=ask.get("section", ""),
+            category=ask.get("category", ""),
+            way=ask.get("way", ""),
+            here=ask.get("here") == "1",
+            ids=ask["ids"][:4000].split(",")[:MAX_ROWS] if "ids" in ask else None,
+            only=self.lists.fitting(fits) if fits else None,
+            sort=ask.get("sort", "near"),
+            offset=number("offset", 0),
+            limit=number("limit", 40),
         )
+        rows = [{**r, **self._label(r)} for r in found["rows"]]
+        return web.json_response({**found, "rows": rows})
+
+    async def _refineries(self, request: web.Request) -> web.Response:
+        """Every refinery with its bonuses, how far it is, and what the refined material sells for.
+        ``place``: from there instead of where the game says the player is. Which is best is
+        worked out on the page, which has the ore."""
+        if self.lists is None or self.lists.refineries is None:
+            return refusal(409, "No price lists yet.", "finder.no_lists")
+        known = self.lists.refineries
+        materials = self.tools.bought.materials if self.tools is not None else Materials({})
+        found = known.near(
+            self._where(), request.query.get("place", "")[:80], ore=lambda n: ore_of(materials, n)
+        )
+        ores = {*ORES, *(o for r in found["refineries"] for o in r["bonus"])}
+        return web.json_response({**found, "sells": sells(materials, known.sells, ores)})
 
     async def _finder_item(self, request: web.Request) -> web.Response:
         if "about" in request.query:
             return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         tid = request.query.get("id", "")
         item = self.lists.catalog.item(tid, self._where())
         if item is None:
             return refusal(
                 404,
-                "Nobody sells that now, and the game's files don't say how to get it.",
+                "No source data available.",
                 "finder.not_sold",
             )
         fits = self.lists.goes_on(tid, self._your_ships())
-        return web.json_response({**item, "fits": fits, "stats": self.lists.stats(tid)})
+        more = {"fits": fits, "stats": self.lists.stats(tid), **self._label(item)}
+        return web.json_response({**item, **more})
+
+    def _label(self, thing: dict) -> dict:
+        """What a commodity is, as in the Ledger (decision 484.1): ``form`` is ore, refined, or
+        neither. ``piece``: it's mined by hand, so counted in pieces and never by the SCU
+        (468.1), and this is the id a list has it by."""
+        if self.tools is None or thing["section"] != MATERIALS:
+            return {"piece": None, "form": None}
+        shop, listed = self.tools.bought, self.lists.catalog.get(thing["id"])
+        if (one := shop.piece(thing["name"])) is not None:
+            return {"piece": one[1], "form": None, "boxes": shop.market.boxed(one[0]) is not None}
+        kind = shop.materials.listed(listed.name, listed.id, listed.form).kind
+        return {"piece": None, "form": kind if kind != COMMODITY else None}
 
     def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for
@@ -1283,6 +1313,9 @@ class LocalServer:
         typed and with no price lists. The first one waits for the game's files to be read."""
         ask, text = request.query, None
         name, tid = ask["about"][:120], ask.get("id", "")[:80]
+        catalog = self.lists.catalog if self.lists is not None else None
+        if catalog is not None:
+            tid = catalog.game_id(tid) or tid  # a gem's own words are the item's
         if self.descriptions is not None and name.strip():
             text = await self.descriptions.of(name, tid, ship=ask.get("ship") == "1")
         return web.json_response({"text": text})

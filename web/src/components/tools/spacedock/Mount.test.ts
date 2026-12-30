@@ -11,7 +11,7 @@ describe("a mount's row", () => {
   it("is a button only when it can be changed, and says when it's part of the ship", () => {
     const html = page(mount("0", "Example Turret", { fixed: true, on: [gun] }));
     expect([...html.matchAll(/<button[^>]*data-at="([^"]+)"/g)].map((m) => m[1])).toEqual(["0.0"]);
-    expect(html).toContain("Part of the ship");
+    expect(html).toContain("Fixed");
     expect(html.match(/<rect /g)).toHaveLength(1); // the lock, once
   });
   it("shows the picked one by another sign too, not only by color", () => {

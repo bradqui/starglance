@@ -25,7 +25,7 @@ describe("what you bought", () => {
   it("is all there, unless a search says otherwise: one nobody can name too", () => {
     const rows = [bought("a"), bought("b", { name: null, kind: null }), bought("c", { asks: true }), bought("d", { became: "used" })];
     expect(findBought(state(), rows, " ")).toHaveLength(4);
-    expect(findBought(state(), rows, "something SHOP").map((p) => p.id)).toEqual(["b"]);
+    expect(findBought(state(), rows, "unnamed ITEM").map((p) => p.id)).toEqual(["b"]);
     expect(findBought(state(), rows, "drinks station")).toHaveLength(3);
   });
   it("has each one once when the older ones overlap, or one was taken back", () => {
@@ -44,22 +44,22 @@ describe("what you bought", () => {
     const first = firstRows(byDay(all, NOON), 1);
     expect(first.map((d) => [d.rows.length, daySaid(d)]), "the rest of the day is only further down").toEqual([[1, "12,930 aUEC"]]);
   });
-  it("is filtered by the Ledger's kinds, with those of What's tracked under Items", () => {
+  it("is filtered by the Ledger's kinds, with those of Tracking under Items", () => {
     const rows = [
       bought("cola"), bought("pistol", { kind: "parts" }), bought("suit", { kind: "ships" }), bought("rover", { kind: "ships", thing: "ship" }),
       bought("scrap", { kind: "rest", thing: "commodity", unit: "SCU" }), bought("odd", { kind: null, thing: null, name: null }), bought("mine", { kind: null, name: "My thing" }),
     ];
     const line = (whole: boolean) => boughtKinds(state(), rows, whole).map((x) => [x.under ? `- ${x.label}` : x.label, x.n]);
-    expect(line(true)).toEqual([["Items", 4], ["- Ship parts and weapons", 1], ["- Food and drinks", 1], ["Ships", 1], ["Material", 1], ["Kind not known", 2]]);
+    expect(line(true)).toEqual([["Items", 4], ["- Ship parts and weapons", 1], ["- Food and drinks", 1], ["Ships", 1], ["Commodities", 1], ["Unknown type", 2]]);
     expect(line(false).every((x) => x[1] === null), "no numbers as long as some aren't here").toBe(true);
     expect(rows.filter((p) => ofKind(p, "")).length).toBe(7);
     expect([untold(rows, ""), untold(rows, "item"), untold(rows, "item:food"), untold(rows, "?")]).toEqual([0, 1, 2, 0]);
   });
   it("says what waits for you before what's settled", () => {
     expect(mark(bought("a"))).toBeNull();
-    expect(mark(bought("a", { name: null }))?.text).toBe("No name yet");
-    expect(mark(bought("a", { asks: true }))?.text).toBe("Is it yours?");
-    expect(mark(bought("a", { entries: ["x"], wanted: [need] }))?.text).toBe("A list wants it");
+    expect(mark(bought("a", { name: null }))?.text).toBe("Unnamed");
+    expect(mark(bought("a", { asks: true }))?.text).toBe("Bought or rented?");
+    expect(mark(bought("a", { entries: ["x"], wanted: [need] }))?.text).toBe("Needed on a list");
     expect(mark(bought("a", { entries: ["x"], counts: [need] }))?.text).toBe("On a list");
     expect(mark(bought("a", { entries: ["x"], counts: [{ ...need, done: true }] }))?.text, "that list is finished").toBe("In the Ledger");
     expect(mark(bought("a", { entries: ["x"], counts: [{ ...need, done: true }, need] }))?.text).toBe("On a list");
@@ -79,20 +79,20 @@ describe("this purchase", () => {
     expect([bought("a", { name: null }), bought("a", { asks: true }), bought("a", { became: "rented" })].some(canAdd)).toBe(false);
   });
   it("says why it isn't in the Ledger, and never what a later switch says", () => {
-    expect(whyNot(state(), bought("a"))).toBe("Food and drinks aren't tracked, so it isn't in the Ledger.");
-    expect(whyNot(state(), bought("a", { kind: "wear" }))).toBe("Clothing isn't tracked, so it isn't in the Ledger.");
-    expect(whyNot(state(), bought("a", { tracked: true }))).toBe("It isn't in the Ledger.");
-    expect(whyNot(state(), bought("a", { kind: "parts" }))).toMatch(/^You chose not to/);
-    expect(whyNot(state(), bought("a", { kind: null }))).toMatch(/^Nobody knows/);
+    expect(whyNot(state(), bought("a"))).toBe("Not in the Ledger: tracking is off for Food and drinks");
+    expect(whyNot(state(), bought("a", { kind: "wear" }))).toBe("Not in the Ledger: tracking is off for Clothing");
+    expect(whyNot(state(), bought("a", { tracked: true }))).toBe("Not in the Ledger");
+    expect(whyNot(state(), bought("a", { kind: "parts" }))).toMatch(/tracking is off for this item$/);
+    expect(whyNot(state(), bought("a", { kind: null }))).toMatch(/unknown type$/);
   });
 });
 
 describe("from now on", () => {
   it("is as the kind is, unless the item has a choice of its own", () => {
-    expect(trackedBy(state(), bought("a"))).toBe("Counts from the next one you buy. Now as for all food and drinks.");
+    expect(trackedBy(state(), bought("a"))).toBe("Applies to future purchases. Currently follows food and drinks.");
     const s = state({ own: [{ item: "cola", name: "Fernway Cola", kind: "food", on: true }] });
-    expect(trackedBy(s, bought("a", { tracked: true }))).toBe("Counts from the next one you buy. Your choice for this item: food and drinks are off.");
-    expect(trackedBy(state(), bought("a", { kind: "ships" }))).toContain("It asks each time");
+    expect(trackedBy(s, bought("a", { tracked: true }))).toBe("Applies to future purchases. Set for this item: food and drinks are off.");
+    expect(trackedBy(state(), bought("a", { kind: "ships" }))).toContain("Always asks");
     expect(trackedBy(state(), bought("a", { kind: null, name: null }))).toContain("once it has a name");
   });
   it("needs no choice where the kind says the same", () => {
@@ -113,9 +113,9 @@ describe("from now on", () => {
     for (const id of ["ammo", "meds", "food"]) expect(words[`ledger.bought.about_used.${id}`], id).toContain(words[`ledger.bought.about.${id}`]);
     expect([kindName({ id: "food", label: "As the agent says it", on: false }), kindName({ id: "new", label: "A new kind", on: false })]).toEqual(["Food and drinks", "A new kind"]);
   });
-  it("says that the game doesn't tell when something is used, only while it's tracked", () => {
-    expect(aboutKind({ id: "food", label: "", on: true })).toContain("press Used");
-    expect(aboutKind({ id: "food", label: "", on: false })).not.toContain("press Used");
+  it("says how to say that something is used, only while it's tracked", () => {
+    expect(aboutKind({ id: "food", label: "", on: true })).toContain("Mark it as Used");
+    expect(aboutKind({ id: "food", label: "", on: false })).not.toContain("Mark it as Used");
     expect(aboutKind({ id: "new", label: "", on: false })).toBe("");
   });
 });

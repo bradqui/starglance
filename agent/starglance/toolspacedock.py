@@ -51,7 +51,7 @@ class Spacedock(Changing):
     def _row(self, lid: str) -> sqlite3.Row:
         row = self.db.execute("SELECT * FROM loadouts WHERE id = ?", (lid,)).fetchone()
         if row is None:
-            raise Invalid("That loadout isn't there any more.", "spacedock.loadout_gone")
+            raise Invalid("Loadout not found.", "spacedock.loadout_gone")
         return row
 
     def _ship_of(self, row: sqlite3.Row) -> str | None:
@@ -240,7 +240,7 @@ class Spacedock(Changing):
         if len(rack.full) == 1:
             out.append(
                 did(
-                    "{bags} has ore in it, so it stays on.",
+                    "{bags} stays on: contains ore.",
                     "spacedock.did_full_pod_stays",
                     bags=pods_said(self.ledger, rack.full),
                 )
@@ -248,19 +248,17 @@ class Spacedock(Changing):
         elif rack.full:
             out.append(
                 did(
-                    "{bags} have ore in them, so they stay on.",
+                    "{bags} stay on: contain ore.",
                     "spacedock.did_full_pods_stay",
                     bags=pods_said(self.ledger, rack.full),
                 )
             )
         if rack.over == 1:
-            out.append(
-                did("The rack has no room for 1 of its pods.", "spacedock.did_no_room_for_pod")
-            )
+            out.append(did("1 pod not equipped: rack full.", "spacedock.did_no_room_for_pod"))
         elif rack.over:
             out.append(
                 did(
-                    "The rack has no room for {count} of its pods.",
+                    "{count} pods not equipped: rack full.",
                     "spacedock.did_no_room_for_pods",
                     count=rack.over,
                 )
@@ -278,9 +276,7 @@ class Spacedock(Changing):
         mounts = getattr(getattr(ask.desk, "lists", None), "mounts", None)
         known = mounts.ships.get(cls) if mounts is not None else None
         if known is None:
-            raise Invalid(
-                "Get the ship's mounts first: a loadout goes by them.", "spacedock.no_mounts"
-            )
+            raise Invalid("No mount data yet. A loadout needs it.", "spacedock.no_mounts")
         return facts, ship, facts.full(known)
 
     def _for(self, ask: Ask, cls: str) -> str | None:
@@ -293,7 +289,7 @@ class Spacedock(Changing):
         model = yours.model(row) if row is not None else None
         if model is None or model.cls != cls:
             raise Invalid(
-                "That isn't a ship of yours of that model.", "spacedock.not_your_ship_of_model"
+                "Not one of your ships of that model.", "spacedock.not_your_ship_of_model"
             )
         return sid
 
@@ -303,9 +299,7 @@ class Spacedock(Changing):
         taken = {r["name"].casefold() for r in self._rows() if r["cls"] == cls and r["id"] != but}
         if name:
             if name.casefold() in taken:
-                raise Invalid(
-                    "There's another loadout called {name}.", "spacedock.name_taken", name=name
-                )
+                raise Invalid("Name already in use: {name}.", "mining.ship_name_taken", name=name)
             return name
         n = 1
         while f"loadout {n}" in taken:
@@ -317,7 +311,7 @@ class Spacedock(Changing):
     ) -> str:
         if len(self._rows()) >= MOST:
             raise Invalid(
-                "There are {most} loadouts already. Delete one first.",
+                "{most} loadouts at most. Delete one first.",
                 "spacedock.too_many",
                 most=MOST,
             )
@@ -351,13 +345,13 @@ class Spacedock(Changing):
             lid = self._new(db, touched, t, cls, ship, name, parts, livery)
             if source is not None:
                 said = did(
-                    "Started {name}, a copy of {source}.",
+                    "{name} created from {source}.",
                     "spacedock.did_started_copy",
                     name=name,
                     source=source["name"],
                 )
             else:
-                said = did("Started {name}.", "spacedock.did_started", name=name)
+                said = did("{name} created.", "spacedock.did_started", name=name)
             return self._said(said, lid, {"cls": cls, "name": name})
 
         return self._change("made", work)
@@ -383,7 +377,7 @@ class Spacedock(Changing):
             off += came
             done += 1
         if not done:
-            raise Invalid("That's in all of them already.", "spacedock.in_all_already")
+            raise Invalid("Already on all these mounts.", "spacedock.in_all_already")
 
         def work(db, touched, t):
             if row is None:
@@ -398,13 +392,11 @@ class Spacedock(Changing):
             said = self._fitted_said(name, facts.part(part), done)
             names = [p.name for c in off if (p := facts.part(c)) is not None and p.name]
             if len(names) == 1:
-                came = did(
-                    "{part} came off with what was there.", "spacedock.did_came_off", part=names[0]
-                )
+                came = did("{part} unequipped with it.", "spacedock.did_came_off", part=names[0])
                 said = sentences(said, came)
             elif names:
                 came = did(
-                    "{count} parts came off with what was there.",
+                    "{count} parts unequipped with it.",
                     "spacedock.did_came_off_many",
                     count=len(names),
                 )
@@ -417,17 +409,17 @@ class Spacedock(Changing):
     def _fitted_said(name: str, here: Part | None, done: int) -> Did:
         """What a part in a place says, or in several; none (``here``) is one taken out."""
         if here is None:
-            return did("{loadout}: taken out.", "spacedock.did_taken_out", loadout=name)
+            return did("{loadout}: part unequipped.", "spacedock.did_taken_out", loadout=name)
         if done > 1:
             return did(
-                "{loadout}: {count} × {part} fitted.",
+                "{loadout}: {count} × {part} equipped.",
                 "spacedock.did_fitted_many",
                 loadout=name,
                 count=done,
                 part=here.name,
             )
         return did(
-            "{loadout}: {part} fitted.", "spacedock.did_fitted", loadout=name, part=here.name
+            "{loadout}: {part} equipped.", "spacedock.did_fitted", loadout=name, part=here.name
         )
 
     def do_livery(self, ask: Ask) -> dict:
@@ -440,11 +432,11 @@ class Spacedock(Changing):
         livery = next((p._asdict() for p in made if p.id == want), None)
         if want and livery is None:
             raise Invalid(
-                "FleetYards doesn't list that livery for this ship any more.",
+                "Livery no longer listed on FleetYards.",
                 "spacedock.livery_gone",
             )
         if livery == (self._livery(row) if row is not None else None):
-            raise Invalid("That's on it already.", "spacedock.livery_on_already")
+            raise Invalid("This livery is already equipped.", "spacedock.livery_on_already")
         whose = self._for(ask, cls) if row is None else None
 
         def work(db, touched, t):
@@ -481,10 +473,10 @@ class Spacedock(Changing):
     def do_rename(self, ask: Ask) -> dict:
         row = self._row(ask.text("id"))
         if not ask.text("name").strip():
-            raise Invalid("A loadout needs a name.", "spacedock.no_name")
+            raise Invalid("Enter a name.", "spacedock.no_name")
         name = self._name(ask.text("name"), row["cls"], but=row["id"])
         if name == row["name"]:
-            raise Invalid("Nothing is changed.", "mining.nothing_changed")
+            raise Invalid("No changes.", "mining.nothing_changed")
 
         def work(db, touched, t):
             lid = touched("loadouts", row["id"])
@@ -517,7 +509,7 @@ class Spacedock(Changing):
             raise Invalid("Which of your ships?", "spacedock.which_ship")
         if row is not None and row["ship_id"] != ship and self._ship_of(row) is not None:
             raise Invalid(
-                "That loadout is another ship's. Copy it first.", "spacedock.another_ships"
+                "This loadout belongs to another ship. Copy it first.", "spacedock.another_ships"
             )
         whose = self.ledger.entry(ship, "ship")
         name = whose["name"]
@@ -525,7 +517,7 @@ class Spacedock(Changing):
         todo = self._moves(getattr(ask.desk, "lists", None), whose, cls, row)
         already = [r["id"] for r in was] == ([row["id"]] if row is not None else [])
         if already and not todo:
-            raise Invalid("That's what's on it already.", "spacedock.on_already")
+            raise Invalid("This loadout is already equipped.", "spacedock.on_already")
 
         def work(db, touched, t):
             for r in was:
@@ -541,7 +533,7 @@ class Spacedock(Changing):
             data = {"ship": ship, "loadout": row["id"] if row is not None else None}
             if todo is None:
                 not_moved = did(
-                    "Its parts aren't moved in the Ledger: the ship's mounts aren't here.",
+                    "Parts not moved in the Ledger. No mount data available.",
                     "spacedock.did_parts_not_moved",
                 )
                 said = sentences(said, not_moved)
@@ -564,14 +556,23 @@ class Spacedock(Changing):
         """That a loadout is on a ship, by its name, or (none) what the ship comes with;
         ``already``: it was, and this only takes up what changed since."""
         if called is None and already:
-            return did("What it comes with is on {ship}.", "spacedock.did_stock_on", ship=ship)
+            return did("Stock loadout updated on {ship}.", "spacedock.did_stock_on", ship=ship)
         if called is None:
             return did(
-                "What it comes with is on {ship} now.", "spacedock.did_stock_on_now", ship=ship
+                "Stock loadout marked as equipped on {ship}.",
+                "spacedock.did_stock_on_now",
+                ship=ship,
             )
         if already:
-            return did("{loadout} is on {ship}.", "spacedock.did_on", loadout=called, ship=ship)
-        return did("{loadout} is on {ship} now.", "spacedock.did_on_now", loadout=called, ship=ship)
+            return did(
+                "{loadout} updated on {ship}.", "spacedock.did_on", loadout=called, ship=ship
+            )
+        return did(
+            "{loadout} marked as equipped on {ship}.",
+            "spacedock.did_on_now",
+            loadout=called,
+            ship=ship,
+        )
 
     def _where(self, ship: sqlite3.Row) -> tuple[str | None, str | None]:
         """Where a ship is: what it's in, by its name, or its place; neither when nobody said."""

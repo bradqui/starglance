@@ -27,6 +27,17 @@ MAX_ROWS = 100
 SHIPS = "Ships and vehicles"
 MATERIALS = "Commodities"
 OTHER = "Other"
+GROWN = "Plants and animals"
+"""The group of what only the game's files have by the piece: ``uex.KINDS`` says it of the rest."""
+HAND, PICKED, EACH = "hand", "picked", "each"
+"""A commodity's forms: mined by hand, so had in pieces and not by the SCU; and picked up the same
+way, by a source that doesn't say it's raw, so it's that unless it's one of the ores. ``EACH``:
+shops sell it one by one too, which is an entry of its own (decision 488.2)."""
+CARGO = "Cargo"
+"""The game's type for goods in a box."""
+MISSPELLED = {"Caranite": "Carinite"}
+"""One gem a source has twice, by two spellings. The game and that source's own prices have only the
+second (decision 486.2). The owner's exception for this pair: every other name stays as it came."""
 """The section of something that's like nothing the shops sell."""
 CRAFT, LOOT = "craft", "loot"
 _ARMOR, _GUNS, _SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
@@ -113,6 +124,8 @@ class Price(NamedTuple):
     source: str
     box: int = 0
     """Material: the price is for 1 SCU, and this is the smallest box it's sold in."""
+    boxes: tuple[int, ...] = ()
+    """And every size of box, smallest first, where the source says."""
 
     def takes(self, n: float) -> float:
         """How much has to be bought there to have ``n``: whole boxes."""
@@ -144,6 +157,11 @@ class Thing:
     cargo: int = 0
     """A ship's SCU of cargo, which is all its ``note`` says ("96 SCU of cargo"): the number
     by itself, for a page in another language to say."""
+    form: str = ""
+    """What a source says a commodity is: ``ore``, ``refined``, ``HAND``, ``PICKED``, ``EACH``, or
+    nothing."""
+    aka: tuple[str, ...] = ()
+    """Other spellings it's found by."""
 
 
 class Catalog:
@@ -157,6 +175,7 @@ class Catalog:
         things: Iterable[Thing],
         *,
         materials: Iterable[Thing] = (),
+        also: dict[str, Thing] | None = None,
         old_days: dict[str, int] | None = None,
         patch: Patch | None = None,
         clock: Callable[[], float] = time.time,
@@ -165,6 +184,9 @@ class Catalog:
         self.things = {t.id: t for t in things if t.offers}
         self.recipes: dict[str, dict] = {}
         """By the thing's id here (``craft``)."""
+        self.blueprints: dict[str, str] = {}
+        """And whose recipe that is, by the game's id: the shops' lists have some things by a
+        number or a name of their own."""
         self.unsold: dict[str, Thing] = {}
         """What's crafted or looted and nobody sells. Apart from ``things``, which all have
         prices."""
@@ -177,15 +199,33 @@ class Catalog:
         self._twins: set[str] = set()
         """The ids of things that share their name with something of another kind (440.1)."""
         self._merged: dict[str, Thing] = {}
-        """The other ids of unsold things that are one here by their name. A line may have been
-        kept by one of them: which id is the thing's can change with a build of the game."""
+        """The game's other ids for things that are one here by their name, or that the shops'
+        lists have by a number of their own. A line may have been kept by one of them (which id
+        is the thing's can change with a build of the game), and the Ledger's blueprints go by
+        them."""
+        self._pieces: dict[str, Thing] = {}
+        """The commodities that are had by the piece (``by_piece``), by the game's ids for them and
+        by their names."""
+        self._items: dict[str, str] = {}
+        """And the game's id for the item each one is, where nobody sells that."""
+        self.also = also or {}
+        """A source's other ids for something that's here once."""
         self.old_days = old_days or {}
         self.patch = patch
         self._clock = clock
         self._index(self.things.values())
+        materials = list(materials)
         self.materials = {t.name.casefold(): t for t in materials if t.offers}
         """What's sold by the SCU, for crafting (decision 361.2), by name: the game's files and
-        the shops' lists have no id in common for it. Not searched."""
+        the shops' lists have no id in common for it."""
+        self.goods = {t.id: t for t in materials}
+        """Every commodity a source knows, sold or not (decision 454.1), by id: in a section of
+        their own, and never what an item's name means (``find``)."""
+        self._folded: dict[str, tuple[Thing, Thing]] = {}
+        """Those that are another one after all, by id, with that other one (``fold``)."""
+        self.rare: dict[str, Thing] = {}
+        """And those only the player's game files have (``trade``)."""
+        self._index(self.goods.values())
         self._by_name = {t.name.casefold(): t for t in self.things.values()}
 
         # Where a place or a moon is, by the names the game shows.
@@ -205,7 +245,8 @@ class Catalog:
     def _index(things: Iterable[Thing]) -> None:
         for t in things:
             t.keys = spellings(t.name)
-            t.words = " ".join(spellings(f"{t.name} {t.category} {t.section} {t.maker}"))
+            named = " ".join((t.name, *t.aka, t.category, t.section, t.maker))
+            t.words = " ".join(spellings(named))
 
     def craft(self, recipes: dict[str, dict]) -> None:
         """How things are made (``recipes``, by the game's ids, each with ``name``, ``maker``
@@ -219,9 +260,54 @@ class Catalog:
         self._found, self._sites = items, sites or {}
         self._shelve()
 
+    def trade(self, rare: Iterable[tuple[str, str]]) -> None:
+        """The commodities no source knows, by the game's id and their names."""
+        self.rare = {i: Thing(i, name, MATERIALS, OTHER) for i, name in rare if i not in self.goods}
+        for t in self.rare.values():
+            t.form = EACH if t.name.casefold() in self._by_name else ""
+        self._index(self.rare.values())
+        self._find_twins()
+
+    def fold(self, same: dict[str, str]) -> None:
+        """Which commodities are another one by a second name, by their ids here (decision 489.1).
+        They're found by both names. Said again, it's that and no more."""
+        for tid, (thing, other) in self._folded.items():
+            self.goods[tid] = thing
+            other.aka = tuple(x for x in other.aka if x != thing.name)
+        every, self._folded = {**self.goods, **self.rare}, {}
+        for tid, into in same.items():
+            self._folded[tid] = self.goods.pop(tid), every[into]
+            every[into].aka += (every[tid].name,)
+        self._index(self._all().values())
+
+    def by_piece(self, some: dict[str, Iterable[str]]) -> None:
+        """Which commodities are had by the piece, by their ids here, with the game's own ids for
+        each. The game has an item for such a one besides, which would be here a second time
+        (decision 488.1)."""
+        every = {**self.goods, **self.rare}
+        self._pieces = {}
+        for gid in some.keys() & self.rare.keys():
+            self.rare[gid].category = GROWN
+        self._index(self.rare.values())
+        for gid, ids in some.items():
+            self._pieces |= dict.fromkeys((every[gid].name.casefold(), *ids), every[gid])
+        self._shelve()
+
+    def _commodity(self, rid: str, item: dict) -> Thing | None:
+        """The commodity that an item nobody sells is: one that's had by the piece, or a box of it,
+        which the game has as cargo. Never by its name alone."""
+        name = item["name"].casefold()
+        if (thing := self._pieces.get(rid) or self._pieces.get(name)) is not None:
+            return thing
+        if type_of(item) != CARGO:
+            return None
+        every = (*self.goods.values(), *self.rare.values())
+        return next((t for t in every if t.name.casefold() == name), None)
+
     def _shelve(self) -> None:
         """What nobody sells goes in the section where the shops have most of its kind."""
         recipes: dict[str, dict] = {}
+        blueprints: dict[str, str] = {}
         looted: dict[str, dict] = {}
         unsold: list[tuple[str, dict, bool]] = []
         shelves: dict[tuple, Counter] = {}
@@ -248,14 +334,25 @@ class Catalog:
                 return thing
             return thing if SHELVES.get(type_of(item), ("", ""))[1] == thing.category else None
 
+        self._merged = {i: t for i, t in self._pieces.items() if games_own(i)}
+        self._items = {}
         for known, crafted in ((self._made, True), (self._found, False)):
             for rid, item in known.items():
                 thing = sold(rid, item)
+                one = None if thing or rid in self._made else self._commodity(rid, item)
+                if one is not None:
+                    self._merged[rid] = one
+                    self._items.setdefault(one.id, rid)
+                    turns_up(one.id, item)
+                    continue  # it says nothing of where the rest of its type goes
                 if thing is None:
                     unsold.append((rid, item, crafted))
                     continue
+                if thing.id != rid:
+                    self._merged[rid] = thing
                 if crafted:
                     recipes.setdefault(thing.id, item)
+                    blueprints.setdefault(thing.id, rid)
                 else:
                     turns_up(thing.id, item)
                 kind = tuple(item["kind"])
@@ -263,7 +360,6 @@ class Catalog:
                     shelves.setdefault(like, Counter())[thing.section, thing.category] += 1
         self.unsold = {}
         self._unsold_named = {}
-        self._merged = {}
         named: dict[tuple[str, str], list[Thing]] = {}
         for rid, item, crafted in unsold:
             thing = self.unsold.get(rid)
@@ -283,6 +379,7 @@ class Catalog:
                 self._unsold_named.setdefault(item["name"].casefold(), thing)
             if crafted:
                 recipes[thing.id] = item
+                blueprints.setdefault(thing.id, rid)
                 if thing.id != rid:
                     self._merged[rid] = thing
             else:
@@ -290,7 +387,10 @@ class Catalog:
                 if thing.id != rid:
                     self._merged[rid] = thing
         self._index(self.unsold.values())
-        self.recipes, self.looted = recipes, looted
+        self.recipes, self.blueprints, self.looted = recipes, blueprints, looted
+        self._find_twins()
+
+    def _find_twins(self) -> None:
         kinds: dict[str, set[str]] = {}
         for t in self._all().values():
             kinds.setdefault(t.name.casefold(), set()).add(t.category)
@@ -301,7 +401,7 @@ class Catalog:
         return {"twin": True} if tid in self._twins else {}
 
     def _all(self) -> dict[str, Thing]:
-        return {**self.things, **self.unsold} if self.unsold else self.things
+        return {**self.things, **self.unsold, **self.goods, **self.rare}
 
     def sections(self, things: Iterable[Thing] | None = None) -> list[dict]:
         """UEX's own sections and categories, ships first, with how many are in each: of
@@ -367,14 +467,21 @@ class Catalog:
             "t": o.t * 1000,
             "way": o.way,
             "source": o.source,
-            **({"box": o.box} if o.box else {}),
+            **({"box": o.box, "boxes": list(o.boxes)} if o.box else {}),
             "old": self._clock() - o.t > days * DAY,
             "before": self.patch is not None and o.t < self.patch.t,
         }
 
     def get(self, tid: str) -> Thing | None:
         """What a page picked here, sold or not."""
-        return self.things.get(tid) or self.unsold.get(tid) or self._merged.get(tid)
+        for among in (self.things, self.unsold, self._merged, self.goods, self.rare, self.also):
+            if (thing := among.get(tid)) is not None:
+                return thing
+        return self._folded[tid][1] if tid in self._folded else None
+
+    def game_id(self, tid: str) -> str:
+        """The game's id for the item that a commodity here is as well; "" for none."""
+        return self._items.get(tid, "")
 
     def find(self, tid: str, name: str) -> Thing | None:
         """Something kept elsewhere (a shopping list's line): by the game's id, else by name.
@@ -533,6 +640,7 @@ class Catalog:
         everything = self._all()
         among = everything.values()
         if ids is not None:
+            ids = [t.id for i in ids if (t := self.get(i)) is not None]
             among = [everything[i] for i in dict.fromkeys(ids) if i in everything]
         for t in among:
             if only is not None and t.id not in only:

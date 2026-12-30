@@ -11,7 +11,7 @@ import aiohttp
 import pytest
 from starglance import lanview, report, toolstore
 from starglance.buying import Bought, OreSold, Sold
-from starglance.gamelog import Ended, Received
+from starglance.gamelog import Boarding, Ended, Received
 from starglance.localserver import LocalServer
 from starglance.mounts import Livery
 from starglance.runtime import Pipeline
@@ -23,6 +23,7 @@ from starglance.toolsessions import ToolSessions
 from starglance.toolstore import MIGRATIONS, ReadOnly, ToolStore
 from starglance_shared.prices import Catalog, Price, Thing
 
+from .test_owned_ships import ship as a_ship
 from .test_tools import MIN, ORIGIN, T0, Clock, snap
 
 WEB = Path(__file__).resolve().parents[2] / "web" / "src"
@@ -229,6 +230,29 @@ def cargo_samples(tools):
     tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
     yield from bought_samples(tools, c)
+    yield from boarded_samples(tools, c)
+
+
+def boarded_samples(tools, c):
+    """What the Ledger's page asks about the ships the player boarded."""
+    more = {"TEST_Skiff": a_ship(7, "Test Skiff"), "TEST_Lugger": a_ship(8, "Test Lugger")}
+    base = {"TEST_Barge": a_ship(2, "Test Barge"), "TEST_Heron": a_ship(3, "Test Heron")}
+    tools.know(ShipFacts({"bags": {}, "parts": {}, "ships": {**base, **more}}))
+    tools.handles.add("testpilot")
+    tools.ship_class = (None, None)  # out of the seat
+
+    def aboard(name: str) -> dict:
+        tools.clock.t += 1000
+        tools.aboard(Boarding(tools.clock.t, name, "TestPilot", "TestPilot", "Area18"))
+        return c.state()["boarded"]
+
+    tools.tool("mining").session_started("Test Heron")
+    yield {"action": "not_owned", "id": aboard("Test Heron")["asks"][0]["id"]}
+    yield {"action": "owned_after_all", "id": tools.yours.named("Test Heron")}
+    yield {"action": "boarded", "id": aboard("Test Barge")["asks"][0]["id"]}
+    yield {"action": "for_boarded", "how": "auto"}
+    yield {"action": "boarded_back", "id": aboard("Test Skiff")["by_itself"][0]["id"]}
+    yield {"action": "boarded_seen", "id": aboard("Test Lugger")["by_itself"][0]["id"]}
 
 
 def bought_samples(tools, c):
@@ -423,8 +447,10 @@ def test_every_action_is_sampled_and_leaves_an_event(tool):
         assert all(r["tool"] == tool.id and r["kind"].startswith(f"{tool.id}.") for r in fresh)
     assert done == set(tool.actions())
     kept = db.execute("SELECT details FROM holdings").fetchall()
-    # What the shared Bought part puts in the ledger says which purchase it was (406.1).
+    # What the shared Bought part puts in the ledger says which purchase it was (406.1), and a
+    # ship marked as not owned is Quarry's (466.1).
     mine = [d for r in kept if set((d := json.loads(r["details"])).get("cargo", ())) != {"bought"}]
+    mine = [d for d in mine if "rented" not in d]
     assert {k for d in mine for k in d} <= {tool.id}, "its own only"
     kept = db.execute("SELECT details FROM records WHERE tool = ?", (tool.id,)).fetchall()
     assert {k for r in kept for k in json.loads(r["details"])} <= {tool.id}

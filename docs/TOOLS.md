@@ -13,6 +13,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
+| Ships you boarded | `toolboarded.py` | The question whether you own a ship you boarded, and adding it without asking |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
 | What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
 | Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
@@ -63,7 +64,8 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **A commodity is the exception** (kind `COMMODITY`, unit SCU, 405.2): goods no refinery makes. Each lot is an entry of its own, made with `add` and moved with `move`, never `put` or `pour`, and in a ship it's one of its `things`, not of its `lines`. The Ledger runs it.
 - **Refined material and raw ore are changed in the Ledger too** (442.1), and in the tool that shows them, by the same code: `pour` to move them, and `part` or the seller's own `sold` when they leave. A change that can be undone names the line they'd join first (`joins`). A tool that keeps the sales of a kind says so in `sells`.
 - **What a material is, one rule says** (448.1): `sessions.bought.materials.of(name, item, kind)` gives its kind, its name in the records and its `what_id`, from the player's game files or from the name alone, and always has an answer (`known` is False for a name nobody knows). Enter none by a rule of your own: the same metal would be two things. Whether metal is refined or a commodity is its name's to say, never a page's (467.1).
-- **What's mined by hand is an item with a quality** (468.1), counted in pieces. A thing's `quality` is part of what it is: never add two up, and don't drop it when you copy or split one.
+- **What a commodity is called, one place says** (484.1): `sessions.bought.market.said(kind, what)` gives the Market's name for it and its group. Send both beside anything a page shows with ore and metal together, and on the page use `commoditySaid` (`lib/commodity.ts`): never the kind by itself.
+- **What's mined by hand or harvested is an item with a quality** (468.1, 488.2), counted in pieces. `sessions.bought.piece(name, what_id)` says whether something is, with the one id and name it goes by: the game has several ids for each. 0 is a quality, not none. A thing's `quality` is part of what it is: never add two up, and don't drop it when you copy or split one.
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
 - **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **A claim can be over:** a finished list keeps its claims, since it remembers what was got, but waits for nothing (439.1). Your tool says which those are in `remembers()`. Ask `sessions.counted()` whether something is still waited for (a mark, a warning), and `ledger.counts()` or `spare` whether it's free for something new.
@@ -136,6 +138,7 @@ The Ledger's page has one set of filters (411.1), and a new kind joins it instea
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
 - **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
 - **`yours.called(name)`** is a name no other ship has, for one your tool adds.
+- **One under the player's name can still not be theirs** (466.1): rented or a loaner, by the player's word. `yours.rented(row)` says so (`Ledger.mark`, no tool's own details). It isn't in `ships()` or `models()`, but `named`, `of` and `destroyed` know it, since the player flies it.
 - **It stays yours** (380.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
 - **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (380.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.

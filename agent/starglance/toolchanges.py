@@ -16,7 +16,7 @@ from typing import Any, ClassVar, NamedTuple
 from .errors import Did, Invalid, did
 from .toolkit import Ask, Tool
 
-SINCE = "Something else changed since, so that can't be undone."
+SINCE = "Changed since, so it can't be undone."
 
 
 class Said(NamedTuple):

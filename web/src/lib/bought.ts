@@ -1,6 +1,7 @@
 // What you bought, by the game's log, in the Ledger (spec decisions 408.1, 408.2 and 406.1 to 406.3). It comes in
 // the live feed with the rest of the Ledger; older purchases are asked for.
 import { amount, goneSaid, kindRow, ME, placeSaid, samePlace, SORTS, title, type KindRow, type Thing } from "./cargo";
+import { commoditySaid } from "./commodity";
 import { maybe, t, when, whole } from "./lang/lang.svelte";
 import { SECTIONS } from "./sections";
 import type { OreSeen, SaleSeen, SoldAlone } from "./sold";
@@ -16,7 +17,9 @@ export interface Purchase {
   /** One of `kinds`; null as long as there's no name. */
   kind: string | null;
   /** The Ledger's own kind for it, as one of your things; null: nobody can say yet. */
-  thing: "item" | "ship" | "commodity" | "refined" | null;
+  thing: "item" | "ship" | "commodity" | "refined" | "ore" | null;
+  /** A commodity's group in the Market; null: it has none (decision 484.1). */
+  group?: string | null;
   t: number;
   n: number;
   unit: "count" | "SCU";
@@ -104,6 +107,12 @@ export async function askOlder(s: BoughtState): Promise<Purchase[]> {
 /** These purchases, and the ones these things of yours came from, however long ago. */
 export const askBehind = (of: string[]) => toolCall<{ rows: Purchase[] }>("cargo", { action: "purchases", of }).then((r) => r.rows);
 
+/** What it is: a commodity by its group and label, as everywhere, anything else by its kind here. "": nobody can say. */
+export function sortOf(s: BoughtState, p: Purchase): string {
+  if (p.thing && ["commodity", "refined", "ore"].includes(p.thing)) return commoditySaid(p.group, p.thing);
+  const kind = kindOf(s, p.kind);
+  return kind ? kindName(kind) : "";
+}
 /** What a kind of goods is called (`told.kind.<id>`): parts, ships, paint, armor, guns,
  * tools, boxes, ammo, meds, food, wear, decor, trade, rest. One this page doesn't know is said
  * as the agent names it. */
@@ -233,7 +242,7 @@ export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchas
   return rows.filter((p) => {
     const kind = kindOf(s, p.kind);
     // (By what the page calls them: the name it gives one nobody can name, and the kind's.)
-    const text = [nameOf(p), kind && kindName(kind), p.place].filter(Boolean).join(" ").toLowerCase();
+    const text = [nameOf(p), kind && kindName(kind), sortOf(s, p), p.place].filter(Boolean).join(" ").toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }

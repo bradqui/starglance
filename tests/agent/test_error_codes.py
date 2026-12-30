@@ -211,6 +211,7 @@ ASKED = (
     "toolreputation.py",
     "toolsales.py",
     "toolsessions.py",
+    "toolboarded.py",
     "toolships.py",
     "toolshopping.py",
     "toolsold.py",
@@ -1012,7 +1013,7 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
     }
     # A ship is never lost or sold here: one that's destroyed stays yours (decision 380.2).
     assert refused(tools, "cargo", {"action": "lost", "id": hauler}) == {
-        "error": "A ship that's destroyed is still yours: say Destroyed.",
+        "error": "Mark a ship as destroyed, not lost. You keep it.",
         "code": "cargo.ship_say_destroyed",
     }
     assert refused(tools, "cargo", {"action": "sold", "id": hauler, "price": 5})["code"] == (
@@ -1035,7 +1036,7 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
     # An Undo that came too late is one sentence, whichever part of it found out.
     cargo = tools.tool("cargo")
     assert refused(tools, "cargo", {"action": "undo", "rev": cargo.rev - 1}) == {
-        "error": "Something else changed since, so that can't be undone.",
+        "error": "Changed since, so it can't be undone.",
         "code": "tools.changed_since",
     }
     with tools.store.write() as db, pytest.raises(errors.Invalid) as late:
@@ -1054,7 +1055,7 @@ def test_what_a_tool_refuses_has_a_code_and_its_values():
         "values": {"most": 9999},
     }
     told = refused(lists, "shopping", {"action": "quality", "need": "nope", "quality": 5})
-    assert told == {"error": "That line is gone.", "code": "shopping.line_gone"}
+    assert told == {"error": "Item not found on the list.", "code": "shopping.line_gone"}
 
 
 def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
@@ -1076,12 +1077,12 @@ def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
 
     lid = bay.fit("left/gun", "gun_b")["loadout"]
     assert refused("fit", cls="KITE", at=["left/gun"], part="shield_b", id=lid) == {
-        "error": "Shield B doesn't go there.",
+        "error": "Shield B doesn't fit this mount.",
         "code": "spacedock.part_doesnt_go_there",
         "values": {"part": "Shield B"},
     }
     assert refused("fit", cls="KITE", at=["left/gun"], part="no_such_part", id=lid) == {
-        "error": "That doesn't go there.",
+        "error": "Doesn't fit this mount.",
         "code": "spacedock.doesnt_go_there",
     }
     assert refused("fit", cls="KITE", at=["nowhere"], part="gun_b")["code"] == (
@@ -1089,18 +1090,18 @@ def test_spacedock_and_a_list_for_a_ship_refuse_with_codes():
     )
     assert refused("fit", cls="KITE", at=[], part="gun_b")["code"] == "spacedock.where_to"
     assert refused("rename", id=lid, name="Loadout 1") == {
-        "error": "Nothing is changed.",
+        "error": "No changes.",
         "code": "mining.nothing_changed",
     }
     bay.do("new", cls="KITE")
     assert refused("rename", id=lid, name="loadout 2") == {
-        "error": "There's another loadout called loadout 2.",
-        "code": "spacedock.name_taken",
+        "error": "Name already in use: loadout 2.",
+        "code": "mining.ship_name_taken",
         "values": {"name": "loadout 2"},
     }
     assert refused("fitted", id=lid)["code"] == "spacedock.which_ship"
     assert refused("delete", id="nope") == {
-        "error": "That loadout isn't there any more.",
+        "error": "Loadout not found.",
         "code": "spacedock.loadout_gone",
     }
     assert refused("new", cls="NOPE") == {
@@ -1162,7 +1163,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
         "blueprints.not_in_files"
     )
     assert refused(tools, "cargo", {"action": "unlearned", "name": "Nobody's"}) == {
-        "error": "That isn't in your records any more.",
+        "error": "No longer in your records.",
         "code": "tools.isnt_in_records",
     }
     track = {"action": "rank", "track": "yards/haul"}
@@ -1173,7 +1174,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
     assert refused(tools, "cargo", {**track, "rank": 7})["code"] == "reputation.rank_not_in_files"
     assert refused(tools, "cargo", {**track, "amount": 1.5})["code"] == "reputation.bad_amount"
     assert refused(tools, "cargo", track) == {
-        "error": "Nothing is changed.",
+        "error": "No changes.",
         "code": "mining.nothing_changed",
     }
     ranks = [{"name": "Example Novice", "min": 1200}, {"name": "Example Expert", "min": 9000}]
@@ -1207,7 +1208,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
     # A ship is never on you (decision 405.1), and a commodity is asked for by the SCU (405.2).
     racer = next(t["id"] for t in tools.tool("cargo").state()["things"] if t["name"] == "Racer")
     assert refused(tools, "cargo", {"action": "move", "id": racer, "place": "on me"}) == {
-        "error": "You can't carry a ship. Where is it?",
+        "error": "You can't carry a ship. Select a location.",
         "code": "cargo.cant_carry_ship",
     }
     with tools.store.write() as db:
@@ -1217,7 +1218,7 @@ def test_blueprints_reputation_and_what_you_bought_refuse_with_codes():
         tools.ledger.set_came(db, lot, {})
     told = refused(tools, "cargo", {"action": "used", "id": lot, "amount": 9})
     assert told == {
-        "error": "How much? You have 2.50 SCU.",
+        "error": "Enter 2.50 SCU or less.",
         "code": "tools.how_much",
         "values": {"scu": 2.5},
     }

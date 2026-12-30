@@ -160,7 +160,7 @@ class Selling(Tool):
             self.event(db, "unsold", "holding", eid, {"in_hold": rounded(astray)}, t)
         said = [
             did(
-                "Taken back: {scu} SCU of {what} is yours again.",
+                "Sale undone. {scu} SCU of {what} restored.",
                 "sales.did_taken_back",
                 scu=scu(d["amount"]),
                 what=row["what"],
@@ -170,7 +170,7 @@ class Selling(Tool):
             ship = self.ledger.entry(d["ship"])
             said.append(
                 did(
-                    "{scu} SCU of it is in {ship}'s own hold: a pod it was in is gone.",
+                    "{scu} SCU of it is in {ship}'s own hold, because its pod is gone.",
                     "sales.did_back_in_hold",
                     scu=scu(astray),
                     ship=ship["name"],

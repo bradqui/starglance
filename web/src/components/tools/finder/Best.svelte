@@ -32,7 +32,7 @@
               {#snippet day(words: string)}<span class="sub">{words}</span>{/snippet}
             </T>
           {:else}
-            <b class="price num">{price(s.o.price)}</b>
+            <b class="price num">{price(s.o.price)}</b>{#if s.o.box}&nbsp;<span class="sub">{t("market.scu.per")}</span>{/if}
           {/if}
         </span>
         <span class="sub">{t("market.offer.at", { shop: s.o.shop, where: whereabouts(s.o) })}</span>

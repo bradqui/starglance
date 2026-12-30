@@ -2,13 +2,15 @@
   // One thing you have: how much, where each part of it is, how that's known, and what's in
   // it. What another tool runs leads there (decision 356.1).
   import { age, finderItem, picked } from "../../../lib/finder.svelte";
-  import { amount, around, called, emptyPods, goneSaid, isFitted, kindSaid, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
+  import { amount, around, called, emptyPods, goneSaid, isFitted, kindSaid, PIECE, placeSaid, runs, title, whereSaid, type Known, type Same, type Thing } from "../../../lib/cargo";
   import { t } from "../../../lib/lang/lang.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import type { PartStats as Stats } from "../../../lib/partstats";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
+  import { shelfSaid } from "../../../lib/commodity";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
   import ItemText from "../ItemText.svelte";
@@ -67,7 +69,7 @@
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button>
 </div>
 {#snippet words()}
-  {#if it.kind !== "inert"}<p class="sub">{known ? `${known.section}${known.category !== known.section ? ` › ${known.category}` : ""}` : kindSaid(it)}</p>{/if}
+  {#if it.kind !== "inert"}<p class="sub">{known ? shelfSaid(known.section, known.category, it.piece ? PIECE : it.kind) : kindSaid(it)}</p>{/if}
   <h2 class="display">{nameSaid(called(same), known?.category, known?.twin)}</h2>
   {#if same.parts.length === 1 && it.name && it.name !== it.what}<p class="sub">{it.what}</p>{/if}
 {/snippet}
@@ -115,6 +117,13 @@
     {/if}
   {/each}
 </section>
+
+{#if it.rented && !gone}
+  <section class="rented">
+    <span class="at"><b>{t("ledger.rented.title")}</b><span class="sub">{t("ledger.rented.note")}</span></span>
+    {#if writes}<button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void changeCargo({ action: "owned_after_all", id: it.id })}>{t("ledger.boarded.yes")}</button>{/if}
+  </section>
+{/if}
 
 {#if writes && it.free && !gone && same.parts.length === 1}
   <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
@@ -248,6 +257,14 @@
     flex-direction: column;
     align-items: flex-end;
     gap: 3px;
+  }
+  .rented {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    font-size: 0.86rem;
   }
   .foot {
     display: flex;

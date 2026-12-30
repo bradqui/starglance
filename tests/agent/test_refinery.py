@@ -309,7 +309,7 @@ def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
     clock.t += HOUR
     tools.start("mining")
     said = m.ship_remove(p, "station", place="HUR-L1", still=False)["lines"][0]
-    assert said.endswith("Pod 4, plus 2.50 SCU of refined material left at HUR-L1.")
+    assert said.endswith("Pod 4, plus 2.50 SCU of refined commodities left at HUR-L1.")
     (stock,) = r.state()["stock"]
     assert (stock["amount"], stock["place"], stock["ship"]) == (4.5, "HUR-L1", None)
     assert m.totals(tools.running)["lost"] == 0
@@ -321,5 +321,7 @@ def test_a_removed_ships_refined_material_can_be_left_at_a_station(two_runs):
         m.ship_remove(lib, "station", place="ARC-L1", still=False)
     r.move(stock["id"], to=lib)
     said = m.ship_remove(lib, "station", place="ARC-L1", still=False)["lines"][0]
-    assert "4.50 SCU of refined material left at ARC-L1. 3.00 SCU in its own hold is lost" in said
+    assert (
+        "4.50 SCU of refined commodities left at ARC-L1. 3.00 SCU in its own hold is lost" in said
+    )
     assert r.state()["stock"][0]["place"] == "ARC-L1"

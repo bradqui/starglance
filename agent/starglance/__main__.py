@@ -315,6 +315,7 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
     from .publiclists import PublicLists
 
     lists = server.lists = PublicLists(lambda state: pipeline._notify("lists", state))
+    lists.named = tools.name
     await lists.start()
     if playhead is None:  # from the game's own files (359.1, 360.1, 363.1 and 369.1)
         from .contracts import Contracts
@@ -336,7 +337,12 @@ async def serve(args, *, stop=None, on_ready=None, say=print) -> None:
         server.recipes.recall()  # which blueprint a name in the game's log is
         server.contracts = Contracts(folder, tools.offer)
         server.contracts.recall()  # who a contract in the game's log is for
-        server.goods = Goods(folder, lambda read: tools.sort(read["goods"]))
+
+        def goods_read(read: dict) -> None:
+            lists.trade(read["goods"])
+            tools.sort(read["goods"])
+
+        server.goods = Goods(folder, goods_read)
         server.goods.recall()  # what something bought is
         tools.read_goods = server.goods.touch
         server.loot = Loot(folder, lambda read: lists.loot(read["items"], read["sites"]))

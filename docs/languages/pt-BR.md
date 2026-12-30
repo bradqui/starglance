@@ -69,15 +69,14 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | your rates / unrated | cotações / sem cotação |
 | list / line / stop | lista / linha / parada |
 | met (a line) / finished (a list) | completa / concluída |
-| counted for a list | contado para uma lista |
 | enter (type in) / entered | inserir / inserido |
 | craft / recipe / blueprint | fabricar / receita / projeto |
-| Blueprints (the Ledger's page) / still to get | Projetos / A conseguir |
+| Blueprints (the Ledger's page) / not owned | Projetos / Faltando |
 | buy / rent / shop | comprar / alugar / loja |
 | Bought (the Ledger's page) / purchase | Compras / compra |
 | tracked / What's tracked | rastreado, "rastreamento ligado" / O que é rastreado |
 | rented / rental | de aluguel, alugado / aluguel |
-| taken back (a purchase) / put it back | compra desfeita / Colocar de volta |
+| remove (a purchase) / restore | remover compra / Restaurar |
 | On me (the place) / on you | Comigo / com você |
 | commodity | commodity |
 | reputation / faction | reputação / facção |
@@ -87,7 +86,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | a list wants it | uma lista precisa |
 | to loot / looted / loot (the noun) | saquear / saqueado / saque |
 | price lists | tabelas de preços |
-| item / material | item / material |
+| item / material (for crafting) / commodity | item / material / commodity |
 | used / sold / handed in / lost | usado / vendido / entregue / perdido |
 | gone | "você não tem mais", and "Não são mais seus" for the list |
 | seen / worked out / entered | visto no jogo / deduzido / inserido |
@@ -113,11 +112,15 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | livery / the paint it comes in | pintura / a pintura de fábrica |
 | painted (the 3D ship) | pintada |
 | loadout (the parts picked for a ship in Spacedock) | equipamento |
-| fit a part / fitted / take out | instalar / instalada / tirar |
-| on it now (a part, a livery) / on it (a loadout on your ship) | Na nave agora / Na nave |
+| equip / equipped / unequip | instalar / instalada / remover |
+| equipped (a part you just equipped / a livery / a loadout on your ship) | Instalada / Aplicada / Na nave |
+| a part of the loadout on show / on its button / the part another is compared with | Neste equipamento / Incluída / a peça atual |
 | grade / class (a part's) | categoria / classe |
-| to get (a part a loadout still takes) | a conseguir |
+| needed (a part a loadout still takes) | "Faltam {n}" |
 | salvo | salva |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | atribuído a uma lista / atribuir / seu, falta / marcar como / confirmar venda |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | desfazer atribuição / marcar como obtido / origem / qualidade desejada / nenhuma loja listada / em andamento |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | marcar como retirada / entrada / saída / função / tipo de cápsula / excluir ordem |
 
 A tool's name stays as English has it (decision 422.1) and goes into a sentence without an article, as a name: "Abrir Market", "em Quarry", "Adicionar a Ledger", and the same where a string writes the name out ("em Market"). Where the English says "your Ledger" it's "o seu Ledger". UEX takes "o", as FleetYards does ("do UEX").
 
@@ -147,7 +150,7 @@ The Tools pages (Quarry, Refinery, Market, Requisitions, Ledger) were added on 2
 17. **"fabricar" for craft.** The game's one "Craft" button says "Criar". And "projeto" for a blueprint.
 18. **"inserir" for entering something by hand** ("Inserir…", "Inserida", "Não inserido"), beside "Local não informado" for a place nobody said.
 19. **What's gone:** "O que você não tem mais?", "Não, não tenho mais", "Você não a tem mais, em nenhuma ferramenta", and the list "Não são mais seus".
-20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado" and "Voltou, cSCU" over a job's columns, "Op ao vivo", "<1min".
+20. **Short labels cut to fit:** "Adicionar" without its plus sign on the Market's rows, "Entrou", "Esperado", and "Sai (cSCU)" over a job's columns, "Op ao vivo", "<1min".
 21. **Ages and times:** "3 d" for days, "{d}d {h}h" for a job's time left, "pronto às {time}", "há 3 d".
 22. **Words that agree with a thing nobody named** are masculine ("Usado", "Vendido", "Perdido"), and feminine where it's a ship, a pod, a list or a job ("ela", "Pronta", "concluída", "Está vazia.").
 
@@ -168,9 +171,9 @@ Spacedock, a part's figures, loot, ships' mounts from FleetYards and what happen
 32. **"Saquear" for loot,** the game's own word, and "saque" for the noun ("Saque: {places}", "aparece como saque").
 33. **The places loot turns up** (`market.loot.kind.*`). The game's Portuguese has no names for them yet, so these are this file's: "Zonas contestadas", "Centros de distribuição", "Instalações Onyx", "Plataformas de laser orbital", "Centros de dados Farro", "Complexos Lazarus", "Estações QV Breaker", "Estações de extração QV", "Estações de logística QV", "Cerco de Orison".
 34. **What FleetYards sees** (`market.mounts.*`, `spacedock.ship.*`, `spacedock.model.*`): "Ele então vê o seu endereço IP e quais naves você escolhe aqui." These ask for trust and must say exactly what the English says.
-35. **A destroyed ship:** "Destruída", "Você vai solicitá-la de novo ao seguro", "continua sua, vazia". The game's "Claim" is "Solicitar".
+35. **A destroyed ship:** "Destruída", "Você vai solicitá-la de novo ao seguro", "Você continua com {ship}, vazia.". The game's "Claim" is "Solicitar".
 36. **"Arma" for a gun,** as the game says, so the group "Armas" and the mount "Armas, S3" share a word. "Canhão" is one kind of gun in the game.
-37. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Sustentado" for Sustained, "Dano por disparo", "Volta após", "Guiado por" for what a missile follows, "Seção transversal" for cross section, "Trava em" for a missile's lock, "Preparação" for a quantum drive's spool, "Sinal EM" and "Sinal IR" as the game's scanner says, "Saúde própria" for a part's own health.
+37. **A part's figures** (`item.stat.*`, `spacedock.fig.*`): "Sustentado" for Sustained, "Dano por disparo", "Tempo de recuperação", "Rastreio" for what a missile follows, "Seção transversal" for cross section, "Tempo de trava" for a missile's lock, "Preparação" for a quantum drive's spool, "Sinal EM" and "Sinal IR" as the game's scanner says, "Saúde do componente" for a part's own health.
 38. **"Dispersando" for a rock's Cluster figure** (`item.stat.rock.cluster`). It is what the game's mining screen says for Clustering, though it reads as the opposite. "Aglomeração" was the other choice. The rest of `item.stat.rock.*` follows that screen too: "Janela de carga", "Taxa de carga", "Dano de fragmentação", "Taxa de sobrecarga".
 39. **Where a mount is** (`spacedock.where.*`): "nariz", "queixo", "ponta da asa", "fuselagem", "barriga", "em cima" and "embaixo".
 
@@ -178,15 +181,15 @@ Spacedock's loadouts, liveries, a loadout's totals and the one question about Fl
 
 40. **"equipamento" for a loadout,** the game's own word ("Equipamento da nave", "Novo equipamento"). It also means gear in general, and "configuração" was the other choice. Quarry's "equipada com" stays for the pods a ship carries.
 41. **"Instalar" for fitting a part,** with "Instalada" on the button of the part that's there and "Tirar" for taking one out. "De fábrica" stays for what the ship comes with ("Voltar à peça de fábrica").
-42. **"Na nave agora" for "On it now",** the same for a part and a livery, since it needs no gender, and "Na nave" on the tab of the loadout your real ship has ("Este está na nave agora", "Está na sua nave agora").
+42. **"Instalada" for "Equipped",** since a part is "peça", "Aplicada" for a livery, and "Na nave" on the tab of the loadout your real ship has, where "Instalado" would do too ("Marcar como instalado").
 43. **"Instalado" in the Ledger** (`ledger.row.fitted`, `ledger.inside.fitted`) is masculine, like the other words there that agree with a thing nobody named, while Spacedock's "Instalada" agrees with "peça".
-44. **"pintura" for a livery and for paint alike,** as the game says: "A pintura de fábrica" for the paint a ship is sold in, "Pintada" for the 3D ship in its colors, "Colocar na nave" to put one on.
+44. **"pintura" for a livery and for paint alike,** as the game says: "Pintura de fábrica" for the paint a ship is sold in, "Pintada" for the 3D ship in its colors, "Aplicar" to put one on.
 45. **"categoria" for a part's grade and "classe" for its class,** as the game's part descriptions say. The game's one "Grade" label says "Classe".
 46. **The question about FleetYards** (`fleetyards.ask.*`, `display.fleetyards.*`, `holo.ask.question`): "Um sim vale para tudo o que o Starglance mostra de lá", "O FleetYards.net então vê o seu endereço IP e quais naves e itens você abre." These ask for trust and must say exactly what the English says.
-47. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: instalada a peça {part}.", "A peça {part} saiu junto com o que estava ali.", "{count} peça movida para a nave, mais {added} no seu Ledger." where the second number may be one or several, "O que vem de fábrica está em {ship}."
+47. **What Spacedock says after a change** (`error.spacedock.did_*`): "{loadout}: instalada a peça {part}.", "Removida junto: {part}.", "{count} peça movida para a nave, mais {added} no seu Ledger." where the second number may be one or several, "Equipamento de fábrica marcado como instalado em {ship}."
 48. **Where a part is** (`error.shopping.where_*`, `error.spacedock.where_on`): "em {holder}", "instalada em {ship}", "conseguida para {list}", "local não informado".
-49. **"a conseguir" for what's still to get** ("3 peças a conseguir", "{n} a conseguir" on a ship's small tag), where "para conseguir" didn't fit the tag.
-50. **A loadout's totals** (`spacedock.total.*`): "Dano por salva", "Sustentado", "Energia consumida no máximo", "Preparação", "Minério que comporta", and "Dano deles" and "Dano delas" under missiles and bombs.
+49. **"Faltam" for what's needed** ("Faltam 3 peças", "Faltam {n}" on a ship's small tag).
+50. **A loadout's totals** (`spacedock.total.*`): "Dano por salva", "Sustentado", "Consumo de energia máx.", "Preparação", "Capacidade de minério", and "Dano dos mísseis" and "Dano das bombas".
 51. **A mining module's figures** (`spacedock.fig.*`) use the game's mining words after "de": "de janela de carga", "de taxa de carga", "de dano de fragmentação", "de taxa de sobrecarga". The Cluster figure reads "Dispersando +35%", the game's word first, since "de dispersando" can't be said.
 52. **Views of the 3D ship:** "Em ângulo", "De cima", "De lado", and "Holograma" beside "Pintada".
 53. **Which of several mounts alike:** "Esquerda", "Direita", "Em cima", "Embaixo", "Na frente", "Atrás", joined as "Esquerda em cima".
@@ -197,8 +200,8 @@ The Ledger's pages Bought, What's tracked, Blueprints and Reputation, the questi
 55. **"Compras" for the page Bought** and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Compras", "Voltar para Compras", "Compras e Não são mais seus mostram tudo."
 56. **"rastreado" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "rastreamento ligado" or "rastreamento desligado" ("{kind}: rastreamento ligado de agora em diante."), and the page is "O que é rastreado".
 57. **"Comigo" for the place On me,** and "com você" where the player is spoken to ("agora com você"). One line is turned so it can't read as "like you": "Nada parecido entre o que está com você."
-58. **"compra desfeita" for a purchase that's taken back,** as a sale that's taken back is "Venda desfeita", with "Eu não comprei isto" on the button and "Colocar de volta" to put it back.
-59. **"De aluguel" for rented** on the small mark and after a name, "Pertence a você?" for "Is it yours?", and "Sim, eu comprei" beside "Não, eu aluguei" for "Yes, it's mine": none of them needs the gender of a ship or a vehicle.
+58. **"Remover compra" for a purchase that failed,** and "Restaurar" to restore it; a sale that's taken back is "Venda desfeita".
+59. **"De aluguel" for rented** on the small mark and after a name, "Compra ou aluguel?" for "Bought or rented?", and "Compra" beside "Aluguel" as its answers: none of them needs the gender of a ship or a vehicle.
 60. **"nível" for a faction's rank,** as the game's reputation says ("Nível 1"), while an org's rank stays "patente". A rank you haven't said is "não definido".
 61. **"commodity" for a commodity,** the game's own word ("Commodities" on its shops). "Mercadoria" was the other choice.
 62. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Peças e armas para naves", "Pinturas", "Armaduras e trajes de baixo" and "Utensílios" as the game says, "Contêineres e aparelhos" (not "equipamento", which is a loadout). A sentence never agrees with a kind's name: "{name}: tipo não rastreado", "o rastreamento de {name} está ligado", "Agora segue o próprio tipo: {name}."

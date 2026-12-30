@@ -461,6 +461,7 @@ class LanView:
                 # So is searching the PC's price lists (decision 287.2); the switch is the PC's.
                 web.get("/api/lists", local._lists),
                 web.get("/api/finder/search", local._finder_search),
+                web.get("/api/refineries", local._refineries),
                 web.get("/api/finder/item", local._finder_item),
                 web.get("/api/finder/ships", local._finder_ships),
                 web.get("/api/spacedock/{what:ships|ship|fits}", local._spacedock),

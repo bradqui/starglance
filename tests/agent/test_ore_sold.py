@@ -59,12 +59,12 @@ def test_no_is_for_that_sale_and_those_before_it(ore):
     seen = asked(tools)
     tools.sales(OreSold(clock.t))
     before = m.state()["ships"]
-    assert no(m, seen)["lines"] == ["Your ore is still yours."]
+    assert no(m, seen)["lines"] == ["Ore unchanged."]
     later = asked(tools)
     assert later["t"] == clock.t and later["place"] is None
     no(m, later)
     assert asked(tools) is None and m.state()["ships"] == before
-    with pytest.raises(ValueError, match="answered already"):
+    with pytest.raises(ValueError, match="Already answered"):
         no(m, later)
     tools.sales(OreSold(clock.t))
     assert asked(tools) is None, "the same line read again"

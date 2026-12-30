@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hold, HOLD_MS } from "./leftoff.svelte";
+import { hold, HOLD_MS, stays } from "./leftoff.svelte";
 
 // A page that's `y` down, 60 frames a second, and a browser or a player that moves it.
 let y = 0;
@@ -57,5 +57,55 @@ describe("a page that was just opened", () => {
     y = 90;
     frames(5);
     expect([y, hands.size]).toEqual([90, 0]);
+  });
+});
+
+describe("something pressed while what's over it changes", () => {
+  let over = 0;
+  let grown: () => void = () => {};
+  const row = () => ({ isConnected: true, parentElement: {}, previousElementSibling: null, getBoundingClientRect: () => ({ top: 300 + over - y }) }) as unknown as Element;
+  beforeEach(() => {
+    over = 0;
+    vi.stubGlobal("scrollBy", (by: { top: number }) => void (y += by.top));
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(fn: () => void) {
+          grown = fn;
+        }
+        observe() {}
+        disconnect() {
+          grown = () => {};
+        }
+      },
+    );
+    vi.stubGlobal("setTimeout", (fn: () => void) => asked.push(fn));
+  });
+  it("stays where it is, before the change is made and after", () => {
+    const go = stays(row());
+    over = 76;
+    grown(); // before it's on the screen
+    expect(y).toBe(76);
+    frames(200); // the answer took long
+    go();
+    over = 40;
+    frames(1);
+    expect(y).toBe(40);
+  });
+  it("is the player's once they do something, though the answer comes later", () => {
+    const heard: (() => void)[] = [];
+    vi.stubGlobal("addEventListener", (h: string, fn: () => void) => h === "touchstart" && heard.push(fn));
+    const go = stays(row());
+    for (const fn of heard) fn();
+    over = 76;
+    grown();
+    go();
+    grown();
+    frames(3);
+    expect(y).toBe(0);
+  });
+  it("may be nothing", () => {
+    stays(null)();
+    expect(asked).toEqual([]);
   });
 });
