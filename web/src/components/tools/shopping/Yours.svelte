@@ -6,6 +6,7 @@
   import { changeShopping, goneSince, much, parseScu, shopping, heldAt, type Held, type Line, type Loose } from "../../../lib/shopping.svelte";
 
   import { offered, type Purchase } from "../../../lib/justbought";
+  import { typedAmount } from "../../../lib/typed";
 
   let { line, loose = [], purchases, now, writes }: { line: Line; loose?: Loose[]; purchases: Purchase[]; now: number; writes: boolean } = $props();
   /** What a purchase is asked about already isn't offered a second time. */
@@ -38,7 +39,7 @@
         <span>{some(h, heldAt(h))} <span class="sub">· {age(h.t, now)}</span></span>
         {#if writes}
           <span class="btns">
-            {#if weighed}<input class="set-input num part" inputmode="decimal" maxlength="9" aria-label={t("req.have.part")} placeholder={String(most(h))} value={typed[h.id] ?? ""} oninput={(e) => (typed[h.id] = e.currentTarget.value)} /><span class="sub">{t("req.unit.scu")}</span>{/if}
+            {#if weighed}<input class="set-input num part" inputmode="decimal" maxlength="9" aria-label={t("req.have.part")} placeholder={typedAmount(most(h))} value={typed[h.id] ?? ""} oninput={(e) => (typed[h.id] = e.currentTarget.value)} /><span class="sub">{t("req.unit.scu")}</span>{/if}
             <button type="button" class="set-btn small" disabled={shopping.busy || (weighed && badly(h))} title={weighed && badly(h) ? t("req.have.up_to", { amount: much(most(h), "SCU") }) : undefined} onclick={() => use(h)}>{weighed ? t("req.use.some") : t("req.use.count", { n: h.n })}</button>
             {#if h.entered}<button type="button" class="set-btn small" title={t("req.forget.title")} onclick={() => changeShopping({ action: "forget", holding: h.id })}>{t("req.forget.button")}</button>{/if}
           </span>
