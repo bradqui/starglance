@@ -6589,6 +6589,8 @@
   "spacedock.only.damage": "Qualsiasi danno",
   "spacedock.only.lock": "Qualsiasi guida",
   "spacedock.only.class": "Qualsiasi classe",
+  "spacedock.fits.find": "Cerca un componente",
+  "spacedock.fits.find_none": "Nessun componente corrisponde",
   "spacedock.sort.label": "Ordina",
   "spacedock.fits.no_prices": "Non ci sono ancora prezzi.",
   "spacedock.fits.open": "Apri {tool}",

@@ -6589,6 +6589,8 @@
   "spacedock.only.damage": "任意伤害类型",
   "spacedock.only.lock": "任意追踪信号",
   "spacedock.only.class": "任意类别",
+  "spacedock.fits.find": "查找部件",
+  "spacedock.fits.find_none": "没有匹配的部件",
   "spacedock.sort.label": "排序",
   "spacedock.fits.no_prices": "还没有价格。",
   "spacedock.fits.open": "打开“{tool}”",

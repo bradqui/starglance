@@ -6589,6 +6589,8 @@
   "spacedock.only.damage": "すべてのダメージ",
   "spacedock.only.lock": "すべてのロック方式",
   "spacedock.only.class": "すべての分類",
+  "spacedock.fits.find": "パーツを検索",
+  "spacedock.fits.find_none": "一致するパーツはありません",
   "spacedock.sort.label": "並べ替え",
   "spacedock.fits.no_prices": "価格がまだありません。",
   "spacedock.fits.open": "{tool}を開く",
