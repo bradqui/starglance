@@ -8,7 +8,7 @@ const panel = (o: Partial<RStock>) => render(JobPanel, { props: { stock: { ...me
 
 it("says where refined material is, also when nobody knows", () => {
   expect(panel({ place: "Example Station" })).toContain("at Example Station · bought");
-  expect(panel({})).toContain("Somewhere · bought");
+  expect(panel({})).toContain("Unknown location · bought");
   expect(panel({ place: "On me" })).toContain("On me · bought");
   expect(panel({ place: "On me" })).not.toContain("at On me");
   expect(panel({})).not.toContain("null");

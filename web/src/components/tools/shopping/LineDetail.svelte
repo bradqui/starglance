@@ -3,6 +3,7 @@
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
   import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { shelfSaid } from "../../../lib/commodity";
   import { justBought, type Purchase } from "../../../lib/justbought";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
@@ -155,7 +156,7 @@
   <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("req.back") : t("kit.close")}</button>
 </div>
 {#snippet words()}
-  <p class="sub">{line.section}{line.category !== line.section ? ` › ${line.category}` : ""}</p>
+  <p class="sub">{shelfSaid(line.section, line.category, line.form)}</p>
   <h2 class="display">{lineName(line)}</h2>
   {#if line.ships}<p class="sub">{forShips(line)}</p>{/if}
 {/snippet}
@@ -405,7 +406,11 @@
   :global(:root:not([lang="en"])) .spot {
     grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   }
-  .form .set-btn {
+  /* A row of its own: "Mark as crafted" is wider than a field in some languages. (The amount's
+     own − and + are inside its field.) */
+  .form > .set-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
     justify-content: center;
   }
   .foot {

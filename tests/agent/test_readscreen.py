@@ -76,7 +76,7 @@ def test_a_quality_one_digit_off_the_ships_is_kept_as_read_and_pointed_out():
     assert {"what": "Bexalite", "kind": "ore", "quality": 302, "amount": 0.69} in out["lines"]
     assert out["complete"] and out["unread"] == []
     assert out["notes"] == [
-        "Bexalite read as 302, and you have Bexalite 382: check which the game shows."
+        "Bexalite read as 302. You have Bexalite 382. Check which one the game shows."
     ]
     alone = readscreen.suggest(readscreen.parse(boxes("prospector-dark"), ORES, INERT), [])
     assert alone["notes"] == [], "nothing near it: no note"
@@ -107,8 +107,8 @@ def test_what_couldnt_be_read_is_said_and_never_dropped():
     out = readscreen.suggest(panel, [BEX])
     assert not out["complete"]
     assert {(u["what"], u["quality"]) for u in out["unread"]} >= {("Borase", 584)}
-    assert any("isn't in what was read" in n for n in out["notes"])
-    assert any("Couldn't read the SCU" in n for n in out["notes"])
+    assert any("SCU not read. Check" in n for n in out["notes"])
+    assert any("SCU not read for" in n for n in out["notes"])
 
 
 def test_a_name_guessed_from_a_few_letters_goes_by_the_ships_quality():
@@ -120,7 +120,7 @@ def test_a_name_guessed_from_a_few_letters_goes_by_the_ships_quality():
     assert out["lines"][0]["what"] == "Bexalite"
     assert (
         out["notes"][0]
-        == '"Ite" at 382 is no ore the game has: taken as Bexalite, your ore at 382.'
+        == '"Ite" at 382 isn\'t a known ore. Read as Bexalite, which you have at 382.'
     )
 
 
@@ -146,8 +146,8 @@ def test_a_name_that_maps_to_no_ore_is_an_unknown_ore_as_read():
     ]
     assert out["complete"], "every SCU is read; the names are the player's to fix"
     assert out["notes"] == [
-        '"Jheph" is no ore the game has: rename Unknown ore (read Jheph) before saving.',
-        '"Qxzwv" is no ore the game has: rename Unknown ore (read Qxzwv) before saving.',
+        '"Jheph" isn\'t a known ore. Rename Unknown ore (read Jheph) before saving.',
+        '"Qxzwv" isn\'t a known ore. Rename Unknown ore (read Qxzwv) before saving.',
     ]
 
 
@@ -173,8 +173,7 @@ def test_the_panels_header_is_the_one_with_its_total():
     out = readscreen.suggest(panel, [])
     assert not out["complete"], "4.72 aboard, 4.59 read: the list goes on below"
     assert out["notes"] == [
-        "0.13 SCU of the 4.72 aboard isn't in what was read: check the list, or scroll it in "
-        "the game and read again."
+        "0.13 of 4.72 SCU not read. Check the list, or scroll it in the game and read again."
     ]
 
 

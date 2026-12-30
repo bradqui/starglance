@@ -281,6 +281,23 @@ Text in the app and on the site should read like a person explaining something t
 - **The tools' names are the same in every language** (decision 422.1): Quarry, Refinery, Market, Requisitions, Spacedock and Ledger, alone and inside a sentence. A new tool's `tool.<id>.name` gets `"same": true` in `notes.json` and the English word in every language's file. A sentence takes the name through `{tool}` (`toolName(id)`), so it's written once, and reads with no article in front in every language.
 - Examples, demos and screenshots use names from space films and Star Trek (Leia, Han, Leeloo, Picard; `fleet.example.org`). Tests keep their own made-up names (Rook, Ace, Kestrel; `TestPilot` and `Wingmate` in recordings). Never a real player, org or server.
 
+## Words in the tools
+
+The tools are where a player looks something up and does it, many times over. There the words are short and neutral, as on an instrument, and this goes before the rules above where they differ. The guide, release notes, and every question that asks for trust keep those.
+
+1. **Buttons are verbs:** *Equip*, *Add item*, *View in the Market*. Not an answer ("Yes, I sold it"), and not a statement ("This is on it now").
+2. **A button that only changes Starglance's records says "Mark":** *Mark as equipped*, *Mark as lost*. Starglance can use actions in the game too, so a bare verb could be taken for that.
+3. **A question gets a verb and *Cancel*:** "Delete this job?" *Delete job* and *Cancel*.
+4. **Missing data is said as missing data:** *No … available*, *No … listed*, *… unavailable*. Never what Starglance knows, guesses or can't tell. Name the source where it limits the claim: *No shop listed on UEX*.
+5. **An empty list says what's missing:** *No matches*, *No jobs*, with one short next step if there is one. Fragments are fine here, in a state and in a result.
+6. **A state is one word:** *Owned*, *Equipped*, *Stock*, *Selected*. *Label: value* is fine (*Owned: 3*). *Equipped* is said of what's on the ship, as its loadout or a livery; a part that's in the loadout you're looking at is *In this loadout*.
+7. **A field is named by a noun, with its unit in brackets:** *Location*, *Quantity*, *Price (aUEC)*.
+8. **An error says what to enter:** *Enter 0 to 1000.*
+9. **A figure has its usual name:** *Lock time*, *Power output*, *Capacity*.
+10. **No explanation where a label will do,** and no reassurance. What's worth knowing goes in the hover text or the guide.
+11. **One word for one thing:** equip, stock, owned, assigned, location, remove.
+12. **Short never claims more.** *Estimated*, *about* and *reported by players* stay, and so does what the game doesn't tell.
+
 ## Words in other languages
 
 **A change that adds, changes or removes words brings every language along, in the same pull request** (decision 375.2; what a language still lacks shows in English and warns, and fails nothing). [LANGUAGES.md](LANGUAGES.md) is the checklist for that, by what you changed; this section is how strings are written and why.

@@ -24,6 +24,12 @@ class Game(GameDbFile):
         t("SAttachableComponentParams", {"AttachDef": ("class", "Named")}, "Part")
         t("VehicleComponentParams", {"vehicleName": "key"}, "Part")
         t("Other", {}, "Part")
+        t("Share", {"entry": ("ref", "ResourceType")})
+        holds = {
+            "defaultComposition": ("list", ("class", "Share")),
+            "generateRandomQuality": "bool",
+        }
+        t("ResourceContainer", holds, "Part")
         t("Tag", {"tagName": "text"})
         entity = {"Components": ("list", ("pointer", "Part")), "tags": ("list", ("ref", "Tag"))}
         t("EntityClassDefinition", entity)
@@ -47,11 +53,16 @@ class Game(GameDbFile):
         cls: str = "",
         flies: bool = False,
         tags: tuple[str, ...] = (),
+        of: str | None = None,
+        graded: bool | None = None,
     ) -> str:
         what = {"Type": type_, "SubType": sub, "Localization": {"Name": self.key(name)}}
         parts = [None, ("Other", {}), ("SAttachableComponentParams", {"AttachDef": what})]
         if flies:
             parts.append(("VehicleComponentParams", {}))
+        if graded is not None:
+            holds = {"defaultComposition": [{"entry": of}], "generateRandomQuality": graded}
+            parts.append(("ResourceContainer", holds))
         cls = cls or f"thing_{len(self.records)}"
         kind = "EntityClassDefinition"
         return self.record(f"{kind}.{cls}", kind, {"Components": parts, "tags": list(tags)})
@@ -121,6 +132,26 @@ def test_a_material_a_refinery_makes_is_marked(g):
     assert read[ore] == {"name": "Shinium (Ore)", "kind": "trade", "raw": metal}
     assert read[scrap] == {"name": "Bits", "kind": "trade"}
     assert itself not in read
+
+
+@pytest.mark.parametrize(
+    ("type_", "graded", "linked", "cls", "marks"),
+    [
+        (("Misc", "Harvestable"), True, True, "", {"piece", "matter"}),
+        (("Misc", "Harvestable"), True, False, "", {"piece", "matter"}),
+        (("Misc", "Harvestable"), False, True, "", {"piece", "matter"}),
+        (("Misc", "Harvestable"), False, True, "Harvestable_Special_Box", {"piece"}),
+        (("Misc", "Harvestable"), None, False, "", {"piece"}),
+        (("Food", "Harvestable"), True, False, "", {"piece", "matter"}),
+        (("Cargo", "Small"), True, True, "", set()),
+        (("FuelTank", "Fuel"), False, True, "", set()),
+    ],
+)
+def test_whats_had_one_by_one_is_marked(g, type_, graded, linked, cls, marks):
+    """By its quality, or by being picked up. A box is neither, though some have a quality."""
+    of = g.material("Example Matter") if linked else None
+    thing = g.item("Example Fang", *type_, cls=cls, graded=graded, of=of)
+    assert g.read()[thing].keys() - {"name", "kind"} == marks
 
 
 def test_what_has_no_real_name_is_only_counted(g):

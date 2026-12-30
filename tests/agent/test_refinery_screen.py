@@ -164,7 +164,7 @@ def test_what_to_do_when_its_another_screen_or_not_that_far(monkeypatch):
     with pytest.raises(NoScreenshot, match="No work order on the refinery's screen"):
         read(monkeypatch, front)
     blank = [(n, q, a, None) for n, q, a, _ in ROWS]
-    with pytest.raises(NoScreenshot, match="no quote yet"):
+    with pytest.raises(NoScreenshot, match="No quote yet"):
         read(monkeypatch, boxes(blank, going="0", process="Select an option", cost="--", took="--"))
     assert read(monkeypatch, boxes(took="--")).cost == 1363, "a part of it is better than none"
 
@@ -237,7 +237,7 @@ def test_a_digit_read_wrong_is_the_ships_line_and_said():
     hold = (line("Gold", 558, 2.16), *HOLD[1:])
     got = suggest(ships=(ship("hauler", *hold),))
     assert got["lines"][0]["quality"] == 558
-    assert got["notes"] == ["Gold 553 is taken as Gold 558, which Hauler has."]
+    assert got["notes"] == ["Gold 553 matched to Gold 558 in Hauler."]
     # Another amount of it is other ore, not a misread one.
     hold = (line("Gold", 558, 4.0), *HOLD[1:])
     got = suggest(ships=(ship("hauler", *hold),))
@@ -250,7 +250,7 @@ def test_a_name_that_cant_be_read_goes_by_its_quality_and_amount():
     rows = [("GXXD (ORE)", 553, 216, 105), *ROWS[1:]]
     got = suggest(parse(rows))
     assert got["lines"][0]["what"] == "Gold"
-    assert got["notes"] == ["Gxxd 553 is taken as Gold 553, which Hauler has."]
+    assert got["notes"] == ["Gxxd 553 matched to Gold 553 in Hauler."]
 
 
 def test_ore_whose_quality_was_never_entered():
@@ -264,27 +264,24 @@ def test_what_wasnt_read_is_said():
     got = suggest(parse(going="1392", took="--", cost="--", process="Select an option"))
     assert not got["complete"]
     assert got["notes"] == [
-        "921 of 1392 cSCU to refine isn't in the lines that were read. Scroll down in the game and "
-        "capture again: the lines are added up.",
-        "The process wasn't read.",
-        "The time wasn't read.",
-        "The cost wasn't read.",
+        "921 of 1392 cSCU not read. Scroll down in the game and capture again.",
+        "Process not read.",
+        "Time not read.",
+        "Cost not read.",
     ]
     assert (got["process"], got["time"], got["cost"]) == (None, None, None)
     nowhere = suggest(parse(station="??"))
-    assert nowhere["place"] is None and nowhere["notes"] == ["The refinery's name wasn't read."]
+    assert nowhere["place"] is None and nowhere["notes"] == ["Name of the refinery not read."]
     new = suggest(parse(station="ABC-L1 NEW STATION"))
     assert new["place"] == "ABC-L1 New Station"
-    assert new["notes"] == [
-        "ABC-L1 New Station is no location Starglance has on its list. Check the name."
-    ]
+    assert new["notes"] == ["ABC-L1 New Station isn't a known location. Check the name."]
     assert suggest(parse(station="EXAMPLE P0INT STATI0N"))["place"] == "Example Point Station"
     assert suggest(parse(station="XXXX"), here="Other Point")["place"] == "Other Point"
     assert suggest(here="Example-Point Station")["place"] == "Example-Point Station"
     assert suggest(parse(going="?"))["notes"] == [
-        "The total to refine wasn't read, so check that every line is there."
+        "Total to refine not read. Check that no line is missing."
     ]
-    assert suggest(parse([]))["notes"][0] == "No ore was read. Enter the yields yourself."
+    assert suggest(parse([]))["notes"][0] == "No ore read. Enter the yields manually."
 
 
 # ---------------------------------------------------------------- a list longer than the screen

@@ -3,6 +3,7 @@
 // without any of it.
 import { askShips, findShips, placeKey, type Model } from "./cargo";
 import { searchFinder } from "./finder.svelte";
+import { commoditySaid, formSaid } from "./commodity";
 import { t } from "./lang/lang.svelte";
 import { lists, openLists } from "./lists.svelte";
 import { categorySaid } from "./sections";
@@ -104,38 +105,43 @@ export async function findModels(q: string): Promise<Choice[]> {
   return findShips(all, q).map((m) => ({ label: m.name, id: m.cls }));
 }
 
-/** Some material to add: the same name can be ore and what's made of it. */
+/** A commodity to add, by the Market's name for it (decision 484.1): each name is one thing. */
 export interface Stuff {
-  name: string;
-  /** `item`: what's mined by hand, counted in pieces (decision 468.1). */
+  called: string;
+  group: string | null;
+  /** The records' kind for it. `item`: what's mined by hand, counted in pieces (decision 468.1). */
   kind: "ore" | "refined" | "commodity" | "item";
   /** The game's id for it, when its files say. */
   id: string | null;
+  /** What's had by the piece: its kind by the SCU, when it comes in boxes too (decision 488.2). */
+  scu?: "ore" | "refined" | "commodity" | null;
+  /** Other spellings it's found by (decision 486.2). */
+  aka?: string[];
 }
-/** What a kind of material is called, in the language on show. */
-export const stuffKind = (kind: Stuff["kind"]): string => t(`ledger.kind.${kind === "item" ? "piece" : kind}`);
-/** The materials with what's typed in their name: those that start with it first. */
+const formOf = (kind: Stuff["kind"]): string => (kind === "item" ? "piece" : kind);
+const namesOf = (s: Stuff): string[] => [s.called, ...(s.aka ?? [])].map((name) => name.toLowerCase());
+/** The commodities with what's typed in their name: those that start with it first. */
 export function pickStuff(all: Stuff[], q: string): (Choice & { stuff: Stuff })[] {
   const typed = q.trim().toLowerCase();
-  const at = (s: Stuff) => s.name.toLowerCase().indexOf(typed);
+  const at = (s: Stuff) => Math.max(...namesOf(s).map((name) => name.indexOf(typed)));
   return all
     .filter((s) => at(s) >= 0)
     .sort((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
     .slice(0, OFFERED)
-    .map((stuff) => ({ label: stuff.name, sub: stuffKind(stuff.kind), id: `${stuff.kind} ${stuff.name}`, stuff }));
+    .map((stuff) => ({ label: stuff.called, sub: commoditySaid(stuff.group, formOf(stuff.kind)), id: `${stuff.kind} ${stuff.called}`, stuff }));
 }
-const KINDS: Stuff["kind"][] = ["refined", "ore", "commodity"];
-/** What material of this name can be: what's known by it, ore and what's made of it at most, or
- * any of them for a name nobody knows (decision 467.1). And mined by hand, which the game's files
- * don't say of every one: first where they do (468.1). */
-export function kindsOf(all: Stuff[], name: string): Stuff["kind"][] {
+/** The one this name is, however it was typed: then nobody has to say what it is. */
+export function stuffNamed(all: Stuff[], name: string): Stuff | null {
   const typed = name.trim().toLowerCase();
-  const known = KINDS.filter((k) => all.some((s) => s.kind === k && s.name.toLowerCase() === typed));
-  const piece = all.some((s) => s.kind === "item" && s.name.toLowerCase() === typed);
-  if (piece) return ["item", ...known];
-  return [...(known.length ? known : KINDS), "item"];
+  return all.find((s) => namesOf(s).includes(typed)) ?? null;
 }
-/** Every material, by the player's game files. They're read when this is asked, so for a while
+/** What a name nobody knows can be, the likeliest first: its name can say that it's ore. */
+export function kindsOf(name: string): Stuff["kind"][] {
+  return /^raw |\((ore|raw|r|unrefined)\)$/i.test(name.trim()) ? ["ore", "refined", "item", "commodity"] : ["commodity", "refined", "ore", "item"];
+}
+/** The label it would have; one with none is any other commodity. */
+export const kindChoice = (kind: Stuff["kind"]): string => formSaid(formOf(kind)) || t("item.goods.other");
+/** Every commodity, by the player's game files and the price lists. They're read when this is asked, so for a while
  * it's a shorter list: it's asked again as the page types on. */
 export const askStuff = () => toolCall<{ all: Stuff[] }>("cargo", { action: "materials" }).then((r) => r.all);
 

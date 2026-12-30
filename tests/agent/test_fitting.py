@@ -87,7 +87,7 @@ def test_what_you_have_goes_onto_the_ship_and_undo_takes_all_of_it_back(yard):
     before = yard.where()
     out = yard.do("fitted", id=lid, ship=yard.kite)
     assert out["said"] == (
-        "Loadout 1 is on Kite now. 2 parts moved onto it, 1 added to your Ledger."
+        "Loadout 1 marked as equipped on Kite. 2 parts moved to the ship, 1 added to your Ledger."
     )
     assert yard.where() == [
         ("Gun B", 2, "Kite", "fitted", None),
@@ -102,7 +102,10 @@ def test_what_you_have_goes_onto_the_ship_and_undo_takes_all_of_it_back(yard):
 def test_saying_its_on_the_ship_is_saying_you_have_it(yard):
     """Nothing of it was entered: it's added on the ship, and comes off as any other."""
     lid = yard.loadout(GUNS, ("spare", "shield_b"))
-    assert yard.on(lid, yard.kite) == "Loadout 1 is on Kite now. 3 parts added to your Ledger."
+    assert (
+        yard.on(lid, yard.kite)
+        == "Loadout 1 marked as equipped on Kite. 3 parts added to your Ledger."
+    )
     assert yard.where() == [
         ("Gun B", 2, "Kite", "fitted", None),
         ("Shield B", 1, "Kite", "fitted", None),
@@ -110,7 +113,7 @@ def test_saying_its_on_the_ship_is_saying_you_have_it(yard):
     assert not yard.tools.store.db.execute("SELECT * FROM records").fetchall(), "it cost nothing"
     yard.fit("spare", "", id=lid)
     assert yard.behind(yard.kite, lid) == 1
-    assert yard.on(lid, yard.kite).endswith("1 part taken off, now at Lorville.")
+    assert yard.on(lid, yard.kite).endswith("1 part unequipped, now at Lorville.")
     assert ("Shield B", 1, None, None, "Lorville") in yard.where()
 
 
@@ -119,7 +122,7 @@ def test_one_marked_before_this_catches_up(yard):
     with yard.tools.store.write() as db:
         db.execute("UPDATE loadouts SET fitted = 1, ship_id = ? WHERE id = ?", (yard.kite, lid))
     assert yard.behind(yard.kite, lid) == 2
-    assert yard.on(lid, yard.kite) == "Loadout 1 is on Kite. 2 parts added to your Ledger."
+    assert yard.on(lid, yard.kite) == "Loadout 1 updated on Kite. 2 parts added to your Ledger."
     assert yard.behind(yard.kite, lid) == 0
 
 
@@ -147,13 +150,13 @@ def test_what_comes_off_is_where_the_ship_is(yard):
     one = yard.loadout(("left/gun", "gun_b"), ("right/gun", "zap"))
     yard.on(both, yard.kite)
     said = yard.on(one, yard.kite)
-    assert said.endswith("now. 1 part moved onto it. 1 part taken off, now at Lorville.")
+    assert said.endswith("Kite. 1 part moved to the ship. 1 part unequipped, now at Lorville.")
     assert yard.where() == [
         ("Gun B", 1, "Kite", "fitted", None),
         ("Gun B", 1, None, None, "Lorville"),
         ("Zap", 1, "Kite", "fitted", None),
     ]
-    assert yard.on("", yard.kite).endswith("2 parts taken off, now at Lorville.")
+    assert yard.on("", yard.kite).endswith("2 parts unequipped, now at Lorville.")
     assert {w[2] for w in yard.where()} == {None}, "as it comes, all of them are off"
 
 
@@ -162,7 +165,7 @@ def test_a_ship_nobody_said_a_place_for_or_in_another_ship(yard):
     lid = yard.loadout(("left/gun", "gun_b"))
     yard.on(lid, yard.twin)
     out = yard.do("fitted", cls="KITE", ship=yard.twin)
-    assert out["said"].endswith("1 part taken off, now with no place said.")
+    assert out["said"].endswith("1 part unequipped, with no location.")
     yard.do("undo", rev=out["undo"])
     with yard.tools.store.write() as db:
         yard.led.move(db, yard.twin, into=yard.kite, how="stowed", t=T0)
@@ -197,7 +200,7 @@ def test_a_part_on_another_ship_stays_on_it(yard):
     yard.on(a, yard.kite)
     said = yard.on(b, yard.twin)
     assert said == (
-        "Loadout 2 is on Kite 2 now. 1 part added to your Ledger. "
+        "Loadout 2 marked as equipped on Kite 2. 1 part added to your Ledger. "
         "The Gun B you had is another ship's, and stays there."
     )
     assert yard.where() == [
@@ -262,17 +265,17 @@ def test_said_again_it_moves_what_changed_since(yard):
     yard.have("Shield B", 1)
     yard.fit("spare", "shield_b", id=lid)
     assert yard.behind(yard.kite, lid) == 1 and yard.behind(yard.kite) == 0
-    assert yard.on(lid, yard.kite) == "Loadout 1 is on Kite. 1 part moved onto it."
+    assert yard.on(lid, yard.kite) == "Loadout 1 updated on Kite. 1 part moved to the ship."
     yard.do("delete", id=lid)
     assert yard.behind(yard.kite) == 2, "the loadout's gone, and its parts are still on it"
-    assert yard.on("", yard.kite).startswith("What it comes with is on Kite. 2 parts taken off")
+    assert yard.on("", yard.kite).startswith("Stock loadout updated on Kite. 2 parts unequipped")
 
 
 def test_without_the_mounts_its_only_marked(yard):
     yard.have("Gun B", 1)
     lid = yard.loadout(("left/gun", "gun_b"))
     yard.lists.mounts.ships.clear()
-    assert "the ship's mounts aren't here" in yard.on(lid, yard.kite)
+    assert "No mount data available" in yard.on(lid, yard.kite)
     assert yard.where() == [("Gun B", 1, None, None, None)] and yard.all()[0]["fitted"]
 
 
@@ -296,7 +299,7 @@ def test_a_livery_you_have_goes_on_and_is_never_missed(yard):
     offer = [Price(1, 700, 1, "buy", "t")]
     paint = Thing("x", "Kite Dawn Livery", "Liveries", "Liveries", offers=offer)
     yard.lists.catalog = Catalog([SHOP], [paint])
-    assert yard.on(lid, yard.kite) == "Loadout 1 is on Kite now."
+    assert yard.on(lid, yard.kite) == "Loadout 1 marked as equipped on Kite."
     yard.have("Kite Dawn Livery")
     assert yard.behind(yard.kite, lid) == 1
     yard.on(lid, yard.kite)
@@ -334,7 +337,7 @@ def test_a_list_that_wants_one_for_the_ship_has_it(yard):
     lid = yard.loadout(GUNS)
     out = yard.do("fitted", id=lid, ship=yard.kite)
     assert out["said"].endswith(
-        "1 part moved onto it, 1 added to your Ledger. 1 of them counts for your list."
+        "1 part moved to the ship, 1 added to your Ledger. 1 part assigned to your list."
     )
     assert line()["left"] == 0 and yard.led.claimed("need", need) == 2
     yard.do("undo", rev=out["undo"])
@@ -353,7 +356,7 @@ def test_a_spare_one_counts_for_the_list_too_but_not_for_two(yard):
         parts=[{"cls": "gun_b", "n": 1}],
         **{"for": {"ship": yard.kite, "cls": "KITE"}},
     )
-    assert "1 of them counts for your list" in yard.on(yard.loadout(GUNS), yard.kite)
+    assert "1 part assigned to your list" in yard.on(yard.loadout(GUNS), yard.kite)
     line = yard.tools.tool("shopping").state()["lists"][0]["lines"][0]
     assert line["left"] == 0 and [g["n"] for g in line["got"]] == [1]
 
@@ -388,14 +391,17 @@ def bags(yard: Yard, kind: str, n: int = 2) -> None:
 def test_pods_that_are_its_bags_are_there_already(digger):
     bags(digger, "game:pod_b")
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"), ("left/gun", "gun_b"))
-    assert digger.on(lid, digger.kite) == "Loadout 1 is on Kite now. 1 part added to your Ledger."
+    assert (
+        digger.on(lid, digger.kite)
+        == "Loadout 1 marked as equipped on Kite. 1 part added to your Ledger."
+    )
     assert digger.where() == [("Gun B", 1, "Kite", "fitted", None)]
 
 
 def test_a_bag_of_the_players_own_kind_goes_by_what_it_holds(digger):
     bags(digger, digger.tools.tool("mining").bag_type_save("My bag", 12))
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
-    assert digger.on(lid, digger.kite) == "Loadout 1 is on Kite now."
+    assert digger.on(lid, digger.kite) == "Loadout 1 marked as equipped on Kite."
     assert digger.behind(digger.kite, lid) == 0
 
 
@@ -421,7 +427,8 @@ def test_pods_nobody_entered_are_added_like_any_part(digger):
     before = digger.led.inside(digger.kite)
     said = digger.on(lid, digger.kite)
     assert said == (
-        "Loadout 1 is on Kite now. 2 parts added to your Ledger. Pod 1 and Pod 2 on Kite."
+        "Loadout 1 marked as equipped on Kite. 2 parts added to your Ledger. "
+        "Pod 1 and Pod 2 on Kite."
     )
     assert rack(digger) == {f"Pod {i}": ("Pod B", "attached", 0) for i in (1, 2)}
     assert digger.behind(digger.kite, lid) == 0
@@ -440,16 +447,16 @@ def test_empty_pods_a_loadout_doesnt_have_come_off_and_full_ones_stay(digger):
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
     said = digger.on(lid, digger.kite)
     assert said == (
-        "Loadout 1 is on Kite now. 1 part added to your Ledger. 1 part taken off, now at "
-        "Lorville. Pod 3 on Kite. Pod 1 has ore in it, so it stays on. The rack has no room for 1 "
-        "of its pods."
+        "Loadout 1 marked as equipped on Kite. 1 part added to your Ledger. "
+        "1 part unequipped, now at Lorville. Pod 3 on Kite. Pod 1 stays on: contains ore. "
+        "1 pod not equipped: rack full."
     )
     assert rack(digger) == {"Pod 1": ("Pod A", "attached", 1), "Pod 3": ("Pod B", "attached", 0)}
     (off,) = [b for b in digger.tools.tool("mining").state()["bags"] if b["name"] == "Pod 2"]
     assert (off["in"], off["place"], off["how"]) == (None, "Lorville", "station")
     # As it comes, the first is one of the ship's own, and the other is taken off.
     said = digger.on("", digger.kite)
-    assert said == "What it comes with is on Kite now. 1 part taken off, now at Lorville."
+    assert said == "Stock loadout marked as equipped on Kite. 1 part unequipped, now at Lorville."
     assert rack(digger) == {"Pod 1": ("Pod A", "attached", 1)}
 
 
@@ -470,7 +477,7 @@ def test_pods_you_have_elsewhere_go_on_before_any_is_added(digger):
     ore(digger, "Pod 2")
     lid = digger.loadout((["pod_1", "pod_2"], "pod_b"))
     before = {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]}
-    assert digger.on(lid, digger.kite) == "Loadout 1 is on Kite now. Pod 3 on Kite."
+    assert digger.on(lid, digger.kite) == "Loadout 1 marked as equipped on Kite. Pod 3 on Kite."
     third = quarry.state()["bags"][2]["id"]
     now = {b["id"]: (b["in"], b["how"]) for b in quarry.state()["bags"]}
     assert now == before | {third: (digger.kite, "attached")}, "the full one stays where it is"
@@ -494,7 +501,7 @@ def test_bought_pods_are_the_ones_that_get_the_ore_whichever_tool_puts_them_on(d
         quarry.bags_move(bought[:2], to=digger.kite, how="attached")
     elif first == "spacedock":
         said = digger.on(digger.loadout((["pod_1", "pod_2"], "pod_b")), digger.kite)
-        assert said == "Loadout 1 is on Kite now. Pod 1 and Pod 2 on Kite."
+        assert said == "Loadout 1 marked as equipped on Kite. Pod 1 and Pod 2 on Kite."
     assert rack(digger) == {f"Pod {i}": ("Pod B", "attached", 0) for i in (1, 2)}
     quarry.update(digger.kite, [{"what": "Gold", "quality": 640, "amount": 10}])
     assert {b["id"] for b in quarry.state()["bags"] if b["fill"]} == set(bought[:2])

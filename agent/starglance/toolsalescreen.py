@@ -184,7 +184,7 @@ def suggest(offer: Offer, ship: str, have: list[dict]) -> dict:
     if gone:
         notes.append(
             did(
-                "Not in {ship}'s contents: {lines}. Update them, then capture again.",
+                "Not in {ship}: {lines}. Update its contents, then capture again.",
                 "mining.note_sale_not_aboard",
                 ship=ship,
                 lines=Names(gone),
@@ -193,7 +193,7 @@ def suggest(offer: Offer, ship: str, have: list[dict]) -> dict:
     if other:
         notes.append(
             did(
-                "The console has another amount of {lines} than {ship}'s contents. Update them, "
+                "Different amount of {lines} at the console than in {ship}. Update its contents, "
                 "then capture again.",
                 "mining.note_sale_amounts",
                 lines=Names(other),
@@ -201,12 +201,12 @@ def suggest(offer: Offer, ship: str, have: list[dict]) -> dict:
             )
         )
     if offer.adds_up is None:
-        notes.append(did("The total wasn't read. Check each price.", "mining.note_sale_no_total"))
+        notes.append(did("Total not read. Check each price.", "mining.note_sale_no_total"))
     elif not offer.adds_up:
         notes.append(
             did(
-                "The prices that were read add up to {sum_auec} of {total_auec} aUEC. Scroll the "
-                "list in the game and capture again, or check each price.",
+                "Prices read: {sum_auec} of {total_auec} aUEC. Scroll the list in the game and "
+                "capture again, or check each price.",
                 "mining.note_sale_total",
                 sum_auec=auec(sum(r.price for r in offer.rows)),
                 total_auec=auec(offer.total),

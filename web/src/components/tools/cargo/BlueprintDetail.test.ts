@@ -26,14 +26,14 @@ describe("a blueprint's page", () => {
     for (const o of [{ adds: false }, { ready: false }, { recipes: 0 }, { of: "?Comet Core" }]) expect(page(o)).not.toContain("Add, to craft");
   });
   it("puts the blueprint itself on a list while you don't have it, with no price lists too", () => {
-    expect(page({ ready: false })).toContain("Add, to get the blueprint");
-    expect(page({ adds: false })).not.toContain("Add, to get the blueprint");
-    expect(page({ has: true })).not.toContain("Add, to get the blueprint");
+    expect(page({ ready: false })).toContain("Add blueprint to list");
+    expect(page({ adds: false })).not.toContain("Add blueprint to list");
+    expect(page({ has: true })).not.toContain("Add blueprint to list");
     const own = { id: "l", name: "Refit", done: false, lines: [{ kind: "blueprint", ref: "g", what: gun.name, amount: 1, met: 0 }] };
     shopping.part = { lists: [own], undo: null } as unknown as ShoppingPart;
-    expect(page()).toContain("Refit: blueprint to get");
+    expect(page()).toContain("Refit: blueprint needed");
     expect(page(), "it isn't the item").not.toContain("wanted");
-    expect(page()).toMatch(/<button[^>]*disabled[^>]*>Add, to get the blueprint/);
+    expect(page()).toMatch(/<button[^>]*disabled[^>]*>Add blueprint to list/);
   });
   it("says which open lists have it", () => {
     shopping.part = { lists: [{ id: "l", name: "Refit", done: false, lines: [{ ref: "g", what: gun.name, amount: 2, met: 0 }] }], undo: null } as unknown as ShoppingPart;

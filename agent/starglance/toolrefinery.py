@@ -173,7 +173,7 @@ class Refinery(Selling):
         with self.store.write() as db:
             seen.answered(db, answer, "kept")
             self.event(db, "not_sold", "holding", h["id"], {"what": h["what"]}, t)
-        return self.done([did("{name}: still yours.", "sales.did_still_yours", name=h["what"])])
+        return self.done([did("{name}: not sold.", "sales.did_still_yours", name=h["what"])])
 
     # ------------------------------------------------------------ what the game says
 
@@ -421,9 +421,7 @@ class Refinery(Selling):
         led = self.ledger
         ship = led.entry(d["ship"], "ship")
         if ship is None:
-            raise Invalid(
-                "{ship} isn't on your list any more.", "refinery.ship_gone", ship=d["ship_name"]
-            )
+            raise Invalid("{ship} isn't in your list.", "refinery.ship_gone", ship=d["ship_name"])
         there = set(self._holds(ship["id"]))
         t = self.sessions.clock()
         with self.store.write() as db:
@@ -449,11 +447,13 @@ class Refinery(Selling):
             self.event(db, "job_cancelled", "holding", jid, {}, t)
         said = [
             did(
-                "Taken off: its ore is back in {ship}.", "refinery.did_cancelled", ship=ship["name"]
+                "Job deleted. Its ore is back in {ship}.",
+                "refinery.did_cancelled",
+                ship=ship["name"],
             )
         ]
         if d["cost"]:
-            said.append(did("Its cost is taken back too.", "refinery.did_cost_back"))
+            said.append(did("Its cost was removed too.", "bought.did_not_yours_cost_nothing"))
         return self.done([sentences(*said)])
 
     def collect(self, jid: str, got: dict, to: str | None = None) -> dict:
@@ -609,7 +609,7 @@ class Refinery(Selling):
             return self.done(
                 [
                     did(
-                        "{scu} SCU of {what} taken off your list: used.",
+                        "{scu} SCU of {what} marked as used.",
                         "refinery.did_removed_used",
                         scu=scu(h["amount"]),
                         what=h["what"],
@@ -619,7 +619,7 @@ class Refinery(Selling):
         return self.done(
             [
                 did(
-                    "{scu} SCU of {what} taken off your list: lost.",
+                    "{scu} SCU of {what} marked as lost.",
                     "refinery.did_removed_lost",
                     scu=scu(h["amount"]),
                     what=h["what"],

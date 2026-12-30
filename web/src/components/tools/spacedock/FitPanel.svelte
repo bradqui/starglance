@@ -1,15 +1,17 @@
 <script lang="ts">
   // What goes on the picked mount (decision 378.2): what's there now, what shops sell, then what
   // nobody sells. A part opens here too: its shops as in the Market, or what it does.
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { age, finderItem, price, whereabouts, type FinderItem } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
+  import { stays } from "../../../lib/leftoff.svelte";
   import { lists } from "../../../lib/lists.svelte";
+  import { phone } from "../../../lib/phone.svelte";
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addPart, shopping, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, gradeSaid, howMany, inShort, mountName, partsLike, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, gradeSaid, howMany, inShort, mountName, partsLike, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting, type Totals } from "../../../lib/spacedock";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import { typing } from "../../../lib/typing";
   import T from "../../T.svelte";
@@ -37,6 +39,7 @@
     onmount,
     onfit,
     led = false,
+    changed = null,
     ontype,
     onclose,
   }: {
@@ -53,10 +56,13 @@
     of: ForShip;
     /** What's still to get at these places, to put on a list. */
     onlist: (spots: string[]) => void;
-    /** A part went in: into which loadout, and one of its places, to keep open. */
-    onfit: (loadout: string, spot: string) => void;
+    /** A part went in, or out: in which loadout, one of its places, to keep open, and what the
+     * ship's totals were. */
+    onfit: (loadout: string, spot: string, before: Totals) => void;
     /** The ship is over this, with the way back and through the mounts. */
     led?: boolean;
+    /** What the last change did to the ship, where there's no ship over this to say it under. */
+    changed?: Snippet | null;
     /** The search is typed in with a finger, or (null) isn't any more. */
     ontype?: (field: HTMLInputElement | null) => void;
     part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
@@ -99,10 +105,14 @@
   });
   const chosen = $derived(spots.filter((s) => !without.includes(s)));
   const can = $derived(fitting && !found?.mount.fixed && spots.length > 0);
-  async function fit(to: string) {
+  async function fit(to: string, e: MouseEvent) {
+    // What's over the list is another height after it: what was pressed stays under the finger.
+    const stay = phone.on ? stays((e.currentTarget as Element).closest(".withadd, .now, .acts")) : () => {};
     const [first] = chosen;
+    const before = ship.totals;
     const made = await changeDock({ action: "fit", at: chosen, part: to, ...(loadout ? { id: loadout } : { cls, ...(mine ? { ship: mine } : {}) }) });
-    if (made) onfit(made, first);
+    if (made) onfit(made, first, before);
+    stay();
   }
   /** Back to what the ship comes with there: a part it has, or nothing. */
   const stock = $derived(fits?.at === at ? (fits.parts.find((p) => p.stock)?.cls ?? null) : null);
@@ -121,7 +131,7 @@
     [
       t("spacedock.size", { size: p.size }),
       gradeSaid(p),
-      p.now ? t("spacedock.part.now") : "",
+      p.now && loadout ? t("spacedock.part.now") : "",
       p.stock ? t("spacedock.part.stock") : "",
       p.have ? t("spacedock.part.have", { n: p.have }) : "",
       p.wanted ? t("spacedock.part.listed") : "",
@@ -188,7 +198,7 @@
 </script>
 
 {#snippet fitButton(p: FitPart, big: boolean)}
-  {#if can}<button type="button" class="set-btn" class:small={!big} class:primary={big} disabled={dock.busy || !chosen.length || (p.now && chosen.length === spots.length)} aria-label={t("spacedock.fit.named", { name: p.name })} onclick={() => fit(p.cls)}>{p.now && chosen.length === spots.length ? t("spacedock.fit.fitted") : t("spacedock.fit.do", { many: each.many, n: each.n })}</button>{/if}
+  {#if can}<button type="button" class="set-btn" class:small={!big} class:primary={big} disabled={dock.busy || !chosen.length || (p.now && chosen.length === spots.length)} aria-label={t("spacedock.fit.named", { name: p.name })} onclick={(e) => fit(p.cls, e)}>{p.now && chosen.length === spots.length ? t("spacedock.fit.fitted") : t("spacedock.fit.do", { many: each.many, n: each.n })}</button>{/if}
 {/snippet}
 
 {#snippet through()}
@@ -236,6 +246,7 @@
   </div>
 {/snippet}
 
+{#if changed}<div class="news">{@render changed()}</div>{/if}
 {#if open?.listed}
   <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}{@render through()}</div>
   {@render which()}
@@ -263,7 +274,7 @@
     {#if !led}<p class="sub">{ship.name}</p>{/if}
     <!-- (The row over it says it already, in the list of mounts.) -->
     <h2 class="display" class:heard={led}>{timesName(n, mountName(found.mount))}</h2>
-    <p class="sub now">{there}{#if can && own}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>{t("spacedock.fit.out", { many: each.many, n: each.n })}</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small out" disabled={dock.busy || !chosen.length} title={t("spacedock.fit.stock_title")} onclick={() => fit(stock!)}>{t("spacedock.fit.stock")}</button>{/if}</p>
+    <p class="sub now"><span>{there}</span>{#if can && own}<button type="button" class="set-btn small" disabled={dock.busy || !chosen.length} onclick={(e) => fit("", e)}>{t("spacedock.fit.out", { many: each.many, n: each.n })}</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small" disabled={dock.busy || !chosen.length} title={t("spacedock.fit.stock_title")} onclick={(e) => fit(stock!, e)}>{t("spacedock.fit.stock")}</button>{/if}</p>
     {#if adds && wants.length}<p><button type="button" class="set-btn small" onclick={() => onlist(spots)}>{t("spacedock.list.add")}</button></p>{/if}
     {@render which()}
   {/if}
@@ -316,6 +327,10 @@
     margin: 0 0 8px;
   }
   .now {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
   }
@@ -329,8 +344,10 @@
   .which {
     margin-bottom: 10px;
   }
-  .out {
-    margin-left: 10px;
+  .news {
+    position: sticky;
+    top: calc(var(--top-h, 46px) + 4px + var(--safe-top)); /* the top bar's foot, on a phone */
+    z-index: 1;
   }
   .nofit {
     grid-template-columns: minmax(0, 1fr);

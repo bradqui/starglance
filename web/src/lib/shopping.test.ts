@@ -140,7 +140,7 @@ describe("crafting", () => {
   it("says how far along a material is, where it is and what ore is on its way", () => {
     expect(progress(metal("Titanium", 0.3, 0.42))).toBe("0.3 of 0.42 SCU");
     expect(progress(stones(4))).toBe("4 of 6");
-    expect([heldAt({ place: "ARC-L1", inside: "Mule" }), heldAt({ place: "ARC-L1" }), heldAt({ place: null })]).toEqual(["in Mule, at ARC-L1", "at ARC-L1", "place not said"]);
+    expect([heldAt({ place: "ARC-L1", inside: "Mule" }), heldAt({ place: "ARC-L1" }), heldAt({ place: null })]).toEqual(["in Mule, at ARC-L1", "at ARC-L1", "no location"]);
     const ore = (n: number) => ({ id: `${n}`, n, quality: null, place: null, inside: null, refining: false, ready: null });
     expect(oreComing(metal("Titanium", 0, 1, { coming: [ore(0.1), ore(0.2)] }))).toBe(0.3);
   });
@@ -198,7 +198,7 @@ describe("something counted that's no longer yours (decision 375.1)", () => {
       "sold since",
       "lost since",
       "handed in since",
-      "entered wrong since",
+      "removed as a mistake",
       "collected since",
       "removed since",
     ]);

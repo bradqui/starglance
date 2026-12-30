@@ -141,22 +141,20 @@ def test_each_ore_has_one_price_whatever_its_qualities():
 def test_ore_the_ship_hasnt_by_the_records():
     got = suggest(have=[x for x in HOLD if x["what"] != "Tungsten"])
     assert not got["complete"] and len(got["prices"]) == 3
-    assert got["notes"] == [
-        "Not in Old Rosie's contents: Tungsten. Update them, then capture again."
-    ]
+    assert got["notes"] == ["Not in Old Rosie: Tungsten. Update its contents, then capture again."]
 
 
 def test_a_name_that_cant_be_read_is_no_other_ore():
     got = suggest(parse([("JHEPQQ (RAW)", "10.00%", "4,000"), *ROWS[1:]]))
     assert [p["what"] for p in got["prices"]] == ["Gold", INERT, "Tungsten"]
-    assert got["notes"] == ["Not in Old Rosie's contents: Jhepqq. Update them, then capture again."]
+    assert got["notes"] == ["Not in Old Rosie: Jhepqq. Update its contents, then capture again."]
 
 
 def test_another_amount_than_the_records_have():
     got = suggest(have=[*HOLD[:2], *HOLD[3:]])
     assert got["prices"][1]["price"] == 1234, "the price is what was offered all the same"
     assert got["notes"] == [
-        "The console has another amount of Gold than Old Rosie's contents. Update them, then "
+        "Different amount of Gold at the console than in Old Rosie. Update its contents, then "
         "capture again."
     ]
     assert suggest(parse(cargo="?"), HOLD[:2])["notes"] != got["notes"], "unknown is no other"
@@ -165,11 +163,11 @@ def test_another_amount_than_the_records_have():
 def test_a_sum_that_isnt_made_up():
     got = suggest(parse(ROWS[:3], total="25,746 aUEC"))
     assert not got["complete"] and got["notes"] == [
-        "The prices that were read add up to 5,246 of 25,746 aUEC. Scroll the list in the game "
-        "and capture again, or check each price."
+        "Prices read: 5,246 of 25,746 aUEC. Scroll the list in the game and capture again, or "
+        "check each price."
     ]
     got = suggest(parse(total="?"))
-    assert not got["complete"] and got["notes"] == ["The total wasn't read. Check each price."]
+    assert not got["complete"] and got["notes"] == ["Total not read. Check each price."]
 
 
 def test_a_long_list_adds_up_over_several_captures():

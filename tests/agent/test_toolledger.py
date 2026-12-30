@@ -623,7 +623,7 @@ def test_put_back_takes_one_change_back_and_leaves_the_rest(led):
         led.known(db, pens, T0 + MIN, "Lorville")
         led.put_back(db, pens, before, after)
         assert led.claimed("need", "a") == 0 and led.entry(pens)["place"] == "Lorville"
-        with pytest.raises(ValueError, match="changed since"):
+        with pytest.raises(ValueError, match="Changed since"):
             led.put_back(db, pens, before, after)
 
         # What it counted for before, but no more than there still is.

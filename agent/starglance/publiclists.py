@@ -44,14 +44,14 @@ from typing import TYPE_CHECKING
 
 import aiohttp
 from starglance_shared import uex
-from starglance_shared.prices import OLD_DAYS, Catalog
+from starglance_shared.prices import OLD_DAYS, Catalog, Thing
 from starglance_shared.refineries import Refineries
 from starglance_shared.uex import BadList
 
 from . import __version__, paths
 from .errors import beside, said
 from .shipfacts import INSIDE
-from .toolmaterials import Materials, rare
+from .toolmaterials import Goods, Materials, by_piece, rare, second_names, single
 
 if TYPE_CHECKING:
     from .mounts import Mounts
@@ -194,7 +194,10 @@ class PublicLists:
         ones they were made of."""
         self.mounts: Mounts | None = None
         """The mounts of the ships picked (mounts.py), once there's a yes to FleetYards."""
-        self.materials = Materials({})
+        self.trades: dict[str, dict] = {}
+        """What the player's game files say of goods (``trade``)."""
+        self.named: Callable[[list[Thing]], None] = lambda goods: None
+        """Told every commodity the Market has, so the tools call them the same."""
         """What the game's commodities are, for the Market to show those no list has."""
         self._notify = notify
         self._clock = clock
@@ -239,7 +242,20 @@ class PublicLists:
         """What the player's own game files say."""
         catalog.craft(self.recipes)
         catalog.loot(self.looted, self.sites)
-        catalog.trade(rare(self.materials, catalog.goods.values()))
+        self._trade(catalog)
+
+    def _trade(self, catalog: Catalog) -> None:
+        catalog.fold({})
+        goods = catalog.goods.values()
+        materials = Materials(self.trades, goods)
+        catalog.trade(
+            [*rare(materials, goods), *single(self.trades, goods, catalog.things.values())]
+        )
+        catalog.fold(second_names(materials, [*goods, *catalog.rare.values()]))
+        listed = [*catalog.goods.values(), *catalog.rare.values()]
+        rule = Goods(Materials(self.trades, listed), listed)
+        catalog.by_piece(rule.ids(by_piece(self.recipes)))
+        self.named(listed)
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
@@ -253,6 +269,7 @@ class PublicLists:
         self.recipes = recipes
         if self.catalog is not None:
             self.catalog.craft(recipes)
+            self._trade(self.catalog)  # a recipe has the game's id for what it takes by the piece
             self._notify(self.state())
 
     def loot(self, items: dict[str, dict], sites: dict[str, list[dict]]) -> None:
@@ -262,9 +279,9 @@ class PublicLists:
             self._notify(self.state())
 
     def trade(self, goods: dict[str, dict]) -> None:
-        self.materials = Materials(goods)
+        self.trades = goods
         if self.catalog is not None:
-            self.catalog.trade(rare(self.materials, self.catalog.goods.values()))
+            self._trade(self.catalog)
             self._notify(self.state())
 
     def fit(self, ships: ShipFacts) -> None:
@@ -363,7 +380,7 @@ class PublicLists:
     def _unreadable(self) -> dict | None:
         """Prices are fine without the lists that only say how old is old."""
         if self.on and any(n in uex.SHOPS for n in self._unread):
-            return said("UEX sent something Starglance can't read", "lists.uex_unreadable")
+            return said("UEX's answer couldn't be read", "lists.uex_unreadable")
         return None
 
     def _due(self, tool: str) -> list[str]:
@@ -397,6 +414,7 @@ class PublicLists:
         await self.stop()
         self._lists, self._fetched, self._error = {}, {}, None
         self.catalog = self.refineries = None
+        self.named([])
 
         def forget() -> None:
             with self._files:

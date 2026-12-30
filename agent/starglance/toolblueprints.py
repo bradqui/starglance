@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from starglance_shared.prices import OTHER, SHELVES, alike, type_of
 
+from .toolmaterials import by_piece
 from .toolstore import NotNow
 
 if TYPE_CHECKING:
@@ -57,8 +58,7 @@ class Blueprints:
         """Every item that can be crafted, by the game's id; empty until they're read. Two of
         one name that are the same thing (``prices.alike``) are one here."""
         self.pieces: dict[str, tuple[str, str]] = {}
-        """What recipes take by the piece and not by the SCU, as what's mined by hand: its name and
-        the game's id, by the name in small letters (decision 468.1)."""
+        """What recipes take by the piece (``toolmaterials.by_piece``)."""
         self._one: dict[str, str] = {}
         """The id each item goes by here, where it's another's."""
         self._named: dict[str, list[str]] = {}
@@ -77,13 +77,7 @@ class Blueprints:
             else:
                 ids.append(tid)
                 self.recipes[tid] = r
-        self.pieces = {
-            m["name"].casefold(): (m["name"], m["id"])
-            for r in recipes.values()
-            for part in r.get("parts", ())
-            for m in part["of"]
-            if "n" in m and m["id"]
-        }
+        self.pieces = by_piece(recipes)
         self.sessions.changed()
 
     def one(self, tid: str) -> str:

@@ -234,7 +234,7 @@ class Boarded:
         """The question a page answers."""
         one = next((m for m in self._asked() if any(r["id"] == rid for r in m.rows)), None)
         if one is None:
-            raise Invalid("That was answered already.", "sales.answered_already")
+            raise Invalid("Already answered.", "sales.answered_already")
         return one
 
     def not_owned(self, name: str) -> bool:
@@ -360,7 +360,7 @@ class Boarded:
         own = self._own(row) if row is not None else {}
         entry = self.sessions.ledger.entry(own.get("entry") or "")
         if own.get("answer") != BY_ITSELF or entry is None:
-            raise Invalid("That changed since, so it can't be undone.", "sales.changed_since")
+            raise Invalid("Changed since, so it can't be undone.", "tools.changed_since")
         return row, entry
 
     def take_back(self, db: sqlite3.Connection, touched: Touched, row: sqlite3.Row) -> None:

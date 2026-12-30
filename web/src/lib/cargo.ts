@@ -4,12 +4,13 @@
 import type { BoardedState } from "./boarded";
 import type { BlueprintsState } from "./blueprints";
 import type { BoughtState } from "./bought";
+import { commoditySaid } from "./commodity";
 import { maybe, t, whole } from "./lang/lang.svelte";
 import type { ReputationState } from "./reputation";
 import { scuText } from "./scu";
 import { andList, scu, thingsSaid } from "./mining";
 import { toolCall, type Also, type ToolId, type UndoState } from "./tools.svelte";
-import { bagName, whatName } from "./toolwords";
+import { bagName, isUnknown, whatName } from "./toolwords";
 
 export interface Thing {
   id: string;
@@ -28,8 +29,13 @@ export interface Thing {
   /** "SCU" for material, "count" for things: never added together. */
   unit: string;
   quality: number | null;
-  /** It's material counted in pieces, as what's mined by hand (468.1). */
+  /** It's a commodity that's mined by hand, or counted as those are, in pieces (468.1). By the SCU,
+   * by its `unit`, it was added before that was known (486.1). */
   piece?: boolean;
+  /** A commodity's name as the Market has it, where ore isn't called like its metal, and its group
+   * there, null when it has none (decision 484.1). Absent from an agent before them. */
+  called?: string;
+  group?: string | null;
   /** What it's in. */
   in: string | null;
   how: string | null;
@@ -124,9 +130,13 @@ export const askGone = (most: number) => toolCall<{ rows: Thing[] }>("cargo", { 
 export const SPANS = [7, 30, 90, 0];
 export const spanSaid = (days: number): string => (days ? t("ledger.span.days", { n: days }) : t("ledger.span.all"));
 
-/** An item that's material counted in pieces, as what's mined by hand (decision 468.1). */
+/** An item that's a commodity counted in pieces, as what's mined by hand (decision 468.1). */
 export const PIECE = "piece";
-export const MATERIAL = ["ore", "refined", "inert", "commodity", PIECE];
+/** The records' kinds that are commodities to a player (decision 484.1), and what's left of a rock. */
+const COMMODITIES = ["ore", "refined", "commodity", PIECE];
+export const MATERIAL = [...COMMODITIES, "inert"];
+const kindOf = (x: Pick<Thing, "kind" | "piece">): string => (x.piece ? PIECE : x.kind);
+export const isCommodity = (x: Pick<Thing, "kind" | "piece">): boolean => COMMODITIES.includes(kindOf(x));
 /** A kind the filter has. Its name is `ledger.sort.<id>` (`sortName`), "" being all of them. */
 export interface Sort {
   id: string;
@@ -196,7 +206,12 @@ export interface Where {
  * job, by its kind, while its name is the one the app gave it). In the language on show. */
 export function title(x: Thing): string {
   if (x.kind === "job" && x.name === "Refinery job") return t("ledger.name.job");
-  return x.name === null ? whatName(x) : bagName({ name: x.name, n: x.bag });
+  return x.name === null ? kindly(x) : bagName({ name: x.name, n: x.bag });
+}
+/** What it is, by name: a commodity by the Market's. */
+function kindly(x: Thing): string {
+  if (!isCommodity(x) || isUnknown(x)) return whatName(x);
+  return x.called ?? (x.kind === "ore" ? `${x.what} (Ore)` : x.what);
 }
 
 /** The state with each of Quarry's bags numbered, so one still called "Bag 3" is said in the
@@ -284,7 +299,7 @@ export function wheres(s: CargoState, where: string): Where[] {
 }
 
 /** What a row is called: one by its name, several bags by what they are. */
-export const called = (x: Same): string => (x.parts.length > 1 ? whatName(x.first) : title(x.first));
+export const called = (x: Same): string => (x.parts.length > 1 ? kindly(x.first) : title(x.first));
 
 /** One thing you have, with every part of it. */
 export interface Same {
@@ -295,8 +310,9 @@ export interface Same {
 }
 /** Kinds whose every one is a row of its own: it has a name and things of its own. */
 const SINGLE = ["ship", "job"];
-const ORDER = ["ship", "item", "job", "refined", "commodity", "ore", "inert", "crate", "bag"];
-const rank = (t: Thing) => (ORDER.indexOf(t.kind) + ORDER.length + 1) % (ORDER.length + 1);
+const ORDER = ["ship", "item", "job", "commodity", "inert", "crate", "bag"];
+/** Commodities are one kind here too, so ore stands beside its metal. */
+const rank = (t: Thing) => (ORDER.indexOf(isCommodity(t) ? "commodity" : t.kind) + ORDER.length + 1) % (ORDER.length + 1);
 
 /** The same item, material of one quality, or kind of bag, wherever it is. `known`: what the price
  * lists know, which tells two kinds of thing by one name apart. */
@@ -320,11 +336,12 @@ export function pick(things: Thing[], q: string, sort: string, all: Thing[]): Th
   if (!words.length && !kinds) return things;
   const by = new Map(all.map((t) => [t.id, t]));
   return things.filter((t) => {
-    if (kinds && !kinds.includes(t.piece ? PIECE : t.kind)) return false;
+    if (kinds && !kinds.includes(kindOf(t))) return false;
     if (!words.length) return true;
     const outer = around(t, by);
     // (By what the page calls it too: "Sac 3" finds the bag the records call "Bag 3".)
-    const text = low([t.what, t.name, title(t), t.place, ...outer.flatMap((o) => [o.name, o.what, title(o), o.place])].filter(Boolean).join(" "));
+    // A commodity by its group and label as well, as in the Market.
+    const text = low([t.what, t.name, title(t), isCommodity(t) ? kindSaid(t) : "", t.place, ...outer.flatMap((o) => [o.name, o.what, title(o), o.place])].filter(Boolean).join(" "));
     return words.every((w) => text.includes(w));
   });
 }
@@ -365,10 +382,11 @@ export function whereSaid(x: Thing, by: Map<string, Thing>): string {
   return x.place ? placeSaid(x.place) : unsaidName();
 }
 
-/** What kind of thing it is, in a word (`ledger.kind.<kind>`): a kind this page doesn't know is
- * said by its id. A job that's still being refined says so. */
+/** What kind of thing it is, in a word (`ledger.kind.<kind>`), a commodity by its group and label:
+ * a kind this page doesn't know is said by its id. A job that's still being refined says so. */
 export function kindSaid(x: Thing): string {
-  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.piece ? PIECE : x.kind}`) ?? x.kind;
+  if (isCommodity(x)) return commoditySaid(x.group, kindOf(x));
+  return maybe(`ledger.kind.${x.kind === "job" && x.state === "refining" ? "refining" : x.kind}`) ?? x.kind;
 }
 
 /** How something left your hands (`ledger.gone.<state>`: used, sold, handed in, lost, rented); one

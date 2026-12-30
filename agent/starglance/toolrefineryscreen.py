@@ -424,7 +424,7 @@ def read(path: Path, reader: Reader, ores: Iterable[str], processes: Iterable[st
         )
     if not setup.quoted and not any(r.out for r in setup.rows):
         raise NoScreenshot(
-            "The work order has no quote yet. In the game, choose Get Quote, then capture again.",
+            "No quote yet. In the game, choose Get Quote, then capture again.",
             "refinery.read_no_quote",
         )
     return setup
@@ -541,7 +541,7 @@ def suggest(
             ):
                 notes.append(
                     did(
-                        "{read} is taken as {what}, which {ship} has.",
+                        "{read} matched to {what} in {ship}.",
                         "refinery.note_taken_as",
                         read=_named(row),
                         what=_named(Row(line["what"], True, line["quality"], None, None)),
@@ -572,19 +572,18 @@ def suggest(
     missing = setup.missing
     complete = missing == 0 and bool(setup.rows)
     if not setup.rows:
-        notes.append(did("No ore was read. Enter the yields yourself.", "refinery.note_no_rows"))
+        notes.append(did("No ore read. Enter the yields manually.", "refinery.note_no_rows"))
     elif missing is None:
         notes.append(
             did(
-                "The total to refine wasn't read, so check that every line is there.",
+                "Total to refine not read. Check that no line is missing.",
                 "refinery.note_no_total",
             )
         )
     elif missing:
         notes.append(
             did(
-                "{missing} of {all} cSCU to refine isn't in the lines that were read. Scroll down "
-                "in the game and capture again: the lines are added up.",
+                "{missing} of {all} cSCU not read. Scroll down in the game and capture again.",
                 "refinery.note_missing",
                 missing=missing,
                 all=setup.going,
@@ -592,21 +591,21 @@ def suggest(
         )
     place = _place(setup.place, places, here)
     if not place:
-        notes.append(did("The refinery's name wasn't read.", "refinery.note_no_place"))
+        notes.append(did("Name of the refinery not read.", "refinery.note_no_place"))
     elif setup.place and place != here and places.get(place) is None:
         notes.append(
             did(
-                "{place} is no location Starglance has on its list. Check the name.",
+                "{place} isn't a known location. Check the name.",
                 "refinery.note_place_as_read",
                 place=place,
             )
         )
     if setup.process is None:
-        notes.append(did("The process wasn't read.", "refinery.note_no_process"))
+        notes.append(did("Process not read.", "refinery.note_no_process"))
     if setup.minutes is None:
-        notes.append(did("The time wasn't read.", "refinery.note_no_time"))
+        notes.append(did("Time not read.", "refinery.note_no_time"))
     if setup.cost is None:
-        notes.append(did("The cost wasn't read.", "refinery.note_no_cost"))
+        notes.append(did("Cost not read.", "refinery.note_no_cost"))
     return {
         "ship": ship["id"] if ship else None,
         "place": place or None,

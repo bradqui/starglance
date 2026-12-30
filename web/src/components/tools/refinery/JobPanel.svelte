@@ -165,9 +165,14 @@
     </div>
     <div class="foot">
       <span class="btns">
+        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>{t("refinery.stock.move.yes")}</button>
+      </span>
+    </div>
+    <div class="marks" role="group" aria-labelledby="refinery-mark-as">
+      <span class="label" id="refinery-mark-as">{t("ledger.change.mark")}</span>
+      <span class="btns">
         <Ask class="set-btn danger" label={t("refinery.stock.used.open")} question={t("refinery.stock.used.ask", { amount: scu(stock.amount), name: lineName(stock) })} yes={t("refinery.stock.used.yes")} no={t("refinery.keep")} danger onyes={() => call({ action: "remove", id: stock.id, why: "used" })} />
         <Ask class="set-btn danger" label={t("refinery.stock.lost.open")} question={t("refinery.stock.lost.ask", { amount: scu(stock.amount), name: lineName(stock) })} yes={t("refinery.stock.lost.yes")} no={t("refinery.keep")} danger onyes={() => call({ action: "remove", id: stock.id, why: "lost" })} />
-        <button type="button" class="set-btn" disabled={busy || (form.to === "station" && !form.place.trim())} onclick={() => call({ action: "move", id: stock.id, to: form.to === "station" ? null : form.to, place: form.place })}>{t("refinery.stock.move.yes")}</button>
       </span>
     </div>
   {/if}
@@ -259,6 +264,17 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+  }
+  /* A row of its own: Move isn't under its label. */
+  .marks {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+  }
+  .marks .btns {
+    margin-left: 0;
   }
   .muted {
     color: var(--text-3);

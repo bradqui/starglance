@@ -71,6 +71,7 @@ from .errors import Invalid, answer, back, beside, failed, refusal, said, wrong
 from .report import Reports
 from .runtime import Pipeline
 from .spacedock import LIVERY, Dock, Yours
+from .toolledger import COMMODITY
 from .toolmaterials import ORES, Materials, ore_of, sells
 from .toolregistry import TOOLS
 
@@ -1076,7 +1077,7 @@ class LocalServer:
 
     async def _finder_search(self, request: web.Request) -> web.Response:
         if self.lists is None or self.lists.catalog is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         ask = request.query
         fits = ask.get("fits", "")
         self._want_mounts(fits)
@@ -1098,7 +1099,7 @@ class LocalServer:
             offset=number("offset", 0),
             limit=number("limit", 40),
         )
-        rows = [{**r, "piece": self._by_piece(r)} for r in found["rows"]]
+        rows = [{**r, **self._label(r)} for r in found["rows"]]
         return web.json_response({**found, "rows": rows})
 
     async def _refineries(self, request: web.Request) -> web.Response:
@@ -1106,7 +1107,7 @@ class LocalServer:
         ``place``: from there instead of where the game says the player is. Which is best is
         worked out on the page, which has the ore."""
         if self.lists is None or self.lists.refineries is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         known = self.lists.refineries
         materials = self.tools.bought.materials if self.tools is not None else Materials({})
         found = known.near(
@@ -1122,25 +1123,30 @@ class LocalServer:
         if "about" in request.query:
             return await self._item_text(request)
         if self.lists is None or self.lists.catalog is None:
-            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+            return refusal(409, "No price lists yet.", "finder.no_lists")
         tid = request.query.get("id", "")
         item = self.lists.catalog.item(tid, self._where())
         if item is None:
             return refusal(
                 404,
-                "Nobody sells that now, and the game's files don't say how to get it.",
+                "No source data available.",
                 "finder.not_sold",
             )
         fits = self.lists.goes_on(tid, self._your_ships())
-        more = {"fits": fits, "stats": self.lists.stats(tid), "piece": self._by_piece(item)}
+        more = {"fits": fits, "stats": self.lists.stats(tid), **self._label(item)}
         return web.json_response({**item, **more})
 
-    def _by_piece(self, thing: dict) -> str | None:
-        """For goods that are mined by hand, so counted in pieces and never by the SCU (468.1):
-        the game's id a list has them by."""
-        pieces = self.tools.blueprints.pieces if self.tools is not None else {}
-        one = pieces.get(thing["name"].casefold()) if thing["section"] == MATERIALS else None
-        return one[1] if one is not None else None
+    def _label(self, thing: dict) -> dict:
+        """What a commodity is, as in the Ledger (decision 484.1): ``form`` is ore, refined, or
+        neither. ``piece``: it's mined by hand, so counted in pieces and never by the SCU
+        (468.1), and this is the id a list has it by."""
+        if self.tools is None or thing["section"] != MATERIALS:
+            return {"piece": None, "form": None}
+        shop, listed = self.tools.bought, self.lists.catalog.get(thing["id"])
+        if (one := shop.piece(thing["name"])) is not None:
+            return {"piece": one[1], "form": None, "boxes": shop.market.boxed(one[0]) is not None}
+        kind = shop.materials.listed(listed.name, listed.id, listed.form).kind
+        return {"piece": None, "form": kind if kind != COMMODITY else None}
 
     def _want_mounts(self, cls: str, again: bool = False) -> None:
         """A ship was picked, here or on a paired device: this is when FleetYards is asked for
@@ -1310,6 +1316,9 @@ class LocalServer:
         typed and with no price lists. The first one waits for the game's files to be read."""
         ask, text = request.query, None
         name, tid = ask["about"][:120], ask.get("id", "")[:80]
+        catalog = self.lists.catalog if self.lists is not None else None
+        if catalog is not None:
+            tid = catalog.game_id(tid) or tid  # a gem's own words are the item's
         if self.descriptions is not None and name.strip():
             text = await self.descriptions.of(name, tid, ship=ask.get("ship") == "1")
         return web.json_response({"text": text})

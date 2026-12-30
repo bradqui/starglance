@@ -21,8 +21,8 @@ describe("the ships you boarded", () => {
     expect([count(two, "<section"), count(two, ">Mark as owned<"), count(two, ">Mark as not owned<")]).toEqual([1, 2, 2]);
   });
   it("offers to add the next ones, but not when that's on", () => {
-    expect(page({ asks: [kite] })).toContain("Add the next ships without asking");
-    expect(page({ asks: [kite], auto: true })).not.toContain("Add the next ships without asking");
+    expect(page({ asks: [kite] })).toContain("Add future ships automatically");
+    expect(page({ asks: [kite], auto: true })).not.toContain("Add future ships automatically");
   });
   it("tells of those that were added, each with an Undo", () => {
     const html = page({ by_itself: [kite, barge], auto: true });

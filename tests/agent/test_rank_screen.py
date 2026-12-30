@@ -197,7 +197,7 @@ def test_a_capture_suggests_a_rank_and_saves_nothing(tmp_path, scale):
     framed = 6
     got = asyncio.run(cargo.do_rank_capture(ask))["suggestion"]
     assert (got["track"], got["rank"]) == (GUILD, None)
-    assert got["notes"] == ["It isn't clear which rank is yours. Select it here."]
+    assert got["notes"] == ["Rank not recognized. Select it manually."]
 
 
 def test_no_ranks_on_it_says_what_to_open(tmp_path):

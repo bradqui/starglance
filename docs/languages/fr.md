@@ -43,12 +43,17 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | shop / craft / rent | boutique / fabriquer / louer |
 | a tool's records | relevés |
 | Bought (the Ledger's page) / purchase / Gone | Achats / achat / Partis |
-| tracked / What's tracked | suivi / Ce qui est suivi |
+| tracked / Tracking | suivi / Suivi |
 | On me (the place) / on you | Sur moi / sur vous |
 | blueprint / reputation / faction | plan / réputation / faction |
 | commodity / rented / worked out | marchandise / loué / déduit |
 | the game's log / the game's files | le journal du jeu / les fichiers de votre jeu |
-| taken back / put it back | repris / le remettre |
+| remove (a purchase) / restore | retirer l’achat / rétablir |
+| loadout (Spacedock) / a part of the one on show / on its button / the part another is compared with | équipement / Dans cet équipement / Incluse / la pièce actuelle |
+| assigned to a list / to assign / owned, not owned / mark as / confirm a sale | affecté à une liste / affecter / possédé, non possédé / marquer comme / confirmer la vente |
+| unassign / mark obtained / source / target quality / no shop listed / in progress | retirer l’affectation / marquer comme obtenu / source / qualité visée / aucune boutique répertoriée / en cours |
+| mark as collected / input / output (of a job) / role (of a ship) / pod type / delete a job | marquer comme récupérée / entrée / sortie / rôle / type de nacelle / supprimer la tâche |
+| commodity / refined commodities | marchandise / marchandises raffinées |
 
 ## What to read first
 

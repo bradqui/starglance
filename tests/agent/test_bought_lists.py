@@ -75,7 +75,7 @@ def test_a_purchase_ticks_the_line_that_wants_it(shop):
         "bought",
         4200,
     )
-    assert not got["entered"], "it isn't Got it's to take back"
+    assert not got["entered"], "it isn't Mark obtained's to undo"
     assert shop.view()["spent"] == 8400
     assert row(shop)["counts"] == [
         {"need": line["id"], "list": "Shopping list", "n": 2, "done": False}
@@ -150,7 +150,7 @@ def test_only_an_open_list_wants_what_was_lost_again(shop, done):
     buy(shop)
     shop.do("list_done", list=lid, done=done)
     said = ledger(shop, "lost", id=row(shop)["entries"][0])["said"]
-    assert ("wants it again" in said) is not done
+    assert ("Needed again" in said) is not done
 
 
 @pytest.mark.parametrize("done", [True, False])
@@ -247,7 +247,7 @@ def test_asked_about_it_counts_only_after_a_yes(shop):
     assert shop.line(SHIELD)["met"] == 0
     assert row(shop)["wanted"] == [{"need": need, "list": "Refit", "n": 2}]
     said = shop.do("count", need=need, purchase=pid)
-    assert said["said"] == f"{SHIELD}: 2 counted for Refit." and said["list"] == lid
+    assert said["said"] == f"{SHIELD}: 2 assigned to Refit." and said["list"] == lid
     assert shop.line(SHIELD)["met"] == 2 and row(shop)["wanted"] == []
     assert len(row(shop)["entries"]) == 1, "it was in the Ledger already"
     shop.do("undo", rev=said["undo"])
@@ -277,14 +277,14 @@ def test_what_cant_be_counted_says_why(shop):
     new_list(shop, "Refit", 2)
     need, pid = shop.line(SHIELD)["id"], buy(shop)
     ledger(shop, "not_bought", id=pid)
-    with pytest.raises(ValueError, match="isn't yours"):
+    with pytest.raises(ValueError, match="Marked as rented"):
         shop.do("count", need=need, purchase=pid)
     ledger(shop, "bought", id=pid)
     shop.do("count", need=need, purchase=pid)
-    with pytest.raises(ValueError, match="free to count"):
+    with pytest.raises(ValueError, match="Nothing left to assign"):
         shop.do("count", need=need, purchase=pid)
     shop.do("amount", need=need, amount=1)
-    with pytest.raises(ValueError, match="want it any more"):
+    with pytest.raises(ValueError, match="No longer needed"):
         shop.do("count", need=need, purchase=pid)
 
 

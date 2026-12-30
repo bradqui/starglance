@@ -20,7 +20,8 @@
   import Seg from "../../settings/Seg.svelte";
   import T from "../../T.svelte";
   import "../shop.css";
-  import { categorySaid } from "../../../lib/sections";
+  import { commoditySaid } from "../../../lib/commodity";
+  import { MATERIALS } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
   import LineDetail from "./LineDetail.svelte";
   import MaterialDetail from "./MaterialDetail.svelte";
@@ -213,7 +214,7 @@
     <SectionTile section={l.section} />
     <span class="what">
       <span class="name">{lineName(l)}</span>
-      <span class="sub">{categorySaid(l.section, l.category)}</span>
+      <span class="sub">{l.section === MATERIALS ? commoditySaid(l.category, l.form) : l.category}</span>
       <span class="sub">{status(l)}</span>
       {#if l.blueprint}<span class="sub">{t("req.print.missing")}</span>{/if}
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
@@ -450,7 +451,7 @@
                     {@const waits = waitsFor(l, materials)}
                     {@const ready = canCraft(l, materials)}
                     <div class="go" class:two={!ready || !edits}>
-                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
+                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if l.blueprint}<span class="note">{t("req.print.missing")}</span>{/if}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
                       <span class="note num">{t("req.craft.left", { n: String(l.left) })}</span>
                       {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>{t("req.craft.did", { n: String(ready) })}</button>{/if}
                     </div>

@@ -20,11 +20,11 @@
   import { ownPaint } from "../../../lib/holo/swatch.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
-  import { hold, leftOff } from "../../../lib/leftoff.svelte";
+  import { hold, leftOff, stays } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
-  import { aboutSaid, aimedFor, coatOf, dockShip, dockShips, findMount, groupName, kindName, LIVERY, LIVERY_KIND, liveryBox, loadoutsOf, loadoutsSaid, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState } from "../../../lib/spacedock";
+  import { aboutSaid, aimedFor, changedRows, coatOf, dockShip, dockShips, findMount, groupName, kindName, LIVERY, LIVERY_KIND, liveryBox, loadoutsOf, loadoutsSaid, mountGroups, planned, rowOf, TOGET, type DockShip, type DockShips, type DockState, type Totals as Sums } from "../../../lib/spacedock";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
   import { toolName, type ToolHostInfo } from "../../../lib/tools.svelte";
   import FleetYardsAsk from "../../FleetYardsAsk.svelte";
@@ -33,6 +33,7 @@
   import Said from "../Said.svelte";
   import "../shop.css";
   import AddShip from "./AddShip.svelte";
+  import Changed from "./Changed.svelte";
   import DockStage from "./DockStage.svelte";
   import FitPanel from "./FitPanel.svelte";
   import LiveryPanel from "./LiveryPanel.svelte";
@@ -254,6 +255,26 @@
   /** On a phone a mount's page is under the ship, which stays in view close to it (decision 470.1). */
   const pinned = $derived(three && single && !coats && !!pick.at && pick.at !== TOGET);
   const panel = $derived(!!shown && !!pick.at && !pinned && (!coats || flank));
+  /** On a phone what's open is a page of its own (decision 485.1): the ship's name, figures and
+   * loadouts are on the main view, and nothing of that is over it. */
+  const alone = $derived(phone.on && !!shown && !!pick.at && !instead);
+  /** The ship's totals before the last change on the mount that's open, and one of its places. */
+  let before = $state.raw<{ spot: string; totals: Sums; last: { now: Sums; was: Sums } | null } | null>(null);
+  $effect(() => {
+    if (before && pick.spot !== before.spot) before = null; // another mount, or none
+  });
+  const moved = $derived.by(() => {
+    if (!alone || !before || !shown || pick.spot !== before.spot) return null;
+    if (shown.totals === before.totals) return before.last; // its new ones are on their way
+    return changedRows(shown.totals, before.totals).length ? { now: shown.totals, was: before.totals } : null;
+  });
+  /** The last change is taken back: what it did goes, and the list stays where it is. */
+  async function undo(rev: number) {
+    before = null;
+    const stay = phone.on && alone ? stays([...(root?.querySelectorAll(".withadd") ?? [])].find((x) => x.getBoundingClientRect().top > innerHeight / 3)) : () => {};
+    await changeDock({ action: "undo", rev });
+    stay();
+  }
   const livery = $derived(shown ? liveryBox(shown) : null);
   const coat = $derived(shown ? coatOf(shown, pick) : null);
   let coatState = $state<CoatState>("");
@@ -289,7 +310,8 @@
   leftOff({
     open: () => (single && coats ? LIVERY : single && (panel || pinned) ? `${pick.at} ${pick.part}` : null),
     row: (key) => root?.querySelector(`.mounts [data-at="${CSS.escape(key.split(" ")[0])}"]`),
-    top: (key) => (key === LIVERY || pinned ? root?.querySelector(".stage") : null),
+    // (Where nothing is over the ship, that's the page's own top.)
+    top: (key) => (!alone && (key === LIVERY || pinned) ? root?.querySelector(".stage") : null),
   });
 </script>
 
@@ -330,7 +352,11 @@
 {/snippet}
 
 {#snippet fitting(ship: DockShip)}
-  <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} {of} {onlist} now={host.now} {where} prefs={host.prefs} back={single} {adds} led={pinned} ontype={type} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+  <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot, totals) => (Object.assign(pick, { loadout, spot }), (before = { spot, totals, last: moved }))} changed={moved && !pinned ? change : null} bind:part={pick.part} {of} {onlist} now={host.now} {where} prefs={host.prefs} back={single} {adds} led={pinned} ontype={type} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+{/snippet}
+
+{#snippet change()}
+  {#if moved}<Changed {...moved} />{/if}
 {/snippet}
 
 {#snippet liveries(ship: DockShip)}
@@ -369,13 +395,13 @@
   </div>
 {/snippet}
 
-<div class="shop dock" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop dock" class:single class:alone class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed?.() || (socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none"))}</p>
   {:else if !fleet}
     <p class="wait">{t("spacedock.wait.files", { tool: toolName("spacedock"), remote: view.remote ? "yes" : "no" })}</p>
   {:else}
-    {#if !aside && !(single && panel)}
+    {#if !aside && !(single && panel) && !alone}
       {@render find()}
     {/if}
     <div class="cols" class:aside class:open={panel && !single && !flank && !instead} class:beside={panel && flank}>
@@ -415,7 +441,7 @@
           {:else if shipFailed}
             <p class="set-alert warn">{shipFailed()}</p>
           {:else if shown}
-            <div class="head">
+            {#if !alone}<div class="head">
               <div class="row">
                 <h2 class="display">{shown.name}</h2>
                 {#if have.length}<span class="chip on">{have.length > 1 ? t("spacedock.ship.have", { n: have.length }) : t("spacedock.ship.yours")}</span>
@@ -432,9 +458,9 @@
               {:else if missing.includes(shown.cls)}
                 <p class="note">{t("spacedock.model.missing")}</p>
               {/if}
-            </div>
+            </div>{/if}
             {#if three}
-              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={single && (coats || pinned)} near={pinned} folded={pinned && typed} {lead} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={single && (coats || pinned)} near={pinned} folded={pinned && typed} changed={moved ? change : null} {lead} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">{t("spacedock.ship.looking")}</p>
@@ -465,7 +491,7 @@
       {/if}
     </div>
     {#if adds && shopping.naming}<NameList />{/if}
-    {#if latest === "dock"}<Said tool={dock} onundo={(rev) => void changeDock({ action: "undo", rev })} />
+    {#if latest === "dock"}<Said tool={dock} onundo={(rev) => void undo(rev)} />
     {:else if latest === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
     {:else if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}
@@ -474,6 +500,22 @@
 <style>
   .dock {
     scroll-margin-top: calc(var(--top-h, 46px) + 26px + var(--safe-top)); /* the top bar stays over the page */
+  }
+  /* Nor the button for another tool: the bar along the bottom has them all too, tapped again. */
+  :global(html.phone .tools:has(> .set-page > .alone) > .pick) {
+    display: none;
+  }
+  /* As far under the bar as it stays while the page scrolls (DockStage): it never moves at all. */
+  .alone .results:has(> :global(.stage)) {
+    padding-top: 1px;
+  }
+  /* What's kept where it is is kept by hand (`stays`), the same in every browser. */
+  .alone {
+    overflow-anchor: none;
+  }
+  .alone .results > :global(.stage),
+  .alone .results > .under {
+    border-top: 0;
   }
   .cols {
     position: relative;

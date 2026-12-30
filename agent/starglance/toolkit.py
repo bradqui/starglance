@@ -103,7 +103,7 @@ def where_said(place: str | None, inside: str | None) -> Did:
         return did("in {holder}", "shopping.where_in", holder=inside)
     if place:
         return did("{place}", "shopping.where_at", place=place)
-    return did("place not said", "shopping.where_not_said")
+    return did("no location", "shopping.where_not_said")
 
 
 class Refused(Coded, RuntimeError):

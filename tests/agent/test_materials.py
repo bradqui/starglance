@@ -275,7 +275,7 @@ def test_material_is_added_like_the_tools_make_it(book):
     metal = add(book, "Shinium", "refined", item=METAL, place="On me")
     assert (metal["quality"], metal["place"]) == (None, "On me")
     scrap = add(book, "example scrap", COMMODITY, quality=5, place=STATION)
-    assert (scrap["what"], scrap["quality"]) == ("Example Scrap", None), "goods have none"
+    assert (scrap["what"], scrap["quality"]) == ("Example Scrap", 5)
     assert not book.tools.store.db.execute("SELECT 1 FROM records").fetchall(), "it cost nothing"
 
 
@@ -337,7 +337,8 @@ def test_what_was_added_by_hand_is_asked_about_after_a_sale(book):
 
 def test_every_material_can_be_picked_from(book):
     asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
-    assert {"name": "Shinium", "kind": "ore", "id": ORE} in asked and book.read == 1
+    ore = {"called": "Shinium (Ore)", "group": None, "kind": "ore", "id": ORE}
+    assert ore in asked and book.read == 1
 
 
 def test_got_it_a_purchase_and_added_by_hand_are_the_same_thing():
@@ -436,7 +437,7 @@ def test_a_thing_is_material_only_by_its_quality_or_a_recipe():
     assert add(book, "Glimmerite", "item", 3)["piece"]
     assert add(book, "Whatsit", "item", 3, quality=0)["piece"]
     asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
-    assert {"name": "Glimmerite", "kind": "item", "id": GEM} in asked
+    assert {"called": "Glimmerite", "group": None, "kind": "item", "id": GEM} in asked
 
 
 def test_a_list_counts_whats_mined_by_hand_by_its_quality():

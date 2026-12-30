@@ -88,7 +88,7 @@ def test_one_you_have_isnt_asked_about(me):
 def test_yes_adds_it_where_you_boarded_it_and_undo_asks_again(me):
     me.board()
     out = me.do("boarded", id=me.first)
-    assert out["said"] == "Test Kite is yours, at Example Station."
+    assert out["said"] == "Test Kite added to your ships, at Example Station."
     assert me.yours == [(KITE, "Example Station", "entered")] and me.asks == []
     me.do("undo", rev=out["undo"])
     assert me.yours == [] and me.asks == [KITE]
@@ -234,7 +234,7 @@ def test_one_added_by_itself_can_be_taken_back(me):
 
 def test_the_switch_can_go_back(me):
     me.do("for_boarded", how="auto")
-    assert me.do("for_boarded", how="ask")["said"] == "Ships you board are asked about."
+    assert me.do("for_boarded", how="ask")["said"] == "Asks before adding ships you board."
     me.later()
     me.board()
     assert me.asks == [KITE] and me.yours == [] and not me.state["auto"]

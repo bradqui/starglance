@@ -1,6 +1,6 @@
 // The Ledger tool's changes (spec decision 356.4): each applies at once, and the last can be
 // undone. What it shows is in cargo.ts.
-import { changeFailed, changeSaid, toolCall, toolPick, type Changed, type ChangeSaid, type ToolId } from "./tools.svelte";
+import { changeFailed, changeSaid, linesSaid, toolCall, toolPick, type Changed, type ChangeSaid, type ToolId, type ToolResult } from "./tools.svelte";
 
 export const cargo = $state<{ said: ChangeSaid | null; busy: boolean }>({ said: null, busy: false });
 
@@ -21,8 +21,8 @@ export async function changeCargo(body: Record<string, unknown>, tool: ToolId = 
   cargo.busy = true;
   const from = toolPick.id;
   try {
-    const out = await toolCall<Changed & { thing?: string | null }>(tool, body);
-    if (toolPick.id === from) cargo.said = { ...changeSaid(out), undo: tool === "cargo" ? out.undo : null };
+    const out = await toolCall<(Changed | ToolResult) & { thing?: string | null }>(tool, body);
+    if (toolPick.id === from) cargo.said = "lines" in out ? linesSaid(out) : { ...changeSaid(out), undo: tool === "cargo" ? out.undo : null };
     return out.thing ?? null;
   } catch (e) {
     cargo.said = changeFailed(e);

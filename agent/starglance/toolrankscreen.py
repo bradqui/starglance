@@ -260,7 +260,7 @@ async def capture(cargo: Cargo, desk: LocalServer, *, press: bool, delay: float 
     if not rep.tracks:
         raise Refused(
             409,
-            "Starglance hasn't read the factions from the game's files yet. Try again in a moment.",
+            "Factions not read from your game files yet. Try again in a moment.",
             "reputation.read_not_yet",
         )
     tracks = dict(rep.tracks)
@@ -275,9 +275,7 @@ async def capture(cargo: Cargo, desk: LocalServer, *, press: bool, delay: float 
     got = taken.read
     notes: list[Did] = list(taken.notes)
     if got.rank is None:
-        notes.append(
-            did("It isn't clear which rank is yours. Select it here.", "reputation.note_unclear")
-        )
+        notes.append(did("Rank not recognized. Select it manually.", "reputation.note_unclear"))
     out = {"track": got.track, "rank": got.rank, "taken": taken.t}
     out.update(telling("notes", notes))
     return {"suggestion": out}

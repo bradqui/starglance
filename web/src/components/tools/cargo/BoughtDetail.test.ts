@@ -13,29 +13,30 @@ const page = (o: Partial<Purchase> = {}, writes = true, all: Thing[] = []) => {
   const one = { ...p, ...o };
   return render(BoughtDetail, { props: { p: one, s, rows: [one, { ...p, id: "q" }], all, now: 0, back: false, writes, ships: [], here: "", onthing() {}, onclose() {} } }).body;
 };
-const PRESSES = ["Add this one", "Add all 2", "I didn't buy this", "Yes, it's mine", "No, I rented it", "On me", "Somewhere else…", "Some of them, or somewhere else…", "Used", "Lost", "Still there", "Remove from the Ledger", "Save the name"];
+const PRESSES = ["Add to the Ledger", "Add all 2", "Remove purchase", "Bought", "Rented", "On me", "Other…", "Split or other…", "Used", "Lost", "Confirm location", "Remove from the Ledger", "Save"];
+
+const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1].trim());
 
 describe("a purchase", () => {
   it("keeps this one and later ones apart, and always offers to track the item", () => {
     const own = [{}, { name: null, kind: null }, { asks: true, kind: "ships" }, { became: "used" as const }, { entries: ["t"], left: 2 }];
     for (const o of own) {
       const text = page(o, true, [cola]);
-      expect(text.indexOf("This purchase")).toBeLessThan(text.indexOf("From now on"));
+      expect(text.indexOf("This purchase")).toBeLessThan(text.indexOf("Future purchases"));
       expect(text).toMatch(/Always track (Fernway Cola|this)/);
-      expect(text).toContain("I didn't buy this");
+      expect(text).toContain("Remove purchase");
     }
   });
   it("can be added, alone or with the others like it, only while it isn't in the Ledger", () => {
-    expect(page()).toContain("Add this one");
+    expect(page()).toContain("Add to the Ledger");
     expect(page()).toContain("Add all 2");
-    expect(page({ entries: ["t"], left: 2 }, true, [cola])).not.toContain("Add this one");
-    expect(page({ asks: true, kind: "ships" })).not.toContain("Add this one");
-    expect(page({ name: null, kind: null })).not.toContain("Add this one");
+    expect(page({ entries: ["t"], left: 2 }, true, [cola])).not.toContain("Add to the Ledger");
+    expect(page({ asks: true, kind: "ships" })).not.toContain("Add to the Ledger");
+    expect(page({ name: null, kind: null })).not.toContain("Add to the Ledger");
   });
   it("can have all said of it that its own page in the Ledger can", () => {
-    const buttons = (html: string) => [...html.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map((m) => m[1].trim());
     const own = render(ThingDetail, { props: { same: { first: cola, parts: [cola], n: 2 } as unknown as Same, all: [cola], known: undefined, now: 0, prefs: {} as Prefs, back: false, writes: true, ships: [], here: "", bought: [{ ...p, entries: ["t"], left: 2 }], onpick() {}, onchanged() {}, onclose() {} } }).body;
-    const both = ["Example Station", "On me", "Some of them, or somewhere else…", "Used", "Sold", "Lost", "Still there", "Remove from the Ledger"];
+    const both = ["Example Station", "On me", "Split or other…", "Used", "Sold", "Lost", "Confirm location", "Remove from the Ledger"];
     for (const html of [own, page({ entries: ["t"], left: 2 }, true, [cola])]) {
       expect(buttons(html)).toEqual(expect.arrayContaining(both));
       expect(buttons(html)).not.toContain("Move"); // one way to move it
@@ -43,19 +44,19 @@ describe("a purchase", () => {
   });
   it("leaves what a finished list has alone, and says that it's finished", () => {
     const of = (done: boolean) => page({ entries: ["t"], left: 2, counts: [{ need: "n", list: "Hauler refit", n: 2, done }] }, true, [cola]);
-    expect(of(false)).toMatch(/2 counted for Hauler refit<[\s\S]*Not for this list/);
-    expect(of(true)).toContain("2 counted for Hauler refit (finished)");
-    expect(of(true)).not.toContain("Not for this list");
+    expect(of(false)).toMatch(/2 assigned to Hauler refit<[\s\S]*Don't assign/);
+    expect(of(true)).toContain("2 assigned to Hauler refit (finished)");
+    expect(of(true)).not.toContain("Don't assign");
     const thing = (o: Partial<Thing>) => render(ThingDetail, { props: { same: { first: { ...cola, ...o }, parts: [{ ...cola, ...o }], n: 2 } as unknown as Same, all: [cola], known: undefined, now: 0, prefs: {} as Prefs, back: false, writes: true, ships: [], here: "", bought: [], onpick() {}, onchanged() {}, onclose() {} } }).body;
     expect(thing({ counted: 2 })).toContain("On a list");
-    expect(thing({ finished: true })).toContain("On a finished list");
+    expect(thing({ finished: true })).toContain("Assigned to a finished list");
     expect(thing({ finished: true })).not.toContain("On a list");
     expect(thing({ counted: 1, finished: true })).toContain("1 on a list");
   });
   it("is only to read on a device that can't change it", () => {
     for (const o of [{}, { name: null, kind: null }, { asks: true, kind: "ships" }, { entries: ["t"], left: 2 }]) {
       const text = page(o, false, [cola]);
-      for (const x of PRESSES) expect(text).not.toContain(x);
+      for (const x of PRESSES) expect(buttons(text)).not.toContain(x);
       expect(text).toMatch(/role="switch"[^>]* disabled/);
     }
   });
