@@ -23,6 +23,7 @@
     type MShip,
   } from "../../../lib/mining";
   import { sayOf, type Said } from "../../../lib/actions/said";
+  import { LEAST } from "../../../lib/scu";
   import { bagName, whatName } from "../../../lib/toolwords";
   import { t } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
@@ -146,7 +147,7 @@
   }
   const stale = $derived(ship.mined_since_ms >= 60000);
   /** Its ore to a new refinery job, in Refinery (decision 309.1). */
-  const hasOre = $derived(allLines.some((l) => l.kind === "ore" && l.amount >= 0.005));
+  const hasOre = $derived(allLines.some((l) => l.kind === "ore" && l.amount > LEAST));
   function refine() {
     if (dirty) return onresult(() => t("quarry.ship.save_first", { update: t("quarry.contents.update") }));
     handoff.ship = ship.id;
@@ -222,7 +223,7 @@
           <button type="button" class="set-btn small" disabled={busy} onclick={openUnload}>{unloadTo}</button>
         {/if}
         {#if hasOre && refines}<button type="button" class="set-btn small" onclick={refine}>{t("quarry.ship.refine")}</button>{/if}
-        {#if allLines.some((l) => l.amount >= 0.005)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>{t("quarry.ship.sell")}</button>{/if}
+        {#if allLines.some((l) => l.amount > LEAST)}<button type="button" class="set-btn small" aria-expanded={selling} onclick={() => ((unloading = removing = editing = false), (selling = !selling))}>{t("quarry.ship.sell")}</button>{/if}
         <button type="button" class="set-btn small" onclick={() => onaddbags(ship.id)}>{t("quarry.have.add_bags")}</button>
         <button type="button" class="set-btn small" aria-expanded={editing} onclick={() => ((unloading = removing = selling = false), (editing = !editing))}>{t("quarry.ship.edit")}</button>
         <button type="button" class="set-btn small" aria-expanded={removing} onclick={() => ((unloading = editing = selling = false), (removing = !removing))}>{t("quarry.remove.open")}</button>

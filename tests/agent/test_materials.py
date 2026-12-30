@@ -6,7 +6,7 @@ import json
 import pytest
 from starglance.buying import Bought
 from starglance.toolkit import Ask
-from starglance.toolledger import COMMODITY
+from starglance.toolledger import COMMODITY, HAD
 from starglance.toolmaterials import ORES, Material, Materials, rare
 from starglance_shared import uex
 from starglance_shared.prices import Thing
@@ -41,7 +41,15 @@ def rule() -> Materials:
         ({"name": "Shinium (Ore)"}, ("ore", "Shinium", ORE)),
         ({"name": "Raw  Shinium"}, ("ore", "Shinium", ORE)),
         ({"name": "Shinium", "kind": "ore"}, ("ore", "Shinium", ORE)),
-        ({"name": "Shinium", "kind": COMMODITY}, (COMMODITY, "Shinium", None)),
+        # Refined metal is goods too: which it is, the name says (467.1).
+        ({"name": "Shinium", "kind": COMMODITY}, ("refined", "Shinium", METAL)),
+        ({"name": "Shinium", "item": METAL, "kind": COMMODITY}, ("refined", "Shinium", METAL)),
+        ({"name": "Raw Shinium", "kind": COMMODITY}, ("ore", "Shinium", ORE)),
+        ({"name": "Example Scrap", "kind": "refined"}, (COMMODITY, "Example Scrap", SCRAP)),
+        ({"name": "x", "item": SCRAP, "kind": "refined"}, (COMMODITY, "Example Scrap", SCRAP)),
+        ({"name": "gold", "kind": COMMODITY}, ("refined", "Gold", None)),
+        ({"name": "Whatsit", "kind": COMMODITY}, (COMMODITY, "Whatsit", None)),
+        ({"name": "Example Scrap", "kind": "ore"}, ("ore", "Example Scrap", None)),
         ({"name": "example scrap"}, (COMMODITY, "Example Scrap", SCRAP)),
         ({"name": "Pebblite"}, ("ore", "Pebblite", ROCK)),
         # Names the files don't have, as a price list writes them: ours to know, or typed.
@@ -161,6 +169,8 @@ def test_a_metal_the_game_only_has_the_ore_of_is_still_a_metal(rule):
     metal = rule.listed("Pebblite", "uex-c1", "refined")
     assert (metal.kind, metal.name) == ("refined", "Pebblite")
     assert rule.listed("Pebblite (Ore)", form="ore").kind == "ore"
+    assert rule.listed("Pebblite", "uex-c1").kind == "refined", "also with no word from the list"
+    assert rule.listed("Raw Pebblite", "uex-c1").kind == "ore", "but its name can say ore"
     kinds = {m.kind for m in rule.every([metal]) if m.name == "Pebblite"}
     assert kinds == {"ore", "refined"}, "both can be picked"
     listed = [Thing("uex-c1", "Pebblite", "", "", form="refined")]
@@ -183,9 +193,71 @@ def test_whats_only_in_the_games_files_is_found_by_what_it_is():
     assert rare(Materials({}), listed) == [], "no files, nothing of theirs"
 
 
+def test_goods_by_an_ores_name_are_whats_made_of_it():
+    """Also where the files don't link the two, or have only the ore."""
+    files = {
+        METAL: {"name": "Shinium", "kind": "trade"},
+        ORE: {"name": "Shinium (Ore)", "kind": "trade"},
+    }
+    rule = Materials(files)
+    assert [(m.name, m.kind) for m in rule.every()] == [("Shinium", "refined"), ("Shinium", "ore")]
+    assert rule.of("Shinium") == rule.of("Shinium", kind=COMMODITY) == rule.of("", METAL)
+    only = Materials({ORE: files[ORE]})
+    assert only.of("Shinium", kind=COMMODITY)[:2] == ("refined", "Shinium")
+    # What's made of this one has another name, so its own is the ore's.
+    ice = {ORE: {"name": "Raw Glimmer", "kind": "trade", "raw": METAL}, METAL: FILES[METAL]}
+    assert Materials(ice).of("Glimmer", kind=COMMODITY)[:2] == ("ore", "Glimmer")
+
+
 @pytest.fixture
 def book() -> Book:
     return Book(FILES)
+
+
+def test_metal_kept_as_other_goods_becomes_refined(book):
+    """An entry made before the name decided it, or before the files knew: one line with what's
+    there of the same, nothing twice, nothing lost."""
+    ship = book.do("add", name="Hull", kind="ship")["thing"]
+    here = add(book, "Shinium", "refined", 1, place=STATION)
+    aboard = add(book, "Shinium", "refined", 2, into=ship)
+    led, kept = book.led, {"unit": "SCU", "t": T0, "source": "entered"}
+    with book.tools.store.write() as db:
+        ids = [
+            led.add(db, COMMODITY, "Shinium", amount=n, **kept, **where)
+            for n, where in (
+                (0.004, {"place": STATION, "state": "stored"}),
+                (3, {"inside": ship, "how": "stowed", "state": "aboard", "phase": "moving"}),
+                (5, {"place": "Elsewhere", "state": "stored"}),
+            )
+        ]
+        for eid, n in zip(ids, (0.004, 3, 5), strict=True):
+            led.set_came(db, eid, {HAD: n})
+        lost = led.part(db, ids[2], 1, "lost", T0)
+        scrap = led.add(db, COMMODITY, "Example Scrap", amount=7, **kept, state="stored")
+    book.tools.bought.know(FILES)
+    things = {t["id"]: t for t in book.c.state()["things"] if t["unit"] == "SCU"}
+    assert {i: (t["kind"], t["n"]) for i, t in things.items()} == {
+        here["id"]: ("refined", 1.004),
+        aboard["id"]: ("refined", 5),
+        ids[2]: ("refined", 4),
+        scrap: (COMMODITY, 7),
+    }
+    assert led.came(here["id"]) == {HAD: 1.004} and led.fill(ship) == 5
+    row = book.tools.store.db.execute("SELECT kind FROM holdings WHERE id = ?", (lost,)).fetchone()
+    assert row["kind"] == "refined"
+    changes = book.tools.store.db.total_changes
+    book.tools.bought.know(FILES)
+    assert book.tools.store.db.total_changes == changes, "once is enough"
+    # And what's undone since is as it was.
+    done = book.do("used", id=here["id"], amount=0.004)
+    book.do("undo", rev=done["undo"])
+    assert book.c.state()["things"] and led.entry(here["id"])["amount"] == 1.004
+
+
+def test_what_a_page_sends_doesnt_make_metal_other_goods(book):
+    a = add(book, "Shinium", COMMODITY, 1, quality=640, place=STATION)
+    b = add(book, "Shinium", "refined", 2, quality=640, place=STATION)
+    assert (b["id"], b["kind"], b["n"], b["quality"]) == (a["id"], "refined", 3, 640)
 
 
 def add(book, name, kind, amount=2.5, **more) -> dict:
@@ -298,6 +370,104 @@ def test_got_it_a_purchase_and_added_by_hand_are_the_same_thing():
         add(book, name, "refined" if item == METAL else COMMODITY)
     same = {(t["what"], t["kind"]) for t in book.c.state()["things"]}
     assert same == {("Shinium", "refined"), ("Example Scrap", COMMODITY)}
+
+
+# ------------------------------------------------------------ mined by hand (decision 468.1)
+
+GEM = "9" * 8 + "-0000-4000-8000-000000000001"
+
+
+def by_hand(files=FILES, least=0) -> Book:
+    book = Book(files)
+    gun = recipe("Kestrel Carbine", part("Lens", ("Glimmerite", None, least)))
+    gun["parts"][0]["of"] = [{"name": "Glimmerite", "id": GEM, "n": 2, "min": least}]
+    book.tools.blueprints.know({GUN: gun})
+    return book
+
+
+def test_whats_mined_by_hand_is_counted_and_has_a_quality():
+    """By the piece, never by the SCU; each quality is a line of its own, and every change to it is
+    one that a thing has, with its Undo."""
+    book = by_hand()
+    ship = book.do("add", name="Hull", kind="ship")["thing"]
+    fine = add(book, "glimmerite", "item", 5, quality=640, place=STATION)
+    add(book, "Glimmerite", "item", 2, quality=720, place=STATION)
+    assert (fine["what"], fine["unit"], fine["n"], fine["quality"]) == (
+        "Glimmerite",
+        "count",
+        5,
+        640,
+    )
+    assert fine["piece"] and fine["free"]
+    db = book.tools.store.db
+    ids = {r["what_id"] for r in db.execute("SELECT what_id FROM holdings WHERE quality NOT NULL")}
+    assert ids == {f"uuid:{GEM}"}
+    for action, body in (
+        ("move", {"into": ship, "amount": 2}),
+        ("used", {"amount": 1}),
+        ("sold", {"amount": 3, "price": 900}),
+        ("lost", {}),
+        ("forget", {}),
+    ):
+        before = book.c.state()["things"]
+        done = book.do(action, id=fine["id"], **body)
+        now = book.c.state()["things"]
+        assert now != before
+        assert {t["quality"] for t in now if t["what"] == "Glimmerite"} <= {640, 720}
+        book.do("undo", rev=done["undo"])
+        assert book.c.state()["things"] == before, action
+    book.do("move", id=fine["id"], into=ship, amount=2)
+    apart = {(t["quality"], t["n"], t["in"]) for t in book.c.state()["things"] if t.get("piece")}
+    assert apart == {(640, 3, None), (640, 2, ship), (720, 2, None)}
+
+
+@pytest.mark.parametrize("bad", [-1, 1001, 5.5, True, "640"])
+def test_a_quality_is_a_quality_on_a_thing_too(bad):
+    book = by_hand()
+    with pytest.raises(ValueError, match="A quality from 0 to 1000"):
+        book.do("add", name="Glimmerite", kind="item", amount=1, quality=bad)
+    with pytest.raises(ValueError, match="whole number"):
+        book.do("add", name="Glimmerite", kind="item", amount=0.5, quality=5)
+
+
+def test_a_thing_is_material_only_by_its_quality_or_a_recipe():
+    book = by_hand()
+    assert "piece" not in add(book, "Medpen", "item", 3)
+    assert add(book, "Glimmerite", "item", 3)["piece"]
+    assert add(book, "Whatsit", "item", 3, quality=0)["piece"]
+    asked = book.c.do_materials(Ask({"action": "materials"}, None))["all"]
+    assert {"name": "Glimmerite", "kind": "item", "id": GEM} in asked
+
+
+def test_a_list_counts_whats_mined_by_hand_by_its_quality():
+    raw = fake_uex.data(NOW)
+    lists = {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS}
+    catalog = uex.catalog(lists, clock=lambda: NOW)
+    gun = recipe("Kestrel Carbine", part("Lens", ("Glimmerite", None, 600)))
+    gun["parts"][0]["of"] = [{"name": "Glimmerite", "id": GEM, "n": 2, "min": 600}]
+    catalog.craft({GUN: gun})
+    shop = Shop(catalog)
+    shop.tools.blueprints.know({GUN: gun})
+    for quality in (500, 640):
+        ask = {
+            "action": "add",
+            "name": "Glimmerite",
+            "kind": "item",
+            "amount": 1,
+            "quality": quality,
+        }
+        shop.tools.tool("cargo").do_add(Ask(ask, None))
+    shop.do("add", list=None, item=GUN, amount=1, way="craft")
+    (m,) = shop.view()["materials"]
+    assert (m["unit"], m["left"], [h["quality"] for h in m["have"]]) == ("count", 2, [640])
+    shop.do("use", need=m["id"], holding=m["have"][0]["id"])
+    with pytest.raises(ValueError, match="This list wants quality 600 or better"):
+        shop.do("got", need=m["id"], amount=1, quality=599)
+    shop.do("got", need=m["id"], amount=1, quality=700)
+    (m,) = shop.view()["materials"]
+    assert not m["left"] and {h["quality"] for h in m["got"]} == {640, 700}
+    shop.do("quality", need=m["id"], quality=650)
+    assert shop.view()["materials"][0]["quality"] == 650
 
 
 # ------------------------------------------------------------ an ore by its old spelling

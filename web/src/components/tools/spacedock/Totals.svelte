@@ -86,4 +86,15 @@
   dl > div {
     min-width: 5.2rem; /* a difference beside a figure moves none of the others */
   }
+  /* On a phone they take several rows: in columns, so each stands under another. A name that takes
+     two lines leaves its row's figures level. */
+  :global(.shop.single) dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  }
+  :global(.shop.single) dl > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
 </style>

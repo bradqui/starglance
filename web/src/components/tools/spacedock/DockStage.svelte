@@ -31,6 +31,7 @@
     oncoat,
     livery,
     stay,
+    onback,
     wheel,
     painted,
     unpainted,
@@ -53,8 +54,10 @@
     oncoat: (state: CoatState) => void;
     /** The ship's livery, as a box of its own; null where none are known. */
     livery: DockMount | null;
-    /** The ship stays in view while the page scrolls under it. */
+    /** The ship stays in view while the page scrolls under it, and what turns it with it. */
     stay: boolean;
+    /** The way back from what's under it, which stays there too. */
+    onback: () => void;
     /** The page has nothing to scroll here, so the wheel brings the ship closer. */
     wheel: boolean;
     /** Shown painted for good, and how to change that; null while its liveries are open. */
@@ -274,6 +277,7 @@
     {/if}
   </div>
   <div class="views">
+    {#if stay}<button type="button" class="set-btn back" aria-label={t("spacedock.livery.back")} onclick={onback}>{t("kit.back")}</button>{/if}
     <div class="view-tabs small" use:slides={view} role="group" aria-label={t("spacedock.view.label")}>
       {#each LOOKS as l (l)}<button type="button" class:on={view === l} aria-pressed={view === l} onclick={() => holo?.look(l)}>{t(`spacedock.view.${l}`)}</button>{/each}
     </div>
@@ -304,7 +308,8 @@
     display: flex;
     flex-direction: column;
     border-top: 1px solid var(--line);
-    scroll-margin-top: 64px;
+    --under: calc(var(--top-h, 46px) + 4px + var(--safe-top)); /* the top bar's foot, on a phone */
+    scroll-margin-top: calc(var(--under) + 14px);
   }
   .sight {
     position: relative;
@@ -329,14 +334,52 @@
   .stay {
     overflow-anchor: none; /* the list under it comes and goes: the page keeps its place by the ship */
   }
-  /* A livery is picked by looking at the ship, so it stays while the list goes by under it. */
+  /* A livery is picked by looking at the ship, so it stays while the list goes by under it, lower than
+     with its mounts: as much of the list as can be is seen with it. The buttons under it stay too, for
+     they turn it. The card's own color over the page's: some designs' cards are see-through. */
+  .stay {
+    --tall: clamp(110px, 22vh, 210px);
+  }
   .stay > .sight {
+    top: calc(var(--under) + 14px);
+    height: var(--tall);
+  }
+  .stay > .views {
+    top: calc(var(--under) + 14px + var(--tall));
+    margin-bottom: -1px; /* its line takes the place of the list's */
+    border-bottom: 1px solid var(--line-2);
+  }
+  .stay > .sight,
+  .stay > .views,
+  .stay::before {
     position: sticky;
-    top: 64px;
     z-index: 1;
-    background: var(--bg);
-    box-shadow: 0 -14px 0 var(--bg); /* up to the top bar */
-    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+    background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+  }
+  /* Nothing shows between the top bar and the ship. While the ship isn't up there this is behind
+     it, and never over the ship's figures above. */
+  .stay::before {
+    content: "";
+    flex: none;
+    top: var(--under);
+    height: 14px;
+    margin-bottom: -14px;
+  }
+  .back {
+    margin-right: auto;
+  }
+  /* On a phone on its side there's no room under the ship, and plenty beside it. */
+  :global(html.phone.sideways) .stay > .sight {
+    box-shadow: 0 1px 0 var(--line-2);
+  }
+  :global(html.phone.sideways) .stay > .views {
+    height: 0;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    background: none;
   }
   .flank > .sight {
     position: absolute;
