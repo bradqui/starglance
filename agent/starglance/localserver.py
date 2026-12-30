@@ -71,6 +71,7 @@ from .errors import Invalid, answer, back, beside, failed, refusal, said, wrong
 from .report import Reports
 from .runtime import Pipeline
 from .spacedock import LIVERY, Dock, Yours
+from .toolmaterials import ORES, Materials, ore_of, sells
 from .toolregistry import TOOLS
 
 if TYPE_CHECKING:
@@ -372,6 +373,7 @@ class LocalServer:
                 web.get("/api/lists", self._lists),
                 web.post("/api/lists", self._lists_set),
                 web.get("/api/finder/search", self._finder_search),
+                web.get("/api/refineries", self._refineries),
                 web.get("/api/finder/item", self._finder_item),
                 web.get("/api/finder/ships", self._finder_ships),
                 web.post("/api/finder/mounts", self._finder_mounts),
@@ -1058,7 +1060,7 @@ class LocalServer:
             await self.lists.set_on(on, str(body.get("for") or ""))
         except OSError:
             return refusal(500, "That can't be saved on this PC.", "lists.not_saved")
-        if on:
+        if on and body.get("for") not in ("refinery", "mining"):  # they show nothing of it
             self._read_game()
         return web.json_response(self.lists.state())
 
@@ -1098,6 +1100,20 @@ class LocalServer:
                 limit=number("limit", 40),
             )
         )
+
+    async def _refineries(self, request: web.Request) -> web.Response:
+        """Every refinery with its bonuses, how far it is, and what the refined material sells for.
+        ``place``: from there instead of where the game says the player is. Which is best is
+        worked out on the page, which has the ore."""
+        if self.lists is None or self.lists.refineries is None:
+            return refusal(409, "There are no price lists yet.", "finder.no_lists")
+        known = self.lists.refineries
+        materials = self.tools.bought.materials if self.tools is not None else Materials({})
+        found = known.near(
+            self._where(), request.query.get("place", "")[:80], ore=lambda n: ore_of(materials, n)
+        )
+        ores = {*ORES, *(o for r in found["refineries"] for o in r["bonus"])}
+        return web.json_response({**found, "sells": sells(materials, known.sells, ores)})
 
     async def _finder_item(self, request: web.Request) -> web.Response:
         if "about" in request.query:

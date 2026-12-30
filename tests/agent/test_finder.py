@@ -364,8 +364,9 @@ class Uex:
 
     async def __aenter__(self) -> "Uex":
         async def answer(request: web.Request) -> web.StreamResponse:
-            assert not request.query_string, "nothing about the player goes with it"
-            name = request.match_info["name"]
+            name = fake_uex.asked_for(request)
+            said = request.path_qs.removeprefix("/2.0/")
+            assert said == uex.PATHS.get(name, name), "nothing about the player goes with it"
             self.asked.append(name)
             self.agents.add(request.headers["User-Agent"])
             self.keys.append(

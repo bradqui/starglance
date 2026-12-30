@@ -45,6 +45,7 @@ from typing import TYPE_CHECKING
 import aiohttp
 from starglance_shared import uex
 from starglance_shared.prices import OLD_DAYS, Catalog
+from starglance_shared.refineries import Refineries
 from starglance_shared.uex import BadList
 
 from . import __version__, paths
@@ -63,8 +64,12 @@ NEEDS = {
     "finder": uex.SHOPS + uex.AGES,
     "shopping": uex.SHOPS + uex.AGES + uex.GOODS,
     "spacedock": uex.SHOPS + uex.AGES,
+    "refinery": uex.REFINERIES + uex.AGES,
+    "mining": uex.REFINERIES + uex.AGES,
 }
 """The lists each tool needs, fetched while it's open."""
+CATALOG = {*uex.SHOPS, *uex.AGES, *uex.GOODS}
+"""What the catalog is made of: it's made again only when one of them came."""
 HOUR = 3600
 MAX_BYTES = 40_000_000
 """Unpacked. The largest list (UEX's item prices) is about 7 MB."""
@@ -171,6 +176,8 @@ class PublicLists:
         self._key = key or app_key()
         self.on = False
         self.catalog: Catalog | None = None
+        self.refineries: Refineries | None = None
+        """What each refinery gives and how far it is. It needs none of the shops' prices."""
         self.recipes: dict[str, dict] = {}
         """How things are crafted (recipes.py), for the catalog to know. Not a public list:
         it's from the player's own game files."""
@@ -208,18 +215,20 @@ class PublicLists:
         if not self.on:
             return
 
-        def read() -> Catalog | None:
+        def read() -> tuple[Catalog | None, Refineries | None]:
             for name in uex.LISTS:
                 if (kept := _read(folder() / f"{name}.json.gz")) is not None:
                     self._fetched[name], self._lists[name] = kept
+                    if (new := uex.ADDED.get(name)) and new not in kept[1][0]:
+                        self._fetched[name] = 0  # used until the new one is here
             try:
-                return self._join() if self._ready() else None
+                return self._join() if self._ready() else None, self._refine()
             except (KeyError, TypeError, AttributeError):  # changed by hand, or damaged
                 log.warning("Public lists: the kept copies can't be used; they're fetched again")
                 self._lists, self._fetched = {}, {}
-                return None
+                return None, None
 
-        self.catalog = await asyncio.to_thread(read)
+        self.catalog, self.refineries = await asyncio.to_thread(read)
         if self.catalog is not None:
             self._tell(self.catalog)
 
@@ -230,6 +239,11 @@ class PublicLists:
 
     def _join(self) -> Catalog:
         return uex.catalog(dict(self._lists), clock=self._clock)
+
+    def _refine(self) -> Refineries | None:
+        if not all(name in self._lists for name in ("terminals", "refineries_yields")):
+            return None
+        return uex.refineries(dict(self._lists))
 
     def craft(self, recipes: dict[str, dict]) -> None:
         self.recipes = recipes
@@ -325,6 +339,7 @@ class PublicLists:
                 "fetched": min(prices) * 1000 if c is not None and prices else None,
             },
             "ready": c is not None,
+            "refineries": self._fetched["refineries_yields"] * 1000 if self.refineries else None,
             "recipes": len(c.recipes) if c is not None else 0,
             "loot": len(c.looted) if c is not None else 0,
             "ships": sum(1 for s in self.ships.ships.values() if s.places) if self.ships else 0,
@@ -369,7 +384,8 @@ class PublicLists:
             self.touch(tool)
             return
         await self.stop()
-        self._lists, self._fetched, self.catalog, self._error = {}, {}, None, None
+        self._lists, self._fetched, self._error = {}, {}, None
+        self.catalog = self.refineries = None
 
         def forget() -> None:
             with self._files:
@@ -395,6 +411,7 @@ class PublicLists:
 
     async def _fetch(self, due: list[str]) -> None:
         me = asyncio.current_task()
+        came: set[str] = set()
         self._error = None
         try:
             headers = {"User-Agent": f"Starglance/{__version__}", "Accept": "application/json"}
@@ -411,6 +428,7 @@ class PublicLists:
                     fetched = int(self._clock())
                     await asyncio.to_thread(self._keep, name, fetched, rows)
                     self._lists[name], self._fetched[name] = rows, fetched
+                    came.add(name)
                     self._refused = self._busy = 0
         except KeyRefused:
             # Never again without the key, and never given up for good: it could be a mistake.
@@ -435,7 +453,9 @@ class PublicLists:
             self._failed(said("The lists can't be saved on this PC", "lists.cant_be_kept"), RETRY_S)
         finally:
             if self._task is me:
-                if self._ready():
+                if came & {*uex.REFINERIES, *uex.AGES}:
+                    self.refineries = await asyncio.to_thread(self._refine)
+                if self._ready() and (came & CATALOG or self.catalog is None):
                     catalog = await asyncio.to_thread(self._join)
                     self._tell(catalog)  # here, so none that just came are missed
                     self.catalog = catalog
@@ -466,7 +486,8 @@ class PublicLists:
         headers = {}
         if self._key and self.api == uex.API:  # UEX itself, never a stand-in
             headers = {"Authorization": f"Bearer {self._key}", "X-Client-Version": KEY_VERSION}
-        async with http.get(self.api + name, allow_redirects=False, headers=headers) as r:
+        path = self.api + uex.PATHS.get(name, name)
+        async with http.get(path, allow_redirects=False, headers=headers) as r:
             after = r.headers.get("Retry-After", "")
             wait_s = min(float(after), 24 * HOUR) if after.isdecimal() else 0
             if r.status == 429:

@@ -184,6 +184,19 @@ class Materials:
         return sorted(one.values(), key=lambda x: (x.name.casefold(), x.kind != REFINED))
 
 
+def ore_of(materials: Materials, name: str) -> str | None:
+    """What an ore a price list names is called in the records; None for what isn't one."""
+    one = materials.of(name)
+    return one.name if one.kind == ORE else None
+
+
+def sells(materials: Materials, prices: Mapping[str, int], ores: Iterable[str]) -> dict[str, int]:
+    """What each ore's refined material sells for, by the ore's name, where the price list says."""
+    refined = {m.name: p for n, p in prices.items() if (m := materials.of(n)).kind == REFINED}
+    made = {ore: refined.get(materials.made_of(ore).name) for ore in ores}
+    return {ore: price for ore, price in sorted(made.items()) if price}
+
+
 def unknown_ore(what: str) -> dict:
     """What goes beside the name of a line that's an unknown ore, wherever a page gets one:
     ``unknown``, and ``read``, the name as Capture Cargo read it, when it read one. Nothing
