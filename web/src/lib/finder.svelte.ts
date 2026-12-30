@@ -45,6 +45,9 @@ export interface Offer {
 }
 
 export interface FinderRow {
+  /** Goods mined by hand, which are had in pieces and not by the SCU (468.1): the game's id
+   * a list has them by. Absent from an agent before it. */
+  piece?: string | null;
   id: string;
   name: string;
   section: string;
@@ -77,6 +80,9 @@ export interface FinderResults {
 }
 
 export interface FinderItem {
+  /** Goods mined by hand, which are had in pieces and not by the SCU (468.1): the game's id
+   * a list has them by. Absent from an agent before it. */
+  piece?: string | null;
   /** Another kind of thing has this name too (440.1). */
   twin?: boolean;
   id: string;
@@ -322,7 +328,7 @@ export function age(at: number, now: number): string {
 }
 
 /** An offer's age and how far to trust it: "3 d", "2 mo, old, before 5.0". */
-export function trust(o: Offer, patch: string | null | undefined, now: number): string {
+export function trust(o: Pick<Offer, "t" | "old" | "before">, patch: string | null | undefined, now: number): string {
   const said = age(o.t, now);
   const before = patch && o.before ? patch : "";
   if (o.old) return before ? t("market.trust.old_before", { age: said, patch: before }) : t("market.trust.old", { age: said });

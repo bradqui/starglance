@@ -379,6 +379,7 @@
   "error.capture.switch_to_game_too_fast": "Demasiado rápido. Puedes usar 10 acciones por segundo como máximo. Cambia al juego antes de que termine la cuenta regresiva, con la lista de carga a la vista.",
   "error.capture.switch_to_game_unknown": "Esta versión del juego no tiene esa acción. Cambia al juego antes de que termine la cuenta regresiva, con la lista de carga a la vista.",
   "error.capture.switch_to_game_unsupported": "Presionar teclas solo funciona en Windows. Cambia al juego antes de que termine la cuenta regresiva, con la lista de carga a la vista.",
+  "error.cargo.did_ships_added_alone": "Las naves a las que subes se agregan sin preguntar.",
   "error.device.full_off": "El Control total está desactivado para este dispositivo. Puedes activarlo en la PC.",
   "error.device.paused": "Los otros dispositivos están en pausa en la PC.",
   "error.device.pc_only": "Solo en la propia PC.",
@@ -506,7 +507,7 @@
 
 
   "market.wait.no_pc": "No se puede conectar con la PC.",
-  "market.uex.hint": "Tu PC descarga las listas de precios públicas de uexcorp.space, un sitio de la comunidad donde los jugadores informan de los precios, y busca en ellas por su cuenta. UEX ve tu dirección IP, y que una PC con esta versión de Starglance se llevó una lista. Quienes mantienen Starglance solo ven allí totales, como cuántas solicitudes se hicieron. Nadie ve lo que buscas ni dónde estás. Otras utilidades que muestren precios usarán las mismas listas.",
+  "market.uex.hint": "Tu PC descarga las listas públicas de uexcorp.space, un sitio de la comunidad donde los jugadores informan de los precios y de lo que dan las refinerías, y busca en ellas por su cuenta. UEX ve tu dirección IP, y que una PC con esta versión de Starglance se llevó una lista. Quienes mantienen Starglance solo ven allí totales, como cuántas solicitudes se hicieron. Nadie ve lo que buscas, qué mineral tienes ni dónde estás. Otras utilidades que muestren precios o bonificaciones de refinerías usarán las mismas listas.",
   "market.uex.at_pc": "Puedes activarlas en la PC.",
   "market.lists.none_hint": "No se descargaron. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
   "market.lists.none_hint_newer": "No se descargaron. Una versión más reciente puede traerlas. Starglance vuelve a intentarlo dentro de un rato, cuando abras {tool}.",
@@ -542,6 +543,7 @@
   "sell.made.costs": "menos {amount} de costos",
 
   "refinery.kpi.cost.label": "Costo",
+  "refinery.best.estimate": "Los aUEC son una estimación, con el rendimiento de tu último trabajo y los precios promedio de UEX. No se incluye el costo del trabajo.",
   "refinery.readonly": "Elige un trabajo para verlo. Los cambios se hacen en la PC, o desde un dispositivo con Control total.",
   "refinery.new.cost.label": "Costo, aUEC",
   "refinery.new.left_out": "Se queda fuera: {names}. Aquí sigue en {ship}, pero puede que la terminal no lo devuelva: revisa tu nave después.",
@@ -587,6 +589,13 @@
   "ledger.bought.within.armor": "armaduras y enterizos",
   "ledger.bought.within.food": "alimentos y bebidas",
   "ledger.bought.about.armor": "Cascos, torsos, mochilas",
+  "ledger.boarded.rental": "Es rentada o prestada",
+  "ledger.boarded.always": "Agregar las próximas naves sin preguntar",
+  "ledger.boarded.added.label": "Naves agregadas sin preguntar",
+  "ledger.boarded.added.title": "{n, plural, one {Nave agregada después de subir a bordo} other {# naves agregadas después de subir a bordo}}",
+  "ledger.boarded.setting.label": "Agregarla sin preguntar",
+  "ledger.boarded.setting.hint": "Para las naves a tu nombre. El juego no distingue una nave rentada o prestada de una tuya, así que esas también se agregan. Si ya tuviste una de ese modelo, se sigue preguntando.",
+  "ledger.rented.note": "Rentada o prestada. No cuenta como tuya en las demás herramientas.",
   "ledger.buy.why.asks": "Se agrega a {tool} cuando digas que es una compra.",
   "ledger.buy.why.name_tracked": "Se agrega a {tool} cuando tenga nombre.",
   "ledger.buy.add.one": "Agregar a Ledger",

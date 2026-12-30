@@ -40,8 +40,8 @@
     prefs: Prefs;
     /** The live version ("5.0"). */
     patch: string | null;
-    /** It has the page to itself: closing goes back to the results. */
-    back: boolean;
+    /** It has the page to itself: closing goes back to the results. null: the way back is elsewhere. */
+    back: boolean | null;
     /** It can be added to a list from here. */
     adds: boolean;
     /** What's added is for this ship. */
@@ -55,10 +55,12 @@
 
   /** Sold by the SCU, in boxes (decision 454.1). */
   const goods = $derived(item?.section === MATERIALS);
+  /** Mined by hand, so it goes on a list by the piece, and no shop has it (468.1). */
+  const piece = $derived(!!item?.piece);
   let amount = $state(1);
   let scu = $state("");
   /** How many go on a list, or how much; of goods 1 SCU until it's said. */
-  const many = $derived(!goods ? amount : scu.trim() ? parseScu(scu) : 1);
+  const many = $derived(!goods || piece ? amount : scu.trim() ? parseScu(scu) : 1);
   const itemId = $derived(item?.id);
   $effect(() => {
     void itemId;
@@ -77,7 +79,7 @@
   }
 </script>
 
-<div class="top">
+{#if back !== null}<div class="top">
   {#if back}
     <button type="button" class="set-btn" onclick={onclose}>{t("market.item.back")}</button>
   {:else}
@@ -85,7 +87,7 @@
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
     </button>
   {/if}
-</div>
+</div>{/if}
 {#if failed}
   <p class="set-alert warn">{failed()}</p>
 {:else if item}
@@ -115,7 +117,12 @@
     <p class="sub onlist"><span class="chip waychip listed">{t("market.listed.chip")}</span> {w.met ? t("market.listed.wanted_met", { list: w.list, n: much(w.amount, w.unit), met: much(w.met, w.unit) }) : t("market.listed.wanted", { list: w.list, n: much(w.amount, w.unit) })}</p>
   {/each}
   {#if !item.offers.length}<p class="sub">{t("market.item.unsold")}</p>{/if}
-  {#if adds && goods}
+  {#if adds && piece}
+    <div class="addbar">
+      <Amount label={t("market.add.how_many")} bind:value={amount} />
+      <button type="button" class="set-btn primary" onclick={() => addToList({ item: item.id, amount })}>{t("market.scu.add")}</button>
+    </div>
+  {:else if adds && goods}
     <form class="addbar" onsubmit={(e) => (e.preventDefault(), Number.isNaN(many) || void addToList({ item: item.id, amount: many }))}>
       <label class="scu"><span class="label">{t("market.scu.amount")}</span><input class="set-input num" inputmode="decimal" maxlength="9" placeholder="1" bind:value={scu} /></label>
       <button type="submit" class="set-btn primary" disabled={shopping.busy || Number.isNaN(many)}>{t("market.scu.add")}</button>

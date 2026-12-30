@@ -65,6 +65,7 @@ FROM = (
     "test_blueprints.py",
     "test_reputation.py",
     "test_sold.py",
+    "test_boarded.py",
     "test_said_lines.py::test_what_no_other_test_has_a_tool_say",
 )
 """The tests whose tools' lines are collected."""

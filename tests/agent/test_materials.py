@@ -155,22 +155,6 @@ def test_whats_offered_is_the_files_own_and_what_the_price_lists_name_besides(ru
     assert len(bare) == 2 * len(ORES) + 1 and Material("ore", "Gold") in bare
 
 
-def test_goods_by_an_ores_name_are_whats_made_of_it():
-    """Also where the files don't link the two, or have only the ore."""
-    files = {
-        METAL: {"name": "Shinium", "kind": "trade"},
-        ORE: {"name": "Shinium (Ore)", "kind": "trade"},
-    }
-    rule = Materials(files)
-    assert [(m.name, m.kind) for m in rule.every()] == [("Shinium", "refined"), ("Shinium", "ore")]
-    assert rule.of("Shinium") == rule.of("Shinium", kind=COMMODITY) == rule.of("", METAL)
-    only = Materials({ORE: files[ORE]})
-    assert only.of("Shinium", kind=COMMODITY)[:2] == ("refined", "Shinium")
-    # What's made of this one has another name, so its own is the ore's.
-    ice = {ORE: {"name": "Raw Glimmer", "kind": "trade", "raw": METAL}, METAL: FILES[METAL]}
-    assert Materials(ice).of("Glimmer", kind=COMMODITY)[:2] == ("ore", "Glimmer")
-
-
 def test_a_lists_own_word_for_a_material_only_counts_where_nobody_knows_it(rule):
     assert rule.listed("Sample Alloy").kind == COMMODITY
     assert rule.listed("Sample Alloy", form="refined").kind == "refined"
@@ -185,6 +169,8 @@ def test_a_metal_the_game_only_has_the_ore_of_is_still_a_metal(rule):
     metal = rule.listed("Pebblite", "uex-c1", "refined")
     assert (metal.kind, metal.name) == ("refined", "Pebblite")
     assert rule.listed("Pebblite (Ore)", form="ore").kind == "ore"
+    assert rule.listed("Pebblite", "uex-c1").kind == "refined", "also with no word from the list"
+    assert rule.listed("Raw Pebblite", "uex-c1").kind == "ore", "but its name can say ore"
     kinds = {m.kind for m in rule.every([metal]) if m.name == "Pebblite"}
     assert kinds == {"ore", "refined"}, "both can be picked"
     listed = [Thing("uex-c1", "Pebblite", "", "", form="refined")]
@@ -205,6 +191,22 @@ def test_whats_only_in_the_games_files_is_found_by_what_it_is():
         ("c" * 8, "Example Fruit")
     ], "one with the game's own id"
     assert rare(Materials({}), listed) == [], "no files, nothing of theirs"
+
+
+def test_goods_by_an_ores_name_are_whats_made_of_it():
+    """Also where the files don't link the two, or have only the ore."""
+    files = {
+        METAL: {"name": "Shinium", "kind": "trade"},
+        ORE: {"name": "Shinium (Ore)", "kind": "trade"},
+    }
+    rule = Materials(files)
+    assert [(m.name, m.kind) for m in rule.every()] == [("Shinium", "refined"), ("Shinium", "ore")]
+    assert rule.of("Shinium") == rule.of("Shinium", kind=COMMODITY) == rule.of("", METAL)
+    only = Materials({ORE: files[ORE]})
+    assert only.of("Shinium", kind=COMMODITY)[:2] == ("refined", "Shinium")
+    # What's made of this one has another name, so its own is the ore's.
+    ice = {ORE: {"name": "Raw Glimmer", "kind": "trade", "raw": METAL}, METAL: FILES[METAL]}
+    assert Materials(ice).of("Glimmer", kind=COMMODITY)[:2] == ("ore", "Glimmer")
 
 
 @pytest.fixture

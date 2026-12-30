@@ -369,14 +369,22 @@ class Shopping(Changing):
             return self._add_print(ask)
         catalog = self._catalog(ask)
         thing = catalog.get(ask.text("item")) if catalog is not None else None
+        piece = None
         if thing is not None and thing.section == MATERIALS:
-            return self._add_goods(ask, thing, catalog)
+            piece = self.sessions.blueprints.pieces.get(thing.name.casefold())
+            if piece is None:
+                return self._add_goods(ask, thing, catalog)
         if thing is None:
             raise Invalid("The Market doesn't list that any more.", "shopping.not_listed")
         amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
         row, ship = self._onto(ask), self._ship_for(ask)
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         what = self._listed_as(thing, catalog)
+        if piece is not None:
+            # Mined by hand: the lists have it by the SCU, but it's had in pieces, and no shop
+            # sells it (decision 468.1). An item, so what's in the Ledger counts for it.
+            what = {"name": piece[0], "id": piece[1], "section": thing.section}
+            what["category"], how = thing.category, None
 
         def work(db, touched, t):
             lid = row["id"] if row is not None else self._new_list(db, touched, name, t)

@@ -556,7 +556,7 @@
                       </span>
                     {/if}
                   </button>
-                  {#if adds && r.section === MATERIALS}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={t("market.scu.add_one")} onclick={() => addToList({ item: r.id, amount: 1 })}>{t("market.add.button")}</button>{:else if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
+                  {#if adds && r.section === MATERIALS}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={r.piece ? null : t("market.scu.add_one")} onclick={() => addToList({ item: r.id, amount: 1 })}>{t("market.add.button")}</button>{:else if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}

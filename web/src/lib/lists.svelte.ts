@@ -29,6 +29,9 @@ export interface ListsState {
   };
   /** There are prices to search. */
   ready: boolean;
+  /** When the refineries' bonuses were downloaded; null while there are none. An older agent
+   * says nothing. */
+  refineries?: number | null;
   /** How many things are known to be crafted (decision 360.2). */
   recipes: number;
   /** How many things are known to turn up as loot (decision 369.2). */

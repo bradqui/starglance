@@ -20,7 +20,7 @@
   import { ownPaint } from "../../../lib/holo/swatch.svelte";
   import type { CoatState } from "../../../lib/holo/engine";
   import { drawer } from "../../../lib/motion";
-  import { leftOff } from "../../../lib/leftoff.svelte";
+  import { hold, leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { view } from "../../../lib/remote.svelte";
   import { changeShopping, shopping, type ForShip, type ShoppingPart } from "../../../lib/shopping.svelte";
@@ -38,6 +38,7 @@
   import LiveryPanel from "./LiveryPanel.svelte";
   import LoadoutBar from "./LoadoutBar.svelte";
   import Mount from "./Mount.svelte";
+  import MountWalk from "./MountWalk.svelte";
   import ToGet from "./ToGet.svelte";
   import Totals from "./Totals.svelte";
 
@@ -250,7 +251,9 @@
   const three = $derived(!!shown && drawable && choice === "real" && !missing.includes(shown.cls));
   /** Boxes on both sides of the ship, and with a mount open its page in a column beside it. */
   const flank = $derived(three && aside && width >= 1100);
-  const panel = $derived(!!shown && !!pick.at && (!coats || flank));
+  /** On a phone a mount's page is under the ship, which stays in view close to it (decision 470.1). */
+  const pinned = $derived(three && single && !coats && !!pick.at && pick.at !== TOGET);
+  const panel = $derived(!!shown && !!pick.at && !pinned && (!coats || flank));
   const livery = $derived(shown ? liveryBox(shown) : null);
   const coat = $derived(shown ? coatOf(shown, pick) : null);
   let coatState = $state<CoatState>("");
@@ -259,12 +262,34 @@
   const unpainted = (state: CoatState): string => (state === "none" || state === "big" || state === "failed" ? t(`spacedock.unpainted.${state}`) : "");
   let pageWidth = $state(0);
 
-  // On a phone a mount's page takes the ship's place; its liveries are under the ship.
+  // What fits is searched with a phone's keyboard open: the ship folds away, and the field goes to
+  // the top, right under the row that stays. It's kept there while the keyboard comes.
+  let typed = $state(false);
+  let stop = () => {};
+  async function type(field: HTMLInputElement | null) {
+    stop();
+    typed = !!field && pinned;
+    if (!typed) return;
+    await tick();
+    stop = hold(() => {
+      const row = root?.querySelector(".stage > .views")?.getBoundingClientRect();
+      if (row) scrollBy({ top: Math.round(field!.getBoundingClientRect().top - row.bottom - 8), behavior: "instant" });
+    });
+  }
+  $effect(() => () => stop());
+  /** The mounts again, or from a part the list it's in. */
+  function goBack() {
+    if (pinned && pick.part) pick.part = "";
+    else Object.assign(pick, { at: "", spot: "", part: "" });
+  }
+
+  // On a phone a mount's page and its liveries are under the ship; without the ship in 3D they take
+  // its place.
   let root = $state<HTMLElement>();
   leftOff({
-    open: () => (single && coats ? LIVERY : single && panel ? `${pick.at} ${pick.part}` : null),
-    row: (key) => root?.querySelector(`[data-at="${CSS.escape(key.split(" ")[0])}"]`),
-    top: (key) => (key === LIVERY ? root?.querySelector(".stage") : null),
+    open: () => (single && coats ? LIVERY : single && (panel || pinned) ? `${pick.at} ${pick.part}` : null),
+    row: (key) => root?.querySelector(`.mounts [data-at="${CSS.escape(key.split(" ")[0])}"]`),
+    top: (key) => (key === LIVERY || pinned ? root?.querySelector(".stage") : null),
   });
 </script>
 
@@ -305,7 +330,7 @@
 {/snippet}
 
 {#snippet fitting(ship: DockShip)}
-  <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} {of} {onlist} now={host.now} {where} prefs={host.prefs} back={single} {adds} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
+  <FitPanel {ship} at={pick.at} loadout={onShow} {mine} fitting={writes && ship.whole} {rev} onfit={(loadout, spot) => Object.assign(pick, { loadout, spot })} bind:part={pick.part} {of} {onlist} now={host.now} {where} prefs={host.prefs} back={single} {adds} led={pinned} ontype={type} onmount={mount} onclose={() => Object.assign(pick, { at: "", spot: "", part: "" })} />
 {/snippet}
 
 {#snippet liveries(ship: DockShip)}
@@ -315,7 +340,14 @@
 {#snippet list()}
   {#if coats && shown}
     <div class="under">{@render liveries(shown)}</div>
+  {:else if pinned && shown}
+    <div class="under" class:typed>{@render fitting(shown)}</div>
   {:else}{@render allMounts()}{/if}
+{/snippet}
+
+{#snippet lead()}
+  <button type="button" class="set-btn back" aria-label={pinned && pick.part ? t("market.item.back") : t("spacedock.livery.back")} onclick={goBack}>{t("kit.back")}</button>
+  {#if pinned && shown}<MountWalk ship={shown} at={pick.at} onmount={mount} />{/if}
 {/snippet}
 
 {#snippet allMounts()}
@@ -402,7 +434,7 @@
               {/if}
             </div>
             {#if three}
-              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={coats && single} onback={() => Object.assign(pick, { at: "", spot: "", part: "" })} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
+              <DockStage ship={shown} waiting={waiting && !shown.whole} picked={pick.at} {flank} focus={panel && !single} {coat} oncoat={(s) => (coatState = s)} {livery} stay={single && (coats || pinned)} near={pinned} folded={pinned && typed} {lead} wheel={host.framed && !single} painted={coats ? null : pick.painted} unpainted={pick.painted ? unpainted(coatState) : ""} onpainted={(on) => (pick.painted = on)} onpick={mount} onplace={place} onmissing={() => (missing = [...missing, shown.cls])} {list} />
             {:else}{@render list()}{/if}
           {:else}
             <p class="none">{t("spacedock.ship.looking")}</p>
@@ -625,6 +657,13 @@
   }
   .dock:not(.page) .under {
     overflow: visible;
+  }
+  /* However few are found, the page stays long enough to keep the field where it is. */
+  .typed {
+    min-height: 100vh;
+  }
+  .back {
+    margin-right: auto;
   }
   .group {
     display: flex;

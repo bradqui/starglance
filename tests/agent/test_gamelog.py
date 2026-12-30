@@ -843,6 +843,7 @@ def test_ship_channels():
     """Boarding a ship joins its comms channel: "<Manufacturer Model> : <owner>"."""
     ev = parse_line(note("You have joined channel 'RSI Constellation Taurus : Wing_Mate-7'.: "))
     assert ev.kind == "channel_join"
+    assert ev.data.pop("at"), "its own time, to know the line again"
     assert ev.data == {"ship": "RSI Constellation Taurus", "owner": "Wing_Mate-7"}
     ev = parse_line(note("You have left the channel 'Origin M80 : TestPilot'."))
     assert ev.kind == "channel_left" and ev.data["ship"] == "Origin M80"

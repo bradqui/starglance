@@ -68,6 +68,11 @@ FIXED = frozenset({"mining_laser_drak_golem_s1"})
 """Parts that can't be taken off, whatever the mounts say: a correction, each from its maker.
 RSI's "Q&A: Drake Golem" says so of its laser."""
 
+PART_OF_A_SHIP = frozenset({"drak_command_module"})
+"""Vehicles that are part of a bigger ship and never anybody's by themselves: a correction, as
+the files don't say it. Four craft come docked to a ship; the other three (a Constellation's) are
+sold alone too, and the price lists and FleetYards have no such ship for this one."""
+
 _COPY = re.compile(r"_(pu|ai|ea|unmanned|mission|template|derelict)(_|$)", re.IGNORECASE)
 """In the class of a ship the game flies itself, or uses for a mission or a test."""
 _FACT = re.compile(r"([A-Z][^:.!?]{0,30}): *(\S.{0,79})")

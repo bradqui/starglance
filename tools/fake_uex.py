@@ -17,6 +17,7 @@ import uuid
 from aiohttp import web
 
 DAY = 86400
+SYSTEMS = {"68": "stanton", "64": "pyro", "55": "nyx"}
 
 
 def data(now: float | None = None) -> dict[str, list[dict] | dict]:
@@ -30,7 +31,9 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         {"id": 9, "type": "service", "section": "Contracts", "name": "Delivery"},
     ]
 
-    def shop(sid, name, system, planet, *, moon=None, live=1, **place):
+    orbits = {"ArcCorp": 4, "Hurston": 5, "Crusader": 6, "microTech": 7}
+
+    def shop(sid, name, system, planet, *, moon=None, live=1, orbit=None, **place):
         spot = {"city_name": None, "space_station_name": None, "outpost_name": None, **place}
         shown = next((v for v in spot.values() if v), name)
         return {
@@ -42,6 +45,7 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             "star_system_name": system,
             "planet_name": planet,
             "moon_name": moon,
+            "id_orbit": orbit or orbits.get(planet, 0),
             **spot,
         }
 
@@ -56,6 +60,76 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         shop(8, "Nobody's", "Nyx", None, space_station_name="Pyro Gateway (Nyx)"),
         shop(9, "Gone Shop", "Stanton", "Hurston", live=0, city_name="Lorville"),
     ]
+
+    def works(sid, system, planet, orbit, station):
+        at = {"space_station_name": station}
+        return shop(sid, "Refinement Processing", system, planet, orbit=orbit, **at)
+
+    terminals += [
+        works(20, "Stanton", "Crusader", 21, "CRU-L1 Ambitious Dream Station"),
+        works(21, "Stanton", "Hurston", 22, "HUR-L1 Green Glade Station"),
+        works(22, "Stanton", "microTech", 23, "MIC-L5 Modern Icarus Station"),
+        works(23, "Stanton", None, 24, "Pyro Gateway (Stanton)"),
+        works(24, "Pyro", "Bloom", 31, "Orbituary"),
+        works(25, "Pyro", "Terminus", 32, "Ruin Station"),
+        works(26, "Nyx", None, 41, "Pyro Gateway (Nyx)"),
+    ]
+    # In percent, by ore, and days ago: made up, like everything here.
+    raw = {"Gold (Ore)": 101, "Quartz (Raw)": 102, "Iron (Ore)": 103, "Beryl (Raw)": 104}
+    gives = [
+        (20, 3, {"Gold (Ore)": -3, "Quartz (Raw)": 2, "Iron (Ore)": -6}),
+        (21, 40, {"Gold (Ore)": 4, "Quartz (Raw)": -2, "Iron (Ore)": 5, "Beryl (Raw)": 1}),
+        (22, 1, {"Gold (Ore)": 9, "Beryl (Raw)": 12}),
+        (23, 25, {"Gold (Ore)": -4, "Quartz (Raw)": 6, "Iron (Ore)": 8}),
+        (24, 4, {"Gold (Ore)": 1, "Iron (Ore)": -5}),
+        (25, 60, {"Gold (Ore)": 1, "Iron (Ore)": -5}),
+        (26, 12, {"Gold (Ore)": 12, "Quartz (Raw)": 8, "Iron (Ore)": 8, "Beryl (Raw)": 12}),
+    ]
+    yields = [
+        {
+            "id_terminal": at,
+            "id_commodity": raw[ore],
+            "commodity_name": ore,
+            "value": value,
+            "date_modified": now - days * DAY,
+        }
+        for at, days, bonuses in gives
+        for ore, value in bonuses.items()
+    ]
+    # Each way by itself, and the number as text, as UEX has them.
+    names = {n: name for name, n in orbits.items()}
+    names |= {21: "Crusader Lagrange Point 1", 22: "Hurston Lagrange Point 1"}
+    names |= {23: "microTech Lagrange Point 5", 24: "Pyro Gateway (Stanton system)"}
+    names |= {31: "Bloom", 32: "Terminus", 41: "Pyro Gateway (Nyx system)", 42: "Delamar"}
+    gm = {
+        (68, "Stanton"): [
+            *[(4, 21, 42), (4, 22, 25), (4, 23, 31), (4, 24, 18)],
+            *[(5, 21, 28), (5, 22, 1), (5, 23, 33), (5, 24, 30)],
+            *[(6, 21, 2), (6, 22, 30), (6, 23, 60), (6, 24, 35)],
+            *[(7, 21, 55), (7, 22, 40), (7, 23, 3), (7, 24, 58)],
+            *[(21, 22, 29), (21, 23, 61), (21, 24, 36), (22, 23, 34), (22, 24, 31), (23, 24, 50)],
+        ],
+        (64, "Pyro"): [(31, 32, 52)],
+        (55, "Nyx"): [(42, 41, 32)],
+    }
+    ways = {
+        system: [
+            {
+                "id_star_system_origin": number,
+                "star_system_origin_name": system,
+                "id_orbit_origin": a,
+                "id_orbit_destination": b,
+                "orbit_origin_name": names[a],
+                "distance": str(d),
+            }
+            for x, y, d in pairs
+            for a, b in ((x, y), (y, x))
+        ]
+        for (number, system), pairs in gm.items()
+    }
+    for rows in (yields, *ways.values()):
+        for n, row in enumerate(rows, 1):
+            row["id"] = n
     goods = [
         ("Bastion Shield Generator", 1, [(1, 24000, 3), (4, 23500, 9), (6, 21000, 75)]),
         ("Bastion Mini Shield Generator", 1, [(3, 8000, 1), (5, 7900, 20)]),
@@ -116,7 +190,12 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         ("Shinium (Ore)", "Mineral", 0, 0, 0),
         ("Test Panel", "Man-made", 0, 0, 0),
         ("Test Coating", "Man-Made", 0, 0, 0),
+        # What's refined at the refineries above: sold to shops, and by none.
+        *[(name, "Metal", 0, 0, 1) for name in ("Gold", "Quartz", "Iron", "Beryl")],
     ]
+    # By the SCU, on average.
+    sells = {"Gold": 27_000, "Quartz": 4_200, "Iron": 3_400, "Beryl": 19_000, "Titanium": 8_300}
+    sells |= {"Titanium (Ore)": 900}
     commodities = [
         {
             "id": n,
@@ -126,6 +205,7 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             "is_raw": raw,
             "is_refinable": refinable,
             "is_refined": refined,
+            "price_sell": sells.get(name, 0),
         }
         for n, (name, kind, raw, refinable, refined) in enumerate(known, 1)
     ]
@@ -152,6 +232,10 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         ],
         "commodities_prices_all": goods_prices,
         "commodities": commodities,
+        "refineries_yields": yields,
+        "distances_stanton": ways["Stanton"],
+        "distances_pyro": ways["Pyro"],
+        "distances_nyx": ways["Nyx"],
         "data_parameters": {
             "global": {"game_version": "9.1.1", "game_version_ptu": None},
             "commodity": {"ttl": 15},
@@ -166,6 +250,14 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             )
         ],
     }
+
+
+def asked_for(request: web.Request) -> str:
+    """The list's name here: the distances have one address, asked once for each system."""
+    name = request.match_info["name"]
+    if name != "orbits_distances":
+        return name
+    return f"distances_{SYSTEMS.get(request.query.get('id_star_system_origin', ''))}"
 
 
 def refused() -> web.Response:
@@ -184,7 +276,7 @@ def app(*, refuse: bool = False) -> web.Application:
     async def answer(request: web.Request) -> web.Response:
         if refuse:
             return refused()
-        rows = data().get(request.match_info["name"])
+        rows = data().get(asked_for(request))
         if rows is None:
             return web.json_response({"status": "error"}, status=404)
         return web.json_response({"status": "ok", "http_code": 200, "data": rows})

@@ -419,3 +419,33 @@ def test_ore_never_meets_a_metal_the_game_only_has_the_ore_of(shop):
     shop.do("got", need=metal["id"], amount=1, place="Example Rock")
     assert [x["met"] for x in shop.view(lid)["lines"]] == [1, 0]
     assert ("refined", "Pebblite") in shop.rows("SELECT kind, what FROM holdings")
+
+
+def test_goods_mined_by_hand_go_on_a_list_by_the_piece(shop):
+    """The price lists have them by the SCU, and what you have is an item (decision 468.1)."""
+    gem = "0" * 8 + "-0000-4000-8000-00000000cafe"
+    shop.tools.blueprints.pieces = {"example gas": ("Example Gas", gem)}
+    with pytest.raises(ValueError):
+        goods(shop, "Example Gas", 0.5)
+    goods(shop, "Example Gas", 3)
+    line = shop.line("Example Gas")
+    assert (line["amount"], line["unit"], line["kind"]) == (3, "count", "item")
+    assert "goods" not in line
+    cargo = shop.tools.tool("cargo")
+    add = {"action": "add", "name": "Example Gas", "kind": "item", "amount": 2, "quality": 700}
+    cargo.do_add(Ask(add, None))
+    line = shop.line("Example Gas")
+    assert [h["n"] for h in line["have"]] == [2], "what was mined by hand does for it"
+
+
+def test_iron_typed_as_a_commodity_is_the_metal_a_list_wants(shop):
+    """Decision 467.1: there's one Titanium, whatever it was called."""
+    goods(shop, "Titanium", 0.004)
+    cargo = shop.tools.tool("cargo")
+    add = {"action": "add", "name": "Titanium", "kind": "commodity", "amount": 0.003}
+    cargo.do_add(Ask(add, None))
+    line = shop.line("Titanium")
+    assert (line["amount"], [h["n"] for h in line["have"]]) == (0.004, [0.003])
+    shop.do("use", need=line["id"], holding=line["have"][0]["id"])
+    line = shop.line("Titanium")
+    assert (line["met"], line["left"]) == (0.003, 0.001)

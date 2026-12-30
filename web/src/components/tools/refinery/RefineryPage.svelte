@@ -14,11 +14,13 @@
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
   import { byPlace, cameSaid, expected, handoff, left, lineName, materialSlots, matrix, namedIn, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
+  import { followWorks } from "../../../lib/refineries.svelte";
   import { runsLabel, type SalesPart } from "../../../lib/sales";
   import { unsaved, when, type ToolHostInfo } from "../../../lib/tools.svelte";
   import { bandName, whatName } from "../../../lib/toolwords";
   import Sales from "../Sales.svelte";
   import SoldAsk from "../SoldAsk.svelte";
+  import BestRefinery from "./BestRefinery.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
 
@@ -27,6 +29,7 @@
   const writes = $derived(host.writes);
   const framed = $derived(host.framed);
   const bands = $derived(host.materials.bands);
+  followWorks("refinery", () => host);
 
   const groups = $derived(byPlace(r, now));
   const ready = $derived(r.jobs.filter((j) => j.ready_at <= now).length);
@@ -194,6 +197,7 @@
 
   <div class="split" class:open={wide}>
     <div class="left">
+      <BestRefinery {r} {host} {slots} />
       <section class="card panel-frame" aria-label={t("refinery.places.title")}>
         <div class="row">
           <span class="label">{t("refinery.places.title")}</span>

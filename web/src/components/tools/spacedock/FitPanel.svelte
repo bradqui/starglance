@@ -9,13 +9,15 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { addPart, shopping, type ForShip } from "../../../lib/shopping.svelte";
   import { changeDock, dock } from "../../../lib/spacedock.svelte";
-  import { dockFits, figures, findMount, gradeSaid, howMany, inOrder, inShort, mountName, partsLike, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
+  import { dockFits, figures, findMount, gradeSaid, howMany, inShort, mountName, partsLike, sidesSaid, sortName, sortOf, sortParts, sortsFor, sortsOf, timesName, wantedAt, type DockShip, type FitPart, type Fitting } from "../../../lib/spacedock";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
+  import { typing } from "../../../lib/typing";
   import T from "../../T.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import FinderDetail from "../finder/FinderDetail.svelte";
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
+  import MountWalk from "./MountWalk.svelte";
 
   let {
     ship,
@@ -34,6 +36,8 @@
     onlist,
     onmount,
     onfit,
+    led = false,
+    ontype,
     onclose,
   }: {
     ship: DockShip;
@@ -51,6 +55,10 @@
     onlist: (spots: string[]) => void;
     /** A part went in: into which loadout, and one of its places, to keep open. */
     onfit: (loadout: string, spot: string) => void;
+    /** The ship is over this, with the way back and through the mounts. */
+    led?: boolean;
+    /** The search is typed in with a finger, or (null) isn't any more. */
+    ontype?: (field: HTMLInputElement | null) => void;
     part: string; now: number; where: string; prefs: Prefs; back: boolean; adds: boolean; onmount: (at: string) => void; onclose: () => void } = $props();
 
   let fits = $state.raw<Fitting | null>(null);
@@ -99,10 +107,6 @@
   /** Back to what the ship comes with there: a part it has, or nothing. */
   const stock = $derived(fits?.at === at ? (fits.parts.find((p) => p.stock)?.cls ?? null) : null);
   const wants = $derived(loadout ? wantedAt(ship.wants, spots) : []);
-  /** All of its mounts, to go through. */
-  const every = $derived(inOrder(ship.mounts));
-  const here = $derived(every.findIndex((x) => x.mount.at === at));
-  const go = (by: number) => onmount(every[(here + by + every.length) % every.length].mount.at);
   /** Several are changed at once: the button says how many. */
   const each = $derived({ many: chosen.length > 1 ? "yes" : "no", n: chosen.length });
   /** Under the mount's name: what's on it now, or what it comes with. */
@@ -235,12 +239,12 @@
 {#if open?.listed}
   <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}{@render through()}</div>
   {@render which()}
-  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back {adds} forShip={of} {fitted} way="" onclose={() => (part = "")} />
+  <FinderDetail {item} failed={itemFailed} {now} {prefs} patch={lists.state?.patch ?? null} back={led ? null : true} {adds} forShip={of} {fitted} way="" onclose={() => (part = "")} />
 {:else if open}
   <!-- As over a part that's sold, so the way to the next one stays under the mouse. -->
   <div class="top acts">{@render fitButton(open, true)}{#if adds}<AddingTo />{/if}{@render through()}</div>
   {@render which()}
-  <div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>{t("market.item.back")}</button></div>
+  {#if !led}<div class="top"><button type="button" class="set-btn" onclick={() => (part = "")}>{t("market.item.back")}</button></div>{/if}
   <p class="sub">{found ? mountName(found.mount) : ""}</p>
   <h2 class="display">{open.name}</h2>
   <ItemText name={open.name} id={open.id} />
@@ -251,21 +255,14 @@
   {/if}
   {#if open.stats}<PartStats stats={open.stats} {fitted} />{/if}
 {:else}
-  <div class="top walk">
+  {#if !led}<div class="top walk">
     <button type="button" class="set-btn" class:small={!back} onclick={onclose}>{back ? t("spacedock.fits.back") : t("kit.close")}</button>
-    {#if every.length > 1 && here >= 0}
-      <span class="through">
-        <button type="button" class="set-btn small" aria-label={t("spacedock.mounts.before")} onclick={() => go(-1)}>‹</button>
-        <select class="set-select" data-fit="cut" aria-label={t("spacedock.mounts.pick")} value={at} onchange={(e) => onmount(e.currentTarget.value)}>
-          {#each every as x (x.mount.at)}{@const called = timesName(x.mount.n, mountName(x.mount))}<option value={x.mount.at}>{"\u00a0\u00a0".repeat(x.deep)}{x.mount.has?.name ? t("spacedock.mounts.with", { mount: called, name: x.mount.has.name }) : called}</option>{/each}
-        </select>
-        <button type="button" class="set-btn small" aria-label={t("spacedock.mounts.next")} onclick={() => go(1)}>›</button>
-      </span>
-    {/if}
-  </div>
+    <MountWalk {ship} {at} {onmount} />
+  </div>{/if}
   {#if found}
-    <p class="sub">{ship.name}</p>
-    <h2 class="display">{timesName(n, mountName(found.mount))}</h2>
+    {#if !led}<p class="sub">{ship.name}</p>{/if}
+    <!-- (The row over it says it already, in the list of mounts.) -->
+    <h2 class="display" class:heard={led}>{timesName(n, mountName(found.mount))}</h2>
     <p class="sub now"><span>{there}</span>{#if can && own}<button type="button" class="set-btn small" disabled={dock.busy || !chosen.length} onclick={() => fit("")}>{t("spacedock.fit.out", { many: each.many, n: each.n })}</button>{/if}{#if can && found.mount.changed && stock !== null && stock !== own?.cls}<button type="button" class="set-btn small" disabled={dock.busy || !chosen.length} title={t("spacedock.fit.stock_title")} onclick={() => fit(stock!)}>{t("spacedock.fit.stock")}</button>{/if}</p>
     {#if adds && wants.length}<p><button type="button" class="set-btn small" onclick={() => onlist(spots)}>{t("spacedock.list.add")}</button></p>{/if}
     {@render which()}
@@ -282,7 +279,7 @@
   {:else if !all.length}
     <p class="none">{t("spacedock.fits.none")}</p>
   {:else}
-    {#if all.length > 1}<input class="set-input find" type="search" placeholder={t("spacedock.fits.find")} aria-label={t("spacedock.fits.find")} autocomplete="off" spellcheck="false" bind:value={q} />{/if}
+    {#if all.length > 1}<input class="set-input find" type="search" placeholder={t("spacedock.fits.find")} aria-label={t("spacedock.fits.find")} autocomplete="off" spellcheck="false" enterkeyhint="search" bind:value={q} use:typing={(field) => ontype?.(field)} />{/if}
     <div class="sorting">
       <span class="note" aria-live="polite">{counted}</span>
       {#if choices}<select class="set-select" aria-label={t("spacedock.only.label")} value={sole} onchange={(e) => (only = e.currentTarget.value)}><option value="">{choices.any}</option>{#each choices.all as c (c)}<option value={c}>{sortName(c)}</option>{/each}</select>{/if}
@@ -339,23 +336,20 @@
   .nofit {
     grid-template-columns: minmax(0, 1fr);
   }
-  .walk,
-  .through {
+  .walk {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
     gap: 8px;
     min-width: 0;
   }
-  .walk {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-  .through {
-    flex: 0 1 320px;
-  }
-  .through select {
-    flex: 1;
-    min-width: 0;
+  .heard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .parts {
     display: inline-flex;

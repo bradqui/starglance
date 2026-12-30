@@ -377,8 +377,9 @@ class Uex:
 
     async def __aenter__(self) -> "Uex":
         async def answer(request: web.Request) -> web.StreamResponse:
-            assert not request.query_string, "nothing about the player goes with it"
-            name = request.match_info["name"]
+            name = fake_uex.asked_for(request)
+            said = request.path_qs.removeprefix("/2.0/")
+            assert said == uex.PATHS.get(name, name), "nothing about the player goes with it"
             self.asked.append(name)
             self.agents.add(request.headers["User-Agent"])
             self.keys.append(
@@ -580,7 +581,7 @@ def test_every_commodity_is_in_a_section_of_its_own_sold_or_not():
     """Decision 454.1."""
     cat = goods_market()
     section = next(s for s in cat.sections() if s["name"] == MATERIALS)
-    assert section["n"] == 14 and {"name": "Minerals", "n": 3} in section["categories"]
+    assert section["n"] == 18 and {"name": "Minerals", "n": 3} in section["categories"]
     rows = {r["name"]: r for r in cat.search(section=MATERIALS)["rows"]}
     assert rows["Titanium"]["low"] == 700 and rows["Titanium"]["ways"] == ["buy"]
     assert rows["Titanium (Ore)"]["near"] is None and rows["Titanium (Ore)"]["ways"] == []

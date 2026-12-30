@@ -6,8 +6,11 @@ export const cargo = $state<{ said: ChangeSaid | null; busy: boolean }>({ said: 
 
 /** The sales recorded without asking were seen, up to this one: no change to what you have, so the
  * result line and its Undo stay as they are. */
-export async function salesSeen(id: string): Promise<void> {
-  await toolCall("cargo", { action: "sales_seen", id }).catch((e: unknown) => (cargo.said = changeFailed(e)));
+export const salesSeen = (id: string) => seen("sales_seen", id);
+/** The same for ships that were added without asking. */
+export const boardedSeen = (id: string) => seen("boarded_seen", id);
+async function seen(action: string, id: string): Promise<void> {
+  await toolCall("cargo", { action, id }).catch((e: unknown) => (cargo.said = changeFailed(e)));
 }
 
 /** One change: what it did, or why it couldn't, shows in the result line. The thing it was

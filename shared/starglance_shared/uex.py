@@ -12,6 +12,7 @@ import re
 from collections.abc import Callable
 
 from .prices import MATERIALS, OTHER, SHIPS, Catalog, Patch, Price, Thing, games_own, norm
+from .refineries import Refineries
 
 SOURCE = "uex"
 API = "https://api.uexcorp.uk/2.0/"
@@ -27,14 +28,33 @@ LISTS = {
     "game_versions_all": 24 * HOUR,
     "commodities_prices_all": 12 * HOUR,
     "commodities": 24 * HOUR,
+    "refineries_yields": 24 * HOUR,
+    "distances_stanton": 7 * 24 * HOUR,
+    "distances_pyro": 7 * 24 * HOUR,
+    "distances_nyx": 7 * 24 * HOUR,
 }
 """Each list and how long UEX's docs say a copy is good for. (Of the commodities they say an hour,
-and that it changes with a patch of the game: a day is enough.)"""
+and that it changes with a patch of the game: a day is enough. The refineries' and the distances'
+are our own guess: places don't move, and bonuses are reported once in weeks.)"""
+_WAYS = "orbits_distances?id_star_system_origin={0}&id_star_system_destination={0}"
+PATHS = {
+    "distances_stanton": _WAYS.format(68),
+    "distances_pyro": _WAYS.format(64),
+    "distances_nyx": _WAYS.format(55),
+}
+"""What to ask UEX for where that isn't the list's name. It gives distances for one system at a
+time. All of them are always asked for, so where the player is doesn't show."""
+ADDED = {"terminals": "orbit", "commodities": "sell"}
+"""What a list's rows had no room for in an earlier version: a kept copy without it is out of
+date."""
 SHOPS = tuple(LISTS)[:6]
 """What finding something in a shop takes."""
 GOODS = ("commodities_prices_all", "commodities")
 """What's sold by the SCU (decisions 361.2 and 454.1): the prices, and all there is, sold or not.
 The rest is fine without them."""
+REFINERIES = ("terminals", "refineries_yields", "commodities", *PATHS)
+"""What finding the best refinery takes. It works without the last ones: with no prices and no
+distances."""
 AGES = ("data_parameters", "game_versions_all")
 """What says how much a price's age matters. Prices are fine without them."""
 
@@ -108,6 +128,7 @@ def _terminal(r: dict) -> dict | None:
         "system": _text(r, "star_system_name"),
         "planet": _text(r, "planet_name"),
         "moon": _text(r, "moon_name"),
+        "orbit": _int(r.get("id_orbit")),
     }
 
 
@@ -221,6 +242,39 @@ def _commodity(r: dict) -> dict | None:
         "kind": _text(r, "kind"),
         "game": _text(r, "uuid"),
         "is": "ore" if ore else "refined" if _int(r.get("is_refined")) else "",
+        "sell": _int(r.get("price_sell")),  # by the SCU, on average; 0: nobody buys it
+    }
+
+
+def _yield(r: dict) -> dict | None:
+    name = _text(r, "commodity_name")
+    if not name or not _int(r.get("id_terminal")):
+        return None
+    return {
+        "id": _int(r.get("id")),
+        "at": _int(r.get("id_terminal")),
+        "name": name,
+        "value": _int(r.get("value")),
+        "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
+    }
+
+
+def _way(r: dict) -> dict | None:
+    """From one orbit to another, in Gm. UEX writes the number as text."""
+    try:
+        gm = round(float(r.get("distance") or 0))
+    except (TypeError, ValueError, OverflowError):
+        return None
+    a, b = _int(r.get("id_orbit_origin")), _int(r.get("id_orbit_destination"))
+    if gm <= 0 or not a or not b:
+        return None
+    return {
+        "id": _int(r.get("id")),
+        "a": a,
+        "b": b,
+        "d": gm,
+        "name": _text(r, "orbit_origin_name"),
+        "system": _text(r, "star_system_origin_name", "star_system_name"),
     }
 
 
@@ -234,6 +288,8 @@ TRIM: dict[str, Callable[[dict], dict | None]] = {
     "game_versions_all": _version,
     "commodities_prices_all": _good,
     "commodities": _commodity,
+    "refineries_yields": _yield,
+    **dict.fromkeys(PATHS, _way),
 }
 
 
@@ -342,4 +398,15 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
         old_days=days,
         patch=patch(lists),
         **kw,
+    )
+
+
+def refineries(lists: dict[str, list[dict]]) -> Refineries:
+    """What's known of the refineries, from the trimmed lists."""
+    return Refineries(
+        lists.get("terminals", []),
+        lists.get("refineries_yields", []),
+        [w for name in PATHS for w in lists.get(name, [])],
+        lists.get("commodities", []),
+        patch(lists),
     )

@@ -196,8 +196,8 @@ class Materials:
         here knows, and for a metal of which the game's files have only the ore: its bare name
         would be that."""
         one = self.of(name, item)
-        if form == REFINED and one.kind == ORE:
-            return self.of(name, kind=REFINED)
+        if one.kind == ORE and form != ORE and item.lower() not in self._by_id:
+            return self.of(name, kind=form or COMMODITY)  # as goods of that name are (467.1)
         return one if one.known or not form else self.of(name, item, form)
 
     def games(self) -> list[Material]:
@@ -217,6 +217,24 @@ class Materials:
         found += [x._replace(known=True) for x in listed if not _INERT.match(x.name)]
         one = {(x.name.casefold(), x.kind): x for x in reversed(found)}
         return sorted(one.values(), key=lambda x: (x.name.casefold(), x.kind != REFINED))
+
+
+def ore_of(materials: Materials, name: str) -> str | None:
+    """What an ore a price list names is called in the records; None for what isn't one."""
+    one = materials.of(name)
+    return one.name if one.kind == ORE else None
+
+
+def sells(materials: Materials, listed: Iterable[dict], ores: Iterable[str]) -> dict[str, int]:
+    """What each ore's refined material sells for, by the ore's name, where the price list says.
+    ``listed``: its commodities, each by what the list says it is, as in the Market."""
+    refined = {
+        m.name: c["sell"]
+        for c in listed
+        if (m := materials.listed(c["name"], c["game"], c["is"])).kind == REFINED
+    }
+    made = {ore: refined.get(materials.made_of(ore).name) for ore in ores}
+    return {ore: price for ore, price in sorted(made.items()) if price}
 
 
 def rare(materials: Materials, goods: Iterable[Thing]) -> list[tuple[str, str]]:
