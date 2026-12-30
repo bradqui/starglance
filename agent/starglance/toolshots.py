@@ -95,11 +95,11 @@ class Shots:
             )
         if on:
             return did(
-                "Each screenshot Capture Cargo takes is deleted once it's read.",
+                "Each screenshot Starglance has the game take is deleted once it's read.",
                 "mining.did_captures_deleted_once_read",
             )
         return did(
-            "Screenshots Capture Cargo takes are kept until you delete them.",
+            "Screenshots Starglance has the game take are kept until you delete them.",
             "mining.did_captures_kept",
         )
 
@@ -143,7 +143,7 @@ class Shots:
         if gone == 1:
             lines = [
                 did(
-                    "Deleted {count} screenshot Capture Cargo took ({mb1} MB).",
+                    "Deleted {count} screenshot the game took for Starglance ({mb1} MB).",
                     "mining.did_capture_deleted",
                     count=gone,
                     mb1=tenth(freed / 1_048_576),
@@ -152,14 +152,14 @@ class Shots:
         elif gone:
             lines = [
                 did(
-                    "Deleted {count} screenshots Capture Cargo took ({mb1} MB).",
+                    "Deleted {count} screenshots the game took for Starglance ({mb1} MB).",
                     "mining.did_captures_deleted",
                     count=gone,
                     mb1=tenth(freed / 1_048_576),
                 )
             ]
         else:
-            lines = [did("No screenshots of Capture Cargo's to delete.", "mining.did_no_captures")]
+            lines = [did("No screenshots to delete.", "mining.did_no_captures")]
         if kept:
             lines.append(
                 did(
@@ -225,6 +225,135 @@ class Words(Protocol):
     def none_recent(self, minutes: int) -> screenshots.NoScreenshot:
         """Asked to read the newest one, and there's none."""
         ...
+
+
+class AnyScreen:
+    """What a capture says when there's nothing to read, whichever screen it's about. Each reason
+    the press gives has a whole sentence that begins with Actions' own for it
+    (``actions.MESSAGES``), so another language says all of it."""
+
+    def switch(self, status: str) -> Refused:
+        match status:
+            case "not_in_front":
+                return Refused(
+                    409,
+                    "Star Citizen isn't the window in front. Open the screen in the game and "
+                    "switch to it before the countdown ends.",
+                    "capture.any_switch_not_in_front",
+                )
+            case "no_bindings":
+                return Refused(
+                    409,
+                    "Can't read the game's key bindings. Open the screen in the game and "
+                    "switch to it before the countdown ends.",
+                    "capture.any_switch_no_bindings",
+                )
+            case "unknown":
+                return Refused(
+                    409,
+                    "This version of the game doesn't have that action. Open the screen in the "
+                    "game and switch to it before the countdown ends.",
+                    "capture.any_switch_unknown",
+                )
+            case "too_fast":
+                return Refused(
+                    409,
+                    "That's too fast. You can use 10 actions a second at most. Open the screen "
+                    "in the game and switch to it before the countdown ends.",
+                    "capture.any_switch_too_fast",
+                )
+            case "blocked":
+                return Refused(
+                    409,
+                    "Windows blocked the key. If Star Citizen runs as administrator, run "
+                    "Starglance the same way. Open the screen in the game and switch to it "
+                    "before the countdown ends.",
+                    "capture.any_switch_blocked",
+                )
+            case "unsupported":
+                return Refused(
+                    409,
+                    "Pressing keys only works on Windows. Open the screen in the game and "
+                    "switch to it before the countdown ends.",
+                    "capture.any_switch_unsupported",
+                )
+            case _:
+                return Refused(
+                    409,
+                    "The key couldn't go to the game. Open the screen in the game and switch "
+                    "to it before the countdown ends.",
+                    "capture.any_switch",
+                )
+
+    def none_taken(self, status: str, minutes: int) -> screenshots.NoScreenshot:
+        match status:
+            case "not_in_front":
+                return screenshots.NoScreenshot(
+                    "Star Citizen isn't the window in front. No screenshot could be taken, and "
+                    "there's none from the last {minutes} min. Capture from your phone or "
+                    "tablet while you're in the game, or press Print Screen in the game first.",
+                    "capture.any_none_not_in_front",
+                    minutes=minutes,
+                )
+            case "no_bindings":
+                return screenshots.NoScreenshot(
+                    "Can't read the game's key bindings. No screenshot could be taken, and "
+                    "there's none from the last {minutes} min. Capture from your phone or "
+                    "tablet while you're in the game, or press Print Screen in the game first.",
+                    "capture.any_none_no_bindings",
+                    minutes=minutes,
+                )
+            case "unknown":
+                return screenshots.NoScreenshot(
+                    "This version of the game doesn't have that action. No screenshot could be "
+                    "taken, and there's none from the last {minutes} min. Capture from your "
+                    "phone or tablet while you're in the game, or press Print Screen in the "
+                    "game first.",
+                    "capture.any_none_unknown",
+                    minutes=minutes,
+                )
+            case "too_fast":
+                return screenshots.NoScreenshot(
+                    "That's too fast. You can use 10 actions a second at most. No screenshot "
+                    "could be taken, and there's none from the last {minutes} min. Capture "
+                    "from your phone or tablet while you're in the game, or press Print Screen "
+                    "in the game first.",
+                    "capture.any_none_too_fast",
+                    minutes=minutes,
+                )
+            case "blocked":
+                return screenshots.NoScreenshot(
+                    "Windows blocked the key. If Star Citizen runs as administrator, run "
+                    "Starglance the same way. No screenshot could be taken, and there's none "
+                    "from the last {minutes} min. Capture from your phone or tablet while "
+                    "you're in the game, or press Print Screen in the game first.",
+                    "capture.any_none_blocked",
+                    minutes=minutes,
+                )
+            case "unsupported":
+                return screenshots.NoScreenshot(
+                    "Pressing keys only works on Windows. No screenshot could be taken, and "
+                    "there's none from the last {minutes} min. Capture from your phone or "
+                    "tablet while you're in the game, or press Print Screen in the game first.",
+                    "capture.any_none_unsupported",
+                    minutes=minutes,
+                )
+            case _:
+                return screenshots.NoScreenshot(
+                    "The key couldn't go to the game. No screenshot could be taken, and "
+                    "there's none from the last {minutes} min. Capture from your phone or "
+                    "tablet while you're in the game, or press Print Screen in the game first.",
+                    "capture.any_none",
+                    minutes=minutes,
+                )
+
+    def none_recent(self, minutes: int) -> screenshots.NoScreenshot:
+        return screenshots.NoScreenshot(
+            "No screenshot from the last {minutes} min. Open the screen in the game, press Print "
+            "Screen, then read again.",
+            "capture.any_none_recent",
+            minutes=minutes,
+        )
 
 
 @dataclass

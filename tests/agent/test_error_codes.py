@@ -208,6 +208,7 @@ ASKED = (
     "toolmaterials.py",
     "toolmining.py",
     "toolrefinery.py",
+    "toolrefineryscreen.py",
     "toolregistry.py",
     "toolreputation.py",
     "toolsales.py",

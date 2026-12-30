@@ -22,17 +22,18 @@
   } from "../../../lib/mining";
   import { tick } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
+  import { Capturing, COUNTDOWN_S, type How } from "../../../lib/capture.svelte";
   import { didSayAll } from "../../../lib/didsay";
   import { t, when } from "../../../lib/lang/lang.svelte";
   import { fold } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
-  import { view } from "../../../lib/remote.svelte";
   import { exact, LEAST } from "../../../lib/scu";
   import { findNames } from "../../../lib/suggest.svelte";
   import type { Materials } from "../../../lib/tools.svelte";
   import { bagName, bandName, isUnknown, whatName } from "../../../lib/toolwords";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Suggest from "../../settings/Suggest.svelte";
+  import CaptureButtons from "../CaptureButtons.svelte";
 
   let {
     m,
@@ -291,29 +292,18 @@
   // Capture Cargo (decision 280.1): the game takes its own screenshot (Print Screen, pressed
   // through Actions) and the agent reads its cargo panel, as unsaved changes here. A
   // suggestion only: the player checks every line against the game and saves.
-  // A phone or tablet presses the game's key while the game is in front on the PC: one tap.
-  // On the PC itself, clicking puts Starglance in front, so the key can't go to the game: it
-  // reads the newest screenshot, or counts down while you switch back (decision 280.3).
-  const onPC = !view.remote;
-  const COUNTDOWN_S = 5;
-  const captureHelp = $derived(
-    onPC ? t("quarryform.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }) : t("quarryform.capture.help.device"),
-  );
-  let countdown = $state(0);
-  let reading = $state(false);
+  const capturing = new Capturing();
+  const captureHelp = $derived({
+    pc: t("quarryform.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }),
+    device: t("quarryform.capture.help.device"),
+  });
   let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
-  async function readScreen(how: "capture" | "read" | "countdown" = "capture") {
-    if (!ship || reading) return;
-    reading = true;
+  async function readScreen(how: How) {
+    if (!ship) return;
     error = null;
-    let tick: ReturnType<typeof setInterval> | undefined;
-    if (how === "countdown") {
-      countdown = COUNTDOWN_S;
-      tick = setInterval(() => (countdown = Math.max(0, countdown - 1)), 1000);
-    }
     try {
-      const body = how === "read" ? { action: "read", ship: ship.id } : { action: "capture", ship: ship.id, ...(how === "countdown" ? { delay: COUNTDOWN_S } : {}) };
-      const r = await miningCall<{ suggestion: ReadSuggestion }>(body);
+      const r = await capturing.run(how, (body) => miningCall<{ suggestion: ReadSuggestion }>({ ...body, ship: ship.id }));
+      if (!r) return;
       const s = r.suggestion;
       const keys = new Set<string>();
       const more: MLine[] = [];
@@ -337,10 +327,6 @@
       readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
     } catch (e) {
       error = sayOf(e);
-    } finally {
-      clearInterval(tick);
-      countdown = 0;
-      reading = false;
     }
   }
 
@@ -349,7 +335,7 @@
   $effect(() => {
     if (capture && !captured && ship) {
       captured = true;
-      readScreen(onPC ? "read" : "capture");
+      readScreen(capturing.onPC ? "read" : "capture");
     }
   });
 
@@ -385,7 +371,7 @@
 <!-- One place, beside Save, for what would be saved, what's wrong, and what was. -->
 {#snippet says()}
   <div class="foot" class:said={!dirty && !!said.length && !blocked && !error && !failed} aria-live="polite" bind:offsetHeight={footH} style:min-height={!low && footRoom ? `${footRoom}px` : undefined}>
-    {#if countdown > 0}<span>{t("quarryform.capture.countdown", { s: String(countdown) })}</span>
+    {#if capturing.countdown > 0}<span>{t("quarryform.capture.countdown", { s: String(capturing.countdown) })}</span>
     {:else if blocked}<span class="warn">{blocked}</span>
     {:else if bad}<span class="warn">{t("quarryform.contents.bad_amount")}</span>
     {:else if dirty}<span>{summary}</span>
@@ -412,15 +398,7 @@
       <div class="tools">
         <button type="button" class="set-btn" aria-expanded={adding} onclick={() => (adding = !adding)}>{t("quarryform.contents.add.open")}</button>
         {#if ship}
-          {#if onPC}
-            <button type="button" class="set-btn" disabled={reading} onclick={() => readScreen("read")}>{t("quarryform.capture.read")}</button>
-            <button type="button" class="set-btn num keeps" data-label={t("quarryform.capture.timed", { s: String(COUNTDOWN_S) })} disabled={reading} onclick={() => readScreen("countdown")}
-              >{countdown > 0 ? t("quarryform.capture.timed", { s: String(countdown) }) : reading ? t("quarryform.capture.busy") : t("quarryform.capture.timed", { s: String(COUNTDOWN_S) })}</button
-            >
-          {:else}
-            <button type="button" class="set-btn keeps" data-label={t("quarry.contents.capture")} disabled={reading} onclick={() => readScreen("capture")}>{reading ? t("quarryform.capture.busy") : t("quarry.contents.capture")}</button>
-          {/if}
-          <span class="help" role="note" title={captureHelp} aria-label={t("quarryform.capture.help.label", { capture: t("quarry.contents.capture"), help: captureHelp })}>?</span>
+          <CaptureButtons {capturing} label={t("quarry.contents.capture")} help={captureHelp} onread={readScreen} />
         {/if}
         {#if !low}{@render saves()}{/if}
       </div>
@@ -719,23 +697,6 @@
     width: 6.5em;
     text-align: right;
   }
-  .help {
-    display: inline-grid;
-    place-items: center;
-    width: 1.5em;
-    height: 1.5em;
-    border-radius: 50%;
-    border: 1px solid var(--line);
-    color: var(--text-2);
-    font-size: 0.8rem;
-    cursor: help;
-  }
-  @media (pointer: coarse) {
-    .help {
-      width: 44px;
-      height: 44px;
-    }
-  }
   .bar {
     display: flex;
     flex-direction: column;
@@ -775,17 +736,6 @@
   }
   .tools .btns {
     margin-left: auto;
-  }
-  /* The room of its usual words, so what it says while it works moves nothing beside it. */
-  .keeps {
-    flex-direction: column;
-    gap: 0;
-  }
-  .keeps::after {
-    content: attr(data-label);
-    height: 0;
-    overflow: hidden;
-    visibility: hidden;
   }
   .readnote {
     border-left: 3px solid var(--good);

@@ -64,6 +64,11 @@ The game doesn't tell Starglance anything about ore, so you copy it from the gam
 The game doesn't tell Starglance about refineries either, so you copy a job from the terminal when you start it.
 
 - **Start a job:** in Quarry, **Refine ›** on a ship opens a new job with that ship's ore, or use **+ New job** in Refinery (**New job here** on the refinery you're at fills in its name). Pick the refinery and the process, and type the time the terminal shows (*9h 20m*). A job takes ore from one ship.
+- **Read it instead of typing:** in the game, choose **Setup Work Order**, switch on what goes in, and choose **Get Quote**. Then, before you confirm, tap **Capture work order** in the new job on your phone or tablet (it needs Full control). Starglance has the game take a screenshot, reads it with OCR on your PC, and fills in the refinery, the process, the time, the cost and each ore's yield. Check it against the terminal, then start the job.
+  - On the PC itself, use **Read last screenshot** (press Print Screen in the game first) or **Capture in 5 s** (click it and switch back to the game).
+  - The ore has to be in one of your ships in Quarry. Starglance picks the ship whose ore matches.
+  - The terminal shows six rows at a time. If your list is longer, it says how much is missing, and you type the rest.
+  - It reads the left part of the picture only, and never your name or balance. The game has to be in English.
 - **What goes in:** every ore aboard is switched on. Switch one off, or type less, to leave some out. Amounts are in cSCU, as on the terminal (100 cSCU is 1 SCU). Type the terminal's yield for each line and the cost too if you want them; they can be left empty. The cost is kept as an expense of the runs the ore came from, shared by how much each put in. Inert can't be refined, so it stays aboard.
 - **Leaving ore out:** Starglance keeps it in your ship. It isn't known yet whether the terminal does, so check your ship after.
 - **Best refinery** says where the ore in your ship gives the most: how much more than the closest refinery, how far it is, and how long ago players reported its bonuses. **Compare** shows every refinery in the system. It needs **Public price lists from UEX**, the same switch as in the Market.

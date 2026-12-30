@@ -451,7 +451,7 @@ def test_capture_cargos_screenshots_are_kept_and_counted_and_only_they_deleted(t
     assert seen["state"]["count"] == 1 and seen["state"]["session"] == 1
     assert not seen["state"]["auto_delete"], "off by default"
     assert seen["ended"].startswith("Capture Cargo took 1 screenshot this session")
-    assert seen["deleted"].startswith("Deleted 1 screenshot Capture Cargo took")
+    assert seen["deleted"].startswith("Deleted 1 screenshot the game took for Starglance")
     assert seen["after"] == ["ScreenShot-prospector-dark.jpg"], "the player's own stays"
     assert seen["state_after"]["count"] == 0
 

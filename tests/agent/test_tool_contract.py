@@ -139,6 +139,8 @@ def refinery_samples(tools):
         yield {"action": "move", "id": stock, "to": ship}
         yield {"action": "sell", "id": stock, "amount": 0.5, "price": 4000, "place": "Area18"}
         yield {"action": "sales", "most": 40}
+        yield {"action": "capture", "ship": ship}
+        yield {"action": "read", "ship": ship}
         yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
     yield from sale_samples(tools, "refined", lambda: r.state()["sold"])
@@ -338,7 +340,7 @@ SAMPLES = {
 }
 QUIET = {
     "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
-    "refinery": {"sales"},
+    "refinery": {"capture", "read", "sales"},
     "shopping": {"plan", "offers", "unsold"},
     "cargo": {
         "look",

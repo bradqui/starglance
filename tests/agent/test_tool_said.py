@@ -671,7 +671,7 @@ def test_slots_bags_and_screenshots_say_one_or_several(quarry, tmp_path):
     assert m.bags_add(mine, 1, place="ARC-L1")["lines_told"][0][0]["values"]["type"] == "My pod"
     assert "name_told" not in m.state()["bag_types"][1]
     assert m.done([tools.shots.auto_delete_set(False)])["lines"] == [
-        "Screenshots Capture Cargo takes are kept until you delete them."
+        "Screenshots Starglance has the game take are kept until you delete them."
     ]
     tools.feed(snap(T0, ship="MISC Prospector"))
     sid = tools.start("mining")["id"]
@@ -688,13 +688,15 @@ def test_slots_bags_and_screenshots_say_one_or_several(quarry, tmp_path):
     (shots / "b.jpg").write_bytes(b"changed since")
     out = m.done(tools.shots.delete_all())
     assert out["lines"] == [
-        "Deleted 1 screenshot Capture Cargo took (0.8 MB).",
+        "Deleted 1 screenshot the game took for Starglance (0.8 MB).",
         "1 couldn't be deleted (changed, or Windows refused): left as they are.",
     ]
     (shots / "b.jpg").write_bytes(b"x" * 786_432)
     (shots / "a.jpg").write_bytes(b"x" * 786_432)
     tools.shots.keep(shots / "a.jpg", 786_432, T0, "mining")
-    assert tools.shots.delete_all() == ["Deleted 2 screenshots Capture Cargo took (1.5 MB)."]
+    assert tools.shots.delete_all() == [
+        "Deleted 2 screenshots the game took for Starglance (1.5 MB)."
+    ]
 
 
 def test_refinery_says_how_many_lines_and_where_it_went():

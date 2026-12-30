@@ -138,7 +138,7 @@ def test_another_tools_screen_is_in_the_same_list(game):
 
     asyncio.run(main())
     assert [str(x) for x in tools.shots.delete_all()] == [
-        "Deleted 1 screenshot Capture Cargo took (0.0 MB)."
+        "Deleted 1 screenshot the game took for Starglance (0.0 MB)."
     ]
     assert list((game / "screenshots").iterdir()) == []
 

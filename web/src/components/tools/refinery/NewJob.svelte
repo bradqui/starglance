@@ -2,15 +2,19 @@
   // A new refinery job (decision 309.1), copied from the terminal: one ship, one process,
   // each line on with all or part of it and the yield the terminal shows, in cSCU as it's
   // shown there; then the time and the cost. Inert can't be refined, so it isn't a choice.
+  import { fold } from "../../../lib/motion";
+  import CaptureButtons from "../CaptureButtons.svelte";
   import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
   import T from "../../T.svelte";
   import { best, loadOf, WORTH, worksAt } from "../../../lib/bestrefinery";
   import { works } from "../../../lib/refineries.svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
-  import { t, whole } from "../../../lib/lang/lang.svelte";
+  import { Capturing, COUNTDOWN_S, type How } from "../../../lib/capture.svelte";
+  import { didSayAll } from "../../../lib/didsay";
+  import { t, when, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
-  import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, type NewJobForm, type RefineryState } from "../../../lib/refinery";
+  import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, withSetup, type NewJobForm, type RefineryState, type SetupRead } from "../../../lib/refinery";
   import { whatName } from "../../../lib/toolwords";
   import { parseAmount } from "../../../lib/typed";
 
@@ -89,6 +93,28 @@
     if (!held) form.ship = id;
   }
 
+  // The terminal's own screen, read into this form (decision 47Y.1). Nothing is saved: the player
+  // checks it and starts the job.
+  const capturing = new Capturing();
+  const captureHelp = $derived({
+    pc: t("refinery.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }),
+    device: t("refinery.capture.help.device"),
+  });
+  let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[] } | null>(null);
+  async function readScreen(how: How) {
+    error = null;
+    try {
+      const got = await capturing.run(how, (body) => refineryCall<{ suggestion: SetupRead }>({ ...body, ship: from?.ship.id ?? "" }));
+      if (!got) return;
+      const s = got.suggestion;
+      form = withSetup(form, s, r.ships.find((x) => x.id === s.ship));
+      held = false;
+      readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
+    } catch (e) {
+      error = sayOf(e);
+    }
+  }
+
   let busy = $state(false);
   // What the agent said went wrong, kept as what to say: it follows the language.
   let error = $state.raw<Said | null>(null);
@@ -121,6 +147,7 @@
     error = null;
     form.place = null;
     held = false;
+    readNote = null;
   }
 </script>
 
@@ -128,6 +155,15 @@
   <p class="muted small">{t("refinery.new.none", { tool: t("tool.mining.name") })}</p>
 {:else}
   <Chips label={t("refinery.new.from")} value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: t("quarryform.amount.scu", { amount: scu(s.ore.reduce((x, l) => x + l.amount, 0)) }) }))} />
+  <div class="capture">
+    <CaptureButtons {capturing} label={t("refinery.capture.button")} help={captureHelp} onread={readScreen} />
+  </div>
+  {#if readNote}
+    <div class="readnote" transition:fold class:partial={!readNote.complete || !!readNote.notes.length} role="status">
+      <p>{t("refinery.capture.read_at", { complete: readNote.complete ? "yes" : "no", time: when(readNote.taken, { hour: "2-digit", minute: "2-digit" }) })}</p>
+      {#each readNote.notes as n, i (i)}<p class="small">{n()}</p>{/each}
+    </div>
+  {/if}
   <div class="fields">
     <PlaceField bind:value={() => at, (v) => (form.place = v)} label={t("refinery.new.place.label")} first={r.places} />
     {#if better}<p class="better small"><T id={better.away ? "refinery.best.job" : "refinery.best.job_plain"} values={{ place: better.name, percent: t("amount.percent", { n: String(better.more) }), away: whole(better.away ?? 0) }} /></p>{/if}
@@ -166,7 +202,7 @@
 
   <div class="foot">
     <span class="said small" class:warn={!!(error || wrong)} aria-live="polite">
-      {#if error || wrong}{error ? error() : wrong}{:else if held}{t("refinery.new.held")}{:else}{#if outSum > 0}<T id="refinery.new.sum.in_out" values={{ amount: scu(inSum), out: scu(outSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{:else}<T id="refinery.new.sum.in" values={{ amount: scu(inSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{/if}{#if needs.length}{" · "}{t("refinery.new.still_needs", { needs: needs.map((id) => t(`refinery.new.need.${id}`)).join(", ") })}{/if}{/if}
+      {#if capturing.countdown > 0}{t("quarryform.capture.countdown", { s: String(capturing.countdown) })}{:else if error || wrong}{error ? error() : wrong}{:else if held}{t("refinery.new.held")}{:else}{#if outSum > 0}<T id="refinery.new.sum.in_out" values={{ amount: scu(inSum), out: scu(outSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{:else}<T id="refinery.new.sum.in" values={{ amount: scu(inSum) }}>{#snippet n(words: string)}<span class="num">{words}</span>{/snippet}</T>{/if}{#if needs.length}{" · "}{t("refinery.new.still_needs", { needs: needs.map((id) => t(`refinery.new.need.${id}`)).join(", ") })}{/if}{/if}
     </span>
     <span class="btns">
       <button type="button" class="set-btn" disabled={!dirty || busy} onclick={clear}>{t("quarryform.clear")}</button>
@@ -176,6 +212,25 @@
 {/if}
 
 <style>
+  .capture {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .readnote {
+    border-left: 3px solid var(--good);
+    background: var(--bg-2);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 6px 10px;
+    font-size: 0.84rem;
+  }
+  .readnote.partial {
+    border-left-color: var(--warn);
+  }
+  .readnote p {
+    margin: 0;
+  }
   .fields {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
