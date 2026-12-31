@@ -9,6 +9,8 @@ its name, and that name is the only sign of a loot box there is.
   come back to life. What comes off a body or the ground looks the same as your own.
 - **What went in doesn't count when it comes out,** if it was yours. If it was loot, it isn't
   yours after all (``PutBack``).
+- **What's dragged out of a box onto the ground isn't taken.** Its request looks like putting
+  something on: only the line that lists what's moved says ``Drop``.
 - **Several things taken at once:** the request names none of them, and a third line lists what
   they are but not how many of each (``Looted.least``).
 - **A line that can't be read is nothing,** never a guess. When none of them can be, the game
@@ -45,7 +47,10 @@ TAGS = (
     "Inventory Token Flow",
     "Add Inventory Management Move",
     "Player Inventory Request Complete",
+    "Inventory Request Completed",
 )
+"""The last says the same as the one before it, a moment later, and has the player's name: it's
+known only so that it's never kept."""
 _ASK = "Queued Request["
 """The request goes by its words, as its tag was another one until August 2026."""
 _ASKED = re.compile(
@@ -54,6 +59,8 @@ _ASKED = re.compile(
     r"Source\[([^\[\]]*)\] amount\[(\d+)\].*?\bItem\[([^\[\]]*)\]"
 )
 _LISTED = re.compile(r"New [Rr]equest\[(\d+)\] .*?\bItemClass\[(.*)")
+_TYPE = re.compile(r"\bType\[(\w+)\]")
+DROP = "Drop"
 _ONE_OF = re.compile(r"\[([^\[\]]+)\]")
 _ANSWER = re.compile(r"Request\[(\d+)\] .*?\bResult\[(\w+)\]")
 _NAMED = re.compile(r"\bon Inventory\[([\w-]+), (\d+)\]")
@@ -78,6 +85,8 @@ class Line(NamedTuple):
     what: tuple[tuple[str, int], ...] = ()
     """The game's classes, and how many of each."""
     box: bool = False
+    dropped: bool = False
+    """``listed`` only: it goes to the ground."""
 
 
 class Looted(NamedTuple):
@@ -135,6 +144,8 @@ def parse(line: str) -> Line | None:
         return _asked(said)
     if tag not in TAGS:
         return None
+    if tag == TAGS[3]:
+        return Line("other")
     if tag == TAGS[0]:
         if not (m := _NAMED.search(said)):
             return Line("other")
@@ -142,11 +153,13 @@ def parse(line: str) -> Line | None:
     if tag == TAGS[1]:
         if not (m := _LISTED.search(said)):
             return Line("odd")
+        type_ = _TYPE.search(said[m.start() : m.start(2)])
         said = m[2].partition("StoredEntity[")[0]
         # Of a list the game cut short, the ones that are whole.
         listed = _ONE_OF.findall(said) if said.startswith("[") else [said.partition("]")[0]]
         what = Counter(x for x in listed if x not in _NOTHING)
-        return Line("listed", int(m[1]), what=tuple(what.items()))
+        dropped = type_ is not None and type_[1] == DROP
+        return Line("listed", int(m[1]), what=tuple(what.items()), dropped=dropped)
     if not (m := _ANSWER.search(said)):
         return Line("odd")
     return Line("answer", int(m[1]), ok=m[2].lower() == "succeed")
@@ -218,11 +231,17 @@ class Hands:
         since, listed = self._lists.pop(line.n, (0, None))
         if move is None or not line.ok:
             return []
+        if abs(at - since) > LISTED_MS:
+            listed = None  # another request's, from before the number was used again
         least = not move.what
         if least:
-            if listed is None or abs(at - since) > LISTED_MS:
+            if listed is None:
                 return []
             move = move._replace(what=listed.what)
+        if listed is not None and listed.dropped:
+            for cls, n in move.what:  # yours isn't in there any more
+                self._own[move.source, cls] -= min(self._own[move.source, cls], n)
+            return []
         return self._moved(at, move, least)
 
     def _moved(self, t: int, move: Line, least: bool) -> list[Looted | PutBack | Unread]:

@@ -56,10 +56,10 @@ describe("what you bought", () => {
     expect(joined([listed("b", 0), listed("a", 1)])[0]).toMatchObject({ entries: ["b1", "a1"], left: 2, counts: [{ ...need, n: 2 }] });
   });
   it("has a commodity that's had by the piece among the commodities, as the Ledger does", () => {
-    const kinds = [...state().kinds, { id: "trade", label: "Commodities", on: false }];
-    const gem = bought("g", { how: "looted", name: "Example Gem", kind: "trade", thing: "piece", group: "Minerals", paid: 0 });
+    const kinds = [...state().kinds, { id: "picked", label: "Gems, plants, and the like", on: true }];
+    const gem = bought("g", { how: "looted", name: "Example Gem", kind: "picked", thing: "piece", group: "Minerals", paid: 0 });
     expect(sortOf(state({ kinds }), gem)).toBe("Minerals · Hand-mined");
-    expect([ofKind(gem, "material"), ofKind(gem, "item"), ofKind(gem, "item:trade")]).toEqual([true, false, false]);
+    expect([ofKind(gem, "material"), ofKind(gem, "item"), ofKind(gem, "item:picked")]).toEqual([true, false, false]);
     expect(findBought(state({ kinds }), [gem, bought("a")], "minerals").map((p) => p.id)).toEqual(["g"]);
   });
   it("finds a blueprint by its name or by what it is, and has its kind in the filter", () => {
@@ -144,7 +144,7 @@ describe("from now on", () => {
   it("has the words of every kind of goods: its name, the same inside a sentence, and its line", () => {
     // (The agent's kinds, `goods.SORTS`: the page says each by its id, and one it doesn't know as the agent names it.)
     const words = en as Record<string, string>;
-    for (const id of ["parts", "ships", "paint", "armor", "guns", "tools", "boxes", "ammo", "meds", "food", "wear", "decor", "trade", "rest"])
+    for (const id of ["parts", "ships", "paint", "armor", "guns", "tools", "boxes", "ammo", "meds", "food", "wear", "decor", "picked", "trade", "rest"])
       for (const key of [`told.kind.${id}`, `ledger.bought.within.${id}`, `ledger.bought.about.${id}`]) expect(words[key], key).toBeTruthy();
     for (const id of ["ammo", "meds", "food"]) expect(words[`ledger.bought.about_used.${id}`], id).toContain(words[`ledger.bought.about.${id}`]);
     expect([kindName({ id: "food", label: "As the agent says it", on: false }), kindName({ id: "new", label: "A new kind", on: false })]).toEqual(["Food and drinks", "A new kind"]);

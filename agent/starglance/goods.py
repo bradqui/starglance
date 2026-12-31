@@ -43,6 +43,7 @@ SORTS: dict[str, Sort] = {
     "food": Sort("Food and drinks", False),
     "wear": Sort("Clothing", False),
     "decor": Sort("Decorations", False),
+    "picked": Sort("Gems, plants, and the like", True),
     "trade": Sort("Commodities", False),
     "rest": Sort("Everything else", False),
 }
@@ -51,6 +52,9 @@ SORTS: dict[str, Sort] = {
 VEHICLE = "NOITEM_Vehicle"
 HARVEST = ("Misc", "Harvestable")
 """What's picked up where it grows or lies, one by one: a plant, a gem, a shell."""
+PICKED = "picked"
+"""The kind of a commodity that's had by the piece (decision 494.2). Not by its type: see
+``extract``."""
 TYPES = {
     VEHICLE: "ships",
     "Paints": "paint",
@@ -222,6 +226,12 @@ def extract(data: bytes, ini: str) -> dict:
             found[record.id]["raw"] = made.id.lower()
     for rid in refined & set(found):
         found[rid]["refined"] = True
+    # A commodity had by the piece, by the files alone: whether it's tracked is settled as it's
+    # received, and the price lists may not be here yet.
+    trade = {one["name"].casefold() for one in found.values() if one["kind"] == "trade"}
+    for one in found.values():
+        if one.get("piece") and (one.get("matter") or one["name"].casefold() in trade - {""}):
+            one["kind"] = PICKED
     goods = {rid.lower(): one for rid, one in found.items() if one["name"]}
     return {"goods": goods, "left": len(found) - len(goods)}
 

@@ -316,28 +316,20 @@ class Purchases:
 
     def by_piece(self, item: str) -> str | None:
         """The name of a commodity that's had by the piece, as a gem or a plant is; the game's
-        files call it an item. None for anything else."""
+        files call it an item (decision 488.1). None for anything else."""
         good = self.good(item)
         if good is None or good["kind"] == TRADE:
             return None
         piece = self.piece(good["name"], item)
         return piece[0] if piece is not None else None
 
-    def kind_of(self, item: str) -> str | None:
-        """Which of ``SORTS`` it is. By the piece it's a commodity too, as in the rest of the
-        Ledger (decision 488.1)."""
-        good = self.good(item)
-        if good is None:
-            return None
-        return TRADE if self.by_piece(item) is not None else good["kind"]
-
     def tracked(self, item: str, said: Said) -> bool | None:
         """The next one bought goes in the ledger; None: its kind isn't known, and nothing was
         said of the item."""
         if item in said.items:
             return said.items[item]
-        kind = self.kind_of(item)
-        return self.kind_on(kind, said) if kind is not None else None
+        good = self.good(item)
+        return self.kind_on(good["kind"], said) if good is not None else None
 
     def name(self, item: str, said: Said) -> str | None:
         good = self.good(item)
@@ -760,6 +752,7 @@ class Purchases:
         out = []
         for r in rows:
             own, item, back = self.own(r), self.item(r), r["type"] in TAKEN
+            good = self.good(item)
             live = [w for w in went.get(r["id"], []) if w.phase != "gone"]
             gone = [w.state for w in went.get(r["id"], []) if w.phase == "gone"]
             counts = []
@@ -788,7 +781,7 @@ class Purchases:
                     "item": item,
                     "name": self.called(item, said),
                     "group": (self.on_shelf(item) or {}).get("group"),
-                    "kind": self.kind_of(item),
+                    "kind": good["kind"] if good is not None else None,
                     "thing": PIECE if self.by_piece(item) is not None else self.becomes(r, said),
                     "t": r["t"],
                     "n": own["n"],
@@ -831,7 +824,7 @@ class Purchases:
             {
                 "item": item,
                 "name": self.called(item, said),
-                "kind": self.kind_of(item),
+                "kind": (self.good(item) or {}).get("kind"),
                 "on": on,
             }
             for item, on in said.items.items()
