@@ -7136,7 +7136,7 @@
   "ledger.bought.about.food": "먹거나 마실 수 있는 모든 것",
   "ledger.bought.about.wear": "아머 제외",
   "ledger.bought.about.decor": "격납고와 함선용",
-  "ledger.bought.about.trade": "금속, 가스 등 재화, SCU 단위",
+  "ledger.bought.about.trade": "금속, 광물, 가스, 식물 등 재화",
   "ledger.bought.about.rest": "글로우스틱 등 작은 물건",
   "ledger.bought.about_used.ammo": "탄약과 탄창. {tool}에서 {used}으로 표시하세요",
   "ledger.bought.about_used.meds": "펜류와 보충품. {tool}에서 {used}으로 표시하세요",

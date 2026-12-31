@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import en from "../lang/en.json";
-import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, countOf, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
+import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, countOf, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, sortOf, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
@@ -54,6 +54,13 @@ describe("what you bought", () => {
     expect(ids([bought("b"), bought("a")]), "a purchase has its price").toEqual(["b", "a"]);
     const listed = (id: string, min: number) => loot(id, min, { entries: [`${id}1`], left: 1, counts: [need] });
     expect(joined([listed("b", 0), listed("a", 1)])[0]).toMatchObject({ entries: ["b1", "a1"], left: 2, counts: [{ ...need, n: 2 }] });
+  });
+  it("has a commodity that's had by the piece among the commodities, as the Ledger does", () => {
+    const kinds = [...state().kinds, { id: "trade", label: "Commodities", on: false }];
+    const gem = bought("g", { how: "looted", name: "Example Gem", kind: "trade", thing: "piece", group: "Minerals", paid: 0 });
+    expect(sortOf(state({ kinds }), gem)).toBe("Minerals · Hand-mined");
+    expect([ofKind(gem, "material"), ofKind(gem, "item"), ofKind(gem, "item:trade")]).toEqual([true, false, false]);
+    expect(findBought(state({ kinds }), [gem, bought("a")], "minerals").map((p) => p.id)).toEqual(["g"]);
   });
   it("finds a blueprint by its name or by what it is, and has its kind in the filter", () => {
     const b = { id: "b", how: "blueprint" as const, t: NOON, name: "Test Rifle", print: "rifle" };

@@ -1414,7 +1414,7 @@ class Cargo(Changing):
         def work(db, touched, t):
             rid = touched("records", shop.say(db, KIND, t, what=kind, on=on), new=True)
             for item, own in shop.said().items.items():
-                if own is on and (shop.good(item) or {}).get("kind") == kind:
+                if own is on and shop.kind_of(item) == kind:
                     touched("records", shop.say(db, ITEM, t, item=item, on=None), new=True)
             # The kind goes by its id: a page has its own name for each (``errors.Own``).
             what = Own("kind", kind, SORTS[kind].label)

@@ -7136,7 +7136,7 @@
   "ledger.bought.about.food": "Todo lo que se come o se bebe",
   "ledger.bought.about.wear": "Sin armaduras",
   "ledger.bought.about.decor": "Para hangares y naves",
-  "ledger.bought.about.trade": "Metales, gases y otras mercancías, por UCE",
+  "ledger.bought.about.trade": "Metales, minerales, gases, plantas y otras mercancías",
   "ledger.bought.about.rest": "Barras luminosas y otras cosas pequeñas",
   "ledger.bought.about_used.ammo": "Munición y cargadores. Márcalos como «{used}» en {tool}",
   "ledger.bought.about_used.meds": "Inyectores (MedPen) y repuestos. Márcalos como «{used}» en {tool}",

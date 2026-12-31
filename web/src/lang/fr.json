@@ -7175,7 +7175,7 @@
   "ledger.bought.about.food": "Tout ce qui se mange ou se boit",
   "ledger.bought.about.wear": "Sans les armures",
   "ledger.bought.about.decor": "Pour les hangars et les vaisseaux",
-  "ledger.bought.about.trade": "Métaux, gaz et autres marchandises, au SCU",
+  "ledger.bought.about.trade": "Métaux, minéraux, gaz, plantes et autres marchandises",
   "ledger.bought.about.rest": "Bâtons lumineux et autres petites choses",
   "ledger.bought.about_used.ammo": "Munitions et chargeurs. Marquez-les comme «\u00a0{used}\u00a0» dans {tool}",
   "ledger.bought.about_used.meds": "Stylos et recharges. Marquez-les comme «\u00a0{used}\u00a0» dans {tool}",

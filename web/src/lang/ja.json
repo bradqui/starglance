@@ -7136,7 +7136,7 @@
   "ledger.bought.about.food": "食べ物と飲み物全般",
   "ledger.bought.about.wear": "アーマーを除く",
   "ledger.bought.about.decor": "ハンガーと船用",
-  "ledger.bought.about.trade": "金属、ガスなどのコモディティ、SCU単位",
+  "ledger.bought.about.trade": "金属、鉱物、ガス、植物などのコモディティ",
   "ledger.bought.about.rest": "グロースティックなどの小物",
   "ledger.bought.about_used.ammo": "弾薬とマガジン。{tool}で「{used}」として記録してください",
   "ledger.bought.about_used.meds": "ペン類と補充用品。{tool}で「{used}」として記録してください",
