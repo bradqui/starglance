@@ -536,7 +536,7 @@ def test_a_file_from_before_carries_over(tmp_path):
         "WHERE o.holding_id = h.id)) > 0.001 AND unit = 'SCU'"
     ).fetchone()[0]
     assert odd == 0, "where it came from adds up"
-    assert mining["captures"]["auto_delete"] is True
+    assert now["captures"]["auto_delete"] is True
     assert q("SELECT COUNT(*) FROM refs WHERE key LIKE '%screenshots%'").fetchone()[0] == 0
     assert q("SELECT COUNT(*) FROM private WHERE name = 'capture'").fetchone()[0] == 1
 

@@ -680,7 +680,7 @@ def test_slots_bags_and_screenshots_say_one_or_several(quarry, tmp_path):
         tools.shots.keep(shots / name, 786_432, T0, "mining", sid)
     m.session_ended(sid)
     assert m.result["lines"] == [
-        "Capture Cargo took 2 screenshots this session (1.5 MB): delete them under Screenshots."
+        "2 screenshots taken this session (1.5 MB). Delete them in Settings, on the Agent tab."
     ]
     assert m.result["lines_told"][0][0]["values"] == {"count": 2, "mb1": 1.5}
     (shots / "b.jpg").write_bytes(b"changed since")

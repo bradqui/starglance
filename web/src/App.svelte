@@ -209,16 +209,22 @@
   // the Agent tab with a "ft:settings" event.
   // (?customize=layout opens on that tab.)
   let settingsTab = $state<SettingsTab>(settingsTabOf(new URLSearchParams(location.search).get("customize")));
-  /** Where in the tab to open: your own layouts, from the Style list (a new object each time). */
-  let settingsAt = $state.raw<{ to: "layouts" } | null>(null);
+  /** Where in the tab to open: your own layouts, from the Style list, or the screenshots, from where
+   * one is captured (a new object each time). */
+  let settingsAt = $state.raw<{ to: "layouts" | "shots" } | null>(null);
   function openSettings(tab: SettingsTab, at: typeof settingsAt = null) {
     settingsAt = at;
     if (fleetOpen && !phoneOn) showFleet(false);
     settingsTab = tab === "agent" && (!asPC() || demo) ? "look" : tab; // Agent settings: the PC (or Full control)
     customizing = true;
   }
+  // (Quarry's full-screen editor is over the page, and makes way.)
+  $effect(() => void document.documentElement.classList.toggle("in-settings", customizing));
   onMount(() => {
-    const onAsk = (e: Event) => openSettings(settingsTabOf((e as CustomEvent).detail));
+    const onAsk = (e: Event) => {
+      const to = (e as CustomEvent<string | null>).detail;
+      openSettings(settingsTabOf(to === "shots" ? "agent" : to), to === "shots" ? { to } : null);
+    };
     addEventListener("ft:settings", onAsk);
     return () => removeEventListener("ft:settings", onAsk);
   });
@@ -777,7 +783,7 @@
 <Files {store} theme={{ ...theme, design }} {scheme} {screen} mayChange={canEdit && canTheme} {demo} />
 
 {#if customizing && (!fleetOpen || phoneOn || only)}
-  <Customize {store} fleet={fleetPick.choices.length > 0} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
+  <Customize {store} fleet={fleetPick.choices.length > 0} agent={asPC() && !demo} editLayouts={canEdit} editThemes={canTheme} uplinks={live.uplinks} updater={live.updater} gameReason={live.agent?.reason} records={live.tools} tab={settingsTab} at={settingsAt} onClose={() => (customizing = false)} onWhatsNew={() => (whatsNew = true)} />
 {/if}
 
 <style>
