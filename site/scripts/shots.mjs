@@ -726,7 +726,7 @@ async function appShots(browser) {
 //   - nothing is sent to a fleet, no action is used, and no screenshot of the game's is read.
 // The pictures go to shots/tools/. Look at every one before committing it: no handle, PC
 // name, or folder of this PC's, and no more of the game's own text than a line or two.
-// The scene names three ships and four ores, the ones the guide and the tests name; every
+// The scene names four ships and four ores, the ones the guide and the tests name; every
 // part, shop, and place is picked when it's run, from what the agent answers (real-scene.mjs).
 // Here a page is opened by what the scene made, or by what's first on it.
 /** The yes to UEX's lists and to FleetYards, as the agent keeps it. */
@@ -745,16 +745,35 @@ async function yes(page) {
   if (await ask.isVisible().catch(() => false)) await ask.click();
 }
 
-/** How many lines of the game's own words about an opened item are on the page: a picture may
- * have a line or two of them (decision 505.1). */
+/** How many lines of the game's own words about an opened item are in the picture, which is
+ * what's on the screen: a picture may have a line or two of them (decision 505.1). */
 async function prose(page) {
   const words = page.locator(`${TOOLS} section.text .words`).first();
   if (!(await words.count())) return 0;
   return words.evaluate((el) => {
     const all = document.createRange();
     all.selectNodeContents(el);
-    return new Set([...all.getClientRects()].map((r) => Math.round(r.top))).size;
+    const lines = new Set();
+    for (const r of all.getClientRects()) {
+      // (A line that's scrolled away has something else, or nothing, where it would be.)
+      const there = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+      if (there && el.contains(there)) lines.add(Math.round(r.top));
+    }
+    return lines.size;
   });
+}
+/** Opens these one after the other, five at most (each asks FleetYards for a picture), until
+ * the game says no more than two lines about the one that's open; that one stays open.
+ * `first`: one to try before them. */
+async function openShort(page, items, first = null) {
+  const tries = [...(first && (await first.count()) ? [first.first()] : []), ...Array.from({ length: Math.min(5, await items.count()) }, (_, i) => items.nth(i))];
+  for (const item of tries.slice(0, 5)) {
+    if (!(await item.click({ timeout: 5000 }).then(() => true, () => false))) break;
+    await sleep(2500);
+    await yes(page);
+    await sleep(3500);
+    if ((await prose(page)) <= 2) break;
+  }
 }
 /** A picture of an opened item, and a word when it has more of the game's text than that. */
 async function itemShot(page, name) {
@@ -782,21 +801,18 @@ const TOOL_SHOTS = {
     await sleep(800);
     await shot(page, "tools/refinery-compare");
   },
-  // The sections; then what fits the mining ship, of the kind the list's first part is; then
+  // The sections; then what fits the fighter, of the kind the list's first part is; then
   // that part, opened: its picture, what it does, and its shops.
   finder: async (page, scene) => {
     await shot(page, "tools/market");
-    await page.locator(`${TOOLS} select`).filter({ has: page.locator("option", { hasText: scene.miner }) }).first().selectOption({ label: scene.miner });
+    await page.locator(`${TOOLS} select`).filter({ has: page.locator("option", { hasText: scene.fighter }) }).first().selectOption({ label: scene.fighter });
     await sleep(2500);
     await page.locator(`${TOOLS} button.set-btn.small`).filter({ hasText: new RegExp(`^${literal(scene.part.category)}`) }).first().click();
     await page.waitForSelector(`${TOOLS} button.item[data-id]`, { timeout: 15_000 });
     await sleep(1500);
     await shot(page, "tools/market-list");
-    const wanted = page.locator(`${TOOLS} button.item[data-id="${scene.part.id}"]`);
-    await ((await wanted.count()) ? wanted : page.locator(`${TOOLS} button.item[data-id]`)).first().click();
-    await sleep(2500);
-    await yes(page);
-    await sleep(5000);
+    // The list's own part first, then the others from the top.
+    await openShort(page, page.locator(`${TOOLS} button.item[data-id]`), page.locator(`${TOOLS} button.item[data-id="${scene.part.id}"]`));
     await itemShot(page, "tools/market-item");
     // Further down the same part: every shop that sells it.
     await page.locator(`${TOOLS} section.way`).first().evaluate((el) => el.scrollIntoView({ block: "start" }));
@@ -810,38 +826,31 @@ const TOOL_SHOTS = {
     await page.waitForSelector(`${TOOLS} section.step`, { timeout: 15_000 });
     await sleep(1200);
     await shot(page, "tools/requisitions");
-    const part = page.locator(`${TOOLS} section.step .go`).filter({ has: page.getByRole("button", { name: "Mark obtained" }) }).first();
-    await part.locator("button.link").click();
-    await sleep(2500);
-    await yes(page);
-    await sleep(5000);
+    await openShort(page, page.locator(`${TOOLS} section.step .go`).filter({ has: page.getByRole("button", { name: "Mark obtained" }) }).locator("button.link"));
     await itemShot(page, "tools/requisitions-line");
   },
-  // The mining ship in 3D with the scene's loadout; the last mount the loadout changed, with
-  // what else fits it; and one of those opened, held against the part that's on: the first a
-  // shop sells that the game says no more than two lines about.
+  // The fighter in 3D with the scene's loadout; its biggest guns' mount, with the guns that
+  // fit it; and the first other one of those opened, held against the gun that's on. Where the
+  // game says more than two lines about it, the page is scrolled past them, to the figures.
   spacedock: async (page, scene) => {
-    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.miner }).first().click();
+    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.fighter }).first().click();
     await sleep(4000);
     await yes(page);
     await page.locator(TOOLS).getByRole("tab", { name: scene.loadout }).click({ timeout: 30_000 });
     await sleep(20_000); // the mounts, then the model
     await shot(page, "tools/spacedock-ship");
-    await page.locator(`${TOOLS} button.row`).filter({ hasText: "Changed" }).last().click();
+    await page.locator(`${TOOLS} button.row[data-at="${scene.guns}"]`).click();
     await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
     await sleep(3000);
     await shot(page, "tools/spacedock-mount");
-    const others = page.locator(`${TOOLS} button.item`).filter({ hasNotText: /Craft|In this loadout/ });
-    for (let i = 0, most = Math.min(8, await others.count()); i < most; i++) {
-      await others.nth(i).click();
-      await sleep(2500);
-      await yes(page);
-      await sleep(2500);
-      if ((await prose(page)) <= 2 || i === most - 1) break;
-      await page.locator(TOOLS).getByRole("button", { name: "Back to the results" }).click();
-      await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
-    }
+    await page.locator(`${TOOLS} button.item`).filter({ hasNotText: /Craft|In this loadout/ }).filter({ visible: true }).first().click();
     await sleep(2500);
+    await yes(page);
+    await sleep(2500);
+    if ((await prose(page)) > 2) {
+      await page.locator(`${TOOLS} section.text`).first().evaluate((el) => el.nextElementSibling?.scrollIntoView({ block: "start" }));
+      await sleep(800);
+    }
     await itemShot(page, "tools/spacedock-part");
   },
   // Everything Han has, by where it is.
