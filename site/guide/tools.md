@@ -186,7 +186,7 @@ A painted ship is a bigger download, about 5 to 40 MB for each ship, and takes a
 
 The 3D ship shows the guns, racks, and pods you fit. FleetYards.net doesn't have a model of every part, so now and then one is missing. Missiles on a rack you add may be missing too, since nobody lists where they go.
 
-Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists. Liveries aren't in it yet.
+Parts and their figures come from your own game files, mounts from [FleetYards.net](https://fleetyards.net), and prices from [UEX](https://uexcorp.space), if you use the Market's price lists.
 
 ## Ledger
 
