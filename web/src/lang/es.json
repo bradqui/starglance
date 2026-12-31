@@ -5814,7 +5814,6 @@
   "req.figures.cost": "quedan unos {amount} aUEC",
   "req.figures.stops": "{n, plural, one {# parada} other {# paradas}}",
   "req.figures.spent": "{amount} gastados",
-  "req.figures.prices": "{figures}. Precios de <a>UEX</a>, comunicados por jugadores.",
   "req.plan.pc_only": "Ruta disponible en el PC, o en un dispositivo con Control total.",
   "req.prices.not_yet": "Aún no hay listas de precios, así que no hay ruta disponible.",
   "req.prices.off": "Activa las listas de precios de UEX en {tool} para añadir objetos y planear una ruta.",

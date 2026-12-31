@@ -42,6 +42,7 @@
   import MountWalk from "./MountWalk.svelte";
   import ToGet from "./ToGet.svelte";
   import Totals from "./Totals.svelte";
+  import UexCredit from "../UexCredit.svelte";
 
   // Its state is your loadouts; without the records it shows ships all the same.
   let { state: part, host }: { state: DockState | undefined; host: ToolHostInfo } = $props();
@@ -490,6 +491,7 @@
         {/if}
       {/if}
     </div>
+    {#if s.uex.on && s.ready}<UexCredit />{/if}
     {#if adds && shopping.naming}<NameList />{/if}
     {#if latest === "dock"}<Said tool={dock} onundo={(rev) => void undo(rev)} />
     {:else if latest === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />

@@ -90,6 +90,10 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
 
 The Market answers "where can I buy this?" for ship parts, weapons, armor, other items, ships, and commodities. It's off until you switch on **Public price lists from UEX** there, because it needs the lists of [UEX](https://uexcorp.space), a community site where players report prices.
 
+<a class="uex-badge" href="https://uexcorp.space" target="_blank" rel="noopener noreferrer"><img src="/uex/badge.webp" alt="Powered by UEX" width="135" height="40"></a>
+
+Every tool that uses UEX's lists says so at the foot of its page. UEX is its own community site, and it doesn't run or endorse Starglance.
+
 - **Search** by name, or pick a section to browse. Hyphens don't matter: "multitool" finds a Multi-Tool. You can narrow it to what you can buy, rent, craft, or loot, what's sold where you are, what's on your shopping lists, or what you viewed last (kept only on the device you viewed it on). On a phone, that's behind **Filters**. The sections you can pick, and how many things each has, follow these filters and **Fits my ship** together.
 - **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
 - **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.

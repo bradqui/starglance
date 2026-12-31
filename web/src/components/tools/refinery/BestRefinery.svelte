@@ -7,7 +7,7 @@
   import { best, loadOf, readBy, yieldOf, type Ranked } from "../../../lib/bestrefinery";
   import { days, trust } from "../../../lib/finder.svelte";
   import { listed, t, whole } from "../../../lib/lang/lang.svelte";
-  import { lists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { lists, switchUex } from "../../../lib/lists.svelte";
   import { oreColour, scu } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import { refinable, type RefineryState } from "../../../lib/refinery";
@@ -18,7 +18,7 @@
   import { isUnknown, whatName } from "../../../lib/toolwords";
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
-  import T from "../../T.svelte";
+  import UexMark from "../../UexMark.svelte";
   import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
 
@@ -99,7 +99,6 @@
   const why_not = $derived((beside(uex, "error")?.() ?? works.failed?.() ?? "").trim().replace(/[.。]$/u, ""));
 </script>
 
-{#snippet credit(words: string)}<a href={UEX_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}
 {#snippet dot(what: string)}<i class="sw" style:background={oreColour({ what, kind: "ore" }, slots)}></i>{/snippet}
 {#snippet figure(n: number)}<span class:good={n > 0} class:bad={n < 0} class:zero={!n}>{signed(n)}</span>{/snippet}
 
@@ -119,7 +118,7 @@
         <div transition:fold>
           <Row label={t("market.uex.label")} hint={t("market.uex.hint")}>
             <button type="button" class="set-btn primary" disabled={busy} onclick={on}>{t("market.uex.on")}</button>
-            {#snippet more()}{#if failed}<p class="set-alert warn">{failed()}</p>{/if}{/snippet}
+            {#snippet more()}<p class="small"><UexMark /></p>{#if failed}<p class="set-alert warn">{failed()}</p>{/if}{/snippet}
           </Row>
         </div>
       {/if}
@@ -174,7 +173,7 @@
               {/each}
             </div>
             {#if b.elsewhere}<p class="small">{t("refinery.best.elsewhere", { place: b.elsewhere.works.name, system: b.elsewhere.works.system, percent: t("amount.percent", { n: String(rounded(b.elsewhere.more)) }), best: b.pick.name })}</p>{/if}
-            <p class="small muted">{t("refinery.best.rule")}{" "}{#if auec}{t("refinery.best.estimate")}{" "}{/if}<T id="refinery.best.credit" a={credit} /></p>
+            <p class="small muted">{t("refinery.best.rule")}{" "}{#if auec}{t("refinery.best.estimate")}{/if}</p>
           </div>
         </details>
       {/if}
@@ -214,9 +213,6 @@
   .bad,
   .late {
     color: var(--warn);
-  }
-  a {
-    color: var(--accent);
   }
   .where,
   .pickore {
