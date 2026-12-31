@@ -21,8 +21,9 @@
 {/if}
 
 <style>
-  .tick,
-  .stuck {
+  /* (more to go by than the shop's own rule for a row with its tile) */
+  .item.pictured.tick,
+  .item.pictured.stuck {
     grid-template-columns: 30px auto minmax(0, 1fr) auto;
   }
   .stuck {
