@@ -722,6 +722,7 @@ class ToolSessions:
             "running": self.session(self.running) if self.running else None,
             "recent": recent,
             "materials": shared(),
+            "captures": self.shots.state(),
         }
 
     def session(self, sid: str) -> dict:

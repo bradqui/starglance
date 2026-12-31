@@ -1,16 +1,16 @@
 <script module lang="ts">
-  type Tab = "rates" | "sold" | "shots" | "history";
+  type Tab = "rates" | "sold" | "history";
   /** The section open last, so checking the same thing twice doesn't start over. */
   let last = $state<Tab>("rates");
 </script>
 
 <script lang="ts">
   // Mining's settings (decision 293.4), from the button in the page's Now card: your rates,
-  // the screenshots Capture Cargo left, and the history of sessions. What you look at now and
+  // what you sold, and the history of sessions. What you look at now and
   // then, kept off the page you mine beside. Each change is saved as it's made.
   import type { Snippet } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
-  import { fixed, t } from "../../../lib/lang/lang.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
   import { addUp, miningCall, rateOf, sameOre, spelled, type MiningState } from "../../../lib/mining";
   import { slides } from "../../../lib/motion";
   import { snug } from "../../../lib/snug.svelte";
@@ -19,11 +19,8 @@
   import { whatName, type Named } from "../../../lib/toolwords";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Dialog from "../../fleet/Dialog.svelte";
-  import Ask from "../../settings/Ask.svelte";
   import Group from "../../settings/Group.svelte";
-  import Row from "../../settings/Row.svelte";
   import Suggest from "../../settings/Suggest.svelte";
-  import Toggle from "../../settings/Toggle.svelte";
   import Sales from "../Sales.svelte";
   import type { SalesPart } from "../../../lib/sales";
 
@@ -46,7 +43,7 @@
   } = $props();
 
   /** The sections there are; each one's name is `quarryform.settings.tab.<id>`. */
-  const TABS = $derived<Tab[]>(["rates", ...(m.sales ? (["sold"] as const) : []), ...(m.captures ? (["shots"] as const) : []), ...(history ? (["history"] as const) : [])]);
+  const TABS = $derived<Tab[]>(["rates", ...(m.sales ? (["sold"] as const) : []), ...(history ? (["history"] as const) : [])]);
   const tab = $derived(TABS.includes(last) ? last : "rates");
 
   /** What went wrong, said where it's drawn: the page's own words, or the agent's as they came. */
@@ -144,22 +141,6 @@
         </Group>
       {:else if tab === "sold" && m.sales}
         <Sales sales={m.sales} count={m.sales_count} {now} {writes} onundo={(id) => call({ action: "unsell", id })} onolder={(most) => miningCall<SalesPart>({ action: "sales", most })} />
-      {:else if tab === "shots" && m.captures}
-        <!-- Capture Cargo's own screenshots (decision 280.3): the game keeps every one, so here's
-             how many are left and a way to delete them, never the player's own. -->
-        <Group note={t("quarryform.settings.shots.note")}>
-          <Row
-            label={m.captures.count ? t("quarryform.settings.shots.count", { n: m.captures.count, size: fixed(m.captures.bytes / 1_048_576, 1) }) : t("quarryform.settings.shots.none")}
-            hint={m.captures.count && m.captures.session ? t("quarryform.settings.shots.where_session", { n: m.captures.session }) : t("quarryform.settings.shots.where")}
-          >
-            {#if writes && m.captures.count}
-              <Ask class="set-btn" label={t("quarryform.settings.shots.delete")} question={t("quarryform.settings.shots.delete_ask", { n: m.captures.count })} yes={t("quarryform.settings.shots.delete")} no={t("quarryform.settings.shots.keep")} danger onyes={() => call({ action: "captures_delete" })} />
-            {/if}
-          </Row>
-          {#if writes}
-            <Toggle label={t("quarryform.settings.shots.auto.label")} hint={t("quarryform.settings.shots.auto.hint")} checked={m.captures.auto_delete} onchange={(on) => call({ action: "captures_auto", on })} />
-          {/if}
-        </Group>
       {:else if tab === "history"}
         {@render history?.()}
       {/if}
