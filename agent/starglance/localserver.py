@@ -369,6 +369,7 @@ class LocalServer:
                 web.post("/api/actions/deck", self._actions_deck_save),
                 web.get("/api/tools", self._tools),
                 web.post("/api/tools/session", self._tools_session),
+                web.post("/api/tools/shots", self._tools_shots),
                 *(web.post(f"/api/tools/{t.id}", self._tool) for t in TOOLS),
                 web.post("/api/tools/records", self._tools_records),
                 web.get("/api/lists", self._lists),
@@ -1413,6 +1414,28 @@ class LocalServer:
         except ValueError as exc:
             return answer(400, wrong(exc))
         return web.json_response({"session": session})
+
+    async def _tools_shots(self, request: web.Request) -> web.Response:
+        """The screenshots the game took for Starglance, whichever tool read them: deleted now, or
+        each once it's read (decision 502.1)."""
+        from .errors import telling
+        from .toolstore import NotNow, ReadOnly
+
+        if self.tools is None:
+            return self._no_tools()
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict):
+            return refusal(400, BAD_REQUEST, "request.bad")
+        try:
+            lines = self.tools.shots.act(body.get("action"), body.get("on"))
+        except (NotNow, ReadOnly) as exc:
+            return answer(409, wrong(exc))
+        except ValueError as exc:
+            return answer(400, wrong(exc))
+        return web.json_response(telling("lines", lines))
 
     async def _tool(self, request: web.Request) -> web.Response:
         """What a tool's page asks of it (decision 318.1): every tool in ``toolregistry`` has

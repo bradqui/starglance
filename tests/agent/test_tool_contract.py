@@ -114,8 +114,6 @@ def mining_samples(tools):
     kept = m.state()["owned"][-1]["id"]
     yield {**add, "id": kept, "name": "Liberator", "role": "carrier", "rack": 0}
     yield {"action": "ship_remove", "id": ship("Liberator"), "aboard": "lost", "still": False}
-    yield {"action": "captures_auto", "on": True}
-    yield {"action": "captures_delete"}
     yield {"action": "capture", "ship": ship("Prospector")}
     yield {"action": "read", "ship": ship("Prospector")}
     yield {"action": "sale_capture", "ship": ship("Prospector")}
@@ -345,8 +343,6 @@ SAMPLES = {
 }
 QUIET = {
     "mining": {
-        "captures_auto",
-        "captures_delete",
         "capture",
         "read",
         "sale_capture",
@@ -621,15 +617,20 @@ DEVICES = {
 """The tools a device with Full control may change, and the decision that says so."""
 
 
+SHARED = {"shots": "502.1"}
+"""What the tools share and a device may change too, each with its decision: no tool's records."""
+
+
 def test_a_device_changes_a_tool_only_by_a_decision():
     """A new tool is this PC's alone until it's put here, with its decision, and there."""
     routes = [r for r in lanview.FULL_ROUTES if r[1].startswith("/api/tools/")]
-    assert {(m, p) for m, p, *_ in routes} == {("POST", f"/api/tools/{t}") for t in DEVICES}
+    may = {**DEVICES, **SHARED}
+    assert {(m, p) for m, p, *_ in routes} == {("POST", f"/api/tools/{t}") for t in may}
     spec = (Path(__file__).resolve().parents[2] / "docs" / "SPEC.md").read_text(encoding="utf-8")
-    assert all(f"\n**{n}. " in spec for n in DEVICES.values())
+    assert all(f"\n**{n}. " in spec for n in may.values())
     source = Path(lanview.__file__).read_text(encoding="utf-8")
     direct = set(re.findall(r'"/api/tools/(\w+)"', source))
-    assert direct == {*DEVICES, "session"}, "no other way in"
+    assert direct == {*may, "session"}, "no other way in"
     pages = (WEB / "components" / "tools" / "pages.ts").read_text(encoding="utf-8")
     shown = set(re.findall(r"^  (\w+): \{[^}]*devices: true", pages, re.M))
     assert shown == set(DEVICES), "a device is offered only what the PC takes from it"

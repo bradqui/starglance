@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Generic, Protocol, TypeVar
 
 from . import ocr, screenshots
 from .actions import SCREENSHOT
-from .errors import Did, did, tenth
+from .errors import Did, Invalid, did, tenth
 from .toolkit import Refused
 from .toolstore import NotNow
 
@@ -173,14 +173,24 @@ class Shots:
     def _there(self) -> list[dict]:
         return [v for p, v in self._all() if p.exists()]
 
-    def state(self, session: str | None = None) -> dict:
-        """How many are still there and how much space they take, for a page; ``session``: how many
-        of them are that session's."""
+    def act(self, action: object, on: object = None) -> list[Did]:
+        """What Settings asks of them (decision 502.1): ``delete`` them all, or ``auto`` to have
+        each deleted once it's read, or not."""
+        if action == "delete":
+            lines = self.delete_all()
+        elif action == "auto" and isinstance(on, bool):
+            lines = [self.auto_delete_set(on)]
+        else:
+            raise Invalid("Bad request.", "request.bad")
+        self.sessions.changed()
+        return lines
+
+    def state(self) -> dict:
+        """How many are still there and how much space they take, for Settings."""
         some = self._there()
         return {
             "count": len(some),
             "bytes": sum(v.get("size") or 0 for v in some),
-            "session": sum(1 for v in some if session and v.get("session") == session),
             "auto_delete": self.auto_delete,
         }
 
@@ -192,15 +202,15 @@ class Shots:
         mb = sum(v.get("size") or 0 for v in some) / 1_048_576
         if len(some) == 1:
             return did(
-                "Capture Cargo took {count} screenshot this session ({mb1} MB): "
-                "delete them under Screenshots.",
+                "{count} screenshot taken this session ({mb1} MB). "
+                "Delete it in Settings, on the Agent tab.",
                 "mining.did_session_capture",
                 count=1,
                 mb1=tenth(mb),
             )
         return did(
-            "Capture Cargo took {count} screenshots this session ({mb1} MB): "
-            "delete them under Screenshots.",
+            "{count} screenshots taken this session ({mb1} MB). "
+            "Delete them in Settings, on the Agent tab.",
             "mining.did_session_captures",
             count=len(some),
             mb1=tenth(mb),

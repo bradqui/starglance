@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultPrefs, parsePrefs, PrefsStore } from "../prefs.svelte";
-import { choiceIn, offer, PREFS_KEY, readChoice, starting } from "./choice";
+import { offer, PREFS_KEY, readChoice, starting } from "./choice";
 import { chooseLanguage, home, notNow } from "./choose";
 import { lang, showDefault, startLanguage, t, whole, wordsIn } from "./lang.svelte";
 import { LANGUAGES } from "./languages";
+import { keptPrefs } from "../saved";
 
 // Choosing the page's language (decisions 344.1 to 344.4): what's kept, what a page starts
 // in, the question asked once, and who tells the Windows app.
@@ -45,8 +46,12 @@ describe("the language kept in this browser", () => {
   });
 
   it("is read from storage as it is there, whatever is there", () => {
-    expect(choiceIn(JSON.stringify({ lang: "de", theme: "SG" }))).toBe("de");
-    for (const bad of [null, undefined, "", "not json", "null", "[]", '"fr"', '{"lang":5}']) expect(choiceIn(bad)).toBe("");
+    const from = (stored: string | null) => {
+      vi.stubGlobal("localStorage", { getItem: (k: string) => (k === PREFS_KEY ? stored : null) });
+      return readChoice(keptPrefs()?.lang);
+    };
+    expect(from(JSON.stringify({ lang: "de", theme: "SG" }))).toBe("de");
+    for (const bad of [null, "", "not json", "null", "[]", '"fr"', '{"lang":5}']) expect(from(bad), String(bad)).toBe("");
   });
 
   it("keeps English chosen apart from nobody having chosen", () => {
