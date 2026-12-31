@@ -17,6 +17,8 @@
 //          temporary folder. The agent gets a fake StarCitizen folder and a made-up handle,
 //          and its settings are shown with a generic install path, so nothing from this
 //          PC's own game or name ends up in a picture. Takes about two minutes.
+//   real   the tools, with real ships, prices, and game data (never run unless named): see
+//          realShots below.
 //
 // Needs Playwright's Chromium once: npx playwright install chromium
 // Look at every picture before committing it.
@@ -35,6 +37,7 @@ const PUBLIC = path.join(SITE, "public");
 const OUT = path.join(PUBLIC, "shots");
 const PORT = 4190;
 const BASE = `http://127.0.0.1:${PORT}`;
+// "real" is never part of everything: it needs a PC with the game, and a folder made ready.
 const groups = process.argv.slice(2).length ? process.argv.slice(2) : ["demo", "clips", "app"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -688,6 +691,139 @@ async function appShots(browser) {
   }
 }
 
+// -- the tools, on real data (decision NNN.1)
+
+// A picture of the app on the website may show real ships, prices, and game data: FleetYards'
+// 3D ships and pictures, UEX's price lists, and what the agent reads from the game's own files.
+// None of that is in this repository as data, so nothing here can make it: the pictures are
+// taken on a PC that has the game, from a Starglance data folder made ready by hand.
+//
+//   SHOTS_HOME=<folder> SHOTS_GAME=<...\StarCitizen\LIVE> npm run shots -- real
+//
+// SHOTS_GAME is the game's own folder, for its data file only (`starglance installs` lists
+// them). The agent is given a made-up game folder with a link to that file and a Game.log of
+// its own, so it reads the game's ships, parts, and recipes, and nothing of what this PC's
+// player did: no handle, no purchases, no ships boarded. (The link needs Windows' Developer
+// Mode, or a terminal run as administrator.)
+//
+// The folder is a STARGLANCE_HOME of its own (never the real one): the price lists switched
+// on and downloaded, FleetYards said yes to, and the tools filled in with made-up records.
+// It's copied to a temporary folder and the copy is what runs, so taking pictures changes
+// none of its records. While they're taken:
+//   - UEX is asked only as for any player: a list is downloaded again when UEX's own time for
+//     it has passed, and what was downloaded is put back in the folder, so a second run the
+//     same day asks for nothing (UEX runs on donations);
+//   - FleetYards is asked only for the ships and pictures the pages open, and a ship's mounts
+//     are put back in the folder the same way;
+//   - the game's data file is read as the agent reads it, and nothing of the game is changed:
+//     the made-up folder has no settings of the game's, so there are none to touch;
+//   - nothing is sent to a fleet, and what lets somebody in is left out of the copy.
+// The pictures go to shots/tools/. Look at every one before committing it: no handle, PC
+// name, or folder of this PC's, and no more of the game's own text than a line or two.
+// Nothing here names a ship or an item: the pages are opened by what's first on them.
+const NOT_COPIED = ["logs", "recent", "other-devices.json", "secure-name", "hub-token", "hub-token.json", "settings.json"];
+/** What the agent keeps of others' data and of the game's files: put back after a run. */
+const KEPT = ["public-lists", "mounts", "ships", "recipes", "loot", "names", "descriptions"];
+const TOOL_SHOTS = [
+  ["mining", "quarry"],
+  ["refinery", "refinery"],
+  ["finder", "market"],
+  ["shopping", "requisitions"],
+  ["spacedock", "spacedock"],
+  ["cargo", "ledger"],
+];
+
+/** The yes to FleetYards, where a page asks: whoever takes these pictures gives it. */
+async function yes(page) {
+  const ask = page.locator("section.tools").getByRole("button", { name: "Yes, show them" }).first();
+  if (await ask.isVisible().catch(() => false)) await ask.click();
+}
+
+/** A second picture of a tool, of what its first page leads to. */
+const MORE = {
+  // A section's kind, and the first thing there, opened: its prices, shops, and picture.
+  finder: async (page) => {
+    await page.locator("section.tools button.set-btn.small").filter({ hasText: /^Shield Generators/ }).first().click();
+    await page.waitForSelector("section.tools button.item[data-id]", { timeout: 15_000 });
+    await sleep(1500);
+    await shot(page, "tools/market-list");
+    await page.locator("section.tools button.item[data-id]").first().click();
+    await sleep(2500);
+    await yes(page);
+    await sleep(5000);
+    await shot(page, "tools/market-item");
+  },
+  // The first of your own ships, in 3D, with its mounts.
+  spacedock: async (page) => {
+    await page.locator("section.tools button.ship").first().click();
+    await sleep(4000);
+    await yes(page);
+    await sleep(20_000); // the mounts, then the model
+    await shot(page, "tools/spacedock-ship");
+  },
+};
+
+async function realShots(browser) {
+  const from = process.env.SHOTS_HOME;
+  if (!from || !fs.existsSync(path.join(from, "tools"))) {
+    throw new Error("real: set SHOTS_HOME to a Starglance data folder made ready for the pictures (see realShots)");
+  }
+  const game = process.env.SHOTS_GAME;
+  if (!game || !fs.existsSync(path.join(game, "Data.p4k"))) {
+    throw new Error("real: set SHOTS_GAME to the game's folder, the one with Data.p4k in it (starglance installs lists them)");
+  }
+  console.log("real (the tools, from " + from + ")");
+  if (!fs.existsSync(path.join(ROOT, "web", "dist", "index.html"))) await run("npm", ["run", "build", "--prefix", "web"]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sg-shots-real-"));
+  const home = path.join(tmp, "home");
+  fs.cpSync(from, home, { recursive: true, filter: (src) => !NOT_COPIED.includes(path.basename(src)) });
+  // The game's data, and a log that says only that Han signed in.
+  const sc = path.join(tmp, "sc", "StarCitizen");
+  fs.mkdirSync(path.join(sc, "LIVE"), { recursive: true });
+  try {
+    fs.symlinkSync(path.join(game, "Data.p4k"), path.join(sc, "LIVE", "Data.p4k"), "file");
+  } catch (e) {
+    throw new Error(`real: can't link the game's data file (${e.code}): switch on Windows' Developer Mode, or run this as administrator`);
+  }
+  fs.writeFileSync(
+    path.join(sc, "LIVE", "Game.log"),
+    "<2026-11-25T18:00:00.000Z> [Notice] <Legacy login response> [CIG-net] User Login Success - Handle[Han] - Time[1]\n",
+  );
+  const agentUrl = "http://127.0.0.1:8762";
+  let agent = null;
+  try {
+    agent = start("real-agent", "uv", ["run", "python", "-m", "starglance", "run", "--path", sc, "--ui-port", "8762", "--no-uplink"], {
+      STARGLANCE_HOME: home,
+    });
+    await until(`${agentUrl}/api/mode`);
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const page = await ctx.newPage();
+    await connect(page, agentUrl, home, "#tools");
+    const open = async (id) => {
+      await page.evaluate((tool) => localStorage.setItem("sg.tool", tool), id);
+      await page.goto(`${agentUrl}/#tools`);
+      await page.reload();
+      await page.waitForSelector("section.tools", { timeout: 20_000 });
+      await sleep(3500); // lists and pictures
+    };
+    for (const [id, name] of TOOL_SHOTS) {
+      await open(id);
+      await shot(page, `tools/${name}`);
+      const more = MORE[id];
+      if (more) await more(page);
+    }
+    await ctx.close();
+  } finally {
+    kill(agent);
+    await sleep(1500);
+    for (const dir of KEPT) {
+      if (fs.existsSync(path.join(home, dir))) fs.cpSync(path.join(home, dir), path.join(from, dir), { recursive: true });
+    }
+    fs.rmSync(path.join(sc, "LIVE", "Data.p4k"), { force: true }); // the link itself, first and by name
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 // --
 
 const server = await serve();
@@ -699,6 +835,7 @@ try {
   if (groups.includes("demo")) await demoShots(browser);
   if (groups.includes("clips")) await clips(browser);
   if (groups.includes("app")) await appShots(browser);
+  if (groups.includes("real")) await realShots(browser);
 } finally {
   await browser.close();
   server.close();
