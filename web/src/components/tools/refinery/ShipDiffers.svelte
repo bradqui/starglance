@@ -1,6 +1,6 @@
 <script lang="ts">
   // A refinery's terminal lists what's in the ship: where the records say otherwise, each line is
-  // shown as it was and as it is, for the player to update the ship or leave it (decision 51A.1).
+  // shown as it was and as it is, for the player to update the ship or leave it (decision 503.1).
   // Nothing changes by itself, and the change has its own Undo, here and in Quarry.
   import { sayOf, type Said } from "../../../lib/actions/said";
   import { didSay, type Sentence } from "../../../lib/didsay";

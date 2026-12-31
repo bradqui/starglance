@@ -103,7 +103,7 @@
     device: t("refinery.capture.help.device"),
   });
   /** What the last capture read: a long list is scrolled and captured again, and adds up. With where
-   * the ship's contents aren't the same (decision 51A.1). */
+   * the ship's contents aren't the same (decision 503.1). */
   let read = $state.raw<SetupRead | null>(null);
   const forShip = (s: SetupRead) => r.ships.find((x) => x.id === s.ship);
   /** The same against a ship's contents as they are now: another one, or this one once it's updated. */

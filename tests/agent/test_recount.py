@@ -1,4 +1,4 @@
-"""A ship brought up to date by what a refinery's terminal lists (decision 51A.1): Update contents,
+"""A ship brought up to date by what a refinery's terminal lists (decision 503.1): Update contents,
 of some lines only, with its own Undo, and into the last session if the player says so. The ships
 and the amounts are made up."""
 

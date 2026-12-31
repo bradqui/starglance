@@ -71,7 +71,7 @@ export interface RShip {
   name: string;
   /** You're in it now. */
   aboard: boolean;
-  /** Ore is mined in it or carried by it, so a job can start from it with none recorded (51A.1).
+  /** Ore is mined in it or carried by it, so a job can start from it with none recorded (503.1).
    * An older agent says neither this nor when it was seen last. */
   quarry?: boolean;
   seen?: number | null;
@@ -118,7 +118,7 @@ export interface SetupRead {
   taken: number;
   /** What was read so far, to send along with the next capture of the same list (decision 475.1). */
   read?: unknown;
-  /** Where the ship's contents and the terminal don't agree, in SCU (decision 51A.1); `was` null: not
+  /** Where the ship's contents and the terminal don't agree, in SCU (decision 503.1); `was` null: not
    * recorded. */
   differs?: Differs[];
   /** With no session running, the ended one that what's more can be added to. */

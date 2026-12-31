@@ -718,7 +718,7 @@ def suggest(
     """What a new job starts from: the ship whose ore it is, and for each of its lines that was read
     whether it goes in, how much and what comes of it. ``ships``: as Refinery's state has them;
     ``ship_id``: the one that's picked, which stays where another one isn't like it more.
-    ``differs``: where the ship's records and the terminal don't agree (decision 51A.1)."""
+    ``differs``: where the ship's records and the terminal don't agree (decision 503.1)."""
     notes: list[Did] = []
     lines: list[dict] = []
     differs: list[dict] = []

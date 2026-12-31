@@ -289,7 +289,7 @@ def test_ore_whose_quality_was_never_entered():
     assert ("Tin", None, 3.76, 0.0) in differs(whole) and ("Tin", 363, None, 2.63) in differs(whole)
 
 
-# ---------------------------------------------------------------- what's in the ship (51A.1)
+# ---------------------------------------------------------------- what's in the ship (503.1)
 
 
 def listed(rows=ROWS, *, inert=None, manifest=None, **kw) -> screen.Setup:

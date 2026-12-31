@@ -2373,7 +2373,7 @@ class Mining(Selling, Changing):
 
     def recount(self, target: str, lines: list, run: str | None = None) -> dict:
         """A refinery terminal's list of what's in a ship, which the player said is right (decision
-        51A.1): Update contents, but of these lines only, and with an Undo. Each goes from ``was``,
+        503.1): Update contents, but of these lines only, and with an Undo. Each goes from ``was``,
         as the player saw it, to ``amount``. ``run``: with no session running, the ended one that
         what's more was mined in (``last_run``)."""
         ship = self.ledger.entry(target, "ship")
