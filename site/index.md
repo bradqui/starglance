@@ -76,6 +76,16 @@ features:
 
 You can try [the cockpit view](https://www.starglance.app/demo/cockpit.html) and [the fleet page](https://www.starglance.app/demo/) in your browser right now. They're running on telemetry we recorded in the game.
 
+## Make it your own
+
+You can build a cockpit of your own: drag in the gauges and panels you want, put them where you want them, and pick how each one is drawn. [Your own layouts](/guide/layouts) has the details.
+
+<Clip name="clip-your-layout" caption="Two gauges are dragged in, and one is drawn as a ring and made narrower by its corner. After Done, the cockpit view is that layout." />
+
+You can make a theme the same way. Start from a ready-made one, then change its colors, panels, gauges, and typefaces. [Your own themes](/guide/themes) has the details.
+
+<Clip name="clip-your-theme" caption="This one starts from Nebula, gets another accent color, and switches to Instrument's gauges. After Done, the cockpit view wears it." />
+
 ## Help and community
 
 If you have a question, a problem, or an idea, come talk to us on the [Starglance Discord](https://discord.gg/FYBs8hhnZG). Other players and the developers are both there.
