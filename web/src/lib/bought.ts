@@ -26,8 +26,9 @@ export interface Purchase {
   name: string | null;
   /** One of `kinds`; null as long as there's no name. */
   kind: string | null;
-  /** The Ledger's own kind for it, as one of your things; null: nobody can say yet. */
-  thing: "item" | "ship" | "commodity" | "refined" | "ore" | null;
+  /** The Ledger's own kind for it, as one of your things, and `piece` for a commodity had by the
+   * piece, as a gem is; null: nobody can say yet. */
+  thing: "item" | "ship" | "commodity" | "refined" | "ore" | "piece" | null;
   /** A commodity's group in the Market; null: it has none (decision 484.1). */
   group?: string | null;
   t: number;
@@ -148,7 +149,7 @@ export const waysIn = (rows: Purchase[], picked: Way | "" = ""): Way[] => WAYS.f
 
 /** What it is: a commodity by its group and label, as everywhere, anything else by its kind here. "": nobody can say. */
 export function sortOf(s: BoughtState, p: Purchase): string {
-  if (p.thing && ["commodity", "refined", "ore"].includes(p.thing)) return commoditySaid(p.group, p.thing);
+  if (p.thing && ["commodity", "refined", "ore", "piece"].includes(p.thing)) return commoditySaid(p.group, p.thing);
   const kind = kindOf(s, p.kind);
   return kind ? kindName(kind) : "";
 }

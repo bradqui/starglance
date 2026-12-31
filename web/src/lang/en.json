@@ -7175,7 +7175,7 @@
   "ledger.bought.about.food": "Anything to eat or drink",
   "ledger.bought.about.wear": "Without armor",
   "ledger.bought.about.decor": "For hangars and ships",
-  "ledger.bought.about.trade": "Metals, gases, and other goods, by the SCU",
+  "ledger.bought.about.trade": "Metals, minerals, gases, plants, and other goods",
   "ledger.bought.about.rest": "Glowsticks and other small things",
   "ledger.bought.about_used.ammo": "Ammunition and magazines. Mark them as {used} in the {tool}",
   "ledger.bought.about_used.meds": "Pens and refills. Mark them as {used} in the {tool}",

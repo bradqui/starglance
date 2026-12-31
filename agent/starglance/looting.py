@@ -33,7 +33,8 @@ moved by a request after it."""
 LISTED_MS = 5_000
 """How far apart the line that lists several things and its request can be."""
 NAMED_MS = 60_000
-"""How long something taken waits for its container to be named."""
+"""How long something taken waits for its container to be named. One that was named before has no
+such limit: a box can be open for minutes before the next thing leaves it."""
 MAX_WAITING, MAX_BOXES = 50, 2_000
 MANY = 5
 """So many lines that should have been read and weren't, before that's said."""
@@ -148,7 +149,7 @@ def parse(line: str) -> Line | None:
         return Line("listed", int(m[1]), what=tuple(what.items()))
     if not (m := _ANSWER.search(said)):
         return Line("odd")
-    return Line("answer", int(m[1]), ok=m[2] == "Succeed")
+    return Line("answer", int(m[1]), ok=m[2].lower() == "succeed")
 
 
 class Hands:

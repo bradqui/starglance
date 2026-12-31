@@ -7,6 +7,7 @@ from starglance.errors import Invalid
 from starglance.gamelog import LogState, parse_line, private
 from starglance.looting import BOX, MANY, NAMED_MS, Hands, Looted, PutBack, Unread, parse
 from starglance.toolkit import Ask
+from starglance_shared.prices import PICKED, Thing
 
 from .test_bought import COOLER, GOODS, MIN, STATION, Book
 from .test_tools import T0
@@ -121,6 +122,41 @@ def test_a_container_can_be_named_after_something_left_it():
     assert hands.take(parse(named()), T + NAMED_MS + 1) == [], "that's another time"
 
 
+def token(word, where, ms=0):
+    said = f"[Example] {word} access token for 'TestPilot' [{ME}] {where}"
+    return f"{stamp(ms)}<Inventory Token Flow> {said}{END}"
+
+
+def test_a_box_can_be_open_for_minutes_before_the_next_thing_leaves_it():
+    """Its name comes once, as it's opened. Two things are two requests, and the second can come
+    right after the first one's answer, or before it."""
+    opened = token("Requesting", f"on Inventory[{BOX}Example_Small_{CRATE}, {CRATE}]")
+    shut = token("Relinquishing", f"on Entity[{BOX}Example_Small_{CRATE}, {CRATE}]")
+    late = 3 * NAMED_MS
+    first, second = asked(), asked("example_gun", 2, req=8)
+    for next_at, answer_at in ((late + 650, late + 630), (late + 600, late + 630)):
+        lines = [
+            (0, opened),
+            (late, first),
+            (answer_at, answered()),
+            (next_at, second),
+            (next_at + 800, answered(req=8)),
+            (next_at + 900, shut),
+        ]
+        hands, out = Hands(), []
+        for at, text in sorted(lines, key=lambda x: x[0]):
+            out += hands.take(parse(text), T + at)
+        assert out == [
+            Looted(T + late, "example_pen", 1),
+            Looted(T + next_at, "example_gun", 2),
+        ]
+
+
+def test_the_answer_is_the_same_word_in_small_letters():
+    assert came(named(), asked(), answered(result="succeed")) == came(named(), asked(), answered())
+    assert came(named(), asked(), answered(result="failed")) == []
+
+
 def test_several_at_once_say_what_and_not_how_many():
     many = (named(), asked("NULL", 0), listed("example_pen", "example_gun", "example_pen"))
     want = [Looted(T + 1000, "example_pen", 2, True), Looted(T + 1000, "example_gun", 1, True)]
@@ -227,6 +263,29 @@ def test_loot_of_a_tracked_kind_is_on_you_and_all_of_it_is_listed(bag):
     bag.do("track", item=PEN, on=True)
     bag.loot("example_pen")
     assert bag.things()["Example Pen"][1] == 1, "from now on"
+
+
+def test_what_is_had_by_the_piece_is_a_commodity_as_in_the_rest_of_the_ledger(bag):
+    """A gem or a plant is an item to the game's files, and a kind of its own there."""
+    fang = f"{'9' * 8}-0000-4000-8000-000000000001"
+    was = {"name": "Example Fang", "kind": "rest", "cls": "Example_Fang"}
+    bag.shop.know(ALL | {fang: was})
+    bag.loot("example_fang")
+    assert (bag.row["kind"], bag.row["thing"], bag.row["group"]) == ("rest", "item", None)
+    bag.shop.know(ALL | {fang: was | {"piece": True, "matter": True}})
+    bag.shop.name_goods([Thing("uex-c1", "Example Fang", "Commodities", "Natural", form=PICKED)])
+    row = bag.row
+    assert (row["kind"], row["thing"], row["group"]) == ("trade", "piece", "Natural")
+    assert not row["tracked"] and not bag.things()
+    bag.do("track_kind", kind="trade", on=True)
+    bag.loot("example_fang", 2)
+    assert bag.things() == {"Example Fang": ("item", 2, "On me")}
+    (thing,) = bag.c.state()["things"]
+    assert thing["piece"] and thing["group"] == row["group"]
+    bag.do("track", item=fang, on=False)
+    assert [x["kind"] for x in bag.state["own"]] == ["trade"]
+    bag.do("track_kind", kind="trade", on=False)
+    assert bag.state["own"] == [], "its own choice says the same now"
 
 
 def test_the_same_line_again_is_the_same_loot(bag):

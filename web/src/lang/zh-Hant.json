@@ -7136,7 +7136,7 @@
   "ledger.bought.about.food": "一切吃的和喝的",
   "ledger.bought.about.wear": "不含盔甲",
   "ledger.bought.about.decor": "機庫和艦船用",
-  "ledger.bought.about.trade": "金屬、氣體和其他大宗商品，按 SCU 計",
+  "ledger.bought.about.trade": "金屬、礦物、氣體、植物和其他大宗商品",
   "ledger.bought.about.rest": "螢光棒和其他小東西",
   "ledger.bought.about_used.ammo": "彈藥和彈匣。請在 {tool} 中標記為「{used}」",
   "ledger.bought.about_used.meds": "醫療筆和補充包。請在 {tool} 中標記為「{used}」",
