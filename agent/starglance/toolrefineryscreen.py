@@ -22,14 +22,14 @@ from statistics import median
 from typing import TYPE_CHECKING
 
 from . import toolshots
-from .errors import Did, Names, did, telling
+from .errors import AnyOf, Did, Invalid, Names, did, telling
 from .ocr import Box, Reader
 from .placelist import fold
 from .readscreen import Line, Panel
 from .screenshots import NoScreenshot, Part
 from .screenshots import read as read_part
 from .screentext import apart, nearest, on_rows, slope, straight, whole
-from .toolmaterials import INERT, ORES, UNKNOWN
+from .toolmaterials import INERT, ORES, UNKNOWN, unknown_ore
 
 if TYPE_CHECKING:
     from .localserver import LocalServer
@@ -91,7 +91,11 @@ def carried(setup: Setup) -> dict:
     it, and nobody else."""
     return {
         "going": setup.going,
+        "manifest": setup.manifest,
+        "inert": setup.inert,
         "cost": setup.cost,
+        "minutes": setup.minutes,
+        "process": setup.process,
         "rows": [[r.what, r.sure, r.quality, r.amount, r.out] for r in setup.rows],
         "place": setup.place,
         "bonuses": setup.bonuses,
@@ -110,23 +114,59 @@ def go_on(setup: Setup, before: object) -> None:
         return
     if None not in (setup.cost, before.get("cost")) and setup.cost != before.get("cost"):
         return
+    setup.manifest = _count(before, "manifest") if setup.manifest is None else setup.manifest
+    setup.inert = _count(before, "inert") if setup.inert is None else setup.inert
     now = {(r.what, r.quality): r for r in setup.rows}
     missing = []
-    for b in before.get("rows")[:200] if isinstance(before.get("rows"), list) else []:
+    for b in _rows_of(before):
+        if (same := now.get((b.what, b.quality))) is None:
+            missing.append(b)
+        else:
+            same.amount = b.amount if same.amount is None else same.amount
+            same.out = b.out if same.out is None else same.out
+    setup.rows = missing + setup.rows
+
+
+def _count(sent: dict, name: str) -> int | None:
+    """One of the terminal's figures, as a page sends it back."""
+    n = sent.get(name)
+    ok = isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 10_000_000
+    return n if ok else None
+
+
+def _rows_of(sent: dict) -> list[Row]:
+    out = []
+    for b in sent.get("rows")[:200] if isinstance(sent.get("rows"), list) else []:
         match b:
             case [
                 str(what),
                 bool(sure),
                 int() | None as quality,
                 int() | None as amount,
-                int() | None as out,
+                int() | None as out_,
             ]:
-                if (same := now.get((what, quality))) is None:
-                    missing.append(Row(what[:80], sure, quality, amount, out))
-                else:
-                    same.amount = amount if same.amount is None else same.amount
-                    same.out = out if same.out is None else same.out
-    setup.rows = missing + setup.rows
+                out.append(Row(what[:80], sure, quality, amount, out_))
+    return out
+
+
+def restored(sent: object) -> Setup:
+    """All that was read, back from the page (``carried``): only what can be one is taken."""
+    from .toolrefinery import MAX_MINUTES, PROCESSES, _num
+
+    if not isinstance(sent, dict) or not (rows := _rows_of(sent)):
+        raise Invalid("Bad request.", "request.bad")
+    place, process = sent.get("place"), sent.get("process")
+    return Setup(
+        place=place[:80] if isinstance(place, str) else "",
+        process=process if process in PROCESSES else None,
+        cost=_count(sent, "cost"),
+        minutes=_num(sent.get("minutes"), MAX_MINUTES),
+        going=_count(sent, "going"),
+        manifest=_count(sent, "manifest"),
+        inert=_count(sent, "inert"),
+        rows=rows,
+        bonuses=bonuses_of(sent.get("bonuses")),
+    )
 
 
 def bonuses_of(some: object) -> dict[str, int]:
@@ -547,23 +587,144 @@ def _time(minutes: float) -> str:
     return " ".join(f"{n}{unit}" for n, unit in parts if n)
 
 
+def _ore(ship: dict) -> list[dict]:
+    return [ln for ln in ship["lines"] if ln["kind"] == "ore"]
+
+
+def _whose(rows: list[Row], ships: list[dict], picked: str) -> tuple[dict, dict[int, dict]] | None:
+    """The ship whose ore it is, with its line for each row. Ore of the same quality tells ships
+    apart, so one that has more of that than the picked one is it. With none anywhere it's the one
+    that's picked, else you're in, else were in last: one with nothing recorded is as likely."""
+    some = [
+        (s, _match(rows, _ore(s))) for s in ships if _ore(s) or s.get("quarry") or s["id"] == picked
+    ]
+
+    def like(x: tuple[dict, dict[int, dict]]) -> tuple:
+        s, found = x
+        same = sum(None not in (rows[n].quality, ln["quality"]) for n, ln in found.items())
+        return same, s["id"] == picked, len(found), s["aboard"], s.get("seen") or 0
+
+    return max(some, key=like) if some else None
+
+
+def _differs(
+    setup: Setup, ship: dict, found: dict[int, dict]
+) -> tuple[list[dict], list[Did], set[int]]:
+    """What the terminal says is in the ship and the records don't, each line with what it ``was``
+    and is (SCU), and what to say of the rest. A line is only taken away when the whole list was
+    read, and one that was matched to a misread quality stays as it is. The terminal shows ore until
+    the order is confirmed in the game, so what's in a job already isn't in the ship again: the last
+    thing returned is the rows that are."""
+    notes: list[Did] = []
+    lines: list[dict] = []
+    ore = _ore(ship)
+    refining: dict[tuple[str, int | None], float] = {}
+    for ln in ship.get("refining", ()):
+        at = (ln["what"], ln["quality"])
+        refining[at] = refining.get(at, 0.0) + ln["amount"]
+    free = [ln for ln in ore if not any(ln is x for x in found.values())]
+    held = {(ln["what"], ln["quality"]) for ln in ore}
+
+    def differs(what: str, kind: str, quality: int | None, was: float | None, now: float) -> None:
+        lines.append({"what": what, "kind": kind, "quality": quality, "was": was, "amount": now})
+
+    def clear(n: int, row: Row) -> bool:
+        again = any((r.what, r.quality) == (row.what, row.quality) for r in setup.rows[:n])
+        named = row.sure and row.quality is not None and (row.what, row.quality) not in held
+        return row.amount is not None and (n in found or named and not again)
+
+    unclear = {n for n, row in enumerate(setup.rows) if not clear(n, row)}
+    whole = (
+        setup.manifest is not None
+        and not unclear
+        and abs(setup.manifest - sum(r.amount or 0 for r in setup.rows)) <= len(setup.rows)
+    )
+    # Ore with no quality entered may be the very ore that was read: added, it'd count twice.
+    in_job: set[int] = set()
+    unsorted = set() if whole else {ln["what"] for ln in free if ln["quality"] is None}
+    for n, row in enumerate(setup.rows):
+        if n in unclear or row.amount is None:
+            continue
+        line = found.get(n)
+        if line is not None and _near(row, line):
+            continue
+        its = (line["what"], line["quality"]) if line is not None else (row.what, row.quality)
+        if its in refining:
+            aboard = line["amount"] if line is not None else 0.0
+            if _near(row, {"amount": refining[its] + aboard}):
+                in_job.add(n)
+                continue
+        if line is not None:
+            differs(line["what"], "ore", line["quality"], line["amount"], row.amount / 100)
+            continue
+        if not row.amount or row.what in unsorted:
+            continue
+        differs(row.what, "ore", row.quality, None, row.amount / 100)
+        off = {ln["quality"] for ln in free if ln["what"] == row.what} - {None}
+        if off := sorted(q for q in off if _digit_off(row.quality or 0, q)):
+            notes.append(
+                did(
+                    "{what} read as {quality}. You have {what} {had}. Check which "
+                    "one the game shows.",
+                    "capture.note_one_digit_off",
+                    what=row.what,
+                    quality=row.quality,
+                    had=AnyOf(off),
+                )
+            )
+    if whole:
+        for ln in free:
+            differs(ln["what"], "ore", ln["quality"], ln["amount"], 0.0)
+    elif free and setup.missing == 0:
+        names = [_named(Row(ln["what"], True, ln["quality"], None, None)) for ln in free]
+        notes.append(
+            did(
+                "In {ship}'s contents, but not read: {lines}. Scroll down in the game and "
+                "capture again to check.",
+                "refinery.note_not_seen",
+                ship=ship["name"],
+                lines=Names(names),
+            )
+        )
+    inert = {"amount": sum(ln["amount"] for ln in ship["lines"] if ln["kind"] == "inert")}
+    if setup.inert is not None and not _near(Row(INERT, True, None, setup.inert, None), inert):
+        differs(INERT, "inert", None, inert["amount"] or None, setup.inert / 100)
+    if in_job:
+        notes.append(
+            did(
+                "In a job already: {lines}.",
+                "refinery.note_in_job",
+                lines=Names([_named(setup.rows[n]) for n in sorted(in_job)]),
+            )
+        )
+    if ore and not found and not in_job:
+        notes.append(
+            did(
+                "None of {ship}'s ore is on the terminal. Check the ship.",
+                "refinery.note_other_ship",
+                ship=ship["name"],
+            )
+        )
+    return lines, notes, in_job
+
+
 def suggest(
-    setup: Setup, ships: list[dict], ship_id: str, places: PlaceList, here: str | None
+    setup: Setup,
+    ships: list[dict],
+    ship_id: str,
+    places: PlaceList,
+    here: str | None,
 ) -> dict:
     """What a new job starts from: the ship whose ore it is, and for each of its lines that was read
     whether it goes in, how much and what comes of it. ``ships``: as Refinery's state has them;
-    ``ship_id``: the one that's picked, which stays where another one isn't like it more."""
-    some = [
-        (len(m := _match(setup.rows, ore)), s["id"] == ship_id, s["aboard"], i, m)
-        for i, s in enumerate(ships)
-        if (ore := [ln for ln in s["lines"] if ln["kind"] == "ore"])
-    ]
+    ``ship_id``: the one that's picked, which stays where another one isn't like it more.
+    ``differs``: where the ship's records and the terminal don't agree (decision 51A.1)."""
     notes: list[Did] = []
     lines: list[dict] = []
+    differs: list[dict] = []
     ship = None
-    if some:
-        *_, i, found = max(some, key=lambda x: (x[0], x[1], x[2], -x[3]))
-        ship = ships[i]
+    if (its := _whose(setup.rows, ships, ship_id)) is not None:
+        ship, found = its
         for n, row in enumerate(setup.rows):
             if (line := found.get(n)) is None:
                 continue
@@ -592,7 +753,17 @@ def suggest(
                     "out": row.out,
                 }
             )
-        gone = [_named(r) for n, r in enumerate(setup.rows) if n not in found and r.out is not None]
+        differs, more, in_job = _differs(setup, ship, found) if setup.rows else ([], [], set())
+        notes += more
+        told = {(x["what"], x["quality"]) for x in differs}
+        gone = [
+            _named(r)
+            for n, r in enumerate(setup.rows)
+            if n not in found
+            and n not in in_job
+            and r.out is not None
+            and (r.what, r.quality) not in told
+        ]
         if gone:
             notes.append(
                 did(
@@ -648,6 +819,7 @@ def suggest(
         "lines": lines,
         "bonuses": setup.bonuses,
         "complete": complete,
+        "differs": differs,
         "notes": notes,
     }
 
@@ -674,11 +846,38 @@ async def capture(
         delay=delay,
     )
     go_on(taken.read, before)
-    state = refinery.state()
-    out = suggest(
-        taken.read, state["ships"], ship_id, refinery.ledger.known_places(), state["here"]
-    )
-    out["read"] = carried(taken.read)
+    out = _answer(refinery, taken.read, ship_id, taken.notes)
     out["taken"] = taken.t
-    out.update(telling("notes", taken.notes + out["notes"]))
     return {"suggestion": out}
+
+
+def fit(refinery: Refinery, ship_id: str, sent: object) -> dict:
+    """What was read before, for this ship and no other, as its contents are now."""
+    ship = next((s for s in refinery.state()["ships"] if s["id"] == ship_id), None)
+    if ship is None:
+        raise Invalid("No such ship.", "mining.no_ship")
+    return {"suggestion": _answer(refinery, restored(sent), ship_id, [], only=ship)}
+
+
+def _answer(
+    refinery: Refinery, setup: Setup, ship_id: str, notes: list[Did], only: dict | None = None
+) -> dict:
+    state = refinery.state()
+    refining: dict[str, list[dict]] = {}
+    for d in refinery.running():
+        refining.setdefault(d["ship"], []).extend(d["lines"])
+    ships = [
+        {**s, "refining": refining.get(s["id"], [])}
+        for s in ([only] if only is not None else state["ships"])
+    ]
+    out = suggest(setup, ships, ship_id, refinery.ledger.known_places(), state["here"])
+    out["read"] = carried(setup)
+    out["session"] = None
+    mining, ship = refinery.sessions.tools.get("mining"), refinery.ledger.entry(out["ship"] or "")
+    more = any(x["amount"] > (x["was"] or 0) for x in out["differs"])
+    if mining is not None and ship is not None and more:
+        out["session"] = mining.last_run(ship)
+    for x in out["differs"]:
+        x.update(unknown_ore(x["what"]))
+    out.update(telling("notes", notes + out["notes"]))
+    return out

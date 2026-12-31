@@ -12,7 +12,7 @@
   import Row from "../../settings/Row.svelte";
   import { t, whole } from "../../../lib/lang/lang.svelte";
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
-  import { byPlace, cameSaid, expected, handoff, left, lineName, materialSlots, matrix, namedIn, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
+  import { byPlace, cameSaid, expected, handoff, left, lineName, materialSlots, matrix, namedIn, names, pickForm, refineryCall, startable, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
   import { followWorks } from "../../../lib/refineries.svelte";
   import { runsLabel, type SalesPart } from "../../../lib/sales";
@@ -145,7 +145,7 @@
   }
   const title = $derived(job ? job.place : stock ? lineName(stock) : t("refinery.new.title"));
   const picked = (kind: string, id: string) => (wide || open) && chosen.kind === kind && (chosen as { id: string }).id === id;
-  const canStart = $derived(writes && refinable(r).length > 0);
+  const canStart = $derived(writes && startable(r).length > 0);
   const progress = (j: RJob) => Math.min(100, Math.max(0, ((now - j.started) / Math.max(1, j.ready_at - j.started)) * 100));
 </script>
 
@@ -201,7 +201,7 @@
       <section class="card panel-frame" aria-label={t("refinery.places.title")}>
         <div class="row">
           <span class="label">{t("refinery.places.title")}</span>
-          {#if writes}<button type="button" class="set-btn small" class:primary={!wide} disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ore")} onclick={() => choose({ kind: "new" })}>{t("refinery.new.open")}</button>{/if}
+          {#if writes}<button type="button" class="set-btn small" class:primary={!wide} disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ships", { tool: t("tool.mining.name") })} onclick={() => choose({ kind: "new" })}>{t("refinery.new.open")}</button>{/if}
         </div>
         {#if !r.jobs.length && !r.stock.length}<p class="muted small">{t("refinery.places.empty")}</p>{/if}
         {#each groups.places as p (p.name.trim().toLowerCase())}
@@ -210,7 +210,7 @@
               <span class="pname">{placeSaid(p.name)}</span>
               {#if p.here}<span class="chip">{t("refinery.place.here")}</span>{/if}
               <span class="num cnt">{#if p.ready}<b class="good">{t("refinery.place.ready", { n: p.ready })}</b>{#if p.jobs.length > p.ready} · {/if}{/if}{#if p.jobs.length > p.ready}{t("refinery.place.running", { n: p.jobs.length - p.ready })}{/if}</span>
-              {#if p.here && writes}<button type="button" class="set-btn small" disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ore")} onclick={() => newAt(p.name)}>{t("refinery.new.here")}</button>{/if}
+              {#if p.here && writes}<button type="button" class="set-btn small" disabled={!canStart} title={canStart ? undefined : t("refinery.new.no_ships", { tool: t("tool.mining.name") })} onclick={() => newAt(p.name)}>{t("refinery.new.here")}</button>{/if}
             </header>
             {#if !p.jobs.length && !p.stock.length}<p class="muted small none">{t("refinery.place.none")}</p>{/if}
             {#each p.jobs as j (j.id)}

@@ -1166,6 +1166,14 @@ class Ledger:
     )
     """What's kept about an entry, besides itself."""
 
+    def holds(self, ship: str) -> list[str]:
+        """A ship itself, and every bag and crate in it."""
+        out = [ship]
+        for eid in out:  # grows as it goes: a crate can hold bags
+            inside = self.entries("bag", "crate", within=eid)
+            out += [r["id"] for r in inside if r["name"] is not None]
+        return out
+
     def picture(self, eid: str) -> dict[str, list[dict]] | None:
         """An entry and all that's kept about it, as it is now: taken before and after a
         change, so that ``put_back`` can take that one back. None: there's no such entry."""
