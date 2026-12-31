@@ -142,6 +142,8 @@ Your lists stay readable if you switch UEX's price lists off, but then there are
 
 Spacedock shows any ship the way it comes, and what else goes on it.
 
+<Clip name="tools/clip-spacedock" caption="A gun is picked on the Origin M80 itself, and two others are tried in its place. The ship's damage per second changes with each." />
+
 - **Pick a ship.** Yours are listed first, with the one you're in at the top, then every ship in your game's files. Type in **Find a ship** to search them. On a narrow screen, the list opens when you click the search field or **Ships**.
 - **Add ship** is for ships you have: the one that's open with one click, or any others you search for, several at once. They're the same ships as in your [Ledger](#ledger), and you can add a second one of a model. **Mark as owned**, beside a ship's name, adds that one.
 - **Its mounts** are in groups: weapons, missiles and bombs, systems, utility, and flight. What sits on another mount hangs from it, like a gun on its gimbal. One you can change looks like a button, with an arrow. One with a lock, marked **Fixed**, can't be changed, though what's on it often can.

@@ -10,7 +10,8 @@ name: Docs site
 # fix to the site between releases, or a release's own site by its tag, for a release whose
 # site wasn't published. "Check only" does all of it but publish, for a commit about to be
 # released too. The demo screenshots and clips are taken fresh each time from the demos; the
-# app ones are committed (site/public/shots/app/, from npm run shots -- app on a PC).
+# app ones are committed (site/public/shots/app/, from npm run shots -- app on a PC), and so are
+# the tools' (site/public/shots/tools/, from npm run shots -- real on a PC with the game).
 #
 # The checks run side by side (decision 351.1): `what` decides which commit and what to check,
 # then the phones (a leg for each screen size), the big screens and the site itself each run

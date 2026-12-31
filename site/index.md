@@ -90,6 +90,12 @@ You can make a theme the same way. Start from a ready-made one, then change its 
 
 <Clip name="clip-your-theme" caption="This one starts from Nebula, gets another accent color, and switches to Instrument's gauges. After Done, the cockpit view wears it." />
 
+## Fit out your ship
+
+Spacedock shows any ship in 3D with everything that fits it. Pick a gun on the ship itself, try another in its place, and see what that does to the ship's figures and what the part costs. [Spacedock](/guide/tools#spacedock) has the details.
+
+<Clip name="tools/clip-spacedock" caption="A gun is picked on the Origin M80 itself, and two others are tried in its place. The ship's damage per second changes with each." />
+
 ## Help and community
 
 If you have a question, a problem, or an idea, come talk to us on the [Starglance Discord](https://discord.gg/FYBs8hhnZG). Other players and the developers are both there.
