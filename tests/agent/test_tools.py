@@ -1,6 +1,7 @@
 """Tool records on the PC (decision 271.1) and activity sessions (decision 271.2)."""
 
 import asyncio
+import re
 import sqlite3
 from datetime import date
 from pathlib import Path
@@ -48,6 +49,13 @@ class Clock:
 
     def __call__(self) -> int:
         return self.t
+
+
+def read_off(got: dict) -> str:
+    """What a reading of the screen says, as text to look through for what must never be in it
+    (a name, a wallet's amount): without the time it was taken and the ids the app made, whose
+    digits are chance and now and then spell the amount looked for."""
+    return re.sub(r"\b[0-9a-f]{32}\b", "", str({**got, "taken": 0}))
 
 
 def keeper(store: ToolStore | None = None, clock: Clock | None = None):

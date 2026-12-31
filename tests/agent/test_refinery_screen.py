@@ -19,7 +19,7 @@ from starglance.toolrefinery import PROCESSES
 from starglance.toolshots import AnyScreen
 from starglance.toolstore import ToolStore
 
-from .test_tools import T0, keeper, snap
+from .test_tools import T0, keeper, read_off, snap
 
 W, H = 1920, 1080
 STATION = "EXAMPLE POINT STATION"
@@ -471,5 +471,5 @@ def test_a_capture_fills_in_a_job_and_saves_nothing(tmp_path):
     assert [x["out"] for x in got["lines"]] == [105, 67, 2, None, 50]
     assert got["taken"] > before * 1000
     assert r.state()["jobs"] == [], "a suggestion: nothing is saved until the player starts it"
-    assert "TestPilot" not in str(got) and "123" not in str(got)
+    assert "TestPilot" not in str(got) and "123" not in read_off(got)
     assert tools.shots.state()["count"] == 1
