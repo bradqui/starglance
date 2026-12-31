@@ -1,4 +1,4 @@
-import { settled, type FleetYards } from "./fleetyardsyes";
+import { modelsShown, settled, type FleetYards } from "./fleetyardsyes";
 import { defaultAlerts, loadAlerts, type Alerts } from "./alerts";
 import type { Destroyed } from "./format";
 import type { Focus } from "./phase";
@@ -11,6 +11,7 @@ import { isThemeId } from "./look/id";
 import { readAngle, type Angle } from "./holo/angle";
 import { readDocked, type ActionsAlign, type ActionsDock, type Docked } from "./actions/dock";
 import { PREFS_KEY, readChoice } from "./lang/choice";
+import { keepPrefs, keptPrefs, WHOLE_KEY } from "./saved";
 import { showChoice } from "./lang/choose";
 import { lang } from "./lang/lang.svelte";
 import { BUTTONS_FOR, type ButtonsFor } from "./touch.svelte";
@@ -144,10 +145,29 @@ export function defaultPrefs(): Prefs {
 
 function load(): Prefs {
   try {
-    return parsePrefs(JSON.parse(localStorage.getItem(KEY) ?? "null"));
+    return parsePrefs(keptPrefs());
   } catch {
     return defaultPrefs();
   }
+}
+
+/** Kept by another version, and nothing this one knows: it stays (decision 501.1). */
+function unknown(): Record<string, unknown> {
+  const known = defaultPrefs();
+  return Object.fromEntries(Object.entries(keptPrefs() ?? {}).filter(([k]) => !(k in known) && k !== "caution"));
+}
+
+/** What 1.6.0 and before make of what they don't have, so what's changed there can be told from
+ * what they only couldn't read. Whether ships come from FleetYards is one switch here and a way
+ * to draw them there: written as they're drawn, so a no is a no there too. */
+const forOlder = (p: Prefs) => ({ shipModels: modelsShown(p) });
+function leftByOlder(p: Prefs): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!Object.hasOwn(THEME_BY_ID, p.theme)) out.theme = DEFAULT_THEME;
+  if (p.layout === "custom") out.layout = DEFAULT_LAYOUT;
+  if (p.actionsCols > 4) out.actionsCols = 3;
+  if (p.actionsRows > 3) out.actionsRows = 2;
+  return out;
 }
 
 /** Saved preferences, checked field by field (anything unknown takes its default). */
@@ -239,7 +259,7 @@ export class PrefsStore {
       return;
     }
     try {
-      localStorage.setItem(KEY, JSON.stringify(this.value));
+      keepPrefs({ ...unknown(), ...this.value }, forOlder(this.value), leftByOlder(this.value));
     } catch {
       /* storage unavailable: preferences last until the page closes */
     }
@@ -249,7 +269,9 @@ export class PrefsStore {
    * Actions pop-out): take them, or the next change here would put the old ones back. */
   follow(): () => void {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === KEY && e.newValue && e.newValue !== JSON.stringify(this.value)) this.value = load();
+      if ((e.key !== KEY && e.key !== WHOLE_KEY) || !e.newValue) return;
+      const theirs = load();
+      if (JSON.stringify(theirs) !== JSON.stringify(this.value)) this.value = theirs;
     };
     addEventListener("storage", onStorage);
     return () => removeEventListener("storage", onStorage);

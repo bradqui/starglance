@@ -36,6 +36,8 @@ Your fleet's hub can be on a different channel than you are, and everything stil
 
 Choose **Stable** under **Settings → Agent → Updates**. You stay on the beta you have until a Stable release is newer, or you can choose **Go back** to install the latest Stable release right away. Your settings and fleet links stay either way.
 
+An older version doesn't have what came after it. Going back to 1.6.0, that's the tools, other languages, custom layouts, and your own themes. It leaves what you saved there alone, and it's all back when you update again.
+
 If a beta is broken enough that you can't get to Settings, you have three more ways back:
 
 1. Right-click Starglance's icon in the tray and choose **Go back to Stable…**
