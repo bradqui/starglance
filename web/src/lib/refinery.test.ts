@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
 import type { MLine } from "./mining";
 import type { Materials } from "./tools.svelte";
-import { byPlace, cscu, expected, left, lineName, materialSlots, matrix, namedIn, names, parseCscu, parseTime, type RefineryState, type RJob, type RLine, type RStock } from "./refinery";
+import { byPlace, cscu, expected, left, lineName, materialSlots, matrix, namedIn, names, parseCscu, parseTime, withSetup, type NewJobForm, type RefineryState, type RJob, type RLine, type RStock, type SetupRead } from "./refinery";
 
 const H = 3600000;
 const line = (what: string, amount: number, exp: number | null, quality: number | null = 600): RLine => ({ id: what, what, quality, amount, expected: exp, got: null });
@@ -83,5 +83,24 @@ describe("an ore that couldn't be named (decision 375.1)", () => {
     expect([lineName(marked), names(r.jobs[0].lines)]).toEqual(["Minerai inconnu (lu Jheph) 510", "Minerai inconnu (lu Jheph), Gold"]);
     expect(namedIn(r).get(odd)).toMatchObject({ unknown: true, read: "Jheph" });
     expect(lineName(line(odd, 1, null, 510))).toBe(`${odd} 510`);
+  });
+});
+
+describe("what was read on the terminal, in a new job", () => {
+  const ore = (what: string, quality: number | null, amount: number, kind = "ore"): MLine => ({ what, kind, quality, amount });
+  const ship = { id: "s1", lines: [ore("Gold", 553, 2.163), ore("Gold", 892, 5), ore("Tin", 363, 2.63), ore("Inert material", null, 9, "inert")] };
+  const typed: NewJobForm = { ship: "s2", place: "Typed", process: "Typed Process", time: "1h", cost: "5", lines: { "ore|Iron|1": { on: false } } };
+  const read = (o: Partial<SetupRead>): SetupRead => ({ ship: "s1", place: "Example Point", process: "Dinyx Solventation", time: "2h 35m", cost: 363, lines: [], complete: true, notes: [], taken: 0, ...o });
+  const gold = [{ what: "Gold", kind: "ore", quality: 553, on: true, amount: null, out: 105 }, { what: "Gold", kind: "ore", quality: 892, on: true, amount: 137, out: 67 }];
+  it("fills in everything, and what isn't on the list doesn't go in", () => {
+    const f = withSetup(typed, read({ lines: gold }), ship);
+    expect({ ...f, lines: 0 }).toEqual({ ship: "s1", place: "Example Point", process: "Dinyx Solventation", time: "2h 35m", cost: "363", lines: 0 });
+    expect(f.lines).toEqual({ "ore|Gold|553": { on: true, out: "105" }, "ore|Gold|892": { on: true, amount: "137", out: "67" }, "ore|Tin|363": { on: false } });
+  });
+  it("leaves alone what wasn't read", () => {
+    const f = withSetup(typed, read({ place: null, process: null, time: null, cost: null, ship: null }), undefined);
+    expect(f).toEqual(typed);
+    const some = withSetup(typed, read({ lines: gold, complete: false }), ship);
+    expect(some.lines["ore|Tin|363"], "the list goes on, and it may be there").toBeUndefined();
   });
 });

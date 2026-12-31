@@ -97,6 +97,13 @@ class Reader:
                     boxes.append(Box(x0, y0, x1, y1, text, score))
             return sorted(boxes, key=lambda b: (b.y0, b.x0))
 
+    def line(self, image) -> tuple[str, float]:
+        """What one line says, and how sure that is, where it's known that there is one: a digit
+        by itself is too small for the first model to find."""
+        with self._lock:
+            self._load()
+            return self._recognise(image.convert("RGB"))
+
     # ---------------------------------------------------------------- finding lines
 
     def _find(self, rgb) -> list[tuple[int, int, int, int]]:

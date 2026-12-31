@@ -4,10 +4,11 @@
   import { age, days } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { snug } from "../../../lib/snug.svelte";
-  import { contracts, findTracks, findUntold, nothing, type Faction, type ReputationState } from "../../../lib/reputation";
+  import { contracts, findTracks, findUntold, nothing, type Faction, type RankRead, type ReputationState } from "../../../lib/reputation";
   import FactionRow from "./FactionRow.svelte";
+  import RankCapture from "./RankCapture.svelte";
 
-  let { s, all, failed, q, now, chosen, onpick }: { s: ReputationState; all: Faction[] | null; failed: boolean; q: string; now: number; chosen: string | null; onpick: (key: string) => void } = $props();
+  let { s, all, failed, q, now, chosen, writes = false, onpick, onread }: { s: ReputationState; all: Faction[] | null; failed: boolean; q: string; now: number; chosen: string | null; writes?: boolean; onpick: (key: string) => void; onread?: (r: RankRead) => void } = $props();
 
   let tab = $state<"yours" | "all">("yours");
   const every = $derived(tab === "all" && !!all);
@@ -26,6 +27,7 @@
       </span>
     {/if}
   </div>
+  {#if writes && onread}<RankCapture {onread} />{/if}
 </div>
 <div class="list">
   {#if unsure.length && !every}

@@ -65,6 +65,23 @@ def job(tools, ship, lines, **kw):
     return tools.tool("refinery").state()["jobs"][-1]
 
 
+def test_a_job_keeps_the_bonuses_that_were_read_with_it(two_runs):
+    """Ore by ore, each with when (decision 481.1), and only what can be one."""
+    tools, ships, clock, *_ = two_runs
+    r, ship = tools.tool("refinery"), ships["Prospector"]
+    ask = {"action": "start", "ship": ship, "place": "HUR-L1", "process": "Dinyx Solventation"}
+    ask |= {"minutes": 90, "lines": [line(Q7, 1)]}
+    r.do_start(Ask(ask, None))
+    assert r.bonuses() == {}
+    first = clock.t
+    r.do_start(Ask({**ask, "bonuses": {"Iron": 8, "Gold": -3}}, None))
+    clock.t += HOUR
+    r.do_start(Ask({**ask, "bonuses": {"Gold": 12, "Nonsense": 5, "Tin": "4", "Ice": 400}}, None))
+    assert r.bonuses() == {"HUR-L1": {"Iron": [8, first], "Gold": [12, clock.t]}}
+    r.do_start(Ask({**ask, "bonuses": ["Gold", 5]}, None))
+    assert r.bonuses()["HUR-L1"]["Gold"] == [12, clock.t]
+
+
 def test_a_job_takes_ore_out_of_the_ship_and_keeps_its_runs(two_runs):
     tools, ships, _, a, b = two_runs
     m = tools.tool("mining")

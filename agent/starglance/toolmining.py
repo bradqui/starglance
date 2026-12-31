@@ -38,10 +38,9 @@ import json
 import math
 import sqlite3
 import uuid
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences, tenth
+from .errors import Did, Invalid, Names, Own, auec, did, plain, scu, sentences
 from .gamelog import Boarding
 from .shipfacts import Bag
 from .toolchanges import Changing, Said, Touched
@@ -876,19 +875,52 @@ class Mining(Selling, Changing):
         wait = ask.body.get("delay")
         number = isinstance(wait, int | float) and not isinstance(wait, bool)
         delay = float(wait) if number and 0 < wait <= 10 else 0.0
-        return await toolcapture.capture(self, ask.desk, ask.text("ship"), press=True, delay=delay)
+        return await toolcapture.capture(
+            self,
+            ask.desk,
+            ask.text("ship"),
+            press=True,
+            delay=delay,
+            before=ask.body.get("before"),
+        )
 
     async def do_read(self, ask: Ask) -> dict:
         """The newest screenshot, nothing pressed."""
         from . import toolcapture
 
-        return await toolcapture.capture(self, ask.desk, ask.text("ship"), press=False)
+        return await toolcapture.capture(
+            self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
+        )
+
+    async def do_sale_capture(self, ask: Ask) -> dict:
+        """The trading console's offer for the ore in a ship, read into the form for its sale
+        (decision 478.1); ``delay``: as Capture Cargo's."""
+        from . import toolsalescreen
+
+        wait = ask.body.get("delay")
+        number = isinstance(wait, int | float) and not isinstance(wait, bool)
+        return await toolsalescreen.capture(
+            self,
+            ask.desk,
+            ask.text("ship"),
+            press=True,
+            delay=float(wait) if number and 0 < wait <= 10 else 0.0,
+            before=ask.body.get("before"),
+        )
+
+    async def do_sale_read(self, ask: Ask) -> dict:
+        """The same from the newest screenshot, nothing pressed."""
+        from . import toolsalescreen
+
+        return await toolsalescreen.capture(
+            self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
+        )
 
     def do_captures_delete(self, ask: Ask) -> dict:
-        return self.captures_delete()
+        return self.done(self.sessions.shots.delete_all())
 
     def do_captures_auto(self, ask: Ask) -> dict:
-        return self.auto_delete_set(bool(ask.body.get("on")))
+        return self.done([self.sessions.shots.auto_delete_set(bool(ask.body.get("on")))])
 
     # ------------------------------------------------------------ what the game says
 
@@ -2548,160 +2580,10 @@ class Mining(Selling, Changing):
 
     # ------------------------------------------------------------ Capture Cargo's screenshots
 
-    def capture_kept(self, path: Path, size: int, t: int) -> None:
-        """A screenshot Capture Cargo had the game take (decision 280.3): remembered, so it
-        can be deleted later, and only ever it. One the player took is never recorded."""
-        if self.store.newer:
-            return
-        value = {"size": size, "t": t, "session": self.session()}
-        with self.store.write() as db:
-            db.execute(
-                "INSERT OR REPLACE INTO private (tool, name, key, value, updated) "
-                "VALUES ('mining', 'capture', ?, ?, ?)",
-                (str(path), json.dumps(value), t),
-            )
-
-    def _captures(self) -> list[tuple[Path, dict]]:
-        rows = self.db.execute(
-            "SELECT key, value FROM private WHERE tool = 'mining' AND name = 'capture' "
-            "ORDER BY updated"
-        ).fetchall()
-        return [(Path(r["key"]), json.loads(r["value"])) for r in rows]
-
-    @property
-    def auto_delete(self) -> bool:
-        """Delete each screenshot Capture Cargo takes once it's read (off by default)."""
-        row = self.db.execute(
-            "SELECT value FROM private WHERE tool = 'mining' AND name = 'setting' "
-            "AND key = 'delete_captures'"
-        ).fetchone()
-        return bool(row and row["value"] == "1")
-
-    def auto_delete_set(self, on: bool) -> dict:
-        with self.store.write() as db:
-            db.execute(
-                "INSERT OR REPLACE INTO private (tool, name, key, value, updated) "
-                "VALUES ('mining', 'setting', 'delete_captures', ?, ?)",
-                ("1" if on else "0", self._now()),
-            )
-        if on:
-            return self.done(
-                [
-                    did(
-                        "Each screenshot Capture Cargo takes is deleted once it's read.",
-                        "mining.did_captures_deleted_once_read",
-                    )
-                ]
-            )
-        return self.done(
-            [
-                did(
-                    "Screenshots Capture Cargo takes are kept until you delete them.",
-                    "mining.did_captures_kept",
-                )
-            ]
-        )
-
-    @staticmethod
-    def delete_capture(path: Path, size: int | None) -> bool:
-        """Delete one of Capture Cargo's screenshots: only from a screenshots folder, and
-        only while it's the file that was taken (its size unchanged). True when it's gone."""
-        if path.parent.name.lower() != "screenshots":
-            return False
-        try:
-            if size is not None and path.stat().st_size != size:
-                return False  # not the file we took any more: leave it
-            path.unlink()
-        except FileNotFoundError:
-            return True
-        except OSError:
-            return False
-        return True
-
-    def captures_delete(self) -> dict:
-        """Delete every screenshot Capture Cargo took that's still there."""
-        gone = kept = 0
-        freed = 0
-        done: list[str] = []
-        for path, v in self._captures():
-            size = v.get("size")
-            there = path.exists()
-            if not there or self.delete_capture(path, size):
-                done.append(str(path))
-                if there:
-                    gone += 1
-                    freed += size or 0
-            else:
-                kept += 1
-        if done:
-            with self.store.write() as db:
-                db.executemany(
-                    "DELETE FROM private WHERE tool = 'mining' AND name = 'capture' AND key = ?",
-                    [(k,) for k in done],
-                )
-        if gone == 1:
-            lines = [
-                did(
-                    "Deleted {count} screenshot Capture Cargo took ({mb1} MB).",
-                    "mining.did_capture_deleted",
-                    count=gone,
-                    mb1=tenth(freed / 1_048_576),
-                )
-            ]
-        elif gone:
-            lines = [
-                did(
-                    "Deleted {count} screenshots Capture Cargo took ({mb1} MB).",
-                    "mining.did_captures_deleted",
-                    count=gone,
-                    mb1=tenth(freed / 1_048_576),
-                )
-            ]
-        else:
-            lines = [did("No screenshots of Capture Cargo's to delete.", "mining.did_no_captures")]
-        if kept:
-            lines.append(
-                did(
-                    "{count} couldn't be deleted (changed, or Windows refused): left as they are.",
-                    "mining.did_captures_not_deleted",
-                    count=kept,
-                )
-            )
-        return self.done(lines)
-
-    def captures_state(self) -> dict:
-        items = [(p, v) for p, v in self._captures() if p.exists()]
-        sid = self.session()
-        return {
-            "count": len(items),
-            "bytes": sum(v.get("size") or 0 for _, v in items),
-            "session": sum(1 for _, v in items if sid and v.get("session") == sid),
-            "auto_delete": self.auto_delete,
-        }
-
     def session_ended(self, sid: str) -> None:
         """At a session's end, say how many of Capture Cargo's screenshots it left, quietly:
         a line, and the Screenshots card's button, never a question."""
-        items = [(p, v) for p, v in self._captures() if v.get("session") == sid and p.exists()]
-        if items:
-            n = len(items)
-            mb = sum(v.get("size") or 0 for _, v in items) / 1_048_576
-            if n == 1:
-                said = did(
-                    "Capture Cargo took {count} screenshot this session ({mb1} MB): "
-                    "delete them under Screenshots.",
-                    "mining.did_session_capture",
-                    count=n,
-                    mb1=tenth(mb),
-                )
-            else:
-                said = did(
-                    "Capture Cargo took {count} screenshots this session ({mb1} MB): "
-                    "delete them under Screenshots.",
-                    "mining.did_session_captures",
-                    count=n,
-                    mb1=tenth(mb),
-                )
+        if (said := self.sessions.shots.left_by(sid)) is not None:
             self.done([said])
 
     # ------------------------------------------------------------ rates
@@ -2954,6 +2836,6 @@ class Mining(Selling, Changing):
             "undo": self.undo_state(),
             **self.sales_state(),
             "sold_ore": self.unsaid_sale(),
-            "captures": self.captures_state(),
+            "captures": self.sessions.shots.state(self.session()),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

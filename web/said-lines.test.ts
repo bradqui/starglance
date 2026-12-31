@@ -86,7 +86,7 @@ describe("what a tool said it did (lib/told.ts)", () => {
     expect(didSay(unread, CAME)()).toBe("SCU non lus pour Gold 640, Quartz. Saisissez-les vous-même.");
     expect(didSay(metals, CAME)()).toBe("Une partie de ses matériaux (Titanium, Copper et Glowstone) n’était pas affectée ici.");
     expect(didSay(rest, CAME)()).toBe("0,5\u00a0SCU affectés ici. Vous gardez le reste.");
-    expect(didSay(shots, CAME)()).toBe("2 captures d’écran prises par Capture Cargo supprimées (1,5\u00a0Mo).");
+    expect(didSay(shots, CAME)()).toBe("2 captures d’écran prises par le jeu pour Starglance supprimées (1,5\u00a0Mo).");
     showWords("de", []);
     // (No German for these yet: English words, the language's own numbers and lists.)
     expect(one()).toBe("Removed Pod 1, Pod 2 und Spare. 4,00 SCU in them is lost; what you mined still counts.");

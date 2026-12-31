@@ -15,6 +15,8 @@ export interface Works {
   away: number | null;
   /** In percent, by ore. An ore that isn't there has no bonus. */
   bonus: Record<string, number>;
+  /** Of those, the ones you read there yourself (decision 481.1), each with when. */
+  read?: Record<string, number>;
   /** When the oldest of its bonuses was reported. */
   t: number;
   /** Before the version that's live now came out. */
@@ -112,6 +114,13 @@ export function best(known: KnownWorks, load: Load[]): Best | null {
     unpriced,
     unlisted: load.map((l) => l.what).filter((o) => !known.refineries.some((w) => o in w.bonus)),
   };
+}
+
+/** Which of some ore's bonuses there you read yourself, and when the first of them was; null for
+ * none. `all`: of every one of them, so nothing counts there that players reported. */
+export function readBy(w: Works, load: Load[]): { ores: string[]; t: number; all: boolean } | null {
+  const ores = load.map((l) => l.what).filter((o) => w.read?.[o]);
+  return ores.length ? { ores, t: Math.min(...ores.map((o) => w.read![o])), all: ores.length === load.length } : null;
 }
 
 /** How much of the ore came back in your last job with every yield entered, without the bonuses

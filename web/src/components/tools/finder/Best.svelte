@@ -5,7 +5,7 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import T from "../../T.svelte";
 
-  let { offers, patch, now }: { offers: Offer[]; patch: string | null | undefined; now: number } = $props();
+  let { offers, each = false, patch, now }: { /** All for one of it, or all by the SCU. */ offers: Offer[]; /** It can be had both ways, so a price for one says so. */ each?: boolean; patch: string | null | undefined; now: number } = $props();
   const sum = $derived(best(offers));
   /** Each one's label is `market.best.<id>`. */
   const shown = $derived.by((): { id: "near" | "low" | "both"; o: Offer }[] => {
@@ -32,7 +32,7 @@
               {#snippet day(words: string)}<span class="sub">{words}</span>{/snippet}
             </T>
           {:else}
-            <b class="price num">{price(s.o.price)}</b>{#if s.o.box}&nbsp;<span class="sub">{t("market.scu.per")}</span>{/if}
+            <b class="price num">{price(s.o.price)}</b>{#if s.o.box || each}&nbsp;<span class="sub">{s.o.box ? t("market.scu.per") : t("market.each")}</span>{/if}
           {/if}
         </span>
         <span class="sub">{t("market.offer.at", { shop: s.o.shop, where: whereabouts(s.o) })}</span>
