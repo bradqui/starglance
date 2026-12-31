@@ -166,6 +166,8 @@ npm run dev                  # the site with live reload on http://localhost:517
 
 The demo screenshots and clips are made fresh on every deploy, so they always match the release. The screens the demos can't show (Agent settings, problem reports, the hub's admin) come from a real agent and test hub: `npm run shots -- app` runs both in a temporary folder, with a made-up handle and PC name, and writes `site/public/shots/app/`, which is committed. Run it after changing those screens, and look at every picture before committing it.
 
+The tools' pictures show real ships, prices, and game data (decision 505.1), so they can't be made from what's in this repository, or in a workflow. They're taken on a PC that has the game: `SHOTS_HOME=<folder> SHOTS_GAME=<the game's LIVE folder> npm run shots -- real`, where the first is a Starglance data folder of its own, made ready by hand (UEX's price lists switched on, FleetYards said yes to, the tools filled in with made-up records). The script copies it and gives the agent a made-up game folder with a link to the game's data file, so the pictures have the game's ships and parts and nothing of what the PC's player did. It writes `site/public/shots/tools/`. Look at every picture before committing it, for a handle, a PC's name, or a folder, and for more of the game's own text than a line or two.
+
 When a feature changes, change its page in `site/` in the same pull request.
 
 `site/package.json` overrides Vite to 6.4 or later: VitePress 1.6 asks for Vite 5, whose last release has known security holes in its dev server, and it builds and serves fine on Vite 6. Drop the override when VitePress 2 is released and you move to it.

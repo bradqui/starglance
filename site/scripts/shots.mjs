@@ -691,7 +691,7 @@ async function appShots(browser) {
   }
 }
 
-// -- the tools, on real data (decision NNN.1)
+// -- the tools, on real data (decision 505.1)
 
 // A picture of the app on the website may show real ships, prices, and game data: FleetYards'
 // 3D ships and pictures, UEX's price lists, and what the agent reads from the game's own files.
