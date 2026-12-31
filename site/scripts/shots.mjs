@@ -91,11 +91,40 @@ async function tidy(page) {
 
 async function shot(page, name, opts = {}) {
   if (name.startsWith("app/")) await tidy(page);
+  await shipsIn(page);
   const file = path.join(OUT, `${name}.jpg`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const target = opts.el ? page.locator(opts.el).first() : page;
   await target.screenshot({ path: file, type: "jpeg", quality: 88, ...(opts.el ? {} : { fullPage: false }) });
   console.log(`  ${name}.jpg  ${Math.round(fs.statSync(file).size / 1024)} KB`);
+}
+
+// -- FleetYards' ships, in every picture and clip (decisions 53 and 505.1)
+
+/** The yes to FleetYards (decision 394.1), as a page finds it when it starts: whoever takes
+ * these pictures gives it, for every page of this browser, so no picture or clip shows the
+ * ship we drew ourselves or the question. What else the browser keeps stays as it is. */
+async function sayYes(ctx) {
+  await ctx.addInitScript(() => {
+    try {
+      const kept = JSON.parse(localStorage.getItem("ft.prefs.v1") || "{}");
+      if (kept.fleetyards === "on") return;
+      localStorage.setItem("ft.prefs.v1", JSON.stringify({ ...kept, fleetyards: "on" }));
+    } catch {
+      // a page with no storage of its own (about:blank) has no ship either
+    }
+  });
+  return ctx;
+}
+
+/** Waits while a ship in 3D is still loading on the page (its loading line shows), so a picture
+ * never has half a ship or none. A page with no ship is through at once. */
+async function shipsIn(page, most = 90_000) {
+  const loading = () => page.evaluate(() => [...document.querySelectorAll(".hv-load")].some((el) => !el.hidden)).catch(() => false);
+  if (!(await loading())) return;
+  const end = Date.now() + most;
+  while ((await loading()) && Date.now() < end) await sleep(250);
+  await sleep(600); // drawn, and settled
 }
 
 // -- what the demos' pages ask of others
@@ -109,7 +138,7 @@ const fetched = new Map();
 let fetching = 0;
 let outside = null;
 async function demoContext(browser, opts) {
-  const ctx = await browser.newContext(opts);
+  const ctx = await sayYes(await browser.newContext(opts));
   await ctx.route(
     (url) => url.hostname !== "127.0.0.1",
     async (route) => {
@@ -154,8 +183,8 @@ async function drawn(page, most = 120_000) {
 
 async function ready(page) {
   await page.waitForSelector(".dash", { timeout: 20_000 });
-  // Where the cockpit asks whether it may show FleetYards' 3D ships, whoever takes these
-  // pictures says yes (decision 505.1), as the site's pictures have always shown them.
+  // (The yes to FleetYards is given before the page starts, sayYes: this is for a page that
+  // asks all the same.)
   const ask = page.locator(".dash").getByRole("button", { name: "Show them" }).first();
   if (await ask.isVisible().catch(() => false)) await ask.click();
   await drawn(page);
@@ -249,6 +278,7 @@ async function demoShots(browser) {
   await fp.goto(`${BASE}/demo/`);
   await fp.waitForSelector("#demo > .frame .board, #demo > .frame main, #demo > .frame section", { timeout: 20_000 });
   await sleep(4000);
+  await drawn(fp);
   await shot(fp, "fleet-cards", { el: "#demo > .frame" });
   await fp.locator("#demo > .frame").getByRole("tab", { name: /Overview/ }).click();
   await sleep(1500);
@@ -256,6 +286,7 @@ async function demoShots(browser) {
   const fp2 = await f.newPage(); // a fresh load: the hash picks the pilot on start
   await fp2.goto(`${BASE}/demo/#han`);
   await sleep(4000);
+  await drawn(fp2);
   await shot(fp2, "fleet-member", { el: "#demo > .frame" });
   await f.close();
 
@@ -263,6 +294,7 @@ async function demoShots(browser) {
   const pp = await ph.newPage();
   await pp.goto(`${BASE}/demo/`);
   await sleep(4000);
+  await drawn(pp);
   await shot(pp, "fleet-phone", { el: "#demo > .frame" });
   await ph.close();
 }
@@ -401,10 +433,7 @@ async function clips(browser) {
     await film(page, "clip-replay", () => sleep(9000));
   });
   if (wanted("clip-themes")) await staged(browser, size, async (page) => {
-    // With the ship we drew ourselves, as in the theme clip below: every design and theme
-    // draws the ship again, and a real one, drawn in software, made this clip 39 s long on the
-    // workflow's machine.
-    await page.goto(cockpit("at=300&pause&customize&models=generic"));
+    await page.goto(cockpit("at=300&pause&customize"));
     await ready(page);
     await shot(page, "clip-themes");
     const drawer = page.locator("aside.drawer");
@@ -427,6 +456,7 @@ async function clips(browser) {
     await sleep(2500);
     await page.evaluate(() => document.querySelector("#demo > .frame")?.scrollIntoView({ block: "start" }));
     await sleep(500);
+    await drawn(page);
     await shot(page, "clip-fleet");
     await film(page, "clip-fleet", () => sleep(8000));
   });
@@ -474,9 +504,7 @@ async function clips(browser) {
   // A theme of your own: from a ready-made start, one color picked and everything following,
   // another style of gauge, and Done: the cockpit wears it.
   if (wanted("clip-your-theme")) await staged(browser, size, async (page) => {
-    // With the ship we drew ourselves: a real one is drawn in software here, in its panel and
-    // again in the editor, and that takes the time the pointer needs to move as a hand does.
-    await page.goto(cockpit("at=192&customize&models=generic"));
+    await page.goto(cockpit("at=192&customize"));
     await ready(page);
     const drawer = page.locator("aside.drawer");
     await drawer.getByText("Follow the ship").click(); // or the ship's maker wins
@@ -649,7 +677,7 @@ async function appShots(browser) {
     await until(`${hubUrl}/api/health`);
 
     // The admin, and a few members (test sign-in by name).
-    const admin = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const admin = await sayYes(await browser.newContext({ viewport: { width: 1400, height: 900 } }));
     const ap = await admin.newPage();
     await ap.goto(`${hubUrl}/auth/dev?name=Leia`);
     for (const name of ["Leeloo", "Nyota", "Lando"]) {
@@ -765,7 +793,7 @@ async function appShots(browser) {
       region: "EU", commander: ids.Han, wings: [], slots: [], post: true,
     });
 
-    const agent = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const agent = await sayYes(await browser.newContext({ viewport: { width: 1400, height: 900 } }));
     // Show a generic install, whatever the agent found.
     await agent.route("**/api/agent/settings", async (route) => {
       const res = await route.fetch();
