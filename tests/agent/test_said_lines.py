@@ -65,6 +65,7 @@ FROM = (
     "test_fitting.py",
     "test_bought.py",
     "test_bought_lists.py",
+    "test_picking.py",
     "test_blueprints.py",
     "test_reputation.py",
     "test_sold.py",

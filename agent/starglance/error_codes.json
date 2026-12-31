@@ -507,6 +507,7 @@
   "received.did_lists_ask": "Asks before assigning received items to a list.",
   "received.did_lists_count": "Received items are assigned to lists automatically.",
   "received.did_removed": "{name}: removed from Received.",
+  "received.did_removed_many": "{count} items removed from Received.",
   "received.did_removed_unnamed": "Unnamed item: removed from Received.",
   "received.did_restored": "{name}: restored to Received.",
   "received.did_restored_unnamed": "Unnamed item: restored to Received.",

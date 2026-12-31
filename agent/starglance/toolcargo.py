@@ -23,7 +23,7 @@ from .errors import plain as short
 from .goods import SORTS
 from .placelist import alike, fold
 from .toolblueprints import plain
-from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, RECEIVED, RENTED, SALES
+from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PICKUP, RECEIVED, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
@@ -213,8 +213,8 @@ def _wanted_again() -> Did:
 
 def _kept_said(n: float, h: sqlite3.Row) -> Did:
     """A purchase is in the Ledger: one, several or so much of a commodity, where it was bought
-    or with no place said."""
-    name, place = _title(h), h["place"]
+    or with no place said, as for what's on you."""
+    name, place = _title(h), h["place"] if h["place"] != ME else None
     shape = "scu" if h["unit"] == "SCU" else "many" if n > 1 else "one"
     match shape, bool(place):
         case "scu", True:
@@ -1377,6 +1377,59 @@ class Cargo(Changing):
 
         return self._change("kept", work)
 
+    def do_picked_up(self, ask: Ask) -> dict:
+        """Which of what you picked up is new (decision 510.1): ``new`` goes in the Ledger, on you,
+        and ``own`` was yours already, so it's off Received. One answer, and one Undo for all."""
+        shop = self.sessions.bought
+        new, own = (list(dict.fromkeys(ask.ids(x))) for x in ("new", "own"))
+        if not 0 < len(new) + len(own) <= MAX_KEEP:
+            raise Invalid("Which ones? Up to {most} at once.", "bought.which_ones", most=MAX_KEEP)
+        rows = {rid: shop.one(rid) for rid in (*new, *own)}
+        if set(new) & set(own) or any(row["type"] != PICKUP for row in rows.values()):
+            raise Invalid("Bad request.", "request.bad")
+        if any(shop.own(row).get("answer") or shop.has(row) for row in rows.values()):
+            raise Invalid("Already in the Ledger.", "bought.in_ledger_already")
+
+        def work(db, touched, t):
+            said = []
+            eids = [shop.keep(db, touched, rid, t) for rid in new]
+            for rid in own:
+                shop.take_back(db, touched, rid, t)
+            if len(new) == 1:
+                said.append(
+                    _kept_said(shop.own(rows[new[0]])["n"], self._as(self.ledger.entry(eids[0])))
+                )
+            elif new:
+                said.append(
+                    did(
+                        "{count} items added to the Ledger.",
+                        "received.did_kept_many",
+                        count=len(new),
+                    )
+                )
+            if len(own) == 1:
+                said.append(self._removed_said(shop.item(rows[own[0]])))
+            elif own:
+                said.append(
+                    did(
+                        "{count} items removed from Received.",
+                        "received.did_removed_many",
+                        count=len(own),
+                    )
+                )
+            text = sentences(*said) if len(said) > 1 else said[0]
+            data = {"new": new, "own": own}
+            if eids:
+                return Said(text, "holding", eids[0], data, eids[0] if len(eids) == 1 else None)
+            return Said(text, "record", own[0], data, None)
+
+        return self._change("picked_up", work)
+
+    def _removed_said(self, item: str) -> Did:
+        if (name := self._called(item)) is not None:
+            return did("{name}: removed from Received.", "received.did_removed", name=name)
+        return did("Unnamed item: removed from Received.", "received.did_removed_unnamed")
+
     def _called(self, item: str) -> str | None:
         """What something that was bought is called; None while nobody can say, and then a
         sentence about it has "Unnamed item" for it, as a sentence of its own."""
@@ -1449,7 +1502,7 @@ class Cargo(Changing):
         """A ship or vehicle that was bought, or rented."""
         shop = self.sessions.bought
         row = shop.one(ask.text("id"))
-        if not shop.asks_first(row):
+        if not shop.maybe_rented(row):
             raise Invalid("Not a ship or a vehicle.", "bought.not_a_ship")
         return row
 
@@ -1515,10 +1568,7 @@ class Cargo(Changing):
         def work(db, touched, t):
             for row in rows:
                 shop.take_back(db, touched, row["id"], t)
-            if (name := self._called(shop.item(rows[0]))) is not None:
-                back = did("{name}: removed from Received.", "received.did_removed", name=name)
-            else:
-                back = did("Unnamed item: removed from Received.", "received.did_removed_unnamed")
+            back = self._removed_said(shop.item(rows[0]))
             if any(row["role"] and row["amount"] for row in rows):
                 never = did("Its cost was removed too.", "bought.did_not_yours_cost_nothing")
                 back = sentences(back, never)
@@ -1549,7 +1599,7 @@ class Cargo(Changing):
 
         def work(db, touched, t):
             touched("records", row["id"])
-            shop.set(db, row, offered=None)
+            shop.set(db, row, offered=False)  # nor once it's in the Ledger
             if (name := self._called(shop.item(row))) is not None:
                 said = did("{name}: not assigned to a list.", "bought.did_not_for_list", name=name)
             else:

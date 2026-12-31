@@ -100,6 +100,7 @@ One word for one thing. If you change a term, change it everywhere.
 | spool / cooldown / EM, IR signature / mass | スプール / クールダウン / EM、IRシグネチャー / 質量 |
 | physical / energy / distortion / thermal / biochemical / stun | 物理 / エネルギー / ディストーション / 熱 / 生化学 / スタン |
 | loot (a way to get something) / to loot / it can turn up | 拾得 / 拾得する / 見つかることがあります |
+| picked up by hand, off a rack or the ground (not looted) | 拾い上げ |
 | destroyed / claim again | 破壊された / 再請求 |
 | stays yours, empty | 空の状態で引き続きあなたのものです |
 | Quarry's list of ships (not a list in Requisitions) | 一覧 |

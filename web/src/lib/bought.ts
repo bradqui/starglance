@@ -9,7 +9,7 @@ import type { OreSeen, SaleSeen, SoldAlone } from "./sold";
 import { toolCall, toolName } from "./tools.svelte";
 
 /** The ways to get something that the game's log tells apart. */
-export const WAYS = ["bought", "looted"] as const;
+export const WAYS = ["bought", "looted", "picked_up"] as const;
 export type Way = (typeof WAYS)[number];
 
 /** One thing you received: a purchase, unless `how` says another way. */
@@ -44,7 +44,8 @@ export interface Purchase {
   sure: boolean;
   /** The next one goes in the Ledger. */
   tracked: boolean;
-  /** A ship or vehicle nobody said yes or no to. */
+  /** Nobody said yes or no to it: a ship or vehicle that may be rented, or something picked up that may
+   * have been yours already. */
   asks: boolean;
   /** What's still yours of it: ids of things. */
   entries: string[];
@@ -143,7 +144,19 @@ export const askBehind = (of: string[]) => toolCall<{ rows: Purchase[] }>("cargo
 export const idsOf = (p: Received): string[] => (isPrint(p) ? [p.id] : (p.ids ?? [p.id]));
 export const wayOf = (p: Purchase): Way => p.how ?? "bought";
 /** The word for it, as a list in Requisitions has it too. */
-export const waySaid = (way: Way): string => (way === "looted" ? t("req.by.looted") : t("req.by.bought"));
+export const waySaid = (way: Way): string => (way === "looted" ? t("req.by.looted") : way === "picked_up" ? t("req.by.picked_up") : t("req.by.bought"));
+/** Something picked up that may be new (decision 510.1): the game's log doesn't say whose it was. */
+export const asksNew = (p: Purchase): boolean => p.asks && wayOf(p) === "picked_up";
+/** Those of them that are asked about together, several of the same as one row, and no more records than
+ * one answer can have. */
+export function newOnes(rows: Purchase[], most = 200): Purchase[] {
+  return joined(rows.filter(asksNew).slice(0, most));
+}
+/** The answer: which are new, by the rows' ids; what isn't was yours already. */
+export function pickedAnswer(rows: Purchase[], own: ReadonlySet<string>): { action: "picked_up"; new: string[]; own: string[] } {
+  const of = (x: Purchase[]) => x.flatMap(idsOf);
+  return { action: "picked_up", new: of(rows.filter((p) => !own.has(p.id))), own: of(rows.filter((p) => own.has(p.id))) };
+}
 /** The ways to filter by: those there's something of, and the picked one. */
 export const waysIn = (rows: Purchase[], picked: Way | "" = ""): Way[] => WAYS.filter((w) => w === picked || rows.some((p) => wayOf(p) === w));
 
@@ -238,7 +251,7 @@ export function joined<T extends Received>(rows: T[]): T[] {
   const last = new Map<string, number>();
   const out: T[][] = [];
   for (const p of rows) {
-    const key = isPrint(p) || wayOf(p) === "bought" ? p.id : JSON.stringify([new Date(p.t).toDateString(), p.how, p.item, p.name, p.unit, p.sure, p.place, !!p.entries.length, p.became, lines(p.counts), lines(p.wanted)]);
+    const key = isPrint(p) || wayOf(p) === "bought" ? p.id : JSON.stringify([new Date(p.t).toDateString(), p.how, p.item, p.name, p.unit, p.sure, p.place, !!p.entries.length, p.asks, p.became, lines(p.counts), lines(p.wanted)]);
     const at = last.get(key);
     if (at !== undefined && out[at].at(-1)!.t - p.t <= TOGETHER_MS) out[at].push(p);
     else last.set(key, out.push([p]) - 1);
@@ -340,7 +353,7 @@ export const mixed = (rows: Purchase[], prints: Learned[]): Received[] => (print
 
 /** What a row says of it, what waits for an answer first; null when there's nothing to say. */
 export function mark(p: Purchase): { text: string; tone: "warn" | "on" | "waychip listed" | "" } | null {
-  if (p.asks) return { text: t("ledger.bought.mark.asks"), tone: "warn" };
+  if (p.asks) return { text: asksNew(p) ? t("ledger.pickup.mark") : t("ledger.bought.mark.asks"), tone: "warn" };
   if (p.wanted.length) return { text: t("ledger.bought.mark.wanted"), tone: "warn" };
   if (p.counts.some((x) => !x.done)) return { text: t("ledger.row.listed"), tone: "waychip listed" };
   if (p.entries.length) return { text: t("ledger.bought.mark.in", { tool: toolName("cargo") }), tone: "on" };
@@ -404,7 +417,7 @@ export interface Place {
   on: boolean;
 }
 /** Where something you received most likely is: where it was bought, on you, or in a ship of yours that's
- * there. The page can't tell which of them you flew, so it offers the last two seen. Loot is never left
+ * there. The page can't tell which of them you flew, so it offers the last two seen. Loot, and what's picked up, is never left
  * where it was found, so that place isn't one of them. */
 export function likely(x: Thing, from: string | null, ships: Thing[], way: Way = "bought"): Place[] {
   const out: Place[] = [];

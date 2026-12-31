@@ -2,7 +2,7 @@
   // One thing you received, or several of the same (decisions 408.1 and 492.1): what it is and where it went, put right with one press, and all
   // that can be said of any other thing of yours (`Changes`, 410.4). What's
   // about this one and what's about later ones are two headings, never mixed (408.2).
-  import { alike, aUEC, canAdd, choice, clock, countOf, dayOf, eachOf, idsOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, wayOf, waySaid, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
+  import { alike, asksNew, aUEC, canAdd, choice, clock, countOf, dayOf, eachOf, idsOf, kindOf, muchOf, nameOf, sectionOf, sortOf, trackedBy, wayOf, waySaid, whenSaid, whyNot, type BoughtState, type Counted, type Purchase } from "../../../lib/bought";
   import { amount, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -59,6 +59,11 @@
   async function takeBack() {
     if ((await changeCargo({ action: "not_bought", ids: idsOf(p!) })) !== undefined) onclose();
   }
+  /** Whether what was picked up is new; when it isn't, there's nothing left to show here. */
+  async function sayNew(yes: boolean) {
+    const ids = idsOf(p!);
+    if ((await changeCargo({ action: "picked_up", new: yes ? ids : [], own: yes ? [] : ids })) !== undefined && !yes) onclose();
+  }
   /** Counting for a list is Requisitions' to change. */
   const count = (x: Counted) => void changeCargo({ action: "count", need: x.need, purchase: p!.id }, "shopping");
   async function release(x: Counted) {
@@ -110,7 +115,18 @@
     </section>
   {/if}
 
-  {#if p.asks}
+  {#if asksNew(p)}
+    <div class="ask" role="group" aria-label={t("ledger.pickup.mark")}>
+      <b>{p.n > 1 ? t("ledger.pickup.ask.many") : t("ledger.pickup.ask.one", { name: nameOf(p) })}</b>
+      <p class="sub">{t("ledger.pickup.why")}</p>
+      {#if writes}
+        <div class="acts">
+          <button type="button" class="set-btn primary" disabled={cargo.busy} onclick={() => void sayNew(true)}>{t("ledger.buy.add.one")}</button>
+          <button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void sayNew(false)}>{t("ledger.pickup.no.one")}</button>
+        </div>
+      {/if}
+    </div>
+  {:else if p.asks}
     <div class="ask" role="group" aria-label={t("ledger.bought.mark.asks")}>
       <b>{t("ledger.buy.asks.title", { name: nameOf(p) })}</b>
       <p class="sub">{t("ledger.buy.asks.why")}</p>
@@ -122,7 +138,8 @@
       {/if}
     </div>
   {/if}
-  {#each p.wanted as x (x.need)}
+  <!-- (whether it's new comes first: a yes gives it to the list) -->
+  {#each asksNew(p) ? [] : p.wanted as x (x.need)}
     <div class="ask">
       <b>{p.n > 1 || p.unit === "SCU" ? t("ledger.buy.wanted.some", { amount: muchOf(p, x.n), list: x.list }) : t("ledger.buy.wanted.one", { list: x.list })}</b>
       {#if writes}<div class="acts"><button type="button" class="set-btn primary" disabled={cargo.busy} onclick={() => count(x)}>{t("ledger.buy.count")}</button><button type="button" class="set-btn" disabled={cargo.busy} onclick={() => void say("not_for_list")}>{t("ledger.buy.not_for_list")}</button></div>{/if}
@@ -161,7 +178,7 @@
         </div>
       {/if}
     {:else if p.asks}
-      <p class="sub">{t("ledger.buy.why.asks", { tool: ledger })}</p>
+      <p class="sub">{asksNew(p) ? t("ledger.pickup.why_not", { tool: ledger }) : t("ledger.buy.why.asks", { tool: ledger })}</p>
     {:else}
       <p class="sub">{p.tracked ? t("ledger.buy.why.name_tracked", { tool: ledger }) : t("ledger.buy.why.name", { tool: ledger })}</p>
     {/if}

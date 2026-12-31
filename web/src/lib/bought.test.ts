@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import en from "../lang/en.json";
-import { aboutKind, alike, boughtKinds, byDay, canAdd, choice, countOf, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, sortOf, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
+import { idsOf, newOnes, pickedAnswer, waySaid, aboutKind, alike, boughtKinds, byDay, canAdd, choice, countOf, daySaid, eachOf, every, exceptions, findBought, findLearned, firstRows, inAll, joined, kindName, likely, mark, mixed, ofKind, sortOf, trackedBy, untold, waysIn, whyNot, type BoughtState, type Purchase } from "./bought";
 import type { Thing } from "./cargo";
 
 const NOON = new Date(2026, 11, 27, 12).getTime();
@@ -54,6 +54,17 @@ describe("what you bought", () => {
     expect(ids([bought("b"), bought("a")]), "a purchase has its price").toEqual(["b", "a"]);
     const listed = (id: string, min: number) => loot(id, min, { entries: [`${id}1`], left: 1, counts: [need] });
     expect(joined([listed("b", 0), listed("a", 1)])[0]).toMatchObject({ entries: ["b1", "a1"], left: 2, counts: [{ ...need, n: 2 }] });
+  });
+  it("asks once about all you picked up, the same ones as one row", () => {
+    const got = (id: string, o: Partial<Purchase> = {}) => bought(id, { how: "picked_up", kind: "parts", item: "pistol", asks: true, paid: 0, ...o });
+    const rows = [got("d"), got("c"), got("b", { item: "helmet" }), got("a", { asks: false }), bought("rover", { kind: "ships", asks: true })];
+    const ask = newOnes(rows);
+    expect(ask.map((p) => [p.id, p.n])).toEqual([["c", 2], ["b", 1]]);
+    expect(pickedAnswer(ask, new Set())).toEqual({ action: "picked_up", new: ["d", "c", "b"], own: [] });
+    expect(pickedAnswer(ask, new Set(["c"]))).toEqual({ action: "picked_up", new: ["b"], own: ["d", "c"] });
+    expect(newOnes(rows, 1).flatMap(idsOf), "no more than one answer can have").toEqual(["d"]);
+    expect([mark(rows[0])?.text, mark(rows[4])?.text, waySaid("picked_up")]).toEqual(["New?", "Bought or rented?", "Picked up"]);
+    expect(joined([got("b"), got("a", { asks: false })]), "not with one that was answered").toHaveLength(2);
   });
   it("has a commodity that's had by the piece among the commodities, as the Ledger does", () => {
     const kinds = [...state().kinds, { id: "picked", label: "Gems, plants, and the like", on: true }];

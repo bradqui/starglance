@@ -54,7 +54,7 @@ from . import buying, looting
 from .buying import Bought, OreSold, Sold, Till
 from .direct import UNNAMED
 from .gamelang import Notices
-from .looting import Hands, Looted, PutBack, Unread
+from .looting import Hands, Looted, Picked, Took
 from .normalize import model_name
 from .places import Names
 
@@ -707,8 +707,8 @@ class LogState:
         self.boarded: list[Boarding] = []
         """Every ship it says you walked aboard, whoever's it was."""
         self._till = Till()
-        self.looted: list[Looted | PutBack | Unread] = []
-        """Everything it says you took out of a loot box, or put back in one."""
+        self.looted: list[Took] = []
+        """Everything it says you took out of a loot box or picked up, or put back."""
         self._hands = Hands()
         self.session = Session()
         # aUEC earned, two ways: rises in your balance (telemetry), and "Awarded" notices.
@@ -859,7 +859,7 @@ class LogState:
             return []
         if k == "item":
             for one in self._hands.take(d["line"], d["at"]):
-                if isinstance(one, Looted):
+                if isinstance(one, Looted | Picked):
                     one = one._replace(place=self._here(), whose=self.handle)
                 self.looted.append(one)
             return []

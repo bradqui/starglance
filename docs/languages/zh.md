@@ -59,6 +59,7 @@ The player is addressed as 你. A half-width space sits between Chinese and Lati
 | stop (of a plan) | 停靠点 | 停靠點 |
 | craft / blueprint / recipe | 制作 / 蓝图 / 配方 | 製作 / 藍圖 / 配方 |
 | loot, to loot / still to loot | 掠夺 / 待掠夺 | 搜刮 / 待搜刮 |
+| picked up by hand, off a rack or the ground (not looted) | 拾取 | 拾取 |
 | shop / buy / rent | 商店 / 购买 / 租赁 | 商店 / 購買 / 租用 |
 | quality | 品质 | 品質 |
 | price lists / your rates / unrated | 价格表 / 你的单价 / 未定价 | 價格表 / 你的單價 / 未定價 |

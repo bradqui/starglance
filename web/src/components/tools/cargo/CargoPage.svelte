@@ -7,7 +7,7 @@
   import { amount, askGone, BLUEPRINTS, byWhat, called, goneSaid, isCommodity, isFitted, kindRow, kindSaid, lookAt, nearSaid, numbered, onMe, outside, pick, placed, REPUTATION, scuIn, SORTS, sortName, thingKinds, wheres, whereSaid, type CargoState, type Known, type Same, type Thing, type Where } from "../../../lib/cargo";
   import { readShips } from "../../../lib/boarded";
   import { askBlueprints, findBlueprints, findUnsure, latest, type Blueprint } from "../../../lib/blueprints";
-  import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, joined, openBought, idsOf, wayOf, type Learned, type Purchase, type Way } from "../../../lib/bought";
+  import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, joined, newOnes, openBought, idsOf, wayOf, type Learned, type Purchase, type Way } from "../../../lib/bought";
   import { boardedSeen, cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { t, whole as written } from "../../../lib/lang/lang.svelte";
   import { askFactions, findTracks, findUntold, type Faction, type RankRead } from "../../../lib/reputation";
@@ -34,6 +34,7 @@
   import BlueprintDetail from "./BlueprintDetail.svelte";
   import Blueprints from "./Blueprints.svelte";
   import Boarded from "./Boarded.svelte";
+  import PickedUp from "./PickedUp.svelte";
   import Bought from "./Bought.svelte";
   import BoughtDetail from "./BoughtDetail.svelte";
   import FactionRow from "./FactionRow.svelte";
@@ -454,6 +455,7 @@
         {@const ore = shop.sold_ore}
         <OreAsk seen={ore} {now} {writes} busy={cargo.busy} say={t("ledger.detail.open", { tool: toolName("mining") })} onsay={() => pickTool("mining")} onno={() => void changeCargo({ action: "not_sold", id: ore.id }, "mining")} />
       {/if}
+      <PickedUp rows={newOnes(purchases)} {now} {writes} busy={cargo.busy} onsay={(body) => void changeCargo(body)} />
       <SoldAsk seen={sales.seen} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body, sales.asker(String(body.id)))} />
       <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
     {/if}

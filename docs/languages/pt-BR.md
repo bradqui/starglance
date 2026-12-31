@@ -85,6 +85,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | History (Received and Gone) | Histórico |
 | a list wants it | uma lista precisa |
 | to loot / looted / loot (the noun) | saquear / saqueado / saque |
+| picked up by hand, off a rack or the ground (not looted) | recolhido |
 | price lists | tabelas de preços |
 | item / material (for crafting) / commodity | item / material / commodity |
 | used / sold / handed in / lost | usado / vendido / entregue / perdido |

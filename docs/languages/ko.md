@@ -98,6 +98,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | spool / cooldown / EM, IR signature / mass | 스풀링 / 쿨다운 / 전자기 흔적, 적외선 흔적 / 질량 |
 | physical / energy / distortion / thermal / biochemical / stun | 물리 / 에너지 / 디스토션 / 열 / 생화학 / 스턴 |
 | loot (a way to get something) / it can turn up | 습득 / 나올 수 있습니다 |
+| picked up by hand, off a rack or the ground (not looted) | 집어 듦 |
 | destroyed / claim again | 파괴됨 / 다시 청구 |
 | stays yours, empty | 빈 채로 남습니다 |
 | Quarry's list of ships (not a list in Requisitions) | 함선 목록 |

@@ -65,6 +65,7 @@ The form of address is "du", as the game's German uses.
 | met (a line) / stop | erfüllt / Stopp |
 | buy / rent / craft | kaufen / ausleihen / herstellen |
 | loot (what turns up) / to loot, looted | Beute / erbeuten, erbeutet |
+| picked up by hand, off a rack or the ground (not looted) | aufgehoben |
 | shop | Laden |
 | price lists / section | Preislisten / Kategorie |
 | recipe / blueprint | Rezept / Bauplan |

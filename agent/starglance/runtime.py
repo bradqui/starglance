@@ -29,7 +29,7 @@ from .events import EventDeriver
 from .gameapi import Session
 from .gamelog import Boarding, Ended, LogState, Received, parse_line, private
 from .installs import Install
-from .looting import Looted, PutBack, Unread
+from .looting import Took
 from .normalize import Normalizer, raw_game_events
 from .scrub import scrub_frame
 
@@ -450,8 +450,9 @@ class Pipeline:
         return self._log.sold
 
     @property
-    def looted(self) -> list[Looted | PutBack | Unread]:
-        """Everything the game's log so far says of loot (decision 494.1)."""
+    def looted(self) -> list[Took]:
+        """Everything the game's log so far says of loot (decision 494.1) and of what
+        you picked up (510.1)."""
         return self._log.looted
 
     @property

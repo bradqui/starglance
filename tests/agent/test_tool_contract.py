@@ -13,6 +13,7 @@ from starglance import lanview, report, toolstore
 from starglance.buying import Bought, OreSold, Sold
 from starglance.gamelog import Boarding, Ended, Received
 from starglance.localserver import LocalServer
+from starglance.looting import Picked
 from starglance.mounts import Livery
 from starglance.runtime import Pipeline
 from starglance.shipfacts import Mount, ShipFacts
@@ -265,7 +266,9 @@ def bought_samples(tools, c):
     soda, rover, odd = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abc")
     rows = lambda: {r["item"]: r["id"] for r in c.state()["bought"]["rows"]}  # noqa: E731
     vehicle = {"name": "Example Rover", "kind": "ships", "ship": True}
-    tools.bought.know({soda: {"name": "Example Soda", "kind": "food"}, rover: vehicle})
+    tools.bought.know(
+        {soda: {"name": "Example Soda", "kind": "food", "cls": "Test_Soda"}, rover: vehicle}
+    )
     for i, item in enumerate((soda, rover, rover, odd)):
         tools.purchased(Bought(T0 + i, item, "TEST_Rover", 1, "count", 10, True, "Area18"))
     yield {"action": "purchases"}
@@ -296,6 +299,9 @@ def bought_samples(tools, c):
         by_itself = c.state()["bought"]["by_itself"][0]["id"]
         yield {"action": "sale_back", "id": by_itself}
     yield {"action": "sales_seen", "id": by_itself}
+    tools.looted(Picked(T0 + 20, "test_soda"), Picked(T0 + 21, "test_soda"))
+    first, second = (r["id"] for r in c.state()["bought"]["rows"] if r["asks"])
+    yield {"action": "picked_up", "new": [first], "own": [second]}
 
 
 def sale_samples(tools, kind: str, asked):

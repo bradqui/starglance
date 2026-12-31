@@ -1756,20 +1756,23 @@ class Shopping(Changing):
 
     def _paid(self, h: sqlite3.Row) -> dict:
         """What the game's log says of an entry nobody said it of: that it was bought, and what
-        each cost, or that it was looted."""
+        each cost, or that it was looted or picked up."""
         if self.details(h).get("price") is not None:
             return {}
-        paid = n = looted = 0.0
+        paid = n = 0.0
+        ways: dict[str, float] = {}
         for s, amount in self.ledger.came(h["id"]).items():
             row = self._logged(s.id) if s.kind in LOGGED else None
-            if row is not None and WAY[row["type"]] == "bought":
+            way = WAY[row["type"]] if row is not None else None
+            if way == "bought":
                 paid += row["amount"] / self.sessions.bought.own(row)["n"] * amount
                 n += amount
-            elif row is not None:
-                looted += amount
+            elif way is not None:
+                ways[way] = ways.get(way, 0.0) + amount
         if n > EPS:
             return {"by": "bought", "price": round(paid / n, 4)}
-        return {"by": "looted"} if looted > EPS else {}
+        way = max(ways, key=ways.__getitem__, default=None)
+        return {"by": way} if way is not None else {}
 
     def _logged(self, rid: str) -> sqlite3.Row | None:
         """One the game's log told of; None for what was entered as bought."""

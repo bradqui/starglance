@@ -45,7 +45,7 @@
   const bought = $derived(from !== undefined);
   const spots = $derived(bought ? likely(thing, from ?? null, ships.filter((s) => s.id !== thing.id), way) : []);
   const elsewhere = $derived(bought && !spots.some((x) => x.on) && !!(thing.place || thing.in));
-  const unsaid = $derived(way !== "looted" && !!from && !thing.in && samePlace(thing.place, from));
+  const unsaid = $derived(way === "bought" && !!from && !thing.in && samePlace(thing.place, from));
 
   let open = $state<What | null>(null);
   let n = $state(1);

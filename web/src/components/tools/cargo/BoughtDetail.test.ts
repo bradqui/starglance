@@ -63,6 +63,17 @@ describe("a purchase", () => {
     expect(buttons(text)).not.toContain("Example Station");
     expect(buttons(page(loot)), "the row is both of them, and there's no other").not.toContain("Add all 2");
   });
+  it("asks whether what was picked up is new, and nothing else of it before that", () => {
+    const got = { how: "picked_up" as const, paid: 0, n: 1, asks: true, tracked: true, wanted: [{ need: "n", list: "Hauler refit", n: 1 }] };
+    const text = page(got);
+    expect(text).toContain("Is the Fernway Cola new?");
+    expect(text).toMatch(/Source<\/dt><dd[^>]*>Picked up/);
+    expect(text).toContain("once you say it's new");
+    expect(buttons(text)).toEqual(expect.arrayContaining(["Add to the Ledger", "Not new", "Remove from Received"]));
+    for (const no of ["Rented", "Bought", "Assign"]) expect(buttons(text)).not.toContain(no);
+    expect(buttons(page({ ...got, asks: false, wanted: [] }))).not.toContain("Not new");
+    expect(buttons(page(got, false))).not.toContain("Not new");
+  });
   it("is only to read on a device that can't change it", () => {
     for (const o of [{}, { name: null, kind: null }, { asks: true, kind: "ships" }, { entries: ["t"], left: 2 }]) {
       const text = page(o, false, [cola]);

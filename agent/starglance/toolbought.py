@@ -1,4 +1,4 @@
-"""What you bought and looted, for every tool to ask.
+"""What you bought, looted, and picked up, for every tool to ask.
 
 **Every purchase that went through is kept and shown,** whatever its kind, tracked or not, and
 named or not. The game's log says what it was by the game's own id (``buying.py``); its name and
@@ -21,6 +21,12 @@ its kind come from the player's own game files (``goods.py``), again whenever th
   read it goes by the class (``class:…``), and what's kept isn't changed for it.
 - **Loot you put back in a loot box isn't yours after all,** unless something was said of it since.
 
+**What you picked up is the same as loot, but for this** (decision 510.1):
+
+- **It can be your own,** and the log can't tell: off your ship's rack, or left there another day.
+  So one that's tracked, or that a list wants, is yours only after a yes (``asks_first``).
+- **Put down again, it isn't yours after all,** and picked up once more it's that same one.
+
 What's tracked, the names you gave and how lists count are records as well, the latest of each
 standing, so the Ledger's Undo has them.
 """
@@ -36,7 +42,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import Invalid
 from .goods import SORTS
-from .looting import Looted, PutBack, Unread
+from .looting import Looted, Picked, PutBack, Took, Unread
 from .toolblueprints import KEEPER, UUID
 from .toolledger import EPS, ME, WRONG, Source, rounded
 from .toolmaterials import ORE, REFINED, Goods, Material, Materials
@@ -54,10 +60,20 @@ PURCHASE, BACK = "purchase", "not_bought"
 """A purchase, and one the player took back."""
 LOOT, LEFT = "loot", "not_looted"
 """Something looted, and one that wasn't after all."""
-OVER = {PURCHASE: BACK, LOOT: LEFT}
+PICKUP, NOT_NEW = "pickup", "not_picked_up"
+"""Something picked up, and one that was yours already or that was put down again."""
+OVER = {PURCHASE: BACK, LOOT: LEFT, PICKUP: NOT_NEW}
 """What each becomes when it's taken back."""
 RECEIVED, TAKEN = tuple(OVER), tuple(OVER.values())
-WAY = {PURCHASE: "bought", BACK: "bought", LOOT: "looted", LEFT: "looted"}
+PICKED_UP = "picked_up"
+WAY = {
+    PURCHASE: "bought",
+    BACK: "bought",
+    LOOT: "looted",
+    LEFT: "looted",
+    PICKUP: PICKED_UP,
+    NOT_NEW: PICKED_UP,
+}
 CLASS = "class:"
 """Before the game's class for a thing, where its id isn't known."""
 MEASURE = "tracking"
@@ -118,8 +134,8 @@ class Purchases:
         """Something was bought that has no name here, and the files weren't read since."""
         self._waiting: list[Bought] = []
         """Bought while the records couldn't be written."""
-        self._loot: list[Looted | PutBack] = []
-        """And looted."""
+        self._loot: list[Looted | Picked | PutBack] = []
+        """And looted, or picked up."""
         self.unread = False
         """The log's lines about loot can't be read since the game changed them."""
         self._ids: dict[str, str] = {}
@@ -373,53 +389,63 @@ class Purchases:
 
     # ------------------------------------------------------------ and of loot
 
-    def looted(self, *new: Looted | PutBack | Unread) -> None:
+    def looted(self, *new: Took) -> None:
         store = self.sessions.store
         for x in new:
-            if isinstance(x, PutBack):
-                continue
-            if self.unread is not (odd := isinstance(x, Unread)):
+            # Picking something up is read from other lines, so it says nothing of loot's.
+            if isinstance(x, Looted | Unread) and self.unread is not (odd := isinstance(x, Unread)):
                 self.unread = odd
                 self.sessions.changed()
         said = [*self._loot, *(x for x in new if not isinstance(x, Unread))]
         if store.newer or not said:
             return
         self._loot = []
-        kept = {(self.own(r)["cls"], r["t"]): r["id"] for r in self._rows(LOOT, LEFT)}
-        # (the log is read from its start each time, so nearly all of it is there already)
-        said = [x for x in said if (isinstance(x, PutBack)) or (x.cls.lower(), x.t) not in kept]
-        fresh = [x for x in said if isinstance(x, Looted)]
-        backs = [x for x in said if isinstance(x, PutBack)]
-        due = [x for x in backs if self._goes_back(kept.get((x.cls.lower(), x.taken)))]
-        if not fresh and not due:
+        rows = self._rows(LOOT, LEFT, PICKUP, NOT_NEW)
+        kept = {(self.own(r)["cls"], r["t"]): r["id"] for r in rows}
+        # The last of what's said of each: the log is read from its start each time, and what was
+        # put down can have been picked up again since.
+        last = {(x.cls.lower(), x.taken if isinstance(x, PutBack) else x.t): x for x in said}
+        fresh = {
+            key: x
+            for x in said
+            if not isinstance(x, PutBack) and (key := (x.cls.lower(), x.t)) not in kept
+        }
+        backs = {key: x for key, x in last.items() if isinstance(x, PutBack)}
+        due = any(self._goes_back(kept.get(key)) for key in backs)
+        up = [kept[k] for k, x in last.items() if isinstance(x, Picked) and k in kept]
+        up = [rid for rid in up if self._is_down(rid)]
+        if not fresh and not due and not up:
             return
         try:
             with store.write(watching=True) as db:
-                for x in fresh:
-                    kept[x.cls.lower(), x.t] = self._keep_loot(db, x)
-                for x in backs:
-                    if self._goes_back(rid := kept.get((x.cls.lower(), x.taken))):
+                for key, x in fresh.items():
+                    kept[key] = self._keep_loot(db, x)
+                for key, x in backs.items():
+                    if self._goes_back(rid := kept.get(key)):
                         self._put_back(db, rid, x.t)
+                for rid in up:
+                    self._up_again(db, rid)
         except NotNow:
             self._loot = said
             return
-        self.named(*(self._by_id(f"{CLASS}{x.cls.lower()}") for x in fresh))
+        self.named(*(self._by_id(f"{CLASS}{cls}") for cls, _ in fresh))
         self.sessions.changed()
 
-    def _keep_loot(self, db: sqlite3.Connection, x: Looted) -> str:
+    def _keep_loot(self, db: sqlite3.Connection, x: Looted | Picked) -> str:
         led, said, cls = self.sessions.ledger, self.said(), x.cls.lower()
         item = self._by_id(f"{CLASS}{cls}")
+        type = PICKUP if isinstance(x, Picked) else LOOT
         rid = led.record(
             db,
             tool=KEEPER,
-            type=LOOT,
+            type=type,
             direction="in",
             measure="loot",
             amount=x.n,
             unit="count",
             t=x.t,
             whose=x.whose or self.sessions.handle,
-            key=(cls, "looted", None),
+            key=(cls, WAY[type], None),
             what_id=self._what_id(item),
             source="seen",
             details={
@@ -427,7 +453,7 @@ class Purchases:
                 "n": x.n,
                 "unit": "count",
                 "place": self._place(x),
-                **({"least": True} if x.least else {}),
+                **({"least": True} if isinstance(x, Looted) and x.least else {}),
                 **({"is": good} if (good := self.good(item)) else {}),
                 # By its class alone no list can say that it wants it: asked once there's an id.
                 **({"later": True} if item.startswith(CLASS) else {}),
@@ -440,7 +466,7 @@ class Purchases:
             t=x.t,
             subject="record",
             subject_id=rid,
-            kind="loot",
+            kind=type,
             source="seen",
             data={"item": item, "n": x.n},
         )
@@ -448,7 +474,7 @@ class Purchases:
         since = x.t - BY_HAND_MS
         for eid in led.by_hand([self._what_id(item)], "count", since, NOT_LOOTED, ("had",)):
             if left > EPS:
-                left -= led.confirm(db, eid, rid, left, kind=LOOT)
+                left -= led.confirm(db, eid, rid, left, kind=type)
         if left > EPS:
             self._settle_one(db, self.one(rid), said, first=True)
         else:
@@ -456,12 +482,13 @@ class Purchases:
         return rid
 
     def _goes_back(self, rid: str | None) -> bool:
-        """It's still loot that nothing was said of: all of it on you, or in no ledger. One the
-        player has put back since, against the log, stays."""
+        """It's still loot, or picked up, that nothing was said of: all of it on you, or in no
+        ledger. One the player has put back since, against the log, stays."""
         if rid is None:
             return False
         row = self.one(rid)
-        if row["type"] != LOOT or "put_back" in self.own(row):
+        own = self.own(row)
+        if row["type"] not in (LOOT, PICKUP) or "put_back" in own or own.get("answer"):
             return False
         led = self.sessions.ledger
         for w in led.went([rid]).get(rid, []):
@@ -483,6 +510,16 @@ class Purchases:
             source="seen",
             data={},
         )
+
+    def _is_down(self, rid: str) -> bool:
+        """You put it down after you picked it up, and it wasn't said to be yours already."""
+        row = self.one(rid)
+        return row["type"] == NOT_NEW and "put_back" in self.own(row)
+
+    def _up_again(self, db: sqlite3.Connection, rid: str) -> None:
+        """You picked it up once more: as it was before you put it down."""
+        self.set(db, self.one(rid), put_back=None)
+        self._mark(db, rid, PICKUP, None)
 
     def named(self, *items: str) -> None:
         """These were received or sold: the game's files are read for what has no name here."""
@@ -510,7 +547,7 @@ class Purchases:
         else:
             self._settle()
 
-    def _place(self, x: Bought | Looted) -> str | None:
+    def _place(self, x: Bought | Looted | Picked) -> str | None:
         near = abs(self.sessions.clock() - x.t) <= JUST_NOW_MS
         return x.place or (self.sessions.place if near else None)
 
@@ -598,15 +635,16 @@ class Purchases:
         name = self.name(item, said)
         later = own.get("later") and not item.startswith(CLASS)
         wanted = self.wanted(row, said) if first or later else []
+        picked = row["type"] == PICKUP
         tracked = own.get("tracked")
         if tracked is None:
             # What's been said of the item since it was bought is for later ones.
             tracked = self.tracked(item, said if first else said._replace(items={}))
-        if wanted and said.lists == COUNT:
-            tracked = True
+        if wanted and (picked or said.lists == COUNT):
+            tracked = True  # (what was picked up is asked about before that)
         if tracked is None and name is not None:
             tracked = False  # the player named it, and its kind isn't known
-        offered = True if wanted and said.lists == ASK else own.get("offered")
+        offered = True if wanted and (picked or said.lists == ASK) else own.get("offered")
         due = True if tracked and name is None else None
         waits = None if later else own.get("later")
         self.set(db, row, tracked=tracked, due=due, offered=offered, later=waits)
@@ -617,9 +655,18 @@ class Purchases:
         """Asked about before it's yours: a ship, a vehicle or a power suit."""
         return (self.good(item) or {}).get("kind") == SHIPS
 
-    def asks_first(self, row: sqlite3.Row) -> bool:
+    def maybe_rented(self, row: sqlite3.Row) -> bool:
         """It could be a rental, which loot can't."""
         return WAY[row["type"]] == "bought" and self.is_ship(self.item(row))
+
+    def asks_first(self, row: sqlite3.Row) -> bool:
+        """It could be a rental, or what was picked up was the player's all along: it's only one
+        of your things after a yes."""
+        return WAY[row["type"]] == PICKED_UP or self.maybe_rented(row)
+
+    def has(self, row: sqlite3.Row) -> bool:
+        """Some of it is in the Ledger, or was."""
+        return bool(self.sessions.ledger.went([row["id"]]))
 
     def becomes(self, row: sqlite3.Row, said: Said) -> str | None:
         """The ledger's kind for it, once it's one of your things: so Received and the rest of
@@ -651,7 +698,7 @@ class Purchases:
 
     def keep(self, db, touched: Touched | None, rid: str, t: int) -> str:
         """It's yours: in the ledger, where it was bought or on you, and counted for the lists
-        that want it. Returns the entry. For a ship or vehicle this is the player's yes."""
+        that want it. Returns the entry. For what's asked about first this is the player's yes."""
         led, said, row = self.sessions.ledger, self.said(), self.one(rid)
         own, item = self.own(row), self.item(row)
         name, n = self.name(item, said), self.left_out(row)
@@ -690,7 +737,8 @@ class Purchases:
         led.set_came(db, eid, {Source(row["type"], rid): n})
         answer = MINE if self.asks_first(row) else own.get("answer")
         self.set(db, row, tracked=True, due=None, answer=answer)
-        if said.lists == COUNT:
+        if said.lists == COUNT and own.get("offered") is not False:
+            self.set(db, row, offered=None)  # a list that wants it has it now
             for w in self.wanted(row, said):
                 if (use := min(n, w.n)) > EPS:
                     led.claim(db, w.kind, w.line, eid, use, t)
@@ -769,6 +817,7 @@ class Purchases:
                 not back
                 and self.asks_first(r)
                 and bool(own.get("tracked"))
+                and not own.get("due")
                 and not own.get("answer")
                 and not live
                 and not gone

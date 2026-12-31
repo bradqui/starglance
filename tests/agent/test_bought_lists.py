@@ -6,7 +6,7 @@ import json
 import pytest
 from starglance.buying import Bought, Sold
 from starglance.errors import Invalid
-from starglance.looting import Looted
+from starglance.looting import Looted, Picked
 from starglance.toolkit import Ask
 from starglance_shared import uex
 from starglance_shared.prices import Thing
@@ -503,3 +503,17 @@ def test_iron_typed_as_a_commodity_is_the_metal_a_list_wants(shop):
     shop.do("use", need=line["id"], holding=line["have"][0]["id"])
     line = shop.line("Titanium")
     assert (line["met"], line["left"]) == (0.003, 0.001)
+
+
+def test_what_you_picked_up_is_for_a_list_once_you_say_it_is_new(shop):
+    """Decision 510.1: the list wants it, so it's asked about, in the Ledger or on the list."""
+    with_classes(shop)
+    shop.add(SHIELD, 1)
+    shop.tools.looted(Picked(shop.tick(), "example_shield", place="Example Outpost"))
+    came = row(shop)
+    assert came["asks"] and [w["n"] for w in came["wanted"]] == [1] and not came["entries"]
+    assert shop.line(SHIELD)["met"] == 0
+    shop.do("count", need=came["wanted"][0]["need"], purchase=came["id"])
+    line = shop.line(SHIELD)
+    assert line["met"] == 1 and [h["by"] for h in line["got"]] == ["picked_up"]
+    assert not row(shop)["asks"] and not row(shop)["wanted"]

@@ -105,7 +105,8 @@ class Source(NamedTuple):
     """Where some of a line came from."""
 
     kind: str
-    """``session`` (mined in it), ``purchase`` or ``loot`` (a record), or ``had``: yours already."""
+    """``session`` (mined in it), ``purchase``, ``loot``, or ``pickup`` (a record), or ``had``:
+    yours already."""
     id: str = ""
     via: str = ""
     """The job it came through, if one made it into what it is."""
@@ -136,7 +137,7 @@ class Users(NamedTuple):
 
 
 HAD = Source("had")
-LOGGED = ("purchase", "loot")
+LOGGED = ("purchase", "loot", "pickup")
 """Sources that are records of what the game's log told of (``toolbought``)."""
 Came = dict[Source, float]
 """How much of each source went into a line, in the source's unit."""

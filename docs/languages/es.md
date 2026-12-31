@@ -92,6 +92,7 @@ The form of address is tú, as the game's Spanish uses. Quotes are «…».
 | flight blade / EMP / interdiction device | módulo de vuelo / PEM / dispositivo de bloqueo cuántico |
 | livery, paint / the paint it comes in | pintura, the game's name for that mount (its paints' own texts say "aspecto") / la pintura de serie |
 | loot, the way to get something / what turns up | saquear / botín |
+| picked up by hand, off a rack or the ground (not looted) | recogido |
 | contested zones | zonas disputadas (zonas en disputa in Latin America) |
 | Received (the Ledger's page) / a purchase | Recibidos / compra |
 | Gone (the page), named in a sentence | «Ya no lo tienes», in quotes, as «Recibidos» is |

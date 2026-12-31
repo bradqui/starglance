@@ -1,4 +1,4 @@
-// What the game's log says you bought or looted, beside the list that wants it (decisions 407.2 and
+// What the game's log says you bought, looted, or picked up, beside the list that wants it (decisions 407.2 and
 // 495.1). They are the Ledger's (its `bought`); a list only shows its own.
 
 /** How long after it came Mark obtained asks whether it's meant. */
@@ -7,7 +7,7 @@ export const JUST_MS = 10 * 60_000;
 /** As much of one as a list needs of it. */
 export interface Purchase {
   id: string;
-  /** How it came: "bought" or "looted"; an older agent has only purchases, and says nothing. */
+  /** How it came: "bought", "looted", or "picked_up"; an older agent has only purchases, and says nothing. */
   how?: string;
   t: number;
   n: number;
@@ -31,9 +31,10 @@ export function offered(rows: Purchase[], need: string): Purchase[] {
 }
 
 /** What came for a line a moment ago, counted or asked about: the newest of them, and how much it
- * all comes to. `by`: only what came that way. Null: nothing, so what's entered now is another. */
+ * all comes to. `by`: only what came that way, where what's picked up is loot. Null: nothing, so what's entered now is another. */
 export function justBought(rows: Purchase[], need: string, now: number, by = ""): { last: Purchase; n: number; asks: boolean } | null {
-  const fresh = rows.filter((p) => now - p.t < JUST_MS && (!by || (p.how ?? "bought") === by) && [...p.counts, ...p.wanted].some((x) => x.need === need));
+  const way = (p: Purchase) => (p.how === "picked_up" ? "looted" : (p.how ?? "bought"));
+  const fresh = rows.filter((p) => now - p.t < JUST_MS && (!by || way(p) === by) && [...p.counts, ...p.wanted].some((x) => x.need === need));
   if (!fresh.length) return null;
   const last = fresh.reduce((a, b) => (b.t > a.t ? b : a));
   const n = Math.round(fresh.reduce((sum, p) => sum + p.n, 0) * 1000) / 1000;

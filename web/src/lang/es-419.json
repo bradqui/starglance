@@ -618,9 +618,12 @@
   "ledger.buy.add.one": "Agregar a Ledger",
   "ledger.buy.never.why": "Para una compra que falló. Quita el objeto y su costo.",
   "ledger.buy.by.name": "Se agrega cuando tenga nombre.",
+  "ledger.pickup.add.all": "Agregar todos",
+  "ledger.pickup.add.some": "Agregar los marcados",
+  "ledger.pickup.why_not": "Se agrega a {tool} cuando digas que es nuevo.",
   "ledger.boarded.always": "Agregar automáticamente las próximas naves",
   "ledger.boarded.added.label": "Naves agregadas automáticamente",
   "ledger.boarded.setting.label": "Agregar automáticamente",
   "ledger.boarded.setting.hint": "Solo naves a tu nombre. Las alquiladas y prestadas también se agregan, porque el juego no las distingue. Aun así pregunta por un modelo que ya tuviste.",
-  "ledger.tracked.received": "Los objetos recibidos de estos tipos se agregan automáticamente a {tool}. Los cambios se aplican a los próximos objetos. «{received}» siempre muestra todo."
+  "ledger.tracked.received": "Los objetos recibidos de estos tipos se agregan automáticamente a {tool}, pero antes se pregunta por lo que recoges. Los cambios se aplican a los próximos objetos. «{received}» siempre muestra todo."
 }
