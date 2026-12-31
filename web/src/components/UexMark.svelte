@@ -19,7 +19,7 @@
   const WIDE = 540 / 160;
 </script>
 
-<a class="uex tap" style:--uex-h="{size}px" href={UEX_URL} target="_blank" rel="noopener noreferrer" title="uexcorp.space" aria-label="UEX"
+<a class="uex tap" style:--uex-h="{size}px" href={UEX_URL} target="_blank" rel="noopener noreferrer" title="UEX" aria-label="UEX"
   ><img src={BADGE} alt="" width={Math.round(size * WIDE)} height={size} /></a
 >
 
