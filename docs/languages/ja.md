@@ -114,7 +114,7 @@ One word for one thing. If you change a term, change it everywhere.
 | remove (a purchase) / Restore | 購入を削除 / 元に戻す |
 | the game's log / the game's files | ゲームのログ / ゲームファイル |
 | asked about / without asking / by itself | 確認します / 確認せずに / 自動で |
-| the 14 kinds of goods | 船のパーツと武器 / 船とビークル / ペイント / アーマーとアンダースーツ / 個人用武器 / ツールと採掘装備 / コンテナと機器 / 弾薬、ミサイル、爆弾 / 医療品 / 食べ物とドリンク / 衣服 / 装飾品 / コモディティ / その他すべて |
+| the 15 kinds of goods | 船のパーツと武器 / 船とビークル / ペイント / アーマーとアンダースーツ / 個人用武器 / ツールと採掘装備 / コンテナと機器 / 弾薬、ミサイル、爆弾 / 医療品 / 食べ物とドリンク / 衣服 / 装飾品 / 宝石、植物など / コモディティ / その他すべて |
 | a blueprint: earned / added / not owned / owned from the start | 獲得 / 追加 / 未所有 / 最初から所有 (counted 設計図3枚) |
 | a contract: failed / abandoned / shared | 失敗 / 放棄 / 共有 |
 | assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | リストに割り当て済み / 割り当てる / 所有, 未所有 / 記録 / 売却の確認 |

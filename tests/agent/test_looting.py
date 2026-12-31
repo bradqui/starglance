@@ -47,11 +47,11 @@ def asked(
     )
 
 
-def listed(*classes, req=7, ms=0):
+def listed(*classes, req=7, ms=0, type_="Move"):
     what = f"[{'] ['.join(classes)}] " if len(classes) > 1 else classes[0]
     return (
         f"{stamp(ms)}<Add Inventory Management Move> New Request[{req}] Player[TestPilot] "
-        f"Type[Move] SourceInventory[{inside(CRATE)}] TargetInventory[{inside(BAG)}] "
+        f"Type[{type_}] SourceInventory[{inside(CRATE)}] TargetInventory[{inside(BAG)}] "
         f"ItemClass[{what}] StoredEntity[NULL] Caller[Example::Move]{END}"
     )
 
@@ -152,9 +152,43 @@ def test_a_box_can_be_open_for_minutes_before_the_next_thing_leaves_it():
         ]
 
 
+def test_a_second_line_with_the_answer_changes_nothing():
+    said = (
+        f"Request[7] Player[TestPilot] Result[succeed] on Item[0] Elapsed[0.8] PendingMoves[1]{END}"
+    )
+    second = f"{stamp()}<Inventory Request Completed> {said}"
+    took = (named(), asked(), answered())
+    assert came(*took, second) == came(*took)
+    assert came(*took[:-1], second) == [], "it isn't the one that's read"
+    assert private(second), "but it has the player's name"
+
+
 def test_the_answer_is_the_same_word_in_small_letters():
     assert came(named(), asked(), answered(result="succeed")) == came(named(), asked(), answered())
     assert came(named(), asked(), answered(result="failed")) == []
+
+
+def test_what_is_dragged_out_of_a_box_onto_the_ground_isnt_taken():
+    """The request is the one of putting something on; only the line before it says Drop."""
+    ask = asked("example_gun", target=BODY, type_="Interaction")
+    drop, wear = (listed("example_gun", type_=x) for x in ("Drop", "Interaction"))
+    end = answered(type_="Interaction")
+    assert came(named(), drop, ask, end) == came(named(), ask, drop, end) == []
+    assert came(named(), wear, ask, end) == [Looted(T + 2000, "example_gun", 1)]
+    several = (asked("NULL", 0, target=BODY), listed("example_pen", "example_gun", type_="Drop"))
+    assert came(named(), *several, end) == []
+    old = [parse(x) for x in (named(), drop, ask, end)]
+    hands = Hands()
+    assert not hands.take(old[0], T) and not hands.take(old[1], T)
+    hands.take(old[2], T + 60_000)
+    assert len(hands.take(old[3], T + 60_500)) == 1, "a number is used again later"
+
+
+def test_yours_dropped_out_of_a_box_isnt_in_it_any_more():
+    goes_in = (asked(source=BAG, target=CRATE), answered())
+    drop = (listed("example_pen", type_="Drop"), asked(target=BODY), answered())
+    out = (asked(), answered())
+    assert came(MINE, named(), *goes_in, *drop, *out) == [Looted(T + 7000, "example_pen", 1)]
 
 
 def test_several_at_once_say_what_and_not_how_many():
@@ -265,27 +299,25 @@ def test_loot_of_a_tracked_kind_is_on_you_and_all_of_it_is_listed(bag):
     assert bag.things()["Example Pen"][1] == 1, "from now on"
 
 
-def test_what_is_had_by_the_piece_is_a_commodity_as_in_the_rest_of_the_ledger(bag):
-    """A gem or a plant is an item to the game's files, and a kind of its own there."""
+def test_what_is_had_by_the_piece_is_a_commodity_and_tracked_from_the_start(bag):
+    """A gem or a plant (decision 494.2), looted or bought. The price lists say its group, and can
+    be here later than the loot: whether it's tracked doesn't wait for them."""
     fang = f"{'9' * 8}-0000-4000-8000-000000000001"
-    was = {"name": "Example Fang", "kind": "rest", "cls": "Example_Fang"}
-    bag.shop.know(ALL | {fang: was})
-    bag.loot("example_fang")
-    assert (bag.row["kind"], bag.row["thing"], bag.row["group"]) == ("rest", "item", None)
-    bag.shop.know(ALL | {fang: was | {"piece": True, "matter": True}})
-    bag.shop.name_goods([Thing("uex-c1", "Example Fang", "Commodities", "Natural", form=PICKED)])
-    row = bag.row
-    assert (row["kind"], row["thing"], row["group"]) == ("trade", "piece", "Natural")
-    assert not row["tracked"] and not bag.things()
-    bag.do("track_kind", kind="trade", on=True)
+    is_ = {"name": "Example Fang", "kind": "picked", "cls": "Example_Fang"}
+    bag.shop.know(ALL | {fang: is_ | {"piece": True, "matter": True}})
     bag.loot("example_fang", 2)
+    assert (bag.row["kind"], bag.row["thing"], bag.row["tracked"]) == ("picked", "item", True)
     assert bag.things() == {"Example Fang": ("item", 2, "On me")}
-    (thing,) = bag.c.state()["things"]
+    listed = Thing("uex-c1", "Example Fang", "Commodities", "Natural", form=PICKED)
+    bag.shop.name_goods([listed])
+    row, (thing,) = bag.row, bag.c.state()["things"]
+    assert (row["kind"], row["thing"], row["group"]) == ("picked", "piece", "Natural")
     assert thing["piece"] and thing["group"] == row["group"]
-    bag.do("track", item=fang, on=False)
-    assert [x["kind"] for x in bag.state["own"]] == ["trade"]
-    bag.do("track_kind", kind="trade", on=False)
-    assert bag.state["own"] == [], "its own choice says the same now"
+    bag.buy(fang)
+    assert bag.row["thing"] == "piece" and len(bag.row["entries"]) == 1
+    bag.do("track_kind", kind="picked", on=False)
+    bag.loot("example_fang")
+    assert not bag.row["tracked"] and not bag.row["entries"]
 
 
 def test_the_same_line_again_is_the_same_loot(bag):

@@ -112,7 +112,7 @@ Sentences are 합니다체, as the game and Windows use. Labels and buttons are 
 | remove (a purchase) / Restore | 구매 제거 / 복원 |
 | the game's log / the game's files | 게임 로그 / 게임 파일 |
 | asked about / without asking / by itself | 물어봅니다 / 묻지 않고 / 자동으로 |
-| the 14 kinds of goods | 함선 부품과 무기 / 함선과 탑승물 / 페인트 / 아머와 언더슈트 / 개인 무기 / 도구와 채광 장비 / 컨테이너와 장비 / 탄약, 미사일, 폭탄 / 의약품 / 음식과 음료 / 의복 / 장식품 / 재화 / 그 밖의 모든 것 |
+| the 15 kinds of goods | 함선 부품과 무기 / 함선과 탑승물 / 페인트 / 아머와 언더슈트 / 개인 무기 / 도구와 채광 장비 / 컨테이너와 장비 / 탄약, 미사일, 폭탄 / 의약품 / 음식과 음료 / 의복 / 장식품 / 보석, 식물 등 / 재화 / 그 밖의 모든 것 |
 | a blueprint: have / still to get / earned / added / everybody has it | 보유 / 미보유 / 획득 / 추가 / 모두가 보유 |
 | a contract: failed / abandoned / shared | 실패 / 포기 / 공유 |
 | assigned to a list / to assign / owned, not owned / mark as (over the buttons) / confirm a sale | 목록에 배정됨 / 배정 / 보유, 미보유 / 표시 / 판매 확인 |

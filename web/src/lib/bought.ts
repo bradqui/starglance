@@ -154,7 +154,7 @@ export function sortOf(s: BoughtState, p: Purchase): string {
   return kind ? kindName(kind) : "";
 }
 /** What a kind of goods is called (`told.kind.<id>`): parts, ships, paint, armor, guns,
- * tools, boxes, ammo, meds, food, wear, decor, trade, rest. One this page doesn't know is said
+ * tools, boxes, ammo, meds, food, wear, decor, picked, trade, rest. One this page doesn't know is said
  * as the agent names it. */
 export const kindName = (k: Kind): string => maybe(`told.kind.${k.id}`) ?? k.label;
 /** The same inside a sentence (`ledger.bought.within.<id>`): "food and drinks". */
@@ -183,6 +183,7 @@ const DRAWN: Record<string, string> = {
   food: "miscellaneous",
   wear: "clothing",
   decor: "decorations",
+  picked: "commodities",
   trade: "commodities",
   rest: "miscellaneous",
 };
@@ -195,7 +196,7 @@ export const kindOf = (s: BoughtState, id: string | null): Kind | undefined => s
 /** "6", "10.00 SCU". */
 export const muchOf = (p: Pick<Purchase, "unit">, n: number): string => amount(p, n);
 /** Kinds that come in piles. Of a gun or a helmet taken with other things there's one. */
-const PILES = ["ammo", "meds", "food", "trade", "rest"];
+const PILES = ["ammo", "meds", "food", "picked", "trade", "rest"];
 /** How many of it: "6", or "at least 1" when the log only says that there was some. */
 export const countOf = (p: Purchase): string => (p.least && PILES.includes(p.kind ?? "rest") ? t("ledger.received.least", { n: muchOf(p, p.n) }) : muchOf(p, p.n));
 export const aUEC = (n: number): string => t("ledger.amount.auec", { n: whole(Math.round(n)) });
