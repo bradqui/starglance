@@ -43,15 +43,6 @@ export function baseIn(stored: string | null | undefined, id: string): string {
   }
 }
 
-/** The choice in this browser's saved preferences, as they are in storage. */
-export function choiceIn(stored: string | null | undefined): string {
-  try {
-    return readChoice((JSON.parse(stored ?? "null") as { lang?: unknown } | null)?.lang);
-  } catch {
-    return "";
-  }
-}
-
 /** What a page starts in, to try in this order: the language its address asks for
  *  (`?lang=fr`, a preview that's never saved), then the one chosen in this browser, if this
  *  build has it or it's one of the player's own (which the PC has, or it's the language it

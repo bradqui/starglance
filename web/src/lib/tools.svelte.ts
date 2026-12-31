@@ -59,8 +59,17 @@ export interface ToolsState {
   recent: ToolSession[];
   /** Ore names and quality bands, the same for every tool. */
   materials: Materials;
+  /** The screenshots the game took for Starglance, still there, never the player's own (502.1).
+   * Absent from an agent before it. */
+  captures?: Captures;
   /** Each tool's own part, by its id: it comes by itself, and only when it changed (318.1). */
   parts: Record<string, ToolPart>;
+}
+
+export interface Captures {
+  count: number;
+  bytes: number;
+  auto_delete: boolean;
 }
 
 export interface LostShip {
@@ -305,6 +314,9 @@ async function post(path: string, body: Record<string, unknown>): Promise<Record
   }
   return data;
 }
+
+/** Ask something of the screenshots the game took for Starglance (502.1): what it did, by the line. */
+export const shotsCall = (body: { action: "delete" } | { action: "auto"; on: boolean }) => post("shots", body) as Promise<{ lines: string[]; lines_told?: Sentence[][] }>;
 
 /** Ask a tool to do something (its `do_<action>`): its answer, or an error that knows what to
  * say (`Told`: `sayOf` gives it). */
