@@ -317,8 +317,9 @@ def test_a_capture_fills_in_a_sale_and_saves_nothing(tmp_path):
     }
     assert got["complete"] and got["notes"] == [] and got["taken"] > before * 1000
     assert m.state()["ships"][0]["lines"] == kept, "only an offer until the player says it's sold"
-    del got["taken"]  # a time has any digits
-    assert "987" not in str(got)
+    # (Its time has digits of its own, which can be the balance's by chance.)
+    said = {k: v for k, v in got.items() if k != "taken"}
+    assert "987" not in str(said)
     assert tools.shots.state()["count"] == 1
     with pytest.raises(Refused):
         asyncio.run(m.do_sale_read(ask("nobody")))
