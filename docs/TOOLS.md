@@ -209,4 +209,4 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 2. Its page, in `TOOLS` and `PAGES`, in the same order.
 3. One of each of its actions in `SAMPLES` (`tests/agent/test_tool_contract.py`). That holds it to the rules above.
 4. Tests of what it does, some on a real recording if it reads anything from the game.
-5. Its decision in SPEC.md, its part of the guide (`site/guide/tools.md`), and PRIVACY.md if it keeps something new.
+5. Its decision in SPEC.md, its part of the guide (a page of its own in `site/guide/tools/`, which starts with a walk-through of a first use, and its lines on the overview, `index.md` there), and PRIVACY.md if it keeps something new.

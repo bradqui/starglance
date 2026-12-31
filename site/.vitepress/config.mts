@@ -86,7 +86,19 @@ const sidebar: DefaultTheme.SidebarItem[] = [
       { text: "Getting started", link: "/guide/getting-started" },
       { text: "The cockpit view", link: "/guide/cockpit" },
       { text: "Actions", link: "/guide/actions" },
-      { text: "Tools", link: "/guide/tools" },
+      {
+        text: "Tools",
+        link: "/guide/tools/",
+        collapsed: true,
+        items: [
+          { text: "Quarry", link: "/guide/tools/quarry" },
+          { text: "Refinery", link: "/guide/tools/refinery" },
+          { text: "Market", link: "/guide/tools/market" },
+          { text: "Requisitions", link: "/guide/tools/requisitions" },
+          { text: "Spacedock", link: "/guide/tools/spacedock" },
+          { text: "Ledger", link: "/guide/tools/ledger" },
+        ],
+      },
       { text: "Customizing", link: "/guide/customize" },
       { text: "Your own layouts", link: "/guide/layouts" },
       { text: "Your own themes", link: "/guide/themes" },
@@ -193,7 +205,7 @@ export default defineConfig({
   buildEnd({ outDir }) {
     // llms.txt (llmstxt.org): what Starglance is, and every page with its own description.
     const line = (item: DefaultTheme.SidebarItem) => {
-      const file = `${item.link!.replace(/^\//, "")}.md`;
+      const file = `${item.link!.replace(/^\//, "").replace(/\/$/, "/index")}.md`; // (a folder's own page is its index)
       const page = pages.get(file);
       return `- [${item.text}](${urlOf(file)}): ${page?.description ?? ""}`;
     };
@@ -209,7 +221,8 @@ export default defineConfig({
       `Live demos: ${site}/demo/cockpit.html (cockpit view) and ${site}/demo/ (fleet page)`,
       `Help: ${discord}`,
       "",
-      ...sidebar.flatMap((group) => [`## ${group.text}`, "", ...(group.items ?? []).map(line), ""]),
+      // (A page with pages under it, as Tools has, is followed by them.)
+      ...sidebar.flatMap((group) => [`## ${group.text}`, "", ...(group.items ?? []).flatMap((item) => [item, ...(item.items ?? [])]).map(line), ""]),
     ].join("\n");
     writeFileSync(join(outDir, "llms.txt"), text, "utf-8");
   },

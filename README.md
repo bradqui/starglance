@@ -30,7 +30,7 @@ If you have a question, a problem, or an idea, join the **[Starglance Discord](h
 
 <a href="https://uexcorp.space"><img src="site/public/uex/logo.svg" alt="UEX" width="128" align="left" hspace="12"></a>
 
-**[UEX](https://uexcorp.space)** is a community site where players report what the shops in Star Citizen sell and what they charge. If you switch its price lists on, the Market, Requisitions, Spacedock, and the Refinery use them to tell you where to buy something and what it costs. Your PC downloads the lists and searches them itself, so nobody sees what you look for. [Tools](https://www.starglance.app/guide/tools#market) in the guide has the details. UEX is its own community site, and it doesn't run or endorse Starglance.
+**[UEX](https://uexcorp.space)** is a community site where players report what the shops in Star Citizen sell and what they charge. If you switch its price lists on, the Market, Requisitions, Spacedock, and the Refinery use them to tell you where to buy something and what it costs. Your PC downloads the lists and searches them itself, so nobody sees what you look for. [Tools](https://www.starglance.app/guide/tools/market) in the guide has the details. UEX is its own community site, and it doesn't run or endorse Starglance.
 
 <br clear="left">
 
