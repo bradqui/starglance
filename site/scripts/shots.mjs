@@ -9,7 +9,9 @@
 //
 // Groups:
 //   demo   the cockpit and fleet demos (recorded data, no servers)
-//   clips  short looping videos (.webm) from the demos, with a poster (.jpg)
+//   clips  short looping videos (.webm) from the demos, with a poster (.jpg): the cockpit
+//          and the fleet playing, and somebody switching designs, making a layout of their
+//          own, and making a theme of their own
 //   app    the real agent and hub on this PC, for what the demos can't show (Agent
 //          settings, problem reports, the hub's admin, wings, Fleet settings, ops, the hangar): a test hub
 //          with test sign-in and a stand-in FleetYards (made-up owners), a
@@ -18,13 +20,14 @@
 //          and its settings are shown with a generic install path, so nothing from this
 //          PC's own game or name ends up in a picture. Takes about two minutes.
 //   real   the tools, with real ships, prices, and game data (never run unless named), on
-//          records the script makes itself from a made-up scene (real-scene.mjs): see
-//          realShots below.
+//          records the script makes itself from a made-up scene (real-scene.mjs), and a clip
+//          of Spacedock: see realShots below.
 //
 // Needs Playwright's Chromium once: npx playwright install chromium
+// With ffmpeg installed the clips come out about a fifth the size (see film).
 // Look at every picture before committing it.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -42,6 +45,10 @@ const BASE = `http://127.0.0.1:${PORT}`;
 // "real" is never part of everything: it needs a PC with the game, and its two folders.
 const groups = process.argv.slice(2).length ? process.argv.slice(2) : ["demo", "clips", "app"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** SHOTS_ONLY=clip-your-theme,spacedock takes only what it names, of the groups asked for: a
+ * clip by its name, and in the real group a tool by its id and `clip`. */
+const ONLY = process.env.SHOTS_ONLY?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+const wanted = (what) => !ONLY.length || ONLY.includes(what);
 
 fs.mkdirSync(OUT, { recursive: true });
 
@@ -93,6 +100,10 @@ async function shot(page, name, opts = {}) {
 
 async function ready(page) {
   await page.waitForSelector(".dash", { timeout: 20_000 });
+  // Where the cockpit asks whether it may show FleetYards' 3D ships, whoever takes these
+  // pictures says yes (decision 505.1), as the site's pictures have always shown them.
+  const ask = page.locator(".dash").getByRole("button", { name: "Show them" }).first();
+  if (await ask.isVisible().catch(() => false)) await ask.click();
   await sleep(1500); // fonts, gauges settling
 }
 
@@ -203,51 +214,250 @@ async function demoShots(browser) {
 
 // -- clips
 
-async function clip(browser, name, size, run) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sg-clip-"));
-  const ctx = await browser.newContext({ viewport: size, recordVideo: { dir, size } });
-  const page = await ctx.newPage();
-  await run(page);
-  const video = page.video();
-  await ctx.close();
-  const src = await video.path();
-  fs.copyFileSync(src, path.join(OUT, `${name}.webm`));
-  fs.rmSync(dir, { recursive: true, force: true });
-  console.log(`  ${name}.webm  ${Math.round(fs.statSync(path.join(OUT, `${name}.webm`)).size / 1024)} KB`);
+/** Whether ffmpeg is here. The browser films at a set rate, about 1.7 Mbit a second whatever
+ * is on the page; encoded a second time by what's in the picture, a clip of a page is about a
+ * fifth the size and looks the same. Without ffmpeg a clip stays as it was filmed. */
+const FFMPEG = spawnSync("ffmpeg", ["-version"]).status === 0;
+
+/** Films what `run` does on a page that's already loaded, so a clip starts where its story
+ * does and not at an empty page. `size`: the film's, where it's kept smaller than the page. */
+async function film(page, name, run, size = page.viewportSize()) {
+  const file = path.join(OUT, `${name}.webm`);
+  const raw = path.join(os.tmpdir(), `sg-film-${process.pid}-${path.basename(name)}.webm`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await page.screencast.start({ path: raw, size });
+  try {
+    await run();
+  } finally {
+    await page.screencast.stop();
+  }
+  const small =
+    FFMPEG &&
+    spawnSync("ffmpeg", ["-v", "error", "-y", "-i", raw, "-c:v", "libvpx-vp9", "-crf", "34", "-b:v", "0", "-row-mt", "1", "-an", file]).status === 0;
+  if (!small) fs.copyFileSync(raw, file);
+  fs.rmSync(raw, { force: true });
+  console.log(`  ${name}.webm  ${Math.round(fs.statSync(file).size / 1024)} KB${small ? "" : " (as filmed: no ffmpeg to make it smaller)"}`);
+}
+
+/** A hand for a clip that shows somebody using the page: a pointer drawn on it (a recording
+ * has none of its own), moved as a person moves a mouse, eased and in real time, because the
+ * film runs while it moves. */
+async function hand(page, x = 640, y = 650) {
+  await page.evaluate(() => {
+    const el = document.createElement("div");
+    el.innerHTML =
+      '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 3l14 8.5-6.2 1.3L16 20l-2.6 1.2-3.2-7.1L5 18z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    el.style.cssText =
+      "position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;transform:translate(-100px,-100px);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))";
+    document.documentElement.append(el);
+    addEventListener("pointermove", (e) => (el.style.transform = `translate(${e.clientX - 4}px,${e.clientY - 2}px)`), true);
+  });
+  let at = { x, y };
+  await page.mouse.move(x, y);
+  const to = async (nx, ny, ms = 650) => {
+    const from = at;
+    const steps = Math.max(2, Math.round(ms / 16));
+    const began = Date.now();
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      await page.mouse.move(from.x + (nx - from.x) * e, from.y + (ny - from.y) * e);
+      const wait = began + (ms * i) / steps - Date.now();
+      if (wait > 0) await sleep(wait);
+    }
+    at = { x: nx, y: ny };
+  };
+  const middle = async (target) => {
+    const b = await target.boundingBox();
+    if (!b) throw new Error("clip: something to point at isn't on the page");
+    return [b.x + b.width / 2, b.y + b.height / 2];
+  };
+  const press = async () => {
+    await page.mouse.down();
+    await sleep(70);
+    await page.mouse.up();
+  };
+  return {
+    to,
+    over: async (target, ms) => to(...(await middle(target)), ms),
+    click: async (target, ms) => {
+      await to(...(await middle(target)), ms);
+      await press();
+    },
+    /** From `target`, held, to that point of the page. */
+    drag: async (target, nx, ny, ms = 800) => {
+      await to(...(await middle(target)));
+      await page.mouse.down();
+      await to(nx, ny, ms);
+      await sleep(150);
+      await page.mouse.up();
+    },
+  };
+}
+
+/** A clip's own browser, since what it changes is saved in the browser it's made in. */
+async function staged(browser, size, run) {
+  const ctx = await browser.newContext({ viewport: size });
+  try {
+    await run(await ctx.newPage());
+  } finally {
+    await ctx.close();
+  }
+}
+
+/** Colors from one to another the long way round the wheel, as somebody drags a color picker. */
+function sweep(from, to, steps) {
+  const hsl = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const d = max - min;
+    if (!d) return [0, 0, l];
+    const h = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+  };
+  const hex = (h, sat, l) => {
+    const f = (n) => {
+      const k = (n + h / 30) % 12;
+      return Math.round(255 * (l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+        .toString(16)
+        .padStart(2, "0");
+    };
+    return `#${f(0)}${f(8)}${f(4)}`;
+  };
+  const [a, b] = [hsl(from), hsl(to)];
+  const turn = b[0] > a[0] ? b[0] - a[0] : b[0] + 360 - a[0];
+  return Array.from({ length: steps }, (_, i) => {
+    const t = (i + 1) / steps;
+    return i === steps - 1 ? to : hex((a[0] + turn * t) % 360, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
+  });
 }
 
 async function clips(browser) {
   console.log("clips");
   const size = { width: 1280, height: 720 };
-  await clip(browser, "clip-replay", size, async (page) => {
+  if (wanted("clip-replay")) await staged(browser, size, async (page) => {
     await page.goto(cockpit("at=275"));
     await ready(page);
     await shot(page, "clip-replay");
-    await sleep(9000);
+    await film(page, "clip-replay", () => sleep(9000));
   });
-  await clip(browser, "clip-themes", size, async (page) => {
+  if (wanted("clip-themes")) await staged(browser, size, async (page) => {
     await page.goto(cockpit("at=300&pause&customize"));
     await ready(page);
     await shot(page, "clip-themes");
     const drawer = page.locator("aside.drawer");
     await drawer.getByText("Follow the ship").click(); // or the ship's maker wins
-    for (const d of ["Holo", "Glass", "Instrument", "Bold", "Precision"]) {
-      await drawer.getByRole("radio", { name: d, exact: true }).click();
-      await sleep(1400);
-    }
-    for (const t of ["Drake", "Anvil", "Origin"]) {
-      await drawer.getByRole("radio", { name: new RegExp(t, "i") }).first().click();
-      await sleep(1400);
-    }
+    await film(page, "clip-themes", async () => {
+      await sleep(600);
+      for (const d of ["Holo", "Glass", "Instrument", "Bold", "Precision"]) {
+        await drawer.getByRole("radio", { name: d, exact: true }).click();
+        await sleep(1400);
+      }
+      for (const t of ["Drake", "Anvil", "Origin"]) {
+        await drawer.getByRole("radio", { name: new RegExp(t, "i") }).first().click();
+        await sleep(1400);
+      }
+    });
   });
-  await clip(browser, "clip-fleet", size, async (page) => {
+  if (wanted("clip-fleet")) await staged(browser, size, async (page) => {
     await page.goto(`${BASE}/demo/`);
     await page.locator("#demo > .frame").scrollIntoViewIfNeeded();
     await sleep(2500);
     await page.evaluate(() => document.querySelector("#demo > .frame")?.scrollIntoView({ block: "start" }));
     await sleep(500);
     await shot(page, "clip-fleet");
-    await sleep(8000);
+    await film(page, "clip-fleet", () => sleep(8000));
+  });
+
+  // A layout of your own: a part from the list onto the screen, another way to draw it, a
+  // corner pulled to make room, a second part beside it, and Done: the cockpit is that layout.
+  // At this size a page is a tablet's, whose ready-made Flight layout has few and large parts.
+  if (wanted("clip-your-layout")) await staged(browser, size, async (page) => {
+    await page.goto(cockpit("at=192&customize=layout"));
+    await ready(page);
+    await page.locator("aside.drawer").getByRole("button", { name: "Edit" }).first().click();
+    await page.waitForSelector(".board button.slot");
+    await sleep(800);
+    // Room for the story: the two dials in the middle go, before the film starts.
+    for (const name of ["Altitude", "Heading"]) {
+      await page.locator(`.board button.slot[aria-label^="${name},"]`).click();
+      await page.keyboard.press("Delete");
+      await sleep(300);
+    }
+    const gone = await page.locator(".board button.slot").evaluateAll((all) => all.map((el) => el.getAttribute("aria-label")));
+    if (gone.some((label) => /^(Altitude|Heading),/.test(label))) throw new Error("clip-your-layout: the ready-made layout isn't as this clip expects");
+    const [cols, rows] = [30, 19]; // a tablet's layout (web/src/lib/custom/model.ts, SCREENS)
+    const board = await page.locator(".board").boundingBox();
+    const cell = (x, y) => [board.x + (x / cols) * board.width, board.y + (y / rows) * board.height];
+    const part = (name) => page.locator("button.item", { hasText: new RegExp(`^${name}`) }).first();
+    const mouse = await hand(page);
+    await film(page, "clip-your-layout", async () => {
+      await sleep(400);
+      await mouse.drag(part("G-force"), ...cell(13, 1));
+      await sleep(600);
+      await mouse.click(page.locator("aside.inspector button", { hasText: /Ring\s*$/ }).first(), 600);
+      await sleep(800);
+      await mouse.drag(page.locator(".board .corner").nth(3), ...cell(16, 9), 600); // the bottom right one
+      await sleep(500);
+      await mouse.drag(part("Altitude"), ...cell(20, 1));
+      await sleep(900);
+      await shot(page, "clip-your-layout");
+      await mouse.click(page.getByRole("button", { name: "Done", exact: true }), 600);
+      await mouse.to(640, 690, 500);
+      await sleep(2200);
+    });
+    const made = await page.locator("main").first().innerText();
+    if (!/G-FORCE/i.test(made) || !/ALTITUDE/i.test(made)) throw new Error("clip-your-layout: the cockpit doesn't show the layout that was made");
+  });
+
+  // A theme of your own: from a ready-made start, one color picked and everything following,
+  // another style of gauge, and Done: the cockpit wears it.
+  if (wanted("clip-your-theme")) await staged(browser, size, async (page) => {
+    // With the ship we drew ourselves: a real one is drawn in software here, in its panel and
+    // again in the editor, and that takes the time the pointer needs to move as a hand does.
+    await page.goto(cockpit("at=192&customize&models=generic"));
+    await ready(page);
+    const drawer = page.locator("aside.drawer");
+    await drawer.getByText("Follow the ship").click(); // or the ship's maker wins
+    await drawer.getByRole("button", { name: "New theme" }).click();
+    await page.getByRole("radio", { name: /^Nebula/ }).waitFor();
+    await sleep(600);
+    const mouse = await hand(page, 640, 690);
+    await film(page, "clip-your-theme", async () => {
+      await sleep(400);
+      await mouse.click(page.getByRole("radio", { name: /^Nebula/ }), 550);
+      await sleep(300);
+      await mouse.click(page.getByRole("button", { name: "Make it" }), 450);
+      await page.getByRole("button", { name: /^Accent/ }).waitFor();
+      await sleep(800);
+      await mouse.click(page.getByRole("button", { name: /^Accent/ }), 550);
+      const pick = page.locator('aside.side input[type="color"]').first();
+      await pick.waitFor();
+      await sleep(350); // it folds open
+      await mouse.over(pick, 350);
+      // The browser's own color picker isn't part of the page, so no film shows it: the
+      // field is handed the colors a drag through it gives, one after the other. (It ends
+      // far from amber and red, which are warnings' colors: the editor says so otherwise.)
+      for (const color of sweep(await pick.inputValue(), "#ff5fd2", 12)) {
+        await pick.evaluate((el, v) => {
+          el.value = v;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }, color);
+        await sleep(40);
+      }
+      await sleep(600);
+      await mouse.click(page.getByRole("tab", { name: "Gauges" }), 550);
+      await sleep(300);
+      await mouse.click(page.locator("aside.side button", { hasText: /Instrument\s*$/ }).first(), 450);
+      await sleep(1000);
+      await shot(page, "clip-your-theme");
+      await mouse.click(page.getByRole("button", { name: "Done", exact: true }), 550);
+      await mouse.to(640, 700, 500);
+      await sleep(2200);
+    });
+    if (await page.locator(".note, [role=status]").filter({ hasText: /looks a lot like/ }).count()) throw new Error("clip-your-theme: the color picked is too like a warning's");
   });
 }
 
@@ -729,6 +939,15 @@ async function appShots(browser) {
 // The scene names three ships and four ores, the ones the guide and the tests name; every
 // part, shop, and place is picked when it's run, from what the agent answers (real-scene.mjs).
 // Here a page is opened by what the scene made, or by what's first on it.
+//
+// After the pictures, one clip (clip-spacedock.webm, and its still): the mining ship turned
+// a little, a mount picked, and another part put on it. It's made in a browser of its own, so
+// FleetYards is asked for that one ship once more, and what it changes is in the temporary
+// folder only. Watch all of it before committing it, as every picture is looked at.
+//
+// SHOTS_ONLY=spacedock,clip takes only what it names (the tools by their ids: mining, refinery,
+// finder, shopping, spacedock, cargo; and `clip`), for working on one without asking for the
+// rest again.
 /** The yes to UEX's lists and to FleetYards, as the agent keeps it. */
 const YES = "public-lists.json";
 /** What the agent keeps of others' data and of the game's files: copied in, and put back
@@ -738,6 +957,14 @@ const KEPT = ["public-lists", "mounts", "ships", "recipes", "loot", "goods", "co
 const REAL_PORT = process.env.SHOTS_PORT ?? "8762";
 const TOOLS = "section.tools";
 const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** A tool's page, in a browser this agent has connected. */
+async function openTool(page, agentUrl, id) {
+  await page.evaluate((tool) => localStorage.setItem("sg.tool", tool), id);
+  await page.goto(`${agentUrl}/#tools`);
+  await page.reload();
+  await page.waitForSelector(TOOLS, { timeout: 20_000 });
+}
 
 /** The yes to FleetYards, where a page asks: whoever takes these pictures gives it. */
 async function yes(page) {
@@ -850,6 +1077,75 @@ const TOOL_SHOTS = {
   },
 };
 
+/** The clip is filmed on a page with room for the ship between its mounts, and kept smaller. */
+const CLIP_PAGE = { width: 1600, height: 900 };
+const CLIP_SIZE = { width: 1280, height: 720 };
+
+/**
+ * Spacedock in about ten seconds: the mining ship with the scene's loadout, turned a little
+ * and back; the last mount the loadout changed picked, so the ship comes close with that
+ * place ringed; and the first other part on its list put on, so the figures over the ship
+ * change. The still beside it is the moment before anything moves.
+ *
+ * In a browser of its own that draws with this PC's graphics card: the pictures' browser draws
+ * 3D in software, and a turning ship comes out at some 14 frames a second there, 60 here.
+ * Where that browser isn't installed, or has no card to use, it's the pictures' browser.
+ */
+async function spacedockClip(browser, agentUrl, home, scene) {
+  const own = await chromium
+    .launch({ channel: "chromium", args: ["--enable-gpu", "--ignore-gpu-blocklist", ...(process.platform === "win32" ? ["--use-angle=d3d11"] : [])] })
+    .catch(() => null);
+  if (!own) console.log("  (no browser that uses the graphics card: the ship will turn in steps)");
+  const ctx = await (own ?? browser).newContext({ viewport: CLIP_PAGE });
+  try {
+    const page = await ctx.newPage();
+    await connect(page, agentUrl, home, "#tools");
+    await openTool(page, agentUrl, "spacedock");
+    await sleep(2500);
+    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.miner }).first().click();
+    await sleep(4000);
+    await yes(page);
+    await page.locator(TOOLS).getByRole("tab", { name: scene.loadout }).click({ timeout: 30_000 });
+    // The ship is drawn, and its mounts' boxes are where they stay, once their lines are.
+    await page.waitForFunction(
+      (stage) => {
+        const el = document.querySelector(stage);
+        return !!el && !el.classList.contains("shy") && [...el.querySelectorAll("svg g path")].some((p) => (p.getAttribute("d") ?? "").length > 3);
+      },
+      `${TOOLS} .stage`,
+      { timeout: 120_000 },
+    );
+    await sleep(2500); // faded in
+    // Which mount, before anything moves: its box may be elsewhere once the ship was turned.
+    const at = await page.locator(`${TOOLS} button.row`).filter({ hasText: "Changed" }).last().getAttribute("data-at");
+    const mount = page.locator(`${TOOLS} button.row[data-at="${at}"]`);
+    await shot(page, "tools/clip-spacedock");
+
+    // Under the ship, where there's nothing to point at.
+    const sight = await page.locator(`${TOOLS} .stage canvas`).boundingBox();
+    const [x, y] = [sight.x + sight.width / 2 - 40, sight.y + sight.height * 0.86];
+    const h = await hand(page, x, y);
+    await film(page, "tools/clip-spacedock", async () => {
+      await sleep(1000);
+      // Out and back in one hold: let go where it was, the boxes stay where they are.
+      await page.mouse.down();
+      await h.to(x + 110, y - 12, 1300);
+      await sleep(250);
+      await h.to(x, y, 1100);
+      await page.mouse.up();
+      await sleep(400);
+      await h.click(mount, 700);
+      await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
+      await sleep(1700); // the ship comes close
+      await h.click(page.locator(TOOLS).getByRole("button", { name: /^Equip/ }).first(), 800);
+      await sleep(2600);
+    }, CLIP_SIZE);
+  } finally {
+    await ctx.close();
+    await own?.close();
+  }
+}
+
 async function realShots(browser) {
   const from = process.env.SHOTS_HOME;
   if (!from || !fs.existsSync(path.join(from, YES))) {
@@ -893,14 +1189,14 @@ async function realShots(browser) {
     const page = await ctx.newPage();
     await connect(page, agentUrl, home, "#tools");
     for (const [id, pictures] of Object.entries(TOOL_SHOTS)) {
-      await page.evaluate((tool) => localStorage.setItem("sg.tool", tool), id);
-      await page.goto(`${agentUrl}/#tools`);
-      await page.reload();
-      await page.waitForSelector(TOOLS, { timeout: 20_000 });
+      if (!wanted(id)) continue;
+      await openTool(page, agentUrl, id);
       await sleep(3500); // lists and pictures
       await pictures(page, scene);
     }
     await ctx.close();
+    // Last, because it changes the loadout the pictures are of.
+    if (wanted("clip")) await spacedockClip(browser, agentUrl, home, scene);
   } finally {
     kill(agent);
     await sleep(1500);

@@ -329,6 +329,9 @@ jobs:
           cd site
           npm ci --ignore-scripts --no-audit --no-fund
           if [ "$SHOTS" = true ]; then npx playwright install --with-deps chromium; fi
+          # The clips are encoded a second time, which makes them about a fifth the size
+          # (site/scripts/shots.mjs, film). Without ffmpeg they stay as they were filmed.
+          if [ "$SHOTS" = true ] && ! command -v ffmpeg >/dev/null; then sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - name: Demos
         if: needs.what.outputs.demos == 'true'
         working-directory: site

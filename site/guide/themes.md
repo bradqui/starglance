@@ -14,6 +14,8 @@ Starglance comes with nineteen themes, but you might like Drake's gauges and hat
 
 The editor shows a cockpit wearing your theme, with the settings beside it (or under it on a phone). Everything you change shows up right away and is saved right away, so if you don't like something, use **Undo**. You don't need the game running, because **Preview** at the top fills the cockpit with made-up readings for flying, combat, or being on foot. Combat is worth a look, since that's when the warning colors show up.
 
+<Clip name="clip-your-theme" caption="Starting from Nebula, picking another accent color, and switching to Instrument's gauges. After Done, the cockpit view wears it." />
+
 Anything you don't touch stays the way it was in the theme you started from. You can put a single setting back with **Usual** or the round arrow next to it.
 
 ## What you can change
