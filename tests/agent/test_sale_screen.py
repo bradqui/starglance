@@ -317,6 +317,7 @@ def test_a_capture_fills_in_a_sale_and_saves_nothing(tmp_path):
     }
     assert got["complete"] and got["notes"] == [] and got["taken"] > before * 1000
     assert m.state()["ships"][0]["lines"] == kept, "only an offer until the player says it's sold"
+    del got["taken"]  # a time has any digits
     assert "987" not in str(got)
     assert tools.shots.state()["count"] == 1
     with pytest.raises(Refused):
