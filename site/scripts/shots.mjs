@@ -914,17 +914,17 @@ async function realShots(browser) {
 
 // --
 
-const server = await serve();
+// The demos' pages are served only to the groups that open them, so the others can run beside.
+const demos = groups.includes("demo") || groups.includes("clips");
+if (demos && !fs.existsSync(path.join(PUBLIC, "demo", "cockpit.html"))) throw new Error("Build the demo first: npm run demo");
+const server = demos ? await serve() : null;
 const browser = await chromium.launch();
 try {
-  if (groups.includes("demo") || groups.includes("clips")) {
-    if (!fs.existsSync(path.join(PUBLIC, "demo", "cockpit.html"))) throw new Error("Build the demo first: npm run demo");
-  }
   if (groups.includes("demo")) await demoShots(browser);
   if (groups.includes("clips")) await clips(browser);
   if (groups.includes("app")) await appShots(browser);
   if (groups.includes("real")) await realShots(browser);
 } finally {
   await browser.close();
-  server.close();
+  server?.close();
 }
