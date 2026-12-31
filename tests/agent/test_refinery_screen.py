@@ -471,5 +471,7 @@ def test_a_capture_fills_in_a_job_and_saves_nothing(tmp_path):
     assert [x["out"] for x in got["lines"]] == [105, 67, 2, None, 50]
     assert got["taken"] > before * 1000
     assert r.state()["jobs"] == [], "a suggestion: nothing is saved until the player starts it"
-    assert "TestPilot" not in str(got) and "123" not in str(got)
+    # (Its time and the ship's id have digits of their own, the balance's by chance.)
+    said = {k: v for k, v in got.items() if k not in ("taken", "ship")}
+    assert "TestPilot" not in str(got) and "123" not in str(said)
     assert tools.shots.state()["count"] == 1
