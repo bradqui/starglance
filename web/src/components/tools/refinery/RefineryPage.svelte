@@ -11,6 +11,7 @@
   import Group from "../../settings/Group.svelte";
   import Row from "../../settings/Row.svelte";
   import { t, whole } from "../../../lib/lang/lang.svelte";
+  import { lists } from "../../../lib/lists.svelte";
   import { loadSlots, oreColour, qualityLabel, saveSlots, scu } from "../../../lib/mining";
   import { byPlace, cameSaid, expected, handoff, left, lineName, materialSlots, matrix, namedIn, names, pickForm, refinable, refineryCall, type NewJobForm, type RefineryState, type RJob, type RStock } from "../../../lib/refinery";
   import { phone } from "../../../lib/phone.svelte";
@@ -20,6 +21,7 @@
   import { bandName, whatName } from "../../../lib/toolwords";
   import Sales from "../Sales.svelte";
   import SoldAsk from "../SoldAsk.svelte";
+  import UexCredit from "../UexCredit.svelte";
   import BestRefinery from "./BestRefinery.svelte";
   import JobPanel from "./JobPanel.svelte";
   import NewJob from "./NewJob.svelte";
@@ -299,6 +301,7 @@
       </section>
     {/if}
   </div>
+  {#if lists.state?.uex.on}<UexCredit id="refinery.best.credit" />{/if}
 </div>
 
 {#if open && !wide && width > 0}

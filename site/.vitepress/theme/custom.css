@@ -116,6 +116,10 @@ html.dark {
   width: 64px;
   height: auto;
 }
+/* UEX's logo is wide where FleetYards' is tall: about the same height beside it. */
+.uex-card-logo img {
+  width: 126px;
+}
 .VPFeature .details:has(> .fy-card-links) {
   display: flex;
   flex-direction: column;

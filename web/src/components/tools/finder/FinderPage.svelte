@@ -32,7 +32,7 @@
   } from "../../../lib/finder.svelte";
   import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { FLEETYARDS_URL, lists, openLists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
+  import { FLEETYARDS_URL, lists, openLists, switchUex } from "../../../lib/lists.svelte";
   import { lootLine } from "../../../lib/loot";
   import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
@@ -46,6 +46,8 @@
   import Row from "../../settings/Row.svelte";
   import Seg from "../../settings/Seg.svelte";
   import T from "../../T.svelte";
+  import UexMark from "../../UexMark.svelte";
+  import UexCredit from "../UexCredit.svelte";
   import AddingTo from "../shopping/AddingTo.svelte";
   import NameList from "../shopping/NameList.svelte";
   import MountsNote from "../MountsNote.svelte";
@@ -396,6 +398,7 @@
             <button type="button" class="set-btn primary" disabled={switching} onclick={() => set(true)}>{t("market.uex.on")}</button>
           {/if}
           {#snippet more()}
+            <p class="note"><UexMark /></p>
             {#if view.remote}<p class="note">{t("market.uex.at_pc")}</p>{/if}
             {#if failed}<p class="set-alert warn">{failed()}</p>{/if}
           {/snippet}
@@ -422,12 +425,6 @@
           spellcheck="false"
           bind:value={query.q}
         />
-        <p class="source note">
-          <T id={!s.uex.fetched ? "market.source.plain" : days(s.uex.fetched, now) < 1 ? "market.source.today" : "market.source.ago"} values={{ age: s.uex.fetched ? age(s.uex.fetched, now) : "" }}>
-            {#snippet a(words: string)}<a href={UEX_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}
-          </T>
-          {#if s.uex.fetching}{t("market.source.updating")}{:else if uexError}<span class="late">{s.uex.refused ? t("market.source.late_newer", { error: uexSaid() }) : t("market.source.late", { error: uexSaid() })}</span>{/if}
-        </p>
         {#if adds}<AddingTo />{/if}
         {#if !aside && !view.remote}{@render off()}{/if}
       </div>
@@ -583,6 +580,9 @@
         </section>
       {/if}
     </div>
+    <UexCredit id={!s.uex.fetched ? "market.source.plain" : days(s.uex.fetched, now) < 1 ? "market.source.today" : "market.source.ago"} values={{ age: s.uex.fetched ? age(s.uex.fetched, now) : "" }}>
+      {#if s.uex.fetching}{t("market.source.updating")}{:else if uexError}<span class="late">{s.uex.refused ? t("market.source.late_newer", { error: uexSaid() }) : t("market.source.late", { error: uexSaid() })}</span>{/if}
+    </UexCredit>
     {#if adds && shopping.naming}<NameList />{/if}
     {#if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}

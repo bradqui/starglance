@@ -57,7 +57,9 @@
   import ContentsEditor from "./ContentsEditor.svelte";
   import MiningSettings from "./MiningSettings.svelte";
   import RemoveForm from "./RemoveForm.svelte";
+  import { lists } from "../../../lib/lists.svelte";
   import { followWorks } from "../../../lib/refineries.svelte";
+  import UexCredit from "../UexCredit.svelte";
   import { hereNow } from "../../../lib/suggest.svelte";
   import OreAsk from "../OreAsk.svelte";
   import SellForm from "./SellForm.svelte";
@@ -799,6 +801,8 @@
       </section>
     {/if}
   </div>
+  <!-- The best refinery for a ship's ore is worked out from what players report to UEX. -->
+  {#if lists.state?.uex.on}<UexCredit id="refinery.best.credit" />{/if}
 </div>
 
 <!-- Outside the page's own box: it's a size container, which would hold a fixed dialog. -->
