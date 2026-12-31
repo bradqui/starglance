@@ -14,6 +14,8 @@ Center stage, Grid, and the Context deck all show whole panels, and for a lot of
 
 That opens the editor. The parts you can add are on the left, sorted into sections, your layout is in the middle, and the settings for whatever you've selected are on the right. Everything you change is saved right away, so if you don't like something, use **Undo**.
 
+<Clip name="clip-your-layout" caption="Two gauges dragged in, one drawn as a ring and made narrower by its corner. After Done, the cockpit view is that layout." />
+
 - **To see what a part does,** point at it in the list. A card shows you what it'll look like, says what it's for, and has a button for each way it can be drawn. On a touch screen, tap the part instead.
 - **To add a part,** click it, or drag it to the spot you want. On a touch screen, tap it and then tap **Add**, or hold it for a moment until it lifts and drag it over.
 - **To move or resize it,** drag the part or one of its corners. You can also move it with the arrow keys, and holding Shift with an arrow resizes it. On a touch screen, tap the part first, and then drag it. The buttons on the right do the same thing, which helps when a part is really small. **Fill the gap** stretches a part into whatever free space is around it.
