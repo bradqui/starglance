@@ -401,7 +401,10 @@ async function clips(browser) {
     await film(page, "clip-replay", () => sleep(9000));
   });
   if (wanted("clip-themes")) await staged(browser, size, async (page) => {
-    await page.goto(cockpit("at=300&pause&customize"));
+    // With the ship we drew ourselves, as in the theme clip below: every design and theme
+    // draws the ship again, and a real one, drawn in software, made this clip 39 s long on the
+    // workflow's machine.
+    await page.goto(cockpit("at=300&pause&customize&models=generic"));
     await ready(page);
     await shot(page, "clip-themes");
     const drawer = page.locator("aside.drawer");
@@ -487,7 +490,7 @@ async function clips(browser) {
       await sleep(300);
       await mouse.click(page.getByRole("button", { name: "Make it" }), 450);
       await page.getByRole("button", { name: /^Accent/ }).waitFor();
-      await sleep(800);
+      await sleep(600);
       await mouse.click(page.getByRole("button", { name: /^Accent/ }), 550);
       const pick = page.locator('aside.side input[type="color"]').first();
       await pick.waitFor();
@@ -499,7 +502,7 @@ async function clips(browser) {
       // are warnings' colors: the editor says so otherwise.)
       const colors = sweep(await pick.inputValue(), "#ff5fd2", 24);
       for (let began = Date.now(), last = -1, t = 0; t < 1; ) {
-        t = Math.min(1, (Date.now() - began) / 1000);
+        t = Math.min(1, (Date.now() - began) / 900);
         const i = Math.round(t * (colors.length - 1));
         if (i !== last) {
           await pick.evaluate((el, v) => {
@@ -509,14 +512,14 @@ async function clips(browser) {
         }
         await sleep(30);
       }
-      await sleep(600);
+      await sleep(400);
       await mouse.click(page.getByRole("tab", { name: "Gauges" }), 550);
       await sleep(300);
       await mouse.click(page.locator("aside.side button", { hasText: /Instrument\s*$/ }).first(), 450);
       await Promise.all([sleep(1000), shot(page, "clip-your-theme")]); // the still, within the pause
       await mouse.click(page.getByRole("button", { name: "Done", exact: true }), 550);
       await mouse.to(640, 700, 500);
-      await sleep(2200);
+      await sleep(1800);
     });
     if (await page.locator(".note, [role=status]").filter({ hasText: /looks a lot like/ }).count()) throw new Error("clip-your-theme: the color picked is too like a warning's");
   });
