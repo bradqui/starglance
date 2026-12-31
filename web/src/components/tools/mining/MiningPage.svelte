@@ -1114,6 +1114,11 @@
     position: static;
     max-height: none;
   }
+  /* It's over the whole page, so it steps aside for Settings, which its "?" opens (50A.1), and keeps
+     what's typed in it. */
+  :global(html.in-settings) .edpanel.psheet {
+    visibility: hidden;
+  }
   .edpanel.psheet {
     position: fixed;
     inset: 0;

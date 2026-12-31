@@ -461,20 +461,22 @@ def test_capture_cargos_screenshots_are_kept_and_counted_and_only_they_deleted(t
 
     def then(tools, game):
         m = tools.tool("mining")
-        seen["state"] = m.state()["captures"]
+        seen["state"] = tools.core()["captures"]
         shots = sorted(p.name for p in (game / "screenshots").iterdir())
         seen["before"] = shots
         tools.end()
         seen["ended"] = m.result["lines"][0]
         seen["deleted"] = tools.shots.delete_all()[0]
+        assert tools.shots.delete_all() == ["No screenshots to delete."]
         seen["after"] = sorted(p.name for p in (game / "screenshots").iterdir())
-        seen["state_after"] = m.state()["captures"]
+        seen["state_after"] = tools.core()["captures"]
 
     status, _, _ = capture(tmp_path, {}, before="prospector-dark", then=then)
     assert status == 200
-    assert seen["state"]["count"] == 1 and seen["state"]["session"] == 1
+    assert seen["state"]["count"] == 1
     assert not seen["state"]["auto_delete"], "off by default"
-    assert seen["ended"].startswith("Capture Cargo took 1 screenshot this session")
+    assert seen["ended"].startswith("1 screenshot taken this session")
+    assert seen["ended"].endswith("Delete it in Settings, on the Agent tab.")
     assert seen["deleted"].startswith("Deleted 1 screenshot the game took for Starglance")
     assert seen["after"] == ["ScreenShot-prospector-dark.jpg"], "the player's own stays"
     assert seen["state_after"]["count"] == 0
@@ -484,7 +486,7 @@ def test_a_screenshot_read_as_the_fallback_is_never_recorded(tmp_path):
     seen = {}
 
     def then(tools, game):
-        seen["count"] = tools.tool("mining").state()["captures"]["count"]
+        seen["count"] = tools.core()["captures"]["count"]
 
     status, _, _ = capture(tmp_path, {"front": False}, before="prospector-dark", then=then)
     assert status == 200 and seen["count"] == 0
@@ -501,7 +503,7 @@ def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
 
         def then(tools, game):
             seen["left"] = sorted(p.name for p in (game / "screenshots").iterdir())
-            seen["count"] = tools.tool("mining").state()["captures"]["count"]
+            seen["count"] = tools.core()["captures"]["count"]
 
         status, body, _ = capture(tmp_path, {}, then=then)
     finally:
@@ -513,10 +515,9 @@ def test_with_the_switch_on_each_capture_is_deleted_once_read(tmp_path):
 
 def test_the_switch_is_kept(tmp_path):
     tools, _, _ = keeper(ToolStore(None))
-    m = tools.tool("mining")
     assert not tools.shots.auto_delete
     tools.shots.auto_delete_set(True)
-    assert tools.shots.auto_delete and m.state()["captures"]["auto_delete"]
+    assert tools.shots.auto_delete and tools.core()["captures"]["auto_delete"]
 
 
 def test_a_file_that_changed_is_never_deleted(tmp_path):

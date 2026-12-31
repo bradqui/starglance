@@ -18,11 +18,13 @@
   import Ask from "./settings/Ask.svelte";
   import Row from "./settings/Row.svelte";
   import Toggle from "./settings/Toggle.svelte";
+  import Screenshots from "./settings/Screenshots.svelte";
   import Seg from "./settings/Seg.svelte";
   import { DISCORD_URL } from "../lib/help";
   import { levelChoices, levelHint, type LooksLevel } from "../lib/look/levels";
   import { maybe, t, when } from "../lib/lang/lang.svelte";
   import { beside, told } from "../lib/told";
+  import type { ToolsState } from "../lib/tools.svelte";
   import T from "./T.svelte";
 
   // Where the app shows (spec decision 96, issue #200). Each one's words are keys
@@ -38,6 +40,8 @@
     uplinks = {},
     updater = null,
     gameReason = null,
+    tools = null,
+    at = null,
   }: {
     store: PrefsStore;
     uplinks?: Record<string, UplinkStatus>;
@@ -45,7 +49,19 @@
     updater?: UpdaterStatus | null;
     /** Why the agent has no telemetry, if it knows: "passphrase" asks for one here. */
     gameReason?: string | null;
+    /** Its screenshots, which have their settings here. */
+    tools?: ToolsState | null;
+    /** Opens at those (a new object each time it's asked for). */
+    at?: object | null;
   } = $props();
+
+  let shots = $state<HTMLElement>();
+  let went: object | null = null;
+  $effect(() => {
+    if (!at || at === went || !shots) return;
+    went = at;
+    shots.scrollIntoView({ block: "start" });
+  });
 
   interface Share {
     id: string;
@@ -526,6 +542,10 @@
     <button class="set-btn" type="button" disabled={busy === "folder"} onclick={chooseFolder}>{t("agent.game.folder.choose")}</button>
   {/snippet}
 
+  {#if tools?.captures}
+    <div class="shots" bind:this={shots}><Screenshots captures={tools.captures} writes={!tools.newer} /></div>
+  {/if}
+
   {#if info.lan}
     <OtherDevices
       lan={info.lan}
@@ -731,6 +751,9 @@
 </div>
 
 <style>
+  .shots {
+    scroll-margin-top: calc(134px + var(--safe-top)); /* clear of Settings' own top, a phone's too */
+  }
   .paused > :global(:not(:first-child)) {
     opacity: 0.6;
   }

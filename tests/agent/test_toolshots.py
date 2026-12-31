@@ -7,11 +7,15 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import aiohttp
 import pytest
-from starglance import ocr, screenshots, toolshots
+from starglance import lanview, ocr, screenshots, toolshots
 from starglance.actions import Result
+from starglance.localserver import LocalServer
 from starglance.ocr import Box
+from starglance.runtime import Pipeline
 from starglance.screentext import middle, nearest, number, rows, whole, without_private
+from starglance.toolhost import ToolHost
 from starglance.toolkit import Refused
 from starglance.toolstore import ToolStore
 
@@ -116,6 +120,40 @@ def game(tmp_path, monkeypatch):
     return tmp_path / "LIVE"
 
 
+def test_settings_deletes_them_and_sets_the_switch(game):
+    """For every tool, from one place, which a device with Full control may use (50A.1)."""
+    asked = {(m, path) for m, path, _, _ in lanview.FULL_ROUTES}
+    assert ("POST", "/api/tools/shots") in asked
+
+    async def work():
+        server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
+        host = ToolHost(server, "LIVE", in_memory=True)
+        await host.open()
+        await server.start()
+        tools = server.tools
+        shot = game / "screenshots" / "shot.jpg"
+        shot.write_bytes(b"x" * 1000)
+        tools.shots.keep(shot, 1000, 5, "refinery", None)
+        url = f"http://127.0.0.1:{server.port}/api/tools/shots"
+        headers = {"Origin": f"http://127.0.0.1:{server.port}"}
+        out = []
+        try:
+            async with aiohttp.ClientSession() as http:
+                for body in ({"action": "auto", "on": True}, {"action": "delete"}, {"action": "x"}):
+                    async with http.post(url, json=body, headers=headers) as r:
+                        out.append((r.status, await r.json(), tools.core()["captures"]))
+        finally:
+            await server.stop()
+            await host.close()
+        return out, shot.exists()
+
+    (auto, gone, bad), there = asyncio.run(work())
+    assert auto[0] == 200 and auto[2] == {"count": 1, "bytes": 1000, "auto_delete": True}
+    assert gone[0] == 200 and gone[1]["lines_told"][0][0]["code"] == "mining.did_capture_deleted"
+    assert gone[2]["count"] == 0 and not there
+    assert bad[0] == 400
+
+
 def test_another_tools_screen_is_in_the_same_list(game):
     """Refinery has no sessions: what it had taken is counted and deleted with Quarry's."""
     tools, _, _ = keeper(ToolStore(None))
@@ -127,7 +165,7 @@ def test_another_tools_screen_is_in_the_same_list(game):
         first = await toolshots.take(refinery, desk, read, Words(), press=True)
         assert first.read == "shot-0.jpg" and first.t > 0 and first.notes == []
         assert tools.shots.state()["count"] == 1
-        assert tools.tool("mining").state()["captures"]["count"] == 1, "where the switch is"
+        assert tools.core()["captures"]["count"] == 1, "for Settings"
         # Read again without a press: that's the player's to ask, and nothing new is remembered.
         again = await toolshots.take(refinery, desk, read, Words(), press=False)
         assert again.read == "shot-0.jpg" and tools.shots.state()["count"] == 1
