@@ -47,7 +47,7 @@
   }
   usePageZoom(() => ({ scale: store.value.scale }));
 
-  // Joining, signing in, linking a PC and the first steps wear the house look, Starlight in
+  // Joining, signing in, linking a PC, and the first steps wear the house look, Starlight in
   // Precision, in your dark or light choice (as Fleet settings does). The fleet page and
   // Fleet settings set their own.
   const plainPage = $derived(!!join || !mode.me || path === "/link" || (path !== "/manage" && setup));

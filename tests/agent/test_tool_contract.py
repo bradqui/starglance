@@ -118,6 +118,8 @@ def mining_samples(tools):
     yield {"action": "captures_delete"}
     yield {"action": "capture", "ship": ship("Prospector")}
     yield {"action": "read", "ship": ship("Prospector")}
+    yield {"action": "sale_capture", "ship": ship("Prospector")}
+    yield {"action": "sale_read", "ship": ship("Prospector")}
 
 
 def refinery_samples(tools):
@@ -139,6 +141,8 @@ def refinery_samples(tools):
         yield {"action": "move", "id": stock, "to": ship}
         yield {"action": "sell", "id": stock, "amount": 0.5, "price": 4000, "place": "Area18"}
         yield {"action": "sales", "most": 40}
+        yield {"action": "capture", "ship": ship}
+        yield {"action": "read", "ship": ship}
         yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
     yield from sale_samples(tools, "refined", lambda: r.state()["sold"])
@@ -228,7 +232,10 @@ def cargo_samples(tools):
     ranks = [{"name": "Example Novice", "min": 0}, {"name": "Example Expert", "min": 900}]
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
     tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
+    yield {"action": "rank", "track": "yards/haul", "amount": 5, "off": 10}
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
+    yield {"action": "rank_capture"}
+    yield {"action": "rank_read"}
     yield from bought_samples(tools, c)
     yield from boarded_samples(tools, c)
 
@@ -337,8 +344,16 @@ SAMPLES = {
     "cargo": cargo_samples,
 }
 QUIET = {
-    "mining": {"captures_auto", "captures_delete", "capture", "read", "sales"},
-    "refinery": {"sales"},
+    "mining": {
+        "captures_auto",
+        "captures_delete",
+        "capture",
+        "read",
+        "sale_capture",
+        "sale_read",
+        "sales",
+    },
+    "refinery": {"capture", "read", "sales"},
     "shopping": {"plan", "offers", "unsold"},
     "cargo": {
         "look",
@@ -347,6 +362,8 @@ QUIET = {
         "blueprints",
         "recipe",
         "factions",
+        "rank_capture",
+        "rank_read",
         "purchases",
         "not_destroyed",
         "gone",
@@ -644,8 +661,7 @@ def test_private_things_stay_out_of_what_is_shared():
     """What a hub could ever be given is entries, records and references: a file's path (it
     has the Windows account's name) is in none of them."""
     tools = new()
-    m = tools.tool("mining")
-    m.capture_kept(Path("C:/Users/someone/screenshots/shot.jpg"), 10, T0)
+    tools.shots.keep(Path("C:/Users/someone/screenshots/shot.jpg"), 10, T0, "mining")
     for (name,) in tools.store.db.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name != 'private'"
     ).fetchall():

@@ -25,7 +25,7 @@ const LISTS: Record<string, string[]> = { contract: ["who"], contract_titled: ["
 /** A template's fields, as Python's `str.format` names them. */
 const fields = (template: string) => [...template.matchAll(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g)].map((m) => m[1]);
 /** Names as the hub's English joins them (ops.py `and_list`). */
-const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]);
+const and = (names: string[]) => (names.length > 2 ? `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}` : names.join(" and "));
 /** The line as the hub makes it (ops.py `line`). */
 function line(code: string, values: Record<string, string | string[]>): Line {
   const text = codes[code].replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name: string) => {
@@ -71,7 +71,7 @@ describe("a line of an op report's timeline (lib/ops.ts lineText)", () => {
     showDefault();
     const who = ["Rook", "Ace", "Kestrel"];
     const made = line("contract_titled", { who, title: "Defend Operative" });
-    expect(made.text).toBe("Rook, Ace and Kestrel: Defend Operative done");
+    expect(made.text).toBe("Rook, Ace, and Kestrel: Defend Operative done");
     expect(lineText(made)).toBe(`${listed(who)}: Defend Operative done`);
     showWords("fr", [{ "opreport.line.contract_titled": "{who}\u00a0: {title}, terminé" }]);
     expect(lineText(made)).toBe("Rook, Ace et Kestrel\u00a0: Defend Operative, terminé");

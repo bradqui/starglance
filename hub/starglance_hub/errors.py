@@ -31,6 +31,6 @@ as it always did.
 
 from __future__ import annotations
 
-from starglance_shared.errors import CODE, Coded, beside, carried, fields, said
+from starglance_shared.errors import CODE, Coded, beside, carried, fields, listed, said
 
-__all__ = ["CODE", "Coded", "beside", "carried", "fields", "said"]
+__all__ = ["CODE", "Coded", "beside", "carried", "fields", "listed", "said"]

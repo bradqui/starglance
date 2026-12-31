@@ -22,7 +22,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
-from .errors import Did, Names, Own, did, scu, sentences
+from .errors import Did, Names, Own, did, listed, scu, sentences
 from .toolledger import EPS, Key, rounded
 
 if TYPE_CHECKING:
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 
 def andlist(parts: list[str]) -> str:
-    return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x) if parts else ""
+    return listed(parts)
 
 
 def as_thing(row: sqlite3.Row) -> tuple[str, float]:
@@ -62,7 +62,7 @@ class Aboard:
 
     A sentence about it is a whole one for each of the seventeen ways that can be (``shape``),
     with its code (spec decision 336.1), never one put together from these pieces. Where the
-    page gets only the few words (``words``: ``"4 pods, Example Shield and 6.00 SCU"``), it gets
+    page gets only the few words (``words``: ``"4 pods, Example Shield, and 6.00 SCU"``), it gets
     the figures beside them (``told``) to say them itself."""
 
     bags: int
@@ -102,7 +102,7 @@ class Aboard:
         return bags, things, self.load > EPS
 
     def words(self) -> str:
-        """In a few words: ``"4 pods, Example Shield and 6.00 SCU"``, "" for nothing."""
+        """In a few words: ``"4 pods, Example Shield, and 6.00 SCU"``, "" for nothing."""
         out = [f"{self.bags} pod{'' if self.bags == 1 else 's'}"] if self.bags else []
         if self.things:
             out.append(self.thing if self.thing is not None else f"{self.items} items")
@@ -182,7 +182,7 @@ def _lost(a: Aboard) -> Did:
             )
         case "bag", "thing", True:
             return did(
-                "{count} pod, {thing} and {scu} SCU lost.",
+                "{count} pod, {thing}, and {scu} SCU lost.",
                 "mining.did_ship_lost_bag_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -190,7 +190,7 @@ def _lost(a: Aboard) -> Did:
             )
         case "bag", "items", True:
             return did(
-                "{count} pod, {items} items and {scu} SCU lost.",
+                "{count} pod, {items} items, and {scu} SCU lost.",
                 "mining.did_ship_lost_bag_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -205,7 +205,7 @@ def _lost(a: Aboard) -> Did:
             )
         case "bags", "thing", True:
             return did(
-                "{count} pods, {thing} and {scu} SCU lost.",
+                "{count} pods, {thing}, and {scu} SCU lost.",
                 "mining.did_ship_lost_bags_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -213,7 +213,7 @@ def _lost(a: Aboard) -> Did:
             )
         case _:
             return did(
-                "{count} pods, {items} items and {scu} SCU lost.",
+                "{count} pods, {items} items, and {scu} SCU lost.",
                 "mining.did_ship_lost_bags_items_scu",
                 count=a.bags,
                 items=a.items,

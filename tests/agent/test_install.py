@@ -109,7 +109,7 @@ def test_uninstall_prints_english_and_its_boxes_are_what_they_were(monkeypatch):
     data = paths.data_dir()
     assert asked == [
         "Remove Starglance from this PC?\n\n"
-        f"Your settings, fleet links and tool records stay in {data}, so installing it "
+        f"Your settings, fleet links, and tool records stay in {data}, so installing it "
         "again picks up where you left off. To remove them too, leave your fleets first "
         "(Settings -> Agent) and then delete that folder."
     ]

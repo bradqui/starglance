@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
-import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, noteSaid, pickable, price, recent, savedRecent, searchRows, shopsFor, toParams, trust, viewed, whereabouts, type FinderQuery, type Offer } from "./finder.svelte";
+import { age, best, fitLine, goOn, groupOffers, MAX_RECENT, NEAREST, noteSaid, pickable, price, priced, recent, savedRecent, searchRows, shopsFor, toParams, trust, viewed, whereabouts, type FinderQuery, type Offer } from "./finder.svelte";
 
 const offer = (o: Partial<Offer> = {}): Offer => ({
   at: 1,
@@ -207,5 +207,14 @@ describe("a ship's note (decision 375.1)", () => {
     expect(noteSaid({ note: "96 SCU of cargo" })).toBe("96 SCU of cargo");
     expect(noteSaid({ note: "", cargo: null })).toBe("");
     expect(noteSaid({ note: "", cargo: 12 })).toBe("");
+  });
+});
+
+describe("what's sold by the piece and by the SCU", () => {
+  const at = (o: Partial<Offer>) => ({ at: 1, shop: "S", place: "P", planet: "", system: "Stanton", ring: 0, price: 1, t: 0, way: "buy", source: "uex", old: false, before: false, ...o }) as Offer;
+  const offers = [at({ price: 209 }), at({ price: 50000, box: 1 }), at({ at: 2, price: 205 })];
+  it("keeps the two kinds of price apart, so the lowest is the lowest of its own", () => {
+    expect(best(priced(offers, false))?.low.price).toBe(205);
+    expect(best(priced(offers, true))?.low.price).toBe(50000);
   });
 });

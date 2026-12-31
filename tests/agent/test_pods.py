@@ -96,7 +96,7 @@ def test_pods_added_in_the_ledger_and_moved_to_a_ship_are_on_it_in_quarry(yard):
     first = yard.things()[0]
     assert first["free"] and first["n"] == 1
     moved = yard.do("move", id=first["id"], amount=4, into=yard.mule)
-    assert moved["said"] == "Pod 1, Pod 2, Pod 3 and Pod 4 stowed in Mule."
+    assert moved["said"] == "Pod 1, Pod 2, Pod 3, and Pod 4 stowed in Mule."
     assert yard.pods == [(f"Pod {i}", "Mule", "stowed", 0) for i in (1, 2, 3, 4)]
     assert not yard.things("item")
 
@@ -368,7 +368,7 @@ def test_empty_pods_alike_in_one_place_are_changed_together(yard):
         f"3 × {POD}: sold for 900 aUEC.",
         f"2 × {POD}: used.",
         f"6 × {POD}: lost.",
-        "Pod 1, Pod 2, Pod 3, Pod 4 and Pod 5: location confirmed.",
+        "Pod 1, Pod 2, Pod 3, Pod 4, and Pod 5: location confirmed.",
         f"6 × {POD} removed from your records.",
     ]
     for bad in (0, 7, 1.5, True):

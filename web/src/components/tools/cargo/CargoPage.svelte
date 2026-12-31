@@ -10,7 +10,7 @@
   import { askBehind, askOlder, boughtKinds, every as everyBought, findBought, inAll, ofKind, joined, openBought, idsOf, wayOf, type Learned, type Purchase, type Way } from "../../../lib/bought";
   import { boardedSeen, cargo, changeCargo, salesSeen } from "../../../lib/cargo.svelte";
   import { t, whole as written } from "../../../lib/lang/lang.svelte";
-  import { askFactions, findTracks, findUntold, type Faction } from "../../../lib/reputation";
+  import { askFactions, findTracks, findUntold, type Faction, type RankRead } from "../../../lib/reputation";
   import { lists, openLists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
   import { leftOff } from "../../../lib/leftoff.svelte";
@@ -137,6 +137,8 @@
   });
   let factions = $state.raw<Faction[] | null>(null);
   let factionsFailed = $state(false);
+  /** The rank read from the game's Rep app, till it's set or left (decision 479.1). */
+  let rankRead = $state.raw<RankRead | null>(null);
   const wantFactions = $derived((stands || sel?.is === "faction") && asks);
   const contractsRead = $derived(reps?.read);
   $effect(() => {
@@ -468,7 +470,7 @@
         </section>
       {:else if listShown && stands}
         <section class="card panel-frame results" aria-label={sortName(REPUTATION)}>
-          <Reputation s={reps!} all={factions} failed={factionsFailed} {q} {now} chosen={picked("faction")} onpick={(k) => toggle("faction", k)} />
+          <Reputation s={reps!} all={factions} failed={factionsFailed} {q} {now} chosen={picked("faction")} {writes} onpick={(k) => toggle("faction", k)} onread={(r) => ((rankRead = r), (sel = { is: "faction", key: r.track }))} />
         </section>
       {:else if listShown && prints}
         <section class="card panel-frame results" aria-label={sortName(BLUEPRINTS)}>
@@ -557,7 +559,7 @@
           </section>
         {:else if sel?.is === "faction" && reps}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.faction")}>
-            <ReputationDetail of={sel.key} s={reps} all={factions} {now} back={single} {writes} onpick={(key) => (sel = { is: "faction", key })} onclose={() => (sel = null)} />
+            <ReputationDetail of={sel.key} read={rankRead?.track === sel.key ? rankRead : null} onleave={() => (rankRead = null)} s={reps} all={factions} {now} back={single} {writes} onpick={(key) => (sel = { is: "faction", key })} onclose={() => (sel = null)} />
           </section>
         {:else if sel?.is === "print" && bps}
           <section class="card panel-frame detail" aria-label={t("ledger.pick.blueprint")}>
