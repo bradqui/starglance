@@ -214,7 +214,7 @@ def test_what_no_other_test_has_a_tool_say():
 
     mixed = Names([BagName(1, "Pod 1"), "Spare", BagName(12, "Pod 12")])
     said = did("Removed {bags}.", "mining.did_bags_removed", bags=mixed)
-    assert said == "Removed Pod 1, Spare and Pod 12."
+    assert said == "Removed Pod 1, Spare, and Pod 12."
     assert said.told[0]["values"] == {"bags": [{"bag": 1}, "Spare", {"bag": 12}]}
     # Eight lines the tools' own tests don't reach: something bought that has no name yet,
     # several purchases put in the Ledger at once, a lot of a commodity in a mining ship,
@@ -284,7 +284,7 @@ def test_what_no_other_test_has_a_tool_say():
         quality=302,
         had=AnyOf([382, 392, 802]),
     )
-    assert "You have Gold 382 or 392 or 802." in said
+    assert "You have Gold 382, 392, or 802." in said
     said = did(
         "Sold {scu} SCU of {what} for {auec} aUEC.",
         "sales.did_sold",

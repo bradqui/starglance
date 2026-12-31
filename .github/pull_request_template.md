@@ -10,7 +10,7 @@
 
 - [ ] `uv run pytest -q` and `uv run ruff check .`
 - [ ] The guide in `site/` if a feature changed
-- [ ] New, changed or removed words are in every language, or this says which wait: `uv run python tools/words.py check`, and a look at what `changed` lists (docs/LANGUAGES.md)
+- [ ] New, changed, or removed words are in every language, or this says which wait: `uv run python tools/words.py check`, and a look at what `changed` lists (docs/LANGUAGES.md)
 - [ ] A new spec decision is numbered by this pull request (`<its number>.1`, `.2`), and a new migration takes a number no open pull request has
 
 <!-- Changed the page (web/)? Go through the checklist at the end of docs/UI.md and add screenshots at desktop and phone size. Delete this section if not. -->

@@ -493,7 +493,7 @@ def cmd_link(args) -> None:
             fleet = asyncio.run(join(hub, invite, name, machine=machine))
         else:
             print(f"Linking this PC to your account at {hub}.")
-            print("A browser window opens: sign in if asked, check the code and confirm.")
+            print("A browser window opens: sign in if asked, check the code, and confirm.")
             fleet = asyncio.run(link(hub, machine=machine, open_browser=not args.no_browser))
     except LinkError as exc:
         sys.exit(str(exc))
@@ -763,7 +763,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     def add(name, func, help_text):
         p = sub.add_parser(name, help=help_text)
-        p.add_argument("--channel", help="LIVE, PTU, EPTU, TECH-PREVIEW or HOTFIX")
+        p.add_argument("--channel", help="LIVE, PTU, EPTU, TECH-PREVIEW, or HOTFIX")
         p.add_argument("--path", help="Your StarCitizen folder, if it isn't found automatically")
         p.set_defaults(func=func)
         return p

@@ -27,7 +27,7 @@ import pytest
 from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
-from starglance.errors import did, scu, sentences, telling
+from starglance.errors import did, listed, scu, sentences, telling
 from starglance.goods import SORTS
 from starglance.ocr import Box
 from starglance.spacedock import Dock, Yours
@@ -101,11 +101,11 @@ def old_things(things: list[dict]) -> str:
 
 def old_names(rows: list[dict]) -> str:
     names = [b["name"] for b in rows]
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return listed(names)
 
 
 def old_and(parts: list[str]) -> str:
-    return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x)
+    return listed(parts)
 
 
 def old_aboard(rows: list[dict]) -> str:
@@ -472,7 +472,7 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     dock = SimpleNamespace(ledger=SimpleNamespace(called=lambda eid: eid))
     pod = ("Pod 1", "Pod 2", "My pod")
     for on, full, over in itertools.product((0, 1, 3), (0, 1, 2), (0, 1, 2)):
-        named = lambda n: f"{', '.join(pod[: n - 1])} and {pod[n - 1]}" if n > 1 else pod[0]  # noqa: E731
+        named = lambda n: listed(pod[:n])  # noqa: E731
         was = [f"{named(on)} on Kite."] if on else []
         if full:
             does = "stays on: contains" if full == 1 else "stay on: contain"

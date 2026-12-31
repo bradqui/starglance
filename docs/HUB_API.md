@@ -60,7 +60,7 @@ No key needed. `{"ok": true, "version": "0.1.0"}`.
 
 ### `GET /api/v1/fleet` (read)
 
-Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wings and its ranks:
+Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wings, and its ranks:
 
 ```jsonc
 {
@@ -78,7 +78,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
       "channel": "LIVE",
       "locomotion": "seated",       // on_foot | eva | seated | unknown
       "log_only": false,            // true: their game isn't serving telemetry and the agent has only
-                                    // Game.log: location, mission and session are there; ship and vitals
+                                    // Game.log: location, mission, and session are there; ship and vitals
                                     // are null and locomotion is unknown, which means "not known", not "none"
       "role": "pilot",              // pilot | copilot | gunner | crew | null
       "handle": "Wren_SC",          // in-game handle (from Game.log), or null
@@ -110,7 +110,7 @@ Everyone with a linked PC, as the fleet page's roster shows them, the fleet's wi
         "g": 2.4,
         "h2_fuel": 0.91,            // 0-1, hydrogen
         "alarm": "major",           // major | minor | null: the worst warning light (an amber
-                                    //   wpn is left out, here, in lights and in alerts: it
+                                    //   wpn is left out, here, in lights, and in alerts: it
                                     //   only means the guns have less than full power)
         "lights": ["hit"],          // which lights: pwr wpn thr shld cool qdrv radr prox hit misl
         "fleet_alarm": "major",     // major | null: what the fleet should hear (getting hit, a
@@ -211,8 +211,8 @@ Useful kinds for alerts:
 |---|---|
 | `warning_on` / `warning_off` | `light` (pwr, wpn, thr, shld, cool, qdrv, radr, prox, hit, misl), `level` |
 | `hull_threshold` / `fuel_threshold` | `ship`, `below` (the threshold crossed; the lowest, when one drop crosses several), `hull` / `fuel` |
-| `kill` | `target` (ship model; for someone on foot their handle, or `an NPC`, `a defence turret` or `unknown` with `target_kind` beside it), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
-| `ship_lost` | `ship`, `by` (a player's handle, or `an NPC`, `a defence turret` or `unknown`), `by_kind` (`npc`, `turret` or `unknown` when `by` isn't a player; left out for a player, and by older agents: go by it rather than by `by`'s words), `reason`, `vehicle` |
+| `kill` | `target` (ship model; for someone on foot their handle, or `an NPC`, `a defence turret`, or `unknown` with `target_kind` beside it), `npc` (hostile, civilian, security, npc; null for a player), `reason`, `vehicle` |
+| `ship_lost` | `ship`, `by` (a player's handle, or `an NPC`, `a defence turret`, or `unknown`), `by_kind` (`npc`, `turret`, or `unknown` when `by` isn't a player; left out for a player, and by older agents: go by it rather than by `by`'s words), `reason`, `vehicle` |
 | `vehicle_destroyed` (a ship destroyed near them, by someone else: usually not fleet business) | `target`, `npc`, `by` and `by_kind` (as for `ship_lost`), `reason`, `vehicle`. Every member who saw it reports it: `vehicle` (the game's id for the ship, the same in every report and in the shooter's `kill`) tells them apart. Older agents leave it out |
 | `injury` | `part`, `severity` (minor, moderate, severe), `tier` |
 | `incapacitated`, `healed` (a medical bed cleared their injuries) | |
@@ -228,7 +228,7 @@ The full list is `EventKind` in `shared/starglance_shared/models.py`. A member's
 
 ### `GET /api/v1/ops` (read)
 
-Posted, running and recently ended or cancelled ops (not drafts), each whole, plus a `summary`:
+Posted, running, and recently ended or cancelled ops (not drafts), each whole, plus a `summary`:
 
 ```jsonc
 [{
@@ -274,14 +274,14 @@ Posted, running and recently ended or cancelled ops (not drafts), each whole, pl
 }]
 ```
 
-An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC) `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`, the line as an English sentence; `code` and `values`, see below) and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
+An op that ran has its after-action report in `report` once it ends: `started_at`, `ended_at`, `minutes`, `commander`, `deputy`, `totals` (as in `event_ended`), `people` (each: `member`, `name`, `role`, `wing`, `minutes` flown, `ships` (each ship once, in the order first flown, by its fuller name: the game names a ship one way when you're seated and another when you're aboard; ships of under 2 minutes are left out unless there's no other), `ship_time` (the same ships with the `minutes` in or aboard each: `[{"ship", "minutes"}]`, minutes null where they weren't counted; absent from reports written before), `kills`, `lost`, `downed`, `earned`: null unless they share aUEC), `timeline` (`t`, `kind`: kill, lost, downed, contract, quantum, phase, objective; `text`, the line as an English sentence; `code` and `values`, see below), and `wings`: each wing brought to it (`id`, `name`, `tag`, `colour`) with how many of its members flew (`flew`), on any team.
 
 A line of the timeline is written once, when the op ends, and kept: `text` is the whole sentence in English, and is all a bot needs. Beside it, for pages in other languages, are the `code` that names the sentence and the `values` that were filled in (a report written before the hub kept them has `text` alone, and so may any line):
 
 ```json
 {"t": 1790000060000, "kind": "kill", "text": "Rook destroyed a hostile Cutlass Black",
  "code": "kill_hostile", "values": {"who": "Rook", "target": "Cutlass Black"}}
-{"t": 1790000120000, "kind": "contract", "text": "Rook, Ace and Kestrel: Defend Operative done",
+{"t": 1790000120000, "kind": "contract", "text": "Rook, Ace, and Kestrel: Defend Operative done",
  "code": "contract_titled", "values": {"who": ["Rook", "Ace", "Kestrel"], "title": "Defend Operative"}}
 ```
 
@@ -306,11 +306,11 @@ A line of the timeline is written once, when the op ends, and kept: `text` is th
 | `phase` | `phase_running` | {by}: Go, running |
 | | `phase_forming` | {by}: back to forming |
 
-A value is text, except `who` in the two contract lines, which is a list of names (one, or everyone a shared contract was done by; the text joins them). A code is never renamed and its values never change; new codes may come, so go by `text` for one you don't know. When a member deletes their account their name leaves the reports: in `text`, and in `commander` or `deputy`, it becomes "a former member", in `values` it becomes `null` (inside a list too), and the report's `former` lists which of `commander` and `deputy` it was (`["commander"]`; absent when neither).
+A value is text, except `who` in the two contract lines, which is a list of names (one, or everyone a shared contract was done by; the text joins them as English does, "Rook, Ace, and Kestrel"; a report written before decision 476.1 has no comma before the "and"). A code is never renamed and its values never change; new codes may come, so go by `text` for one you don't know. When a member deletes their account their name leaves the reports: in `text`, and in `commander` or `deputy`, it becomes "a former member", in `values` it becomes `null` (inside a list too), and the report's `former` lists which of `commander` and `deputy` it was (`["commander"]`; absent when neither).
 
-A plan sent to the hub (by the app, the page or anything else that plans ops) may carry `prep` the way it carries `objectives`: each item with a `key` (an existing item's id keeps it and its answers), `wing` and `slot` as the keys of the plan's teams and slots, `text` and `auto`; a plan without `prep` leaves it as it was. Prep sends no events.
+A plan sent to the hub (by the app, the page, or anything else that plans ops) may carry `prep` the way it carries `objectives`: each item with a `key` (an existing item's id keeps it and its answers), `wing` and `slot` as the keys of the plan's teams and slots, `text`, and `auto`; a plan without `prep` leaves it as it was. Prep sends no events.
 
-`ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe` or `cant`; `slot` null is the reserve; `waitlist` is true while the slot is full, or while its team is held for a wing the member isn't in. `invited` are the members of a brought wing, invited to its team when the op was posted.
+`ship_kind` is `model` (the ship in `ship`), `kind` (a kind of ship from FleetYards' data, `ship` as `type/size/least cargo in SCU`, each part optional: `combat/small/`, `transport//96`), `any`, `foot`, or `crew` (aboard the `parent` slot's ship). `answer` is `going`, `maybe`, or `cant`; `slot` null is the reserve; `waitlist` is true while the slot is full, or while its team is held for a wing the member isn't in. `invited` are the members of a brought wing, invited to its team when the op was posted.
 
 ### Ops events
 
@@ -319,7 +319,7 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | Kind | When | Also in `data` |
 |---|---|---|
 | `event_scheduled` | an op is posted | |
-| `op_invited` | a wing is brought to a posted op (its members not yet signed up), or the commander, the deputy or a team's lead invites someone | `team`, `wing` (names; null when not by bringing a wing), `invited` (their names), `by` |
+| `op_invited` | a wing is brought to a posted op (its members not yet signed up), or the commander, the deputy, or a team's lead invites someone | `team`, `wing` (names; null when not by bringing a wing), `invited` (their names), `by` |
 | `op_command` | who commands a live or posted op, or its deputy, changes | `commander`, `deputy` (names, or null), `by` |
 | `op_join_request` | someone asks to join a posted or live op | `by` (their name), `team` (or null: any), `note` |
 | `event_starting` | 30 minutes before it starts | |
@@ -327,7 +327,7 @@ The hub's own events come on the same feed as members' (`/api/v1/events` and the
 | `event_started` | its commander starts it (it's forming) | |
 | `op_objective` | someone ticks one of a team's objectives done, or the game does | `team`, `objective` (its words), `note` (or null), `by` (null when the game ticked it), `auto` (the rule, when the game did) |
 | `op_phase` | the commander says **Go** (`running`) or goes back to forming to regroup (`forming`) | `phase`, `by` |
-| `op_ready_check` | the commander, the deputy or a wing's lead calls a ready check | `by` (their name) |
+| `op_ready_check` | the commander, the deputy, or a wing's lead calls a ready check | `by` (their name) |
 | `event_ended` | its commander ends it, or it ends by itself 2 hours after its planned length | `going`, `minutes` (how long it ran; null if it never started), `auto`, `report` (the after-action report's totals: `objectives` done and `objectives_of` (how many there were), `flew`, `contracts`, `earned`, `quantum`, `kills`, `lost`, `downed`; null if it never started) |
 | `event_cancelled` | it's called off | |
 
@@ -339,7 +339,7 @@ Link people to `data.op.url`: it opens the op on the fleet page.
 {"uses": 1, "days": 7, "note": "for Han"}
 ```
 
-`uses`: 1, 5, 25 or `null` (unlimited). `days`: 1, 7, 30 or `null` (never expires). Returns `201` with `{"url": "https://fleet.example.org/join/...", "expires_at": ..., "max_uses": 1, ...}`. Keys can only make member invites.
+`uses`: 1, 5, 25, or `null` (unlimited). `days`: 1, 7, 30, or `null` (never expires). Returns `201` with `{"url": "https://fleet.example.org/join/...", "expires_at": ..., "max_uses": 1, ...}`. Keys can only make member invites.
 
 ## Files members share
 

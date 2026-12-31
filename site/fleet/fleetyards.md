@@ -23,7 +23,7 @@ Starglance asks once about everything from FleetYards.net: 3D ships, what fits t
 
 ## Pictures of items and ships
 
-When you open an item or a ship in the [Market](/guide/tools#market), on a list in [Requisitions](/guide/tools#requisitions) or in the [Ledger](/guide/tools#ledger), it can show its picture from FleetYards.net. This comes with the same yes as the 3D ships. You can switch only the pictures off under **Settings → Display → Pictures of items and ships**, on each device by itself. Your browser asks FleetYards.net only for the one you open, and each picture has a link to FleetYards.net under it.
+When you open an item or a ship in the [Market](/guide/tools#market), on a list in [Requisitions](/guide/tools#requisitions), or in the [Ledger](/guide/tools#ledger), it can show its picture from FleetYards.net. This comes with the same yes as the 3D ships. You can switch only the pictures off under **Settings → Display → Pictures of items and ships**, on each device by itself. Your browser asks FleetYards.net only for the one you open, and each picture has a link to FleetYards.net under it.
 
 The pictures are of Star Citizen's own ships and items, so the artwork belongs to Cloud Imperium.
 

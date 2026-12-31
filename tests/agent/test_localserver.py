@@ -171,7 +171,7 @@ def test_your_wings_from_the_fleet_view():
         async def fleet_wing(hub, action, wing):
             calls.append((hub, action, wing))
             if action == "bad":
-                raise LinkError("action is join, leave or fly")
+                raise LinkError("action is join, leave, or fly")
             return {"state": "member"}
 
         server = LocalServer(Pipeline(), port=0, web_dir=Path("does-not-exist"))
