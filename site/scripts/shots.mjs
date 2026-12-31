@@ -46,7 +46,9 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const groups = process.argv.slice(2).length ? process.argv.slice(2) : ["demo", "clips", "app"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** SHOTS_ONLY=clip-your-theme,spacedock takes only what it names, of the groups asked for: a
- * clip by its name, and in the real group a tool by its id and `clip`. */
+ * clip by its name; of the demos `stills` (the pictures there always were, all of them),
+ * `language`, and `share`; an app picture by its name (hub-join), and `looks`; and in the real
+ * group a tool by its id, `phone`, `share`, and `clip`. */
 const ONLY = process.env.SHOTS_ONLY?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
 const wanted = (what) => !ONLY.length || ONLY.includes(what);
 
@@ -90,11 +92,14 @@ async function tidy(page) {
 }
 
 async function shot(page, name, opts = {}) {
+  // The app's pictures are committed, and one run takes them all: with SHOTS_ONLY, only the
+  // ones it names (or whose set it names, `opts.of`) are written, so the rest stay as they are.
+  if (name.startsWith("app/") && ONLY.length && !ONLY.includes(name.slice(4)) && !ONLY.includes(opts.of)) return;
   if (name.startsWith("app/")) await tidy(page);
   await shipsIn(page);
   const file = path.join(OUT, `${name}.jpg`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const target = opts.el ? page.locator(opts.el).first() : page;
+  const target = !opts.el ? page : typeof opts.el === "string" ? page.locator(opts.el).first() : opts.el;
   await target.screenshot({ path: file, type: "jpeg", quality: 88, ...(opts.el ? {} : { fullPage: false }) });
   console.log(`  ${name}.jpg  ${Math.round(fs.statSync(file).size / 1024)} KB`);
 }
@@ -117,14 +122,43 @@ async function sayYes(ctx) {
   return ctx;
 }
 
-/** Waits while a ship in 3D is still loading on the page (its loading line shows), so a picture
- * never has half a ship or none. A page with no ship is through at once. */
+/** Waits while a ship in 3D is on its way on the page, so a picture never has half a ship or
+ * none: its place is there and the drawing hasn't started (at most 8 s: some places never get
+ * one), its loading line shows, or one of its files is still being fetched. A page with no
+ * ship is through at once. */
 async function shipsIn(page, most = 90_000) {
-  const loading = () => page.evaluate(() => [...document.querySelectorAll(".hv-load")].some((el) => !el.hidden)).catch(() => false);
-  if (!(await loading())) return;
-  const end = Date.now() + most;
-  while ((await loading()) && Date.now() < end) await sleep(250);
+  const now = () =>
+    page
+      .evaluate(() => ({
+        starting: [...document.querySelectorAll(".holo:not(.failed) .view")].some((el) => el.offsetParent && !el.classList.contains("hv")),
+        loading: [...document.querySelectorAll(".hv-load")].some((el) => !el.hidden),
+      }))
+      .catch(() => ({ starting: false, loading: false }));
+  const first = await now();
+  if (!first.starting && !first.loading && fetching <= 0) return;
+  const began = Date.now();
+  for (let quiet = 0; quiet < 4 && Date.now() - began < most; ) {
+    const s = await now();
+    const busy = s.loading || fetching > 0 || (s.starting && Date.now() - began < 8000);
+    quiet = busy ? 0 : quiet + 1;
+    await sleep(250);
+  }
   await sleep(600); // drawn, and settled
+}
+
+/** Counts what a browser of the app's pictures is still fetching from outside (FleetYards'
+ * ships), as demoContext does for the demos' browsers, so a picture can wait for it. */
+function counted(ctx) {
+  const open = new Set();
+  ctx.on("request", (r) => {
+    if (!/^https?:\/\/(?!127\.0\.0\.1[:/])/.test(r.url())) return;
+    open.add(r);
+    fetching++;
+  });
+  const done = (r) => open.delete(r) && fetching--;
+  ctx.on("requestfinished", done);
+  ctx.on("requestfailed", done);
+  return ctx;
 }
 
 // -- what the demos' pages ask of others
@@ -199,6 +233,94 @@ const replay = (q) => `${BASE}/demo/cockpit.html?badge=0&${q}`;
 
 async function demoShots(browser) {
   console.log("demo");
+  if (wanted("stills")) await demoStills(browser);
+  if (wanted("language")) await languageShots(browser);
+  if (wanted("share")) {
+    const ctx = await demoContext(browser, { viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
+    try {
+      const page = await ctx.newPage();
+      await page.goto(cockpit("at=192&pause&customize=layout"));
+      await ready(page);
+      await shareShots(page, "");
+    } finally {
+      await ctx.close();
+    }
+  }
+}
+
+/** The cockpit in another language (decision 344.1): German picked in Settings → Look, where
+ * the Language row says a machine translated it, then the cockpit by itself. */
+async function languageShots(browser) {
+  const ctx = await demoContext(browser, { viewport: { width: 1600, height: 1000 } });
+  const page = await ctx.newPage();
+  await page.goto(cockpit("at=192&customize"));
+  await ready(page);
+  const drawer = page.locator("aside.drawer");
+  // The one pick list with every language in it, whatever its label is in the language on show.
+  const pick = drawer.locator("select").filter({ has: page.locator('option[value="de"]') }).first();
+  await pick.selectOption("de");
+  await page.waitForFunction(() => document.documentElement.lang === "de", null, { timeout: 20_000 });
+  await sleep(1500);
+  await pick.scrollIntoViewIfNeeded(); // (the words over it changed their length)
+  await sleep(10_000); // some history under Flight's gauges
+  await shot(page, "cockpit-language");
+  await drawer.locator("button.done").click();
+  await sleep(1200);
+  await shot(page, "cockpit-german");
+  await ctx.close();
+}
+
+/** Sharing a layout as a file, and opening one (decisions 304.1 to 304.4), on a page with
+ * Settings open on Layout: the dialog that saves the first of the ready-made layouts, with its
+ * picture, then the same file opened, with what's in it and what its Actions buttons do. Each
+ * picture is the dialog alone. `to`: where they go ("" for the demos; "tools/" where the agent
+ * knows the game's own names for the buttons, which a demo has no game to ask for). */
+async function shareShots(page, to) {
+  const drawer = page.locator("aside.drawer");
+  const more = drawer.locator('button[aria-haspopup="menu"]').first(); // ⋯ beside the first layout
+  // Where nothing has been made yet (an agent that's new; the demos come with three), one is
+  // made first, from the ready-made Flight, and Settings opened on Layout again.
+  if (!(await more.isVisible().catch(() => false))) {
+    const fresh = drawer.getByRole("button", { name: "New layout" });
+    if (!(await fresh.isVisible().catch(() => false))) await drawer.getByRole("radio", { name: /^Custom/ }).click(); // it's under Custom
+    await fresh.click();
+    await page.getByRole("radio", { name: /^Flight/ }).first().click();
+    await page.getByLabel("Name", { exact: true }).fill("Flight");
+    await page.getByRole("button", { name: "Make it" }).click();
+    await page.getByRole("button", { name: "Done", exact: true }).click(); // the editor's
+    await sleep(800);
+    await page.reload();
+    await more.waitFor({ timeout: 20_000 });
+    await sleep(2500);
+  }
+  await more.click();
+  await page.getByRole("menuitem", { name: /^Share/ }).click();
+  const share = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: /^Save the file/ }) });
+  await share.waitFor({ timeout: 15_000 });
+  await share.locator("input").last().fill("Han"); // Made by
+  await sleep(2500); // its picture
+  await page.mouse.move(5, 5); // (no button lit by the pointer)
+  await shot(page, `${to}share-layout`, { el: share });
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout: 15_000 }), share.getByRole("button", { name: /^Save the file/ }).click()]);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "starglance-share-"));
+  try {
+    const kept = path.join(folder, "Flight layout.starglance");
+    await file.saveAs(kept);
+    await sleep(800);
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 15_000 }), drawer.getByRole("button", { name: /^Open a file/ }).click()]);
+    await chooser.setFiles(kept);
+    const open = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Add it" }) });
+    await open.waitFor({ timeout: 15_000 });
+    await sleep(2500);
+    await page.mouse.move(5, 5);
+    await shot(page, `${to}share-open`, { el: open });
+    await open.getByRole("button", { name: "Cancel" }).click();
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function demoStills(browser) {
   const ctx = await demoContext(browser, { viewport: { width: 1600, height: 1000 } });
   const page = await ctx.newPage();
 
@@ -694,6 +816,9 @@ async function appShots(browser) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sg-shots-"));
   const hubUrl = "http://127.0.0.1:8190";
   const agentUrl = "http://127.0.0.1:8760";
+  /** A wait that only some pictures need: as long as it says when they're taken, short when
+   * SHOTS_ONLY asks for others (the pictures after it aren't written then: shot). */
+  const wait = (ms, ...needing) => sleep(!ONLY.length || needing.some((n) => ONLY.includes(n)) ? ms : 3000);
   // A made-up game folder: the agent finds it first, so it never reads this PC's own Game.log.
   const live = path.join(tmp, "sc", "StarCitizen", "LIVE");
   fs.mkdirSync(live, { recursive: true });
@@ -722,7 +847,7 @@ async function appShots(browser) {
     await until(`${hubUrl}/api/health`);
 
     // The admin, and a few members (test sign-in by name).
-    const admin = await sayYes(await browser.newContext({ viewport: { width: 1400, height: 900 } }));
+    const admin = counted(await sayYes(await browser.newContext({ viewport: { width: 1400, height: 900 } })));
     const ap = await admin.newPage();
     await ap.goto(`${hubUrl}/auth/dev?name=Leia`);
     for (const name of ["Leeloo", "Nyota", "Lando"]) {
@@ -838,7 +963,7 @@ async function appShots(browser) {
       region: "EU", commander: ids.Han, wings: [], slots: [], post: true,
     });
 
-    const agent = await sayYes(await browser.newContext({ viewport: { width: 1400, height: 900 } }));
+    const agent = counted(await sayYes(await browser.newContext({ viewport: { width: 1400, height: 900 } })));
     // Show a generic install, whatever the agent found.
     await agent.route("**/api/agent/settings", async (route) => {
       const res = await route.fetch();
@@ -851,7 +976,7 @@ async function appShots(browser) {
     await connect(page, agentUrl, agentEnv.STARGLANCE_HOME);
     await ready(page);
     console.log("  waiting 70 s for a minute of play in the recent buffer");
-    await sleep(70_000);
+    await wait(70_000, "report-pick", "report-preview");
 
     await page.goto(`${agentUrl}/?customize=agent`);
     await ready(page);
@@ -988,7 +1113,7 @@ async function appShots(browser) {
     // The op runs a little over a minute (the hub notes who's flying each minute), then ends:
     // its after-action report.
     console.log("  waiting 70 s for the op to run");
-    await sleep(70_000);
+    await wait(70_000, "op-report");
     const ender = await as("Han");
     await call(ender, "POST", `/api/ops/${op.id}/end`);
     await ender.close();
@@ -1032,6 +1157,47 @@ async function appShots(browser) {
     await sleep(600);
     await shot(fresh, "app/link-this-pc");
     await fresh.getByRole("button", { name: "Cancel" }).click();
+
+    // A member's own look on the fleet's views (decisions 307.1 to 307.3): Han makes a theme of
+    // his own, is asked who in the fleet gets what he made, and the fleet's page then shows his
+    // card and his dashboard the way he made them, to Leia. Last of all, since his cockpit wears
+    // the theme from here on.
+    if (wanted("looks")) {
+      const of = { of: "looks" };
+      await fresh.close();
+      await page.bringToFront();
+      await page.goto(`${agentUrl}/?customize`);
+      await ready(page);
+      const drawer = page.locator("aside.drawer");
+      await drawer.getByText("Follow the ship").click(); // or the ship's maker wins
+      await drawer.getByRole("button", { name: "New theme" }).click();
+      await page.getByRole("radio", { name: /^Nebula/ }).click();
+      await page.getByRole("button", { name: "Make it" }).click();
+      await page.getByRole("tab", { name: "Gauges" }).click();
+      await page.locator("aside.side button", { hasText: /Instrument\s*$/ }).first().click();
+      await sleep(600);
+      await page.getByRole("button", { name: "Done", exact: true }).click();
+      // Asked once there's something of his own to show, and nothing else is open.
+      const ask = page.getByRole("dialog").filter({ has: page.getByRole("radio", { name: "Can save" }) });
+      await ask.waitFor({ timeout: 30_000 });
+      await shipsIn(page);
+      await sleep(1500);
+      await shot(page, "app/looks-question", of);
+      await ask.getByRole("radio", { name: "Can save" }).click(); // so the fleet's page has its Looks tab
+      await ask.getByRole("button", { name: "Save", exact: true }).click();
+      await ask.waitFor({ state: "hidden", timeout: 15_000 });
+      await sleep(5000); // to the hub, and from it to its pages
+      await ap.bringToFront();
+      await ap.goto(`${hubUrl}/?board`); // past the "set up Starglance" steps (no PC linked)
+      await sleep(2500);
+      await ap.getByRole("tab", { name: "Cards", exact: true }).click();
+      await sleep(5000);
+      await shot(ap, "app/fleet-looks", of);
+      await ap.goto(`${hubUrl}/?board#m=${ids.Han}`);
+      await ap.reload();
+      await sleep(6000);
+      await shot(ap, "app/fleet-look-member", of);
+    }
   } finally {
     procs.forEach(kill);
     fy?.close();
@@ -1083,7 +1249,8 @@ async function appShots(browser) {
 // the temporary folder only. Watch all of it before committing it, as every picture is looked
 // at.
 //
-// SHOTS_ONLY=spacedock,clip takes only what it names (the tools by their ids: mining, refinery,
+// SHOTS_ONLY=spacedock,clip takes only what it names (`phone`: the tools on a phone; `share`:
+// sharing a layout and opening the file; the tools by their ids: mining, refinery,
 // finder, shopping, spacedock, cargo; and `clip`), for working on one without asking for the
 // rest again.
 /** The yes to UEX's lists and to FleetYards, as the agent keeps it. */
@@ -1328,6 +1495,52 @@ async function spacedockClip(browser, agentUrl, home, scene) {
   }
 }
 
+/** The tools on a phone (decisions 67 and 349.1): the PC's own page at a phone's size, upright,
+ * with the same scene. Quarry as it opens, the sheet that picks a tool, the Market,
+ * Requisitions, and Spacedock with the fighter picked. A phone's page scrolls, and each picture
+ * is its top: the credit to UEX is at its end. */
+async function phoneShots(browser, agentUrl, home, scene) {
+  const ctx = counted(await sayYes(await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })));
+  try {
+    const page = await ctx.newPage();
+    await connect(page, agentUrl, home, "#tools");
+    const open = async (id) => {
+      await openTool(page, agentUrl, id);
+      await sleep(3500); // lists and pictures
+    };
+    await open("mining");
+    await shot(page, "tools/phone-quarry");
+    // The button that says which tool is up opens the sheet of them all.
+    await page.locator('button.pick[aria-haspopup="dialog"]').first().click();
+    await page.getByRole("dialog").first().waitFor({ timeout: 10_000 });
+    await sleep(900);
+    await shot(page, "tools/phone-pick");
+    await page.keyboard.press("Escape");
+    await open("finder");
+    await shot(page, "tools/phone-market");
+    await open("shopping");
+    await shot(page, "tools/phone-requisitions");
+    await open("spacedock");
+    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.fighter }).first().click();
+    await sleep(4000);
+    await yes(page);
+    const loadout = page.locator(TOOLS).getByRole("tab", { name: scene.loadout });
+    if (await loadout.isVisible().catch(() => false)) await loadout.click();
+    await sleep(15_000); // the mounts, then the model
+    await shot(page, "tools/phone-spacedock");
+    // Further down the same page: the ship in 3D, with its mounts under it.
+    // (Its top just under the bar that stays at the top of a phone's page.)
+    await page.locator(`${TOOLS} canvas`).first().evaluate((el) => {
+      el.scrollIntoView({ block: "start" });
+      scrollBy(0, -(document.querySelector("header.top")?.getBoundingClientRect().height ?? 48) - 12);
+    });
+    await sleep(1500);
+    await shot(page, "tools/phone-spacedock-ship");
+  } finally {
+    await ctx.close();
+  }
+}
+
 async function realShots(browser) {
   const from = process.env.SHOTS_HOME;
   if (!from || !fs.existsSync(path.join(from, YES))) {
@@ -1377,6 +1590,22 @@ async function realShots(browser) {
       await pictures(page, scene);
     }
     await ctx.close();
+    if (wanted("phone")) await phoneShots(browser, agentUrl, home, scene);
+    // Sharing a layout and opening the file, here where the agent has the game's files and so
+    // the game's own names for what a layout's Actions buttons do.
+    if (wanted("share")) {
+      const own = counted(await sayYes(await browser.newContext({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true })));
+      try {
+        const p = await own.newPage();
+        await connect(p, agentUrl, home);
+        await p.goto(`${agentUrl}/?customize=layout`);
+        await p.waitForSelector("aside.drawer", { timeout: 20_000 });
+        await sleep(2500);
+        await shareShots(p, "tools/");
+      } finally {
+        await own.close();
+      }
+    }
     // Last, because it changes the loadout the pictures are of.
     if (wanted("clip")) await spacedockClip(browser, agentUrl, home, scene);
   } finally {

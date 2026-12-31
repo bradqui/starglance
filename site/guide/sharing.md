@@ -13,6 +13,8 @@ If you've made a [layout](/guide/layouts) or a [theme](/guide/themes) you're hap
 3. If you want to send a layout and a theme together, pick the other one under **Include a theme** or **Include a layout**.
 4. Check the picture, and then click **Save the file…**.
 
+![The Share dialog for a layout: its picture, what the file carries, Made by, and Save the file](/shots/share-layout.jpg)
+
 You get one small file that ends in `.starglance`, and you can send it the way you'd send any other file. If you're using a theme you made, it's already picked when you share a layout, so your layout looks the same on their screen. The themes that come with Starglance aren't in the list, because everybody already has them.
 
 The file has what you see in the picture, and the picture itself, and nothing about you, your org, or your PC. The readings in the picture are made up. The names and text you typed on a layout go along with it, though, so take a look at those first. If you want people to know who made it, type a name in **Made by**.

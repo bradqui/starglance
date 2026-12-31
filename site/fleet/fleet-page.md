@@ -80,7 +80,11 @@ If they share their own look, you'll see their dashboard the way they made it, i
 
 If you've made your own [layouts](/guide/layouts) or [themes](/guide/themes), your fleet can see them. Your card wears your theme and borrows the gauges from your layout, so if your speed is a row of lights in your cockpit, it's a row of lights on your card too. Every card still has the same readings in the same places, because it'd be a nightmare to find anything in a fight otherwise.
 
+![Cards on the fleet page: one member's card in his own theme and gauges, beside two in the usual look](/shots/app/fleet-looks.jpg)
+
 Starglance asks you about it once for each fleet, after you've made something, and nothing gets sent until you answer. You can change your mind under **Settings → Agent** on your PC:
+
+![The question in the cockpit: show this fleet your layouts and themes, with Off, Only me, Can see, and Can save](/shots/app/looks-question.jpg)
 
 - **Off** doesn't send them.
 - **Only me** makes this fleet's page look like your cockpit when you open it, and nobody else gets them.
@@ -90,6 +94,8 @@ Starglance asks you about it once for each fleet, after you've made something, a
 If there's one you'd rather not show anybody, click **⋯** next to it and pick **Keep it to myself**. It never leaves your PC, whatever you picked for the fleet. Whoever runs the hub can see anything you do send, the same as everything else you share.
 
 **Looks**, next to Cards, has everything people don't mind you taking. In Starglance, click **Add…** and it opens the way a [shared file](/guide/sharing#open-one-somebody-sent-you) does, so you can look at it before you add it. In a browser, it saves that file for you to open in Starglance. You can also click **Save a copy…** while you have somebody's dashboard open.
+
+![A member's dashboard on the fleet page in his own theme, with Save a copy and the choice between Theirs and Mine](/shots/app/fleet-look-member.jpg)
 
 If you'd rather have all of the cards look alike, turn off **Everyone's own look on Cards** under **Settings → Look**.
 
