@@ -5,7 +5,14 @@ import ShipDiffers from "./ShipDiffers.svelte";
 
 const read = (more: Partial<SetupRead>): SetupRead => ({ ship: "s1", place: null, process: null, time: null, cost: null, lines: [], complete: true, notes: [], taken: 0, ...more });
 const ship = { id: "s1", name: "Prospector", aboard: false, lines: [] };
-const shown = (r: SetupRead) => render(ShipDiffers, { props: { read: r, ship, onchanged: async () => {} } }).body.replace(/<!--.*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+/** What it says, without the tags: every other piece between angle brackets is one. */
+const shown = (r: SetupRead) =>
+  render(ShipDiffers, { props: { read: r, ship, onchanged: async () => {} } })
+    .body.split(/[<>]/)
+    .filter((_, i) => i % 2 === 0)
+    .join(" ")
+    .split(/\s+/)
+    .join(" ");
 
 it("shows each line as it was and as it is, with both answers", () => {
   const some = shown(read({ differs: [{ what: "Tin", kind: "ore", quality: 363, was: 2.1, amount: 2.52 }, { what: "Gold", kind: "ore", quality: 510, was: null, amount: 0.43 }] }));
