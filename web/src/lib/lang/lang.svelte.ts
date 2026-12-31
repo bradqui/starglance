@@ -11,7 +11,8 @@
 // does. That only works where it's called while drawing: a table made when the page loads
 // holds keys, never words.
 import en from "../../lang/en.json";
-import { baseIn, choiceIn, mineId, OWN_KEY, PREFS_KEY, starting } from "./choice";
+import { baseIn, mineId, OWN_KEY, readChoice, starting } from "./choice";
+import { keptPrefs } from "../saved";
 import { chain, ENGLISH, language, MADE_UP, nearest } from "./languages";
 import { asks, fits, format, MAX_LENGTH, parse, pieces, type Message, type Piece, type Rules, type Values } from "./message";
 import { pseudo } from "./pseudo";
@@ -399,13 +400,7 @@ async function startOwn(id: string, agent: Promise<boolean>): Promise<boolean> {
  *  to hear. */
 export async function startLanguage(agent: Promise<boolean> = Promise.resolve(false)): Promise<void> {
   if (typeof location === "undefined") return;
-  let saved: string | null = null;
-  try {
-    saved = localStorage.getItem(PREFS_KEY);
-  } catch {
-    /* storage unavailable: nothing was chosen */
-  }
-  for (const start of starting(location.search, choiceIn(saved), lang.supplied)) {
+  for (const start of starting(location.search, readChoice(keptPrefs()?.lang), lang.supplied)) {
     const own = mineId(start.tag);
     if (!(own ? await startOwn(own, agent) : await showLanguage(start.tag))) continue;
     previewing = start.preview;

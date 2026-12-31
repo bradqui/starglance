@@ -1,5 +1,6 @@
 """Place names from the game's own files (places.py) and where you are (gamelog.LogState)."""
 
+import os
 import struct
 import zlib
 
@@ -134,7 +135,8 @@ def test_reads_names_from_the_games_archive_and_caches_them(tmp_path, monkeypatc
     assert names is not None and names.place("Stanton1_Lorville") == "Lorville"
     cache = places.cache_file(game / "Data.p4k")
     assert cache.is_file()
-    (game / "Data.p4k").write_bytes((game / "Data.p4k").read_bytes())  # same size, new mtime
+    then = (game / "Data.p4k").stat().st_mtime_ns
+    os.utime(game / "Data.p4k", ns=(then, then + 1_000_000_000))  # same size, new mtime
     assert not places.cache_file(game / "Data.p4k").is_file(), "a patched game is read again"
     assert places.load(tmp_path / "nowhere") is None
 
