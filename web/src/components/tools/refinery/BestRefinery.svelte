@@ -214,9 +214,6 @@
   .late {
     color: var(--warn);
   }
-  a {
-    color: var(--accent);
-  }
   .where,
   .pickore {
     max-width: 320px;
