@@ -16,7 +16,7 @@ Two files, both read-only:
   the game).
 
 A binding is a key name or a chord (``lalt+f5``), the game's own names. Only keyboard keys
-can be pressed; an action bound only on a stick, a gamepad or the mouse says so.
+can be pressed; an action bound only on a stick, a gamepad, or the mouse says so.
 """
 
 from __future__ import annotations

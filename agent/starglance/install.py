@@ -356,7 +356,7 @@ def uninstall(
 ) -> tuple[str, str]:
     """Settings -> Apps -> Starglance -> Uninstall (``starglance.exe uninstall``): remove
     the app, its Start menu entry, Start with Windows, starglance: links and its
-    installed-apps entry. Settings, fleet links and tool records stay in the data folder.
+    installed-apps entry. Settings, fleet links, and tool records stay in the data folder.
 
     What happened, twice: in English for the command line, and as the box Windows' Settings
     shows says it (``words.say_first``, decision 374.3). The question is a box too."""

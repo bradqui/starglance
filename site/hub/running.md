@@ -111,7 +111,7 @@ The comments in `.env.example` explain each one. The image sets the rest (`HUB_B
 cd starglance && git pull && sh deploy/update.sh
 ```
 
-`update.sh` asks the latest release which image is its own (the file `hub-image.txt` on the release's page names it by its digest), pulls exactly that one and starts it. A tag in a registry, like `latest`, can be moved to another image later; a digest can't, and a published release can't be changed. `docker compose pull && docker compose up -d` also works, and follows the tag.
+`update.sh` asks the latest release which image is its own (the file `hub-image.txt` on the release's page names it by its digest), pulls exactly that one, and starts it. A tag in a registry, like `latest`, can be moved to another image later; a digest can't, and a published release can't be changed. `docker compose pull && docker compose up -d` also works, and follows the tag.
 
 The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update.
 

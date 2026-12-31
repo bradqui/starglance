@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lists } from "./lists.svelte";
-import { askPlaces, findModels, findNames, findPlaces, findThings, OFFERED, kindChoice, kindsOf, pickStuff, stuffNamed, type KnownPlaces, type Stuff } from "./suggest.svelte";
+import { askPlaces, findModels, findNames, findPlaces, findThings, hereNow, kindChoice, kindsOf, nowAt, OFFERED, pickStuff, stuffNamed, type KnownPlaces, type Stuff } from "./suggest.svelte";
 
 const at = (label: string, body: string | null = null, system: string | null = null) => ({ label, body, system });
 const all: KnownPlaces = {
@@ -117,5 +117,18 @@ describe("names that aren't places", () => {
     expect(await findModels("kite")).toEqual([{ label: "Test Kite", id: "K" }]);
     await findModels("barge");
     expect(asked.length).toBe(1);
+  });
+});
+
+describe("where you are, to start a field with", () => {
+  it("is where you landed, else what you're at, and nothing to put down there", () => {
+    nowAt.where = "Example Station|Fenn|Alder";
+    expect([hereNow(), hereNow(true)]).toEqual(["Example Station", "Example Station"]);
+    nowAt.where = "|Fenn|Alder";
+    expect([hereNow(), hereNow(true)]).toEqual(["Fenn", ""]);
+    nowAt.where = "||";
+    expect([hereNow(), hereNow(true)]).toEqual(["", ""]);
+    nowAt.where = "";
+    expect(hereNow()).toBe("");
   });
 });

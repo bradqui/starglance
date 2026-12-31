@@ -13,7 +13,9 @@ export const works = $state<{
   failed: Said | null;
   /** Where to count from, typed, while the game doesn't say where you are. */
   place: string;
-}>({ known: null, failed: null, place: "" });
+  /** Counted up when you read some bonuses yourself: they're asked for again. */
+  again: number;
+}>({ known: null, failed: null, place: "", again: 0 });
 
 /** For a page that shows it: called while it's drawn. */
 export function followWorks(tool: ToolId, host: () => { socket: string; where: string }): void {
@@ -30,6 +32,7 @@ export function followWorks(tool: ToolId, host: () => { socket: string; where: s
   });
   $effect(() => {
     void where;
+    void works.again;
     const place = works.place.trim();
     if (!at) return void (works.known = null);
     if (socket !== "open") return;

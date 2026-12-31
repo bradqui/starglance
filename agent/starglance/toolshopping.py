@@ -369,14 +369,15 @@ class Shopping(Changing):
         thing = catalog.get(ask.text("item")) if catalog is not None else None
         piece = None
         if thing is not None and thing.section == MATERIALS:
-            # Some of what's harvested comes in boxes too, and shops sell those.
-            boxes = ask.text("unit") == "SCU" or ask.body.get("shop") is not None
+            # Some of what's harvested comes in boxes too.
+            boxes = ask.text("unit") == "SCU"
             piece = None if boxes else self.sessions.bought.piece(thing.name)
             if piece is None:
                 return self._add_goods(ask, thing, catalog)
         if thing is None:
             raise Invalid("No longer listed in the Market.", "shopping.not_listed")
-        amount, how = int(self._amount(ask)), self._way(ask, thing, catalog)
+        amount = int(self._amount(ask))
+        how = self._way(ask, thing.priced("count"), catalog)
         row, ship = self._onto(ask), self._ship_for(ask)
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         what = self._listed_as(thing, catalog)
@@ -384,10 +385,10 @@ class Shopping(Changing):
         if (picked := prints.one(ask.text("item"))) in prints.recipes:
             what["print"] = picked  # of two by one name, the one that was picked
         if piece is not None:
-            # The lists have it by the SCU, but it's had in pieces, and no shop sells one (decision
-            # 468.1). An item, so what's in the Ledger counts for it.
+            # The lists have it by the SCU, but it's had in pieces (decision 468.1). An item, so
+            # what's in the Ledger counts for it.
             what = {"name": piece[0], "id": piece[1], "section": thing.section}
-            what["category"], how = thing.category, None
+            what["category"] = thing.category
 
         def work(db, touched, t):
             lid = row["id"] if row is not None else self._new_list(db, touched, name, t)
@@ -404,7 +405,8 @@ class Shopping(Changing):
         it: raw ore is another line than its metal."""
         if ask.body.get("way") not in (None, "buy"):
             raise Invalid("Bad request.", "request.bad")
-        amount, how = self._amount(ask, "SCU"), self._way(ask, thing, catalog)
+        amount = self._amount(ask, "SCU")
+        how = self._way(ask, thing.priced("SCU"), catalog)
         row = self._onto(ask)
         name = row["name"] if row is not None else self._text(ask, "name") or FIRST_LIST
         m = self.sessions.bought.materials.listed(thing.name, thing.id, thing.form)
@@ -478,10 +480,10 @@ class Shopping(Changing):
         thing = catalog.get(self._own(need)["id"])
         named = need["what"].casefold()
         if thing is not None and named in {x.casefold() for x in (thing.name, *thing.aka)}:
-            return thing
+            return thing.priced("SCU")
         # A source's number may change.
         every = (*catalog.goods.values(), *catalog.rare.values())
-        return next((g for g in every if g.name.casefold() == named), None)
+        return next((g.priced("SCU") for g in every if g.name.casefold() == named), None)
 
     def _add_print(self, ask: Ask) -> dict:
         """A blueprint to get, by the game's id for its item. It needs no price list."""
@@ -1514,16 +1516,29 @@ class Shopping(Changing):
     def wants(self, what: tuple[str, str], unit: str) -> list[Wanted]:
         """The open lists' lines for exactly this item, by the game's id: the list you're
         working on first, then the oldest. Not a line that wants a quality: a shop says none."""
+        bought = self.sessions.bought
+        piece = bought.piece(what[1], what[0]) if unit == "count" and what[1] else None
+        is_ = bought.materials.of(what[1], what[0]) if unit == "SCU" and what[1] else None
+        same_goods = (is_.kind, is_.name.casefold()) if is_ is not None else None
+
+        def its(n: sqlite3.Row) -> bool:
+            """By the game's id; it has several for some things, which the rules then say."""
+            if self._me(n)[0].lower() in (
+                what[0].lower(),
+                piece[1].lower() if piece else what[0].lower(),
+            ):
+                return True
+            if same_goods is None or not self._goods(n):
+                return False
+            m = self._is(n)
+            return (m.kind, m.name.casefold()) == same_goods
+
         out: dict[str, list[Wanted]] = {}
         for r in self._lists():
             if r["state"] != "open":
                 continue
             for n in self._rows(r["id"]):
-                if (
-                    n["kind"] == PRINT
-                    or n["unit"] != unit
-                    or self._me(n)[0].lower() != what[0].lower()
-                ):
+                if n["kind"] == PRINT or n["unit"] != unit or not its(n):
                     continue
                 if self._least(n, self._asked(n)) or (left := self._left(n)) <= EPS:
                     continue
@@ -1567,9 +1582,10 @@ class Shopping(Changing):
         need, shop = self._need(ask), self.sessions.bought
         row = shop.one(ask.text("purchase"))
         own, item = shop.own(row), shop.item(row)
+        name = (shop.good(item) or {}).get("name")
         if row["type"] not in RECEIVED or own.get("answer") == RENTED:
             raise Invalid("Marked as rented or removed earlier.", "shopping.said_not_yours")
-        if not any(w.line == need["id"] for w in self.wants((item, ""), own["unit"])):
+        if not any(w.line == need["id"] for w in self.wants((item, name or ""), own["unit"])):
             raise Invalid("No longer needed on that list.", "shopping.line_doesnt_want")
 
         def work(db, touched, t):
@@ -1720,7 +1736,8 @@ class Shopping(Changing):
             return self._sells(need, catalog)
         if catalog is None:
             return None
-        return catalog.find(*_who(need, self._own(need))) or catalog.find(*self._me(need))
+        thing = catalog.find(*_who(need, self._own(need))) or catalog.find(*self._me(need))
+        return thing.priced("count") if thing is not None else None
 
     # ------------------------------------------------------------ what a page shows
 
@@ -2005,8 +2022,6 @@ class Shopping(Changing):
                     renew.append(n["id"])
             elif how is not None and how["t"] in (LOOT, MINE):
                 continue  # no shop is wanted
-            elif thing.section == MATERIALS and n["unit"] == "count":
-                continue  # its price is for an SCU
             elif (left := self._left(n)) > EPS:
                 many = left if n["unit"] == "SCU" else int(left)
                 wants.append((n["id"], thing, how, many))

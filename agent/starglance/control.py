@@ -465,7 +465,7 @@ class AgentControl:
     async def wing(self, hub_url: str | None, action: str, wing: int | None) -> dict:
         """Join, leave or fly with a wing in that fleet, for this PC's member only."""
         if action not in ("join", "leave", "fly"):
-            raise Invalid("action is join, leave or fly", "wing.bad_action")
+            raise Invalid("action is join, leave, or fly", "wing.bad_action")
         if wing is not None and (not isinstance(wing, int) or isinstance(wing, bool)):
             raise Invalid("wing is a number", "wing.not_number")
         uplink = self._uplink(hub_url)
@@ -569,7 +569,9 @@ class AgentControl:
         if uplink is None:
             raise LinkError("Not sending to that fleet.", "fleetlink.not_sending")
         if not member or not action or phase not in ("tap", "down", "up"):
-            raise Invalid("member, action and phase (tap, down or up)", "actions.bad_fleet_action")
+            raise Invalid(
+                "member, action, and phase (tap, down, or up)", "actions.bad_fleet_action"
+            )
         return await member_action(uplink.hub_url, uplink.token, member, action[:128], phase)
 
     async def fleetyards(self, hub_url: str | None) -> dict:

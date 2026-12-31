@@ -71,7 +71,7 @@ The LIVE build has **only `TelemetryStream`**. `ListTriggerableActions` / `Trigg
 
 ## Observed in a real session (LIVE, 2026-11-23, 44 min)
 
-Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, gear cycle, cruise, NAV↔SCM, quantum jump, landing), ship combat, EVA, a hangar landing with repair/refuel/rearm, then the pilot, co-pilot and right-gunner seats of a Constellation Mk5 Centaurus. Slices are in [`fixtures/`](../fixtures/).
+Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, gear cycle, cruise, NAV↔SCM, quantum jump, landing), ship combat, EVA, a hangar landing with repair/refuel/rearm, then the pilot, co-pilot, and right-gunner seats of a Constellation Mk5 Centaurus. Slices are in [`fixtures/`](../fixtures/).
 
 **Server and stream**
 - Served on `127.0.0.1:2942` (the default; no setting found to change it), announced in `Game.log` as `[sc.game.telemetry.v1.GameTelemetryService]: 127.0.0.1:2942 [Insecure]`.
@@ -85,18 +85,18 @@ Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, 
 - `turret` and `force_feedback` were **never sent**, even in a gunner seat.
 
 **Seats (important for the normalizer)**
-- **Sitting down:** `locomotion = SEATED` and `seat_name` change at once. `vehicle`, `weapons` and `crew_role` follow about 5–6 s later, after the sit animation. `crew_role` flickers `PILOT → UNSPECIFIED → PILOT` in its first frames.
+- **Sitting down:** `locomotion = SEATED` and `seat_name` change at once. `vehicle`, `weapons`, and `crew_role` follow about 5–6 s later, after the sit animation. `crew_role` flickers `PILOT → UNSPECIFIED → PILOT` in its first frames.
 - **Getting up:** `vehicle` disappears immediately. `locomotion` returns to `ON_FOOT` about 5–7 s later.
 - **Events are unreliable:**
   - `ACTOR_LEAVE_SEAT` arrived 6 of 6 times; `ACTOR_ENTER_SEAT` only 3 of 6.
-  - No spawn, death or downed events were seen.
+  - No spawn, death, or downed events were seen.
   - So **seat events are derived from state changes**, not from `events`.
 - **`crew_role` by seat:**
   - pilot seat: `PILOT`;
   - co-pilot seat: **also `PILOT`**;
   - gunner seat: `CREW`. `GUNNER` was never seen.
   The seat type is also in `seat_name`, e.g. `Orig_m80_Seat_Pilot_<id>`, `RSI_Constellation_Mk5_CoPilot_SeatDashboard_<id>`, `RSI_Constellation_Mk5_Gunner_Right_SeatDashboard_<id>`.
-  Not every seat's name says: the Prospector's only seat is `MISC_Prospector_SCItem_Seat_<id>`. On 5.0 LIVE (2026-12-21, #266) `crew_role` was `UNSPECIFIED` for 4.8 s there, 6.5 s in an F7A's pilot seat and 6.6 s in a Liberator's, then `PILOT` with the ship's first frame. So the role is the name's, else the game's, else **unknown** (`status.role` null, never a guess), and `seat_enter` waits for it: sent when it's known, or after 10 s unknown; a seat left before then sends neither enter nor leave (`events.ROLE_WAIT_MS`; `fixtures/5.0/carrier-prospector-hornet.jsonl.gz`).
+  Not every seat's name says: the Prospector's only seat is `MISC_Prospector_SCItem_Seat_<id>`. On 5.0 LIVE (2026-12-21, #266) `crew_role` was `UNSPECIFIED` for 4.8 s there, 6.5 s in an F7A's pilot seat, and 6.6 s in a Liberator's, then `PILOT` with the ship's first frame. So the role is the name's, else the game's, else **unknown** (`status.role` null, never a guess), and `seat_enter` waits for it: sent when it's known, or after 10 s unknown; a seat left before then sends neither enter nor leave (`events.ROLE_WAIT_MS`; `fixtures/5.0/carrier-prospector-hornet.jsonl.gz`).
 - **Furniture isn't a seat:** sitting at a Liberator's conference table left `locomotion` `ON_FOOT` with no `seat_name` for the whole 30 s.
 - `locomotion` flickers between `EVA` and `ON_FOOT` around airlocks, so debounce it.
 
@@ -116,10 +116,10 @@ Capture: walking a station and hab, an Origin M80 flight (power cycle, takeoff, 
 - `gravity_generators` was always false on the M80.
 
 **Warning lights**
-- Values seen: `NOMINAL`, `OFF`, `MINOR_ON`, `MAJOR_ON` and `MAJOR_FLASHING`.
+- Values seen: `NOMINAL`, `OFF`, `MINOR_ON`, `MAJOR_ON`, and `MAJOR_FLASHING`.
 - `hit` goes `MAJOR_FLASHING` for 1–10 s each time the ship is hit, so it serves as the "taking fire" signal.
 - `shld` briefly goes `MAJOR_ON` when shields come up, then `MINOR_ON` or `NOMINAL`.
-- `prox`, `radr`, `thr` and `wpn` also change. `prox` is the proximity warning (minor, then major, near objects). `radr` read `MAJOR_ON` for exactly the two minutes hostiles were about (a "Defeat Hostile Ships" objective). `thr` reads `MAJOR_ON` through every quantum jump (see Quantum travel), and for 0.1 s at power-up.
+- `prox`, `radr`, `thr`, and `wpn` also change. `prox` is the proximity warning (minor, then major, near objects). `radr` read `MAJOR_ON` for exactly the two minutes hostiles were about (a "Defeat Hostile Ships" objective). `thr` reads `MAJOR_ON` through every quantum jump (see Quantum travel), and for 0.1 s at power-up.
 - `wpn` is amber (`MINOR_ON`) whenever the guns have less than full power, as players describe it: too few pips on weapons, or more energy weapons than the ship can feed even with all of them. It goes out when they have it all. The 5.0 capture's F8C was amber in 30,164 of 30,564 readings with every gun ready; a 4.x Constellation's goes amber, then out. Nothing else in the stream gives the pips. So an amber `wpn` is shown as a light, never as a caution (`expected_light`).
 - **`cool` is `OFF` in every frame** (42,781 frames over two sessions), coolers powered or not. The normalizer shows it from `power.coolers` instead.
 - `misl` stayed `NOMINAL` through a fight with missiles fired, and nothing else in the stream mentions missiles (no racks in `weapons[]`, no counts, no Game.log lines).
@@ -165,21 +165,21 @@ There is no quantum travel field, and `speed` does not show the jump. What happe
 
 So the normalizer infers `flight.quantum` as: `thr` major, `qdrv` lit (NAV), and speed bit-identical with G exactly 0 for 0.3 s. It ends when `thr` clears, G reads anything but 0, or the speed changes on 4 frames in a row. Each leg of a multi-leg route is its own jump in `flight.quantum`; the events treat the trip as one (a `quantum_start` on the first leg, nothing between legs while Game.log's route is en route, and Game.log's arrival as the end), since players see one jump and a "dropped out" after a 1 s first leg read as a bug. A ship that doesn't send `thr` falls back to the older rule: frozen for 1 s while the heading moves, or, with a Game.log route plotted and `qdrv` lit, without the heading. Before 2026-11-24 that older rule was all there was, and it called every stop with a route plotted a jump.
 
-**Game.log**: see the Game.log section below for the route, arrival and obstruction lines. No line marks the start of a quantum jump.
+**Game.log**: see the Game.log section below for the route, arrival, and obstruction lines. No line marks the start of a quantum jump.
 
 **Actor**
 - **Unchanged all session:** health 100 (you weren't hurt), hunger/thirst 100, body temperature 36.5, radiation 0, intoxication 0.
 - **Varied:**
   - `oxygen` dropped to 0.83;
   - `heart_rate` ranged 58–171;
-  - `gravity` read 1.0 in the station, 0.357 on the planet and 0 in space;
+  - `gravity` read 1.0 in the station, 0.357 on the planet, and 0 in space;
   - `pressure` was about 0 in vacuum (`1.7e-38`);
   - `external_temperature` read -273.15 in space;
   - `breathable_atmosphere` turned false outside.
 
 ## Star Citizen 5.0
 
-Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text (builds of 2026-11-25 to 2026-12-08), CIG's SDK for 5.0, and **the first capture: PTU 5.0.205.24958, 2026-12-18**, 36 minutes in an F8C Lightning around Crusader, about 20 frames a second without a gap (slices in `fixtures/5.0/`, spec decision 253.1). `tools/gamecheck.py` checks a new build against this, and `--watch` says when one serves.
+Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile, and option text (builds of 2026-11-25 to 2026-12-08), CIG's SDK for 5.0, and **the first capture: PTU 5.0.205.24958, 2026-12-18**, 36 minutes in an F8C Lightning around Crusader, about 20 frames a second without a gap (slices in `fixtures/5.0/`, spec decision 253.1). `tools/gamecheck.py` checks a new build against this, and `--watch` says when one serves.
 
 **Switching it on.** 5.0 gives telemetry a switch of its own, and the game's Options menu has it too.
 
@@ -209,7 +209,7 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | Path | Type | In Starglance |
 |---|---|---|
 | `vehicle.state.health` | float | Hull, 0 to 1 (a reading above 1 makes it a percentage for that ship: the range hasn't been seen) |
-| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and each face's, 0 to 1 (CIG: clamped; a face is relative to its maximum with every generator on). The faces come in the game's order, as many as the ship's layout has: one (a bubble), two (front, back) or four (**Front, Back, Left, Right**: not clockwise). Kept in that order on the wire; pages turn it round in `web/src/lib/shields.ts`. Seen: the F8C Lightning sends one face; in NAV the game powers the shield generators down and the level reads 0 |
+| `vehicle.state.shields.level`, `.faces[]` | float, repeated float | Shield level and each face's, 0 to 1 (CIG: clamped; a face is relative to its maximum with every generator on). The faces come in the game's order, as many as the ship's layout has: one (a bubble), two (front, back), or four (**Front, Back, Left, Right**: not clockwise). Kept in that order on the wire; pages turn it round in `web/src/lib/shields.ts`. Seen: the F8C Lightning sends one face; in NAV the game powers the shield generators down and the level reads 0 |
 | `vehicle.state.master_mode.mode` | `VEHICLE_MASTER_MODE_{NAVIGATION, SCM, STEALTH}` | NAV or SCM as stated, over the quantum drive light. STEALTH is `ship.stealth` with `master_mode` null: hubs and pages from before it validate `master_mode` as NAV or SCM and would turn the snapshot away (decision 253.1). The PTU build of 2026-12-18 defines STEALTH but has no action to enter it |
 | `vehicle.state.master_mode.spooled` | bool | Not read yet |
 | `vehicle.state.quantum_travel.state` | `QUANTUM_TRAVEL_STATE_{OFF, IDLE, ALIGNING, TRAVELING, COOLDOWN}` | In quantum travel when TRAVELING, over the frozen-instruments rule. With no route from Game.log: plotted (ALIGNING with a destination), en route (TRAVELING) |
@@ -228,7 +228,7 @@ Read from the 5.0 PTU builds' `StarCitizen.exe`, default profile and option text
 | `game.debug` | fps, frame and thread times, `gpu_ms`, `vram`, `network`, `server`, `universe_time_unix_ms`, `shard_id`, `shard_name` | Only sent with Game Telemetry Debug Info on, about once a second. `performance` (FPS, main thread, GPU, video memory, ping, packet loss, the server's FPS): the Performance panel, on this PC's own pages only, never sent to a hub (decision 258.1). The rest is not read. Not seen in a capture yet |
 | `header.sequence`, `header.game_time_unix_ms` | uint64, int64 | Not read yet |
 
-**The action calls.** `ListTriggerableActions` returns each action an app may use (`action_name`, `category`, `holdable`): 191 in the build of 2026-12-08, in `fixtures/actions-5.0.json`. `TriggerGameAction(action_name, hold_ms?)` uses one and answers with a status: `OK`, `UNKNOWN_ACTION`, `MAP_INACTIVE`, `RATE_LIMITED`, `FAILED`, `HOLD_NOT_ALLOWED` or `FILTERED`, and a free-text `message`. Names are case-sensitive; five actions can be held (`foip_viewownplayer`, the speed limiter up and down, ping, scan). Starglance uses them for a tap of a listed action and keys for the rest (spec decision 89, `agent/starglance/gameapi.py`).
+**The action calls.** `ListTriggerableActions` returns each action an app may use (`action_name`, `category`, `holdable`): 191 in the build of 2026-12-08, in `fixtures/actions-5.0.json`. `TriggerGameAction(action_name, hold_ms?)` uses one and answers with a status: `OK`, `UNKNOWN_ACTION`, `MAP_INACTIVE`, `RATE_LIMITED`, `FAILED`, `HOLD_NOT_ALLOWED`, or `FILTERED`, and a free-text `message`. Names are case-sensitive; five actions can be held (`foip_viewownplayer`, the speed limiter up and down, ping, scan). Starglance uses them for a tap of a listed action and keys for the rest (spec decision 89, `agent/starglance/gameapi.py`).
 
 **4.x's fields, read from 5.0's frames only.** 4.x sends these too, with values that don't follow the game; Starglance reads them only from a frame with 5.0's `game` section:
 
@@ -260,7 +260,7 @@ What an op's objectives may tick themselves on (spec decision 49, `hub/starglanc
 | In an armistice zone | Game.log `Entering / Leaving Armistice Zone` | stable line | `left_armistice` |
 | Contract completed | Game.log `<EndMission> ... CompletionType[Complete]`, by the contract's id; up to 4.x also `Contract Complete: <title>` | stable line | `contract` |
 | Kills | Game.log kill lines (as the events count them) | stable line | `kills` |
-| Where you are (landing area, planet or moon) | Game.log inventory requests and planet cells, named from `global.ini` | inferred | `arrive` (not offered) |
+| Where you are (landing area, planet, or moon) | Game.log inventory requests and planet cells, named from `global.ini` | inferred | `arrive` (not offered) |
 | Quantum travel and arrival | the normalizer's rule above, Game.log route and arrival lines | inferred | `quantum` (not offered) |
 
 When the game's telemetry gives location and quantum travel directly (expected with 5.0), mark `arrive` and `quantum` `"direct"` in `AUTO`: they're written and tested, and are offered once marked.
@@ -271,7 +271,7 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 
 **In another language.** A notice is logged as the player sees it, after the game's language file is applied: the game's own for `g_language`, or one the player put in `data\Localization\<language>\global.ini` (community translations, StarStrings). The texts below are the English ones. `agent/starglance/gamelang.py` turns a notice in another language back into its English by the game's key for it (decision 329.1), and lists those keys.
 
-**The game's own names.** A place, a planet or moon, a named destination and the ship list are named from the English `global.ini` (`places.py`), an action's label, description and category too (`bindings.py`), and those English names are what a snapshot, an event, the recent buffer, a report and a hub get: hubs and pages compare names as text. The same keys are read from the game's language as well, where it isn't plain English (decision 376.1): the agent tells its own pages and paired devices, in a `game_names` message that is no part of the wire schema, what each English name it has given is called in that language, and an action in `GET /api/actions` carries `label_local`, `description_local` and `category_local` where they differ. A name the language's file lacks (the game's own files have about a quarter of the English one's lines, and four of the ten languages next to no place names) stays English, as it does in the game. Names Starglance puts together (`Pyro Gateway`, a cluster, `Nav point`) have no key and stay English. Star Citizen 5.0's `display_name`s are passed on as the game sends them; which language they come in hasn't been seen.
+**The game's own names.** A place, a planet or moon, a named destination, and the ship list are named from the English `global.ini` (`places.py`), an action's label, description, and category too (`bindings.py`), and those English names are what a snapshot, an event, the recent buffer, a report, and a hub get: hubs and pages compare names as text. The same keys are read from the game's language as well, where it isn't plain English (decision 376.1): the agent tells its own pages and paired devices, in a `game_names` message that is no part of the wire schema, what each English name it has given is called in that language, and an action in `GET /api/actions` carries `label_local`, `description_local`, and `category_local` where they differ. A name the language's file lacks (the game's own files have about a quarter of the English one's lines, and four of the ten languages next to no place names) stays English, as it does in the game. Names Starglance puts together (`Pyro Gateway`, a cluster, `Nav point`) have no key and stay English. Star Citizen 5.0's `display_name`s are passed on as the game sends them; which language they come in hasn't been seen.
 
 **What we use**
 
@@ -286,7 +286,7 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 | Private property | `Entering / Leaving Private Property` | |
 | Quantum route | `<Player Selected Quantum Target - Local> ... selected point <id> as their destination` | `OOC_Stanton_1b_Aberdeen` → "Aberdeen". Ids come in many shapes (`gamelog.destination_name`): cities (`Orison_LOC`, `ObjectContainer_Lorville_City`, `levski_all-001`), rest stops (`LOC_RR_S1_L1`, named from `global.ini`'s `rr_hur_l1`), Lagrange points (`rs_ext_pyro2_l4`), jump points (`LOC_rs_ext_stan-pyro_jp1`, named from `<a>_jumppoint_<b>`), mission beacons (`MISSION_QT_<Kind>_Beacon_..._<entity>`), and surface clusters with a file name and GUID (`hurdyn_cluster_003_sand_red_{GUID}.socpak`; no name in `global.ini`, so shown as the company and number). An id with nothing readable shows as "Point of interest". |
 | Route start | `<Calculate Route> ... Projected Start Location is <name> for route to destination ...` | Where the ship is when you plot: already a display name ("Baijini Point", "Magda"); sometimes with a stray byte at the end. |
-| Landing area | `<RequestLocationInventory> Player[..] requested inventory for Location[<id>]` | The city, station, outpost or gateway you're in: `Stanton1_Lorville`, `RR_P6_LEO`, `RR_JP_StantonPyro`, `Stanton1_HurdynMining_HDMSPinewood`. Named from the game's own `global.ini` (places.py). `INVALID_LOCATION_ID` is ignored. |
+| Landing area | `<RequestLocationInventory> Player[..] requested inventory for Location[<id>]` | The city, station, outpost, or gateway you're in: `Stanton1_Lorville`, `RR_P6_LEO`, `RR_JP_StantonPyro`, `Stanton1_HurdynMining_HDMSPinewood`. Named from the game's own `global.ini` (places.py). `INVALID_LOCATION_ID` is ignored. |
 | Leaving a landing area | `<Update Inventory Location> Player [..] is changing location. Landing [a] -> [b]. Location [c] -> [d]` | `b` is 0 when you leave one. The numbers are the game's own ids for places, the same on every server; not used yet. |
 | Planet or moon | `planet cells: <n> [<cap>] meshes: ... name: <body>` | A block every 10 minutes, one line per body (`OOC_Stanton_2b_Daymar`, `pyro5`). The body with loaded cells (n > 0) is where you are; one you left keeps its capacity with n = 0. No body with cells: you're in space. |
 | Quantum arrival | `<Quantum Drive Arrived - Arrived at Final Destination>` | End of the whole route (after every leg). |
@@ -308,11 +308,11 @@ The game's own debug log (`<channel>/Game.log`, a new file each launch; older on
 | Purchases, off a shelf or at a ship dealer | `<CEntityComponentShoppingProvider::SendStandardItemBuyRequest> ...` with the same fields, then `::RmShopFlowResponse> ... result[Success]` | The answer names no shop: paired by order, 0.25 to 0.79 s apart. Whether a rental looks the same isn't known. |
 | Purchases, commodities | `<CEntityComponentCommodityUIProvider::SendCommodityBuyRequest> ... price[..] ... resourceGUID[..] ... quantity[.. cSCU]`, then `::AddPlayerCommodityItem>` | No result: the boxes come 0.9 to 2.5 s later. 100 cSCU is 1 SCU, `price` is for all of it. The boxes' line is written for every box you have there, not only a new one, and also came 3 times without a purchase: so a refused one may look the same (none seen). |
 | Sales, commodities | `<CEntityComponentCommodityUIProvider::SendCommoditySellRequest> ... amount[..] resourceGUID[..] ... quantity[..]` | `amount` is probably the aUEC for all of it. `quantity` said 1 when 5 were sold. No result. Read, not used yet. |
-| Sales, raw ore | `<CShoppingKioskContextComponent::FlashCallback_OnSellToRefineryPressed>`, `<CShoppingKioskContextComponent::OnConfirmPopupReturned>`, then `<CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - ... request[] ...` | No ore, amount, price, ship or result. Seven sales seen in 219 logs, the popup open for 14 s in one. The request alone may also be an order to refine, so all three are needed. |
+| Sales, raw ore | `<CShoppingKioskContextComponent::FlashCallback_OnSellToRefineryPressed>`, `<CShoppingKioskContextComponent::OnConfirmPopupReturned>`, then `<CEntityComponentMiningShopUIProvider::OnRefineryRequest> Sending SShopRefineryRequest - ... request[] ...` | No ore, amount, price, ship, or result. Seven sales seen in 219 logs, the popup open for 14 s in one. The request alone may also be an order to refine, so all three are needed. |
 | Player deaths (old) | `<Actor Death> CActor::Kill: '<victim>' ... killed by '<killer>' using '<weapon>' ... damage type '<type>'` | Parsed in case it returns. |
 | Jump drive (old) | `<Jump Drive State Changed> Now <State> \| ... \| <system> \|` | Through a jump point to another star system (not quantum travel). States: Idle, Tuning, EntryChecks, RequestingJump, WaitingForOpen, Entering, Transiting, Exiting. Parsed in case it returns. |
 
-Ship channels (`You have joined channel ...` / `You have left the channel ...`) are read as the ship you're aboard (`location.aboard`); party chatter (`New Member Joined`) is left out. Boarding a ship joins its channel, named `'<Manufacturer Model> : <owner handle>'`, also for other players' ships: in two sessions the join came 12 s, 16 s and 28 s before sitting down (walking aboard), and "You have left the channel ..." a minute after walking off a Constellation. "Left" is often missing: none for an M80 left in a hangar and stored, or before quitting the game. **Ships inside ships** (1.6.0b1, LIVE, 2026-12-20; #265): you hold a carrier's channel and the channel of the ship in its hangar at once. Walking into a Prospector in a Liberator's hangar joins the Prospector's; walking out of it logs "left" for the Prospector while you're still in the Liberator. Walking off the Liberator later (2026-12-21) logged "left" for each ship in its hangar, innermost first, then the Liberator's 36 s after: the carrier's channel is real until then, but nothing in the log tells it from a channel left without a "left" line. So the agent keeps every channel joined and not left (`LogState._held`, at most 8), shows the last one joined, shows none once that one is left (an older channel may be long gone), and takes back the held ship you sit in, by the stream's seat (`LogState.seated`, matching its model to the channel's name as `shipid.ship_words` does), with its owner and since its join, as a `boarded` event.
+Ship channels (`You have joined channel ...` / `You have left the channel ...`) are read as the ship you're aboard (`location.aboard`); party chatter (`New Member Joined`) is left out. Boarding a ship joins its channel, named `'<Manufacturer Model> : <owner handle>'`, also for other players' ships: in two sessions the join came 12 s, 16 s, and 28 s before sitting down (walking aboard), and "You have left the channel ..." a minute after walking off a Constellation. "Left" is often missing: none for an M80 left in a hangar and stored, or before quitting the game. **Ships inside ships** (1.6.0b1, LIVE, 2026-12-20; #265): you hold a carrier's channel and the channel of the ship in its hangar at once. Walking into a Prospector in a Liberator's hangar joins the Prospector's; walking out of it logs "left" for the Prospector while you're still in the Liberator. Walking off the Liberator later (2026-12-21) logged "left" for each ship in its hangar, innermost first, then the Liberator's 36 s after: the carrier's channel is real until then, but nothing in the log tells it from a channel left without a "left" line. So the agent keeps every channel joined and not left (`LogState._held`, at most 8), shows the last one joined, shows none once that one is left (an older channel may be long gone), and takes back the held ship you sit in, by the stream's seat (`LogState.seated`, matching its model to the channel's name as `shipid.ship_words` does), with its owner and since its join, as a `boarded` event.
 - `Restricted Area` + `For your safety, you've been relocated.` comes after the game has moved you out, so it ends a restricted area rather than starting one.
 
 **How it has changed** (717 backed-up logs, 69 builds, January 2023 to November 2026):
@@ -337,9 +337,9 @@ So a line's format tends to stay put for as long as the line exists, but whole l
 - `shields{level, faces[]}`.
 - `master_mode{mode, spooled}` (NAV/SCM, quantum spool).
 
-So the fleet board's hull and shield bars, master mode and `hull_threshold` events can't be built from LIVE today. What *is* available: the `shld` and `hit` warning lights, shield generator/emitter power, fuel, landed/gear state, and `ACTOR_DOWNED`/`ACTOR_DEAD` events. These may arrive in a later patch (community docs mention them, possibly from PTU). The agent re-extracts the schema whenever the exe changes, so the normalizer should treat them as optional.
+So the fleet board's hull and shield bars, master mode, and `hull_threshold` events can't be built from LIVE today. What *is* available: the `shld` and `hit` warning lights, shield generator/emitter power, fuel, landed/gear state, and `ACTOR_DOWNED`/`ACTOR_DEAD` events. These may arrive in a later patch (community docs mention them, possibly from PTU). The agent re-extracts the schema whenever the exe changes, so the normalizer should treat them as optional.
 
-**The spec says these aren't reported, but they are:** decoupled mode (`ifcs_coupled`), G-safe and proximity assist, as `{enabled, active}` flags. G-safe and cruise mode were seen changing.
+**The spec says these aren't reported, but they are:** decoupled mode (`ifcs_coupled`), G-safe, and proximity assist, as `{enabled, active}` flags. G-safe and cruise mode were seen changing.
 
 **In the schema but never sent:** doors (`open_state`, `lock_state`).
 

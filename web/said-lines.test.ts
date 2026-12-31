@@ -76,9 +76,9 @@ describe("what a tool said it did (lib/told.ts)", () => {
     const shots = [{ code: "mining.did_captures_deleted", values: { count: 2, mb1: 1.5 } }];
     // One line, kept, and said again as the language changes.
     const one = didSay(removed, CAME);
-    expect(one()).toBe("Removed Pod 1, Pod 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2, and Spare. 4.00 SCU in them is lost; what you mined still counts.");
     expect(didSay(sold, CAME)()).toBe("Sold 1250.50 SCU of Gold for 1,234,567 aUEC.");
-    expect(didSay(near, CAME)()).toBe("Gold read as 302. You have Gold 382 or 392 or 802. Check which one the game shows.");
+    expect(didSay(near, CAME)()).toBe("Gold read as 302. You have Gold 382, 392, or 802. Check which one the game shows.");
     showWords("fr", [french]);
     expect(one()).toBe("Retiré\u00a0: Nacelle 1, Nacelle 2 et Spare. Les 4,00\u00a0SCU qu’elles contiennent sont perdus\u00a0; ce que vous avez miné compte toujours.");
     expect(didSay(sold, CAME)()).toBe("Vendu\u00a0: 1250,50\u00a0SCU de Gold pour 1\u00a0234\u00a0567\u00a0aUEC.");
@@ -86,13 +86,13 @@ describe("what a tool said it did (lib/told.ts)", () => {
     expect(didSay(unread, CAME)()).toBe("SCU non lus pour Gold 640, Quartz. Saisissez-les vous-même.");
     expect(didSay(metals, CAME)()).toBe("Une partie de ses matériaux (Titanium, Copper et Glowstone) n’était pas affectée ici.");
     expect(didSay(rest, CAME)()).toBe("0,5\u00a0SCU affectés ici. Vous gardez le reste.");
-    expect(didSay(shots, CAME)()).toBe("2 captures d’écran prises par Capture Cargo supprimées (1,5\u00a0Mo).");
+    expect(didSay(shots, CAME)()).toBe("2 captures d’écran prises par le jeu pour Starglance supprimées (1,5\u00a0Mo).");
     showWords("de", []);
     // (No German for these yet: English words, the language's own numbers and lists.)
     expect(one()).toBe("Removed Pod 1, Pod 2 und Spare. 4,00 SCU in them is lost; what you mined still counts.");
     expect(didSay(sold, CAME)()).toBe("Sold 1250,50 SCU of Gold for 1.234.567 aUEC.");
     showDefault();
-    expect(one()).toBe("Removed Pod 1, Pod 2 and Spare. 4.00 SCU in them is lost; what you mined still counts.");
+    expect(one()).toBe("Removed Pod 1, Pod 2, and Spare. 4.00 SCU in them is lost; what you mined still counts.");
   });
 
   it("says a bag by its number in the language's own word, wherever it stands", () => {

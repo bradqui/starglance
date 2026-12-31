@@ -273,6 +273,11 @@ export function fitLine(f: Fits): string {
   return f.have ? t("market.goes.not_yours", { n }) : t("market.goes.others", { n });
 }
 
+/** Its price is for 1 SCU, not for one of it. */
+export const byScu = (o: Pick<Offer, "box">): boolean => !!o.box;
+/** Only the prices for an SCU, or only those for one: what's sold both ways has both, and they're never compared (decision 491.1). */
+export const priced = (offers: Offer[], scu: boolean): Offer[] => offers.filter((o) => byScu(o) === scu);
+
 /** How many shops an item shows before it's asked for the rest (decision 287.6). */
 export const NEAREST = 10;
 

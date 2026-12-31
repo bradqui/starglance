@@ -9,9 +9,9 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The file | `toolstore.py` | One SQLite file for each game world (LIVE and HOTFIX, PTU, EPTU, TECH-PREVIEW), its numbered changes, copies, events |
 | What's open | `toolhost.py` | Opens it, follows the game to another install, says why when it can't |
 | The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
-| Sessions | `toolsessions.py` | Runs, their time, ships and places; the live feed |
+| Sessions | `toolsessions.py` | Runs, their time, ships, and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
-| What ships are | `shipfacts.py` | Which model a ship is, what it has room for and which parts go inside it, from the player's own game files |
+| What ships are | `shipfacts.py` | Which model a ship is, what it has room for, and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Ships you boarded | `toolboarded.py` | The question whether you own a ship you boarded, and adding it without asking |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
@@ -20,15 +20,16 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Places | `placelist.py` | Every place this PC knows by name, and the one rule for when two spellings are one place |
 | Selling | `toolsales.py` | Material sold or handed in, and taken back: a tool that has some is a `Selling` |
+| Reading a screen | `toolshots.py`, `screenshots.py`, `screentext.py` | The game's own screenshot taken when the player asks, a part of it read, and the ones that leaves. A tool gives what to read and where its form is; what's read is never saved by itself |
 | Undo | `toolchanges.py` | The last change taken back, every row as it was: a tool with it is a `Changing`, and names each row it touches first |
 | A tool | `toolmining.py` (Quarry) | One class |
 | The page | `web/src/components/tools/` | `ToolsView` hosts; `pages.ts` says which page draws a tool |
 
 ## Its name and its id
 
-- **A tool is named after a place** you'd go to do its work: Quarry (id `mining`), Refinery, Market (the Finder) and Requisitions (Shopping), then Spacedock. **The Ledger is the exception** (id `cargo`, decision 356.3): it's named for what it is, since it will hold more than what you own.
+- **A tool is named after a place** you'd go to do its work: Quarry (id `mining`), Refinery, Market (the Finder), and Requisitions (Shopping), then Spacedock. **The Ledger is the exception** (id `cargo`, decision 356.3): it's named for what it is, since it will hold more than what you own.
 - **The name is only shown:** `label` in its class, `name` in `TOOLS`, the guide. Its line in the picker says what it does, since the name alone may not.
-- **The id is for good:** the route, the records, saved choices and file names go by it. A new name never changes it.
+- **The id is for good:** the route, the records, saved choices, and file names go by it. A new name never changes it.
 - **What a player does keeps its own word:** Quarry has mining sessions and mining ships.
 
 ## What you have: the ledger
@@ -40,7 +41,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Field | Means |
 | --- | --- |
 | `what`, `what_id` | Its name as shown, and an id that says what kind it is: `class:MISC_Prospector` (the game's class), `uuid:…` (the price lists'), `ore:bexalite` (our own, for ores on the list). A typed name has none. A ship's is its class as soon as the game's files settle it, or from the first time you're seated in that model |
-| `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool**. A `bag` is what a page calls a pod, one that holds mined ore: ids, kinds and actions keep the old word (398.1) |
+| `kind` | What it is: `ore`, `refined`, `inert`, `item`, `ship`, `bag`, `crate`, `job`. **It belongs to no tool**. A `bag` is what a page calls a pod, one that holds mined ore: ids, kinds, and actions keep the old word (398.1) |
 | `quality` | The game's own number, 0 to 1000, never a band |
 | `amount`, `unit` | SCU for material, `count` for things. Never added together |
 | `whose` | The game account that holds it |
@@ -54,25 +55,25 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Phase | Means |
 | --- | --- |
 | `pending` | Can't be used yet: refining, crafting |
-| `available` | Yours to use, sell or hand over |
+| `available` | Yours to use, sell, or hand over |
 | `moving` | With you or on the way: in a hold, in a bag |
 | `gone` | Sold, used, lost. It's kept, never deleted |
 
-- **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits and joins. A sum of your own will count a bag as an SCU one day.
-- **One line per place, thing and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
+- **Ask the ledger; never write SQL against its tables.** It adds up, moves, splits, and joins. A sum of your own will count a bag as an SCU one day.
+- **One line per place, thing, and quality,** as the game shows it. `put` joins what's there, in a container, and `put_at` in a place's own inventory (a station's).
 - **An amount in SCU is kept to three places** and shown by one function: `scuText` (`web/src/lib/scu.ts`) on a page, `scu(x)` in a sentence (465.1). Under 1 SCU that's every place there is. Never round one yourself, never drop one for being small (`EPS` is the only least there is), start a field from `exact(n)`, and share one out with `split`.
 - **A commodity is the exception** (kind `COMMODITY`, unit SCU, 405.2): goods no refinery makes. Each lot is an entry of its own, made with `add` and moved with `move`, never `put` or `pour`, and in a ship it's one of its `things`, not of its `lines`. The Ledger runs it.
 - **Refined material and raw ore are changed in the Ledger too** (442.1), and in the tool that shows them, by the same code: `pour` to move them, and `part` or the seller's own `sold` when they leave. A change that can be undone names the line they'd join first (`joins`). A tool that keeps the sales of a kind says so in `sells`.
-- **What a material is, one rule says** (448.1): `sessions.bought.materials.of(name, item, kind)` gives its kind, its name in the records and its `what_id`, from the player's game files or from the name alone, and always has an answer (`known` is False for a name nobody knows). Enter none by a rule of your own: the same metal would be two things. Whether metal is refined or a commodity is its name's to say, never a page's (467.1).
+- **What a material is, one rule says** (448.1): `sessions.bought.materials.of(name, item, kind)` gives its kind, its name in the records, and its `what_id`, from the player's game files or from the name alone, and always has an answer (`known` is False for a name nobody knows). Enter none by a rule of your own: the same metal would be two things. Whether metal is refined or a commodity is its name's to say, never a page's (467.1).
 - **What a commodity is called, one place says** (484.1): `sessions.bought.market.said(kind, what)` gives the Market's name for it and its group. Send both beside anything a page shows with ore and metal together, and on the page use `commoditySaid` (`lib/commodity.ts`): never the kind by itself.
 - **What's mined by hand or harvested is an item with a quality** (468.1, 488.2), counted in pieces. `sessions.bought.piece(name, what_id)` says whether something is, with the one id and name it goes by: the game has several ids for each. 0 is a quality, not none. A thing's `quality` is part of what it is: never add two up, and don't drop it when you copy or split one.
 - **Origins** (`origins`) name the original source only: the session it was mined in, or the purchase. How much of it went in is in the source's own unit. A job it came through is the origin's `via`. A handoff is a step like a job, never an origin.
-- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
+- **Claims** (`claims`) are what a list or an op counts on. The ledger carries them, and origins, through every split, join, and move. What was used or sold still counts for what it was got for; what was lost or entered wrong doesn't.
 - **A claim can be over:** a finished list keeps its claims, since it remembers what was got, but waits for nothing (439.1). Your tool says which those are in `remembers()`. Ask `sessions.counted()` whether something is still waited for (a mark, a warning), and `ledger.counts()` or `spare` whether it's free for something new.
 - **Using or selling part of something** is `part`, never `take`: `part` keeps the claims on it, and `take` drops them.
 - **What you have that nothing counts on** is `spare(…)`, and what counts for something is `counted(…)`. A part fitted to a ship (`how` is `FITTED`) is in use, so it's never spare. Only Spacedock fits one (`fitting.py`), and it goes along when its ship moves.
 - **Taking a change back:** `picture` an entry before and after it, and `put_back` undoes that one change, or refuses when the entry changed since.
-- **A kind can be a tool's to keep** (450.1): `keeps` names it, and every one the player has is then on that tool's page. Something entered as an item goes through `sessions.take_up(db, touched, eid)` in the same change, after what counts on it is claimed, and becomes that kind if it's one (`takes_up`). Another tool moves one with the keeper's own `put`, and says what was lost with `material_lost`. What was entered before, or while the game's files weren't read, becomes that kind by itself (`strays`). **No tool speaks of another as the owner of such a thing:** a pod is on a ship, at a place or on you.
+- **A kind can be a tool's to keep** (450.1): `keeps` names it, and every one the player has is then on that tool's page. Something entered as an item goes through `sessions.take_up(db, touched, eid)` in the same change, after what counts on it is claimed, and becomes that kind if it's one (`takes_up`). Another tool moves one with the keeper's own `put`, and says what was lost with `material_lost`. What was entered before, or while the game's files weren't read, becomes that kind by itself (`strays`). **No tool speaks of another as the owner of such a thing:** a pod is on a ship, at a place, or on you.
 - **Your own details only:** `self.details(row)` and `self.set_details(…)`. Another tool's rows can be of the same kind and have none of yours.
 - **Off your tool isn't gone** (decision 357.1): before a tool takes away something whole, it asks `ledger.others(row, self.id)`. When anything else uses it (another tool's details, a claim), or it's a ship of the player's own, the player is asked "Do you still have it?": yes is `end_details`, no is `gone`.
 - **`gone` takes everything inside with it**, so ask what became of what's aboard first, whichever tool put it there: `lines` for material, `things` for the rest.
@@ -83,7 +84,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 `self.sessions.ships` is a `ShipFacts`, or None until the game's files are read (363.1). **Never keep a table of ships of your own,** and never ask a tool about one.
 
 - **`ships.ship(row["what_id"], row["what"])`** is the model an entry is, or None when nothing settles it. Never guess from part of a name.
-- **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, quantum and jump drives. Say nothing about any other kind from that: the files don't tell which mounts are fixed.
+- **`ship.takes(part)`** is in how many of its places a part goes (368.1), for what's inside a ship: shields, coolers, power plants, and quantum and jump drives. Say nothing about any other kind from that: the files don't tell which mounts are fixed.
 - **`ships.goes(part, ship, mounts)`** is the same for every kind, with the ship's mounts from FleetYards (`mounts.py`, 370.1), which are only here for ships the player picked in the Market or Spacedock after saying yes. Never ask for the mounts of a ship just because the player has it.
 - **`part.places`** are a part's own places, empty: a rack's, a gimbal's (383.1). **`ships.full(mounts)`** is a ship's mounts with what its parts say of theirs, such as which are fixed: use that, not the mounts as they come.
 - **`part.stats`** is what a part does, in figures (372.1): plain numbers by key, only the ones the files have. Show them with `PartStats.svelte`, so they're called the same everywhere.
@@ -114,7 +115,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 
 - **Your tool wants something?** Answer `wants(what, unit)` with what it still wants of an item, in the order it counts, and `list_of(kind, line)` with the name of a claim's list. Then a purchase is claimed by itself. Go by the game's id only.
 - **`bought.keep(db, touched, id, t)`** puts a purchase in the ledger, in your own change. With "Ask me" on, make the claim yourself.
-- **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined` or `crafted`.
+- **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined`, or `crafted`.
 - **Every purchase is shown,** on the Ledger's page **Received** (492.1), which was called Bought. Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
 - **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
 - **A sale that says nothing of what was sold** (raw ore, 446.1) is the question of the tool that keeps such sales: it answers `unsaid_sale()`, and the Ledger leads to it. Its own form is the answer, and a sale recorded since ends the question.
@@ -139,11 +140,11 @@ The Ledger's page has one set of filters (411.1), and a new kind joins it instea
 - **`yours.model(row)`** is what the game's files say one is, or None. `yours.models()` is how many the player has of each, by class.
 - **`yours.named(name)`** is the one the game means by a ship's name: the one the player is in, a friend's while the game says it's a friend's.
 - **`yours.called(name)`** is a name no other ship has, for one your tool adds.
-- **One under the player's name can still not be theirs** (466.1): rented or a loaner, by the player's word. `yours.rented(row)` says so (`Ledger.mark`, no tool's own details). It isn't in `ships()` or `models()`, but `named`, `of` and `destroyed` know it, since the player flies it.
+- **One under the player's name can still not be theirs** (466.1): rented or a loaner, by the player's word. `yours.rented(row)` says so (`Ledger.mark`, no tool's own details). It isn't in `ships()` or `models()`, but `named`, `of`, and `destroyed` know it, since the player flies it.
 - **It stays yours** (380.1): taking a ship off your tool is `end_details`, with everything still in it. Only the player's own "No" to "Do you still have it?" makes it `gone`.
 - **`yours.destroyed(db, touched, row, t)`** is what happens when one is destroyed (380.2): what's in it is lost, and it and any ship inside it stay, empty. Never do that yourself. Your tool hears of it in `ship_destroyed`, whichever tool the player said it in.
 - **What's aboard counts in any ship,** whoever's it is: use the ledger for that.
-- **`yours.aboard(id)`** is what's in one, at any depth (`toolships.Aboard`): bags, things and SCU. A sentence about it is a whole one for each of the seventeen ways that can be (`Aboard.shape`), each with its code (336.1), as `Destroyed.lost_said` has them. Where a page gets only the few English words (`aboard`: "4 bags, Example Shield and 6.00 SCU"), send the figures beside them (`aboard_told`, `Aboard.told`), so a page in another language says them itself.
+- **`yours.aboard(id)`** is what's in one, at any depth (`toolships.Aboard`): bags, things, and SCU. A sentence about it is a whole one for each of the seventeen ways that can be (`Aboard.shape`), each with its code (336.1), as `Destroyed.lost_said` has them. Where a page gets only the few English words (`aboard`: "4 bags, Example Shield, and 6.00 SCU"), send the figures beside them (`aboard_told`, `Aboard.told`), so a page in another language says them itself.
 
 ## What happened: records and events
 
@@ -158,13 +159,13 @@ The Ledger's page has one set of filters (411.1), and a new kind joins it instea
 - **A change to its shape** is a `Change(name, sql)` in `MIGRATIONS`. Before taking a number, look at `main` and every open pull request, take the next none uses, and say so in the draft. The next is 6.
 - **Changes only add.** An older app shows a newer file read-only, so nothing is renamed or dropped after change 3.
 - **Never edit one that's in a release,** and never use a name again.
-- **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record or details.
+- **What must never leave the PC** goes in `private`: a file's path has the Windows account's name in it. Not in `refs`, a record, or details.
 
 ## A tool's class
 
 ```python
 class Refinery(Tool):
-    id = "refinery"  # its route, events, details and page: never changed
+    id = "refinery"  # its route, events, details, and page: never changed
     label = "Refinery"
     activity = None  # or an Activity, when it has sessions
 
@@ -194,7 +195,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 
 - Its entry goes in `TOOLS` (`lib/tools.svelte.ts`) and `PAGES` (`components/tools/pages.ts`). It gets `state`, its own shape, and `host`, what every page gets.
 - Ask with `toolCall(id, body)`.
-- **What the agent said is kept as what to say, and worded where it's drawn** (decision 375.1; docs/UI.md, "Words in other languages"): `toolCall` throws an error that knows its words (`error = sayOf(e)`, drawn `error()`), a result's lines go through `didSayAll(result.lines, result.lines_told)`, a change's line and its Undo through `changeSaid` and `undoSaid`, and a name the app made up (inert, an ore that couldn't be named, "Pod 3", a band, and one it put together: a lot of a commodity, a ready-made kind of pod, "An item") through `lib/toolwords.ts`, by the id, the mark or the code (`name_told`, said with `madeName`) the agent sends beside it. A kind of goods is said by its id (`told.kind.<id>`, `kindName` in `lib/bought.ts`), and the place On me by `placeSaid` in `lib/cargo.ts`. Never show `.error`, `.said` or a line as it came, and never look for the agent's words in a name.
+- **What the agent said is kept as what to say, and worded where it's drawn** (decision 375.1; docs/UI.md, "Words in other languages"): `toolCall` throws an error that knows its words (`error = sayOf(e)`, drawn `error()`), a result's lines go through `didSayAll(result.lines, result.lines_told)`, a change's line and its Undo through `changeSaid` and `undoSaid`, and a name the app made up (inert, an ore that couldn't be named, "Pod 3", a band, and one it put together: a lot of a commodity, a ready-made kind of pod, "An item") through `lib/toolwords.ts`, by the id, the mark, or the code (`name_told`, said with `madeName`) the agent sends beside it. A kind of goods is said by its id (`told.kind.<id>`, `kindName` in `lib/bought.ts`), and the place On me by `placeSaid` in `lib/cargo.ts`. Never show `.error`, `.said`, or a line as it came, and never look for the agent's words in a name.
 - **`host` is new on every clock tick.** What an effect or a part of the page goes by is taken from it by value first: `const where = $derived(host.where)`. Read straight from it, the page asks for everything again each second.
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.

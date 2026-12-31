@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { best, loadOf, worksAt, yieldOf, type KnownWorks, type Works } from "./bestrefinery";
+import { best, loadOf, readBy, worksAt, yieldOf, type KnownWorks, type Works } from "./bestrefinery";
 import type { RefineryState } from "./refinery";
 
 const works = (name: string, away: number | null, bonus: Record<string, number>, o: Partial<Works> = {}): Works => ({ name, system: "Alder", here: away === 0, away, bonus, t: 0, old: false, ...o });
@@ -66,6 +66,17 @@ describe("the best refinery", () => {
   it("finds the one typed in a new job", () => {
     const b = best(known([NEAR, works("Pyro Gateway (Alder)", 9, {})]), [{ what: "Gold", amount: 1 }])!;
     expect([worksAt(b, " near ")?.name, worksAt(b, "Pyro Gateway")?.name, worksAt(b, "elsewhere")]).toEqual(["Near", "Pyro Gateway (Alder)", undefined]);
+  });
+});
+
+describe("what you read yourself", () => {
+  const far = works("Far", 30, { Gold: 9, Iron: 2 }, { read: { Gold: 500, Tin: 300 } });
+  const load = (...what: string[]) => what.map((x) => ({ what: x, amount: 1 }));
+  it("is said of the ore it's for, by the first of them", () => {
+    expect(readBy(far, load("Gold", "Iron"))).toEqual({ ores: ["Gold"], t: 500, all: false });
+    expect(readBy(far, load("Gold", "Tin"))).toEqual({ ores: ["Gold", "Tin"], t: 300, all: true });
+    expect(readBy(far, load("Iron"))).toBeNull();
+    expect(readBy(NEAR, load("Gold"))).toBeNull();
   });
 });
 

@@ -24,10 +24,10 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from starglance import fitting, readscreen, toolcapture, toolcargo, toolmaterials, toolships
+from starglance import fitting, readscreen, toolcargo, toolmaterials, toolships, toolshots
 from starglance import toolmining as tm
 from starglance.actions import MESSAGES
-from starglance.errors import did, scu, sentences, telling
+from starglance.errors import did, listed, scu, sentences, telling
 from starglance.goods import SORTS
 from starglance.ocr import Box
 from starglance.spacedock import Dock, Yours
@@ -101,11 +101,11 @@ def old_things(things: list[dict]) -> str:
 
 def old_names(rows: list[dict]) -> str:
     names = [b["name"] for b in rows]
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return listed(names)
 
 
 def old_and(parts: list[str]) -> str:
-    return " and ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x)
+    return listed(parts)
 
 
 def old_aboard(rows: list[dict]) -> str:
@@ -472,7 +472,7 @@ def test_a_loadout_on_a_ship_says_what_it_always_said():
     dock = SimpleNamespace(ledger=SimpleNamespace(called=lambda eid: eid))
     pod = ("Pod 1", "Pod 2", "My pod")
     for on, full, over in itertools.product((0, 1, 3), (0, 1, 2), (0, 1, 2)):
-        named = lambda n: f"{', '.join(pod[: n - 1])} and {pod[n - 1]}" if n > 1 else pod[0]  # noqa: E731
+        named = lambda n: listed(pod[:n])  # noqa: E731
         was = [f"{named(on)} on Kite."] if on else []
         if full:
             does = "stays on: contains" if full == 1 else "stay on: contain"
@@ -513,10 +513,10 @@ def test_capture_cargo_says_why_the_key_didnt_go_as_actions_does():
     rest = " No screenshot was taken, so your newest one was read."
     known = ("not_in_front", "no_bindings", "unknown", "too_fast", "blocked", "unsupported")
     for status in known:
-        assert toolcapture._newest_read(status) == MESSAGES[status] + rest
+        assert toolshots.newest_read(status) == MESSAGES[status] + rest
     for status in ("", "sent", "paused", "something new"):
-        assert toolcapture._newest_read(status) == "The key couldn't go to the game." + rest
-        assert toolcapture._newest_read(status).told == ({"code": "capture.did_newest_read"},)
+        assert toolshots.newest_read(status) == "The key couldn't go to the game." + rest
+        assert toolshots.newest_read(status).told == ({"code": "capture.did_newest_read"},)
 
 
 # ------------------------------------------------- lines that are said where they're made
@@ -668,8 +668,8 @@ def test_slots_bags_and_screenshots_say_one_or_several(quarry, tmp_path):
     mine = m.bag_type_save("My pod", 5)
     assert m.bags_add(mine, 1, place="ARC-L1")["lines_told"][0][0]["values"]["type"] == "My pod"
     assert "name_told" not in m.state()["bag_types"][1]
-    assert m.auto_delete_set(False)["lines"] == [
-        "Screenshots Capture Cargo takes are kept until you delete them."
+    assert m.done([tools.shots.auto_delete_set(False)])["lines"] == [
+        "Screenshots Starglance has the game take are kept until you delete them."
     ]
     tools.feed(snap(T0, ship="MISC Prospector"))
     sid = tools.start("mining")["id"]
@@ -677,22 +677,24 @@ def test_slots_bags_and_screenshots_say_one_or_several(quarry, tmp_path):
     shots.mkdir()
     for name in ("a.jpg", "b.jpg"):
         (shots / name).write_bytes(b"x" * 786_432)
-        m.capture_kept(shots / name, 786_432, T0)
+        tools.shots.keep(shots / name, 786_432, T0, "mining", sid)
     m.session_ended(sid)
     assert m.result["lines"] == [
         "Capture Cargo took 2 screenshots this session (1.5 MB): delete them under Screenshots."
     ]
     assert m.result["lines_told"][0][0]["values"] == {"count": 2, "mb1": 1.5}
     (shots / "b.jpg").write_bytes(b"changed since")
-    out = m.captures_delete()
+    out = m.done(tools.shots.delete_all())
     assert out["lines"] == [
-        "Deleted 1 screenshot Capture Cargo took (0.8 MB).",
+        "Deleted 1 screenshot the game took for Starglance (0.8 MB).",
         "1 couldn't be deleted (changed, or Windows refused): left as they are.",
     ]
     (shots / "b.jpg").write_bytes(b"x" * 786_432)
     (shots / "a.jpg").write_bytes(b"x" * 786_432)
-    m.capture_kept(shots / "a.jpg", 786_432, T0)
-    assert m.captures_delete()["lines"] == ["Deleted 2 screenshots Capture Cargo took (1.5 MB)."]
+    tools.shots.keep(shots / "a.jpg", 786_432, T0, "mining")
+    assert tools.shots.delete_all() == [
+        "Deleted 2 screenshots the game took for Starglance (1.5 MB)."
+    ]
 
 
 def test_refinery_says_how_many_lines_and_where_it_went():

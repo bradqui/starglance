@@ -130,7 +130,7 @@ class Crew:
         if not CREW_ACTIONS:
             raise Invalid(OFF, "crew.off")
         if role not in (*ROLES, "custom"):
-            raise Invalid("A role is copilot, engineer, captain or custom.", "crew.bad_role")
+            raise Invalid("A role is copilot, engineer, captain, or custom.", "crew.bad_role")
         if not member:
             raise Invalid("Who?", "crew.who")
         listed = list(catalog)

@@ -2,7 +2,7 @@
 description: "How to show your Star Citizen cockpit on a second monitor, a tablet, or a phone with Starglance, and how to pair devices on your home network."
 ---
 
-# Second screens, tablets and phones
+# Second screens, tablets, and phones
 
 You don't have to keep the cockpit view in Starglance's own window. You can put it on whatever screen works for you.
 

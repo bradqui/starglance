@@ -21,7 +21,7 @@ You don't need the project to use your own words. A language file is plain text 
 3. Give it a `name`, say which language it is in `for` if it's a new one (`nl`, `pl`), and leave `base` as it is. That's the language every string you didn't change shows in.
 4. Back in **Settings → Look**, click **Open a file** and pick yours. Starglance shows how many strings it will use and how many it left out, and why, before it adds anything.
 
-**Or make it in the app.** Under **Settings → Look → Language** on your PC, **Make your own** starts a new language from the one that's picked, and **Change** opens one of your own. The editor lists every string with the English beside it, the note for translators and the room a short word has, and it checks each string as you type it. The page beside it changes as you go, so you can open the part of Starglance you're translating and read it. Search for the words you see on the page to find their string. A string that chooses its words by a number is edited as text: change the words inside the inner braces, keep `#` where the number goes, and add the forms your language needs (`few {…} many {…}`) beside `one` and `other`.
+**Or make it in the app.** Under **Settings → Look → Language** on your PC, **Make your own** starts a new language from the one that's picked, and **Change** opens one of your own. The editor lists every string with the English beside it, the note for translators, and the room a short word has, and it checks each string as you type it. The page beside it changes as you go, so you can open the part of Starglance you're translating and read it. Search for the words you see on the page to find their string. A string that chooses its words by a number is edited as text: change the words inside the inner braces, keep `#` where the number goes, and add the forms your language needs (`few {…} many {…}`) beside `one` and `other`.
 
 The rules below hold for your file too, but nothing is refused whole: a string that breaks one is left out and shows in the `base` language. A file of your own isn't held to `max`. The editor warns you when a string is longer than its room, and either way it's worth looking at the page to see that your words fit.
 
@@ -41,7 +41,7 @@ The strings marked `locked` in `notes.json` are never taken from a file of your 
 - A choice keeps its case names: `{kind, select, mine {…} other {…}}`. Translate the text inside.
 - A string with a `max` in `web/src/lang/notes.json` has only that much room. The notes there also say what a string is for.
 - A string marked `locked` asks the player to trust something or says what a switch lets others do. Translate it exactly, no softer and no stronger.
-- The game's own words for the game's things. Starglance, makers' and ships' names stay as they are. So do the tools' names: Quarry, Refinery, Market, Requisitions, Spacedock and Ledger are the same in every language, with no article in front (decision 422.1).
+- The game's own words for the game's things. Starglance, makers', and ships' names stay as they are. So do the tools' names: Quarry, Refinery, Market, Requisitions, Spacedock, and Ledger are the same in every language, with no article in front (decision 422.1).
 
 ## The pages
 

@@ -4,7 +4,7 @@ Taking something is a **request** with a number (what, how much, from what to wh
 **answer** to that number, which says whether it went through. Another line gives a container
 its name, and that name is the only sign of a loot box there is.
 
-- **Only a loot box counts as a source.** What moves between your own bags, ships and stations
+- **Only a loot box counts as a source.** What moves between your own bags, ships, and stations
   isn't new, nor is what you drop and pick up, nor what the game lists again as you join or
   come back to life. What comes off a body or the ground looks the same as your own.
 - **What went in doesn't count when it comes out,** if it was yours. If it was loot, it isn't

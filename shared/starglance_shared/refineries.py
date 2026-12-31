@@ -10,11 +10,15 @@ downloads, keeps or logs anything. Must run on Python 3.11.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from typing import NamedTuple
 
 from .models import Location
 from .prices import Patch, bare, norm
+
+
+def _names(shop: dict) -> tuple[str, str]:
+    return shop["place"], shop["shown"]
 
 
 class Spot(NamedTuple):
@@ -101,15 +105,27 @@ class Refineries:
         place: str = "",
         *,
         ore: Callable[[str], str | None] = lambda name: name,
+        mine: Mapping[str, Mapping[str, Sequence[int]]] | None = None,
     ) -> dict:
         """Every refinery with its bonuses and how far it is. ``ore``: what an ore is called in the
-        player's records, None for what isn't one."""
+        player's records, None for what isn't one. ``mine``: what the player read there themselves,
+        by place and ore, each in percent and when (ms); of theirs and the list's the newer
+        counts, ore by ore."""
         here = self.at(where, place)
         names = {y["name"]: ore(y["name"]) for rows in self._bonus.values() for y in rows}
         spot = norm(bare(here.name)) if here else ""
+        read = self._read(mine or {})
         out = []
         for s in self.shops:
             rows = self._bonus[s["id"]]
+            own = dict(read.get(s["id"], {}))
+            bonus = {}
+            for y in rows:
+                if n := names[y["name"]]:
+                    bonus[n] = y["value"]
+                    if n in own and own[n][1] <= y["t"] * 1000:
+                        del own[n]
+            bonus |= {n: value for n, (value, _) in own.items()}
             t = min(y["t"] for y in rows)
             in_system = here is not None and here.system == s["system"]
             out.append(
@@ -118,7 +134,8 @@ class Refineries:
                     "system": s["system"],
                     "here": in_system and spot in (norm(bare(s["place"])), norm(bare(s["shown"]))),
                     "away": self._away(here, s) if in_system else None,
-                    "bonus": {n: y["value"] for y in rows if (n := names[y["name"]])},
+                    "bonus": bonus,
+                    "read": {n: at for n, (_, at) in own.items()},
                     "t": t * 1000,
                     "old": self.patch is not None and t < self.patch.t,
                 }
@@ -131,6 +148,19 @@ class Refineries:
             "since": self.patch.t * 1000 if self.patch else None,
             "refineries": sorted(out, key=lambda r: (r["system"], r["name"])),
         }
+
+    def _read(self, mine: Mapping[str, Mapping[str, Sequence[int]]]) -> dict[int, dict]:
+        """What was read, by the terminal it's of: by its whole name, else without the system a
+        gateway has behind it, when that's one place."""
+        out: dict[int, dict] = {}
+        for place, some in mine.items():
+            for name in (norm, lambda x: norm(bare(x))):
+                hits = [s["id"] for s in self.shops if name(place) in map(name, _names(s))]
+                if len(hits) == 1:
+                    out.setdefault(hits[0], {}).update(some)
+                if hits:
+                    break
+        return out
 
     def _away(self, here: Spot, shop: dict) -> int | None:
         """In Gm: 0 in the same orbit, None when it isn't known."""
