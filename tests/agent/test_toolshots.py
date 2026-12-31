@@ -121,7 +121,7 @@ def game(tmp_path, monkeypatch):
 
 
 def test_settings_deletes_them_and_sets_the_switch(game):
-    """For every tool, from one place, which a device with Full control may use (50A.1)."""
+    """For every tool, from one place, which a device with Full control may use (502.1)."""
     asked = {(m, path) for m, path, _, _ in lanview.FULL_ROUTES}
     assert ("POST", "/api/tools/shots") in asked
 

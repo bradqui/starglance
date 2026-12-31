@@ -1417,7 +1417,7 @@ class LocalServer:
 
     async def _tools_shots(self, request: web.Request) -> web.Response:
         """The screenshots the game took for Starglance, whichever tool read them: deleted now, or
-        each once it's read (decision 50A.1)."""
+        each once it's read (decision 502.1)."""
         from .errors import telling
         from .toolstore import NotNow, ReadOnly
 

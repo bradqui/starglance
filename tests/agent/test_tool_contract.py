@@ -617,7 +617,7 @@ DEVICES = {
 """The tools a device with Full control may change, and the decision that says so."""
 
 
-SHARED = {"shots": "50A.1"}
+SHARED = {"shots": "502.1"}
 """What the tools share and a device may change too, each with its decision: no tool's records."""
 
 

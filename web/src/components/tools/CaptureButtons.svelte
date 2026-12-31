@@ -1,7 +1,7 @@
 <script lang="ts">
   // What captures one of the game's screens, wherever its form is (decision 474.1): one button on a
   // device, two on the PC (decision 280.3), and a "?" that says how it works, and leads to what becomes
-  // of the screenshots (50A.1).
+  // of the screenshots (502.1).
   import { COUNTDOWN_S, type Capturing, type How } from "../../lib/capture.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { fold } from "../../lib/motion";

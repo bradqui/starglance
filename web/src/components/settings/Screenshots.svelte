@@ -1,6 +1,6 @@
 <script lang="ts">
   // The screenshots the game took for Starglance, for every tool that reads one (decisions 280.3 and
-  // 50A.1): the game keeps each, so here's how many there are and a way to delete them. Never the
+  // 502.1): the game keeps each, so here's how many there are and a way to delete them. Never the
   // player's own.
   import { sayOf, type Said } from "../../lib/actions/said";
   import { didSayAll } from "../../lib/didsay";

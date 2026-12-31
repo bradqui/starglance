@@ -154,7 +154,7 @@ FULL_ROUTES: list[tuple[str, str, str, str | None]] = [
     # Your loadouts (decision 383.3).
     ("POST", "/api/tools/spacedock", "_tool", "changed a ship's loadout"),
     ("POST", "/api/tools/cargo", "_tool", "changed your Ledger"),
-    # The screenshots the game took for Starglance (decision 50A.1).
+    # The screenshots the game took for Starglance (decision 502.1).
     ("POST", "/api/tools/shots", "_tools_shots", "changed your screenshot settings"),
     ("POST", "/api/layouts", "_layouts_save", "changed your layouts"),
     ("POST", "/api/themes", "_themes_save", "changed your themes"),

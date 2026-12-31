@@ -174,7 +174,7 @@ class Shots:
         return [v for p, v in self._all() if p.exists()]
 
     def act(self, action: object, on: object = None) -> list[Did]:
-        """What Settings asks of them (decision 50A.1): ``delete`` them all, or ``auto`` to have
+        """What Settings asks of them (decision 502.1): ``delete`` them all, or ``auto`` to have
         each deleted once it's read, or not."""
         if action == "delete":
             lines = self.delete_all()
