@@ -2,7 +2,7 @@
 // planned, and put away, entered through the tools' own routes, the ones their pages use, on
 // every run. So the folder the pictures start from (SHOTS_HOME) needs no records of anybody's.
 //
-// What's named here is only what the guide and the tests name already: three ships and four
+// What's named here is only what the guide and the tests name already: four ships and four
 // ores. Everything else is picked from what the agent answers when it's run, by a rule and
 // never by a name: a refinery is "the first by name in the system with the most of them", a
 // part "the first other one that fits this mount and a shop sells". No price, shop, part, or
@@ -14,6 +14,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MINER = "MISC Prospector";
 const CARRIER = "Anvil Liberator";
 const THIRD = "ARGO MOLE";
+/** The fighter Spacedock's pictures and clip are of. */
+const FIGHTER = "Origin M80";
 
 /** Han's own rates, aUEC for an SCU of raw ore: made up, like every amount and quality here. */
 const RATES = { Gold: 5800, Quartz: 1150, Bexalite: 6400, Titanium: 2300 };
@@ -38,16 +40,16 @@ const JOBS = [
 const SOON = 0.03;
 /** The list's name, and the loadout's. */
 const LIST = "Refit";
-const LOADOUT = "Long haul";
-/** How many of the mining ship's mounts get another part. */
+const LOADOUT = "Patrol";
+/** How many of the fighter's mounts get another part. */
 const SWAPS = 4;
 const cents = (x) => Math.round(x * 100) / 100;
 
 /**
  * Fills the tools of the agent at `base`, which answers this PC's key (`key`), and says what
- * the pictures are then taken of: the mining ship's name, the loadout's, the refinery Han is
- * at, and the list's first part that a shop sells (the price lists' id for it, and their name
- * for its kind).
+ * the pictures are then taken of: the mining ship's name, the fighter's, where the fighter's
+ * biggest guns are (the mount's path), the loadout's name, the refinery Han is at, and the
+ * list's first part that a shop sells (the price lists' id for it, and their name for its kind).
  */
 export async function fill(base, key, say = () => {}) {
   const call = async (method, path, body) => {
@@ -86,8 +88,11 @@ export async function fill(base, key, say = () => {}) {
   for (let tries = 0; ; tries++) {
     const lists = await get("/api/lists");
     if (!lists.uex?.on) throw new Error("real: the price lists are off in SHOTS_HOME (public-lists.json)");
-    if (!lists.mounts?.on) throw new Error("real: FleetYards isn't said yes to in SHOTS_HOME (public-lists.json)");
-    if (lists.ready && lists.ships && lists.refineries && !lists.uex.fetching) break;
+    if (lists.ready && lists.ships && lists.refineries && !lists.uex.fetching) {
+      // (Asked once the ships are read: until then the agent has no mounts to say yes about.)
+      if (!lists.mounts?.on) throw new Error("real: FleetYards isn't said yes to in SHOTS_HOME (public-lists.json)");
+      break;
+    }
     if (lists.uex.error || lists.uex.refused) throw new Error("real: UEX's lists didn't come, and they're not asked for twice");
     if (tries > 600) throw new Error("real: the game's files or the price lists weren't read in ten minutes");
     await sleep(1000);
@@ -110,10 +115,10 @@ export async function fill(base, key, say = () => {}) {
     if (!ship) throw new Error(`real: the game's files have no ${name}`);
     return ship.cls;
   };
-  await tool("cargo", { action: "own", ships: [MINER, CARRIER, THIRD].map(cls) });
+  await tool("cargo", { action: "own", ships: [MINER, CARRIER, THIRD, FIGHTER].map(cls) });
   const owned = (await state("mining")).owned;
-  const [miner, carrier, third] = [MINER, CARRIER, THIRD].map((name) => owned.find((s) => s.type.toLowerCase() === name.toLowerCase()));
-  for (const [ship, place] of [[miner, here], [carrier, here], [third, there]]) {
+  const [miner, carrier, third, fighter] = [MINER, CARRIER, THIRD, FIGHTER].map((name) => owned.find((s) => s.type.toLowerCase() === name.toLowerCase()));
+  for (const [ship, place] of [[miner, here], [carrier, here], [third, there], [fighter, here]]) {
     await tool("cargo", { action: "move", id: ship.id, place });
   }
 
@@ -145,37 +150,41 @@ export async function fill(base, key, say = () => {}) {
     }
   }
 
-  // -- Spacedock: a loadout for the mining ship, with other parts on its first mounts
+  // -- Spacedock: a loadout for the fighter, with other parts on its first mounts
   say("Spacedock");
-  const model = cls(MINER);
-  const whose = `cls=${model}&ship=${miner.id}`;
+  const model = cls(FIGHTER);
+  const whose = `cls=${model}&ship=${fighter.id}`;
   const dock = await get(`/api/spacedock/ship?${whose}`);
-  const pods = miner.room.bags.map((c) => c.toLowerCase());
+  const armed = (mount) => mount.kind === "WeaponGun" || (mount.on ?? []).some(armed);
+  // The guns somebody can change, wherever they sit, the biggest first.
+  const all = (mounts) => mounts.flatMap((m) => [...(m.kind === "WeaponGun" && !m.fixed ? [m] : []), ...all(m.on ?? [])]);
+  const guns = all(dock.mounts).sort((a, b) => b.most - a.most)[0];
+  if (!guns) throw new Error("real: the fighter has no gun to change");
   let loadout = null;
   let crafted = false;
   const parts = [];
   for (const mount of dock.mounts) {
-    // (Its pods are Quarry's, and stay as they are.)
-    if (mount.fixed || !mount.has || pods.includes(mount.has.cls.toLowerCase()) || parts.length >= SWAPS) continue;
+    // (Its guns stay as they came: the clip is of other ones being put on.)
+    if (mount.fixed || !mount.has || armed(mount) || parts.length >= SWAPS) continue;
     const fits = (await get(`/api/spacedock/fits?${whose}&at=${encodeURIComponent(mount.at)}${loadout ? `&loadout=${loadout}` : ""}`)).parts;
     const other = fits.filter((p) => !p.now && !p.stock && p.sold);
     // One part that's only crafted, the first time there is one; else the first a shop sells.
     const made = crafted ? null : other.find((p) => !p.sold.shops && p.sold.ways.includes("craft"));
     const part = made ?? other.find((p) => p.sold.shops > 0 && p.sold.ways.includes("buy"));
     if (!part) continue;
-    const did = await tool("spacedock", { action: "fit", ...(loadout ? { id: loadout } : { cls: model, ship: miner.id }), at: mount.spots, part: part.cls });
+    const did = await tool("spacedock", { action: "fit", ...(loadout ? { id: loadout } : { cls: model, ship: fighter.id }), at: mount.spots, part: part.cls });
     loadout ??= did.loadout;
     crafted ||= !!made;
     parts.push({ cls: part.cls, n: mount.spots.length });
   }
-  if (!loadout) throw new Error("real: nothing else fits the mining ship");
+  if (!loadout) throw new Error("real: nothing else fits the fighter");
   await tool("spacedock", { action: "rename", id: loadout, name: LOADOUT });
 
   // -- Requisitions: what the loadout takes, on a list, and the first two of them that a shop
   // sells bought for what the plan says: all but one of the first, brought back to where Han
   // is, and the second, left where it was bought
   say("Requisitions");
-  const list = (await tool("shopping", { action: "add_parts", list: null, name: LIST, parts, for: { ship: miner.id, cls: model } })).list;
+  const list = (await tool("shopping", { action: "add_parts", list: null, name: LIST, parts, for: { ship: fighter.id, cls: model } })).list;
   const plan = await tool("shopping", { action: "plan", list });
   const lines = (await state("shopping")).lists.find((l) => l.id === list).lines;
   const sold = lines.filter((l) => plan.offers[l.id]?.way === "buy").slice(0, 2);
@@ -186,5 +195,5 @@ export async function fill(base, key, say = () => {}) {
   }
   if (!sold.length) throw new Error("real: no shop sells a part of the loadout");
 
-  return { miner: miner.name, loadout: LOADOUT, here, part: { id: sold[0].ref, category: sold[0].category } };
+  return { miner: miner.name, fighter: fighter.name, guns: guns.at, loadout: LOADOUT, here, part: { id: sold[0].ref, category: sold[0].category } };
 }

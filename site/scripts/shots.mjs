@@ -33,7 +33,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
+import { chromium, request } from "playwright";
 import { fill } from "./real-scene.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -98,12 +98,67 @@ async function shot(page, name, opts = {}) {
   console.log(`  ${name}.jpg  ${Math.round(fs.statSync(file).size / 1024)} KB`);
 }
 
+// -- what the demos' pages ask of others
+
+// A cockpit that shows a ship in 3D asks FleetYards for its list of ships, the ship, and each
+// kind of gun on it: 13 requests and 17 MB for the demo's ship. Every picture is taken in a
+// browser of its own, with nothing kept from the last, so the demos' browsers share what was
+// fetched for the length of a run: each address is asked for once, and FleetYards hears from
+// a run as it would from one visitor (it runs on donations; decisions 94 and 505.1).
+const fetched = new Map();
+let fetching = 0;
+let outside = null;
+async function demoContext(browser, opts) {
+  const ctx = await browser.newContext(opts);
+  await ctx.route(
+    (url) => url.hostname !== "127.0.0.1",
+    async (route) => {
+      const req = route.request();
+      if (req.method() !== "GET") return route.continue();
+      fetching++;
+      try {
+        if (!fetched.has(req.url())) {
+          outside ??= await request.newContext();
+          fetched.set(
+            req.url(),
+            outside.fetch(req.url(), { headers: req.headers() }).then(async (r) => {
+              const { "content-encoding": _, "content-length": __, ...headers } = r.headers(); // (the body comes unpacked)
+              return { status: r.status(), headers, body: await r.body() };
+            }),
+          );
+        }
+        await route.fulfill(await fetched.get(req.url()));
+      } catch {
+        fetched.delete(req.url()); // not kept: the next page asks again
+        await route.abort().catch(() => {});
+      } finally {
+        fetching--;
+      }
+    },
+  );
+  return ctx;
+}
+
+/** Waits until a ship in 3D is drawn: nothing still being fetched for it, and no loading line
+ * under it, for a second. A page with no ship to draw is through in under two. */
+async function drawn(page, most = 120_000) {
+  const end = Date.now() + most;
+  await sleep(700); // a load starts a moment after its page does
+  for (let quiet = 0; quiet < 4; ) {
+    if (Date.now() > end) return console.log("  (a ship was still loading after two minutes: the picture is taken as it is)");
+    const loading = fetching > 0 || (await page.evaluate(() => [...document.querySelectorAll(".hv-load")].some((el) => !el.hidden)));
+    quiet = loading ? 0 : quiet + 1;
+    await sleep(250);
+  }
+}
+
 async function ready(page) {
   await page.waitForSelector(".dash", { timeout: 20_000 });
   // Where the cockpit asks whether it may show FleetYards' 3D ships, whoever takes these
   // pictures says yes (decision 505.1), as the site's pictures have always shown them.
   const ask = page.locator(".dash").getByRole("button", { name: "Show them" }).first();
   if (await ask.isVisible().catch(() => false)) await ask.click();
+  await drawn(page);
   await sleep(1500); // fonts, gauges settling
 }
 
@@ -115,7 +170,7 @@ const replay = (q) => `${BASE}/demo/cockpit.html?badge=0&${q}`;
 
 async function demoShots(browser) {
   console.log("demo");
-  const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const ctx = await demoContext(browser, { viewport: { width: 1600, height: 1000 } });
   const page = await ctx.newPage();
 
   // Play a little first, so Trends and Activity have something in them.
@@ -170,7 +225,7 @@ async function demoShots(browser) {
     ["theme-misc", "theme=MISC"],
     ["theme-light", "theme=ORIG&scheme=light"],
   ]) {
-    const c = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const c = await demoContext(browser, { viewport: { width: 1280, height: 800 } });
     const p = await c.newPage();
     await p.goto(cockpit(`at=190&${q}`));
     await ready(p);
@@ -180,7 +235,7 @@ async function demoShots(browser) {
   }
   {
     // As in the app's window, which never has the phone layout.
-    const c = await browser.newContext({ viewport: { width: 520, height: 1000 } });
+    const c = await demoContext(browser, { viewport: { width: 520, height: 1000 } });
     const p = await c.newPage();
     await p.goto(cockpit("at=300&pause&phone=0"));
     await ready(p);
@@ -189,7 +244,7 @@ async function demoShots(browser) {
   }
 
   // The fleet demo: the board inside the showcase page.
-  const f = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const f = await demoContext(browser, { viewport: { width: 1600, height: 1000 } });
   const fp = await f.newPage();
   await fp.goto(`${BASE}/demo/`);
   await fp.waitForSelector("#demo > .frame .board, #demo > .frame main, #demo > .frame section", { timeout: 20_000 });
@@ -204,7 +259,7 @@ async function demoShots(browser) {
   await shot(fp2, "fleet-member", { el: "#demo > .frame" });
   await f.close();
 
-  const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true });
+  const ph = await demoContext(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true });
   const pp = await ph.newPage();
   await pp.goto(`${BASE}/demo/`);
   await sleep(4000);
@@ -241,7 +296,9 @@ async function film(page, name, run, size = page.viewportSize()) {
 
 /** A hand for a clip that shows somebody using the page: a pointer drawn on it (a recording
  * has none of its own), moved as a person moves a mouse, eased and in real time, because the
- * film runs while it moves. */
+ * film runs while it moves. It goes by the clock and not by a count of steps: on a slow
+ * machine (the workflow's draws everything in software) a step takes several times as long,
+ * and a move of so many steps made a clip twice its length there. */
 async function hand(page, x = 640, y = 650) {
   await page.evaluate(() => {
     const el = document.createElement("div");
@@ -256,14 +313,14 @@ async function hand(page, x = 640, y = 650) {
   await page.mouse.move(x, y);
   const to = async (nx, ny, ms = 650) => {
     const from = at;
-    const steps = Math.max(2, Math.round(ms / 16));
     const began = Date.now();
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
+    for (let t = 0; t < 1; ) {
+      const now = Date.now();
+      t = Math.min(1, (now - began) / ms);
       const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
       await page.mouse.move(from.x + (nx - from.x) * e, from.y + (ny - from.y) * e);
-      const wait = began + (ms * i) / steps - Date.now();
-      if (wait > 0) await sleep(wait);
+      const wait = now + 16 - Date.now();
+      if (t < 1 && wait > 0) await sleep(wait);
     }
     at = { x: nx, y: ny };
   };
@@ -297,7 +354,7 @@ async function hand(page, x = 640, y = 650) {
 
 /** A clip's own browser, since what it changes is saved in the browser it's made in. */
 async function staged(browser, size, run) {
-  const ctx = await browser.newContext({ viewport: size });
+  const ctx = await demoContext(browser, { viewport: size });
   try {
     await run(await ctx.newPage());
   } finally {
@@ -402,8 +459,7 @@ async function clips(browser) {
       await mouse.drag(page.locator(".board .corner").nth(3), ...cell(16, 9), 600); // the bottom right one
       await sleep(500);
       await mouse.drag(part("Altitude"), ...cell(20, 1));
-      await sleep(900);
-      await shot(page, "clip-your-layout");
+      await Promise.all([sleep(900), shot(page, "clip-your-layout")]); // the still, within the pause
       await mouse.click(page.getByRole("button", { name: "Done", exact: true }), 600);
       await mouse.to(640, 690, 500);
       await sleep(2200);
@@ -438,21 +494,26 @@ async function clips(browser) {
       await sleep(350); // it folds open
       await mouse.over(pick, 350);
       // The browser's own color picker isn't part of the page, so no film shows it: the
-      // field is handed the colors a drag through it gives, one after the other. (It ends
-      // far from amber and red, which are warnings' colors: the editor says so otherwise.)
-      for (const color of sweep(await pick.inputValue(), "#ff5fd2", 12)) {
-        await pick.evaluate((el, v) => {
-          el.value = v;
-          el.dispatchEvent(new Event("input", { bubbles: true }));
-        }, color);
-        await sleep(40);
+      // field is handed the colors a drag through it gives, one after the other, as many of
+      // them as the page keeps up with in a second. (It ends far from amber and red, which
+      // are warnings' colors: the editor says so otherwise.)
+      const colors = sweep(await pick.inputValue(), "#ff5fd2", 24);
+      for (let began = Date.now(), last = -1, t = 0; t < 1; ) {
+        t = Math.min(1, (Date.now() - began) / 1000);
+        const i = Math.round(t * (colors.length - 1));
+        if (i !== last) {
+          await pick.evaluate((el, v) => {
+            el.value = v;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+          }, colors[(last = i)]);
+        }
+        await sleep(30);
       }
       await sleep(600);
       await mouse.click(page.getByRole("tab", { name: "Gauges" }), 550);
       await sleep(300);
       await mouse.click(page.locator("aside.side button", { hasText: /Instrument\s*$/ }).first(), 450);
-      await sleep(1000);
-      await shot(page, "clip-your-theme");
+      await Promise.all([sleep(1000), shot(page, "clip-your-theme")]); // the still, within the pause
       await mouse.click(page.getByRole("button", { name: "Done", exact: true }), 550);
       await mouse.to(640, 700, 500);
       await sleep(2200);
@@ -936,14 +997,15 @@ async function appShots(browser) {
 //   - nothing is sent to a fleet, no action is used, and no screenshot of the game's is read.
 // The pictures go to shots/tools/. Look at every one before committing it: no handle, PC
 // name, or folder of this PC's, and no more of the game's own text than a line or two.
-// The scene names three ships and four ores, the ones the guide and the tests name; every
+// The scene names four ships and four ores, the ones the guide and the tests name; every
 // part, shop, and place is picked when it's run, from what the agent answers (real-scene.mjs).
 // Here a page is opened by what the scene made, or by what's first on it.
 //
-// After the pictures, one clip (clip-spacedock.webm, and its still): the mining ship turned
-// a little, a mount picked, and another part put on it. It's made in a browser of its own, so
-// FleetYards is asked for that one ship once more, and what it changes is in the temporary
-// folder only. Watch all of it before committing it, as every picture is looked at.
+// After the pictures, one clip (clip-spacedock.webm, and its still): the fighter turned a
+// little, a gun picked on the ship itself, and two other guns put on. It's made in a browser
+// of its own, so FleetYards is asked for that one ship once more, and what it changes is in
+// the temporary folder only. Watch all of it before committing it, as every picture is looked
+// at.
 //
 // SHOTS_ONLY=spacedock,clip takes only what it names (the tools by their ids: mining, refinery,
 // finder, shopping, spacedock, cargo; and `clip`), for working on one without asking for the
@@ -972,16 +1034,35 @@ async function yes(page) {
   if (await ask.isVisible().catch(() => false)) await ask.click();
 }
 
-/** How many lines of the game's own words about an opened item are on the page: a picture may
- * have a line or two of them (decision 505.1). */
+/** How many lines of the game's own words about an opened item are in the picture, which is
+ * what's on the screen: a picture may have a line or two of them (decision 505.1). */
 async function prose(page) {
   const words = page.locator(`${TOOLS} section.text .words`).first();
   if (!(await words.count())) return 0;
   return words.evaluate((el) => {
     const all = document.createRange();
     all.selectNodeContents(el);
-    return new Set([...all.getClientRects()].map((r) => Math.round(r.top))).size;
+    const lines = new Set();
+    for (const r of all.getClientRects()) {
+      // (A line that's scrolled away has something else, or nothing, where it would be.)
+      const there = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+      if (there && el.contains(there)) lines.add(Math.round(r.top));
+    }
+    return lines.size;
   });
+}
+/** Opens these one after the other, five at most (each asks FleetYards for a picture), until
+ * the game says no more than two lines about the one that's open; that one stays open.
+ * `first`: one to try before them. */
+async function openShort(page, items, first = null) {
+  const tries = [...(first && (await first.count()) ? [first.first()] : []), ...Array.from({ length: Math.min(5, await items.count()) }, (_, i) => items.nth(i))];
+  for (const item of tries.slice(0, 5)) {
+    if (!(await item.click({ timeout: 5000 }).then(() => true, () => false))) break;
+    await sleep(2500);
+    await yes(page);
+    await sleep(3500);
+    if ((await prose(page)) <= 2) break;
+  }
 }
 /** A picture of an opened item, and a word when it has more of the game's text than that. */
 async function itemShot(page, name) {
@@ -1009,21 +1090,18 @@ const TOOL_SHOTS = {
     await sleep(800);
     await shot(page, "tools/refinery-compare");
   },
-  // The sections; then what fits the mining ship, of the kind the list's first part is; then
+  // The sections; then what fits the fighter, of the kind the list's first part is; then
   // that part, opened: its picture, what it does, and its shops.
   finder: async (page, scene) => {
     await shot(page, "tools/market");
-    await page.locator(`${TOOLS} select`).filter({ has: page.locator("option", { hasText: scene.miner }) }).first().selectOption({ label: scene.miner });
+    await page.locator(`${TOOLS} select`).filter({ has: page.locator("option", { hasText: scene.fighter }) }).first().selectOption({ label: scene.fighter });
     await sleep(2500);
     await page.locator(`${TOOLS} button.set-btn.small`).filter({ hasText: new RegExp(`^${literal(scene.part.category)}`) }).first().click();
     await page.waitForSelector(`${TOOLS} button.item[data-id]`, { timeout: 15_000 });
     await sleep(1500);
     await shot(page, "tools/market-list");
-    const wanted = page.locator(`${TOOLS} button.item[data-id="${scene.part.id}"]`);
-    await ((await wanted.count()) ? wanted : page.locator(`${TOOLS} button.item[data-id]`)).first().click();
-    await sleep(2500);
-    await yes(page);
-    await sleep(5000);
+    // The list's own part first, then the others from the top.
+    await openShort(page, page.locator(`${TOOLS} button.item[data-id]`), page.locator(`${TOOLS} button.item[data-id="${scene.part.id}"]`));
     await itemShot(page, "tools/market-item");
     // Further down the same part: every shop that sells it.
     await page.locator(`${TOOLS} section.way`).first().evaluate((el) => el.scrollIntoView({ block: "start" }));
@@ -1037,38 +1115,31 @@ const TOOL_SHOTS = {
     await page.waitForSelector(`${TOOLS} section.step`, { timeout: 15_000 });
     await sleep(1200);
     await shot(page, "tools/requisitions");
-    const part = page.locator(`${TOOLS} section.step .go`).filter({ has: page.getByRole("button", { name: "Mark obtained" }) }).first();
-    await part.locator("button.link").click();
-    await sleep(2500);
-    await yes(page);
-    await sleep(5000);
+    await openShort(page, page.locator(`${TOOLS} section.step .go`).filter({ has: page.getByRole("button", { name: "Mark obtained" }) }).locator("button.link"));
     await itemShot(page, "tools/requisitions-line");
   },
-  // The mining ship in 3D with the scene's loadout; the last mount the loadout changed, with
-  // what else fits it; and one of those opened, held against the part that's on: the first a
-  // shop sells that the game says no more than two lines about.
+  // The fighter in 3D with the scene's loadout; its biggest guns' mount, with the guns that
+  // fit it; and the first other one of those opened, held against the gun that's on. Where the
+  // game says more than two lines about it, the page is scrolled past them, to the figures.
   spacedock: async (page, scene) => {
-    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.miner }).first().click();
+    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.fighter }).first().click();
     await sleep(4000);
     await yes(page);
     await page.locator(TOOLS).getByRole("tab", { name: scene.loadout }).click({ timeout: 30_000 });
     await sleep(20_000); // the mounts, then the model
     await shot(page, "tools/spacedock-ship");
-    await page.locator(`${TOOLS} button.row`).filter({ hasText: "Changed" }).last().click();
+    await page.locator(`${TOOLS} button.row[data-at="${scene.guns}"]`).click();
     await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
     await sleep(3000);
     await shot(page, "tools/spacedock-mount");
-    const others = page.locator(`${TOOLS} button.item`).filter({ hasNotText: /Craft|In this loadout/ });
-    for (let i = 0, most = Math.min(8, await others.count()); i < most; i++) {
-      await others.nth(i).click();
-      await sleep(2500);
-      await yes(page);
-      await sleep(2500);
-      if ((await prose(page)) <= 2 || i === most - 1) break;
-      await page.locator(TOOLS).getByRole("button", { name: "Back to the results" }).click();
-      await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
-    }
+    await page.locator(`${TOOLS} button.item`).filter({ hasNotText: /Craft|In this loadout/ }).filter({ visible: true }).first().click();
     await sleep(2500);
+    await yes(page);
+    await sleep(2500);
+    if ((await prose(page)) > 2) {
+      await page.locator(`${TOOLS} section.text`).first().evaluate((el) => el.nextElementSibling?.scrollIntoView({ block: "start" }));
+      await sleep(800);
+    }
     await itemShot(page, "tools/spacedock-part");
   },
   // Everything Han has, by where it is.
@@ -1081,11 +1152,26 @@ const TOOL_SHOTS = {
 const CLIP_PAGE = { width: 1600, height: 900 };
 const CLIP_SIZE = { width: 1280, height: 720 };
 
+/** Where a mount's places are on the page, as the stage itself draws them: the dots its lines
+ * to the ship end in, which follow the ship as it turns. */
+async function placesOn(page, at) {
+  return page.locator(`${TOOLS} .stage .sight > svg`).evaluate((svg, root) => {
+    const box = svg.getBoundingClientRect();
+    const dots = svg.querySelector(`g[data-at="${root}"] .dot`)?.getAttribute("d") ?? "";
+    return [...dots.matchAll(/M(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [box.x + Number(m[1]), box.y + Number(m[2])]);
+  }, at.split(".")[0]);
+}
+
 /**
- * Spacedock in about ten seconds: the mining ship with the scene's loadout, turned a little
- * and back; the last mount the loadout changed picked, so the ship comes close with that
- * place ringed; and the first other part on its list put on, so the figures over the ship
- * change. The still beside it is the moment before anything moves.
+ * Spacedock in about twelve seconds: the fighter with the scene's loadout, turned a little and
+ * back; one of its biggest guns picked on the ship itself, so the ship comes close with the
+ * guns lit and the ones that fit are listed; and the first two other guns on that list put
+ * on, one after the other, so the damage over the ship changes twice. The still beside it is
+ * the moment before anything moves.
+ *
+ * Where the gun is on the page is asked of the page (placesOn), and that it can be picked
+ * there too: the pointer is held over each of the guns' places before the film starts, and the
+ * first the page names in its tip is the one that's clicked.
  *
  * In a browser of its own that draws with this PC's graphics card: the pictures' browser draws
  * 3D in software, and a turning ship comes out at some 14 frames a second there, 60 here.
@@ -1102,7 +1188,7 @@ async function spacedockClip(browser, agentUrl, home, scene) {
     await connect(page, agentUrl, home, "#tools");
     await openTool(page, agentUrl, "spacedock");
     await sleep(2500);
-    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.miner }).first().click();
+    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.fighter }).first().click();
     await sleep(4000);
     await yes(page);
     await page.locator(TOOLS).getByRole("tab", { name: scene.loadout }).click({ timeout: 30_000 });
@@ -1116,29 +1202,52 @@ async function spacedockClip(browser, agentUrl, home, scene) {
       { timeout: 120_000 },
     );
     await sleep(2500); // faded in
-    // Which mount, before anything moves: its box may be elsewhere once the ship was turned.
-    const at = await page.locator(`${TOOLS} button.row`).filter({ hasText: "Changed" }).last().getAttribute("data-at");
-    const mount = page.locator(`${TOOLS} button.row[data-at="${at}"]`);
     await shot(page, "tools/clip-spacedock");
+
+    // Which of the guns' places takes a click: the first the page names when it's pointed at.
+    const tip = page.locator(`${TOOLS} .stage .tip`);
+    let which = -1;
+    for (const [i, [gx, gy]] of (await placesOn(page, scene.guns)).entries()) {
+      await page.mouse.move(gx - 40, gy - 40);
+      await page.mouse.move(gx, gy, { steps: 4 });
+      if (await tip.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
+        which = i;
+        break;
+      }
+    }
+    if (which < 0) throw new Error("real: the page names no gun where it draws the fighter's guns, so the clip can't pick one on the ship");
 
     // Under the ship, where there's nothing to point at.
     const sight = await page.locator(`${TOOLS} .stage canvas`).boundingBox();
     const [x, y] = [sight.x + sight.width / 2 - 40, sight.y + sight.height * 0.86];
     const h = await hand(page, x, y);
+    await sleep(600);
+    // A gun's row on the list, and the button beside it that puts it on.
+    const rows = `${TOOLS} .withadd:has(button.set-btn:enabled) > button.item`;
+    const equip = (part) => page.locator(`${TOOLS} .withadd:has(> button.item[data-part="${part}"]) button.set-btn`).first();
     await film(page, "tools/clip-spacedock", async () => {
-      await sleep(1000);
+      await sleep(800);
       // Out and back in one hold: let go where it was, the boxes stay where they are.
       await page.mouse.down();
-      await h.to(x + 110, y - 12, 1300);
-      await sleep(250);
-      await h.to(x, y, 1100);
+      await h.to(x + 110, y - 12, 1200);
+      await sleep(200);
+      await h.to(x, y, 1000);
       await page.mouse.up();
       await sleep(400);
-      await h.click(mount, 700);
-      await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
-      await sleep(1700); // the ship comes close
-      await h.click(page.locator(TOOLS).getByRole("button", { name: /^Equip/ }).first(), 800);
-      await sleep(2600);
+      // The gun, where it is now: it lights up and is named, then it's clicked.
+      await h.to(...(await placesOn(page, scene.guns))[which], 800);
+      await sleep(600);
+      await page.mouse.down();
+      await sleep(70);
+      await page.mouse.up();
+      await page.waitForSelector(rows, { timeout: 15_000 });
+      // The first two on the list that aren't on (what's on is the gun it came with).
+      const others = await page.locator(rows).evaluateAll((all) => all.filter((el) => el.offsetParent).slice(0, 2).map((el) => el.dataset.part));
+      await sleep(1500); // the ship comes close
+      await h.click(equip(others[0]), 700);
+      await sleep(1500);
+      if (others[1]) await h.click(equip(others[1]), 600);
+      await sleep(2200);
     }, CLIP_SIZE);
   } finally {
     await ctx.close();
@@ -1221,6 +1330,7 @@ try {
   if (groups.includes("app")) await appShots(browser);
   if (groups.includes("real")) await realShots(browser);
 } finally {
+  await outside?.dispose();
   await browser.close();
   server?.close();
 }
