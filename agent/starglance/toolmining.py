@@ -1,7 +1,7 @@
 """Quarry (its id is ``mining``): your ships and bags, what's in them, and what a session
 mined (spec decisions 272.1 to 272.4; spaceport ``product/tools/mining.md``).
 
-The game says nothing about ore (no scan, extraction or cargo in the feed), so what's aboard
+The game says nothing about ore (no scan, extraction, or cargo in the feed), so what's aboard
 is **entered**: the player copies the game's cargo panel into **Update contents**, and the
 app works out the rest.
 
@@ -259,7 +259,7 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bag", "thing", True:
             return did(
-                "It's still yours, with {count} pod, {thing} and {scu} SCU in it.",
+                "It's still yours, with {count} pod, {thing}, and {scu} SCU in it.",
                 "mining.did_still_yours_with_bag_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -267,7 +267,7 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bag", "items", True:
             return did(
-                "It's still yours, with {count} pod, {items} items and {scu} SCU in it.",
+                "It's still yours, with {count} pod, {items} items, and {scu} SCU in it.",
                 "mining.did_still_yours_with_bag_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -282,7 +282,7 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case "bags", "thing", True:
             return did(
-                "It's still yours, with {count} pods, {thing} and {scu} SCU in it.",
+                "It's still yours, with {count} pods, {thing}, and {scu} SCU in it.",
                 "mining.did_still_yours_with_bags_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -290,7 +290,7 @@ def _still_yours_with(a: Aboard) -> Did:
             )
         case _:
             return did(
-                "It's still yours, with {count} pods, {items} items and {scu} SCU in it.",
+                "It's still yours, with {count} pods, {items} items, and {scu} SCU in it.",
                 "mining.did_still_yours_with_bags_items_scu",
                 count=a.bags,
                 items=a.items,

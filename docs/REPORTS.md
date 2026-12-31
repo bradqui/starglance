@@ -27,7 +27,7 @@ Game.log isn't copied: the game keeps it (and older ones in `logbackups`), and a
 
 A mark says "this moment": it doesn't have to be made at the time, since the last 30 minutes can be reported anyway, but a marked moment is kept longer.
 
-- **Ways to mark:** the flag button in the page's top bar, the tray menu (**Mark this moment**), or a global hotkey (off by default; Ctrl+Alt+M, Ctrl+Shift+F12 or Ctrl+Alt+F9), which plays a short sound since you're in the game. A paired device (Show on other devices) can mark too, with the flag in its top bar: `POST /api/mark` on lanview, which only adds a mark (decision 25). It sees the marks, but the report is made and sent on the PC, where the data is.
+- **Ways to mark:** the flag button in the page's top bar, the tray menu (**Mark this moment**), or a global hotkey (off by default; Ctrl+Alt+M, Ctrl+Shift+F12, or Ctrl+Alt+F9), which plays a short sound since you're in the game. A paired device (Show on other devices) can mark too, with the flag in its top bar: `POST /api/mark` on lanview, which only adds a mark (decision 25). It sees the marks, but the report is made and sent on the PC, where the data is.
 - **The header shows it:** "⚑ 2 marked" next to the flag; clicking it opens the report.
 - **Kept:** the 10 minutes around a mark (8 before, 2 after) stay for 24 hours, or until a report is saved from it. At most 20 marks.
 
@@ -57,7 +57,7 @@ The page says plainly where it goes: GitHub issues are public; a fleet's admins 
 
 | File | What |
 |---|---|
-| `report.json` | Format version; agent version, Windows build, game channel and version; the window and what it centres on; marks; the player's text; settings that matter (fleets and what they share, by number not address; other devices; updates; hotkey); counts |
+| `report.json` | Format version; agent version, Windows build, game channel, and version; the window and what it centres on; marks; the player's text; settings that matter (fleets and what they share, by number not address; other devices; updates; hotkey); counts |
 | `capture.jsonl.gz` | The buffer's records for the window, cleaned |
 | `events.jsonl` | The events the agent derived then, cleaned |
 | `gamelog.txt` | Every Game.log line in the window, cleaned |
@@ -68,7 +68,7 @@ The page says plainly where it goes: GitHub issues are public; a fleet's admins 
 
 One module (`redact.py`), applied to every text in the report, and the preview shows its result:
 
-- aUEC balances removed (as in captures), and from Star Citizen 5.0 your own name, which the game puts in every frame; a frame's tracked contract (its title, giver and objective: the one free text a frame has) is cleaned like every other text;
+- aUEC balances removed (as in captures), and from Star Citizen 5.0 your own name, which the game puts in every frame; a frame's tracked contract (its title, giver, and objective: the one free text a frame has) is cleaned like every other text;
 - the game's telemetry passphrase (5.0) never gets in: the agent doesn't log or record it, and should a line carry one anyway (the ones the agent knows, or whatever follows `passphrase=` or `Bearer`) it becomes `<passphrase>`;
 - your handle becomes `<you>`; other players' handles, from the lines the agent recognises (kills, deaths, ships destroyed, ship channels, calibration), become `player-1`, `player-2`… consistently, so events and log lines still match;
 - account and session IDs (`playerGEID`, `PlayerId`, `sessionId`, `LoginSessionId`, the login `nickname`) and IP addresses removed;

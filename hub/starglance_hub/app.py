@@ -80,7 +80,7 @@ the host to close it (spec decision 28). Hosting tools read it from the database
 EXPORT_README = """Starglance hub data for "{org}", downloaded {day} from {url} (hub {version}).
 
 hub.sqlite3 is everything the hub keeps: members and their accounts, linked PCs, signed-in
-browsers, invites, API keys and sign-in codes (every token and key as a hash only; a
+browsers, invites, API keys, and sign-in codes (every token and key as a hash only; a
 sign-in or linking code still waiting to be typed, ten minutes old at most, as it is),
 the org's settings, the event history, problem reports, and the layouts and themes members
 gave the fleet. Live telemetry isn't stored.
@@ -1241,7 +1241,7 @@ class Hub:
         await self._admin(request)
         status = (await _body(request)).get("status")
         if status not in reports_mod.STATUSES:
-            raise _json_error(400, "status is new, forwarded or not_a_bug", "report.bad_status")
+            raise _json_error(400, "status is new, forwarded, or not_a_bug", "report.bad_status")
         if not self.db.set_report_status(_int(request.match_info["id"]), status):
             raise _json_error(404, "no such report", "report.not_found")
         return web.json_response({"ok": True})
@@ -1297,7 +1297,7 @@ class Hub:
         if "role" in body:
             role = body["role"]
             if role not in ROLES:
-                raise _json_error(400, "role is member, officer or admin", "role.unknown")
+                raise _json_error(400, "role is member, officer, or admin", "role.unknown")
             if target.is_admin and role != "admin" and self.db.admin_count() <= 1:
                 raise _json_error(409, "There must be at least one admin.", "admin.last")
             self.db.set_role(target.id, role)
@@ -1357,7 +1357,7 @@ class Hub:
             if not name or not WING_TAG.match(short) or r.get("level") not in ROLES:
                 raise _json_error(
                     400,
-                    "Each rank needs a name, a 2 to 4 letter short form and a level.",
+                    "Each rank needs a name, a 2 to 4 letter short form, and a level.",
                     "rank.incomplete",
                 )
             if name.casefold() in names or short in shorts:
@@ -1642,7 +1642,7 @@ class Hub:
         if action == "fly":
             return web.json_response({"wing": self._fly_with(member, body.get("wing"))})
         if action not in ("join", "leave"):
-            raise _json_error(400, "action is join, leave or fly", "wing.bad_action")
+            raise _json_error(400, "action is join, leave, or fly", "wing.bad_action")
         wing = self.db.wing(_int(str(body.get("wing"))))
         if wing is None:
             raise _json_error(404, "no such wing", "wing.not_found")
@@ -2060,7 +2060,7 @@ class Hub:
         action, phase = body.get("action"), body.get("phase", "tap")
         if not isinstance(action, str) or not action or phase not in ("tap", "down", "up"):
             raise _json_error(
-                400, "action is a name; phase is tap, down or up", "actions.bad_action"
+                400, "action is a name; phase is tap, down, or up", "actions.bad_action"
             )
         m, agent_id, _grant = self._actions_target(me, member_id)
         if m is None or agent_id is None:
@@ -2235,12 +2235,12 @@ class Hub:
             "action is plan, change, post, cancel, delete, command, signup, withdraw, ready, "
             "ready_check, start, go, regroup, end, move, remove, team, objective, prep, "
             "prep_ack, on, ask, "
-            "cancel_ask, answer, invite or decline",
+            "cancel_ask, answer, invite, or decline",
             "op.bad_agent_action",
         )
 
     async def v1_ops(self, request: web.Request) -> web.Response:
-        """Posted, running and recently ended ops (not drafts), whole but for the reasons
+        """Posted, running, and recently ended ops (not drafts), whole but for the reasons
         people gave for a prep item they can't do (``Ops.for_integration``)."""
         self._api_key(request, "read")
         return web.json_response(
@@ -2256,7 +2256,7 @@ class Hub:
         # Integration keys only invite members: a bot can't hand out officer or admin.
         if role not in ROLES or (role != "member" and not any_role):
             if any_role:
-                raise _json_error(400, "role is member, officer or admin", "role.unknown")
+                raise _json_error(400, "role is member, officer, or admin", "role.unknown")
             raise _json_error(400, "role must be member", "role.member_only")
         days = body.get("days", 7)
         uses = body.get("uses", 1)

@@ -1627,7 +1627,7 @@ def test_a_shared_contract_counts_once():
     ]
     lines = contracts_done(done)
     assert [x["text"] for x in lines] == [
-        "Rook, Ace and Kestrel: Defend Operative done",
+        "Rook, Ace, and Kestrel: Defend Operative done",
         "Ace and Rook: Defend Operative done",
         "Vale: Deliver cargo done",
         "Rook: Deliver cargo done",

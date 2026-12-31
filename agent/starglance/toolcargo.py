@@ -424,7 +424,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case "bag", "thing", True:
             return Invalid(
-                "There's {count} pod, {thing} and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pod, {thing}, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bag_thing_scu",
                 count=a.bags,
@@ -434,7 +434,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case "bag", "items", True:
             return Invalid(
-                "There's {count} pod, {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pod, {items} items, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bag_items_scu",
                 count=a.bags,
@@ -453,7 +453,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case "bags", "thing", True:
             return Invalid(
-                "There's {count} pods, {thing} and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pods, {thing}, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bags_thing_scu",
                 count=a.bags,
@@ -463,7 +463,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case _:
             return Invalid(
-                "There's {count} pods, {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pods, {items} items, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bags_items_scu",
                 count=a.bags,
@@ -537,7 +537,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case "bag", "thing", True:
             return did(
-                "You still have {count} pod, {thing} and {scu} SCU.",
+                "You still have {count} pod, {thing}, and {scu} SCU.",
                 "cargo.did_still_have_bag_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -545,7 +545,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case "bag", "items", True:
             return did(
-                "You still have {count} pod, {items} items and {scu} SCU.",
+                "You still have {count} pod, {items} items, and {scu} SCU.",
                 "cargo.did_still_have_bag_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -560,7 +560,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case "bags", "thing", True:
             return did(
-                "You still have {count} pods, {thing} and {scu} SCU.",
+                "You still have {count} pods, {thing}, and {scu} SCU.",
                 "cargo.did_still_have_bags_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -568,7 +568,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case _:
             return did(
-                "You still have {count} pods, {items} items and {scu} SCU.",
+                "You still have {count} pods, {items} items, and {scu} SCU.",
                 "cargo.did_still_have_bags_items_scu",
                 count=a.bags,
                 items=a.items,

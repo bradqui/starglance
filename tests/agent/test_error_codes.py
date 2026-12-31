@@ -779,7 +779,7 @@ def test_answers_carry_the_code_beside_the_english():
                 )
                 assert await post("/api/fleet/wing", {"action": "sing"}) == (
                     400,
-                    {"error": "action is join, leave or fly", "code": "wing.bad_action"},
+                    {"error": "action is join, leave, or fly", "code": "wing.bad_action"},
                 )
                 status, body = await post("/api/fleet/op", {"action": "sing"})
                 assert (status, body["code"]) == (400, "op.unknown_action")
