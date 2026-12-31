@@ -2977,7 +2977,6 @@
   "req.figures.cost": { "note": "What the rest of the list will cost." },
   "req.figures.stops": { "note": "How many places the plan goes to." },
   "req.figures.spent": { "note": "{amount} is in aUEC." },
-  "req.figures.prices": { "note": "{figures} is the list's figures, like '3 of 5 met · 2 stops'. UEX is a community site, linked." },
   "req.prices.off": { "note": "{tool} is the Market, by its own name ('tool.finder.name')." },
   "req.open.finder": { "note": "{tool} is the Market, by its own name ('tool.finder.name')." },
   "req.none.writes": { "note": "{tool} is the Market, by its own name ('tool.finder.name')." },

@@ -5814,7 +5814,6 @@
   "req.figures.cost": "noch etwa {amount} aUEC",
   "req.figures.stops": "{n, plural, one {# Stopp} other {# Stopps}}",
   "req.figures.spent": "{amount} ausgegeben",
-  "req.figures.prices": "{figures}. Preise von <a>UEX</a>, von Spielern gemeldet.",
   "req.plan.pc_only": "Route auf dem PC verfügbar oder auf einem Gerät mit Vollzugriff.",
   "req.prices.not_yet": "Noch keine Preislisten, daher keine Route verfügbar.",
   "req.prices.off": "Schalte die Preislisten von UEX in {tool} ein, um Gegenstände hinzuzufügen und eine Route zu planen.",

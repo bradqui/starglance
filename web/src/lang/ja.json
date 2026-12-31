@@ -5814,7 +5814,6 @@
   "req.figures.cost": "残り約{amount} aUEC",
   "req.figures.stops": "{n, plural, other {立ち寄り先#か所}}",
   "req.figures.spent": "支出{amount}",
-  "req.figures.prices": "{figures}。価格は<a>UEX</a>から。プレイヤーが報告したものです。",
   "req.plan.pc_only": "ルートはPC、またはフルコントロールのデバイスで表示できます。",
   "req.prices.not_yet": "価格表がまだないため、ルートを表示できません。",
   "req.prices.off": "{tool}でUEXの価格表をオンにすると、アイテムの追加とルートの計画ができます。",

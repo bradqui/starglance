@@ -5762,7 +5762,6 @@
   "req.figures.cost": "encore environ {amount} aUEC",
   "req.figures.stops": "{n, plural, one {# arrêt} other {# arrêts}}",
   "req.figures.spent": "{amount} dépensés",
-  "req.figures.prices": "{figures}. Prix d’<a>UEX</a>, signalés par les joueurs.",
   "req.plan.pc_only": "Itinéraire disponible sur le PC, ou sur un appareil avec Contrôle total.",
   "req.prices.not_yet": "Pas encore de listes de prix, donc aucun itinéraire disponible.",
   "req.prices.off": "Activez les listes de prix d’UEX dans {tool} pour ajouter des objets et planifier un itinéraire.",
