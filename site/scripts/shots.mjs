@@ -423,16 +423,61 @@ function sweep(from, to, steps) {
   });
 }
 
+/** A browser that draws 3D with this PC's graphics card, or null where there's none to use (a
+ * workflow's machine) or that browser isn't installed. The pictures' own browser draws 3D in
+ * software: a turning ship comes out at some 14 frames a second there, 60 here, and a page with
+ * a ship on it answers a click late. It's asked what draws, since a browser told to use a card
+ * that isn't there goes back to software without saying so. */
+async function cardBrowser() {
+  const own = await chromium
+    .launch({ channel: "chromium", args: ["--enable-gpu", "--ignore-gpu-blocklist", ...(process.platform === "win32" ? ["--use-angle=d3d11"] : [])] })
+    .catch(() => null);
+  if (!own) return null;
+  const draws = await (async () => {
+    const page = await own.newPage();
+    return page.evaluate(() => {
+      const gl = document.createElement("canvas").getContext("webgl");
+      const named = gl?.getExtension("WEBGL_debug_renderer_info");
+      return gl && named ? String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)) : "";
+    });
+  })().catch(() => "");
+  if (draws && !/swiftshader|llvmpipe|software/i.test(draws)) return own;
+  await own.close();
+  return null;
+}
+
+/** The two clips where a ship in 3D is drawn again and again while somebody uses the page
+ * (every design, every theme, a theme being made). With FleetYards' real ship, drawn in
+ * software, the page answers so late that they came out twice as long on the workflow's
+ * machine (31 s and 27 s for 14 s and 12 s). So these two are committed, as the app's pictures
+ * are, and filmed only where a graphics card draws: elsewhere the committed ones stay. */
+const ON_A_CARD = ["clip-themes", "clip-your-theme"];
+
 async function clips(browser) {
   console.log("clips");
+  const card = await cardBrowser();
+  try {
+    await clipsIn(card ?? browser, !!card);
+  } finally {
+    await card?.close();
+  }
+}
+
+async function clipsIn(browser, card) {
   const size = { width: 1280, height: 720 };
+  const here = (name) => {
+    if (!wanted(name)) return false;
+    if (card || !ON_A_CARD.includes(name)) return true;
+    console.log(`  ${name}: kept as it's committed (no graphics card draws here)`);
+    return false;
+  };
   if (wanted("clip-replay")) await staged(browser, size, async (page) => {
     await page.goto(cockpit("at=275"));
     await ready(page);
     await shot(page, "clip-replay");
     await film(page, "clip-replay", () => sleep(9000));
   });
-  if (wanted("clip-themes")) await staged(browser, size, async (page) => {
+  if (here("clip-themes")) await staged(browser, size, async (page) => {
     await page.goto(cockpit("at=300&pause&customize"));
     await ready(page);
     await shot(page, "clip-themes");
@@ -503,7 +548,7 @@ async function clips(browser) {
 
   // A theme of your own: from a ready-made start, one color picked and everything following,
   // another style of gauge, and Done: the cockpit wears it.
-  if (wanted("clip-your-theme")) await staged(browser, size, async (page) => {
+  if (here("clip-your-theme")) await staged(browser, size, async (page) => {
     await page.goto(cockpit("at=192&customize"));
     await ready(page);
     const drawer = page.locator("aside.drawer");
@@ -1204,14 +1249,11 @@ async function placesOn(page, at) {
  * there too: the pointer is held over each of the guns' places before the film starts, and the
  * first the page names in its tip is the one that's clicked.
  *
- * In a browser of its own that draws with this PC's graphics card: the pictures' browser draws
- * 3D in software, and a turning ship comes out at some 14 frames a second there, 60 here.
- * Where that browser isn't installed, or has no card to use, it's the pictures' browser.
+ * In a browser that draws with this PC's graphics card (cardBrowser), so the ship turns
+ * smoothly. Where there's none, it's the pictures' browser.
  */
 async function spacedockClip(browser, agentUrl, home, scene) {
-  const own = await chromium
-    .launch({ channel: "chromium", args: ["--enable-gpu", "--ignore-gpu-blocklist", ...(process.platform === "win32" ? ["--use-angle=d3d11"] : [])] })
-    .catch(() => null);
+  const own = await cardBrowser();
   if (!own) console.log("  (no browser that uses the graphics card: the ship will turn in steps)");
   const ctx = await (own ?? browser).newContext({ viewport: CLIP_PAGE });
   try {

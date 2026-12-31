@@ -46,11 +46,16 @@ site/node_modules/
 site/public/demo/
 site/.vitepress/cache/
 site/.vitepress/dist/
-# Docs screenshots: the Pages workflow makes these; only the app ones and the tools' (decision
-# 505.1) are committed.
+# Docs screenshots: the Pages workflow makes these; only the app ones, the tools' (decision
+# 505.1), and the two clips that need a graphics card (site/scripts/shots.mjs, ON_A_CARD) are
+# committed.
 site/public/shots/*
 !site/public/shots/app/
 !site/public/shots/tools/
+!site/public/shots/clip-themes.jpg
+!site/public/shots/clip-themes.webm
+!site/public/shots/clip-your-theme.jpg
+!site/public/shots/clip-your-theme.webm
 
 # The notes a release publishes, written by the Release workflow for the page's build only
 # (web/release-notes.ts, decision 277.1)
