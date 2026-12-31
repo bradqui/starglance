@@ -180,7 +180,7 @@ if (failed) {
 
 // -- In a language: the desktops (spec decision 343.1)
 
-/** The cockpit's layouts, Settings and the fleet's views at the window sizes a change is
+/** The cockpit's layouts, Settings, and the fleet's views at the window sizes a change is
  *  checked at, each at a paused moment of the recording, in the language and in English. */
 async function desktops() {
   const DESKS = [

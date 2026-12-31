@@ -248,9 +248,7 @@ class PublicLists:
         catalog.fold({})
         goods = catalog.goods.values()
         materials = Materials(self.trades, goods)
-        catalog.trade(
-            [*rare(materials, goods), *single(self.trades, goods, catalog.things.values())]
-        )
+        catalog.trade([*rare(materials, goods), *single(self.trades, goods)])
         catalog.fold(second_names(materials, [*goods, *catalog.rare.values()]))
         listed = [*catalog.goods.values(), *catalog.rare.values()]
         rule = Goods(Materials(self.trades, listed), listed)

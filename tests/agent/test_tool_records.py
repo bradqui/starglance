@@ -1,4 +1,4 @@
-"""Tool records are never lost by an update, a lock or a full disk (decision 314.1)."""
+"""Tool records are never lost by an update, a lock, or a full disk (decision 314.1)."""
 
 import asyncio
 import contextlib

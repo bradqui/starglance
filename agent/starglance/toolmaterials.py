@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import NamedTuple
 
-from starglance_shared.prices import EACH, HAND, PICKED, Thing, games_own
+from starglance_shared.prices import HAND, PICKED, Thing, games_own
 
 from .toolledger import COMMODITY, respelled
 
@@ -169,7 +169,7 @@ class Materials:
             if t.form == HAND or (t.form == PICKED and name not in ores):
                 if not _of_ore(name) or self._key(t.name) not in self._hand:
                     self._hand[self._key(t.name)] = t.name
-            elif name in pieces and t.form != EACH:
+            elif name in pieces:
                 if name not in self._whole and (ore or t.form in (ORE, REFINED)):
                     self.either.add(name)
                 else:
@@ -291,7 +291,7 @@ class Materials:
         if gem is not None:
             # As ore only for a line of a list from before it was known.
             return self.of(name, item, ORE) if form == ORE else gem
-        form = "" if form in (HAND, PICKED, EACH) else form
+        form = "" if form in (HAND, PICKED) else form
         one = self.of(name, item)
         if one.kind == ORE and form != ORE and item.lower() not in self._by_id:
             return self.of(name, kind=form or COMMODITY)  # as goods of that name are (467.1)
@@ -469,12 +469,10 @@ def second_names(materials: Materials, listed: Iterable[Thing]) -> dict[str, str
     return {t.id: first[is_(t)] for t in again if is_(t) in first}
 
 
-def single(
-    goods: Mapping[str, dict], listed: Iterable[Thing], sold: Iterable[Thing]
-) -> list[tuple[str, str]]:
+def single(goods: Mapping[str, dict], listed: Iterable[Thing]) -> list[tuple[str, str]]:
     """What the game's files have only by the piece, by its id: an animal's fang, that is made of a
-    commodity but has a name of its own. ``sold``: shops have it as an item."""
-    had = {t.name.casefold() for t in (*listed, *sold)}
+    commodity but has a name of its own."""
+    had = {t.name.casefold() for t in listed}
     had |= {own["name"].casefold() for own in goods.values() if own["kind"] == "trade"}
     out: dict[str, tuple[str, str]] = {}
     for rid, own in sorted(goods.items()):

@@ -115,7 +115,7 @@ def test_a_line_is_its_template_filled_in():
             }
     assert ops.and_list(["Rook"]) == "Rook"
     assert ops.and_list(["Rook", "Ace"]) == "Rook and Ace"
-    assert ops.and_list(["Rook", "Ace", "Kestrel"]) == "Rook, Ace and Kestrel"
+    assert ops.and_list(["Rook", "Ace", "Kestrel"]) == "Rook, Ace, and Kestrel"
     # A value is put in as it is, braces and all.
     told = ops.line(0, "contract", "contract_titled", who=["Rook"], title="{who} {0}")
     assert told["text"] == "Rook: {who} {0} done"

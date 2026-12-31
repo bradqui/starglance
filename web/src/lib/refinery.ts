@@ -4,11 +4,12 @@
 // from it is typed in cSCU.
 
 import { t } from "./lang/lang.svelte";
-import { assignSlots, bandOf, scu, type MLine } from "./mining";
+import { assignSlots, bandOf, lineKey, scu, type MLine } from "./mining";
 import type { RRun, Sale } from "./sales";
 import type { SaleSeen } from "./sold";
 import { toolCall, type Materials, type ToolResult } from "./tools.svelte";
 import { isUnknown, whatAt, whatName, type Named } from "./toolwords";
+import type { Sentence } from "./told";
 import { parseWhole } from "./typed";
 
 export interface RLine {
@@ -89,6 +90,47 @@ export interface RefineryState {
   /** Sales to ask about (decision 410.1); an older agent sends none. */
   sold?: SaleSeen[];
   result: ToolResult | null;
+}
+
+/** What was read on the terminal's setup (decision 474.1): a suggestion for a new job, never saved
+ * by itself. */
+export interface SetupRead {
+  /** The ship whose ore it is; null: none has ore. */
+  ship: string | null;
+  place: string | null;
+  process: string | null;
+  /** As the terminal writes it: "2h 35m". */
+  time: string | null;
+  cost: number | null;
+  /** That ship's lines that were read; `amount` and `out` in cSCU. */
+  lines: { what: string; kind: string; quality: number | null; on: boolean; /** null: all of it. */ amount: number | null; out: number | null }[];
+  /** What the station gives more or less of, in percent by ore, of those on the screen. */
+  bonuses?: Record<string, number>;
+  /** All that goes in was read, so what wasn't doesn't. */
+  complete: boolean;
+  notes: string[];
+  notes_told?: Sentence[][];
+  /** When the screenshot was taken (ms). */
+  taken: number;
+  /** What was read so far, to send along with the next capture of the same list (decision 475.1). */
+  read?: unknown;
+}
+
+/** A new job's form with what was read in it. What wasn't read stays as it was typed; the lines are
+ * the screen's. `ship`: the one it's for. */
+export function withSetup(form: NewJobForm, read: SetupRead, ship: { id: string; lines: MLine[] } | undefined): NewJobForm {
+  const lines: NewJobForm["lines"] = {};
+  // (Of a list that wasn't read to its end, a line that's missing may still go in.)
+  if (read.complete) for (const l of ship?.lines ?? []) if (l.kind === "ore") lines[lineKey(l)] = { on: false };
+  for (const l of read.lines) lines[lineKey(l)] = { on: l.on, ...(l.amount === null ? {} : { amount: String(l.amount) }), ...(l.out === null ? {} : { out: String(l.out) }) };
+  return {
+    ship: read.ship ?? form.ship,
+    place: read.place ?? form.place,
+    process: read.process ?? form.process,
+    time: read.time ?? form.time,
+    cost: read.cost === null ? form.cost : String(read.cost),
+    lines: read.lines.length ? lines : form.lines,
+  };
 }
 
 export const refineryCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("refinery", body);
@@ -268,10 +310,11 @@ export interface NewJobForm {
 export interface PickForm {
   back: Record<string, string>;
   to: string;
-  place: string;
+  /** The station it goes to (null: where you are, unless it's there already). */
+  place: string | null;
   /** Selling it: SCU (null: all of it), aUEC, and where (null: where you are). */
   amount: string | null;
   got: string;
   at: string | null;
 }
-export const pickForm = (): PickForm => ({ back: {}, to: "station", place: "", amount: null, got: "", at: null });
+export const pickForm = (): PickForm => ({ back: {}, to: "station", place: null, amount: null, got: "", at: null });

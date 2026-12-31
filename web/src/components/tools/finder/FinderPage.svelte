@@ -551,7 +551,7 @@
                     {#if r.near}
                       <span class="cost">
                         <span class="price num">{price(r.near.price)}</span>
-                        {#if r.section === MATERIALS}<span class="sub">{t("market.scu.per")}</span>{/if}
+                        {#if r.section === MATERIALS}<span class="sub">{r.near.box ? t("market.scu.per") : t("market.each")}</span>{/if}
                         <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
                         {#if r.low !== null && r.low < r.near.price}<span class="sub num">{t("market.row.from", { price: price(r.low) })}</span>{/if}
                       </span>

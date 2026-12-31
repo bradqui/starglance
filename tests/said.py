@@ -6,11 +6,11 @@ This is the whole of what a page has to know to say a line, in English here:
 - a string is a name, as it is;
 - a number is written by what its name ends in: ``scu`` as ``errors.scu`` does, ``1`` to one place,
   ``auec`` and ``rep`` grouped in thousands, anything else as it is;
-- a list is several names, joined ("A, B and C"), and in it ``{"bag": 3}`` is one of Quarry's
+- a list is several names, joined ("A, B, and C"), and in it ``{"bag": 3}`` is one of Quarry's
   pods by its number (a pod was a bag before decision 398.1, and its value still is);
 - ``{"kind": "paint"}`` is one of the kinds of goods by its id, which a page has a name for,
   and ``{"ore_pod": 12}`` a mining pod the game's files haven't named yet, by its size;
-- ``{"any": [...]}`` is one of several ("382 or 392").
+- ``{"any": [...]}`` is one of several ("382 or 392", "382, 392, or 402").
 """
 
 from __future__ import annotations
@@ -22,13 +22,14 @@ from pathlib import Path
 import starglance
 from starglance.errors import scu
 from starglance.goods import SORTS
+from starglance_shared.errors import listed
 
 JOINED = {
     "shopping.did_not_all_counted": " and ",
     "capture.note_scu_unread": ", ",
 }
-"""The two sentences whose English has always joined its names another way than "A, B and
-C": with " and " throughout, and with commas alone."""
+"""The two sentences whose English has always joined its names another way than "A, B,
+and C": with " and " throughout, and with commas alone."""
 
 
 @cache
@@ -42,7 +43,7 @@ def shown(code: str, name: str, value: object) -> str:
         names = [shown(code, "", v) for v in value]
         if code in JOINED or len(names) < 2:
             return JOINED.get(code, "").join(names)
-        return ", ".join(names[:-1]) + " and " + names[-1]
+        return listed(names)
     if isinstance(value, dict):
         if set(value) == {"bag"}:
             return f"Pod {value['bag']}"
@@ -51,7 +52,7 @@ def shown(code: str, name: str, value: object) -> str:
         if set(value) == {"ore_pod"}:
             return catalog()["mining.pod_plain"].format(size=f"{value['ore_pod']:g}")
         (names,) = (value[k] for k in ("any",))
-        return " or ".join(shown(code, "", v) for v in names)
+        return listed([shown(code, "", v) for v in names], "or")
     assert not isinstance(value, bool) and value is not None, (code, name, value)
     if isinstance(value, int | float):
         if name.endswith("scu"):

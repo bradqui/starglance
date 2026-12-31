@@ -251,6 +251,26 @@ export interface ReadSuggestion {
   notes_told?: Sentence[][];
   /** When the screenshot was taken (ms). */
   taken: number;
+  /** What was read so far, to send along with the next capture of the same list (decision 475.1). */
+  read?: unknown;
+}
+
+/** What the trading console offered for the ore in a ship (decision 478.1): a suggestion for the
+ * form of its sale, never saved by itself. */
+export interface OfferRead {
+  /** For each ore, whatever its qualities. */
+  prices: { what: string; kind: string; price: number }[];
+  /** Whose price wasn't read, or can't be gone by: it's the player's to type (decision 497.1). */
+  missing?: { what: string; kind: string }[];
+  /** Of the prices, the one that wasn't read and is what's left of the total. */
+  worked_out?: { what: string; kind: string; price: number } | null;
+  /** The console's sum is made up, and all of it is ore the ship has. */
+  complete: boolean;
+  notes: string[];
+  notes_told?: Sentence[][];
+  taken: number;
+  /** What was read so far, to send along with the next capture of the same list (decision 475.1). */
+  read?: unknown;
 }
 
 export const miningCall = <T = unknown>(body: Record<string, unknown>) => toolCall<T>("mining", body);

@@ -134,14 +134,14 @@ class Config:
         """Settings worth a warning in the startup log."""
         out = []
         if self.client_ip not in ("forwarded", "cloudflare", "peer"):
-            out.append(f"HUB_CLIENT_IP {self.client_ip!r} isn't forwarded, cloudflare or peer.")
+            out.append(f"HUB_CLIENT_IP {self.client_ip!r} isn't forwarded, cloudflare, or peer.")
         if self.dev_login and self.secure:
             out.append("HUB_DEV_LOGIN is ignored on an https hub.")
         if any([self.discord_client_id, self.discord_client_secret, self.discord_guild_id]) and (
             not self.discord_ready
         ):
             out.append(
-                "Discord sign-in needs DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and "
+                "Discord sign-in needs DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, and "
                 "DISCORD_GUILD_ID together (or the rest on the admin page)."
             )
         if not self.secure and not self.hub_url.startswith("http://127.0.0.1"):

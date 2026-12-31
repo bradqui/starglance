@@ -424,7 +424,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case "bag", "thing", True:
             return Invalid(
-                "There's {count} pod, {thing} and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pod, {thing}, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bag_thing_scu",
                 count=a.bags,
@@ -434,7 +434,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case "bag", "items", True:
             return Invalid(
-                "There's {count} pod, {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pod, {items} items, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bag_items_scu",
                 count=a.bags,
@@ -453,7 +453,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case "bags", "thing", True:
             return Invalid(
-                "There's {count} pods, {thing} and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pods, {thing}, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bags_thing_scu",
                 count=a.bags,
@@ -463,7 +463,7 @@ def _gone_too_asked(a: Aboard, holder: str) -> Invalid:
             )
         case _:
             return Invalid(
-                "There's {count} pods, {items} items and {scu} SCU in {holder}. Is that gone too, "
+                "There's {count} pods, {items} items, and {scu} SCU in {holder}. Is that gone too, "
                 "or do you have it?",
                 "cargo.aboard_gone_too_bags_items_scu",
                 count=a.bags,
@@ -537,7 +537,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case "bag", "thing", True:
             return did(
-                "You still have {count} pod, {thing} and {scu} SCU.",
+                "You still have {count} pod, {thing}, and {scu} SCU.",
                 "cargo.did_still_have_bag_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -545,7 +545,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case "bag", "items", True:
             return did(
-                "You still have {count} pod, {items} items and {scu} SCU.",
+                "You still have {count} pod, {items} items, and {scu} SCU.",
                 "cargo.did_still_have_bag_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -560,7 +560,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case "bags", "thing", True:
             return did(
-                "You still have {count} pods, {thing} and {scu} SCU.",
+                "You still have {count} pods, {thing}, and {scu} SCU.",
                 "cargo.did_still_have_bags_thing_scu",
                 count=a.bags,
                 thing=a.thing,
@@ -568,7 +568,7 @@ def _still_have_said(a: Aboard) -> Did:
             )
         case _:
             return did(
-                "You still have {count} pods, {items} items and {scu} SCU.",
+                "You still have {count} pods, {items} items, and {scu} SCU.",
                 "cargo.did_still_have_bags_items_scu",
                 count=a.bags,
                 items=a.items,
@@ -1241,12 +1241,31 @@ class Cargo(Changing):
 
         return self._change("faction", work)
 
+    async def do_rank_capture(self, ask: Ask) -> dict:
+        """The Rep app's page of a faction, read as your rank to set (decision 479.1); ``delay``: as
+        Capture Cargo's."""
+        from . import toolrankscreen
+
+        wait = ask.body.get("delay")
+        number = isinstance(wait, int | float) and not isinstance(wait, bool)
+        return await toolrankscreen.capture(
+            self, ask.desk, press=True, delay=float(wait) if number and 0 < wait <= 10 else 0.0
+        )
+
+    async def do_rank_read(self, ask: Ask) -> dict:
+        """The same from the newest screenshot, nothing pressed."""
+        from . import toolrankscreen
+
+        return await toolrankscreen.capture(self, ask.desk, press=False)
+
     def do_rank(self, ask: Ask) -> dict:
         """The rank you have with a faction now, by its place among its ranks, or your
         reputation itself (``amount``), which says the rank too; neither, you don't say. The
-        same rank again counts what you gain anew."""
+        same rank again counts what you gain anew. ``off``: the amount is an estimate, by the bar
+        in the game, and can be this far from it (498.1)."""
         rep, key, n = self.sessions.reputation, ask.text("track"), ask.body.get("rank")
         typed = ask.maybe_number("amount")
+        off = ask.maybe_number("off") if typed is not None else None
         if key not in rep.tracks:
             raise Invalid(
                 "Faction not found in your game files. Open this again.",
@@ -1265,6 +1284,8 @@ class Cargo(Changing):
         if typed is not None:
             if not abs(typed) <= MOST_REP or typed != int(typed):
                 raise Invalid("Enter a whole number.", "reputation.bad_amount")
+            if off is not None and not (1 <= off <= MOST_REP and off == int(off)):
+                raise Invalid("Bad request.", "request.bad")
             if (n := rep.rank_at(key, typed)) is None:
                 raise Invalid(
                     "The lowest rank starts at {least_rep}.",
@@ -1281,9 +1302,19 @@ class Cargo(Changing):
             at = now if rep.rank_at(key, now) == n else None  # what was counted still fits
 
         def work(db, touched, t):
-            rid = touched("records", rep.set_rank(db, key, n, t, at, typed is not None), new=True)
+            by_bar = None if off is None else int(off)
+            made = rep.set_rank(db, key, n, t, at, typed is not None, by_bar)
+            rid = touched("records", made, new=True)
             if n is None:
                 said = did("{faction}: rank not set.", "reputation.did_rank_unset", faction=by)
+            elif off is not None:
+                said = did(
+                    "{faction}: about {rep} reputation, {rank}.",
+                    "reputation.did_amount_estimated",
+                    faction=by,
+                    rep=reputation(at),
+                    rank=ranks[n]["name"],
+                )
             elif typed is not None:
                 said = did(
                     "{faction}: {rep} reputation, {rank}.",
