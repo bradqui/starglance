@@ -916,12 +916,6 @@ class Mining(Selling, Changing):
             self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
         )
 
-    def do_captures_delete(self, ask: Ask) -> dict:
-        return self.done(self.sessions.shots.delete_all())
-
-    def do_captures_auto(self, ask: Ask) -> dict:
-        return self.done([self.sessions.shots.auto_delete_set(bool(ask.body.get("on")))])
-
     # ------------------------------------------------------------ what the game says
 
     def seen(self, ship: str | None, place: str | None, t: int) -> None:
@@ -2836,6 +2830,5 @@ class Mining(Selling, Changing):
             "undo": self.undo_state(),
             **self.sales_state(),
             "sold_ore": self.unsaid_sale(),
-            "captures": self.sessions.shots.state(self.session()),
             "seen_ship": self.sessions._seen[0] if self.sessions.in_game() else None,
         }

@@ -3,7 +3,7 @@ import en from "../../lang/en.json";
 import fr from "../../lang/fr.json";
 import notes from "../../lang/notes.json";
 import { parsePrefs } from "../prefs.svelte";
-import { baseIn, choiceIn, MINE, mineId, OWN_KEY, ownRecord, PREFS_KEY, readChoice, starting } from "./choice";
+import { baseIn, MINE, mineId, OWN_KEY, ownRecord, PREFS_KEY, readChoice, starting } from "./choice";
 import { chooseLanguage, followOwn, home, showChoice } from "./choose";
 import { fixed, lang, showDefault, showOwn, showWords, startLanguage, t, whole, type Table } from "./lang.svelte";
 import { LOCKED } from "./locked";
@@ -204,7 +204,6 @@ describe("the choice of a language of your own", () => {
     expect(readChoice("mine:g-ours1")).toBe("mine:g-ours1");
     expect(mineId("mine:g-ours1")).toBe("g-ours1");
     expect(parsePrefs({ lang: "mine:g-ours1" }).lang).toBe("mine:g-ours1");
-    expect(choiceIn(JSON.stringify({ lang: "mine:g-ours1" }))).toBe("mine:g-ours1");
     for (const bad of ["mine:", "mine:t-1", "mine:g-", "mine:g-A", "mine:g-1 ", "mine:g-1/../x", "MINE:g-1", "g-1", `mine:g-${"a".repeat(25)}`]) {
       expect(readChoice(bad), bad).toBe("");
       expect(mineId(bad), bad).toBeNull();
