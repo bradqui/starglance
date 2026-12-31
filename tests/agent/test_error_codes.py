@@ -205,6 +205,7 @@ ASKED = (
     "toolhost.py",
     "toolkit.py",
     "toolledger.py",
+    "toolmany.py",
     "toolmaterials.py",
     "toolmining.py",
     "toolrefinery.py",

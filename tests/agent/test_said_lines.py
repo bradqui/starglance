@@ -50,6 +50,7 @@ FROM = (
     "test_shopping.py",
     "test_crafting.py",
     "test_cargo.py",
+    "test_move_many.py",
     "test_readscreen.py",
     "test_refinery_screen.py",
     "test_sale_screen.py",
