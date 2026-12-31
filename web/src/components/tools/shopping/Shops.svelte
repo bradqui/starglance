@@ -8,12 +8,13 @@
   let {
     key,
     offers,
+    each = false,
     way,
     picked,
     now,
     disabled,
     onpick,
-  }: { /** Whose shops: another one starts with the nearest again. */ key: string; offers: Offer[]; way: Way; picked: number | undefined; now: number; disabled: boolean; onpick: (o: Offer) => void } = $props();
+  }: { /** Whose shops: another one starts with the nearest again. */ key: string; offers: Offer[]; /** It can be had by the SCU too, so a price for one says so. */ each?: boolean; way: Way; picked: number | undefined; now: number; disabled: boolean; onpick: (o: Offer) => void } = $props();
 
   let opened = $state<string | null>(null);
   const all = $derived(opened === key);
@@ -27,7 +28,7 @@
   {#each g.offers as o (o.at)}
     <button type="button" class="pickway" aria-pressed={picked === o.at} {disabled} onclick={() => picked !== o.at && onpick(o)}>
       <span class="at"><b>{o.shop}</b><span class="sub">{o.box && o.box > 1 ? t("req.shops.boxes", { where: whereabouts(o, true), box: String(o.box) }) : whereabouts(o, true)}</span></span>
-      <span class="cost"><span class="price num">{price(o.price)}</span><span class="sub num" class:late={o.old}>{trust(o, lists.state?.patch, now)}</span></span>
+      <span class="cost"><span class="price num">{price(o.price)}</span>{#if o.box || each}<span class="sub">{o.box ? t("market.scu.per") : t("market.each")}</span>{/if}<span class="sub num" class:late={o.old}>{trust(o, lists.state?.patch, now)}</span></span>
     </button>
   {/each}
 {/each}

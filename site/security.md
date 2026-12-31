@@ -70,7 +70,7 @@ Starglance serves the cockpit page at `http://127.0.0.1:8740`, and it never list
 
 ## Phones and tablets at home
 
-*Show on other devices*, under Settings → Agent → Other devices, shows the cockpit view on your home network. It's off until you switch it on, and only devices you pair can get in. [Second screens, tablets and phones](/guide/other-devices#a-tablet-or-another-pc-at-home) explains how to use it.
+*Show on other devices*, under Settings → Agent → Other devices, shows the cockpit view on your home network. It's off until you switch it on, and only devices you pair can get in. [Second screens, tablets, and phones](/guide/other-devices#a-tablet-or-another-pc-at-home) explains how to use it.
 
 - **Pairing:** The PC shows a 6-digit code and a QR code that last 5 minutes and allow 5 tries. A paired device gets a random key in a cookie that pages can't read (HttpOnly) and that browsers leave out when another site sends or embeds something (SameSite=Lax). Anything that makes a change also has to come from Starglance's own page. The PC only keeps a hash of the key. You can pair up to 20 devices, and removing one cuts it off right away. If you tap **Scan the QR code** on the pairing page and allow the camera, the pictures stay on the device and Starglance only takes the six digits from the code.
 - **Only your PC's address works.** A request has to name the PC's IP address, its name on your network, or its secure name, and a browser page has to come from that same address. That keeps websites from reaching it through DNS rebinding.

@@ -315,7 +315,7 @@ export function boughtKinds(s: BoughtState, rows: Purchase[], all: boolean, prin
 /** How many a kind leaves out because nobody can say what they are. */
 export const untold = (rows: Purchase[], kind: string): number => (kind && kind !== UNKNOWN ? rows.filter((p) => p.kind === null && !ofKind(p, kind)).length : 0);
 
-/** The ones a search leaves: every word of it in the name, the kind or where it came from. */
+/** The ones a search leaves: every word of it in the name, the kind, or where it came from. */
 export function findBought(s: BoughtState, rows: Purchase[], q: string): Purchase[] {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return rows;

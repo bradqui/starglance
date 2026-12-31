@@ -40,6 +40,7 @@ from .toolmaterials import shared
 from .toolregistry import TOOLS
 from .toolreputation import Reputation
 from .toolships import YourShips
+from .toolshots import Shots
 from .toolsold import SalesSeen
 from .toolstore import LIVE, NotNow, ReadOnly, ToolStore
 
@@ -138,6 +139,8 @@ class ToolSessions:
         """What you bought, as the game's log told it."""
         self.sold = SalesSeen(self)
         """And what it says you asked to sell, which only you can say you did."""
+        self.shots = Shots(self)
+        """The screenshots the game was asked for, whichever tool read them."""
         self.boarded = Boarded(self)
         """The ships you boarded under your own name, which only you can say you own."""
         self.asked: list[dict] = []

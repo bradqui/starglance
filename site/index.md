@@ -70,7 +70,7 @@ features:
 <Clip name="clip-replay" caption="This is the cockpit view on the way to a quantum jump to Bounty Beacon." />
 
 <div class="shots">
-  <figure><img src="/shots/fleet-cards.jpg" alt="The fleet page: everyone's ship, speed, altitude and fuel on cards, with the roster grouped by ship"><figcaption>The fleet page shows everyone at a glance.</figcaption></figure>
+  <figure><img src="/shots/fleet-cards.jpg" alt="The fleet page: everyone's ship, speed, altitude, and fuel on cards, with the roster grouped by ship"><figcaption>The fleet page shows everyone at a glance.</figcaption></figure>
   <figure><img src="/shots/theme-drake.jpg" alt="The cockpit view in the Drake theme, with hazard stripes"><figcaption>This is Drake's theme in the Instrument design.</figcaption></figure>
 </div>
 

@@ -1111,7 +1111,10 @@ class LocalServer:
         known = self.lists.refineries
         materials = self.tools.bought.materials if self.tools is not None else Materials({})
         found = known.near(
-            self._where(), request.query.get("place", "")[:80], ore=lambda n: ore_of(materials, n)
+            self._where(),
+            request.query.get("place", "")[:80],
+            ore=lambda n: ore_of(materials, n),
+            mine=self.tools.tool("refinery").bonuses() if self.tools is not None else None,
         )
         ores = {*ORES, *(o for r in found["refineries"] for o in r["bonus"])}
         return web.json_response({**found, "sells": sells(materials, known.sells, ores)})

@@ -1,5 +1,5 @@
 """What Game.log says you took out of a loot box (decision 494.1), and what becomes of it. The
-lines have the real shape (5.0 LIVE, build of August 2026 and later); the things, numbers and
+lines have the real shape (5.0 LIVE, build of August 2026 and later); the things, numbers, and
 names in them are made up. The game's class for a loot box is there by its start only."""
 
 import pytest

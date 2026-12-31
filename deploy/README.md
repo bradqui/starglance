@@ -141,7 +141,7 @@ You can make API keys for bots and scripts under **Admin → Integrations**. A k
 cd starglance && git pull && sh deploy/update.sh
 ```
 
-`update.sh` asks the latest release which image is its own (the file `hub-image.txt` on the release's page names it by its digest), pulls exactly that one and starts it. A tag in a registry, like `latest`, can be moved to another image later; a digest can't, and a published release can't be changed. `docker compose pull && docker compose up -d` also works, and follows the tag.
+`update.sh` asks the latest release which image is its own (the file `hub-image.txt` on the release's page names it by its digest), pulls exactly that one, and starts it. A tag in a registry, like `latest`, can be moved to another image later; a digest can't, and a published release can't be changed. `docker compose pull && docker compose up -d` also works, and follows the tag.
 
 The database upgrades itself when the hub starts, and your members' PCs reconnect by themselves. The hub and Starglance are released together with the same version number. After you update the hub, members who are behind see an **Update** button, and anyone on a version the hub no longer supports is told to update. If you want to stay on one version, set `HUB_VERSION=1.2.4` in `.env`. If you've made your own changes, `docker compose up -d --build` builds from your checkout.
 

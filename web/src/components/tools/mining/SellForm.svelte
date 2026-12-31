@@ -2,16 +2,19 @@
   // Raw ore and inert sold from a ship, or handed in for a contract (decision 327.1). A line is
   // sold when what it got is typed: its amount starts as all of it. An ore of several qualities has one
   // price, as the game's console has, shared by the SCU.
-  import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
-  import { whatAt, whatName } from "../../../lib/toolwords";
-  import { t, whole } from "../../../lib/lang/lang.svelte";
-  import { lineKey, miningCall, oreColour, qualityLabel, scu, type MLine, type MShip } from "../../../lib/mining";
+  import { Capturing, COUNTDOWN_S, type How } from "../../../lib/capture.svelte";
+  import { didSayAll } from "../../../lib/didsay";
+  import { whatAt, whatName, type Named } from "../../../lib/toolwords";
+  import { listed, t, when, whole } from "../../../lib/lang/lang.svelte";
+  import { lineKey, miningCall, oreColour, qualityLabel, scu, type MLine, type MShip, type OfferRead } from "../../../lib/mining";
   import { fold } from "../../../lib/motion";
   import { shared } from "../../../lib/sales";
+  import { hereNow } from "../../../lib/suggest.svelte";
   import { exact, LEAST, slack } from "../../../lib/scu";
   import { parseAmount, typedAmount } from "../../../lib/typed";
   import Seg from "../../settings/Seg.svelte";
+  import CaptureButtons from "../CaptureButtons.svelte";
   import PlaceField from "../PlaceField.svelte";
 
   let {
@@ -37,7 +40,9 @@
   } = $props();
 
   let why = $state<"sold" | "handed in">("sold");
-  let place = $state(untrack(() => at ?? (ship.aboard ? (ship.place ?? "") : "")));
+  // Where the log says, else where you are: the console's there. It follows you till it's typed in.
+  let placed = $state<string | null>(null);
+  const place = $derived(placed ?? at ?? (hereNow() || (ship.aboard ? (ship.place ?? "") : "")));
   let typed = $state<Record<string, string>>({});
   const set = (key: string, text: string) => (typed = { ...typed, [key]: text });
 
@@ -76,6 +81,7 @@
   const going = $derived(sold.flatMap((o) => o.rows.filter((r) => r.x > 0)));
   const wrong = $derived(ores.find((o) => o.bad)?.bad ?? "");
   const says = $derived.by(() => {
+    if (capturing.countdown > 0) return t("quarryform.capture.countdown", { s: String(capturing.countdown) });
     if (dirty) return t("quarryform.save_first", { contents: t("quarry.contents.update") });
     if (wrong) return wrong;
     if (!going.length) return why === "sold" ? t("sell.form.hint.sold") : t("sell.form.hint.handed");
@@ -83,6 +89,30 @@
     const sum = going.reduce((a, r) => a + r.price, 0);
     return t("sell.form.sum", { amount: scu(n), price: whole(sum) });
   });
+
+  // The trading console's own screen, read into this form (decision 478.1). It shows an offer:
+  // the player confirms the sale here.
+  const capturing = new Capturing();
+  const captureHelp = $derived({
+    pc: t("sell.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }),
+    device: t("sell.capture.help.device"),
+  });
+  let before: unknown = null;
+  let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[]; missing: Named[]; last: (Named & { price: number }) | null } | null>(null);
+  async function readScreen(how: How) {
+    onresult(null);
+    try {
+      const r = await capturing.run(how, (body) => miningCall<{ suggestion: OfferRead }>({ ...body, action: body.action === "read" ? "sale_read" : "sale_capture", ship: ship.id, before }));
+      if (!r) return;
+      const s = r.suggestion;
+      before = s.read ?? null;
+      why = "sold";
+      typed = { ...typed, ...Object.fromEntries(s.prices.map((p) => [`${p.kind}|${p.what}`, String(p.price)])) };
+      readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told), missing: s.missing ?? [], last: s.worked_out ?? null };
+    } catch (e) {
+      onresult(sayOf(e));
+    }
+  }
 
   let busy = $state(false);
   async function go() {
@@ -102,8 +132,17 @@
 <div class="sell" transition:fold role="group" aria-label={t("sell.form.label", { name: ship.name })}>
   <div class="top">
     <div class="set-field how">{t("sell.form.why")}<Seg options={[{ id: "sold", label: t("sell.why.sold") }, { id: "handed in", label: t("sell.why.handed") }]} bind:value={why} label={t("sell.form.why")} /></div>
-    <PlaceField bind:value={place} label={t("sell.where")} placeholder={t("sell.not_entered")} />
+    <PlaceField bind:value={() => place, (v) => (placed = v)} label={t("sell.where")} placeholder={t("sell.not_entered")} />
   </div>
+  <div class="capture"><CaptureButtons {capturing} label={t("sell.capture.button")} help={captureHelp} onread={readScreen} /></div>
+  {#if readNote}
+    <div class="readnote" transition:fold class:partial={!readNote.complete || !!readNote.notes.length} role="status">
+      <p>{t("sell.capture.read_at", { complete: readNote.complete ? "yes" : "no", time: when(readNote.taken, { hour: "2-digit", minute: "2-digit" }) })}</p>
+      {#each readNote.notes as n, i (i)}<p class="small">{n()}</p>{/each}
+      {#if readNote.missing.length}<p class="small">{t("sell.capture.missing", { lines: listed(readNote.missing.map(whatName)) })}</p>{/if}
+      {#if readNote.last}<p class="small">{t("sell.capture.worked_out", { name: whatName(readNote.last), price: whole(readNote.last.price) })}</p>{/if}
+    </div>
+  {/if}
   <div class="ln head"><span>{t("sell.form.head.aboard")}</span><span class="r">{t("quarryform.unit.scu")}</span><span class="r">{why === "sold" ? t("sell.form.head.got") : t("sell.form.head.paid")}</span></div>
   {#snippet paid(o: (typeof ores)[number])}
     <input class="set-input num got" inputmode="numeric" aria-label={t("sell.form.line.auec", { name: o.name })} placeholder="–" value={o.got} oninput={(e) => set(o.key, e.currentTarget.value)} />
@@ -149,6 +188,25 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 14px;
+  }
+  .capture {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .readnote {
+    border-left: 3px solid var(--good);
+    background: var(--bg-2);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    padding: 6px 10px;
+    font-size: 0.84rem;
+  }
+  .readnote.partial {
+    border-left-color: var(--warn);
+  }
+  .readnote p {
+    margin: 0;
   }
   .top > :global(.suggest) {
     flex: 1 1 9em;

@@ -1,5 +1,6 @@
 // The reputation you gained with each faction, in the Ledger (spec decisions 401.1 to 402.2).
 import { fixed, t, whole } from "./lang/lang.svelte";
+import type { Sentence } from "./told";
 import { toolCall } from "./tools.svelte";
 
 /** A faction's kind of work, which has ranks of its own. */
@@ -27,6 +28,8 @@ export interface Standing {
   now: number | null;
   /** You said the reputation itself, not only the rank. */
   typed: boolean;
+  /** It's an estimate from the bar in the game's Rep app, which can be this far off (498.1). */
+  off?: number | null;
   /** And nothing came since, so what's left isn't an estimate. */
   exact: boolean;
   /** About how much there is to the next; null when that can't be said. */
@@ -70,6 +73,18 @@ export interface ReputationState {
   waiting: number;
   tracks: Gained[];
   unsure: Untold[];
+}
+
+/** Your rank as the game's Rep app has it (decision 479.1): a suggestion, never saved by itself. */
+export interface RankRead {
+  track: string;
+  /** By its place among the ranks; null when it isn't clear which one is yours. */
+  rank: number | null;
+  /** About the reputation, by how full that rank's bar is, and how far off it can be. */
+  estimate?: { rep: number; off: number } | null;
+  notes: string[];
+  notes_told?: Sentence[][];
+  taken: number;
 }
 
 export const askFactions = () => toolCall<{ all: Faction[]; reads: boolean }>("cargo", { action: "factions" });

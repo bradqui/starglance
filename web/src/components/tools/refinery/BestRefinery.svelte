@@ -4,7 +4,7 @@
   // are under it, to compare. The figures are UEX's, with the player's one yes to its lists.
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
-  import { best, loadOf, yieldOf, type Ranked } from "../../../lib/bestrefinery";
+  import { best, loadOf, readBy, yieldOf, type Ranked } from "../../../lib/bestrefinery";
   import { days, trust } from "../../../lib/finder.svelte";
   import { listed, t, whole } from "../../../lib/lang/lang.svelte";
   import { lists, switchUex, UEX_URL } from "../../../lib/lists.svelte";
@@ -64,8 +64,15 @@
     if (w.old && known?.patch) return t("refinery.best.age.old", { n, patch: known.patch });
     return n < 1 ? t("refinery.best.age.today") : t("refinery.best.age.ago", { n });
   };
+  /** What you read there yourself, of the ore this is for. */
+  const own = (w: Ranked) => {
+    const mine = readBy(w, load);
+    return mine && { ...mine, old: mine.t < (known?.since ?? 0) };
+  };
+  const mine = $derived(b && own(b.pick));
   /** The same in a few characters, as the Market says a price's age. */
-  const brief = (w: Ranked) => trust({ t: w.t, old: false, before: w.old }, known?.patch, now);
+  const old = (w: Ranked) => (own(w)?.all ? own(w)!.old : w.old);
+  const brief = (w: Ranked) => trust({ t: own(w)?.all ? own(w)!.t : w.t, old: false, before: old(w) }, known?.patch, now);
 
   let width = $state(0);
   type Order = "yield" | "near";
@@ -144,7 +151,7 @@
         <div class="ores num">
           {#each load as l (l.what)}<span>{@render dot(l.what)}{whatName(l)}{#if from}{" "}<span class="muted">{t("quarryform.amount.scu", { amount: scu(l.amount) })}</span>{/if} {@render figure(b.pick.bonus[l.what] ?? 0)}</span>{/each}
         </div>
-        <p class="small muted"><span class:late={b.pick.old}>{reported(b.pick)}</span>{#if b.unlisted.length}{" "}{t("refinery.best.unlisted", { ores: listed(b.unlisted) })}{/if}{#if b.unpriced.length && b.unpriced.length < load.length}{" "}{t("refinery.best.unpriced", { ores: listed(b.unpriced) })}{/if}</p>
+        <p class="small muted">{#if !mine?.all}<span class:late={b.pick.old}>{reported(b.pick)}</span>{" "}{/if}{#if mine}<span class:late={mine.old}>{t("refinery.best.yours", { n: Math.floor(days(mine.t, now)), ores: listed(mine.ores) })}</span>{/if}{#if b.unlisted.length}{" "}{t("refinery.best.unlisted", { ores: listed(b.unlisted) })}{/if}{#if b.unpriced.length && b.unpriced.length < load.length}{" "}{t("refinery.best.unpriced", { ores: listed(b.unpriced) })}{/if}</p>
         <details>
           <summary>{t("refinery.best.compare", { n: b.all.length })}</summary>
           <div class="in">
@@ -159,7 +166,7 @@
               </div>
               {#each rows as w (w.system + w.name)}
                 <div class="tr" class:top={w === b.pick} role="row">
-                  <span class="who" role="cell">{w.name}<span class="sub" class:late={w.old}>{brief(w)}</span></span>
+                  <span class="who" role="cell">{w.name}<span class="sub" class:late={old(w)}>{brief(w)}</span></span>
                   <span class="gm" role="cell">{w.away === null ? "–" : whole(w.away)}<span class="unit gap">{t("refinery.best.head.away")}</span></span>
                   {#each load as l (l.what)}<span class="ore" role="cell"><span class="unit">{@render dot(l.what)}</span>{@render figure(w.bonus[l.what] ?? 0)}</span>{/each}
                   <span class="vs" role="cell">{#if w === b.closest}<span class="zero">{t("refinery.best.row.closest")}</span>{:else}{@render figure(rounded(w.more))}{/if}</span>

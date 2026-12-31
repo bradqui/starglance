@@ -98,7 +98,7 @@ FALLBACK = {
     ),
     "appwin.uninstall.ask": (
         "Remove Starglance from this PC?\n\n"
-        "Your settings, fleet links and tool records stay in {data}, so installing it "
+        "Your settings, fleet links, and tool records stay in {data}, so installing it "
         "again picks up where you left off. To remove them too, leave your fleets first "
         "({settings} -> {agent}) and then delete that folder."
     ),

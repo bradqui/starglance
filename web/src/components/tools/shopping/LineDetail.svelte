@@ -2,11 +2,12 @@
   // One line of a list: how many, what you got for it, and where to get it (decision
   // 290.2). Every change applies at once; the result line has Undo.
   import { untrack } from "svelte";
-  import { finderItem, picked, type FinderItem, type Way } from "../../../lib/finder.svelte";
+  import { finderItem, picked, priced, type FinderItem, type Way } from "../../../lib/finder.svelte";
   import { shelfSaid } from "../../../lib/commodity";
   import { justBought, type Purchase } from "../../../lib/justbought";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists } from "../../../lib/lists.svelte";
+  import { MATERIALS } from "../../../lib/sections";
   import { lootPicks, lootPlaceSaid, lootSites } from "../../../lib/loot";
   import { craftTime } from "../../../lib/recipes";
   import { addBlueprint, forShips, canCraft, changeShopping, much, parsePrice, shopping, lineName, type Line, type Material } from "../../../lib/shopping.svelte";
@@ -67,7 +68,7 @@
 
   let found = $state.raw<FinderItem | null>(null);
   /** What the Market has on it: never another line's, while this one's is looked up. */
-  const item = $derived(found && found.id === itemId ? found : null);
+  const item = $derived(found && found.id === itemId ? { ...found, offers: priced(found.offers, line.unit === "SCU") } : null);
   $effect(() => {
     void where;
     const id = itemId;
@@ -119,6 +120,8 @@
   }
 
   const WAYS: Way[] = ["buy", "rent"];
+  /** By the piece here, and by the SCU elsewhere: its prices say which. */
+  const commodity = $derived(line.section === MATERIALS);
   // Looting it (decision 369.3): where the game's files say, or a place of the player's own. A
   // place's sites can be picked by name (379.2). What a line keeps is the text (`kept`,
   // `place`), which stays as it is in every language; `name` and `label` are what's shown.
@@ -182,7 +185,7 @@
   {/if}
 </div>
 
-{#if item?.offers.length && line.left && !line.craft && line.how?.t !== "loot"}<Best offers={item.offers} patch={lists.state?.patch} {now} />{/if}
+{#if item?.offers.length && line.left && !line.craft && line.how?.t !== "loot"}<Best offers={item.offers} each={commodity} patch={lists.state?.patch} {now} />{/if}
 
 <JustBought need={line.id} unit={line.unit} rows={purchases} {now} {writes} />
 
@@ -290,7 +293,7 @@
     {#each WAYS as way (way)}
       {#if item.offers.some((o) => o.way === way)}
         <h4><span class="chip waychip {way}">{t(`req.way.${way}`)}</span>{#if way === "rent"}<span class="sub">{t("req.rent.per_day")}</span>{/if}</h4>
-        <Shops key={line.id} offers={item.offers} {way} picked={line.how?.t === way ? line.how.at : undefined} {now} disabled={!writes} onpick={(o) => changeShopping({ action: "way", need: line.id, way, shop: o.at })} />
+        <Shops key={line.id} offers={item.offers} each={commodity} {way} picked={line.how?.t === way ? line.how.at : undefined} {now} disabled={!writes} onpick={(o) => changeShopping({ action: "way", need: line.id, way, shop: o.at })} />
       {/if}
     {/each}
   </section>

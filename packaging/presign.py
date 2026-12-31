@@ -24,7 +24,7 @@ page in ``web/`` is built by a job that runs npm and a hundred-odd packages and 
 rights; a program file among its files would otherwise be signed in the project's name
 like any other. So the build stops if the page holds one (``programs_in``), nothing under
 ``web/`` is staged, and ``check`` fails on one inside the exe, and on a program file signed
-by anyone but the exe's own signer, Microsoft or the Python Software Foundation.
+by anyone but the exe's own signer, Microsoft, or the Python Software Foundation.
 """
 
 from __future__ import annotations
