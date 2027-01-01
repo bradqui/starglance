@@ -6378,7 +6378,7 @@
   "refinery.kpi.collected.sub": "raffiniert, vorrätig",
   "refinery.kpi.cost.label": "Kosten",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC für laufende Jobs, teils nicht eingetragen} other {aUEC für laufende Jobs}}",
-  "refinery.places.title": "Nach Raffinerie",
+  "refinery.places.title": "Nach Ort",
   "refinery.new.open": "+ Neuer Job",
   "refinery.new.no_ships": "Keine Schiffe in {tool}. Füge dort eins hinzu.",
   "refinery.places.empty": "Keine Jobs und keine raffinierten Waren",

@@ -6378,7 +6378,7 @@
   "refinery.kpi.collected.sub": "已精煉，現有",
   "refinery.kpi.cost.label": "費用",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC，進行中的工單，部分未輸入} other {aUEC，進行中的工單}}",
-  "refinery.places.title": "按精煉廠",
+  "refinery.places.title": "按位置",
   "refinery.new.open": "+ 新增工單",
   "refinery.new.no_ships": "{tool} 中沒有艦船。請在那裡新增。",
   "refinery.places.empty": "沒有工單或精煉大宗商品",

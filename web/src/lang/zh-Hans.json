@@ -6378,7 +6378,7 @@
   "refinery.kpi.collected.sub": "已精炼，现有",
   "refinery.kpi.cost.label": "费用",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC，进行中的工单，部分未录入} other {aUEC，进行中的工单}}",
-  "refinery.places.title": "按精炼厂",
+  "refinery.places.title": "按位置",
   "refinery.new.open": "+ 新建工单",
   "refinery.new.no_ships": "{tool} 中没有飞船。请在那里添加。",
   "refinery.places.empty": "没有工单或精炼大宗商品",

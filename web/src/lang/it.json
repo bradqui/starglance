@@ -6378,7 +6378,7 @@
   "refinery.kpi.collected.sub": "raffinato, disponibile",
   "refinery.kpi.cost.label": "Costo",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC per le lavorazioni in corso, alcuni non inseriti} other {aUEC per le lavorazioni in corso}}",
-  "refinery.places.title": "Per raffineria",
+  "refinery.places.title": "Per luogo",
   "refinery.new.open": "+ Nuova lavorazione",
   "refinery.new.no_ships": "Nessuna nave in {tool}. Aggiungine una lì.",
   "refinery.places.empty": "Nessuna lavorazione né risorsa raffinata",

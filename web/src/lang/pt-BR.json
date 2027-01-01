@@ -6378,7 +6378,7 @@
   "refinery.kpi.collected.sub": "refinado, em estoque",
   "refinery.kpi.cost.label": "Custo",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC das ordens ativas, alguns não informados} other {aUEC das ordens ativas}}",
-  "refinery.places.title": "Por refinaria",
+  "refinery.places.title": "Por local",
   "refinery.new.open": "+ Nova ordem",
   "refinery.new.no_ships": "Nenhuma nave no {tool}. Adicione uma lá.",
   "refinery.places.empty": "Nenhuma ordem nem commodity refinada",
