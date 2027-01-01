@@ -18,6 +18,7 @@
   import { wingVar } from "../../lib/safe";
   import { whileSeen } from "../../lib/seen";
   import Ask from "../settings/Ask.svelte";
+  import ToolsLine from "./ToolsLine.svelte";
 
   let { ctx }: { ctx: PanelCtx } = $props();
 
@@ -67,7 +68,7 @@
   // The whole panel opens the op's tab, except where a button is.
   function onPanel(e: MouseEvent) {
     const target = e.target as HTMLElement;
-    if (target.closest("button, select, input, a, .set-ask")) return;
+    if (target.closest("button, select, input, a, .set-ask, .toolsline")) return;
     opTab();
   }
   const ICON = { bad: "!", warn: "!", ask: "+" } as const;
@@ -162,6 +163,7 @@
     {/if}
 
     {#if error}<p class="err" role="alert">{error()}</p>{/if}
+    {#if ctx.tools}<ToolsLine tools={ctx.tools} />{/if}
   </div>
 {/if}
 

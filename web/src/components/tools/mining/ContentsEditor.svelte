@@ -46,6 +46,7 @@
     slots = {},
     onpick,
     capture = false,
+    timed = false,
     onsaved,
     said = [],
     onundo,
@@ -54,6 +55,9 @@
   }: {
     /** Capture Cargo as soon as it opens (the Now card's button on a phone). */
     capture?: boolean;
+    /** ...and on the PC after the countdown, to switch back to the game (from the cockpit: decision
+     * 51B.1). Without it, its newest screenshot is read. */
+    timed?: boolean;
     /** A save went through (a sheet closes). */
     onsaved?: () => void;
     /** What the last save wrote (decision 272.3's one result line), each line as what to say. */
@@ -340,7 +344,7 @@
   $effect(() => {
     if (capture && !captured && ship) {
       captured = true;
-      readScreen(capturing.onPC ? "read" : "capture");
+      readScreen(!capturing.onPC ? "capture" : timed ? "countdown" : "read");
     }
   });
 

@@ -8,9 +8,13 @@
   import { gridRows, PANELS, standsBy, type Layout, type PanelId, type Span } from "../lib/panels";
   import PanelFrame from "./PanelFrame.svelte";
   import OpPanel from "./panels/OpPanel.svelte";
+  import ToolsLink from "./panels/ToolsLink.svelte";
+  import ToolsPanel from "./panels/ToolsPanel.svelte";
   import { PANEL_VIEWS } from "./panels/views";
   import { liveOpFor } from "../lib/brief";
   import { openOpTab } from "../lib/optab";
+  import { onNow } from "../lib/toolpanel.svelte";
+  import { toolName } from "../lib/tools.svelte";
 
   let {
     ctx,
@@ -48,8 +52,14 @@
   const opMe = $derived(ctx.wing?.me?.id ?? null);
   const liveOp = $derived(liveOpFor(ctx.wing));
   const commandsLive = $derived(!!liveOp && (liveOp.commander === opMe || liveOp.deputy === opMe));
-  const panelOf = (id: PanelId) => (id === "wingmates" && liveOp ? OpPanel : PANEL_VIEWS[id]);
-  const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? t("dash.op.title") : t(`panel.${id}.title`));
+  // While a tool is at work, it's the Tools panel (decision 51B.1), but not on a live op, whose own
+  // panel has a line for it, nor where the player put the Tools panel in their Grid.
+  const toolNow = $derived(onNow(ctx.tools)[0]);
+  const toolsPlaced = $derived(mode === "grid" && layout.some((s) => s.id === "tools" && !s.hidden));
+  const toolsTake = $derived(!!toolNow && !liveOp && !editing && !toolsPlaced);
+  const isTools = (id: PanelId) => !!toolNow && (id === "tools" || (id === "wingmates" && toolsTake));
+  const panelOf = (id: PanelId) => (id !== "wingmates" ? PANEL_VIEWS[id] : liveOp ? OpPanel : toolsTake ? ToolsPanel : PANEL_VIEWS[id]);
+  const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? t("dash.op.title") : toolNow && isTools(id) && !editing ? toolName(toolNow) : t(`panel.${id}.title`));
   // Where the panels stack (a phone, a small window), the Op panel comes right after the
   // dashboard's own readings, ahead of the contract, activity and the rest.
   const DASH = new Set<PanelId>(["heading", "flight", "ship", "warnings", "status", "trends", "fuel", "power", "weapons", "vitals", "environment"]);
@@ -64,24 +74,31 @@
     if (last + 1 === at) return list;
     return [...rest.slice(0, last + 1), list[at], ...rest.slice(last + 1)];
   }
+  /** ...and the Tools panel comes first: it's what you look at while you do it. */
+  function inOrder<T>(list: T[], idOf: (x: T) => PanelId): T[] {
+    if (liveOp) return opAfterDash(list, idOf);
+    const at = toolsTake ? list.findIndex((x) => idOf(x) === "wingmates") : -1;
+    return at > 0 ? [list[at], ...list.filter((_, i) => i !== at)] : list;
+  }
   let lastKey = "";
   let lastArr: ReturnType<typeof arrange> | null = null;
   const arrangement = $derived.by(() => {
     if (!fixed) return null;
-    const key = `${mode}|${aboard}|${deck}|${hasWing}|${logOnly}`;
+    const key = `${mode}|${aboard}|${deck}|${hasWing}|${logOnly}|${toolsTake}`;
     if (key === lastKey && lastArr) return lastArr;
     lastKey = key;
     lastArr = arrange(mode as FixedLayout, {
       aboard,
       deck,
+      now: toolsTake,
       has: (id) =>
-        id === "wingmates" ? hasWing : PANELS[id].ship ? aboard : !(logOnly && PANELS[id].stream && ctx.prefs.autoHide),
+        id === "wingmates" ? hasWing || toolsTake : PANELS[id].ship ? aboard : !(logOnly && PANELS[id].stream && ctx.prefs.autoHide),
     });
     return lastArr;
   });
   const shownSet = $derived(arrangement ? new Set(arrangement.panels) : undefined);
   const fixedPanels = $derived(
-    arrangement ? (liveOp && !fillScreen ? opAfterDash(arrangement.panels, (id) => id) : arrangement.panels) : [],
+    arrangement ? (fillScreen ? arrangement.panels : inOrder(arrangement.panels, (id) => id)) : [],
   );
   // Every layout fills the screen: each panel gets a set box (lib/fit). A page
   // too small for that stacks the panels instead: one column, or two on a wide, short one.
@@ -101,7 +118,8 @@
       (s) =>
         !s.hidden &&
         !(s.id === "wingmates" && ctx.wing === undefined) && // the hub's pages: not yours to show
-        !(s.id === "wingmates" && ctx.wing === null && !editing) && // not in a fleet: nothing to show
+        !(s.id === "wingmates" && ctx.wing === null && !editing && !toolsTake) && // not in a fleet: nothing to show
+        !(s.id === "tools" && !(ctx.tools && (editing || toolNow))) && // nothing on, or not yours to show
         (editing || !(standsBy(s.id, inShip, logOnly) && ctx.prefs.autoHide)),
     );
     if (next.length === shown.length && next.every((s, i) => s === shown[i])) return shown;
@@ -109,7 +127,7 @@
     return next;
   });
 
-  const stackedOrder = $derived(liveOp && !filling && !editing ? opAfterDash(visible, (s) => s.id) : visible);
+  const stackedOrder = $derived(!filling && !editing ? inOrder(visible, (s) => s.id) : visible);
 
   // No holes: a row that doesn't reach the edge (a panel hidden on foot, Wingmates with no
   // fleet) widens its last panel to fill it. Not while arranging, so spans stay as set.
@@ -194,6 +212,8 @@
   <button class="set-btn small tap op-link" onclick={openOpTab} title={t("dash.op.open", { who: commandsLive ? "commander" : "member" })}>{commandsLive ? t("dash.op.teams") : t("dash.op.team")} ›</button>
 {/snippet}
 
+{#snippet toolsLink()}{#if toolNow}<ToolsLink id={toolNow} />{/if}{/snippet}
+
 {#if arrangement}
   <div
     in:ease|global
@@ -209,12 +229,12 @@
       <div class="cell" in:ease style:grid-area={filling ? id : null}>
         <PanelFrame
           title={titleOf(id)}
-          head={id === "wingmates" && liveOp ? opLink : undefined}
+          head={id === "wingmates" && liveOp ? opLink : isTools(id) ? toolsLink : undefined}
           span={12}
           editing={false}
           fit={filling}
           lit={!editing && !!spotlight && spotlight.includes(id)}
-          dim={!editing && !!spotlight && !spotlight.includes(id)}
+          dim={!editing && !!spotlight && !spotlight.includes(id) && !isTools(id)}
           pulse={pulses[id] ?? null}
         >
           {#if standsBy(id, !!ctx.ship, logOnly)}
@@ -253,13 +273,13 @@
     >
       <PanelFrame
         title={titleOf(slot.id)}
-        head={slot.id === "wingmates" && liveOp && !editing ? opLink : undefined}
+        head={editing ? undefined : slot.id === "wingmates" && liveOp ? opLink : isTools(slot.id) ? toolsLink : undefined}
         span={slot.span}
         {editing}
         fit={filling}
         bare={slot.id === "heading"}
         lit={!editing && !!spotlight && spotlight.includes(slot.id)}
-        dim={!editing && !!spotlight && !spotlight.includes(slot.id)}
+        dim={!editing && !!spotlight && !spotlight.includes(slot.id) && !isTools(slot.id)}
         pulse={pulses[slot.id] ?? null}
         onSpan={(s) => setSpan(slot.id, s)}
         onHide={() => hide(slot.id)}
