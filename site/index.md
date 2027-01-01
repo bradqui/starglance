@@ -38,11 +38,20 @@ features:
     details: The fleet page shows who's flying what, who's aboard whose ship, where they are, and who's in trouble. Click anyone to open their full dashboard, on a PC or a phone.
     link: /fleet/fleet-page
     linkText: The fleet page
+  - icon: 🧰
+    title: Tools for your own records
+    details: Six tools keep track of what you do over hours and days, on your PC only. They cover your mining runs and refinery jobs, your shopping lists and loadouts, and everything you have and where it is. They also find where items and ships are sold, nearest to you first.
+    link: /guide/tools/
+    linkText: The tools
   # FleetYards' logo always links to its site (docs.fleetyards.net/media), so this card isn't
   # one big link like the others: the logo and the text carry the links.
   - icon: <a class="fy-card-logo" href="https://fleetyards.net" target="_blank" rel="noopener noreferrer" title="FleetYards.net"><img src="/fleetyards/logo.webp" alt="FleetYards.net" width="64" height="43"></a>
     title: Real ships, from FleetYards.net
     details: Every ship shows up as a hologram of its real 3D model, thanks to the community's ship database. If your org keeps its fleet there, you also get a hangar of who owns what, and you can pick from your own ships when you sign up for ops.<span class="fy-card-links"><a href="/fleet/fleetyards">How Starglance uses it <span class="vpi-arrow-right"></span></a><a href="https://fleetyards.net" target="_blank" rel="noopener noreferrer">Visit FleetYards.net <span class="vpi-arrow-right"></span></a></span>
+  # UEX's logo links to its site too, so this card isn't one big link either (decision 514.1).
+  - icon: <a class="fy-card-logo uex-card-logo" href="https://uexcorp.space" target="_blank" rel="noopener noreferrer" title="UEX"><img src="/uex/logo.svg" alt="UEX" width="126" height="40"></a>
+    title: Prices and shops, from UEX
+    details: The Market, Requisitions, Spacedock, and the Refinery tell you where to buy something and what it costs, from the price lists players report to this community site. Your PC downloads the lists and searches them itself, so nobody sees what you look for.<span class="fy-card-links"><a href="/guide/tools/market">How Starglance uses it <span class="vpi-arrow-right"></span></a><a href="https://uexcorp.space" target="_blank" rel="noopener noreferrer">Visit UEX <span class="vpi-arrow-right"></span></a></span>
   - icon: 🎨
     title: Five designs, nineteen themes
     details: There are five designs to pick from, with two themes of our own and one for each of seventeen ship makers, all in dark or light. Starglance can also switch to match the maker of whatever ship you board, or you can make a theme of your own.
@@ -75,6 +84,22 @@ features:
 </div>
 
 You can try [the cockpit view](https://www.starglance.app/demo/cockpit.html) and [the fleet page](https://www.starglance.app/demo/) in your browser right now. They're running on telemetry we recorded in the game.
+
+## Make it your own
+
+You can build a cockpit of your own: drag in the gauges and panels you want, put them where you want them, and pick how each one is drawn. [Your own layouts](/guide/layouts) has the details.
+
+<Clip name="clip-your-layout" caption="Two gauges are dragged in, and one is drawn as a ring and made narrower by its corner. After Done, the cockpit view is that layout." />
+
+You can make a theme the same way. Start from a ready-made one, then change its colors, panels, gauges, and typefaces. [Your own themes](/guide/themes) has the details.
+
+<Clip name="clip-your-theme" caption="This one starts from Nebula, gets another accent color, and switches to Instrument's gauges. After Done, the cockpit view wears it." />
+
+## Fit out your ship
+
+Spacedock shows any ship in 3D with everything that fits it. Pick a gun on the ship itself, try another in its place, and see what that does to the ship's figures and what the part costs. [Spacedock](/guide/tools/spacedock) has the details.
+
+<Clip name="tools/clip-spacedock" caption="A gun is picked on the Origin M80 itself, and two others are tried in its place. The ship's damage per second changes with each." />
 
 ## Help and community
 

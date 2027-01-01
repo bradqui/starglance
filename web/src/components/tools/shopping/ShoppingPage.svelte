@@ -5,7 +5,7 @@
   import { purchases } from "../../../lib/justbought";
   import { age, price, trust, whereabouts } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
+  import { lists as prices, openLists } from "../../../lib/lists.svelte";
   import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { snug } from "../../../lib/snug.svelte";
@@ -19,6 +19,7 @@
   import Menu from "../../settings/Menu.svelte";
   import Seg from "../../settings/Seg.svelte";
   import T from "../../T.svelte";
+  import UexCredit from "../UexCredit.svelte";
   import "../shop.css";
   import { commoditySaid } from "../../../lib/commodity";
   import { MATERIALS } from "../../../lib/sections";
@@ -314,7 +315,7 @@
                 </div>
               {/if}
               <p class="note num">
-                {#if priced && toGet.length}<T id="req.figures.prices" values={{ figures }}>{#snippet a(words: string)}<a href={UEX_URL} target="_blank" rel="noopener noreferrer">{words}</a>{/snippet}</T>{:else}{figures}{/if}
+                {figures}
               </p>
               {#if view.remote && !writes}
                 <p class="note">{t("req.plan.pc_only")}</p>
@@ -484,6 +485,7 @@
         </section>
       {/if}
     </div>
+    {#if priced}<UexCredit />{/if}
     {#if own && spoke === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
     {:else if writes}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   {/if}

@@ -13,6 +13,8 @@ If you've made a [layout](/guide/layouts) or a [theme](/guide/themes) you're hap
 3. If you want to send a layout and a theme together, pick the other one under **Include a theme** or **Include a layout**.
 4. Check the picture, and then click **Save the file…**.
 
+![The Share dialog for a layout: its picture, what the file carries, Made by, and Save the file](/shots/share-layout.jpg)
+
 You get one small file that ends in `.starglance`, and you can send it the way you'd send any other file. If you're using a theme you made, it's already picked when you share a layout, so your layout looks the same on their screen. The themes that come with Starglance aren't in the list, because everybody already has them.
 
 The file has what you see in the picture, and the picture itself, and nothing about you, your org, or your PC. The readings in the picture are made up. The names and text you typed on a layout go along with it, though, so take a look at those first. If you want people to know who made it, type a name in **Made by**.
@@ -34,6 +36,8 @@ Somebody could swap the picture for a different one, so look at the one Starglan
 ### Layouts with Actions buttons
 
 Anyone can write "Lights" on a button that does something else, so Starglance lists what each button really does, using the game's own names. Take a second to read that list. The buttons use Starglance's own names and icons too, unless you switch on **Use their names and icons**.
+
+<img src="/shots/tools/share-open.jpg" alt="Adding a shared layout: its picture, its name and who the file says made it, and the list of what its buttons do, by the game's own names" style="max-width: 420px">
 
 Anything you can't take back, like ejecting, always gets a cover that you have to lift first, no matter how the person who made it set it up. The buttons follow all of the usual [Actions](/guide/actions) rules after that.
 

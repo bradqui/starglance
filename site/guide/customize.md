@@ -31,6 +31,8 @@ Under **Settings → Look**, the **design** is how the dashboard is drawn, and t
 - **Scheme** is dark or light, and every design has both.
 - **Language** puts Starglance in one of the languages Star Citizen comes in, and on your PC the tray menu follows. Every language but English was first translated by a machine, and the setting says so until someone who speaks it has read it through.
 
+  ![The cockpit in German, with Settings open on the Language row](/shots/cockpit-language.jpg)
+
   You can also use a language of your own, from a file. It can be a whole translation into a language Starglance doesn't come in, or only your org's words for a few things. On your PC, **Save the words as a file** saves every string of the language you picked as plain text. Change the ones you want in any text editor, delete the rest if you like, and click **Open a file**. Starglance shows you who the file says made it and how many strings it changes before it adds anything, and then it's in the list under **Your own**. Anything the file doesn't change stays in the language it started from.
 
   You can also make one in Starglance. On your PC, pick the language you want to start from and click **Make your own**, or pick one of your own and click **Change**. The editor opens at the right edge of the window with the page beside it, so you can open Settings or any dialog and watch its words change as you type. It lists every string with the English beside it. Search for the words you see on the page to find a string, and use **Not done yet** to see what's left. If something you typed can't be used, the editor says why beside it and the page keeps the last good one. Your work is saved on the PC as you go. In a window too narrow for both, the editor covers the page, and you see your words when you close it.
@@ -79,14 +81,14 @@ The Focus strip takes up about 45 pixels, and everything else still fits on a 10
 - **Effects** are the glows, Holo's tunnel, and Glass's blur. Turn them off on an older PC.
 - **Keep the screen awake** stops a phone or tablet from going to sleep while the page is open. It only works on an https page or on this PC, and iPhones and iPads need iOS 18.4 or later.
 - **Speed in** switches between m/s and km/h.
-- **Use FleetYards** switches everything from [FleetYards.net](/fleet/fleetyards) on or off: 3D ships, pictures of items, and on your PC what fits the ships you pick in [Spacedock](/guide/tools#spacedock) and the [Market](/guide/tools#market). It's a community site, which then sees your IP address and which ships and items you open. Starglance also asks you about it once, where something from there would show first. Off on your PC also deletes what Starglance kept of it, but never your loadouts.
+- **Use FleetYards** switches everything from [FleetYards.net](/fleet/fleetyards) on or off: 3D ships, pictures of items, and on your PC what fits the ships you pick in [Spacedock](/guide/tools/spacedock) and the [Market](/guide/tools/market). It's a community site, which then sees your IP address and which ships and items you open. Starglance also asks you about it once, where something from there would show first. Off on your PC also deletes what Starglance kept of it, but never your loadouts.
 - **Ship models** sets how your ship is drawn.
   - **Real** shows a hologram of each ship's real model, which your browser loads from FleetYards.net. Picking it switches **Use FleetYards** on.
   - **Generic** shows every ship as the same hologram, the SF-1 White Ghost by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). You'll also see it when FleetYards doesn't have a model of your ship.
   - **Outline** draws that ship from above, which is easier on an older PC.
 
   On the fleet page, member cards only show a ship if you chose **Real** and FleetYards has a model of it.
-- **Pictures of items and ships** shows a picture of each item or ship you open in the [Market](/guide/tools#market), on a list in [Requisitions](/guide/tools#requisitions), or in the [Ledger](/guide/tools#ledger). It's there while **Use FleetYards** is on, on each device by itself. The fleet page doesn't have this switch, because it has none of them.
+- **Pictures of items and ships** shows a picture of each item or ship you open in the [Market](/guide/tools/market), on a list in [Requisitions](/guide/tools/requisitions), or in the [Ledger](/guide/tools/ledger). It's there while **Use FleetYards** is on, on each device by itself. The fleet page doesn't have this switch, because it has none of them.
 - **Disable cockpit 3D ship rotation** stops the Ship panel's hologram from turning. Drag it to the angle you want and it stays there, even after you close the app. Double-click it (double-tap on a touch screen) to go back to the usual view.
 - **Disable all 3D ship rotation** does the same for your wingmates' ships and the fleet's cards, all at the angle you set on the Ship panel.
 - **Hide ship panels on foot** puts them away when you're out of your ship. Otherwise they stay on the page in standby.

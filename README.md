@@ -26,6 +26,14 @@ If you have a question, a problem, or an idea, join the **[Starglance Discord](h
 
 <br clear="left">
 
+## Prices from UEX
+
+<a href="https://uexcorp.space"><img src="site/public/uex/logo.svg" alt="UEX" width="128" align="left" hspace="12"></a>
+
+**[UEX](https://uexcorp.space)** is a community site where players report what the shops in Star Citizen sell and what they charge. If you switch its price lists on, the Market, Requisitions, Spacedock, and the Refinery use them to tell you where to buy something and what it costs. Your PC downloads the lists and searches them itself, so nobody sees what you look for. [Tools](https://www.starglance.app/guide/tools/market) in the guide has the details. UEX is its own community site, and it doesn't run or endorse Starglance.
+
+<br clear="left">
+
 ## How it fits together
 
 - **The agent** is the Windows app each player runs. It reads the game's local telemetry (a gRPC stream) and some lines of `Game.log`, like your location, contracts, kills, and quantum routes. It shows the cockpit view on `127.0.0.1`, and on devices you pair on your home network if you switch that on. It also sends what you share to your org's hub.
@@ -194,4 +202,4 @@ docs/      field reference, hub API, shared files, themes, design spec
 
 ## License
 
-The code and docs are under the MIT license ([LICENSE](LICENSE)), but the Starglance logo isn't. [brand/LICENSE](brand/LICENSE) says what you can do with it, and the logo files and the Discord art are in [brand/](brand/). The generic ship is adapted from "SF-1 WHITE GHOST – Futuristic Starfighter" by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ([its credit](web/src/lib/holo/generic-ship.CREDITS.md)). The item icons in [web/src/assets/sections/](web/src/assets/sections/) aren't MIT either: they're by Delapouite, Lorc, and sbed, from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recolored ([their credits](web/src/assets/sections/CREDITS.md)). The FleetYards.net logo belongs to FleetYards and is shown with its developer's permission, and it isn't covered by the MIT license either ([its note](web/src/assets/fleetyards/CREDITS.md)).
+The code and docs are under the MIT license ([LICENSE](LICENSE)), but the Starglance logo isn't. [brand/LICENSE](brand/LICENSE) says what you can do with it, and the logo files and the Discord art are in [brand/](brand/). The generic ship is adapted from "SF-1 WHITE GHOST – Futuristic Starfighter" by [ARTEL_3D_STUDIO](https://sketchfab.com/artel_3D), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) ([its credit](web/src/lib/holo/generic-ship.CREDITS.md)). The item icons in [web/src/assets/sections/](web/src/assets/sections/) aren't MIT either: they're by Delapouite, Lorc, and sbed, from [game-icons.net](https://game-icons.net), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recolored ([their credits](web/src/assets/sections/CREDITS.md)). The FleetYards.net logo belongs to FleetYards and is shown with its developer's permission, and it isn't covered by the MIT license either ([its note](web/src/assets/fleetyards/CREDITS.md)). The UEX logo and its "Powered by UEX" badge belong to UEX and aren't covered by it either ([their note](web/src/assets/uex/CREDITS.md)).

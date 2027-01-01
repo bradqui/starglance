@@ -10,7 +10,7 @@ You don't have to keep the cockpit view in Starglance's own window. You can put 
 
 Drag Starglance's window over to your second monitor. **Always on top** keeps it above the game, and **Hide the title bar** gives it the whole window. Both are in the tray menu and under **Settings → Agent → Window**. You can also open `http://127.0.0.1:8740` in a browser on that screen, once you've opened it there with **Open in browser** in the tray menu.
 
-You can have your cockpit on one monitor and your fleet or your [Tools](/guide/tools) on the other. Open the **View** list in the top bar, click the arrow at the end of the **Fleet** or **Tools** row, and drag the new window where you want it. Starglance remembers the place, and if you leave that window open when you quit, it opens again next time.
+You can have your cockpit on one monitor and your fleet or your [Tools](/guide/tools/) on the other. Open the **View** list in the top bar, click the arrow at the end of the **Fleet** or **Tools** row, and drag the new window where you want it. Starglance remembers the place, and if you leave that window open when you quit, it opens again next time.
 
 For a thin window beside the game or a small side screen, just make Starglance's window narrow. The panels go into a single column by themselves, and you scroll to see the rest. If you only want a few things there, pick **Grid** or [make a layout of your own](/guide/layouts) with just those.
 
@@ -88,7 +88,7 @@ This weakens a protection Chrome gives you. Pages from an address on this list g
 
 ### On a phone
 
-On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Tools** has your [tools](/guide/tools), **Fleet** shows up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. In **Fleet**, the button at the top says what you're looking at: tap it, or tap **Fleet** again, to pick the roster, everyone's cards, or the fleet's ops. Your fleet's own page works the same way under **Roster**, and keeps **Ops** in its bar. A tablet gets the same layouts as the PC. If you'd rather have something different on it, you can [make a layout](/guide/layouts) just for your phone or tablet.
+On a phone, the cockpit has a bar along the bottom, or down the left side when you turn the phone sideways. **Ship** has your panels, **Actions** has your buttons, **Tools** has your [tools](/guide/tools/), **Fleet** shows up when you're in a fleet, and **More** has the settings, the Hangar, and the flag for marking a moment. In **Fleet**, the button at the top says what you're looking at: tap it, or tap **Fleet** again, to pick the roster, everyone's cards, or the fleet's ops. Your fleet's own page works the same way under **Roster**, and keeps **Ops** in its bar. A tablet gets the same layouts as the PC. If you'd rather have something different on it, you can [make a layout](/guide/layouts) just for your phone or tablet.
 
 ### Actions on a phone or tablet
 
