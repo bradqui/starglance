@@ -48,6 +48,7 @@ Use tokens for everything you'd otherwise write a value for. The full list is in
 - **Text:** `--text`, `--text-2`, `--text-3`, from strongest to faintest. Body copy is `--text` or `--text-2`; hints and small labels are `--text-3`.
 - **Accent:** `--accent` is the brand color: what's chosen, the one main button, focus rings. `--accent-2` is for details. Neither ever means good or bad.
 - **Status:** `--good`, `--warn`, `--bad`, `--nav` (and `--good-dim`, `--warn-dim`, `--bad-dim` for fills). They mean the same thing in every theme. Never use them for decoration.
+- **Activities:** `--act-buy`, `--act-loot`, `--act-mine`, `--act-craft`, `--act-print`, and `--act-own` are what you do for something on a list (decision 528.1), the same in every theme. Only for that, and always with the icon and the word: use `tools/WayChip.svelte`, or `tools/ActivityIcon.svelte` beside a heading.
 - **Corners:** `--radius` for panels and cards, `--radius-chip` for chips and badges (it may be a pill), `--radius-sm` for tiles, buttons, and fields.
 - **Mixing:** need a tint? Mix tokens: `color-mix(in srgb, var(--accent) 22%, var(--bg-2))`. A color only one design needs becomes a design token in `designs.ts`, not a literal in a component.
 

@@ -53,6 +53,7 @@
   import { commoditySaid } from "../../../lib/commodity";
   import { categorySaid, MATERIALS } from "../../../lib/sections";
   import SectionTile from "../SectionTile.svelte";
+  import WayChip from "../WayChip.svelte";
   import FinderDetail from "./FinderDetail.svelte";
   import "../shop.css";
 
@@ -546,7 +547,7 @@
                       <span class="name">{nameSaid(r.name, categorySaid(r.section, r.category), r.twin)}</span>
                       <span class="sub">{r.section === MATERIALS ? commoditySaid(r.category, r.piece ? "piece" : r.form) : r.category}</span>
                       <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
-                      <span class="tags">{#each r.ways as w (w)}<span class="chip waychip {w}">{t(`market.way.${w}`)}</span>{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: howMuch(on) })}</span>{/if}</span>
+                      <span class="tags">{#each r.ways as w (w)}<WayChip way={w} word={t(`market.way.${w}`)} />{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: howMuch(on) })}</span>{/if}</span>
                     </span>
                     {#if r.near}
                       <span class="cost">
