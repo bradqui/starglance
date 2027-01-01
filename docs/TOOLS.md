@@ -107,7 +107,8 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 `self.sessions.reputation` adds up what the player's contracts gave (401.1). They're records too, never holdings.
 
 - **`reputation.contracts`** is every contract by the game's own id, and **`reputation.tracks`** every faction's kind of work with its ranks. Both are empty until the game's files are read. Work without them.
-- **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1, 402.2). `now` and `left` can be None too.
+- **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. `now` and `left` can be None. Until they say one it's a guess from 0 (`guess`, 525.1), and None without anything to go by.
+- **What was shared with the player** is split evenly once they say how many did it, which is an estimate (`split`, 529.1). Until then `most` is what they'd have with all of it, and `reach` the rank that comes to. A page that shows `now` has to show those too, or say that it's the least.
 - **It isn't how the player stands.** The game doesn't say that, so no page may.
 
 ## What you bought, looted, and picked up

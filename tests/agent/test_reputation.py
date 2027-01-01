@@ -368,6 +368,147 @@ def test_one_shared_with_you_makes_a_typed_one_an_estimate(book):
     assert (standing(book)["now"], standing(book)["exact"]) == (600, False)
 
 
+def shared(book: Book, n: int, t: int, title="Big haul", contract="c-big") -> list[str]:
+    """So many shared with you, a second apart; the ids of their records."""
+    for i in range(n):
+        book.over(title, contract, t=t + i * 1000, shared=True)
+    rows = book.tools.reputation.all()
+    return [x.row["id"] for x in rows if x.shared and t <= x.row["t"] < t + n * 1000]
+
+
+def of(book: Book, key: str = HAUL) -> dict:
+    return next(t for t in book.state["tracks"] if t["id"] == key)
+
+
+def test_until_you_say_how_many_you_were_its_from_where_to_where(book):
+    """Nobody takes it to be two (decision 529.1)."""
+    book.do("rank", track=HAUL, amount=1300)
+    ids = shared(book, 2, book.tools.clock() + 1)
+    at = standing(book)
+    assert (at["rank"], at["now"], at["most"], at["reach"]) == (1, 1300, 2100, 2)
+    assert (at["gained"], at["n"], at["should"], at["split"]) == (0, 0, None, False)
+    assert of(book)["ask"]["ids"] == ids and of(book)["shared"] == 800
+    assert book.state["people"] is None
+    book.tools.clock.t += 60_000
+    book.do("rank", track=HAUL, amount=1100)
+    shared(book, 1, book.tools.clock() + 1)
+    at = standing(book)
+    assert (at["most"], at["reach"]) == (1500, None), "it can't be the next one yet"
+
+
+def test_what_is_shared_is_split_evenly_once_you_say_how_many_you_were(book):
+    book.do("rank", track=HAUL, amount=1300)
+    ids = shared(book, 2, book.tools.clock() + 1)
+    assert book.do("shared", ids=ids, people=2)["said"] == "2 contracts: split by 2."
+    at = standing(book)
+    assert (at["now"], at["gained"], at["n"], at["left"]) == (1700, 400, 2, 300)
+    assert at["split"] and not at["exact"] and (at["most"], at["reach"]) == (None, None)
+    haul = of(book)
+    assert haul["shared"] == 0 and "ask" not in haul and haul["gained"] == 400
+    assert [(c["rep"], c["yours"], c["people"]) for c in haul["contracts"]] == [(400, 200, 2)] * 2
+    assert book.state["people"] == 2, "what's filled in the next time"
+    said = book.do("shared", ids=ids[:1], people=3)
+    assert said["said"] == "Big haul: split by 3."
+    assert standing(book)["now"] == 1633, "400 by 3 is 133"
+    last = book.do("shared", ids=ids[:1])
+    assert last["said"] == "Big haul: no longer split."
+    at = standing(book)
+    assert (at["now"], at["most"]) == (1500, 1900) and of(book)["ask"]["ids"] == ids[:1]
+    book.do("undo", rev=last["undo"])
+    assert (standing(book)["now"], book.state["people"]) == (1633, 3)
+
+
+def test_what_you_say_of_your_standing_wins_over_a_split(book):
+    book.do("rank", track=HAUL, amount=600)
+    later = book.tools.clock()
+    ids = shared(book, 2, later + 1)
+    book.tools.clock.t += 60_000
+    book.do("rank", track=HAUL, amount=1240, off=10)
+    at = standing(book)
+    assert (at["now"], at["most"], at["gained"]) == (1240, None, 0)
+    assert of(book)["shared"] == 0 and "ask" not in of(book), "what they gave is in it"
+    book.do("shared", ids=ids, people=2)
+    assert standing(book)["now"] == 1240
+
+
+def test_a_captured_rank_keeps_a_split_that_fits_it(book):
+    """The bar wasn't read, so only the rank was set: what's counted is better than its start."""
+    for people, now, start in ((2, 2150, False), (None, 2000, True)):
+        book.tools.clock.t += 60_000
+        book.do("rank", track=HAUL, amount=1750)
+        ids = shared(book, 2, book.tools.clock() + 1)
+        if people:
+            book.do("shared", ids=ids, people=people)
+        book.tools.clock.t += 60_000
+        book.do("rank", track=HAUL, rank=2)
+        at = standing(book)
+        assert (at["rank"], at["now"], at["start"]) == (2, now, start)
+
+
+def test_one_answer_is_for_those_that_ended_together(book):
+    start = book.tools.clock() + 1
+    first = shared(book, 1, start)
+    both = shared(book, 2, start + 3_600_000)
+    other = shared(book, 1, start + 3_605_000, "Patrol", "c-patrol")
+    assert of(book)["ask"] == {"ids": [*both, *other], "t": start + 3_605_000}
+    assert of(book, GUARD)["ask"]["ids"] == [*both, *other], "whichever faction they're for"
+    book.do("shared", ids=of(book)["ask"]["ids"], people=4)
+    assert of(book)["ask"]["ids"] == first and "ask" not in of(book, GUARD)
+    assert book.gained() == {HAUL: 200, GUARD: 25}
+
+
+def test_your_own_can_be_split_by_hand_and_nobody_asks(book):
+    """The log doesn't say that you shared it."""
+    book.do("rank", track=HAUL, rank=1)
+    book.over("Big haul", "c-big", t=book.tools.clock() + 1)
+    (one,) = of(book)["contracts"]
+    assert (one["yours"], one["people"]) == (400, None) and "ask" not in of(book)
+    book.do("shared", ids=[one["id"]], people=2)
+    assert (standing(book)["now"], standing(book)["split"]) == (700, True)
+    book.do("shared", ids=[one["id"]], people=None)
+    assert (standing(book)["now"], standing(book)["split"]) == (900, False)
+
+
+def test_a_guess_has_the_split_too(book):
+    book.over("Big haul", "c-big")
+    ids = shared(book, 1, book.tools.clock() + 1)
+    at = standing(book)
+    assert at["guess"] and (at["now"], at["most"], at["reach"]) == (400, 800, 1)
+    book.do("shared", ids=ids, people=2)
+    at = standing(book)
+    assert at["guess"] and (at["rank"], at["now"], at["most"]) == (1, 600, None)
+
+
+def test_a_rank_alone_is_where_it_starts(book):
+    book.do("rank", track=HAUL, rank=1)
+    assert standing(book)["start"]
+    book.do("rank", track=HAUL, amount=700)
+    assert not standing(book)["start"]
+    book.tools.clock.t += 60_000
+    book.over("Big haul", "c-big", t=book.tools.clock())
+    book.over("Big haul", "c-big", t=book.tools.clock() + 1)
+    book.over("Big haul", "c-big", t=book.tools.clock() + 2)
+    book.over("Big haul", "c-big", t=book.tools.clock() + 3)
+    book.tools.clock.t += 60_000
+    book.do("rank", track=HAUL, rank=2)
+    assert standing(book)["now"] == 2300 and not standing(book)["start"], "what was counted"
+
+
+def test_what_cant_be_split_isnt(book):
+    book.over("Big haul", "c-big", how="failed", shared=True)
+    assert of(book)["gained"] == -40 and "ask" not in of(book), "a cost is whole"
+    (lost,) = of(book)["contracts"]
+    (one,) = shared(book, 1, book.tools.clock() + 1)
+    for body in ({"ids": []}, {"ids": ["gone"]}, {"ids": [lost["id"]]}):
+        with pytest.raises(ValueError, match="No longer in your records"):
+            book.do("shared", people=2, **body)
+    for people in (0, 1, 2.5, 101, float("nan")):
+        with pytest.raises(ValueError, match="whole number from 2 to 100"):
+            book.do("shared", ids=[one], people=people)
+    with pytest.raises(ValueError, match="No changes"):
+        book.do("shared", ids=[one])
+
+
 def ranked(book: Book, *ranks: tuple[str, int]) -> None:
     """The game was updated, and the haulers' ranks are these."""
     haul = {**READ["tracks"][HAUL], "ranks": [{"name": n, "min": m} for n, m in ranks]}

@@ -240,7 +240,11 @@ def cargo_samples(tools):
     yield {"action": "faction", "title": "Example Errand"}
     ranks = [{"name": "Example Novice", "min": 0}, {"name": "Example Expert", "min": 900}]
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
-    tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
+    haul = {"title": "Example Haul", "by": "", "gives": {"yards/haul": 50}, "costs": {}}
+    tools.reputation.know({"contracts": {"haul": haul}, "tracks": {"yards/haul": track}})
+    tools.over(Ended(T0 + 1, "complete", "Example Haul", (), "haul", True, None))
+    ids = [x.row["id"] for x in tools.reputation.all() if x.open]
+    yield {"action": "shared", "ids": ids, "people": 2}
     yield {"action": "rank", "track": "yards/haul", "amount": 5, "off": 10}
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
     yield {"action": "rank_capture"}
