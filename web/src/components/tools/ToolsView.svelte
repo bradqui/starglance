@@ -33,6 +33,7 @@
     type ToolsProblem,
     type ToolsState,
   } from "../../lib/tools.svelte";
+  import { needsAt } from "../../lib/needs.svelte";
   import { auec, scu } from "../../lib/mining";
   import type { Prefs } from "../../lib/prefs.svelte";
   import { madeInAll, madeLabel } from "../../lib/sales";
@@ -290,7 +291,7 @@
     <PhonePick
       title={t("nav.tools")}
       what={t("tools.pick.label")}
-      places={TOOLS.map((x) => ({ id: x.id, name: toolName(x.id), icon: x.icon, line: toolLine({ id: x.id, sub: toolSub(x.id) }, tools?.running ?? null, now) }))}
+      places={TOOLS.map((x) => ({ id: x.id, name: toolName(x.id), icon: x.icon, line: toolLine({ id: x.id, sub: toolSub(x.id) }, tools?.running ?? null, now), needs: needsAt(x.id) }))}
       at={tool.id}
       onPick={(id) => pickTool(id as ToolId)}
     />
