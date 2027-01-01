@@ -60,6 +60,8 @@ export interface Prefs {
   actionsAlign: ActionsAlign;
   /** The same for the fleet view's own Actions drawer (decision 364.3). */
   fleetActions: Docked;
+  /** And for the one beside Tools (decision 536.1). */
+  toolsActions: Docked;
   /** Finger-sized controls (lib/touch): as the screen is used, always, or never. */
   buttonsFor: ButtonsFor;
   /** Which warning lights go in your top bar and the fleet header (lib/alerts.ts). */
@@ -123,6 +125,7 @@ export function defaultPrefs(): Prefs {
     actionsRows: 2,
     actionsAlign: "start",
     fleetActions: { open: false, dock: "right", cols: 3, rows: 2, align: "start" },
+    toolsActions: { open: false, dock: "right", cols: 3, rows: 2, align: "start" },
     buttonsFor: "auto",
     alerts: defaultAlerts(),
     destroyed: "fleet",
@@ -205,6 +208,7 @@ export function parsePrefs(saved: unknown): Prefs {
     actionsRows: drawer.rows,
     actionsAlign: drawer.align,
     fleetActions: readDocked(raw.fleetActions, d.fleetActions),
+    toolsActions: readDocked(raw.toolsActions, d.toolsActions),
     buttonsFor: BUTTONS_FOR.includes(raw.buttonsFor) ? raw.buttonsFor : d.buttonsFor,
     alerts: loadAlerts(raw.alerts, raw.caution),
     destroyed: ["none", "fleet", "players", "all"].includes(raw.destroyed) ? raw.destroyed : d.destroyed,

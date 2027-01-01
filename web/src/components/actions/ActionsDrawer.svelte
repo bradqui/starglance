@@ -184,7 +184,7 @@
     >
       {#snippet more()}
         <div class="dock-set">
-          <span class="label">{t(where === "fleet" ? "actions.dock.edge.label_page" : "actions.dock.edge.label")}</span>
+          <span class="label">{t(where === "drawer" ? "actions.dock.edge.label" : "actions.dock.edge.label_page")}</span>
           <div class="edges">
             {#each EDGES as e (e.id)}
               <button type="button" class:on={dock === e.id} aria-pressed={dock === e.id} onclick={() => onDock({ dock: e.id })}>

@@ -52,6 +52,7 @@ const MINE: Partial<Prefs> = {
   theirCards: false,
   itemPictures: "off",
   fleetActions: { open: true, dock: "left", cols: 5, rows: 2, align: "end" },
+  toolsActions: { open: true, dock: "bottom", cols: 3, rows: 1, align: "center" },
 };
 
 describe("preferences, back to an older version and forward again", () => {

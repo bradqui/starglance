@@ -4,6 +4,7 @@
   import type { PanelCtx } from "./lib/context";
   import { FleetConnection } from "./lib/fleet.svelte";
   import { fleetPick } from "./lib/fleetpick.svelte";
+  import { openInDock, sideways, type Docked } from "./lib/actions/dock";
   import { actionsStore } from "./lib/actions/store.svelte";
   import { LiveConnection } from "./lib/live.svelte";
   import { asPC, view } from "./lib/remote.svelte";
@@ -164,6 +165,7 @@
     addEventListener("sg:crew", open);
     return () => removeEventListener("sg:crew", open);
   });
+  const showActions = () => void (location.hash = "#actions");
   function leaveActions() {
     if (history.length > 1 && !popout) history.back();
     else {
@@ -548,8 +550,13 @@
   // The Actions drawer beside the dashboard: this PC, and a device it lets.
   // (A phone has its Actions section instead.)
   const drawer = $derived(canAct && !phoneOn);
-  // The fleet view has one of its own (decision 364.3), where there's room beside the page.
-  const fleetDrawer = $derived(canAct && !phoneOn && pageSize().w > 760);
+  // The fleet view has one of its own (decision 364.3), and so has Tools (536.1), where there's room
+  // beside the page.
+  const pageDrawer = $derived(canAct && !phoneOn && pageSize().w > 760);
+  /** Esc closes what's open in it first: a tool leaves the key alone then. */
+  function actionsFirst(e: KeyboardEvent) {
+    if (e.key === "Escape" && toolsOpen && pageDrawer && openInDock()) e.preventDefault();
+  }
   // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
   const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
   const sections = $derived<PhoneSection[]>([
@@ -613,8 +620,7 @@
   />
 {/snippet}
 
-{#snippet fleetActions()}
-  {@const d = prefs.fleetActions}
+{#snippet docked(d: Docked, where: "fleet" | "tools", whole: () => void)}
   <ActionsDrawer
     {snap}
     open={d.open}
@@ -622,13 +628,16 @@
     cols={d.cols}
     rows={d.rows}
     align={d.align}
-    where="fleet"
+    {where}
     onToggle={() => (d.open = !d.open)}
     onDock={(to) => Object.assign(d, to)}
-    onWhole={only ? null : () => (location.hash = "#actions")}
+    onWhole={only ? null : whole}
     crew={crewCount}
   />
 {/snippet}
+{#snippet fleetActions()}{@render docked(prefs.fleetActions, "fleet", showActions)}{/snippet}
+
+<svelte:window onkeydowncapture={actionsFirst} />
 
 <ResizeEdges />
 <PageBack {theme} {scheme} {design} effects={prefs.effects} />
@@ -653,7 +662,13 @@
 {:else if toolsOpen}
   <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote && !only} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} {prefs} />
+    <!-- (The row is there without Actions too: a window made narrower drops nothing that's typed.) -->
+    <div class="dash-row dock-{prefs.toolsActions.dock}" class:with-actions={pageDrawer}>
+      <div class="tool-room" class:low={toolsFramed && pageDrawer && prefs.toolsActions.open && !sideways(prefs.toolsActions.dock)}>
+        <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} {prefs} />
+      </div>
+      {#if pageDrawer}{@render docked(prefs.toolsActions, "tools", () => leaveTools(showActions))}{/if}
+    </div>
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
@@ -663,7 +678,7 @@
     onBack={phoneOn || only ? undefined : () => showFleet(false)}
     section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
     onSection={phoneOn ? (s) => goSection(s === "ops" ? "ops" : "fleet") : undefined}
-    actions={fleetDrawer ? fleetActions : undefined}
+    actions={pageDrawer ? fleetActions : undefined}
     actionsDock={prefs.fleetActions.dock}
   />
 {:else}
@@ -875,9 +890,36 @@
   .dash-row.with-actions.dock-bottom {
     grid-template-rows: minmax(0, 1fr) auto;
   }
-  .dash-row.with-actions.dock-left > :global(:last-child),
-  .dash-row.with-actions.dock-top > :global(:last-child) {
+  .dash-row:is(.dock-left, .dock-top) > :global(:is(.drawer, .rail)) {
     order: -1;
+  }
+  .tool-room {
+    min-width: 0;
+    min-height: 0;
+  }
+  /* In a window too low to share, the page scrolls and Actions stay in view, under the top bar. */
+  .tools-main:not(.frame, .phone) > .dash-row > :global(.drawer) {
+    position: sticky;
+    top: 60px;
+    align-self: start;
+    z-index: 3;
+  }
+  .tools-main:not(.frame, .phone) > .dash-row > :global(.drawer.side) {
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - 68px);
+  }
+  .tools-main:not(.frame, .phone) > .dash-row.dock-bottom > :global(.drawer) {
+    top: auto;
+    bottom: 8px;
+    align-self: end;
+  }
+  /* Open along the top or bottom, Actions can leave a tool less than it lays itself out to: it keeps
+     that, and scrolls. */
+  .tool-room.low {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .tool-room.low > :global(.tools) {
+    min-height: 600px;
   }
   /* Room for the replay bar (it says how tall it is). */
   main.replay {
