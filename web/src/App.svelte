@@ -14,6 +14,11 @@
   import PageBack from "./components/PageBack.svelte";
   import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
+  import PanelFrame from "./components/PanelFrame.svelte";
+  import ToolsLink from "./components/panels/ToolsLink.svelte";
+  import ToolsPanel from "./components/panels/ToolsPanel.svelte";
+  import ContentsDrawer from "./components/tools/mining/ContentsDrawer.svelte";
+  import { contents, onNow } from "./lib/toolpanel.svelte";
   import LayoutEditor from "./components/custom/LayoutEditor.svelte";
   import NewTheme from "./components/look/NewTheme.svelte";
   import ThemeEditor from "./components/look/ThemeEditor.svelte";
@@ -49,7 +54,7 @@
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
-  import { followPick, leaveTools, TOOLS } from "./lib/tools.svelte";
+  import { followPick, leaveTools, toolName, TOOLS } from "./lib/tools.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
@@ -548,8 +553,9 @@
   const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? [t("style.auto.name")] : []), ...quick.map((l) => l.name)], pageSize().w));
   // Why a layout's Actions buttons don't work here.
   const noActions = $derived(demo ? t("app.actions.demo") : canAct ? null : t("app.actions.off_device"));
+  const toolWaits = $derived(demo || live.socket !== "open" ? undefined : onNow(live.tools)[0]);
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events: live.events, trends, prefs, now, wing } : null,
+    snap ? { snap, ship, events: live.events, trends, prefs, now, wing, tools: demo ? null : live.tools } : null,
   );
 </script>
 
@@ -671,6 +677,10 @@
         <p>{t("app.waiting.game.detail", { message: agentSays ?? t("app.waiting.game.starting"), why })}</p>
       {/if}
     </section>
+    {#if toolWaits}
+      <!-- A session that still runs with the game closed: it can be ended, or updated, from here. -->
+      <div class="tool-waits" in:fade><PanelFrame title={toolName(toolWaits)} span={12}>{#snippet head()}<ToolsLink id={toolWaits!} />{/snippet}<ToolsPanel ctx={{ tools: live.tools, now }} /></PanelFrame></div>
+    {/if}
   {:else}
     {#if logOnly}
       <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
@@ -717,6 +727,11 @@
 
 </main>
 
+{/if}
+
+{#if contents.open && live.tools && !demo}
+  <!-- Update contents from the cockpit (decision 524.1). Here, so no change of layout closes it. -->
+  {#key contents.open}<ContentsDrawer tools={live.tools} {now} ship={contents.open.ship} capture={contents.open.capture} />{/key}
 {/if}
 
 {#if phoneOn && !editing && !themeEditing && !wording}
@@ -853,6 +868,10 @@
   /* Room for the replay bar (it says how tall it is). */
   main.replay {
     padding-bottom: calc(var(--dock, 108px) + 18px);
+  }
+  .tool-waits {
+    width: min(480px, 100%);
+    margin: 12px auto 0;
   }
   .waiting {
     display: grid;

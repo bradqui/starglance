@@ -10,9 +10,12 @@
   import { t } from "../../lib/lang/lang.svelte";
   import { standsBy, type PanelId } from "../../lib/panels";
   import { drawnFor } from "../../lib/parts/size";
+  import { onNow } from "../../lib/toolpanel.svelte";
+  import { toolName } from "../../lib/tools.svelte";
   import ActionItem from "../actions/ActionItem.svelte";
   import PanelFrame from "../PanelFrame.svelte";
   import OpPanel from "../panels/OpPanel.svelte";
+  import ToolsLink from "../panels/ToolsLink.svelte";
   import { PANEL_VIEWS } from "../panels/views";
   import Figure from "../parts/Figure.svelte";
   import Part from "../parts/Part.svelte";
@@ -34,7 +37,9 @@
   // The Wingmates panel's place is the Op panel while you're on a live op (decision 260.1).
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
-  const title = $derived(part.title || (part.kind === "panel" ? (isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
+  // The Tools panel is called what it shows (decision 524.1).
+  const toolNow = $derived(part.kind === "panel" && part.panel === "tools" ? onNow(ctx.tools)[0] : undefined);
+  const title = $derived(part.title || (part.kind === "panel" ? (toolNow ? toolName(toolNow) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
   // Panels of a set size are drawn larger in a bigger box: instruments up to GROWN, words
   // less, since bigger letters don't say more. The rest fill theirs already: Flight's dials,
   // the ship, a list with room for more rows. Some are rows of short words that touch before
@@ -62,11 +67,13 @@
     if (part.kind !== "panel") return null;
     if (standsBy(part.panel, !!ctx.ship, logOnly)) return t("dash.standby", { why: logOnly ? "log" : "ship" });
     if (part.panel === "wingmates" && !ctx.wing) return ctx.who ? t("missing.their_screen") : t("missing.no_fleet");
+    if (part.panel === "tools" && ctx.tools === undefined) return t("missing.their_pc");
     return null;
   });
 </script>
 
 {#snippet line()}<Figure label={t("custom.part.note")} text={title} words plain size={part.text} align={part.align} />{/snippet}
+{#snippet toolsLink()}{#if toolNow}<ToolsLink id={toolNow} />{/if}{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
     <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} pieces={part.pieces} color={part.color} inner={part.inner} />
@@ -100,7 +107,7 @@
     <span class="label heading">{title}</span>
   {/if}
 {:else if part.kind === "panel"}
-  <PanelFrame {title} span={12} named={named(part)} drawn={frame} bare={part.panel === "heading"} fit {most} {needs} middle={most > 1 && part.panel !== "mission"}>{@render inside()}</PanelFrame>
+  <PanelFrame {title} span={12} head={toolNow && !editing ? toolsLink : undefined} named={named(part)} drawn={frame} bare={part.panel === "heading"} fit {most} {needs} middle={most > 1 && part.panel !== "mission"}>{@render inside()}</PanelFrame>
 {:else if frame}
   <PanelFrame {title} span={12} plain>{@render inside()}</PanelFrame>
 {:else}

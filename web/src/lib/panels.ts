@@ -15,6 +15,7 @@ export const PANEL_IDS = [
   "mission",
   "events",
   "wingmates",
+  "tools",
   "actions",
   "performance",
 ] as const;
@@ -53,6 +54,7 @@ export const PANELS: Record<PanelId, PanelInfo> = {
   mission: { ship: false, height: 1 },
   events: { ship: false, height: 1.1 },
   wingmates: { ship: false, height: 1 },
+  tools: { ship: false, height: 1 },
   actions: { ship: false, height: 1.2 },
   performance: { ship: false, stream: true, height: 0.8 },
 };

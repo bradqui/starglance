@@ -74,7 +74,7 @@
   import { DASH } from "../../lib/format";
   import type { PanelCtx } from "../../lib/context";
   import { sizeOf, type CustomLayout, type LayoutPart, type NewPart } from "../../lib/custom/model";
-  import { sample, sampleEvents } from "../../lib/custom/sample";
+  import { sample, sampleEvents, sampleTools } from "../../lib/custom/sample";
   import { fade, fold, pop, USUAL } from "../../lib/motion";
   import { displayName, type DisplayId } from "../../lib/parts/displays";
   import { missing } from "../../lib/parts/readings";
@@ -255,6 +255,7 @@
   const events = sampleEvents(made);
   const flight = sample("flight", made);
   const onFoot = sample("foot", made);
+  const tools = sampleTools(made);
   const drawn = $derived.by<PanelCtx>(() => {
     const p = shown?.part;
     const r = p?.kind === "reading" ? READINGS[p.reading] : null;
@@ -264,7 +265,7 @@
     const bare = r && ["faces", "lights"].includes(r.kind) && (!ctx.ship || (r.kind === "faces" && !ctx.ship.shields.faces));
     if (!lacks && !bare) return ctx;
     const snap = foot ? onFoot : flight;
-    return { ...ctx, snap, ship: snap.ship, events, now: made };
+    return { ...ctx, snap, ship: snap.ship, events, now: made, tools };
   });
 </script>
 

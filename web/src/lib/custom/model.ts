@@ -192,6 +192,7 @@ const PANEL_SIZE: Partial<Record<PanelId, { size: [number, number]; least: [numb
   warnings: { size: [12, 5], least: [8, 4] },
   events: { size: [14, 9], least: [7, 4] },
   wingmates: { size: [14, 9], least: [7, 5] },
+  tools: { size: [14, 9], least: [9, 5] },
 };
 
 /** Is it text, whose size and side the player can set? */

@@ -1,6 +1,8 @@
 // Made-up readings to draw a layout with while it's being edited (issue 249): flying, in
 // combat and on foot, so every part shows something without the game running. Nothing here
 // is anyone's: the player is TestPilot, as in the fixtures.
+import type { MiningState } from "../mining";
+import type { ToolsState } from "../tools.svelte";
 import type { Flight, Ship, Snapshot, TelemetryEvent, Vitals } from "../types";
 
 export type SampleId = "flight" | "combat" | "foot";
@@ -94,4 +96,23 @@ export function sampleTrends(id: SampleId, now: number): [number, number | null,
     const wave = Math.sin(back / 11) * 0.6 + Math.sin(back / 4.3) * 0.4;
     return [now - back * 1000, Math.max(0, f.speed! * (1 + 0.35 * rough * wave)), f.alt! + back * 9 + 260 * wave, Math.max(0, f.g! + 1.6 * rough * wave)];
   });
+}
+
+/** A mining session under way, for the Tools panel. */
+export function sampleTools(now: number): ToolsState {
+  const mined = { ore: 41.2, inert: 9.4, value: 186_000, unrated: 0, lines: [] };
+  const line = (what: string, kind: string, quality: number | null, amount: number) => ({ what, kind, quality, amount });
+  const mining: MiningState = {
+    bag_presets: [], bag_types: [], rates: {}, bags: [], session: mined, result: null, seen_ship: null,
+    ships: [{
+      id: "sample", name: "Prospector", type: "MISC Prospector", role: "mining", rack: null, bag_type: null, place: null, last_known: now, aboard: true,
+      capacity: 48, fill: 28.3, lines: [line("Gold", "ore", 640, 16.4), line("Tin", "ore", 510, 5.2), line("Inert material", "inert", null, 6.7)],
+      updated: now - 540_000, mined_since_ms: 540_000,
+    }],
+  };
+  return {
+    newer: false, kept: true, activities: [], offer: null, end_offer: false, recent: [], materials: { bands: [], ores: [], inert: "Inert material" },
+    running: { id: "sample", activity: "mining", label: "Mining", whose: null, started: now - 4_320_000, ended: null, ended_how: null, source: "live", active_ms: 4_320_000, active_since: null, ships: [], places: [] },
+    parts: { mining: { id: "mining", state: mining } },
+  };
 }
