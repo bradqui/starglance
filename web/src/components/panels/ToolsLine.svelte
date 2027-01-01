@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Tools panel in one line, at the foot of the Op panel (decision 51B.1): on a live op that one
+  // The Tools panel in one line, at the foot of the Op panel (decision 524.1): on a live op that one
   // has the place.
   import { t } from "../../lib/lang/lang.svelte";
   import { scu } from "../../lib/mining";

@@ -1,4 +1,4 @@
-// The Tools panel (spec decision 51B.1): what you're doing with a tool right now, in the cockpit. For
+// The Tools panel (spec decision 524.1): what you're doing with a tool right now, in the cockpit. For
 // now that's Quarry, while a mining session runs. It has one place in the ready-made layouts,
 // whatever is on, so what comes next (another activity's session, a shopping list) is one more id in
 // `onNow`, and no layout changes.

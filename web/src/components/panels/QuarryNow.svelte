@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Quarry in the cockpit's Tools panel (decision 51B.1): how full the ship you mine in is, how long
+  // Quarry in the cockpit's Tools panel (decision 524.1): how full the ship you mine in is, how long
   // since it was updated, and the ways to do that. A short box keeps those three.
   import { sayOf, type Said } from "../../lib/actions/said";
   import { COUNTDOWN_S } from "../../lib/capture.svelte";

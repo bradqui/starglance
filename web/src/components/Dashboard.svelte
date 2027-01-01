@@ -52,7 +52,7 @@
   const opMe = $derived(ctx.wing?.me?.id ?? null);
   const liveOp = $derived(liveOpFor(ctx.wing));
   const commandsLive = $derived(!!liveOp && (liveOp.commander === opMe || liveOp.deputy === opMe));
-  // While a tool is at work, it's the Tools panel (decision 51B.1), but not on a live op, whose own
+  // While a tool is at work, it's the Tools panel (decision 524.1), but not on a live op, whose own
   // panel has a line for it, nor where the player put the Tools panel in their Grid.
   const toolNow = $derived(onNow(ctx.tools)[0]);
   const toolsPlaced = $derived(mode === "grid" && layout.some((s) => s.id === "tools" && !s.hidden));

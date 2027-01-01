@@ -73,7 +73,7 @@ function template(mode: FixedLayout, aboard: boolean, deck: Deck, now: boolean):
   // columns went to them with decision 261.1).
   const top = aboard ? row(["flight", 8], ["status", 4]) : row(["vitals", 6], ["environment", 6]);
   const below: Record<Deck, [string, number][]> = {
-    // The Tools panel has the Wingmates slot while a tool is at work (decision 51B.1): here that's
+    // The Tools panel has the Wingmates slot while a tool is at work (decision 524.1): here that's
     // half of Activity's space.
     flight: now ? [["fuel", 3], ["power", 3], ["events", 3], ["wingmates", 3]] : [["fuel", 3], ["power", 3], ["events", 6]],
     combat: [["weapons", 3], ["mission", 3], ["events", 6]],

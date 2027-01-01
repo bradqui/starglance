@@ -56,7 +56,7 @@
     /** Capture Cargo as soon as it opens (the Now card's button on a phone). */
     capture?: boolean;
     /** ...and on the PC after the countdown, to switch back to the game (from the cockpit: decision
-     * 51B.1). Without it, its newest screenshot is read. */
+     * 524.1). Without it, its newest screenshot is read. */
     timed?: boolean;
     /** A save went through (a sheet closes). */
     onsaved?: () => void;

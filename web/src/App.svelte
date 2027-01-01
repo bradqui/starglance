@@ -730,7 +730,7 @@
 {/if}
 
 {#if contents.open && live.tools && !demo}
-  <!-- Update contents from the cockpit (decision 51B.1). Here, so no change of layout closes it. -->
+  <!-- Update contents from the cockpit (decision 524.1). Here, so no change of layout closes it. -->
   {#key contents.open}<ContentsDrawer tools={live.tools} {now} ship={contents.open.ship} capture={contents.open.capture} />{/key}
 {/if}
 

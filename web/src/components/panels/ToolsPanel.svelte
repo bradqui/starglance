@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Tools panel (decision 51B.1, lib/toolpanel.svelte.ts): what you're doing with a tool now. In a
+  // The Tools panel (decision 524.1, lib/toolpanel.svelte.ts): what you're doing with a tool now. In a
   // ready-made layout it's only there while something is; in one of the player's own it stays, and
   // says there's nothing on.
   import { sayOf, type Said } from "../../lib/actions/said";

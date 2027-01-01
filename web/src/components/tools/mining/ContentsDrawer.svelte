@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Update contents over the cockpit (decision 51B.1): Quarry's own editor, beside the flight instead
+  // Update contents over the cockpit (decision 524.1): Quarry's own editor, beside the flight instead
   // of in place of it. On a phone it's the whole screen, as Quarry's is. What's typed stays while the
   // layout under it changes, and while Settings is over it.
   import { onMount } from "svelte";

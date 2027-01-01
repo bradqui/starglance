@@ -37,7 +37,7 @@
   // The Wingmates panel's place is the Op panel while you're on a live op (decision 260.1).
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
-  // The Tools panel is called what it shows (decision 51B.1).
+  // The Tools panel is called what it shows (decision 524.1).
   const toolNow = $derived(part.kind === "panel" && part.panel === "tools" ? onNow(ctx.tools)[0] : undefined);
   const title = $derived(part.title || (part.kind === "panel" ? (toolNow ? toolName(toolNow) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
   // Panels of a set size are drawn larger in a bigger box: instruments up to GROWN, words
