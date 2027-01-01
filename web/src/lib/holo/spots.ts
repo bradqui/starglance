@@ -45,8 +45,55 @@ export const VIEWS = {
   side: { yaw: Math.PI / 2, pitch: 0.06, close: 1.12 },
 } satisfies Record<string, Angle & { close: number }>;
 export type DockLook = keyof typeof VIEWS;
-/** How close after the wheel went this far: up is closer, within what's still a ship to look at. */
-export const zoomed = (close: number, wheel: number): number => Math.max(0.6, Math.min(5, close * Math.exp(-wheel * 0.0012)));
+/** As many times closer, within what's still a ship to look at. */
+export const closer = (close: number, by: number): number => Math.max(0.6, Math.min(5, close * by));
+/** How close after the wheel went this far: up is closer. */
+export const zoomed = (close: number, wheel: number): number => closer(close, Math.exp(-wheel * 0.0012));
+
+/** Two fingers on a view: how many times further apart they are than when the second came down.
+ * What they do is theirs until both are up, so lifting one doesn't turn the ship. */
+export class Pinch {
+  private down = new Map<number, [number, number]>();
+  private from = 0;
+
+  /** Two are down. */
+  get on(): boolean {
+    return this.down.size === 2;
+  }
+  /** Two were, and one is still there. */
+  get over(): boolean {
+    return this.from > 0 && !this.on;
+  }
+  private get apart(): number {
+    const [a, b] = [...this.down.values()];
+    return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1]));
+  }
+  /** A finger came down (`first`: no other is). Whether it's the second; a third is nobody's. */
+  press(id: number, x: number, y: number, first: boolean): boolean {
+    if (first) this.clear();
+    if (this.on) return false;
+    this.down.set(id, [x, y]);
+    if (this.on) this.from = this.apart;
+    return this.on;
+  }
+  /** One moved: how many times further apart since the last time. */
+  move(id: number, x: number, y: number): number {
+    if (!this.down.has(id)) return 1;
+    this.down.set(id, [x, y]);
+    if (!this.on) return 1;
+    const was = this.from;
+    this.from = this.apart;
+    return this.from / was;
+  }
+  lift(id: number) {
+    this.down.delete(id);
+    if (!this.down.size) this.clear();
+  }
+  private clear() {
+    this.down.clear();
+    this.from = 0;
+  }
+}
 
 type Size = { x: number; y: number; z: number };
 /** Spacedock's view: its size and how much of each side is covered, in pixels, how far down from

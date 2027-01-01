@@ -25,7 +25,7 @@ import { BUDGET, detailFor, driftFor, lean, leanReady, type LeanIn, type LeanOut
 import type { LeanAnswer } from "./lean.worker";
 import { FY, fileAt, getJSON, gunHolo, keepHolo, partHolo, sizeOf, slugFor } from "./models";
 import { METAL, PICKED, PaintedShip, coatsOf, dark, hullOf, studio, withoutDecals } from "./paint";
-import { OUTSIDE, VIEWS, closeUp, dockDistance, faceOn, heldIn, middled, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, stripUp, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
+import { OUTSIDE, Pinch, VIEWS, closeUp, closer, dockDistance, faceOn, heldIn, middled, nearSide, nearest, pickableOf, placeKey, portPaths, refits, shortWay, stripUp, type DockLook, type Offset, type StockPort, type WornPart, zoomed } from "./spots";
 import { filled, ringArcs, shieldTone, type RingArc } from "../shields";
 
 export type HoloStyle = "holo" | "glass" | "screen" | "flat";
@@ -849,6 +849,7 @@ export class HoloView {
   /** The whole ship is looked at, though a mount is open. */
   private whole = false;
   private wheels = false;
+  private pinch = new Pinch();
   private places: string[][] = [];
   private ray = new THREE.Raycaster();
   /** What's pressed hasn't gone anywhere yet. */
@@ -915,6 +916,16 @@ export class HoloView {
     if (!opts.mini) {
       this.canvas.addEventListener("pointerdown", (e) => {
         if (this.view !== "orbit") return;
+        if (this.opts.dock && e.pointerType === "touch") {
+          const second = this.pinch.press(e.pointerId, e.clientX, e.clientY, e.isPrimary);
+          if (second) {
+            this.press = { t: 0, x: 0, y: 0 };
+            if (this.tap) this.drag = null;
+            letGo(); // what one finger turned stays as it is
+            this.canvas.setPointerCapture(e.pointerId);
+          }
+          if (!e.isPrimary) return;
+        }
         // Twice in the same spot, quickly: back to the start (a mouse's double-click and a
         // finger's double-tap alike, which browsers don't all report as one).
         const again = e.timeStamp - this.press.t < 350 && Math.hypot(e.clientX - this.press.x, e.clientY - this.press.y) < 24;
@@ -938,6 +949,11 @@ export class HoloView {
         this.canvas.setPointerCapture(e.pointerId);
       });
       this.canvas.addEventListener("pointermove", (e) => {
+        if (this.opts.dock && e.pointerType === "touch") {
+          const by = this.pinch.move(e.pointerId, e.clientX, e.clientY);
+          if (by !== 1 && this.active) this.bring(closer(this.close, by));
+          if (this.pinch.on || this.pinch.over) return;
+        }
         if (!this.drag) {
           if (this.opts.dock && e.pointerType === "mouse") this.hover([e.offsetX, e.offsetY]);
           return;
@@ -972,6 +988,7 @@ export class HoloView {
         if (!this.spinning) this.opts.onAngle?.(tidyAngle({ yaw: this.yaw, pitch: this.pitch }));
       };
       this.canvas.addEventListener("pointerup", (e) => {
+        this.pinch.lift(e.pointerId);
         const tapped = this.opts.dock && this.drag && this.tap;
         if (!tapped) return letGo();
         this.drag = null;
@@ -985,15 +1002,20 @@ export class HoloView {
           // Only where the page has nothing to scroll; with Ctrl it's the browser's own zoom.
           if (!this.opts.dock || !this.wheels || e.ctrlKey || !this.active) return;
           e.preventDefault();
-          this.going = null;
-          this.close = zoomed(this.close, e.deltaMode ? e.deltaY * 16 : e.deltaY);
-          if (!this.mount) this.left = { ...this.left, close: this.close };
-          this.relevel();
-          this.stale = true;
+          this.bring(zoomed(this.close, e.deltaMode ? e.deltaY * 16 : e.deltaY));
         },
         { passive: false },
       );
-      this.canvas.addEventListener("pointercancel", letGo);
+      this.canvas.addEventListener("pointercancel", (e) => {
+        this.pinch.lift(e.pointerId);
+        letGo();
+      });
+      // Two fingers are for the ship: the page neither zooms nor scrolls along.
+      const ours = (e: TouchEvent) => {
+        if (this.opts.dock && e.targetTouches.length > 1 && e.cancelable) e.preventDefault();
+      };
+      this.canvas.addEventListener("touchstart", ours, { passive: false });
+      this.canvas.addEventListener("touchmove", ours, { passive: false });
     }
     this.ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => this.resize()) : null;
     this.ro?.observe(host);
@@ -1887,6 +1909,15 @@ export class HoloView {
   private level({ x, y, z, left, right, pitch, close }: Aim): number {
     if (!this.fit || x || y || z) return 0;
     return middled({ w: this.cssW, h: this.cssH, half: this.fit.half, fov: this.persp.fov, left, right, pitch }, close);
+  }
+
+  /** This close, by the wheel or two fingers. */
+  private bring(close: number) {
+    this.going = null;
+    this.close = close;
+    if (!this.mount) this.left = { ...this.left, close };
+    this.relevel();
+    this.stale = true;
   }
 
   /** Turned or brought closer by hand: it stays in the middle. Close to a mount, or on the way
