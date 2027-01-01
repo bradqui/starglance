@@ -7,6 +7,7 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import { totalRows, wantsSaid, type DockShip } from "../../../lib/spacedock";
   import T from "../../T.svelte";
+  import MiningLasers from "./MiningLasers.svelte";
 
   let { ship, waits, onlist }: { ship: DockShip; /** Said in place of what it takes. */ waits: Snippet | null; /** Opens what it takes, to put on a list; null where lists can't be changed. */ onlist: (() => void) | null } = $props();
   const rows = $derived(totalRows(ship.totals, ship.stock));
@@ -26,6 +27,7 @@
     {#if uncounted}<div title={why}><dt>{t("spacedock.totals.uncounted")}</dt><dd class="num">{uncounted}</dd></div>{/if}
   </dl>
   {#if uncounted}<p class="note why">{why}</p>{/if}
+  {#if ship.heads.length}<MiningLasers heads={ship.heads} />{/if}
   {#if waits}{@render waits()}
   {:else}
     <div class="note takes">

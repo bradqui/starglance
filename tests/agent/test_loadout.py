@@ -273,3 +273,34 @@ def test_a_part_on_the_ship_and_in_the_records_is_one():
     one = {"left/gun": "gun_b"}
     assert where(third, fitted=one, have=[(GUN_B, 1)])["right/gun"] == "get", "not twice"
     assert where(third, fitted=one, have=[(GUN_B, 2)])["right/gun"] == "have", "a spare one is"
+
+
+def test_each_mining_laser_by_itself():
+    """With its modules, and the places for one that are empty (decision 531.1)."""
+    slots = [spot(f"mod_{i}", "MiningModifier", 1) for i in (1, 2)]
+    parts = {
+        "laser": part("Laser", "WeaponMining", 1, places=slots, modules=2),
+        "bare": part("Bare", "WeaponMining", 1, modules=1),
+        "mod": part("Mod", "MiningModifier", 1),
+        "gun": PARTS["gun"],
+    }
+    facts = ShipFacts({"bags": {}, "ships": {}, "parts": parts})
+    on = place("mod_1", 1, ("mod", "MiningModifier"), types=["MiningModifier"])
+    free = place("mod_2", 1, types=["MiningModifier"])
+    raw = [
+        place("left", 1, ("laser", "WeaponMining"), on, free, types=["WeaponMining"]),
+        place("right", 1, ("bare", "WeaponMining"), types=["WeaponMining"]),
+        place("tail", 1, types=["WeaponMining"]),
+        place("nose", 3, types=["WeaponGun", "WeaponMining"]),
+        place("chin", 3, ("gun", "WeaponGun"), types=["WeaponGun"]),
+    ]
+    stock = mounts.mounts(trim(raw))
+    Head = loadout.Head
+    assert loadout.heads(facts, stock, {}) == {
+        "left": Head("laser", ("mod",), 1),
+        "right": Head("bare", (), 1),
+        "tail": Head(),
+    }, "an empty place for a gun isn't a laser's"
+    new = loadout.heads(facts, stock, {"left": "", "tail": "laser"})
+    assert (new["left"], new["tail"]) == (Head(), Head("laser", (), 2))
+    assert loadout.heads(FACTS, STOCK, {}) == {}
