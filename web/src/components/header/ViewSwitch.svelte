@@ -9,6 +9,7 @@
 <script lang="ts">
   import { popOutView, type OwnView } from "../../lib/appwin.svelte";
   import { view as page } from "../../lib/remote.svelte";
+  import { leaveCockpit } from "../../lib/toolpanel.svelte";
   import { showInWindow, unsaved } from "../../lib/tools.svelte";
   import { needsAll } from "../../lib/needs.svelte";
   import NeedsN from "../NeedsN.svelte";
@@ -63,6 +64,11 @@
   /** Beside the cockpit, on a second monitor. Looking at it here: the cockpit comes back, as
    * it's over there now, unless that would lose something typed and not saved. */
   function popOut(id: string) {
+    // (Tools there has Quarry's own editor, so the cockpit's closes, or asks: decision 527.1.)
+    if (view === "cockpit" && id === "tools") leaveCockpit(() => void popOutView("tools"));
+    else popOutHere(id);
+  }
+  function popOutHere(id: string) {
     if (view === "tools" && id === "tools") showInWindow();
     void popOutView(id as OwnView);
     if (view === id && !(id === "tools" && unsaved.what)) onPick("cockpit");

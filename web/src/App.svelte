@@ -18,7 +18,7 @@
   import ToolsLink from "./components/panels/ToolsLink.svelte";
   import ToolsPanel from "./components/panels/ToolsPanel.svelte";
   import ContentsDrawer from "./components/tools/mining/ContentsDrawer.svelte";
-  import { contents, onNow } from "./lib/toolpanel.svelte";
+  import { arrive, contents, leaveCockpit, onNow } from "./lib/toolpanel.svelte";
   import LayoutEditor from "./components/custom/LayoutEditor.svelte";
   import NewTheme from "./components/look/NewTheme.svelte";
   import ThemeEditor from "./components/look/ThemeEditor.svelte";
@@ -89,7 +89,7 @@
   onMount(() => {
     const stop = live.start();
     const timer = setInterval(() => (now = Date.now()), 1000);
-    const onHash = () => (hash = location.hash);
+    const onHash = () => arrive(hash, (to) => (hash = to));
     addEventListener("hashchange", onHash);
     return () => {
       stop();
@@ -119,6 +119,7 @@
   });
   function goSection(id: string) {
     if (toolsOpen && id !== "tools") leaveTools(() => showSection(id));
+    else if (id !== "ship") leaveCockpit(() => showSection(id));
     else showSection(id);
   }
   function showSection(id: string) {
@@ -173,6 +174,7 @@
   /** The View pick list (decision 261.1, and Tools: 271.3), from any view's top bar. */
   function goView(v: ViewPick) {
     if (toolsOpen && v !== "tools") leaveTools(() => showView(v));
+    else if (v !== "cockpit") leaveCockpit(() => showView(v));
     else showView(v);
   }
   function showView(v: ViewPick) {
@@ -397,10 +399,12 @@
     prefs.custom = id;
   }
   function edit(id: string) {
-    customizing = false;
-    making = false;
-    editing = id;
-    pickLayout(id);
+    leaveCockpit(() => {
+      customizing = false;
+      making = false;
+      editing = id;
+      pickLayout(id);
+    });
   }
   onMount(() => {
     const onEdit = (e: Event) => {
@@ -429,10 +433,12 @@
       !(customizing || reporting || crewOpen || whatsNew || live.offer || editing || making || themeEditing || themeMaking),
   );
   function editTheme(id: string) {
-    customizing = false;
-    themeMaking = false;
-    themeEditing = id;
-    prefs.theme = id;
+    leaveCockpit(() => {
+      customizing = false;
+      themeMaking = false;
+      themeEditing = id;
+      prefs.theme = id;
+    });
   }
   function onTheme(e: Event) {
     if (!canTheme) return;
