@@ -26,7 +26,7 @@ export interface Offer {
   system: string;
   /** 0 here, 1 around the same planet, 2 the same system, 3 elsewhere; null: not known. */
   ring: number | null;
-  /** In a plan: how far that is, in Gm, in the same system and where it's known (HOW.1). */
+  /** In a plan: how far that is, in Gm, in the same system and where it's known (530.1). */
   away?: number;
   price: number;
   /** When a player reported it. */

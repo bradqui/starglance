@@ -50,7 +50,7 @@ def test_how_far_each_one_is(known):
 
 
 def test_how_far_any_shop_is(known):
-    """For the stops of a list (decision HOW.1): Lorville's, and not only a refinery."""
+    """For the stops of a list (decision 530.1): Lorville's, and not only a refinery."""
     at = Location(system=STANTON, landing="HUR-L1 Green Glade Station")
     assert known.apart(at, 4) == 1, "Lorville, from the point beside its planet"
     assert known.apart(Location(system=STANTON, landing="Lorville"), 4) == 0

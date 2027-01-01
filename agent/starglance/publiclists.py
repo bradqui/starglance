@@ -63,7 +63,7 @@ FORMAT = 1
 """The shape of the files kept: another one is fetched again, not guessed at."""
 NEEDS = {
     "finder": uex.SHOPS + uex.AGES + uex.GOODS,
-    # (The refineries' for how far a stop is, decision HOW.1.)
+    # (The refineries' for how far a stop is, decision 530.1.)
     "shopping": tuple(dict.fromkeys(uex.SHOPS + uex.AGES + uex.GOODS + uex.REFINERIES)),
     "spacedock": uex.SHOPS + uex.AGES,
     "refinery": uex.REFINERIES + uex.AGES,

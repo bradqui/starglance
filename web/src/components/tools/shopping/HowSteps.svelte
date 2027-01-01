@@ -1,5 +1,5 @@
 <script lang="ts">
-  // How: a list's steps, one under the other (decision HOW.1). Which steps, and in which order, is
+  // How: a list's steps, one under the other (decision 530.1). Which steps, and in which order, is
   // lib/steps.ts's to say; here each has its number, its activity's icon and color, what to do,
   // and its rows: what, the figures in columns, and the button that completes it. Where there's
   // no room for columns the figures are a line under the name.

@@ -32,7 +32,7 @@ describe("a craft in How", () => {
   });
 });
 
-describe("a step in How (decision HOW.1)", () => {
+describe("a step in How (decision 530.1)", () => {
   beforeEach(() => (shopping.list = "a"));
   const gem = { ...line({ id: "m", what: "Quillonite", kind: "gem", how: null, amount: 5, met: 1, left: 4 }), craft: undefined, quality: null, asked: 0, for: [], loose: [] };
   const ore = { id: "c", n: 0.2, quality: null, place: "Test Station", inside: null, refining: true, ready: 5000 };

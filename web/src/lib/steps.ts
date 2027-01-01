@@ -1,4 +1,4 @@
-// The steps of a list, in the order to take them (decision HOW.1): How shows them, and whatever
+// The steps of a list, in the order to take them (decision 530.1): How shows them, and whatever
 // else shows a list takes them from here, so that step 3 is step 3 everywhere.
 //
 // First what can be done where you are, then what needs no flight, then the stops, the nearest

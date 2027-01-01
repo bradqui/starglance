@@ -459,7 +459,7 @@ def test_the_plan_is_cheapest_or_the_fewest_places(shop):
 
 
 def test_the_plan_says_how_far_each_stop_is(shop, cat):
-    """Where the distances are there; in another system there's none (decision HOW.1)."""
+    """Where the distances are there; in another system there's none (decision 530.1)."""
     lid = shop.add(SHIELD)["list"]  # Ruin Station, in Pyro
     shop.add(DRIVE, 1, lid)  # Lorville
     near = Location(system="Stanton", landing="HUR-L1 Green Glade Station")

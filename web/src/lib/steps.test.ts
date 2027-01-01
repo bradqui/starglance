@@ -16,7 +16,7 @@ const craft = (id: string, of: [string, number][], o: Partial<Line> = {}) => lin
 const metal = (what: string, met: number, amount: number, o: Partial<Material> = {}): Material => ({ ...line(what, { unit: "SCU", amount, met, left: Math.max(0, amount - met) }), quality: null, asked: 0, for: [], loose: [], coming: [], ...o });
 const said = (lines: Line[], materials: Material[] = []) => stepsOf(lines, materials).steps.map((s) => `${s.n} ${s.way}${s.stop ? ` ${s.stop.place}` : ""}${s.now ? " now" : ""}${s.waits ? ` after ${s.after}` : ""}: ${s.lines.map((l) => l.id)}`);
 
-describe("a list's steps (decision HOW.1)", () => {
+describe("a list's steps (decision 530.1)", () => {
   it("are in one order, whatever the list's own is", () => {
     const held = { id: "h", n: 1, place: null, t: 0, entered: false, gone: null };
     const lines = [
