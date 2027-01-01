@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 from starglance.buying import Bought, Sold
+from starglance.errors import Invalid
 from starglance.gamelog import LogState, line_ms, parse_line, private
 from starglance.goods import SORTS
 from starglance.runtime import Pipeline
@@ -132,6 +133,7 @@ def test_what_a_purchase_says(book):
     book.buy(COLA, n=2, paid=12)
     assert book.row == {
         "id": book.row["id"],
+        "how": "bought",
         "item": COLA,
         "name": "Fernway Cola",
         "group": None,
@@ -140,6 +142,7 @@ def test_what_a_purchase_says(book):
         "t": T0 - 5 * MIN + 1,
         "n": 2,
         "unit": "count",
+        "least": False,
         "paid": 12,
         "place": STATION,
         "sure": True,
@@ -163,6 +166,19 @@ def test_the_same_line_again_is_the_same_purchase(book):
     book.do("not_bought", id=book.row["id"])
     book.tools.purchased(one)
     assert not book.state["rows"] and len(book.state["back"]) == 1
+
+
+def test_several_of_an_item_are_taken_back_as_one_change(book):
+    ids = [book.buy(COOLER) for _ in range(3)]
+    other = book.buy(COLA)
+    with pytest.raises(Invalid):
+        book.do("not_bought", ids=[ids[0], other])
+    assert len(book.state["rows"]) == 4, "nothing of it was done"
+    said = book.do("not_bought", ids=ids)
+    assert said["said"] == "Brightwater Cooler: removed from Received. Its cost was removed too."
+    assert [r["item"] for r in book.state["rows"]] == [COLA] and not book.things()
+    book.do("undo", rev=book.c.state()["undo"]["rev"])
+    assert len(book.state["rows"]) == 4 and book.spent() == 4 * 4200
 
 
 def test_older_ones_are_asked_for(book, monkeypatch):

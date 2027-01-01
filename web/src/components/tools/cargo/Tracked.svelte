@@ -1,6 +1,6 @@
 <script lang="ts">
-  // What goes in the Ledger by itself when you buy it (decision 408.2): a switch for each kind,
-  // with the items that aren't as their kind is. It's about later purchases only. Below them, what
+  // What goes in the Ledger by itself when you receive it (decisions 408.2 and 492.1): a switch for each kind,
+  // with the items that aren't as their kind is. It's about later ones only. Below them, what
   // happens when a list wants one, when you sell one (410.3), and when you board a ship (466.2).
   import { aboutKind, exceptions, kindName, nameOf, type BoughtState, type Own } from "../../../lib/bought";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
@@ -31,9 +31,9 @@
 <div class="head">
   <div class="row">
     <h2 class="title">{t("ledger.tracked.title")}</h2>
-    <button type="button" class="set-btn small" onclick={onclose}>{t("ledger.tracked.back", { bought: t("ledger.bought.title") })}</button>
+    <button type="button" class="set-btn small" onclick={onclose}>{t("ledger.tracked.back", { bought: t("ledger.received.title") })}</button>
   </div>
-  <p class="note">{t("ledger.tracked.note", { tool: toolName("cargo"), bought: t("ledger.bought.title") })}</p>
+  <p class="note">{t("ledger.tracked.received", { tool: toolName("cargo"), received: t("ledger.received.title") })}</p>
 </div>
 <div class="list kinds">
   {#each s.kinds as k (k.id)}
@@ -59,8 +59,8 @@
     </div>
   {/if}
   <div class="kind last">
-    <h3>{t("ledger.tracked.lists.title")}</h3>
-    <Seg options={[{ id: "count", label: t("ledger.tracked.lists.count") }, { id: "ask", label: t("ledger.tracked.lists.ask") }]} bind:value={lists} label={t("ledger.tracked.lists.title")} disabled={!writes || cargo.busy} onchange={(v) => void forLists(v)} />
+    <h3>{t("ledger.tracked.lists.needed")}</h3>
+    <Seg options={[{ id: "count", label: t("ledger.tracked.lists.count") }, { id: "ask", label: t("ledger.tracked.lists.ask") }]} bind:value={lists} label={t("ledger.tracked.lists.needed")} disabled={!writes || cargo.busy} onchange={(v) => void forLists(v)} />
   </div>
 </div>
 

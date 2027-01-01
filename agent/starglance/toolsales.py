@@ -14,7 +14,7 @@ from typing import NamedTuple
 
 from .errors import Did, Invalid, auec, did, scu
 from .toolkit import Ask, Tool
-from .toolledger import Came, by_run, merge, rounded
+from .toolledger import LOGGED, Came, by_run, merge, rounded
 from .toolmaterials import unknown_ore
 
 WHYS = ("sold", "handed in")
@@ -180,8 +180,8 @@ class Selling(Tool):
 
     def runs(self, came: Came) -> list[dict]:
         """The sessions these came from, oldest first; ``id`` None: yours already, from none. What
-        was bought came from no ore of yours."""
-        came = {s: x for s, x in came.items() if s.kind != "purchase"}
+        was bought or looted came from no ore of yours."""
+        came = {s: x for s, x in came.items() if s.kind not in LOGGED}
         out = []
         for sid, amount in by_run(came).items():
             row = self.db.execute("SELECT started FROM sessions WHERE id = ?", (sid,)).fetchone()

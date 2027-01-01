@@ -29,6 +29,7 @@ from .events import EventDeriver
 from .gameapi import Session
 from .gamelog import Boarding, Ended, LogState, Received, parse_line, private
 from .installs import Install
+from .looting import Took
 from .normalize import Normalizer, raw_game_events
 from .scrub import scrub_frame
 
@@ -399,7 +400,7 @@ class Pipeline:
         ship = self.latest.ship if self.latest else None
         got, over = len(self._log.blueprints), len(self._log.over)
         bought, sold = len(self._log.bought), len(self._log.sold)
-        boarded = len(self._log.boarded)
+        boarded, looted = len(self._log.boarded), len(self._log.looted)
         events = self._log.on_log(
             ev, now_ms() if t is None else t, ship.id if ship else None, ship.cls if ship else None
         )
@@ -412,6 +413,8 @@ class Pipeline:
             self._notify("bought", purchase)
         for sale in self._log.sold[sold:]:
             self._notify("sold", sale)
+        for one in self._log.looted[looted:]:
+            self._notify("looted", one)
         for ship_ in self._log.boarded[boarded:]:
             self._notify("boarded", ship_)
         if not quiet:
@@ -445,6 +448,12 @@ class Pipeline:
     def sold(self) -> list[Sold | OreSold]:
         """Everything the game's log so far says you asked to sell."""
         return self._log.sold
+
+    @property
+    def looted(self) -> list[Took]:
+        """Everything the game's log so far says of loot (decision 494.1) and of what
+        you picked up (510.1)."""
+        return self._log.looted
 
     @property
     def boarded(self) -> list[Boarding]:

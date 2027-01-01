@@ -28,6 +28,7 @@ from starglance_shared.shipid import ship_words
 from .buying import Bought, OreSold, Sold
 from .errors import Invalid, beside, said
 from .gamelog import Boarding, Destroyed, Ended, Received
+from .looting import Took
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
 from .toolblueprints import Blueprints
@@ -250,6 +251,8 @@ class ToolSessions:
             self.over(payload)  # type: ignore[arg-type]
         elif kind == "bought":
             self.purchased(payload)  # type: ignore[arg-type]
+        elif kind == "looted":
+            self.looted(payload)  # type: ignore[arg-type]
         elif kind == "sold":
             self.sales(payload)  # type: ignore[arg-type]
         elif kind == "boarded":
@@ -287,6 +290,14 @@ class ToolSessions:
             self.bought.came(*said)
         except Exception:
             self._failed("sessions", "purchases")
+
+    def looted(self, *said: Took) -> None:
+        """The game's log says you took loot or picked something up, just now or before this was
+        opened."""
+        try:
+            self.bought.looted(*said)
+        except Exception:
+            self._failed("sessions", "loot")
 
     def sales(self, *said: Sold | OreSold) -> None:
         """The game's log says you asked to sell something, just now or before this was opened."""

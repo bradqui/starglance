@@ -141,6 +141,30 @@ def test_one_you_say_you_havent_got_stays_away_until_its_got_again(book):
     assert book.have() == ["rifle"]
 
 
+def test_received_has_every_time_the_log_said_it(book):
+    """What the Ledger's page Received lists (decision 493.1)."""
+
+    def rows(since=0):
+        found = book.tools.blueprints.received_rows(since)
+        return [(r["name"], r["print"]) for r in found["rows"]], found["past"]
+
+    book.log("Test Rifle", "Test Core", "Test Helmet")
+    book.do("learned", ids=["dusk"])
+    assert rows() == ([("Test Helmet", "helmet"), ("Test Core", None), ("Test Rifle", "rifle")], 0)
+    assert rows(THEN + 1)[1] == 1 and len(rows(THEN + 1)[0]) == 2, "the days that are shown"
+    book.do("which", name="Test Core", id="jet")
+    assert rows()[0][1] == ("Test Core", "jet")
+    book.do("unlearned", ids=["rifle"])
+    assert [name for name, _ in rows()[0]] == ["Test Helmet", "Test Core"], "it wasn't one"
+    for name in ("Test Rifle", "No Such Thing"):
+        book.log(name, t=T0)
+    assert rows()[0][:2] == [("No Such Thing", None), ("Test Rifle", "rifle")]
+    book.do("unlearned", name="No Such Thing")
+    assert [name for name, _ in rows()[0]] == ["Test Rifle", "Test Helmet", "Test Core"]
+    state = book.c.state()["bought"]["prints"]
+    assert set(state["rows"][0]) == {"id", "how", "t", "name", "print"}
+
+
 def test_an_unknown_name_can_be_let_go(book):
     book.log("Nothing Known")
     book.do("unlearned", name="Nothing Known")

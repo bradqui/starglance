@@ -100,7 +100,7 @@
   });
   const cost = $derived(parsePrice(paid));
   const badCost = $derived(Number.isNaN(cost));
-  // Bought just now, and Got it pressed: is it the same one? (407.2)
+  // Bought or looted just now, and entered: is it the same one? (407.2)
   let asking = $state<number | null>(null);
   let again: () => void = got;
   $effect(() => {

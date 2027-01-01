@@ -15,7 +15,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Ships you boarded | `toolboarded.py` | The question whether you own a ship you boarded, and adding it without asking |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
-| What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
+| What you bought, looted, and picked up | `toolbought.py` | Every purchase, all loot, and what you picked up by the game's log, what's tracked, and what goes in the ledger |
 | Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Places | `placelist.py` | Every place this PC knows by name, and the one rule for when two spellings are one place |
@@ -109,18 +109,20 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 - **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1, 402.2). `now` and `left` can be None too.
 - **It isn't how the player stands.** The game doesn't say that, so no page may.
 
-## What you bought
+## What you bought, looted, and picked up
 
 `self.sessions.bought` has every purchase the game's log told of (406.1). Each is a record; one that's tracked is an entry too, which came from it (`Source("purchase", id)`).
 
 - **Your tool wants something?** Answer `wants(what, unit)` with what it still wants of an item, in the order it counts, and `list_of(kind, line)` with the name of a claim's list. Then a purchase is claimed by itself. Go by the game's id only.
 - **`bought.keep(db, touched, id, t)`** puts a purchase in the ledger, in your own change. With "Ask me" on, make the claim yourself.
 - **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined`, or `crafted`.
-- **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
+- **Every purchase is shown,** on the Ledger's page **Received** (492.1), which was called Bought. Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
 - **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
 - **A sale that says nothing of what was sold** (raw ore, 446.1) is the question of the tool that keeps such sales: it answers `unsaid_sale()`, and the Ledger leads to it. Its own form is the answer, and a sale recorded since ends the question.
 - **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
-- **`unbuy` leaves these alone.** What the log told of is taken back in Bought only.
+- **Loot is a record too** (494.1), of its own type (`loot`) and with no money, and its entry came from `Source("loot", id)`. Ask for both with `toolledger.LOGGED` and `toolbought.RECEIVED`, and say which it was with `WAY`. Until the game's files are read it goes by the game's class (`class:…`), so get its id from `bought.item(row)`, never from the row.
+- **What was picked up may be the player's own** (510.1): a record of the type `pickup`, and otherwise as loot is. One that's tracked or wanted is in no ledger before a yes (`bought.asks_first`, the Ledger's `picked_up`), so never count it, or put it in a ledger, by yourself.
+- **`unbuy` leaves these alone.** What the log told of is taken back in Received only.
 
 ## A new kind in the Ledger
 

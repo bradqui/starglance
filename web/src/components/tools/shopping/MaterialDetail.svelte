@@ -151,14 +151,14 @@
           : "",
   );
   const over = $derived(amount > m.left ? Math.round((amount - m.left) * 1000) / 1000 : 0);
-  // Bought just now, and entered: is it the same? (407.2)
+  // Bought or looted just now, and entered: is it the same? (407.2)
   let asking = $state<number | null>(null);
   $effect(() => {
     void id;
     asking = null;
   });
   function sure() {
-    if (by === "bought" && justBought(purchases, id, now)) asking = amount;
+    if (justBought(purchases, id, now, by)) asking = amount;
     else void got();
   }
   async function got() {
@@ -233,7 +233,7 @@
       <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={sure}>{t("req.enter.button")}</button>
       {#if over && !wrong}<span class="sub">{ledger ? t("req.enter.over_kept", { counts: much(m.left, m.unit), over: much(over, m.unit) }) : t("req.enter.over_dropped", { counts: much(m.left, m.unit), over: much(over, m.unit) })}</span>{/if}
     </div>
-    <JustBought question need={id} unit={m.unit} rows={purchases} {now} {writes} bind:asking onmore={got} />
+    <JustBought question {by} need={id} unit={m.unit} rows={purchases} {now} {writes} bind:asking onmore={got} />
   </section>
 {/if}
 

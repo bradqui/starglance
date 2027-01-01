@@ -41,8 +41,9 @@ The form of address is "vous". The apostrophe is ’, and a no-break space stand
 | mining ship / carrier | vaisseau de minage / vaisseau de transport |
 | refinery job / process / yield | tâche / procédé / rendement |
 | shop / craft / rent | boutique / fabriquer / louer |
+| looted / picked up by hand, off a rack or the ground | pillé / ramassé |
 | a tool's records | relevés |
-| Bought (the Ledger's page) / purchase / Gone | Achats / achat / Partis |
+| Received (the Ledger's page) / purchase / Gone | Reçus / achat / Partis |
 | tracked / Tracking | suivi / Suivi |
 | On me (the place) / on you | Sur moi / sur vous |
 | blueprint / reputation / faction | plan / réputation / faction |

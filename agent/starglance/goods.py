@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 from .gamedb import GameDb, Record, Ref
 from .gamefacts import GameReading, Kind, Look, texts
 
-VERSION = 3
+VERSION = 4
 """Of what's kept, so a change in how it's read reads it again."""
 
 
@@ -43,6 +43,7 @@ SORTS: dict[str, Sort] = {
     "food": Sort("Food and drinks", False),
     "wear": Sort("Clothing", False),
     "decor": Sort("Decorations", False),
+    "picked": Sort("Gems, plants, and the like", True),
     "trade": Sort("Commodities", False),
     "rest": Sort("Everything else", False),
 }
@@ -51,6 +52,9 @@ SORTS: dict[str, Sort] = {
 VEHICLE = "NOITEM_Vehicle"
 HARVEST = ("Misc", "Harvestable")
 """What's picked up where it grows or lies, one by one: a plant, a gem, a shell."""
+PICKED = "picked"
+"""The kind of a commodity that's had by the piece (decision 494.2). Not by its type: see
+``extract``."""
 TYPES = {
     VEHICLE: "ships",
     "Paints": "paint",
@@ -183,7 +187,8 @@ class _Reading(Look):
             self.go(tag).get("tagName") == HEALING for tag in own.get("tags") or ()
         ):
             kind = "meds"
-        out = {"name": self.called(self.go(what.get("Localization")).get("Name")), "kind": kind}
+        name = self.called(self.go(what.get("Localization")).get("Name"))
+        out = {"name": name, "kind": kind, "cls": cls}
         if kind == "ships" and "VehicleComponentParams" in parts:
             out["ship"] = True
         picked = (what.get("Type"), what.get("SubType")) == HARVEST
@@ -200,9 +205,10 @@ class _Reading(Look):
 
 
 def extract(data: bytes, ini: str) -> dict:
-    """``{"goods": {id: {name, kind, refined, raw, ship}}, "left": how many had no name}``. The
-    ids in lower case, as in the log. ``refined`` is only on a material a refinery makes, ``raw``
-    on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a power suit
+    """``{"goods": {id: {name, kind, cls, refined, raw, ship}}, "left": how many had no name}``.
+    The ids in lower case, as in the log. ``cls`` is the game's class for an item, which is all
+    the log says of loot (decision 494.1). ``refined`` is only on a material a refinery makes,
+    ``raw`` on an ore: the id of what's made of it. ``ship`` only on a vehicle that is one: a suit
     goes by a vehicle's type and isn't. ``piece`` on what's had one by one: it has a quality, or is
     picked up (``HARVEST``). ``matter`` beside it on what's made of some commodity, whatever its
     name: a fang, not a favor."""
@@ -220,6 +226,12 @@ def extract(data: bytes, ini: str) -> dict:
             found[record.id]["raw"] = made.id.lower()
     for rid in refined & set(found):
         found[rid]["refined"] = True
+    # A commodity had by the piece, by the files alone: whether it's tracked is settled as it's
+    # received, and the price lists may not be here yet.
+    trade = {one["name"].casefold() for one in found.values() if one["kind"] == "trade"}
+    for one in found.values():
+        if one.get("piece") and (one.get("matter") or one["name"].casefold() in trade - {""}):
+            one["kind"] = PICKED
     goods = {rid.lower(): one for rid, one in found.items() if one["name"]}
     return {"goods": goods, "left": len(found) - len(goods)}
 
