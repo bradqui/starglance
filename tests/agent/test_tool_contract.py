@@ -198,6 +198,7 @@ def shopping_samples(tools):
     parts = [{"cls": "gun_b", "n": 2}]
     yield {"action": "add_parts", "list": lid, "parts": parts, "for": {"cls": "TEST_Kite"}}
     yield {"action": "list_rename", "list": lid, "name": "Else"}
+    yield {"action": "list_active", "list": lid, "active": True}
     yield {"action": "list_done", "list": lid, "done": True}
     yield {"action": "list_remove", "list": lid}
     yield {"action": "list_add", "name": "Another"}

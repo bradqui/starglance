@@ -19,7 +19,8 @@
   import ToolsLink from "./components/panels/ToolsLink.svelte";
   import ToolsPanel from "./components/panels/ToolsPanel.svelte";
   import ContentsDrawer from "./components/tools/mining/ContentsDrawer.svelte";
-  import { arrive, contents, leaveCockpit, onNow } from "./lib/toolpanel.svelte";
+  import { watchActiveList } from "./lib/activelist.svelte";
+  import { arrive, contents, leaveCockpit, miningNow } from "./lib/toolpanel.svelte";
   import LayoutEditor from "./components/custom/LayoutEditor.svelte";
   import NewTheme from "./components/look/NewTheme.svelte";
   import ThemeEditor from "./components/look/ThemeEditor.svelte";
@@ -574,7 +575,9 @@
   const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? [t("style.auto.name")] : []), ...quick.map((l) => l.name)], pageSize().w));
   // Why a layout's Actions buttons don't work here.
   const noActions = $derived(demo ? t("app.actions.demo") : canAct ? null : t("app.actions.off_device"));
-  const toolWaits = $derived(demo || live.socket !== "open" ? undefined : onNow(live.tools)[0]);
+  const toolWaits = $derived(demo || live.socket !== "open" ? undefined : miningNow(live.tools) ? "mining" as const : undefined);
+  // Where to go for the active list, asked while the cockpit is what's shown (decision 533.1).
+  watchActiveList(() => ({ tools: live.tools, where, on: !demo && live.socket === "open" && !toolsOpen && !fleetOpen }));
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, now, wing, tools: demo ? null : live.tools } : null,
   );
@@ -708,7 +711,7 @@
     </section>
     {#if toolWaits}
       <!-- A session that still runs with the game closed: it can be ended, or updated, from here. -->
-      <div class="tool-waits" in:fade><PanelFrame title={toolName(toolWaits)} span={12}>{#snippet head()}<ToolsLink id={toolWaits!} />{/snippet}<ToolsPanel ctx={{ tools: live.tools, now }} /></PanelFrame></div>
+      <div class="tool-waits" in:fade><PanelFrame title={toolName(toolWaits)} span={12}>{#snippet head()}<ToolsLink panel="waits" id={toolWaits!} all={[toolWaits!]} tools={live.tools} />{/snippet}<ToolsPanel ctx={{ tools: live.tools, now, show: toolWaits }} /></PanelFrame></div>
     {/if}
   {:else}
     {#if logOnly}

@@ -1,18 +1,38 @@
 // The Tools panel (spec decision 524.1): what you're doing with a tool right now, in the cockpit. For
 // now that's Quarry, while a mining session runs. It has one place in the ready-made layouts,
-// whatever is on, so what comes next (another activity's session, a shopping list) is one more id in
-// `onNow`, and no layout changes.
+// whatever is on, so what comes next (another activity's session) is one more id in `onNow`, and no
+// layout changes. The other thing is the active list (decision 533.1, lib/activelist.svelte.ts).
 
-import { activeMs, type ToolsState } from "./tools.svelte";
+import { listNow } from "./activelist.svelte";
+import { activeMs, toolName, type ToolsState } from "./tools.svelte";
 import { inertShare, shipLines, type MBag, type MiningState, type MLine, type MShip, type MTotals } from "./mining";
 
 /** What the panel can show, each by its tool's id. */
-export type NowId = "mining";
+export type NowId = "mining" | "shopping";
+/** ...and Wingmates, whose place it takes in a fleet: one press away. */
+export type ShowId = NowId | "wingmates";
 
 /** What's on right now, the one to show first. `tools` undefined: not this page's to show (somebody
  * else's cockpit); null: no records. */
 export function onNow(tools: ToolsState | null | undefined): NowId[] {
-  return miningNow(tools) ? ["mining"] : [];
+  const list = listNow(tools);
+  const mining: NowId[] = miningNow(tools) ? ["mining"] : [];
+  // What can be done for the list where you are comes before the session, and the rest after it.
+  return !list ? mining : list.now ? ["shopping", ...mining] : [...mining, "shopping"];
+}
+/** What the title bar calls it: a list by its name. */
+export const nowName = (id: NowId, tools: ToolsState | null | undefined): string => (id === "shopping" ? (listNow(tools)?.list.name ?? "") : toolName(id));
+
+/** What was picked in a panel's title bar, by the panel: until something else is on, or nothing is. */
+const turned = $state<Record<string, { to: ShowId; among: string } | undefined>>({});
+const among = (all: ShowId[]) => [...all].sort().join();
+/** The one a panel shows: what was picked there, else the first. */
+export function shownIn(panel: string, all: ShowId[]): ShowId | undefined {
+  const pick = turned[panel];
+  return pick && pick.among === among(all) ? pick.to : all[0];
+}
+export function turnTo(panel: string, to: ShowId, all: ShowId[]): void {
+  turned[panel] = { to, among: among(all) };
 }
 
 /** From this full on, it says so. */

@@ -25,3 +25,6 @@ export const ACTIVITIES = {
 } as const;
 
 export type Activity = keyof typeof ACTIVITIES;
+
+/** Its color, where shop.css's `.act-<id>` doesn't reach. */
+export const actColor = (way: Activity): string => `var(--act-${way === "rent" ? "buy" : way})`;

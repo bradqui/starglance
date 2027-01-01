@@ -306,12 +306,50 @@ class Shopping(Changing):
                 ("done" if done else "open", t if done else None, lid),
             )
             if done:
+                self._mark(db, row, False)
+            if done:
                 said = did("{list} finished.", "shopping.did_list_finished", list=row["name"])
             else:
                 said = did("{list} reopened.", "shopping.did_list_reopened", list=row["name"])
             return Said(said, "list", lid, {"done": done}, lid)
 
         return self._change("list_done", work)
+
+    def do_list_active(self, ask: Ask) -> dict:
+        """The list the cockpit shows, one at a time; or none (decision 533.1)."""
+        row, active = self._list(ask.text("list")), ask.body.get("active")
+        if not isinstance(active, bool):
+            raise Invalid("Bad request.", "request.bad")
+        if active and row["state"] != "open":
+            raise Invalid("Open this list again first.", "shopping.reopen_first")
+
+        def work(db, touched, t):
+            for r in self._lists():
+                on = active and r["id"] == row["id"]
+                if on != self._active(r):
+                    touched("needs_lists", r["id"])
+                    self._mark(db, r, on)
+            lid = touched("needs_lists", row["id"])
+            if active:
+                said = did("{list} is active.", "shopping.did_list_active", list=row["name"])
+            else:
+                said = did(
+                    "{list} is no longer active.", "shopping.did_list_inactive", list=row["name"]
+                )
+            return Said(said, "list", lid, {"active": active}, lid)
+
+        return self._change("list_active", work)
+
+    @staticmethod
+    def _active(row: sqlite3.Row) -> bool:
+        """An older version keeps it and goes by nothing of it."""
+        return row["state"] == "open" and json.loads(row["details"]).get("active") is True
+
+    @staticmethod
+    def _mark(db: sqlite3.Connection, row: sqlite3.Row, on: bool) -> None:
+        own = {k: v for k, v in json.loads(row["details"]).items() if k != "active"}
+        details = json.dumps(own | ({"active": True} if on else {}))
+        db.execute("UPDATE needs_lists SET details = ? WHERE id = ?", (details, row["id"]))
 
     def do_list_remove(self, ask: Ask) -> dict:
         """What was got for it stays yours, free for another list."""
@@ -1520,8 +1558,9 @@ class Shopping(Changing):
     # -- what the game's log says you bought (``toolbought.py``)
 
     def wants(self, what: tuple[str, str], unit: str) -> list[Wanted]:
-        """The open lists' lines for exactly this item, by the game's id: the list you're
-        working on first, then the oldest. Not a line that wants a quality: a shop says none."""
+        """The open lists' lines for exactly this item, by the game's id: the active list first,
+        else the one you're working on, then the oldest. Not a line that wants a quality: a shop
+        says none."""
         bought = self.sessions.bought
         piece = bought.piece(what[1], what[0]) if unit == "count" and what[1] else None
         is_ = bought.materials.of(what[1], what[0]) if unit == "SCU" and what[1] else None
@@ -1553,7 +1592,9 @@ class Shopping(Changing):
         return [w for lid in sorted(out, key=lambda x: x != now) for w in out[lid]]
 
     def _working_on(self) -> str | None:
-        """The open list that was changed last."""
+        """The active list, else the open one that was changed last."""
+        if (active := next((r["id"] for r in self._lists() if self._active(r)), None)) is not None:
+            return active
         row = self.db.execute(
             "SELECT l.id FROM events e LEFT JOIN needs n ON e.subject = 'need' "
             "AND n.id = e.subject_id JOIN needs_lists l ON l.state = 'open' "
@@ -1985,6 +2026,7 @@ class Shopping(Changing):
                     "id": r["id"],
                     "name": r["name"],
                     "done": r["state"] == "done",
+                    "active": self._active(r),
                     "closed": r["closed"],
                     "lines": lines,
                     "materials": materials,
