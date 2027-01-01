@@ -81,7 +81,7 @@ export function closeContents(): void {
   contents.typed = false;
 }
 /** Leave the cockpit for another view: Update contents goes with it, for Quarry has an editor of its
- * own in Tools (decision 53C.1). With something typed it asks first, as leaving Tools does (382.2). */
+ * own in Tools (decision 527.1). With something typed it asks first, as leaving Tools does (382.2). */
 export function leaveCockpit(go: () => void): void {
   if (contents.open && contents.typed) {
     contents.leave = go;

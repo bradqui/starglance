@@ -69,7 +69,7 @@
 </div>
 
 {#if contents.leave}
-  <!-- On the way to another view (decision 53C.1). -->
+  <!-- On the way to another view (decision 527.1). -->
   {@const stay = () => (contents.leave = null)}
   <Dialog title={t("tools.leave.title", { tool: t("quarry.contents.update") })} onClose={stay}>
     <p>{t("tools.leave.text_view", { what: t("quarry.contents.update") })}</p>

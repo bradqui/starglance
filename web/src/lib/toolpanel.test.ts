@@ -48,7 +48,7 @@ it("has half of Activity's space in the Flight deck, and none in the Combat one"
   expect(row("foot", true).filter((x) => x === "wingmates")).toHaveLength(3);
 });
 
-describe("leaving the cockpit with Update contents open (53C.1)", () => {
+describe("leaving the cockpit with Update contents open (527.1)", () => {
   // The address, and what the page goes by.
   const at = { pathname: "/", search: "?x=1", hash: "" };
   let hash = "";

@@ -64,7 +64,7 @@
   /** Beside the cockpit, on a second monitor. Looking at it here: the cockpit comes back, as
    * it's over there now, unless that would lose something typed and not saved. */
   function popOut(id: string) {
-    // (Tools there has Quarry's own editor, so the cockpit's closes, or asks: decision 53C.1.)
+    // (Tools there has Quarry's own editor, so the cockpit's closes, or asks: decision 527.1.)
     if (view === "cockpit" && id === "tools") leaveCockpit(() => void popOutView("tools"));
     else popOutHere(id);
   }
