@@ -5259,6 +5259,7 @@
   "tools.needs.jobs": "{n, plural, other {精製ジョブ#件完了}}",
   "tools.needs.ready": "{n, plural, other {ジョブ#件完了}}",
   "tools.needs.questions": "{n, plural, other {質問#件}}",
+  "tools.needs.picked": "拾い上げた{n}個のアイテムは新しく入手した物ですか？",
   "tools.needs.list": "{name}：{list}に割り当てますか？",
   "tools.needs.both": "{jobs}、{questions}",
   "tools.line.running": "セッション進行中 · ゲーム内{time}",

@@ -5259,6 +5259,7 @@
   "tools.needs.jobs": "{n, plural, other {정제 작업 #건 완료}}",
   "tools.needs.ready": "{n, plural, other {작업 #건 완료}}",
   "tools.needs.questions": "{n, plural, other {질문 #건}}",
+  "tools.needs.picked": "집어 든 아이템 {n}개는 새로 얻은 것인가요?",
   "tools.needs.list": "{name}: {list}에 배정할까요?",
   "tools.needs.both": "{jobs}, {questions}",
   "tools.line.running": "세션 진행 중 · 게임 내 {time}",

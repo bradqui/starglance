@@ -5259,6 +5259,7 @@
   "tools.needs.jobs": "{n, plural, one {# Raffineriejob fertig} other {# Raffineriejobs fertig}}",
   "tools.needs.ready": "{n, plural, one {# Job fertig} other {# Jobs fertig}}",
   "tools.needs.questions": "{n, plural, one {# Frage} other {# Fragen}}",
+  "tools.needs.picked": "Sind die {n} aufgehobenen Gegenstände neu?",
   "tools.needs.list": "{name}: der Liste {list} zuweisen?",
   "tools.needs.both": "{jobs}, {questions}",
   "tools.line.running": "Sitzung läuft · {time} im Spiel",

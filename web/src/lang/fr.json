@@ -5307,6 +5307,7 @@
   "tools.needs.jobs": "{n, plural, one {# tâche de raffinerie prête} other {# tâches de raffinerie prêtes}}",
   "tools.needs.ready": "{n, plural, one {# tâche prête} other {# tâches prêtes}}",
   "tools.needs.questions": "{n, plural, one {# question} other {# questions}}",
+  "tools.needs.picked": "Les {n} objets ramassés sont-ils nouveaux\u00a0?",
   "tools.needs.list": "{name}\u00a0: affecter à {list}\u00a0?",
   "tools.needs.both": "{jobs}, {questions}",
   "tools.line.running": "Session en cours · {time} en jeu",

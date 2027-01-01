@@ -4,7 +4,7 @@ import type { ToolsState } from "./tools.svelte";
 
 const sale = (id: string, name: string, n?: number) => ({ id, item: "x", name, t: 1, place: null, got: 5, have: 2, n });
 const ship = (id: string, name: string, more = {}) => ({ id, name, t: 1, place: null, ...more });
-const row = (id: string, name: string, more = {}) => ({ id, name, asks: true, wanted: [] as object[], ...more });
+const row = (id: string, name: string, more = {}) => ({ id, name, n: 1, asks: true, wanted: [] as object[], ...more });
 function tools(parts: Record<string, unknown>, more: Partial<ToolsState> = {}): ToolsState {
   return { parts: Object.fromEntries(Object.entries(parts).map(([id, state]) => [id, { id, state }])), ...more } as unknown as ToolsState;
 }
@@ -56,13 +56,21 @@ describe("what waits in Tools (523.1)", () => {
     for (const id of ["cargo", "shopping"] as const) expect(needsAt(id, one)).toEqual({ n: 1, line: "Assign Brightwater Cooler to Hauler refit?" });
     expect(needsAll(one)).toEqual({ n: 1, line: "1 question" });
     expect(needsAll(at(row("a", "Kestrel Barge", { wanted })))?.n, "whose it is comes first").toBe(1);
-    expect(needsAt("cargo", at(row("a", "Kestrel Barge", { wanted })))?.line).toBe("Did you buy or rent the Kestrel Barge?");
-    const picked = at(row("a", "Example Gun", { how: "example_way", wanted }), row("b", "Example Pen", { how: "example_way" }));
-    expect([needsAll(picked)?.n, needsAt("shopping", picked)?.n, needsAt("cargo", picked)?.n]).toEqual([1, 1, 1]);
+    const barge = at(row("a", "Kestrel Barge", { wanted }));
+    expect(needsAt("cargo", barge)?.line).toBe("Did you buy or rent the Kestrel Barge?");
+    expect(needsAt("shopping", barge)?.line, "what its own page asks").toBe("Assign Kestrel Barge to Hauler refit?");
   });
-  it("counts as one what's asked together, whatever way it came", () => {
-    const rows = [row("a", "Example Gun", { how: "example_way" }), row("b", "Example Pen", { how: "example_way" }), row("c", "Kestrel Barge", { how: "bought" }), row("d", "Kestrel Kite", { how: "bought" })];
-    expect(needsAt("cargo", of(tools({ cargo: { bought: { ...NONE, rows } } })))).toEqual({ n: 3, line: "3 questions" });
-    expect(needsAt("cargo", of(tools({ cargo: { bought: { ...NONE, rows: rows.slice(0, 2) } } })))).toEqual({ n: 1, line: "1 question" });
+  it("asks once about all you picked up, and says so at the Ledger", () => {
+    const up = (id: string, name: string, more = {}) => row(id, name, { how: "picked_up", ...more });
+    const at = (...rows: object[]) => of(tools({ cargo: { bought: { ...NONE, rows } } }));
+    expect(needsAt("cargo", at(up("a", "Example Gun")))).toEqual({ n: 1, line: "Is the Example Gun new?" });
+    const both = at(up("a", "Example Gun"), up("b", "Example Magazine", { n: 2 }));
+    expect(needsAt("cargo", both)).toEqual({ n: 1, line: "Are the 3 items you picked up new?" });
+    expect(needsAll(both)).toEqual({ n: 1, line: "1 question" });
+    expect(needsAt("cargo", at(up("a", "Example Gun"), row("c", "Kestrel Barge", { how: "bought" })))).toEqual({ n: 2, line: "2 questions" });
+    const wanted = [{ need: "l", list: "Hauler refit", n: 1 }];
+    const one = at(up("a", "Example Gun", { wanted }), up("b", "Example Pen"));
+    expect([needsAll(one)?.n, needsAt("cargo", one)?.line]).toEqual([1, "Are the 2 items you picked up new?"]);
+    expect(needsAt("shopping", one)).toEqual({ n: 1, line: "Assign Example Gun to Hauler refit?" });
   });
 });

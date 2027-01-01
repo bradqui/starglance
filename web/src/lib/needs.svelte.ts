@@ -1,7 +1,7 @@
 // What's waiting for the player in Tools (spec decision 523.1): refinery jobs that are ready, and the
 // questions the tools' own pages ask. A number in the top bar and on a phone's Tools, and a line
 // about it where a tool is picked. Worked out here, from what the agent sends its pages anyway.
-import type { BoughtState, Purchase } from "./bought";
+import { asksNew, type BoughtState, type Purchase } from "./bought";
 import type { BoardedState } from "./boarded";
 import { t } from "./lang/lang.svelte";
 import type { OreSeen, SaleSeen } from "./sold";
@@ -24,21 +24,25 @@ export interface Needs {
   asked: Partial<Record<ToolId, Question[]>>;
 }
 
-/** A purchase as an agent that knows other ways sends it: how it came. */
-type Came = Purchase & { how?: string };
-
-/** What's asked about what was received: whether it's yours, or else whether it goes to a list that
- * wants it, once you've set lists to ask first. A ship that was bought has an answer of its own;
- * what came any other way is asked about together, so that's one question. */
-function received(rows: Came[]): Question[] {
-  return rows.flatMap((p): Question[] => {
-    const { id, name, asks, how = "bought", wanted = [] } = p;
-    if (asks && how !== "bought") return [{ id: `all ${how}`, say: () => "" }];
-    if (asks) return [{ id, say: () => (name === null ? "" : t("ledger.buy.asks.title", { name })) }];
-    return wanted.length ? [{ id, say: () => (name === null ? "" : t("tools.needs.list", { name, list: wanted[0].list })) }] : [];
-  });
+const assign = (p: Purchase): string => (p.name === null ? "" : t("tools.needs.list", { name: p.name, list: p.wanted[0].list }));
+/** What you picked up is asked about together (decision 510.1), so that's one question. */
+function pickedUp(rows: Purchase[]): string {
+  const n = rows.reduce((x, p) => x + p.n, 0);
+  return n > 1 ? t("tools.needs.picked", { n }) : rows[0].name === null ? "" : t("ledger.pickup.ask.one", { name: rows[0].name });
 }
-const rowsOf = (tools: ToolsState): Came[] => {
+/** What's asked about what was received: whether it's yours, or else whether it goes to a list that
+ * wants it, once you've set lists to ask first. `lists`: at Requisitions, which only asks that, on the
+ * line of the list; the ids are the Ledger's, as an answer there is one to both. */
+function received(rows: Purchase[], lists = false): Question[] {
+  const fresh = rows.filter(asksNew);
+  return [
+    ...(fresh.length ? [{ id: "picked up", say: () => (lists ? (fresh.length === 1 ? assign(fresh[0]) : "") : pickedUp(fresh)) }] : []),
+    ...rows
+      .filter((p) => !asksNew(p) && (p.asks || p.wanted?.length))
+      .map((p) => ({ id: p.id, say: () => (p.asks && !lists ? (p.name === null ? "" : t("ledger.buy.asks.title", { name: p.name })) : assign(p)) })),
+  ];
+}
+const rowsOf = (tools: ToolsState): Purchase[] => {
   const { bought } = (tools.parts.cargo?.state ?? {}) as Ledger;
   return [...(bought?.rows ?? []), ...(bought?.waiting ?? [])];
 };
@@ -54,8 +58,7 @@ interface Ledger {
 const ASKS: Partial<Record<ToolId, (tools: ToolsState) => Question[]>> = {
   mining: (tools) => ore((tools.parts.mining?.state as { sold_ore?: OreSeen | null } | undefined)?.sold_ore),
   refinery: (tools) => sold(metal(tools)),
-  // (on the line of the list that wants it)
-  shopping: (tools) => received(rowsOf(tools).filter((p) => p.wanted?.length)),
+  shopping: (tools) => received(rowsOf(tools).filter((p) => p.wanted?.length), true),
   cargo: (tools) => {
     const { bought, boarded } = (tools.parts.cargo?.state ?? {}) as Ledger;
     return [
