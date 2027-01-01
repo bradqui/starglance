@@ -153,8 +153,8 @@ export interface FinderQuery {
 }
 
 /** Which things to look among: everything, what's sold where you are, what's on
- * your open shopping lists, or what you viewed. */
-export type Shop = "" | "here" | "recent" | "lists";
+ * your open shopping lists, what you viewed, or, to sell, what you have (535.1). */
+export type Shop = "" | "here" | "recent" | "lists" | "have";
 
 export const PAGE = 40;
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
