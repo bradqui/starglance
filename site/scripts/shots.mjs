@@ -17,6 +17,9 @@
 //          temporary folder. The agent gets a fake StarCitizen folder and a made-up handle,
 //          and its settings are shown with a generic install path, so nothing from this
 //          PC's own game or name ends up in a picture. Takes about two minutes.
+//   real   the tools, with real ships, prices, and game data (never run unless named), on
+//          records the script makes itself from a made-up scene (real-scene.mjs): see
+//          realShots below.
 //
 // Needs Playwright's Chromium once: npx playwright install chromium
 // Look at every picture before committing it.
@@ -28,6 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { fill } from "./real-scene.mjs";
 
 const SITE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT = path.resolve(SITE, "..");
@@ -35,6 +39,7 @@ const PUBLIC = path.join(SITE, "public");
 const OUT = path.join(PUBLIC, "shots");
 const PORT = 4190;
 const BASE = `http://127.0.0.1:${PORT}`;
+// "real" is never part of everything: it needs a PC with the game, and its two folders.
 const groups = process.argv.slice(2).length ? process.argv.slice(2) : ["demo", "clips", "app"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -688,6 +693,234 @@ async function appShots(browser) {
   }
 }
 
+// -- the tools, on real data (decision 505.1)
+
+// A picture of the app on the website may show real ships, prices, and game data: FleetYards'
+// 3D ships and pictures, UEX's price lists, and what the agent reads from the game's own files.
+// None of that is in this repository as data, so the pictures are taken on a PC that has the
+// game:
+//
+//   SHOTS_HOME=<folder> SHOTS_GAME=<...\StarCitizen\LIVE> npm run shots -- real
+//
+// SHOTS_GAME is the game's own folder, for its data file only (`starglance installs` lists
+// them). The agent is given a made-up game folder with a link to that file and a Game.log of
+// its own, so it reads the game's ships, parts, and recipes, and nothing of what this PC's
+// player did: no handle, no purchases, no ships boarded. (The link needs Windows' Developer
+// Mode, or a terminal run as administrator.)
+//
+// SHOTS_HOME holds only what came from outside, so nothing is asked for twice: the yes to UEX's
+// price lists and to FleetYards (`public-lists.json`, as an agent writes it when both are
+// switched on in the Market with this folder as its STARGLANCE_HOME, never the real one), and
+// what the agent downloaded or read since (the folders in KEPT). It needs no records: of a
+// SHOTS_HOME only those are copied, into a temporary folder, and the tools' records are made
+// there on every run by real-scene.mjs, a made-up scene entered through the tools' own routes.
+// So what the pictures show never depends on what somebody filled in by hand, and nothing that
+// lets somebody in (a key, a fleet's link, a device) is ever in the copy. While they're taken:
+//   - UEX is asked only as for any player: a list is downloaded again when UEX's own time for
+//     it has passed, never twice in a run, and what was downloaded is put back in the folder,
+//     so a second run the same day asks for nothing (UEX runs on donations);
+//   - FleetYards is asked only for the ships and pictures the pages open, and a ship's mounts
+//     are put back in the folder the same way;
+//   - the game's data file is read as the agent reads it, and nothing of the game is changed:
+//     the made-up folder has no settings of the game's, so there are none to touch;
+//   - nothing is sent to a fleet, no action is used, and no screenshot of the game's is read.
+// The pictures go to shots/tools/. Look at every one before committing it: no handle, PC
+// name, or folder of this PC's, and no more of the game's own text than a line or two.
+// The scene names four ships and four ores, the ones the guide and the tests name; every
+// part, shop, and place is picked when it's run, from what the agent answers (real-scene.mjs).
+// Here a page is opened by what the scene made, or by what's first on it.
+/** The yes to UEX's lists and to FleetYards, as the agent keeps it. */
+const YES = "public-lists.json";
+/** What the agent keeps of others' data and of the game's files: copied in, and put back
+ * after a run. */
+const KEPT = ["public-lists", "mounts", "ships", "recipes", "loot", "goods", "contracts", "names", "descriptions"];
+/** The agent's port; SHOTS_PORT is for a PC where something else has it. */
+const REAL_PORT = process.env.SHOTS_PORT ?? "8762";
+const TOOLS = "section.tools";
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** The yes to FleetYards, where a page asks: whoever takes these pictures gives it. */
+async function yes(page) {
+  const ask = page.locator(TOOLS).getByRole("button", { name: "Yes, show them" }).first();
+  if (await ask.isVisible().catch(() => false)) await ask.click();
+}
+
+/** How many lines of the game's own words about an opened item are in the picture, which is
+ * what's on the screen: a picture may have a line or two of them (decision 505.1). */
+async function prose(page) {
+  const words = page.locator(`${TOOLS} section.text .words`).first();
+  if (!(await words.count())) return 0;
+  return words.evaluate((el) => {
+    const all = document.createRange();
+    all.selectNodeContents(el);
+    const lines = new Set();
+    for (const r of all.getClientRects()) {
+      // (A line that's scrolled away has something else, or nothing, where it would be.)
+      const there = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+      if (there && el.contains(there)) lines.add(Math.round(r.top));
+    }
+    return lines.size;
+  });
+}
+/** Opens these one after the other, five at most (each asks FleetYards for a picture), until
+ * the game says no more than two lines about the one that's open; that one stays open.
+ * `first`: one to try before them. */
+async function openShort(page, items, first = null) {
+  const tries = [...(first && (await first.count()) ? [first.first()] : []), ...Array.from({ length: Math.min(5, await items.count()) }, (_, i) => items.nth(i))];
+  for (const item of tries.slice(0, 5)) {
+    if (!(await item.click({ timeout: 5000 }).then(() => true, () => false))) break;
+    await sleep(2500);
+    await yes(page);
+    await sleep(3500);
+    if ((await prose(page)) <= 2) break;
+  }
+}
+/** A picture of an opened item, and a word when it has more of the game's text than that. */
+async function itemShot(page, name) {
+  const lines = await prose(page);
+  await shot(page, name);
+  if (lines > 2) console.log(`  ^ ${lines} lines of the game's own text: a picture may have two (decision 505.1)`);
+}
+
+/** Each tool's pictures: its first page as the scene left it, then what that leads to. */
+const TOOL_SHOTS = {
+  // A session running: the mining ship with its pods on, the carrier with what was unloaded.
+  mining: async (page) => {
+    await shot(page, "tools/quarry");
+  },
+  // A job that's ready, one still running, and where the ore aboard would give the most, from
+  // the refinery Han is at (the game isn't running to say so).
+  refinery: async (page, scene) => {
+    const best = page.locator(`${TOOLS} section.best`);
+    await best.locator("input").first().fill(scene.here);
+    await best.locator(".head").waitFor({ timeout: 15_000 });
+    await page.locator(`${TOOLS} .label`).first().click(); // out of the field, and its list shut
+    await sleep(800);
+    await shot(page, "tools/refinery");
+    await best.locator("summary").click();
+    await sleep(800);
+    await shot(page, "tools/refinery-compare");
+  },
+  // The sections; then what fits the fighter, of the kind the list's first part is; then
+  // that part, opened: its picture, what it does, and its shops.
+  finder: async (page, scene) => {
+    await shot(page, "tools/market");
+    await page.locator(`${TOOLS} select`).filter({ has: page.locator("option", { hasText: scene.fighter }) }).first().selectOption({ label: scene.fighter });
+    await sleep(2500);
+    await page.locator(`${TOOLS} button.set-btn.small`).filter({ hasText: new RegExp(`^${literal(scene.part.category)}`) }).first().click();
+    await page.waitForSelector(`${TOOLS} button.item[data-id]`, { timeout: 15_000 });
+    await sleep(1500);
+    await shot(page, "tools/market-list");
+    // The list's own part first, then the others from the top.
+    await openShort(page, page.locator(`${TOOLS} button.item[data-id]`), page.locator(`${TOOLS} button.item[data-id="${scene.part.id}"]`));
+    await itemShot(page, "tools/market-item");
+    // Further down the same part: every shop that sells it.
+    await page.locator(`${TOOLS} section.way`).first().evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await sleep(800);
+    await shot(page, "tools/market-shops");
+  },
+  // The list: what's on it, where to go for the rest, and one of its parts opened.
+  shopping: async (page) => {
+    await shot(page, "tools/requisitions-list");
+    await page.locator(TOOLS).getByRole("radio", { name: "How" }).click();
+    await page.waitForSelector(`${TOOLS} section.step`, { timeout: 15_000 });
+    await sleep(1200);
+    await shot(page, "tools/requisitions");
+    await openShort(page, page.locator(`${TOOLS} section.step .go`).filter({ has: page.getByRole("button", { name: "Mark obtained" }) }).locator("button.link"));
+    await itemShot(page, "tools/requisitions-line");
+  },
+  // The fighter in 3D with the scene's loadout; its biggest guns' mount, with the guns that
+  // fit it; and the first other one of those opened, held against the gun that's on. Where the
+  // game says more than two lines about it, the page is scrolled past them, to the figures.
+  spacedock: async (page, scene) => {
+    await page.locator(`${TOOLS} button.ship`).filter({ hasText: scene.fighter }).first().click();
+    await sleep(4000);
+    await yes(page);
+    await page.locator(TOOLS).getByRole("tab", { name: scene.loadout }).click({ timeout: 30_000 });
+    await sleep(20_000); // the mounts, then the model
+    await shot(page, "tools/spacedock-ship");
+    await page.locator(`${TOOLS} button.row[data-at="${scene.guns}"]`).click();
+    await page.waitForSelector(`${TOOLS} button.item`, { timeout: 15_000 });
+    await sleep(3000);
+    await shot(page, "tools/spacedock-mount");
+    await page.locator(`${TOOLS} button.item`).filter({ hasNotText: /Craft|In this loadout/ }).filter({ visible: true }).first().click();
+    await sleep(2500);
+    await yes(page);
+    await sleep(2500);
+    if ((await prose(page)) > 2) {
+      await page.locator(`${TOOLS} section.text`).first().evaluate((el) => el.nextElementSibling?.scrollIntoView({ block: "start" }));
+      await sleep(800);
+    }
+    await itemShot(page, "tools/spacedock-part");
+  },
+  // Everything Han has, by where it is.
+  cargo: async (page) => {
+    await shot(page, "tools/ledger");
+  },
+};
+
+async function realShots(browser) {
+  const from = process.env.SHOTS_HOME;
+  if (!from || !fs.existsSync(path.join(from, YES))) {
+    throw new Error(`real: set SHOTS_HOME to a folder with the yes to UEX's lists and to FleetYards in it, ${YES} (see realShots)`);
+  }
+  const game = process.env.SHOTS_GAME;
+  if (!game || !fs.existsSync(path.join(game, "Data.p4k"))) {
+    throw new Error("real: set SHOTS_GAME to the game's folder, the one with Data.p4k in it (starglance installs lists them)");
+  }
+  console.log("real (the tools, with what's kept in " + from + ")");
+  if (!fs.existsSync(path.join(ROOT, "web", "dist", "index.html"))) await run("npm", ["run", "build", "--prefix", "web"]);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "sg-shots-real-"));
+  const home = path.join(tmp, "home");
+  fs.mkdirSync(home);
+  for (const name of [YES, ...KEPT]) {
+    if (fs.existsSync(path.join(from, name))) fs.cpSync(path.join(from, name), path.join(home, name), { recursive: true, preserveTimestamps: true });
+  }
+  // The game's data, and a log that says only that Han signed in.
+  const sc = path.join(tmp, "sc", "StarCitizen");
+  fs.mkdirSync(path.join(sc, "LIVE"), { recursive: true });
+  try {
+    fs.symlinkSync(path.join(game, "Data.p4k"), path.join(sc, "LIVE", "Data.p4k"), "file");
+  } catch (e) {
+    throw new Error(`real: can't link the game's data file (${e.code}): switch on Windows' Developer Mode, or run this as administrator`);
+  }
+  fs.writeFileSync(
+    path.join(sc, "LIVE", "Game.log"),
+    "<2026-11-25T18:00:00.000Z> [Notice] <Legacy login response> [CIG-net] User Login Success - Handle[Han] - Time[1]\n",
+  );
+  const agentUrl = `http://127.0.0.1:${REAL_PORT}`;
+  let agent = null;
+  try {
+    agent = start("real-agent", "uv", ["run", "python", "-m", "starglance", "run", "--path", sc, "--ui-port", REAL_PORT, "--no-uplink"], {
+      STARGLANCE_HOME: home,
+    });
+    await until(`${agentUrl}/api/mode`);
+    // This agent's own key, made when it started: used here and never shown.
+    const key = fs.readFileSync(path.join(home, "local-secret"), "utf8").trim();
+    const scene = await fill(agentUrl, key, (what) => console.log(`  filling in: ${what}`));
+    const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+    const page = await ctx.newPage();
+    await connect(page, agentUrl, home, "#tools");
+    for (const [id, pictures] of Object.entries(TOOL_SHOTS)) {
+      await page.evaluate((tool) => localStorage.setItem("sg.tool", tool), id);
+      await page.goto(`${agentUrl}/#tools`);
+      await page.reload();
+      await page.waitForSelector(TOOLS, { timeout: 20_000 });
+      await sleep(3500); // lists and pictures
+      await pictures(page, scene);
+    }
+    await ctx.close();
+  } finally {
+    kill(agent);
+    await sleep(1500);
+    for (const dir of KEPT) {
+      if (fs.existsSync(path.join(home, dir))) fs.cpSync(path.join(home, dir), path.join(from, dir), { recursive: true, preserveTimestamps: true });
+    }
+    fs.rmSync(path.join(sc, "LIVE", "Data.p4k"), { force: true }); // the link itself, first and by name
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
+  }
+}
+
 // --
 
 const server = await serve();
@@ -699,6 +932,7 @@ try {
   if (groups.includes("demo")) await demoShots(browser);
   if (groups.includes("clips")) await clips(browser);
   if (groups.includes("app")) await appShots(browser);
+  if (groups.includes("real")) await realShots(browser);
 } finally {
   await browser.close();
   server.close();
