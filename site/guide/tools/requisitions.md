@@ -33,6 +33,10 @@ Requisitions keeps lists of the items and ships you want, and works out where to
 - **On a phone or tablet** with **Full control**, you can do all of this too. Without it, you can only read your lists.
 - **Click a line** to see its picture, if you switched pictures on, and what the game says about it, as in the Market. For a ship part, you also see its figures. There you can also change how many you want, pick a shop, or take it off the list. If you don't pick a shop, the plan does.
 
+<img src="/shots/tools/phone-requisitions.jpg" alt="A list in Requisitions on a phone: What and How at the top, then each line with how many you have" style="max-width: 320px">
+
+On a phone, you pick the list at the top, and its lines are one under the other.
+
 ### Getting things
 
 - **Mark obtained** records that you have something: how many, where they are, and what you paid, if you want that kept as an expense. You need it for what you looted or were given, since what you buy counts by itself.

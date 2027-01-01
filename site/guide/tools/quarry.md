@@ -70,6 +70,8 @@ A session is one run: a few hours of mining, say.
 - **On a tablet or the PC**, the top of the page stays put: your ships and the ore table scroll on the left, and **Update contents** is always on the right (below them on a tablet held upright). Click or tap a ship or a pod to update it there.
 - **On a phone:** tap a ship to pick it. The top of Quarry shows that ship: how full it is, a bar of what's in it, and big **Update contents** and **Capture Cargo** buttons for it. It starts on the mining ship you're in. Update contents opens over the whole screen, with Save at the bottom. Your ships fold to one row each; the arrow opens one. The ore table is further down.
 
+  <img src="/shots/tools/phone-quarry.jpg" alt="Quarry on a phone: the ship you're in, how full it is, Update contents and Capture Cargo, then your ships" style="max-width: 320px">
+
 ### Your lists, and what a run was worth
 
 - **For your lists**, at the bottom on the left, shows what your lists in Requisitions still need that you'll mine or find, grouped by the places you typed. It's only there when a list needs something. The ore you enter in **Update contents** shows there by itself, along with what's being refined and how much of it is good enough for your lists. Mine more than a list needs, because refining gives less than the ore. Once it's refined and you've collected it, use it for a list in Requisitions. Click a material to change where to mine it, for all your lists at once.

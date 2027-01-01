@@ -300,7 +300,8 @@ async function shareShots(page, to) {
   await share.locator("input").last().fill("Han"); // Made by
   await sleep(2500); // its picture
   await page.mouse.move(5, 5); // (no button lit by the pointer)
-  await shot(page, `${to}share-layout`, { el: share });
+  // (The tools' pictures have only the second dialog: this one is the same in the demo.)
+  if (!to) await shot(page, `${to}share-layout`, { el: share });
   const [file] = await Promise.all([page.waitForEvent("download", { timeout: 15_000 }), share.getByRole("button", { name: /^Save the file/ }).click()]);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "starglance-share-"));
   try {
@@ -1527,8 +1528,7 @@ async function phoneShots(browser, agentUrl, home, scene) {
     const loadout = page.locator(TOOLS).getByRole("tab", { name: scene.loadout });
     if (await loadout.isVisible().catch(() => false)) await loadout.click();
     await sleep(15_000); // the mounts, then the model
-    await shot(page, "tools/phone-spacedock");
-    // Further down the same page: the ship in 3D, with its mounts under it.
+    // Down the page a little: the ship in 3D, with its mounts under it.
     // (Its top just under the bar that stays at the top of a phone's page.)
     await page.locator(`${TOOLS} canvas`).first().evaluate((el) => {
       el.scrollIntoView({ block: "start" });

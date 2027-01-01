@@ -50,6 +50,8 @@ Spacedock shows any ship the way it comes, and what else goes on it. You can try
 
 - **On a phone** a mount or the liveries open as a page of their own. The 3D ship stays at the top, and for a mount it's turned to it and close. The row under it takes you back to the ship's figures and mounts, or to another mount. When you equip or unequip a part, a line under the ship shows which of its totals that changed, and by how much. While you type in the search, the ship makes room for the keyboard.
 
+  <img src="/shots/tools/phone-spacedock-ship.jpg" alt="Spacedock on a phone: the ship in 3D, the views under it, then its mounts as a list" style="max-width: 320px">
+
 ## Loadouts
 
 A loadout is a ship with the parts you'd put in it. You can make as many as you like, for ships you have and for ones you're planning.

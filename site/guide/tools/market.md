@@ -40,6 +40,10 @@ Every tool that uses UEX's lists says so at the foot of its page. UEX is its own
 - **Nearest first.** While the game is running, Starglance knows where you are, so shops where you are come first, then the ones around the same planet, then the same system, then everywhere else. When it doesn't know, the lowest price comes first.
 - **Click a result** to see its nearest and cheapest price, then the 10 nearest shops that sell it, and a button for the rest, with each price and how long ago a player reported it. Prices older than 60 days are marked as old, and one from before the current patch says so, because patches change prices. Press Esc or click it again to close it.
 
+<img src="/shots/tools/phone-market.jpg" alt="The Market on a phone: the search, the list you're adding to, Filters, and the sections as a list" style="max-width: 320px">
+
+On a phone, the sections are a list, and the choices on the left are behind **Filters**.
+
 ### What you see about an item
 
 - **Pictures** of the item or ship you open come from [FleetYards.net](/fleet/fleetyards), a community site, if you want them. Starglance asks once for everything from there, 3D ships too, and **Settings → Display → Pictures of items and ships** switches only the pictures off, on each device by itself. FleetYards then sees your IP address and which item or ship you open, but never your searches. Not everything has a picture. Starglance only shows one when it's sure it's the same thing, and the section's icon stays when it isn't.
