@@ -5238,6 +5238,7 @@
   "tools.needs.jobs": "{n, plural, other {# 個精煉工單已完成}}",
   "tools.needs.ready": "{n, plural, other {# 個工單已完成}}",
   "tools.needs.questions": "{n, plural, other {# 個問題}}",
+  "tools.needs.list": "{name}：分配給 {list}？",
   "tools.needs.both": "{jobs}，{questions}",
   "tools.line.running": "作業進行中 · 遊戲內 {time}",
   "tools.duration.hours": "{h} 小時 {m} 分",

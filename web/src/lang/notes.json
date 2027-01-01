@@ -2781,6 +2781,7 @@
   "tools.needs.jobs": { "note": "What's waiting in Tools, in the list of views: refinery jobs that are done, to be collected. Also read out for the number on the button." },
   "tools.needs.ready": { "note": "The same at Refinery, in the list of tools, so it needn't say what kind of job." },
   "tools.needs.questions": { "note": "What's waiting, in the same lists: questions a tool asks, such as whether a sale went through." },
+  "tools.needs.list": { "note": "A question that's waiting, in the list of tools: {name} is something you bought, and {list} a shopping list of yours that wants it. The same verb as the Assign button (ledger.buy.wanted.one)." },
   "tools.needs.both": { "note": "Both: {jobs} is '1 refinery job ready' or '1 job ready', {questions} is '2 questions'." },
   "tools.pick.label": { "note": "The name of the pick list of tools in the top bar, and what a phone's button says before the picked one: 'Tool: Quarry'." },
   "tools.pick.at": { "note": "Read out by screen readers for a phone's button that picks a place: {what} is 'Tool' or 'Fleet', {name} the one that's open." },

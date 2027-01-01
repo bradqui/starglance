@@ -27,13 +27,21 @@ export interface Needs {
 /** A purchase as an agent that knows other ways sends it: how it came. */
 type Came = Purchase & { how?: string };
 
-/** What's asked about what was received. A ship that was bought has an answer of its own; what came any
- * other way is asked about together, so that's one question. */
+/** What's asked about what was received: whether it's yours, or else whether it goes to a list that
+ * wants it, once you've set lists to ask first. A ship that was bought has an answer of its own;
+ * what came any other way is asked about together, so that's one question. */
 function received(rows: Came[]): Question[] {
-  return rows
-    .filter((p) => p.asks)
-    .map((p) => ((p.how ?? "bought") === "bought" ? { id: p.id, say: () => (p.name === null ? "" : t("ledger.buy.asks.title", { name: p.name })) } : { id: `all ${p.how}`, say: () => "" }));
+  return rows.flatMap((p): Question[] => {
+    const { id, name, asks, how = "bought", wanted = [] } = p;
+    if (asks && how !== "bought") return [{ id: `all ${how}`, say: () => "" }];
+    if (asks) return [{ id, say: () => (name === null ? "" : t("ledger.buy.asks.title", { name })) }];
+    return wanted.length ? [{ id, say: () => (name === null ? "" : t("tools.needs.list", { name, list: wanted[0].list })) }] : [];
+  });
 }
+const rowsOf = (tools: ToolsState): Came[] => {
+  const { bought } = (tools.parts.cargo?.state ?? {}) as Ledger;
+  return [...(bought?.rows ?? []), ...(bought?.waiting ?? [])];
+};
 const sold = (sales: SaleSeen[] = []): Question[] => sales.map((s) => ({ id: s.id, say: () => t("sell.after.ask", { many: (s.n ?? 0) > 1 ? "yes" : "no", n: String(s.n ?? 0), name: s.name }) }));
 const ore = (seen: OreSeen | null | undefined): Question[] => (seen ? [{ id: seen.id, say: () => t("sell.ore.ask") }] : []);
 
@@ -46,13 +54,15 @@ interface Ledger {
 const ASKS: Partial<Record<ToolId, (tools: ToolsState) => Question[]>> = {
   mining: (tools) => ore((tools.parts.mining?.state as { sold_ore?: OreSeen | null } | undefined)?.sold_ore),
   refinery: (tools) => sold(metal(tools)),
+  // (on the line of the list that wants it)
+  shopping: (tools) => received(rowsOf(tools).filter((p) => p.wanted?.length)),
   cargo: (tools) => {
     const { bought, boarded } = (tools.parts.cargo?.state ?? {}) as Ledger;
     return [
       ...(tools.destroyed ?? []).map((x) => ({ id: x.id, say: () => t("tools.destroyed.label") })),
       ...(boarded?.asks ?? []).map((x) => ({ id: x.id, say: () => t("ledger.boarded.ask.one", { name: x.name }) })),
       ...ore(bought?.sold_ore),
-      ...received([...(bought?.rows ?? []), ...(bought?.waiting ?? [])]),
+      ...received(rowsOf(tools)),
       ...sold(bought?.sold),
       ...sold(metal(tools)), // (the Ledger asks about these as well)
     ];

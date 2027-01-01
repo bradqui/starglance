@@ -4,7 +4,7 @@ import type { ToolsState } from "./tools.svelte";
 
 const sale = (id: string, name: string, n?: number) => ({ id, item: "x", name, t: 1, place: null, got: 5, have: 2, n });
 const ship = (id: string, name: string, more = {}) => ({ id, name, t: 1, place: null, ...more });
-const row = (id: string, name: string, more = {}) => ({ id, name, asks: true, ...more });
+const row = (id: string, name: string, more = {}) => ({ id, name, asks: true, wanted: [] as object[], ...more });
 function tools(parts: Record<string, unknown>, more: Partial<ToolsState> = {}): ToolsState {
   return { parts: Object.fromEntries(Object.entries(parts).map(([id, state]) => [id, { id, state }])), ...more } as unknown as ToolsState;
 }
@@ -48,6 +48,17 @@ describe("what waits in Tools (523.1)", () => {
     expect(needsAt("mining", x)).toEqual({ n: 1, line: "Confirm raw ore sale" });
     expect(needsAt("refinery", x)?.line).toBe("Confirm sale: Example Metal");
     expect(needsAt("cargo", x)?.n).toBe(2);
+  });
+  it("counts what a list wants, at the Ledger and at Requisitions, and once in all", () => {
+    const wanted = [{ need: "l", list: "Hauler refit", n: 1 }];
+    const at = (...rows: object[]) => of(tools({ cargo: { bought: { ...NONE, rows } } }));
+    const one = at(row("a", "Brightwater Cooler", { asks: false, wanted }));
+    for (const id of ["cargo", "shopping"] as const) expect(needsAt(id, one)).toEqual({ n: 1, line: "Assign Brightwater Cooler to Hauler refit?" });
+    expect(needsAll(one)).toEqual({ n: 1, line: "1 question" });
+    expect(needsAll(at(row("a", "Kestrel Barge", { wanted })))?.n, "whose it is comes first").toBe(1);
+    expect(needsAt("cargo", at(row("a", "Kestrel Barge", { wanted })))?.line).toBe("Did you buy or rent the Kestrel Barge?");
+    const picked = at(row("a", "Example Gun", { how: "example_way", wanted }), row("b", "Example Pen", { how: "example_way" }));
+    expect([needsAll(picked)?.n, needsAt("shopping", picked)?.n, needsAt("cargo", picked)?.n]).toEqual([1, 1, 1]);
   });
   it("counts as one what's asked together, whatever way it came", () => {
     const rows = [row("a", "Example Gun", { how: "example_way" }), row("b", "Example Pen", { how: "example_way" }), row("c", "Kestrel Barge", { how: "bought" }), row("d", "Kestrel Kite", { how: "bought" })];
