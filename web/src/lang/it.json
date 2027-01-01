@@ -6923,6 +6923,7 @@
   "spacedock.mining.include": "Includi i moduli attivi:",
   "spacedock.mining.modules": "Moduli: {bonuses}",
   "spacedock.mining.no_total": "Due o più moduli modificano lo stesso valore. I file di gioco non dicono come si combinano i loro bonus, quindi ognuno è indicato da solo.",
+  "spacedock.totals.title": "Totali",
   "spacedock.totals.uncounted": "Cannoni non contati",
   "spacedock.totals.uncounted_why": "{n, plural, one {# cannone non è nei danni al secondo. Nessuna cadenza di tiro disponibile.} other {# cannoni non sono nei danni al secondo. Nessuna cadenza di tiro disponibile.}}",
   "spacedock.wants.get": "{n, plural, one {Serve # componente} other {Servono # componenti}}",

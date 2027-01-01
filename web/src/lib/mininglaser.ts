@@ -107,6 +107,24 @@ export function laserRows(head: MiningHead, on: number[] = []): LaserRow[] {
   });
 }
 
+/** It isn't as the ship comes, in the laser or a module, whether or not a figure says by how much. */
+export function headChanged(h: MiningHead): boolean {
+  const parts = (f: Fitted) => [f.laser?.cls ?? "", ...f.modules.map((m) => m?.cls ?? "?").sort()].join();
+  return parts(h) !== parts(h.stock);
+}
+/** All of them in a line, for where they're folded: one by its name and power, several by name. */
+export function lasersSaid(heads: MiningHead[]): string {
+  const many = new Map<string, number>();
+  for (const h of heads) {
+    const name = h.laser?.name ?? t("spacedock.mining.none");
+    many.set(name, (many.get(name) ?? 0) + h.spots.length);
+  }
+  const names = [...many].map(([name, n]) => (n > 1 ? t("spacedock.mount.times", { n, name }) : name));
+  const power = heads.length === 1 ? laserRows(heads[0]).find((r) => r.key === "power_most") : undefined;
+  const more = power ? [`${power.label} ${power.value}`, ...(power.each.length ? [t("spacedock.mining.modules", { bonuses: power.each.join(", ") })] : [])] : [];
+  return [...names, ...more].join(" · ");
+}
+
 /** Its modules that only work when they're switched on: where each is in the list, and what to say of it. */
 export function activeModules(head: Fitted): { i: number; name: string; said: string }[] {
   return head.modules.flatMap((m, i) => {

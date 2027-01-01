@@ -6923,6 +6923,7 @@
   "spacedock.mining.include": "액티브 모듈 포함:",
   "spacedock.mining.modules": "모듈: {bonuses}",
   "spacedock.mining.no_total": "둘 이상의 모듈이 같은 수치를 바꿉니다. 게임 파일에는 보너스가 어떻게 합쳐지는지 나와 있지 않아 각각 따로 표시합니다.",
+  "spacedock.totals.title": "합계",
   "spacedock.totals.uncounted": "계산에서 빠진 기총",
   "spacedock.totals.uncounted_why": "{n, plural, other {기총 #문은 초당 피해량에 들어 있지 않습니다. 발사 속도 데이터가 없습니다.}}",
   "spacedock.wants.get": "{n, plural, other {부품 #개 필요}}",

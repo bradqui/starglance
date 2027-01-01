@@ -6923,6 +6923,7 @@
   "spacedock.mining.include": "アクティブモジュールを含める:",
   "spacedock.mining.modules": "モジュール: {bonuses}",
   "spacedock.mining.no_total": "2つ以上のモジュールが同じ値を変更しています。ゲームファイルにはボーナスの組み合わせ方が書かれていないため、それぞれを個別に表示しています。",
+  "spacedock.totals.title": "合計",
   "spacedock.totals.uncounted": "計算外の銃",
   "spacedock.totals.uncounted_why": "{n, plural, other {銃#個は毎秒ダメージに含まれていません。発射速度のデータがありません。}}",
   "spacedock.wants.get": "{n, plural, other {パーツ#個が必要}}",

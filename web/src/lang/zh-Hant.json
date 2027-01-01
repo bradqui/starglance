@@ -6923,6 +6923,7 @@
   "spacedock.mining.include": "計入主動模組：",
   "spacedock.mining.modules": "模組：{bonuses}",
   "spacedock.mining.no_total": "有兩個或更多模組改變同一項數值。遊戲檔案沒有說明它們的加成如何疊加，因此分別列出。",
+  "spacedock.totals.title": "總計",
   "spacedock.totals.uncounted": "未計入的槍炮",
   "spacedock.totals.uncounted_why": "{n, plural, other {有 # 門槍炮未計入每秒傷害。沒有射速資料。}}",
   "spacedock.wants.get": "{n, plural, other {還需 # 個組件}}",

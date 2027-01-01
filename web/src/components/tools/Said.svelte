@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The one result line, with a place of its own at the foot of the page: what the last
+  // The one result line, at the foot of the page (over it where the page fills the screen, so no
+  // room is kept for it, and nothing moves when it comes or goes): what the last
   // change did, with Undo, or why it couldn't be made. It goes with ✕ or on leaving the tool:
   // the last change can still be undone from the page's own Undo.
   import { onDestroy, untrack } from "svelte";
@@ -56,6 +57,20 @@
      spec decision 343.1). */
   :global(:root:not([lang="en"])) .said .set-btn {
     flex: none;
+  }
+  :global(.shop.page) > .said {
+    position: absolute;
+    inset: auto auto 10px 10px;
+    max-width: calc(100% - 20px);
+    z-index: 4;
+    box-shadow: 0 6px 20px var(--shadow, rgb(0 0 0 / 0.4));
+  }
+  /* (above the Ledger's bar for what's selected, and the 3D ship's buttons where no list is beside them) */
+  :global(.shop.page:is(:has(.tickbar), :has(.stage > .views):not(:has(.cols.aside)))) > .said {
+    bottom: 74px;
+  }
+  :global(.shop.page) > .said.empty {
+    display: none;
   }
   :global(html.phone) .said {
     position: sticky;
