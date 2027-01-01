@@ -68,6 +68,8 @@ MAX_KEEP = 200
 MAX_TEXT = 80
 MOST_REP = 10**9
 """A reputation past this is a slip of the finger."""
+MOST_PEOPLE = 100
+"""And so are more people than this for one contract."""
 
 
 def _title(h: sqlite3.Row) -> str:
@@ -1245,6 +1247,44 @@ class Cargo(Changing):
             return Said(said, "record", rid, {"title": title, "for": by}, None)
 
         return self._change("faction", work)
+
+    def do_shared(self, ask: Ask) -> dict:
+        """How many of you did some contracts (``ids``), which are split evenly then (decision
+        529.1); None: it isn't known, or you did it alone."""
+        rep, people = self.sessions.reputation, ask.maybe_number("people")
+        ids = list(dict.fromkeys(ask.ids("ids")))
+        found = {x.row["id"]: x for x in rep.all() if x.gave}
+        if not ids or any(i not in found for i in ids):
+            raise Invalid("No longer in your records.", "tools.isnt_in_records")
+        if people is not None and not (2 <= people <= MOST_PEOPLE and people == int(people)):
+            raise Invalid(
+                "Enter a whole number from {least} to {most}.",
+                "reputation.bad_people",
+                least=2,
+                most=MOST_PEOPLE,
+            )
+        n, title = None if people is None else int(people), found[ids[0]].title
+        if all(found[i].people == n for i in ids):
+            raise Invalid("No changes.", "mining.nothing_changed")
+
+        def work(db, touched, t):
+            rid = touched("records", rep.share(db, title, ids, n, t), new=True)
+            if n is None:
+                said = did("{title}: no longer split.", "reputation.did_unsplit", title=title)
+            elif len(ids) == 1:
+                said = did(
+                    "{title}: split by {people}.", "reputation.did_split", title=title, people=n
+                )
+            else:
+                said = did(
+                    "{count} contracts: split by {people}.",
+                    "reputation.did_split_many",
+                    count=len(ids),
+                    people=n,
+                )
+            return Said(said, "record", rid, {"title": title, "people": n}, None)
+
+        return self._change("shared", work)
 
     async def do_rank_capture(self, ask: Ask) -> dict:
         """The Rep app's page of a faction, read as your rank to set (decision 479.1); ``delay``: as

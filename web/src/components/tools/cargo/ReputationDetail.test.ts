@@ -41,3 +41,55 @@ it("only tells a device that can't change it", () => {
   expect(said).not.toContain("If they weren't");
   expect(said).not.toContain("Set rank to");
 });
+
+const shared = (o: Partial<Standing> = {}, more: Partial<Gained> = {}): ReputationState => ({
+  read: true,
+  waiting: 0,
+  people: null,
+  unsure: [],
+  tracks: [{ ...x({ ...at, guess: false, rank: 1, now: 1300, left: 700, gained: 0, n: 0, most: 2100, reach: 2, ...o }), shared: 800, ask: { ids: ["a", "b"], t: 0 }, contracts: [{ id: "a", title: "Big haul", t: 0, how: "complete", rep: 400, yours: null, shared: true, people: null }, { id: "c", title: "Patrol", t: 0, how: "complete", rep: 100, yours: 100, shared: false, people: null }], ...more }],
+});
+const detail = (s: ReputationState, writes = true) => render(ReputationDetail, { props: { of: "haul", s, all: null, now: 0, back: false, writes, onpick() {}, onclose() {} } }).body;
+
+it("asks how many of you there were, and says from where to where until then", () => {
+  const html = detail(shared());
+  const said = text(html);
+  expect(said).toContain("2 shared contracts");
+  expect(said).toContain("Your reputation: 1,300 to 2,100. Regular or Trusted");
+  expect(said).toContain("How many of you?");
+  expect(said).toContain("Up to +400, shared");
+  expect(html).toMatch(/inputmode="numeric" maxlength="3"[^>]*value=""/);
+  expect(detail({ ...shared(), people: 3 })).toMatch(/maxlength="3"[^>]*value="3"/);
+  expect(text(render(FactionRow, { props: { x: shared().tracks[0], now: 0, on: false, onpick() {} } }).body)).toContain("Regular Up to Trusted");
+});
+it("says what was split, and leaves the question out", () => {
+  const s = shared({ now: 1700, left: 300, most: null, reach: null, split: true }, { shared: 0, ask: undefined });
+  s.tracks[0].contracts[0] = { ...s.tracks[0].contracts[0], yours: 200, people: 2 };
+  const said = text(detail(s));
+  expect(said).toContain("~+200, split by 2");
+  expect(said).toContain("Includes an even split, which is an estimate.");
+  expect(said).not.toContain("How many of you?");
+});
+it("only tells a device that can't say it", () => {
+  const html = detail(shared(), false);
+  expect(text(html)).toContain("1,300 to 2,100");
+  expect(text(html)).not.toContain("How many of you?");
+  expect(html).not.toContain("aria-expanded");
+});
+it("says when it's only where the rank starts", () => {
+  expect(text(page({ ...at, guess: false, start: true }))).toContain("Counted from where Regular starts. You may have more.");
+});
+
+it("says when a capture has the rank and not its bar, and what the rank alone counts from", () => {
+  const read = (rank: number): RankRead => ({ track: "haul", rank, estimate: null, notes: [], taken: 0 });
+  const mine = { ...at, guess: false, rank: 0, now: 300 };
+  const said = text(page(mine, { read: read(1) }));
+  expect(said).toContain("The bar couldn't be read. Without a number, it counts from where Regular starts: 500.");
+  expect(said).toMatch(/Your reputation Set reputation Set rank Cancel/);
+  expect(text(page({ ...mine, now: 700 }, { read: read(1) }))).toContain("Without a number, what's counted here stays: ~700.");
+  const top = text(page(mine, { read: read(2) }));
+  expect(top).not.toContain("The bar couldn't be read"); // the highest has nothing to read
+  expect(top).toContain("it counts from where Trusted starts: 2,000.");
+  expect(text(page(mine, { read: { ...read(1), estimate: { rep: 700, off: 5 } } }))).not.toContain("Without a number");
+  expect(text(page(mine, { read: read(1), writes: false }))).not.toMatch(/Without a number|Set reputation/);
+});
