@@ -264,9 +264,6 @@ async function languageShots(browser) {
   await pick.scrollIntoViewIfNeeded(); // (the words over it changed their length)
   await sleep(10_000); // some history under Flight's gauges
   await shot(page, "cockpit-language");
-  await drawer.locator("button.done").click();
-  await sleep(1200);
-  await shot(page, "cockpit-german");
   await ctx.close();
 }
 
@@ -300,8 +297,14 @@ async function shareShots(page, to) {
   await share.locator("input").last().fill("Han"); // Made by
   await sleep(2500); // its picture
   await page.mouse.move(5, 5); // (no button lit by the pointer)
-  // (The tools' pictures have only the second dialog: this one is the same in the demo.)
-  if (!to) await shot(page, `${to}share-layout`, { el: share });
+  // The demos' picture is this dialog, and the tools' the next one: it's the same in both here,
+  // and only an agent with the game's files names a layout's buttons as the game does. So a demo
+  // stops here, and saves no file (in the workflow's browser the file didn't always come).
+  if (!to) {
+    await shot(page, "share-layout", { el: share });
+    await share.getByRole("button", { name: "Cancel" }).click();
+    return;
+  }
   const [file] = await Promise.all([page.waitForEvent("download", { timeout: 15_000 }), share.getByRole("button", { name: /^Save the file/ }).click()]);
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "starglance-share-"));
   try {
