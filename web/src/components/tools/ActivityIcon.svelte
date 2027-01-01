@@ -1,5 +1,5 @@
 <script lang="ts">
-  // An activity's icon (decision AIC.1), in the text's color. Decoration: its word is beside it.
+  // An activity's icon (decision 528.1), in the text's color. Decoration: its word is beside it.
   import { ACTIVITIES, type Activity } from "../../lib/activities";
 
   let { way, size = 16 }: { way: Activity; size?: number } = $props();

@@ -1,4 +1,4 @@
-// What you do for something on a list, each with an icon of its own (decision AIC.1): wherever a
+// What you do for something on a list, each with an icon of its own (decision 528.1): wherever a
 // tool says Buy, Rent, Loot, Mine, Craft, Blueprint or Assign, it looks the same. The color is the
 // token `--act-<id>` (themes.ts, ACTIVITY), fixed in every theme as the ores' are. The word is
 // always beside it: neither the icon nor the color is ever the only clue.

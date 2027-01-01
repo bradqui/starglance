@@ -1,5 +1,5 @@
 <script lang="ts">
-  // How to get something, as a chip: the activity's icon, color, and word (decision AIC.1).
+  // How to get something, as a chip: the activity's icon, color, and word (decision 528.1).
   // Drawn by shop.css.
   import type { Activity } from "../../lib/activities";
   import ActivityIcon from "./ActivityIcon.svelte";

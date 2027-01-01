@@ -379,7 +379,7 @@
   height: 24px;
 }
 /* How to get it, each way with its icon and in its color, always with its word
-   (WayChip.svelte, decision AIC.1). */
+   (WayChip.svelte, decision 528.1). */
 .shop .tags {
   display: flex;
   flex-wrap: wrap;

@@ -16,7 +16,7 @@ const contrast = (a: string, b: string) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-describe("activities (decision AIC.1)", () => {
+describe("activities (decision 528.1)", () => {
   const schemes: Scheme[] = ["dark", "light"];
 
   it("have a color each, and renting is buying's", () => {

@@ -113,7 +113,7 @@ const ORE: Record<Scheme, string[]> = {
 };
 const ORE_OTHER: Record<Scheme, string> = { dark: "#8a8798", light: "#8a8592" };
 
-/** What you do for something on a list (decision AIC.1): the same in every theme, as the ores
+/** What you do for something on a list (decision 528.1): the same in every theme, as the ores
  * are, and never a status color, so Mine doesn't read as done. Renting is buying's. Each has its
  * icon and its word beside it (lib/activities.ts). */
 export const ACTIVITY: Record<Scheme, Record<Exclude<Activity, "rent">, string>> = {
