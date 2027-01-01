@@ -60,8 +60,8 @@ class Following:
             return
         now = (cid, place or (before[1] if before else None), t)
         out = seated and flown is not None and self._flying(cid, flown, snap)
-        fresh = before is None or (place and before[1] != place)
-        if (not fresh and not out) or self._write(*now, out=out):
+        new = bool(place) and (before is None or before[1] != place) and self._elsewhere(cid, place)
+        if not (new or out) or self._write(*now, out=out):
             self.aboard = now
 
     def left(self) -> None:
@@ -101,6 +101,12 @@ class Following:
             return False
         row = self.sessions.ledger.entry(cid)
         return row is not None and row["container_id"] is not None
+
+    def _elsewhere(self, cid: str, place: str | None) -> bool:
+        """Its records don't have it there. Sitting in it where it is writes nothing, so what
+        the player just changed about it can still be undone."""
+        row = self.sessions.ledger.entry(cid)
+        return row is not None and row["container_id"] is None and row["place"] != place
 
     def _write(self, cid: str, place: str | None, t: int, *, out: bool = False) -> bool:
         """False: not written now (the file is busy), so ask again."""

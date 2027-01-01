@@ -1191,7 +1191,7 @@ class Ledger:
         """Take one change to an entry back: only what it changed (``before`` against
         ``after``), and refused when that isn't as the change left it. What's in the entry
         is never touched. The game naming a ship since (``identify``) isn't a change to it, so
-        that stays. ``after`` None: the change poured it into another line, so it's a line of
+        that stays; nor is where it says a ship is, for one the change added. ``after`` None: the change poured it into another line, so it's a line of
         its own again."""
         if after is None:
             for table in ("holdings", *(t for t, _, _ in self._ABOUT)):
@@ -1207,7 +1207,9 @@ class Ledger:
         def kept(picture: dict, part: str) -> list[dict]:
             rows = picture[part]
             if part == "holdings":
-                rows = [{k: v for k, v in r.items() if k != "what_id"} for r in rows]
+                flown = before is None and rows and rows[0]["kind"] == "ship"
+                games = {"what_id", *(("place_id", "last_known") if flown else ())}
+                rows = [{k: v for k, v in r.items() if k not in games} for r in rows]
             return rows
 
         # It couldn't hold anything before, so what's in it came since.

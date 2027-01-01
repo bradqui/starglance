@@ -180,6 +180,18 @@ def test_a_ground_vehicle_isnt_out_by_being_in_the_air(game):
     assert at(game, rover) == (big, None)
 
 
+def test_what_you_changed_can_be_undone_while_you_sit_in_it(game):
+    small = add(game, "Kite")
+    game.fly("Kite", "Lorville")
+    undo = ask(game.tools, "cargo", {"action": "rename", "id": small, "name": "Ace"})["undo"]
+    game.fly("Kite", "Lorville", secs=30)
+    ask(game.tools, "cargo", {"action": "undo", "rev": undo})
+    added = ask(game.tools, "cargo", {"action": "add", "kind": "ship", "name": "Example Barge"})
+    game.fly("Barge", "Area18")
+    ask(game.tools, "cargo", {"action": "undo", "rev": added["undo"]})
+    assert [r["name"] for r in game.tools.ledger.entries("ship")] == ["Kite"]
+
+
 def test_the_page_hears_of_a_new_place(game):
     add(game, "Kite")
     told = []
