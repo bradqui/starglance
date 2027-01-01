@@ -172,6 +172,7 @@
   $effect(() => void (dock.said && (latest = "dock")));
   $effect(() => void (cargo.said && (latest = "cargo")));
   $effect(() => void (shopping.said && (latest = "shopping")));
+  const speaks = $derived(latest === "dock" ? dock : latest === "cargo" ? cargo : shopping);
 
   function onkeydown(e: KeyboardEvent) {
     if (e.defaultPrevented || walk(e)) return;
@@ -491,9 +492,7 @@
       {/if}
     </div>
     {#if adds && shopping.naming}<NameList />{/if}
-    {#if latest === "dock"}<Said tool={dock} onundo={(rev) => void undo(rev)} />
-    {:else if latest === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
-    {:else if adds}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
+    <Said tool={speaks} kept={adds || !!latest} onundo={(rev) => void (speaks === dock ? undo(rev) : speaks === cargo ? changeCargo({ action: "undo", rev }) : changeShopping({ action: "undo", rev }))} />
   {/if}
 </div>
 

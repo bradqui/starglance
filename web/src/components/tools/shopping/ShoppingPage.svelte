@@ -119,6 +119,7 @@
   let spoke = $state("");
   $effect(() => void (shopping.said && (spoke = "shopping")));
   $effect(() => void (cargo.said && (spoke = "cargo")));
+  const speaks = $derived(own && spoke === "cargo" ? cargo : shopping);
   /** Opens a material at what you got of it. */
   let enter = $state(false);
   function enterFor(id: string) {
@@ -365,8 +366,7 @@
         </section>
       {/if}
     </div>
-    {#if own && spoke === "cargo"}<Said tool={cargo} onundo={(rev) => void changeCargo({ action: "undo", rev })} />
-    {:else if writes}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
+    {#if writes || own}<Said tool={speaks} onundo={(rev) => void (speaks === cargo ? changeCargo({ action: "undo", rev }) : changeShopping({ action: "undo", rev }))} />{/if}
   {/if}
 </div>
 

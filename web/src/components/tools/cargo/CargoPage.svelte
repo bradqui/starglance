@@ -352,6 +352,7 @@
   let spoke = $state("");
   $effect(() => void (cargo.said && (spoke = "cargo")));
   $effect(() => void (shopping.said && (spoke = "shopping")));
+  const speaks = $derived(adds && spoke === "shopping" ? shopping : cargo);
   /** Where you are, for something you have on hand: never just the system. */
   const here = $derived(host.where.split("|").slice(0, 2).find(Boolean) ?? "");
   /** The ships things can be put in. */
@@ -659,8 +660,7 @@
   {/if}
   {#if s && picks && single && !moving}<TickBar n={rowsOf(s, picks).length} onmove={move} />{/if}
   <!-- One for every view: the first thing added swaps an empty page for the list, and says so. -->
-  {#if s && adds && spoke === "shopping"}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />
-  {:else if s && writes}<Said tool={cargo} onundo={undo} />{/if}
+  {#if s && (writes || adds)}<Said tool={speaks} onundo={(rev) => void (speaks === cargo ? undo(rev) : changeShopping({ action: "undo", rev }))} />{/if}
   {#if adds && shopping.naming}<NameList />{/if}
 </div>
 
