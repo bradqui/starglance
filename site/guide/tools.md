@@ -79,7 +79,7 @@ The game doesn't tell Starglance about refineries either, so you copy a job from
   - If the game doesn't say where you are, type a location.
   - **Your own readings count too:** when you read a work order from the terminal, Starglance reads the bonuses under **Station Profile** with it, and saves them when you start the job. For each ore, the newer of yours and UEX's counts. The terminal shows six at a time: scroll its list and capture again to read more. They stay on your PC, and UEX never gets them.
   - Quarry shows the best refinery on each ship with ore, too.
-- **When it's ready:** jobs are listed by refinery, with where you are first and a countdown on each. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Mark as collected**.
+- **When it's ready:** **By location** lists your jobs and refined commodities by where they are, with where you are first and a countdown on each job. Click a job when you collect it, check what came back against the terminal, say where it went (the station's inventory or one of your ships), and click **Mark as collected**.
 - **Stopped it early?** Type what came back and click **Mark as stopped early…**.
 - **Entered it wrong?** **Delete job…** removes it, puts its ore back in your ship, and takes its cost back out.
 - **Sell it:** click a refined commodity, type how much you sold, what you got for it in all, and where, and click **Sold**. **Sold** further down lists your sales; **Undo** takes one back if you typed it wrong.

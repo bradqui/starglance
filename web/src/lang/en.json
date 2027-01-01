@@ -6285,7 +6285,7 @@
   "refinery.kpi.collected.sub": "refined, in stock",
   "refinery.kpi.cost.label": "Cost",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC for active jobs, some not entered} other {aUEC for active jobs}}",
-  "refinery.places.title": "By refinery",
+  "refinery.places.title": "By location",
   "refinery.new.open": "+ New job",
   "refinery.new.no_ore": "No ore aboard your ships",
   "refinery.places.empty": "No jobs or refined commodities",

@@ -6344,7 +6344,7 @@
   "refinery.kpi.collected.sub": "精製済み、保管中",
   "refinery.kpi.cost.label": "費用",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC、進行中のジョブ分、一部未入力} other {aUEC、進行中のジョブ分}}",
-  "refinery.places.title": "精製所別",
+  "refinery.places.title": "場所別",
   "refinery.new.open": "+ 新しいジョブ",
   "refinery.new.no_ore": "船に鉱石がありません",
   "refinery.places.empty": "ジョブも精製済みのコモディティもありません",

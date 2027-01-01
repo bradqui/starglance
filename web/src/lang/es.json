@@ -6344,7 +6344,7 @@
   "refinery.kpi.collected.sub": "refinado, en reserva",
   "refinery.kpi.cost.label": "Coste",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC por trabajos activos, algunos sin introducir} other {aUEC por trabajos activos}}",
-  "refinery.places.title": "Por refinería",
+  "refinery.places.title": "Por lugar",
   "refinery.new.open": "+ Nuevo trabajo",
   "refinery.new.no_ore": "No hay mena a bordo de tus naves",
   "refinery.places.empty": "Sin trabajos ni mercancías refinadas",

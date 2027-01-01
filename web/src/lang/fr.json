@@ -6285,7 +6285,7 @@
   "refinery.kpi.collected.sub": "raffiné, en stock",
   "refinery.kpi.cost.label": "Coût",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC pour les tâches en cours, certains non saisis} other {aUEC pour les tâches en cours}}",
-  "refinery.places.title": "Par raffinerie",
+  "refinery.places.title": "Par lieu",
   "refinery.new.open": "+ Nouvelle tâche",
   "refinery.new.no_ore": "Pas de minerai à bord de vos vaisseaux",
   "refinery.places.empty": "Aucune tâche ni marchandise raffinée",

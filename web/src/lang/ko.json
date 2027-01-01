@@ -6344,7 +6344,7 @@
   "refinery.kpi.collected.sub": "정제됨, 보유 중",
   "refinery.kpi.cost.label": "비용",
   "refinery.kpi.cost.sub": "{unpaid, select, yes {aUEC, 진행 중인 작업, 일부 미입력} other {aUEC, 진행 중인 작업}}",
-  "refinery.places.title": "정제소별",
+  "refinery.places.title": "위치별",
   "refinery.new.open": "+ 새 작업",
   "refinery.new.no_ore": "내 함선에 실린 광석이 없음",
   "refinery.places.empty": "작업이나 정제된 재화 없음",
