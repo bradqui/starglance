@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 from .gamedb import GameDb, Record, Ref
 from .gamefacts import GameReading, Kind, Look, texts
 
-VERSION = 4
+VERSION = 5
 """Of what's kept, so a change in how it's read reads it again."""
 
 
@@ -53,8 +53,8 @@ VEHICLE = "NOITEM_Vehicle"
 HARVEST = ("Misc", "Harvestable")
 """What's picked up where it grows or lies, one by one: a plant, a gem, a shell."""
 PICKED = "picked"
-"""The kind of a commodity that's had by the piece (decision 494.2). Not by its type: see
-``extract``."""
+"""The kind of a commodity that's had by the piece (decision 494.2), and of what's harvested
+(526.1). Not by its type: see ``extract``."""
 TYPES = {
     VEHICLE: "ships",
     "Paints": "paint",
@@ -151,6 +151,11 @@ _GRENADE = re.compile(r"(^|_)gren(ade)?(_|$)", re.IGNORECASE)
 """In the class of a real one: the game has light sticks under the same type."""
 _SPECIAL = "_Special_"
 """In the class of what's only there for an event: a gift, a box with a model in it."""
+GROWS = f"{HARVEST[1]}_"
+"""How the class of what's there to be harvested starts. By type a card or a letter is of the same
+sort, as it's picked up too."""
+CREATURE = "_Creature_"
+"""In the class of what's taken from an animal: a tongue, a fang."""
 _MARKUP = re.compile(r"</?[A-Za-z][^<>]*>")
 """How a name is to be drawn, a small figure in it: no part of what it's called."""
 _HOLDER = re.compile(r"\[?PH\b")
@@ -163,6 +168,14 @@ def sort_of(type_: str, sub: str, cls: str) -> str:
         return "ammo"
     family = next((kind for start, kind in FAMILIES.items() if type_.startswith(start)), "rest")
     return PARTS.get((type_, sub)) or TYPES.get(type_, family)
+
+
+def harvested(kind: str | None, cls: str) -> bool:
+    """Whether one that's picked up was nobody's before: of the kind ``PICKED``, and by its class
+    it grew there or was part of an animal. The kind alone won't do: a key to a door has a quality
+    as a gem does, and is carried, put down, and taken up again (decision 526.1)."""
+    low = cls.casefold()
+    return kind == PICKED and (low.startswith(GROWS.casefold()) or CREATURE.casefold() in low)
 
 
 class _Reading(Look):
@@ -226,11 +239,15 @@ def extract(data: bytes, ini: str) -> dict:
             found[record.id]["raw"] = made.id.lower()
     for rid in refined & set(found):
         found[rid]["refined"] = True
-    # A commodity had by the piece, by the files alone: whether it's tracked is settled as it's
-    # received, and the price lists may not be here yet.
+    # A commodity had by the piece, and what's harvested though it's no commodity here: by the
+    # files alone, as whether it's tracked is settled when it's received, and the price lists may
+    # not be here yet. Never what's only there for an event.
     trade = {one["name"].casefold() for one in found.values() if one["kind"] == "trade"}
     for one in found.values():
-        if one.get("piece") and (one.get("matter") or one["name"].casefold() in trade - {""}):
+        if not one.get("piece") or _SPECIAL in one["cls"]:
+            continue
+        named = one["name"].casefold() in trade - {""}
+        if one.get("matter") or named or one["cls"].startswith(GROWS):
             one["kind"] = PICKED
     goods = {rid.lower(): one for rid, one in found.items() if one["name"]}
     return {"goods": goods, "left": len(found) - len(goods)}
