@@ -227,7 +227,7 @@ def standing(book: Book, key: str = HAUL) -> dict | None:
 
 def test_what_you_gain_since_you_said_your_rank_counts_to_the_next(book):
     book.over("Big haul", "c-big")
-    assert standing(book) is None
+    assert standing(book)["guess"]
     out = book.do("rank", track=HAUL, rank=1)
     assert out["said"] == "Example Yards: rank set to Regular."
     at = standing(book)
@@ -240,7 +240,7 @@ def test_what_you_gain_since_you_said_your_rank_counts_to_the_next(book):
     assert (at["gained"], at["n"], at["left"], at["should"]) == (360, 1, 1140, None)
     assert book.gained()[HAUL] == 760, "all there is, whatever the rank"
     book.do("undo", rev=out["undo"])
-    assert standing(book) is None
+    assert standing(book)["guess"]
 
 
 def test_enough_for_the_next_rank_is_asked_about_and_never_set(book):
@@ -258,6 +258,52 @@ def test_enough_for_the_next_rank_is_asked_about_and_never_set(book):
     assert out["said"] == "Example Yards: Newcomer kept. Progress restarts here."
     at = standing(book)
     assert (at["gained"], at["left"], at["should"]) == (0, 500, None)
+
+
+def test_until_you_say_its_as_if_your_first_contract_was_here(book):
+    """A guess from 0 by the files' ranks, worked out and never recorded (decision 525.1)."""
+    book.over("Big haul", "c-big", t=T0 - 90 * 86_400_000)  # one from long ago too
+    rows = book.rows()
+    at = standing(book)
+    assert at["guess"] and not at["typed"] and not at["exact"]
+    assert (at["rank"], at["now"], at["left"]) == (0, 400, 100)
+    book.over("Haul a to b", "c-haul")
+    at = standing(book)
+    assert (at["rank"], at["now"], at["left"], at["should"]) == (1, 550, 1450, None), "goes up"
+    assert book.rows() == rows + 1, "only the contract"
+
+
+def test_a_guess_never_stands_in_for_what_you_said(book):
+    for _ in range(6):
+        book.over("Big haul", "c-big")
+    assert standing(book)["rank"] == 2
+    out = book.do("rank", track=HAUL, rank=0)
+    at = standing(book)
+    assert (at["rank"], at["now"], at["guess"]) == (0, 0, False), "lower than the guess"
+    book.do("undo", rev=out["undo"])
+    book.do("rank", track=HAUL, amount=700)
+    assert (standing(book)["now"], standing(book)["typed"]) == (700, True)
+    book.do("rank", track=HAUL, rank=None)
+    assert standing(book)["guess"]
+
+
+def test_the_rank_that_was_guessed_keeps_its_count(book):
+    book.over("Big haul", "c-big")
+    book.over("Haul a to b", "c-haul")
+    book.do("rank", track=HAUL, rank=1)
+    at = standing(book)
+    assert (at["rank"], at["now"], at["guess"]) == (1, 550, False)
+
+
+def test_nothing_is_guessed_from_nothing(book):
+    book.over("Big haul", "c-big", how="failed")
+    book.over("Patrol", "c-patrol", shared=True)
+    assert standing(book) is None and standing(book, GUARD) is None
+    ranks = [{"name": "Known", "min": 1000}]
+    tracks = {**READ["tracks"], BOUNTY: {**READ["tracks"][BOUNTY], "ranks": ranks}}
+    book.tools.reputation.know({**READ, "tracks": tracks})
+    book.over("Hunt", "c-hunt")
+    assert standing(book, BOUNTY) is None, "below the lowest rank there is"
 
 
 def test_the_highest_rank_and_one_below_nothing_have_no_distance(book):
@@ -283,7 +329,7 @@ def test_an_estimate_from_the_bar_stays_one(book):
     book.over("Haul a to b", "c-haul", t=later + 1)
     assert (standing(book)["now"], standing(book)["off"]) == (1390, 10)
     book.do("undo", rev=out["undo"])
-    assert standing(book) is None
+    assert standing(book)["guess"]
     book.do("rank", track=HAUL, amount=1300)
     assert (standing(book)["typed"], standing(book)["off"]) == (True, None)
     with pytest.raises(ValueError, match="Bad request"):

@@ -14,10 +14,12 @@
   const other = $derived(all?.find((f) => f.id === of));
   const x = $derived(s.tracks.find((k) => k.id === of) ?? (other ? nothing(other) : undefined));
   const at = $derived(x?.standing);
+  /** What you said yourself: a guess is neither your rank nor your reputation. */
+  const said = $derived(at?.guess ? null : at);
   const ranks = $derived(x?.ranks ?? []);
   const part = $derived(at ? way(ranks, at) : null);
   const setRank = (rank: number | null) => void changeCargo({ action: "rank", track: of, rank });
-  const readAs = $derived(read?.rank == null || !ranks[read.rank] ? "unclear" : at?.rank === read.rank ? "same" : "new");
+  const readAs = $derived(read?.rank == null || !ranks[read.rank] ? "unclear" : said?.rank === read.rank ? "same" : "new");
   async function setRead() {
     if (read?.rank != null && (await changeCargo({ action: "rank", track: of, rank: read.rank })) !== undefined) onleave?.();
   }
@@ -38,7 +40,7 @@
     typing = null;
   });
   const go = $derived(toGo(ranks, at));
-  const known = $derived(at && at.now !== null ? count(at.now) : "");
+  const known = $derived(said && said.now !== null ? count(said.now) : "");
   const typed = $derived(typing === null || typing.trim() === known ? null : parseRep(typing));
   const wrong = $derived(typed === null ? "" : Number.isNaN(typed) ? t("ledger.reputation.rep.bad", { example: typedExample(1360) }) : typed < ranks[0].min ? t("ledger.reputation.rep.low", { n: count(ranks[0].min) }) : "");
   async function setRep(e: SubmitEvent) {
@@ -104,6 +106,12 @@
         <button type="button" class="set-btn" onclick={onleave}>{readAs === "new" ? t("kit.cancel") : t("kit.close")}</button>
       </div>
     </div>
+  {:else if at?.guess}
+    <div class="ask">
+      <b>{t("ledger.reputation.should.title", { rank: ranks[at.rank].name })}</b>
+      <p>{t("ledger.reputation.guess.why", { rep: count(at.now!) })}{writes ? ` ${t("ledger.reputation.guess.fix", { capture: t("ledger.reputation.capture.button") })}` : ""}</p>
+      {#if writes}<div class="does"><button type="button" class="set-btn" disabled={cargo.busy} onclick={() => setRank(at!.rank)}>{t("ledger.reputation.should.yes", { rank: ranks[at.rank].name })}</button></div>{/if}
+    </div>
   {:else if at && at.should !== null}
     <div class="ask">
       <b>{t("ledger.reputation.should.title", { rank: ranks[at.should].name })}</b>
@@ -119,7 +127,7 @@
   {#if ranks.length}
     <label class="field">
       <span class="label">{t("ledger.reputation.rank.label")}</span>
-      <select class="set-select" disabled={!writes || cargo.busy} value={at ? String(at.rank) : ""} onchange={(e) => setRank(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
+      <select class="set-select" disabled={!writes || cargo.busy} value={said ? String(said.rank) : ""} onchange={(e) => setRank(e.currentTarget.value === "" ? null : Number(e.currentTarget.value))}>
         <option value="">{t("ledger.reputation.rank.unset")}</option>
         {#each ranks as r, i (i)}<option value={String(i)}>{r.name}</option>{/each}
       </select>
@@ -134,13 +142,13 @@
         </div>
       </form>
       {#if wrong}<p class="sub">{wrong}</p>
-      {:else if at && !at.typed}<p class="sub">{at.now === null ? t("ledger.reputation.rep.below") : at.off ? t("ledger.reputation.rep.bar", { off: count(at.off) }) : t("ledger.reputation.rep.counted")}{writes ? ` ${t("ledger.reputation.rep.type")}` : ""}</p>{/if}
+      {:else if said && !said.typed}<p class="sub">{said.now === null ? t("ledger.reputation.rep.below") : said.off ? t("ledger.reputation.rep.bar", { off: count(said.off) }) : t("ledger.reputation.rep.counted")}{writes ? ` ${t("ledger.reputation.rep.type")}` : ""}</p>{/if}
     {/if}
   {/if}
   {#if at}
     {#if part !== null}<div class="way" aria-hidden="true"><i style:width="{part * 100}%"></i></div>{/if}
     {#if at.should === null && toNext(ranks, at)}<p class="next"><b>{toNext(ranks, at)}</b></p>{/if}
-    <p class="sub">{since(at)}</p>
+    {#if said}<p class="sub">{since(said)}</p>{/if}
   {:else if ranks.length}
     <p class="sub">{t("ledger.reputation.unset")}</p>
   {/if}
@@ -149,12 +157,12 @@
     <p class="sub">{t("ledger.reputation.ranks.hint")}</p>
     {#each ranks as r, i (i)}
       <div class="part rank" class:here={at?.rank === i} class:past={at && i < at.rank} aria-current={at?.rank === i ? "step" : undefined}>
-        <span class="at"><b>{r.name}</b>{#if at?.rank === i}<span class="sub">{t("ledger.reputation.ranks.here")}</span>{/if}</span>
+        <span class="at"><b>{r.name}</b>{#if at?.rank === i}<span class="sub">{at.guess ? t("ledger.reputation.ranks.guess") : t("ledger.reputation.ranks.here")}</span>{/if}</span>
         <span class="n num">{count(r.min)}{#if go[i]}<span class="sub">{go[i]}</span>{/if}</span>
       </div>
     {/each}
   </section>{/if}
-  {#if x.contracts.length}<p class="much num">{signed(x.gained)}<span class="sub">{t("ledger.reputation.gained.from", { n: x.n, all: at ? "yes" : "no" })}</span></p>{/if}
+  {#if x.contracts.length}<p class="much num">{signed(x.gained)}<span class="sub">{t("ledger.reputation.gained.from", { n: x.n, all: said ? "yes" : "no" })}</span></p>{/if}
   {#if x.shared}<p class="sub">{t("ledger.reputation.gained.shared", { rep: signed(x.shared) })}</p>{/if}
   {#if x.contracts.length}<section>
     <h3>{t("ledger.reputation.over.title")}</h3>
