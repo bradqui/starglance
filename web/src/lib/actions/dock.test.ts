@@ -36,14 +36,15 @@ describe("the docked Actions", () => {
     expect(readDocked(null, usual)).toEqual(usual);
   });
 
-  it("is kept for the cockpit and the fleet view apart", () => {
-    const saved = { ...defaultPrefs(), actionsOpen: true, actionsDock: "left", fleetActions: { ...usual, open: true, dock: "bottom" }, buttonsFor: "touch" };
+  it("is kept for the cockpit, the fleet view, and Tools apart", () => {
+    const saved = { ...defaultPrefs(), actionsOpen: true, actionsDock: "left", fleetActions: { ...usual, open: true, dock: "bottom" }, toolsActions: { ...usual, cols: 2 }, buttonsFor: "touch" };
     const p = parsePrefs(JSON.parse(JSON.stringify(saved)));
     expect([p.actionsOpen, p.actionsDock]).toEqual([true, "left"]);
     expect(p.fleetActions).toEqual({ ...usual, open: true, dock: "bottom" });
+    expect(p.toolsActions).toEqual({ ...usual, cols: 2 });
     expect(p.buttonsFor).toBe("touch");
     const before = parsePrefs({ actionsOpen: true, actionsDock: "top" }); // saved by 1.6
-    expect(before.fleetActions).toEqual(usual);
+    expect([before.fleetActions, before.toolsActions]).toEqual([usual, usual]); // folded
     expect(before.buttonsFor).toBe("auto");
   });
 });

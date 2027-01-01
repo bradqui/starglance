@@ -10,6 +10,8 @@ description: "Starglance's Tools view keeps your own records on your PC, such as
 
 On a second monitor, Tools can have its own window: click the arrow at the end of the **Tools** row in the View list. That window remembers which tool it's on, so it can show the Market while the main one shows Quarry.
 
+Your [Actions](/guide/actions) are beside Tools too: click the **Actions** bar at the edge of the page to open them, and **Hide** to fold them away. They keep a place, a size, and a page of their own here. They aren't there on a phone or in a narrow window.
+
 There are six tools, each named after a place:
 
 - **Quarry** is for mining: it has your mining sessions, your ships and mining pods, what's in them, and what each run mined.
