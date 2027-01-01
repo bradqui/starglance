@@ -125,6 +125,17 @@ export const alwaysOn = (head: Fitted): string[] => head.modules.filter((m) => !
 export const headSums = (heads: MiningHead[]): Record<string, number> =>
   Object.fromEntries(heads.flatMap((h) => h.spots.flatMap((spot) => Object.entries(laserSums(h)).map(([key, s]) => [`${MINING}${key}:${spot}`, s.now ?? NaN]))));
 const MINING = "mining:";
+/** The figures of a laser that say the most, for where there's little room. */
+const FIRST = ["power_most", "extracts", "resistance", "instability"];
+/** What one change moved, short enough to leave the ship in view on a phone: of the lasers' figures
+ * the first four that say the most, or four of the others when it's only those, and how many more. */
+export function inShortOf<T extends { key: string }>(rows: T[]): { shown: T[]; more: number } {
+  const lasers = rows.filter((r) => r.key.startsWith(MINING));
+  const first = lasers.filter((r) => FIRST.includes(r.key.slice(MINING.length).split(" ")[0]));
+  const kept = new Set((first.length ? first : lasers).slice(0, 4));
+  const shown = rows.filter((r) => !r.key.startsWith(MINING) || kept.has(r));
+  return { shown, more: rows.length - shown.length };
+}
 /** And those that differ: one said once, when several lasers changed alike. */
 export function headChanges(now: Record<string, number>, was: Record<string, number>): LaserRow[] {
   const out = new Map<string, LaserRow>();

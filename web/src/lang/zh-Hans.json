@@ -6807,6 +6807,7 @@
   "spacedock.short.alpha": "单发伤害",
   "spacedock.short.regen": "每秒恢复",
   "spacedock.changed.label": "本次更改",
+  "spacedock.changed.more": "{n, plural, other {另有 # 项}}",
   "spacedock.changed.alpha": "齐射伤害",
   "spacedock.changed.distortion": "每秒扭曲伤害",
   "spacedock.changed.power": "最大能源消耗",

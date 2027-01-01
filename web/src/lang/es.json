@@ -6807,6 +6807,7 @@
   "spacedock.short.alpha": "Daño/disparo",
   "spacedock.short.regen": "Regen./s",
   "spacedock.changed.label": "Este cambio",
+  "spacedock.changed.more": "{n, plural, other {y # más}}",
   "spacedock.changed.alpha": "Daño/salva",
   "spacedock.changed.distortion": "Distorsión/s",
   "spacedock.changed.power": "Consumo máx.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeModules, alwaysOn, headSums, laserRows, laserSums, type Fitted, type MiningHead } from "./mininglaser";
+import { activeModules, alwaysOn, headSums, inShortOf, laserRows, laserSums, type Fitted, type MiningHead } from "./mininglaser";
 import { changedRows, type DockPart } from "./spacedock";
 
 const part = (name: string, kind: string, stats: Record<string, number | string>): DockPart => ({ id: name, cls: name, name, size: 1, grade: "", make: "", stats: { kind, size: 1, ...stats } });
@@ -40,6 +40,14 @@ describe("a mining laser", () => {
     expect(said(head([], { stock: none })).power_most).toEqual(["3,000", "", 0, ""]);
     const was = { laser, modules: [mod("Ridge", { window: 5 })], empty: 1 };
     expect(said(head([], { stock: was })).window[1], "gone is said too").toBe("−5%");
+  });
+  it("leaves the ship in view on a phone: four figures, and how many more", () => {
+    const other = part("Delve", "WeaponMining", { power_most: 3400, power_min: 500, extracts: 1200, range: 60, resistance: -10, instability: 5, window: 3, rate: 25 });
+    const moved = (now: DockPart, was: DockPart) => inShortOf(changedRows({ ...headSums([head([], { laser: now })]), power: 2 }, { ...headSums([head([], { laser: was })]), power: 1 }));
+    const all = moved(other, { ...laser, stats: { ...laser.stats!, extracts: 1500 } });
+    expect([all.shown.map((r) => r.label), all.more]).toEqual([["Max. power", "Max. laser power", "Extraction", "Resistance", "Instability"], 3]);
+    const few = moved(part("Karst", "WeaponMining", { ...laser.stats!, range: 60, window: 5 }), laser);
+    expect([few.shown.map((r) => r.label), few.more], "the others, when it's only those").toEqual([["Max. power", "Max. range", "Charge window"], 0]);
   });
   it("is in what one change moved", () => {
     const sums = (modules: DockPart[]) => headSums([head(modules, { spots: ["a", "b"] })]);

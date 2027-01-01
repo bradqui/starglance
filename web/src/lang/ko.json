@@ -6807,6 +6807,7 @@
   "spacedock.short.alpha": "1발당 피해량",
   "spacedock.short.regen": "초당 재생",
   "spacedock.changed.label": "이번 변경",
+  "spacedock.changed.more": "{n, plural, other {외 #개}}",
   "spacedock.changed.alpha": "일제 사격 피해량",
   "spacedock.changed.distortion": "초당 디스토션",
   "spacedock.changed.power": "최대 동력 소비량",
