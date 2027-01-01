@@ -10,8 +10,7 @@
   import { t } from "../../lib/lang/lang.svelte";
   import { standsBy, type PanelId } from "../../lib/panels";
   import { drawnFor } from "../../lib/parts/size";
-  import { onNow } from "../../lib/toolpanel.svelte";
-  import { toolName } from "../../lib/tools.svelte";
+  import { nowName, onNow, shownIn } from "../../lib/toolpanel.svelte";
   import ActionItem from "../actions/ActionItem.svelte";
   import PanelFrame from "../PanelFrame.svelte";
   import OpPanel from "../panels/OpPanel.svelte";
@@ -38,8 +37,10 @@
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
   // The Tools panel is called what it shows (decision 524.1).
-  const toolNow = $derived(part.kind === "panel" && part.panel === "tools" ? onNow(ctx.tools)[0] : undefined);
-  const title = $derived(part.title || (part.kind === "panel" ? (toolNow ? toolName(toolNow) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
+  // Twice in a layout, each has its own pick of what's on (decision 533.1).
+  const toolsOn = $derived(part.kind === "panel" && part.panel === "tools" ? onNow(ctx.tools) : []);
+  const toolNow = $derived(shownIn(part.id, toolsOn));
+  const title = $derived(part.title || (part.kind === "panel" ? (toolNow && toolNow !== "wingmates" ? nowName(toolNow, ctx.tools) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
   // Panels of a set size are drawn larger in a bigger box: instruments up to GROWN, words
   // less, since bigger letters don't say more. The rest fill theirs already: Flight's dials,
   // the ship, a list with room for more rows. Some are rows of short words that touch before
@@ -57,7 +58,7 @@
   const grows = $derived(part.kind === "panel" && !isOp ? GROW[part.panel] : undefined);
   const most = $derived(grows?.most ?? 1);
   const needs = $derived(grows?.needs);
-  const own = $derived<PanelCtx>(part.kind === "panel" ? { ...ctx, own: true } : ctx);
+  const own = $derived<PanelCtx>(part.kind === "panel" ? { ...ctx, own: true, show: toolNow } : ctx);
   // A button is drawn for about 105 by 80 pixels, and larger as a whole in a bigger box.
   let bw = $state(0);
   let bh = $state(0);
@@ -73,7 +74,7 @@
 </script>
 
 {#snippet line()}<Figure label={t("custom.part.note")} text={title} words plain size={part.text} align={part.align} />{/snippet}
-{#snippet toolsLink()}{#if toolNow}<ToolsLink id={toolNow} />{/if}{/snippet}
+{#snippet toolsLink()}{#if toolNow}<ToolsLink panel={part.id} id={toolNow} all={toolsOn} tools={ctx.tools} />{/if}{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
     <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} pieces={part.pieces} color={part.color} inner={part.inner} />

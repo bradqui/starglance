@@ -7,12 +7,13 @@
   import { t } from "../../lib/lang/lang.svelte";
   import { onNow } from "../../lib/toolpanel.svelte";
   import { sessionCall } from "../../lib/tools.svelte";
+  import ListNow from "./ListNow.svelte";
   import QuarryNow from "./QuarryNow.svelte";
 
-  let { ctx }: { ctx: Pick<PanelCtx, "tools" | "now"> } = $props();
+  let { ctx }: { ctx: Pick<PanelCtx, "tools" | "now" | "fill" | "own" | "show"> } = $props();
 
   const tools = $derived(ctx.tools ?? null);
-  const shown = $derived(onNow(tools)[0]);
+  const shown = $derived(ctx.show ?? onNow(tools)[0]);
   let busy = $state(false);
   let error = $state.raw<Said | null>(null);
   async function start() {
@@ -30,6 +31,8 @@
 
 {#if tools && shown === "mining"}
   <QuarryNow {tools} now={ctx.now} />
+{:else if tools && shown === "shopping"}
+  <ListNow {tools} now={ctx.now} set={ctx.fill || ctx.own} />
 {:else}
   <div class="none">
     <p>{error ? error() : t("toolpanel.none")}</p>
