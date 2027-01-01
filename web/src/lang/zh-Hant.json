@@ -7060,7 +7060,7 @@
   "ledger.reputation.should.yes": "將等級設為 {rank}",
   "ledger.reputation.should.no": "保持目前等級",
   "ledger.reputation.guess.why": "如果下面的合同是你為這個派系完成的第一批合同，聲望約為 {rep}。",
-  "ledger.reputation.guess.fix": "如果不是，請設定等級、輸入聲望，或使用「{capture}」。",
+  "ledger.reputation.guess.fix": "如果不是，請設定等級、輸入聲望，或從遊戲的 Rep 應用程式中擷取。",
   "ledger.reputation.rank.label": "你在遊戲裡的等級",
   "ledger.reputation.rank.unset": "未設定",
   "ledger.reputation.rep.label": "你的聲望",

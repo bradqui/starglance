@@ -7060,7 +7060,7 @@
   "ledger.reputation.should.yes": "Definir nível como {rank}",
   "ledger.reputation.should.no": "Manter o nível atual",
   "ledger.reputation.guess.why": "~{rep} de reputação, se os contratos abaixo foram os seus primeiros para esta facção.",
-  "ledger.reputation.guess.fix": "Se não foram, defina seu nível, digite sua reputação ou use “{capture}”.",
+  "ledger.reputation.guess.fix": "Se não foram, defina seu nível, digite sua reputação ou capture-a do app Rep do jogo.",
   "ledger.reputation.rank.label": "Seu nível no jogo",
   "ledger.reputation.rank.unset": "Não definido",
   "ledger.reputation.rep.label": "Sua reputação",

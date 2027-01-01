@@ -3808,7 +3808,7 @@
   "ledger.reputation.untold.find": { "note": "A search field's hint and label." },
   "ledger.reputation.untold.leave": { "note": "A button: the contracts by this title count for no faction." },
   "ledger.reputation.guess.why": { "note": "Under 'Estimated rank: Trusted' ('ledger.reputation.should.title'), for a faction whose rank the player hasn't set. {rep} is a number. The contracts are listed further down. 'ledger.reputation.guess.fix' follows as a sentence of its own." },
-  "ledger.reputation.guess.fix": { "note": "After 'ledger.reputation.guess.why'. {capture} is the name of a button: 'ledger.reputation.capture.button'." },
+  "ledger.reputation.guess.fix": { "note": "After 'ledger.reputation.guess.why'. Capturing is reading it from a screenshot: 'ledger.reputation.capture.button'." },
   "ledger.reputation.ranks.guess": { "note": "Under a rank's name in the list of ranks, in place of 'ledger.reputation.ranks.here': the one the player has by an estimate." },
   "ledger.reputation.should.title": { "note": "The page asks, and never changes a rank by itself. {rank} is a rank's name from the game's files, such as 'Trusted'." },
   "ledger.reputation.should.yes": { "note": "A button that answers 'ledger.reputation.should.title'. {rank} is a rank's name from the game's files, such as 'Trusted'." },
