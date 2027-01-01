@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleTools } from "./custom/sample";
 import { arrange } from "./layouts";
 import type { MiningState, MShip } from "./mining";
-import { minedIn, miningNow, onNow } from "./toolpanel.svelte";
+import { arrive, closeContents, contents, leaveAnyway, leaveCockpit, minedIn, miningNow, onNow } from "./toolpanel.svelte";
 import type { ToolsState } from "./tools.svelte";
 
 const NOW = 1_800_000_000_000;
@@ -46,4 +46,51 @@ it("has half of Activity's space in the Flight deck, and none in the Combat one"
   expect(row("flight", false)).not.toContain("wingmates");
   expect(row("combat", true)).not.toContain("wingmates");
   expect(row("foot", true).filter((x) => x === "wingmates")).toHaveLength(3);
+});
+
+describe("leaving the cockpit with Update contents open (53C.1)", () => {
+  // The address, and what the page goes by.
+  const at = { pathname: "/", search: "?x=1", hash: "" };
+  let hash = "";
+  const link = (to: string) => {
+    at.hash = to;
+    arrive(hash, (x) => (hash = x));
+  };
+  beforeEach(() => {
+    hash = at.hash = "";
+    vi.stubGlobal("location", at);
+    vi.stubGlobal("history", { replaceState: (_: unknown, __: string, url: string) => void (at.hash = url.slice("/?x=1".length)) });
+    contents.open = { ship: "s1", capture: false };
+  });
+  afterEach(() => {
+    closeContents();
+    vi.unstubAllGlobals();
+  });
+  it("closes it, for any other view", () => {
+    for (const to of ["#tools", "#fleet", "#actions", "#more", "#ops", "#hangar"]) {
+      contents.open = { ship: "s1", capture: false };
+      link(to);
+      expect([contents.open, hash], to).toEqual([null, to]);
+    }
+    let went = 0;
+    leaveCockpit(() => went++);
+    expect(went, "and with none open it just goes").toBe(1);
+  });
+  it("asks first when something is typed, and the page and its address stay", () => {
+    contents.typed = true;
+    link("#tools");
+    expect(contents.open).not.toBeNull();
+    expect([hash, at.hash]).toEqual(["", ""]);
+    contents.leave = null; // Stay
+    link("#fleet");
+    leaveAnyway();
+    expect([contents.open, contents.typed, contents.leave]).toEqual([null, false, null]);
+    expect([hash, at.hash], "the one asked for last").toEqual(["#fleet", "#fleet"]);
+  });
+  it("stays open where the cockpit does", () => {
+    contents.typed = true;
+    link("");
+    expect(contents.open).not.toBeNull();
+    expect(contents.leave).toBeNull();
+  });
 });

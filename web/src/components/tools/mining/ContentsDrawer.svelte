@@ -8,9 +8,10 @@
   import { drawer } from "../../../lib/motion";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC } from "../../../lib/remote.svelte";
-  import { contents } from "../../../lib/toolpanel.svelte";
+  import { closeContents, contents, leaveAnyway } from "../../../lib/toolpanel.svelte";
   import { duration, type ToolsState } from "../../../lib/tools.svelte";
   import { isUnknown } from "../../../lib/toolwords";
+  import Dialog from "../../fleet/Dialog.svelte";
   import ContentsEditor from "./ContentsEditor.svelte";
 
   let { tools, now, ship: first, capture }: { tools: ToolsState; now: number; ship: string; capture: boolean } = $props();
@@ -32,6 +33,7 @@
   });
   $effect(() => {
     if (!dirty) blocked = false;
+    contents.typed = dirty;
   });
   // Removed meanwhile, here or on another device.
   $effect(() => {
@@ -39,7 +41,7 @@
   });
   function close(sure = false) {
     if (dirty && !sure) return void (blocked = true);
-    contents.open = null;
+    closeContents();
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
   }
   function pick(p: { kind: "ship" | "bag"; id: string }) {
@@ -48,7 +50,7 @@
   }
   function onkeydown(e: KeyboardEvent) {
     // (Settings is over it, from its "?": that one closes first.)
-    if (e.key !== "Escape" || e.defaultPrevented || document.documentElement.classList.contains("in-settings")) return;
+    if (e.key !== "Escape" || e.defaultPrevented || contents.leave || document.documentElement.classList.contains("in-settings")) return;
     e.stopPropagation();
     close();
   }
@@ -65,6 +67,18 @@
     <ContentsEditor {m} mats={tools.materials} {target} running={tools.running?.activity === "mining"} writes={asPC() && !tools.newer} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={pick} {capture} timed onsaved={() => close(true)} />
   {/if}
 </div>
+
+{#if contents.leave}
+  <!-- On the way to another view (decision 53C.1). -->
+  {@const stay = () => (contents.leave = null)}
+  <Dialog title={t("tools.leave.title", { tool: t("quarry.contents.update") })} onClose={stay}>
+    <p>{t("tools.leave.text_view", { what: t("quarry.contents.update") })}</p>
+    {#snippet footer()}
+      <button type="button" class="set-btn" onclick={stay}>{t("tools.leave.stay")}</button>
+      <button type="button" class="set-btn danger" onclick={leaveAnyway}>{t("tools.leave.go")}</button>
+    {/snippet}
+  </Dialog>
+{/if}
 
 <style>
   .contents {

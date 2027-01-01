@@ -73,5 +73,41 @@ export function minedIn(m: MiningState, flown: string[]): MShip | null {
 export const playing = (tools: ToolsState, now: number): number => (tools.running ? activeMs(tools.running, now) : 0);
 
 /** Update contents over the cockpit: which ship, and whether to capture as it opens. It's the page's
- * and not the panel's, so a layout that changes by itself never takes what's typed with it. */
-export const contents = $state<{ open: { ship: string; capture: boolean } | null }>({ open: null });
+ * and not the panel's, so a layout that changes by itself never takes what's typed with it. `typed`:
+ * there's something in it that isn't saved. `leave`: where the player is going, while it asks. */
+export const contents = $state<{ open: { ship: string; capture: boolean } | null; typed: boolean; leave: (() => void) | null }>({ open: null, typed: false, leave: null });
+export function closeContents(): void {
+  contents.open = contents.leave = null;
+  contents.typed = false;
+}
+/** Leave the cockpit for another view: Update contents goes with it, for Quarry has an editor of its
+ * own in Tools (decision 53C.1). With something typed it asks first, as leaving Tools does (382.2). */
+export function leaveCockpit(go: () => void): void {
+  if (contents.open && contents.typed) {
+    contents.leave = go;
+    return;
+  }
+  closeContents();
+  go();
+}
+/** The answer was to go. */
+export function leaveAnyway(): void {
+  const go = contents.leave;
+  closeContents();
+  go?.();
+}
+
+/** Where another view is, in the address. */
+const VIEWS = ["#tools", "#fleet", "#ops", "#hangar", "#actions", "#more"];
+/** The address changed, by a link in a panel or by going back: what the page goes by from now on.
+ * While it asks, the address is put back, and the page stays. */
+export function arrive(from: string, show: (hash: string) => void): void {
+  const to = location.hash;
+  if (!VIEWS.includes(to)) return show(to);
+  const put = (hash: string) => history.replaceState(null, "", location.pathname + location.search + hash);
+  leaveCockpit(() => {
+    if (location.hash !== to) put(to);
+    show(to);
+  });
+  if (contents.leave) put(from);
+}
