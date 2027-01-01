@@ -71,6 +71,10 @@ export interface RShip {
   name: string;
   /** You're in it now. */
   aboard: boolean;
+  /** Ore is mined in it or carried by it, so a job can start from it with none recorded (503.1).
+   * An older agent says neither this nor when it was seen last. */
+  quarry?: boolean;
+  seen?: number | null;
   lines: MLine[];
 }
 
@@ -114,6 +118,25 @@ export interface SetupRead {
   taken: number;
   /** What was read so far, to send along with the next capture of the same list (decision 475.1). */
   read?: unknown;
+  /** Where the ship's contents and the terminal don't agree, in SCU (decision 503.1); `was` null: not
+   * recorded. */
+  differs?: Differs[];
+  /** With no session running, the ended one that what's more can be added to. */
+  session?: { id: string; ended: number } | null;
+}
+export interface Differs extends Named {
+  what: string;
+  kind: string;
+  quality: number | null;
+  was: number | null;
+  amount: number;
+}
+
+/** What a job is for was read against a ship's contents again: only its lines are new, and what was
+ * typed or read beside them stays. */
+export function withLines(form: NewJobForm, read: SetupRead, ship: { id: string; lines: MLine[] } | undefined): NewJobForm {
+  const got = withSetup({ ...form, lines: {} }, read, ship);
+  return { ...form, ship: got.ship, lines: got.lines };
 }
 
 /** A new job's form with what was read in it. What wasn't read stays as it was typed; the lines are
@@ -226,6 +249,16 @@ export function refinable(r: RefineryState): { ship: RShip; ore: MLine[]; inert:
       inert: ship.lines.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0),
     }))
     .filter((s) => s.ore.length);
+}
+
+/** The ships a new job can start from: with ore in them, or that ore is mined in or carried by, for
+ * the terminal's list says what's in them. The one to start with is first. */
+export function startable(r: RefineryState): ReturnType<typeof refinable> {
+  const ore = refinable(r);
+  const more = r.ships.filter((s) => s.quarry && !ore.some((o) => o.ship.id === s.id));
+  more.sort((a, b) => Number(b.aboard) - Number(a.aboard) || (b.seen ?? 0) - (a.seen ?? 0));
+  const inert = (s: RShip) => s.lines.filter((l) => l.kind === "inert").reduce((x, l) => x + l.amount, 0);
+  return [...ore.filter((s) => s.ship.aboard), ...ore.filter((s) => !s.ship.aboard), ...more.map((ship) => ({ ship, ore: [], inert: inert(ship) }))];
 }
 
 /** What the agent says of each material's name, by the name: for a table that has only names. */

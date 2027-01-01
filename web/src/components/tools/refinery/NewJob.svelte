@@ -6,6 +6,7 @@
   import CaptureButtons from "../CaptureButtons.svelte";
   import PlaceField from "../PlaceField.svelte";
   import Chips from "./Chips.svelte";
+  import ShipDiffers from "./ShipDiffers.svelte";
   import T from "../../T.svelte";
   import { best, loadOf, WORTH, worksAt } from "../../../lib/bestrefinery";
   import { works } from "../../../lib/refineries.svelte";
@@ -14,7 +15,7 @@
   import { didSayAll } from "../../../lib/didsay";
   import { listed, t, when, whole } from "../../../lib/lang/lang.svelte";
   import { lineKey, oreColour, qualityLabel, scu } from "../../../lib/mining";
-  import { cscu, lineName, parseCscu, parseTime, refinable, refineryCall, withSetup, type NewJobForm, type RefineryState, type SetupRead } from "../../../lib/refinery";
+  import { cscu, lineName, parseCscu, parseTime, refineryCall, startable, withLines, withSetup, type NewJobForm, type RefineryState, type SetupRead } from "../../../lib/refinery";
   import { whatName } from "../../../lib/toolwords";
   import { parseAmount } from "../../../lib/typed";
 
@@ -33,8 +34,8 @@
     ondone: () => void;
   } = $props();
 
-  const ships = $derived(refinable(r));
-  const from = $derived(ships.find((s) => s.ship.id === form.ship) ?? ships.find((s) => s.ship.aboard) ?? ships[0]);
+  const ships = $derived(startable(r));
+  const from = $derived(ships.find((s) => s.ship.id === form.ship) ?? ships[0]);
 
   const at = $derived(form.place ?? r.here ?? "");
   function set(key: string, change: { on?: boolean; amount?: string; out?: string }) {
@@ -89,6 +90,7 @@
   let held = $state(false);
   function pickShip(id: string) {
     if (id === from?.ship.id) return;
+    if (read) return void fit(id);
     held = Object.keys(form.lines).length > 0;
     if (!held) form.ship = id;
   }
@@ -100,17 +102,34 @@
     pc: t("refinery.capture.help.pc", { read: t("quarryform.capture.read"), timed: t("quarryform.capture.timed", { s: String(COUNTDOWN_S) }) }),
     device: t("refinery.capture.help.device"),
   });
-  /** What the last capture read: a long list is scrolled and captured again, and adds up. */
-  let before: unknown = null;
+  /** What the last capture read: a long list is scrolled and captured again, and adds up. With where
+   * the ship's contents aren't the same (decision 503.1). */
+  let read = $state.raw<SetupRead | null>(null);
+  const forShip = (s: SetupRead) => r.ships.find((x) => x.id === s.ship);
+  /** The same against a ship's contents as they are now: another one, or this one once it's updated. */
+  async function fit(ship: string) {
+    const was = read;
+    if (!was) return;
+    error = null;
+    try {
+      const s = (await refineryCall<{ suggestion: SetupRead }>({ action: "fit", ship, read: was.read })).suggestion;
+      if (read !== was) return; // captured again, or cleared, meanwhile
+      read = s;
+      form = withLines(form, s, forShip(s));
+      if (readNote) readNote = { ...readNote, complete: s.complete, notes: didSayAll(s.notes, s.notes_told) };
+    } catch (e) {
+      error = sayOf(e);
+    }
+  }
   let readNote = $state.raw<{ taken: number; complete: boolean; notes: Said[]; bonuses: Record<string, number> } | null>(null);
   async function readScreen(how: How) {
     error = null;
     try {
-      const got = await capturing.run(how, (body) => refineryCall<{ suggestion: SetupRead }>({ ...body, ship: from?.ship.id ?? "", before }));
+      const got = await capturing.run(how, (body) => refineryCall<{ suggestion: SetupRead }>({ ...body, ship: form.ship ?? "", before: read?.read ?? null }));
       if (!got) return;
       const s = got.suggestion;
-      before = s.read ?? null;
-      form = withSetup(form, s, r.ships.find((x) => x.id === s.ship));
+      read = s;
+      form = withSetup(form, s, forShip(s));
       held = false;
       readNote = { taken: s.taken, complete: s.complete, notes: didSayAll(s.notes, s.notes_told), bonuses: s.bonuses ?? {} };
     } catch (e) {
@@ -162,12 +181,12 @@
     form.place = null;
     held = false;
     readNote = null;
-    before = null;
+    read = null;
   }
 </script>
 
 {#if !from}
-  <p class="muted small">{t("refinery.new.none", { tool: t("tool.mining.name") })}</p>
+  <p class="muted small">{t("refinery.new.no_ships", { tool: t("tool.mining.name") })}</p>
 {:else}
   <Chips label={t("refinery.new.from")} value={from.ship.id} onpick={pickShip} options={ships.map((s) => ({ id: s.ship.id, name: s.ship.name, more: t("quarryform.amount.scu", { amount: scu(s.ore.reduce((x, l) => x + l.amount, 0)) }) }))} />
   <div class="capture">
@@ -180,6 +199,7 @@
       {#if bonuses}<p class="small">{t("refinery.capture.bonuses", { bonuses })}</p>{/if}
     </div>
   {/if}
+  {#if read}<ShipDiffers {read} ship={forShip(read)} onchanged={() => fit(from.ship.id)} />{/if}
   <div class="fields">
     <PlaceField bind:value={() => at, (v) => (form.place = v)} label={t("refinery.new.place.label")} first={r.places} />
     {#if better}<p class="better small"><T id={better.away ? "refinery.best.job" : "refinery.best.job_plain"} values={{ place: better.name, percent: t("amount.percent", { n: String(better.more) }), away: whole(better.away ?? 0) }} /></p>{/if}
@@ -212,6 +232,9 @@
       <div class="ln off"><span class="nm inert"><i class="sw" style:background="var(--text-3)"></i>{t("tools.inert")}</span><span class="muted small two r">{t("refinery.new.inert")}</span><span class="num amt">{cscu(from.inert)}</span></div>
     {/if}
   </div>
+  {#if !rows.length && !read}
+    <p class="muted small">{t("refinery.new.ship_empty", { ship: from.ship.name, tool: t("tool.mining.name") })}</p>
+  {/if}
   {#if leftOut.length}
     <p class="set-alert warn">{t("refinery.new.left_out", { names: leftOut.map((x) => lineName(x.l)).join(", "), ship: from.ship.name })}</p>
   {/if}

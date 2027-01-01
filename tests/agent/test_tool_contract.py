@@ -109,6 +109,13 @@ def mining_samples(tools):
     yield from ore_sale_samples(tools, lambda: m.state()["sold_ore"])
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
+    yield {
+        "action": "recount",
+        "target": ship("Prospector"),
+        "lines": [
+            {"what": "Tin", "kind": "ore", "quality": 401, "was": None, "amount": 1.5},
+        ],
+    }
     yield {"action": "ship_lost", "id": ship("Liberator")}
     yield {"action": "undo", "rev": m.rev}
     yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
@@ -142,6 +149,8 @@ def refinery_samples(tools):
         yield {"action": "sales", "most": 40}
         yield {"action": "capture", "ship": ship}
         yield {"action": "read", "ship": ship}
+        rows = [["Gold", True, 640, 250, 100]]
+        yield {"action": "fit", "ship": ship, "read": {"going": 250, "rows": rows}}
         yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
     yield from sale_samples(tools, "refined", lambda: r.state()["sold"])
@@ -355,7 +364,7 @@ QUIET = {
         "sale_read",
         "sales",
     },
-    "refinery": {"capture", "read", "sales"},
+    "refinery": {"capture", "read", "fit", "sales"},
     "shopping": {"plan", "offers", "unsold"},
     "cargo": {
         "look",

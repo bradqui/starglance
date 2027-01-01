@@ -265,8 +265,11 @@ def test_a_digit_read_wrong_is_the_ships_line_and_said():
     hold = (line("Gold", 558, 4.0), *HOLD[1:])
     got = suggest(ships=(ship("hauler", *hold),))
     assert got["notes"] == [
-        "Not in Hauler's contents: Gold 553. Update them in Quarry, then capture again."
+        "Gold read as 553. You have Gold 558. Check which one the game shows.",
+        "In Hauler's contents, but not read: Gold 558. Scroll down in the game and capture again "
+        "to check.",
     ]
+    assert differs(got) == [("Gold", 553, None, 2.16)], "and nothing's taken away for it"
 
 
 def test_a_name_that_cant_be_read_goes_by_its_quality_and_amount():
@@ -281,6 +284,108 @@ def test_ore_whose_quality_was_never_entered():
     assert [(x["what"], x["quality"]) for x in got["lines"]] == [("Quartz", None)]
     two = suggest(ships=(ship("hauler", line("Tin", None, 3.76)),))
     assert two["lines"] == [], "two kinds of tin, and it can't be both"
+    assert all(x["what"] != "Tin" for x in two["differs"]), "it may be this tin: not counted twice"
+    whole = suggest(listed(), ships=(ship("hauler", line("Tin", None, 3.76)),))
+    assert ("Tin", None, 3.76, 0.0) in differs(whole) and ("Tin", 363, None, 2.63) in differs(whole)
+
+
+# ---------------------------------------------------------------- what's in the ship (503.1)
+
+
+def listed(rows=ROWS, *, inert=None, manifest=None, **kw) -> screen.Setup:
+    """The setup with the ship's own total over it: the whole list was read."""
+    setup = parse(rows, **kw)
+    setup.manifest = sum(r.amount or 0 for r in setup.rows) if manifest is None else manifest
+    setup.inert = inert
+    return setup
+
+
+def differs(got: dict) -> list[tuple]:
+    return [(x["what"], x["quality"], x["was"], x["amount"]) for x in got["differs"]]
+
+
+def test_a_ship_thats_as_the_terminal_says_has_nothing_to_update():
+    assert suggest(listed(inert=939))["differs"] == [], "the terminal's rounding is no difference"
+
+
+def test_each_line_that_differs_says_what_it_was_and_is():
+    hold = (line("Gold", 553, 2.0), *HOLD[2:4], line("Inert material", None, 9.0, "inert"))
+    got = suggest(listed(inert=939), ships=(ship("hauler", *hold),))
+    assert differs(got) == [
+        ("Gold", 553, 2.0, 2.16),
+        ("Gold", 892, None, 1.37),
+        ("Tin", 787, None, 1.13),
+        ("Inert material", None, 9.0, 9.39),
+    ]
+    assert got["notes"] == []
+    assert suggest(listed(), ships=(ship("hauler", *HOLD),))["differs"] == [], "inert wasn't read"
+
+
+def test_ore_is_only_taken_away_when_the_whole_list_was_read():
+    ships = (ship("hauler", *HOLD, line("Iron", 12, 1.0)),)
+    assert differs(suggest(listed(), ships=ships)) == [("Iron", 12, 1.0, 0.0)]
+    said = "In Hauler's contents, but not read: Iron 12. Scroll down in the game and capture again"
+    for setup in (listed(manifest=900), parse(), listed([("GXXD (ORE)", 1, 5, 2), *ROWS[1:]])):
+        got = suggest(setup, ships=ships)
+        assert all(x["amount"] for x in got["differs"])
+    assert suggest(listed(manifest=900), ships=ships)["notes"][0].startswith(said)
+    less = suggest(parse(), ships=(ship("hauler", line("Gold", 553, 5.0), *HOLD[1:]),))
+    assert differs(less) == [("Gold", 553, 5.0, 2.16)], "less of a line that was read is one"
+
+
+def test_a_line_matched_one_digit_off_isnt_corrected():
+    got = suggest(listed(), ships=(ship("hauler", line("Gold", 558, 2.16), *HOLD[1:]),))
+    assert got["differs"] == []
+    assert got["notes"] == ["Gold 553 matched to Gold 558 in Hauler."]
+
+
+def test_what_isnt_sure_is_never_put_in_the_ship():
+    rows = [("GXXD (ORE)", 553, 216, 105), *ROWS[1:]]
+    got = suggest(listed(rows), ships=(ship("hauler", *HOLD[1:]),))
+    assert got["differs"] == []
+    assert got["notes"][0].startswith("Not in Hauler's contents: Gxxd 553. Update them in Quarry")
+
+
+def test_ore_thats_in_a_job_already_isnt_in_the_ship_again():
+    """The terminal shows it until the order is confirmed in the game."""
+    gone = {
+        **ship("hauler", *HOLD[2:]),
+        "refining": [line("Gold", 553, 2.163), line("Gold", 892, 1.37)],
+    }
+    got = suggest(listed(), ships=(gone,))
+    assert got["differs"] == [] and got["notes"] == ["In a job already: Gold 553 and Gold 892."]
+    part = ship("hauler", line("Gold", 553, 1.0), *HOLD[1:])
+    got = suggest(listed(), ships=({**part, "refining": [line("Gold", 553, 1.16)]},))
+    assert got["differs"] == []
+    got = suggest(listed(), ships=({**part, "refining": [line("Gold", 553, 0.5)]},))
+    assert differs(got) == [("Gold", 553, 1.0, 2.16)], "another amount is other ore"
+
+
+def test_a_ship_with_nothing_recorded_gets_all_of_it():
+    empty = {**ship("mole"), "quarry": True, "seen": 5}
+    got = suggest(listed(inert=939), ships=(empty,))
+    assert got["ship"] == "mole" and got["lines"] == [] and got["notes"] == []
+    assert [x[:2] for x in differs(got)][-1] == ("Inert material", None) and len(differs(got)) == 6
+    # Another ship's ore isn't on the terminal, so it isn't that one, whichever was read first.
+    other = {**ship("other", line("Iron", 12, 4.0)), "quarry": True, "seen": 1}
+    assert suggest(listed(), ships=(other, empty))["ship"] == "mole"
+    theirs = suggest(listed(), ships=(other, empty), picked="other")
+    assert theirs["ship"] == "other", "the player's own choice stays"
+    assert "None of Other's ore is on the terminal. Check the ship." in theirs["notes"]
+    vague = ship("vague", line("Quartz", None, 1.0))
+    assert suggest(listed(), ships=(vague, empty), picked="mole")["ship"] == "mole"
+
+
+def test_all_of_it_comes_back_from_the_page_for_another_ship():
+    setup = listed(inert=939)
+    again = screen.restored(json.loads(json.dumps(screen.carried(setup))))
+    assert again == setup
+    second = parse(BELOW)
+    screen.go_on(second, screen.carried(setup))
+    assert (second.manifest, second.inert) == (2145, 939)
+    for odd in (None, [], {}, {"rows": []}, {"rows": [[1, 2]]}):
+        with pytest.raises(ValueError):
+            screen.restored(odd)
 
 
 def test_what_wasnt_read_is_said():
