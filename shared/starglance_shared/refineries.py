@@ -50,6 +50,7 @@ class Refineries:
         for y in yields:
             self._bonus.setdefault(y["at"], []).append(y)
         self.shops = [s for s in shops if s["id"] in self._bonus]
+        self._every = {s["id"]: s for s in shops}
 
         self._ways: dict[tuple[int, int], int] = {}
         systems = {o: s["system"] for s in shops if (o := s.get("orbit"))}
@@ -161,6 +162,13 @@ class Refineries:
                 if hits:
                     break
         return out
+
+    def apart(self, where: Location | None, shop: int) -> int | None:
+        """How far any shop is, in Gm: None in another system, or when it isn't known."""
+        here, there = self.at(where), self._every.get(shop)
+        if here is None or there is None or here.system != there["system"]:
+            return None
+        return self._away(here, there)
 
     def _away(self, here: Spot, shop: dict) -> int | None:
         """In Gm: 0 in the same orbit, None when it isn't known."""

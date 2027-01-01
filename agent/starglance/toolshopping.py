@@ -45,6 +45,7 @@ import uuid
 from collections import Counter, defaultdict
 
 from starglance_shared.prices import CRAFT, LOOT, MATERIALS, SHIPS, Catalog, Thing, games_own, same
+from starglance_shared.refineries import Refineries
 
 from .errors import Did, Invalid, Names, did, plain, sentences
 from .toolblueprints import Known
@@ -234,6 +235,11 @@ class Shopping(Changing):
     def _catalog(ask: Ask) -> Catalog | None:
         """The public price lists, joined, when this PC has them."""
         return getattr(getattr(ask.desk, "lists", None), "catalog", None)
+
+    @staticmethod
+    def _distances(ask: Ask) -> Refineries | None:
+        """How far places are, as Best refinery has it (decision 469.2)."""
+        return getattr(getattr(ask.desk, "lists", None), "refineries", None)
 
     # -- lists
 
@@ -2042,6 +2048,10 @@ class Shopping(Changing):
             if catalog is not None
             else {}
         )
+        if (ways := self._distances(ask)) is not None:
+            for o in offers.values():
+                if (away := ways.apart(where, o["at"])) is not None:
+                    o["away"] = away
         cost = sum(
             offers[key]["price"] * offers[key]["buys"]
             for key, _, _, _ in wants
