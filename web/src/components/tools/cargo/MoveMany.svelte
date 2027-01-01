@@ -1,6 +1,6 @@
 <script lang="ts">
-  // Where the picked things are now (decision 500.1): beside the list, or on a page of its own on a
-  // phone. One change, with one Undo in the result line.
+  // Where the picked things are now (decision 500.1), after Move…: beside the list, or on a page of
+  // its own on a phone. One change, with one Undo in the result line.
   import { amount, called, type CargoState, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -31,7 +31,7 @@
 
 <div class="top">
   <h2 class="title">{t("ledger.many.title", { n: rows.length })}</h2>
-  {#if back}<button type="button" class="set-btn" onclick={onclose}>{t("kit.back")}</button>{/if}
+  <button type="button" class="set-btn" onclick={onclose}>{back ? t("kit.back") : t("kit.close")}</button>
 </div>
 {#if !rows.length}
   <p class="note">{t("ledger.many.hint")}</p>
