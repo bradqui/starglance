@@ -21,15 +21,13 @@ export interface ToolPage {
   /** It keeps no records, so it's shown even when they can't be opened, and what's said about
    * them isn't said over it (decision 287.5). */
   recordless?: boolean;
-  /** Uses the whole window, past the settings pages' width. */
-  wide?: boolean;
 }
 
 export const PAGES: Record<ToolId, ToolPage> = {
   mining: { page: MiningPage, sessions: true, devices: true },
   refinery: { page: RefineryPage, sessions: false, devices: true },
-  finder: { page: FinderPage, sessions: false, recordless: true, wide: true },
-  shopping: { page: ShoppingPage, sessions: false, devices: true, wide: true },
-  spacedock: { page: SpacedockPage, sessions: false, devices: true, recordless: true, wide: true },
-  cargo: { page: CargoPage, sessions: false, devices: true, wide: true },
+  finder: { page: FinderPage, sessions: false, recordless: true },
+  shopping: { page: ShoppingPage, sessions: false, devices: true },
+  spacedock: { page: SpacedockPage, sessions: false, devices: true, recordless: true },
+  cargo: { page: CargoPage, sessions: false, devices: true },
 };

@@ -86,6 +86,8 @@
   --radius-chip: 3px;
   --border-w: 1px;
   --gap: 8px;
+  /* inside a panel (PanelFrame, and every tool's: components/tools/panels.css) */
+  --panel-pad: 8px 11px 10px;
   --font: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Inter", Roboto, sans-serif;
   --font-display: var(--font);
   --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;

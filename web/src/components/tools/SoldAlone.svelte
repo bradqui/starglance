@@ -63,7 +63,6 @@
 <style>
   .told {
     flex: none;
-    padding: 10px 12px;
     font-size: 0.88rem;
   }
   .sales {

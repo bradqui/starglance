@@ -46,6 +46,7 @@
   import Destroyed from "./Destroyed.svelte";
   import PhonePick from "../PhonePick.svelte";
   import T from "../T.svelte";
+  import "./panels.css";
 
   let {
     tools,
@@ -284,7 +285,7 @@
   </Dialog>
 {/if}
 
-<section class="tools" class:framed class:own={ownNow || page.recordless} class:wide={page.wide} aria-label={page.recordless ? name : t("tools.label", { tool: name })}>
+<section class="tools" class:framed class:own={ownNow || page.recordless} aria-label={page.recordless ? name : t("tools.label", { tool: name })}>
   {#if phone.on && TOOLS.length > 1}
     <!-- Over everything, so a tool that keeps no records can be reached when the records can't
          be opened (decision 287.5). -->
@@ -398,15 +399,17 @@
     font-size: 0.86rem;
     color: var(--text-2);
   }
-  .tools.wide {
-    max-width: none;
-  }
   .tools {
     width: 100%;
     box-sizing: border-box;
+  }
+  /* What isn't a tool's page: why there's none, and settings, which have no use for a wide screen. */
+  .tools:not(.own) {
     max-width: 1280px;
-    margin: 14px auto 24px;
-    padding: 0 12px;
+    margin-inline: auto;
+  }
+  :global(html:not(.phone)) .tools.own > .set-page {
+    gap: var(--gap);
   }
   /* On a phone: the page's own margins and no more, as Fleet has them (decision 417.2). */
   :global(html.phone) .tools {
@@ -414,14 +417,11 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--gap);
-    margin: 0;
-    padding: 0;
   }
   /* Framed, a tool with a page of its own lays it out to the screen; another scrolls here. */
   .tools.framed {
     height: 100%;
     min-height: 0;
-    margin-block: 0;
     overflow-y: auto;
   }
   .tools.framed.own {
@@ -434,7 +434,6 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
   }
   .wait {
     color: var(--text-3);

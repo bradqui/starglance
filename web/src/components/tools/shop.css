@@ -3,7 +3,6 @@
 .shop {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
   min-width: 0;
   min-height: 0;
 }
@@ -84,7 +83,6 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
 }
 .shop .cols.open {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -96,12 +94,7 @@
   grid-template-columns: 230px minmax(0, 1.15fr) minmax(0, 1fr);
 }
 .shop .card {
-  min-width: 0;
   min-height: 0;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px;
 }
 .shop .side,
 .shop .detail {

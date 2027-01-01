@@ -3,6 +3,7 @@
   // summary; a card for each refinery with its jobs, the soonest first, and what's been
   // collected there; by material and quality; and one editor on what's picked, beside them
   // where there's room, else a dialog (a sheet on a phone). A standing tool: no session.
+  import { bar } from "../../../lib/bar";
   import { placeSaid } from "../../../lib/cargo";
   import { untrack } from "svelte";
   import { sayOf, type Said } from "../../../lib/actions/said";
@@ -60,6 +61,9 @@
   type Pick = { kind: "new" } | { kind: "job" | "stock"; id: string };
   let width = $state(0);
   const wide = $derived(!phone.on && width >= 900);
+  /** There's something for the column of amounts and of what's over. */
+  const over = $derived(rows.length > 0 || r.sales.length > 0 || r.done.length > 0);
+  const more = $derived(!phone.on && width >= 1400 && over);
   // What's typed is the page's, not the form's: turning a tablet draws the form again, in the
   // column or in a dialog, and nothing typed may go with the old one.
   let form = $state<NewJobForm>(
@@ -175,7 +179,7 @@
   </button>
 {/snippet}
 
-<div class="refinery" class:framed bind:clientWidth={width}>
+<div class="refinery panels" class:framed bind:clientWidth={width}>
   <SoldAsk seen={r.sold ?? []} {now} {writes} busy={answering} onsay={(body) => void answer(body)} />
   <section class="card panel-frame summary" aria-label={t("tool.refinery.name")}>
     <div class="row"><span class="label">{t("tool.refinery.name")}</span>{#if r.here}<span class="small at">{t("refinery.here", { place: r.here })}</span>{/if}</div>
@@ -195,8 +199,9 @@
     </div>
   </section>
 
-  <div class="split" class:open={wide}>
-    <div class="left">
+  <div class="split panels" class:open={wide} class:more>
+    <div class="left panels" class:scrolls={framed && !more} use:bar>
+      <div class="col panels" class:scrolls={framed && more} use:bar>
       <BestRefinery {r} {host} {slots} />
       <section class="card panel-frame" aria-label={t("refinery.places.title")}>
         <div class="row">
@@ -241,6 +246,9 @@
         <div class="result" aria-live="polite">{#each resultLines as l, i (i)}<p>{l()}</p>{/each}</div>
       </section>
 
+      </div>
+      {#if over}
+      <div class="col panels" class:scrolls={framed && more} use:bar>
       {#if rows.length}
         <section class="card panel-frame" aria-label={t("refinery.matrix.label")}>
           <span class="label">{t("refinery.matrix.title")}</span>
@@ -265,11 +273,11 @@
 
       {#if r.sales.length}
         {#if undoError}<p class="set-alert warn">{undoError()}</p>{/if}
-        <Sales sales={r.sales} count={r.sales_count} {now} {writes} onundo={undoSale} onolder={(most) => refineryCall<SalesPart>({ action: "sales", most })} />
+        <div class:card={!phone.on} class:panel-frame={!phone.on}><Sales sales={r.sales} count={r.sales_count} {now} {writes} onundo={undoSale} onolder={(most) => refineryCall<SalesPart>({ action: "sales", most })} /></div>
       {/if}
 
       {#if r.done.length}
-        <Group title={t("refinery.done.title")}>
+        <div class:card={!phone.on} class:panel-frame={!phone.on}><Group title={t("refinery.done.title")}>
           {#each r.done as j (j.id)}
             {@const got = j.lines.reduce((x, l) => x + (l.got ?? 0), 0)}
             {@const e = expected(j.lines)}
@@ -288,7 +296,9 @@
               {#if j.early}<span class="chip">{t("refinery.done.early")}</span>{/if}
             </Row>
           {/each}
-        </Group>
+        </Group></div>
+      {/if}
+      </div>
       {/if}
     </div>
 
@@ -311,17 +321,11 @@
   .refinery {
     display: flex;
     flex-direction: column;
-    gap: 12px;
   }
   .card {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-width: 0;
   }
   .row {
     display: flex;
@@ -367,19 +371,25 @@
   .split {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
     align-items: start;
   }
   .split.open {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   }
-  .left {
+  /* On a big screen the amounts and what's over have a column of their own, as in Quarry. */
+  .split.open.more {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .left,
+  .col {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-width: 0;
   }
-  /* Framed (decision 293.4): the summary stays, and each column scrolls by itself. */
+  .split.more > .left,
+  .split:not(.more) .col {
+    display: contents;
+  }
+  /* Framed (decision 293.4): the summary stays, and each column scrolls by itself (panels.css). */
   .framed {
     flex: 1;
     min-height: 0;
@@ -393,13 +403,10 @@
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
-  .framed .left,
   .framed .ed {
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-width: thin;
   }
-  .framed .left > :global(*),
   .framed .ed > :global(*) {
     flex: none;
   }

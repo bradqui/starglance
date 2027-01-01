@@ -483,7 +483,7 @@
 
 {#snippet boarded()}{#if s?.boarded}<Boarded s={s.boarded} {now} {writes} busy={cargo.busy} onsay={(body) => void changeCargo(body)} onseen={(id) => void boardedSeen(id)} />{/if}{/snippet}
 
-<div class="shop cargo" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop cargo panels" class:single class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{host.socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none")}</p>
   {:else if things && !past && !kind && !sel && !all.length && !goneN && !s.gone_past && !bps?.have.some((b) => b.by !== "start") && !bps?.unsure.length && !reps?.tracks.length && !reps?.unsure.length && !(shop && inAll(shop) + learned.length + shop.past + shop.back.length)}
@@ -524,7 +524,7 @@
       <SoldAsk seen={sales.seen} {now} {writes} {all} auto={shop?.sales === "auto"} busy={cargo.busy} onsay={(body) => void changeCargo(body, sales.asker(String(body.id)))} />
       <SoldAlone sales={shop?.by_itself ?? []} {now} {writes} busy={cargo.busy} onundo={(id) => void changeCargo({ action: "sale_back", id })} onseen={(id) => void salesSeen(id)} />
     {/if}
-    <div class="cols" class:aside class:open={panel && !single}>
+    <div class="cols panels" class:aside class:open={panel && !single}>
       {#if aside}{@render filters()}{/if}
 
       {#if listShown && tracks}

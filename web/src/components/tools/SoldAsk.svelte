@@ -109,10 +109,7 @@
     justify-content: space-between;
     gap: 10px 20px;
     flex: none;
-    padding: 10px 12px;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    background: var(--panel);
+    border-color: var(--accent);
     font-size: 0.9rem;
   }
   .words {
