@@ -27,6 +27,7 @@ from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PICKUP, RECEI
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask
 from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
+from .toolmany import moving
 from .toolmaterials import COMMODITIES, ORE, QUALITY_MAX, unknown_ore
 from .toolsales import price_of
 from .toolships import Aboard, Destroyed, pods
@@ -1901,6 +1902,10 @@ class Cargo(Changing):
             return Said(said, "holding", eid, data, eid)
 
         return self._change("moved", work)
+
+    def do_move_many(self, ask: Ask) -> dict:
+        """Several at once, whole, to one place (decision 500.1)."""
+        return self._change("moved", moving(self, ask, _called, _moved_said))
 
     def do_used(self, ask: Ask) -> dict:
         if (h := self._mine(ask))["kind"] == "ship":

@@ -13,6 +13,7 @@
   import { askFactions, findTracks, findUntold, type Faction, type RankRead } from "../../../lib/reputation";
   import { lists, openLists } from "../../../lib/lists.svelte";
   import { qualityLabel } from "../../../lib/mining";
+  import { ofAll, ofRow, rowsOf, stuck, tick, ticked } from "../../../lib/many";
   import { leftOff } from "../../../lib/leftoff.svelte";
   import { phone } from "../../../lib/phone.svelte";
   import { asPC, view } from "../../../lib/remote.svelte";
@@ -42,9 +43,12 @@
   import Folded from "./Folded.svelte";
   import HowLong from "./HowLong.svelte";
   import Mark from "./Mark.svelte";
+  import MoveMany from "./MoveMany.svelte";
   import Reputation from "./Reputation.svelte";
   import ReputationDetail from "./ReputationDetail.svelte";
   import ThingDetail from "./ThingDetail.svelte";
+  import TickBar from "./TickBar.svelte";
+  import TickRow from "./TickRow.svelte";
   import Tracked from "./Tracked.svelte";
 
   let { state: part, host }: { state: CargoState | undefined; host: ToolHostInfo } = $props();
@@ -296,6 +300,21 @@
 
   // Changes (decision 356.4): on the PC, and from a device with Full control (356.5).
   const writes = $derived(host.writes);
+  // Several picked, to be moved at once (decision 500.1): null while rows open what they are. What's
+  // picked stays so through every filter and search, and whatever's gone meanwhile drops out.
+  let many = $state.raw<ReadonlySet<string> | null>(null);
+  let moving = $state(false);
+  const picks = $derived(many && s && writes && things && !gone ? new Set([...many].filter((id) => by.has(id))) : null);
+  const rowsNow = $derived(grouped ? heads.flatMap((h) => h.rows) : flat);
+  const allNow = $derived(picks ? ofAll(rowsNow, by) : []);
+  const inList = $derived(new Set(picks ? [...rowsNow.flatMap((r) => r.parts.map((x) => x.id)), ...(at?.ship ? [at.ship.id] : [])] : []));
+  function select(on: boolean) {
+    many = on ? new Set() : null;
+    moving = false;
+    sel = null;
+    cargo.said = null;
+  }
+  const put = (ids: string[], on: boolean) => (many = tick(picks ?? new Set(), ids, on));
   /** Lists are Requisitions' to change (290.6): a blueprint's item goes on one from here. */
   const adds = $derived(host.may("shopping") && !!host.part("shopping"));
   $effect(() => {
@@ -336,6 +355,8 @@
     past = to.past ?? "";
     sel = null;
     ticking = false;
+    moving = false;
+    if (past || (kind && !placed(kind))) many = null;
     mostGone = STEP;
   }
   /** Where always works: a kind that's in no place, or a page of the past, makes way. */
@@ -379,31 +400,40 @@
   let width = $state(0);
   const single = $derived(phone.on || (width > 0 && width < 700));
   const aside = $derived(!single && width >= 1000);
-  const panel = $derived(!tracks && (sel?.is === "thing" ? !!same : !!sel));
+  const panel = $derived(picks ? !single || moving : !tracks && (sel?.is === "thing" ? !!same : !!sel));
   const listShown = $derived(!(single && panel));
 
   // A phone shows one or the other.
   let root = $state<HTMLElement | null>(null);
   leftOff({
-    open: () => (single && panel ? (sel?.is === "thing" ? same!.key : sel!.key) : null),
-    row: (key) => root?.querySelector(`[data-row="${CSS.escape(key)}"]`) ?? root?.querySelector(`[data-ids~="${CSS.escape(key)}"]`),
+    open: () => (single && panel ? (picks ? "many" : sel?.is === "thing" ? same!.key : sel!.key) : null),
+    row: (key) => (key === "many" ? root?.querySelector(".item.tick.on") : null) ?? root?.querySelector(`[data-row="${CSS.escape(key)}"]`) ?? root?.querySelector(`[data-ids~="${CSS.escape(key)}"]`),
   });
 </script>
 
-{#snippet row(x: Same, there: boolean)}
+{#snippet cells(x: Same, there: boolean)}
   {@const it = x.first}
-  <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => (sel = picked("thing") === x.key || (lit(x) && x.parts.length === 1) ? null : { is: "thing", key: x.key })}>
-    <Mark thing={it} known={known[it.id]} />
-    <span class="what">
-      <span class="name">{nameSaid(called(x), categorySaid(known[it.id]?.section ?? "", known[it.id]?.category ?? ""), known[it.id]?.twin)}</span>
-      <span class="sub">{[it.kind === "inert" ? "" : isCommodity(it) ? kindSaid(it) : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
-      {#if there}<span class="sub">{spread(x)}</span>{/if}
-    </span>
-    <span class="cost">
-      {#if it.name === null || x.parts.length > 1}<span class="price num">{amount(it, x.n)}</span>{/if}
-      {#if gone}<span class="chip">{goneSaid(it.state)}</span>{:else if x.parts.some((p) => p.counted)}<span class="chip waychip listed">{t("ledger.row.listed")}</span>{/if}
-    </span>
-  </button>
+  <Mark thing={it} known={known[it.id]} />
+  <span class="what">
+    <span class="name">{nameSaid(called(x), categorySaid(known[it.id]?.section ?? "", known[it.id]?.category ?? ""), known[it.id]?.twin)}</span>
+    <span class="sub">{[it.kind === "inert" ? "" : isCommodity(it) ? kindSaid(it) : (known[it.id]?.category ?? kindSaid(it)), it.quality !== null ? t("ledger.row.quality", { q: qualityLabel(it.quality) }) : "", !gone && x.parts.every(isFitted) ? t("ledger.row.fitted") : "", gone && it.t ? age(it.t, now) : ""].filter(Boolean).join(" · ")}</span>
+    {#if there}<span class="sub">{spread(x)}</span>{/if}
+  </span>
+  <span class="cost">
+    {#if it.name === null || x.parts.length > 1}<span class="price num">{amount(it, x.n)}</span>{/if}
+    {#if gone}<span class="chip">{goneSaid(it.state)}</span>{:else if x.parts.some((p) => p.counted)}<span class="chip waychip listed">{t("ledger.row.listed")}</span>{/if}
+  </span>
+{/snippet}
+
+{#snippet row(x: Same, there: boolean)}
+  {#if picks}
+    {@const ids = ofRow(x, by)}
+    <TickRow key={x.key} state={ticked(ids, picks)} why={ids.length ? "" : stuck(x.first, by)} ontick={(on) => put(ids, on)}>{@render cells(x, there)}</TickRow>
+  {:else}
+    <button type="button" class="item pictured" data-row={x.key} data-ids={x.parts.length < 20 ? x.parts.map((p) => p.id).join(" ") : null} class:on={lit(x)} aria-pressed={lit(x)} onclick={() => (sel = picked("thing") === x.key || (lit(x) && x.parts.length === 1) ? null : { is: "thing", key: x.key })}>
+      {@render cells(x, there)}
+    </button>
+  {/if}
 {/snippet}
 
 {#snippet unsaid(is: "print" | "faction", name: string, sub: string)}
@@ -437,7 +467,7 @@
         {#if !tracks}<input class="set-input search" type="search" placeholder={finds} aria-label={finds} autocomplete="off" spellcheck="false" bind:value={q} />{/if}
         {#if !aside}{@render filters()}{/if}
         <span class="does">
-          {#if writes}
+          {#if writes && !picks}
             {#if !past && !stands && !(prints && ticking)}<button type="button" class="set-btn" aria-label={prints ? t("ledger.add.blueprints") : null} onclick={openAdd}>{prints && !single ? t("ledger.add.blueprints") : t("ledger.add.button")}</button>{/if}
             <button type="button" class="set-btn" disabled={!s.undo || cargo.busy} title={s.undo ? undoSaid(s.undo) : t("ledger.undo.none")} onclick={() => s.undo && undo(s.undo.rev)}>{t("ledger.undo.button")}</button>
           {/if}
@@ -485,13 +515,25 @@
               <h2 class="title">{heading}{#if beside}<span class="muted about">{beside}</span>{/if}</h2>
               {#if gone}
                 <HowLong days={s.days} {writes} />
-              {:else if !at}
+              {:else}
+              <span class="does">
+              {#if !at}
                 <span class="view-tabs small" role="radiogroup" aria-label={t("ledger.group.label")} use:snug>
                   <button type="button" role="radio" class="tap" class:on={tab === "where"} aria-checked={tab === "where"} onclick={() => ((tab = "where"), (sel = null))}>{t("ledger.group.where")}</button>
                   <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => ((tab = "what"), (sel = null))}>{t("ledger.group.what")}</button>
                 </span>
               {/if}
+              {#if picks}<button type="button" class="set-btn small" onclick={() => select(false)}>{t("kit.done")}</button>
+              {:else if writes && !nothing}<button type="button" class="set-btn small" onclick={() => select(true)}>{t("ledger.many.select")}</button>{/if}
+              </span>
+              {/if}
             </div>
+            {#if picks}
+              <div class="does">
+                <button type="button" class="set-btn small" disabled={ticked(allNow, picks) === "all" || !allNow.length} title={t("ledger.many.group.title")} onclick={() => put(allNow, true)}>{t("ledger.many.all")}</button>
+                <button type="button" class="set-btn small" disabled={!picks.size} onclick={() => (many = new Set())}>{t("ledger.many.clear")}</button>
+              </div>
+            {/if}
             {#if also.length}
               <div class="does">
                 {#each also as x (x.id)}<button type="button" class="set-btn small" onclick={() => show({ past: x.id, kind })}>{x.more ? t("ledger.also.more", { page: x.label, n: String(x.n) }) : t("ledger.also.some", { page: x.label, n: String(x.n) })}</button>{/each}
@@ -501,7 +543,9 @@
           <div class="list">
             {#if grouped}
               {#each heads as { x, rows } (x.key)}
+                {@const ids = picks ? ofAll(rows, by) : []}
                 <h3 class="group">
+                  {#if picks && ids.length}<label class="all" title={t("ledger.many.group.title")}><input class="set-check" type="checkbox" aria-label={t("ledger.many.group.label", { name: x.name })} checked={ticked(ids, picks) === "all"} indeterminate={ticked(ids, picks) === "some"} onchange={(e) => put(ids, e.currentTarget.checked)} /></label>{/if}
                   <button type="button" class="link" onclick={() => toWhere(x.key)}>{x.name}</button><span class="note">{about(x)}</span>
                 </h3>
                 {#each rows as r (r.key)}{@render row(r, false)}{/each}
@@ -521,7 +565,7 @@
               {#if at?.ship && !searching && !kind}{@render row({ key: at.ship.id, first: at.ship, n: 1, parts: [at.ship] }, true)}{/if}
               {#each flat as x (x.key)}{@render row(x, !at)}{/each}
             {/if}
-            {#if whole}
+            {#if whole && !picks}
               {#if searching ? inFold(folds.print) : folds.print.of || folds.print.asks.length}
                 <Folded label={sortName(BLUEPRINTS)} n={inFold(folds.print)} of={folds.print.of} asks={bps!.unsure.length} {searching} onanswer={() => ((q = ""), toKind(BLUEPRINTS))}>
                   {#if searching}{#each folds.print.asks.slice(0, FEW) as u (u.name)}{@render unsaid("print", u.name, t("ledger.fold.print_ask"))}{/each}{/if}
@@ -555,7 +599,11 @@
       {/if}
 
       {#if panel}
-        {#if sel?.is === "buy"}
+        {#if picks}
+          <section class="card panel-frame detail" aria-label={t("ledger.many.title", { n: 0 })}>
+            <MoveMany {s} picked={picks} shown={inList} ships={holds} {here} back={single} onmoved={() => ((many = null), (moving = false))} onclose={() => ((moving = false), (cargo.said = null))} />
+          </section>
+        {:else if sel?.is === "buy"}
           <section class="card panel-frame detail" aria-label={t("ledger.picked")}>
             <BoughtDetail p={bill} s={shop!} rows={everyPurchase} {all} {now} back={single} {writes} ships={holds} {here} onthing={openThing} onclose={() => (sel = null)} />
           </section>
@@ -579,6 +627,7 @@
       {/if}
     </div>
   {/if}
+  {#if s && picks && single && !moving}<TickBar n={rowsOf(s, picks).length} onmove={() => ((moving = true), (cargo.said = null))} />{/if}
   <!-- One for every view: the first thing added swaps an empty page for the list, and says so. -->
   {#if s && adds && spoke === "shopping"}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />
   {:else if s && writes}<Said tool={cargo} onundo={undo} />{/if}
@@ -613,6 +662,18 @@
     gap: 2px 10px;
     margin: 14px 8px 2px;
     font-size: 0.9rem;
+  }
+  .all {
+    align-self: center;
+    display: inline-grid;
+    place-items: center;
+  }
+  @media (pointer: coarse) {
+    .all {
+      min-width: 44px;
+      min-height: 44px;
+      margin-left: -7px;
+    }
   }
   .ask {
     color: var(--warn);

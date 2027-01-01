@@ -219,6 +219,7 @@ def cargo_samples(tools):
     yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
     shield = mine("Example Shield")
     yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "move_many", "ids": [shield], "place": "Area18"}
     yield {"action": "destroyed", "id": mine("Example Hauler")}
     yield {"action": "not_destroyed", "asked": "x"}
     yield {"action": "used", "id": shield, "amount": 1}
