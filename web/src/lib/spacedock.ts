@@ -8,6 +8,7 @@ import { ask } from "./lists.svelte";
 import { sortWord, statOrder, statRows, written, type PartStats } from "./partstats";
 import type { UndoState } from "./tools.svelte";
 import type { Sentence } from "./told";
+import { headChanges, headSums, type MiningHead } from "./mininglaser";
 
 export interface DockShips {
   ships: { cls: string; name: string; maker: string }[];
@@ -80,6 +81,8 @@ export interface DockShip {
   /** What its parts come to, and what they do as it comes: `"<kind>.<figure>"`. */
   totals: Totals;
   stock: Totals;
+  /** Its mining lasers, each by itself (decision 531.1). */
+  heads: MiningHead[];
   /** What it wears with this loadout; null: the paint it comes in (decision 386.1). */
   livery: { id: string; name: string } | null;
   /** How many are made for it. */
@@ -183,7 +186,10 @@ export function coatOf(ship: DockShip, pick: Pick<DockPick, "at" | "part" | "pai
 const get = <T>(path: string, signal: AbortSignal) => ask<T>(`/api/spacedock/${path}`, { signal, cache: "no-store" });
 export const dockShips = (signal: AbortSignal) => get<DockShips>("ships", signal);
 /** Picks a ship: the PC may then ask FleetYards for its mounts, if that's switched on. */
-export const dockShip = (cls: string, loadout: string, ship: string, signal: AbortSignal) => get<DockShip>(`ship?${new URLSearchParams({ cls, loadout, ship })}`, signal);
+export async function dockShip(cls: string, loadout: string, ship: string, signal: AbortSignal): Promise<DockShip> {
+  const it = await get<DockShip>(`ship?${new URLSearchParams({ cls, loadout, ship })}`, signal);
+  return { ...it, totals: { ...it.totals, ...headSums(it.heads) } };
+}
 export const dockFits = (cls: string, at: string, loadout: string, ship: string, signal: AbortSignal) => get<Fitting>(`fits?${new URLSearchParams({ cls, at, loadout, ship })}`, signal);
 export const dockLiveries = (cls: string, loadout: string, signal: AbortSignal) => get<{ prices: boolean; liveries: Livery[] }>(`fits?${new URLSearchParams({ cls, at: LIVERY, loadout })}`, signal);
 
@@ -563,7 +569,7 @@ export function changedRows(now: Totals, was: Totals): TotalRow[] {
   const rows = totalRows(now, was).map((r) => ({ ...r, label: maybe(`spacedock.changed.${ids.get(r.key)}`) ?? maybe(`spacedock.short.${ids.get(r.key)}`) ?? r.label }));
   const [a, b] = [now.uncounted ?? 0, was.uncounted ?? 0];
   if (a !== b) rows.push({ key: "uncounted", label: t("spacedock.totals.uncounted"), value: n(a), diff: `${a > b ? "+" : "−"}${n(Math.abs(a - b))}`, beside: 0 });
-  return rows.filter((r) => r.diff);
+  return [...rows.filter((r) => r.diff), ...headChanges(now, was)];
 }
 /** A ship in a line, the maker first. Its size is FleetYards' word for it, an id here: one the
  * page has no words for is shown as it came, with a capital. */
