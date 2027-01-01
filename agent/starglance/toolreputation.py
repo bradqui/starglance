@@ -14,6 +14,8 @@ gained, and never calls it the game's figure.
 - **Your rank is what you say it is,** and so is your reputation, when you know it. What you
   gained since then says about how much is left to the next rank, and when you should have it:
   the player is asked, and it's never changed by itself.
+- **Until you say, it's a guess** (``_guess``): as if the contracts here were your first for that
+  faction. It's worked out each time and never recorded, so whatever you say takes its place.
 - **Nothing is kept of a contract that has no reputation.** One from another player can have
   their name in its title, so a title is only kept once it's known to be the game's.
 """
@@ -345,9 +347,10 @@ class Reputation:
         your rank starts; None when only a rank below 0 was said, where nobody knows where you
         are. ``left`` is about how much there is to the next rank; None then too, and at the
         highest. ``exact``: you typed it, and nothing came since. ``should``: what you gained
-        since is enough for this one."""
+        since is enough for this one. ``guess``: you haven't said, so it's as if you started from
+        nothing."""
         if (said := self.said().get(key)) is None:
-            return None
+            return self._guess(key, self.all() if came is None else came)
         ranks = self.tracks[key]["ranks"]
         after = [
             x
@@ -364,6 +367,7 @@ class Reputation:
             "now": None,
             "typed": said.typed,
             "off": said.off,
+            "guess": False,
             "exact": said.typed and not any(x.rep[key] for x in after if x.rep),
             "left": None,
             "should": None,
@@ -375,6 +379,31 @@ class Reputation:
                 if (reached := self.rank_at(key, now)) is not None and reached > said.rank:
                     out["should"] = reached
         return out
+
+    def _guess(self, key: str, came: list[Came]) -> dict | None:
+        """Where the contracts here put you when they were your first: from 0, by the ranks in
+        the game's files. None when they gave nothing, or nothing but what was shared with you.
+        Somebody who had a standing before has more than this, which the page says."""
+        mine = [x for x in came if x.rep and key in x.rep and not x.shared]
+        gained = sum(x.rep[key] for x in mine if x.rep)
+        if gained <= 0 or key not in self.tracks:
+            return None
+        if (rank := self.rank_at(key, gained)) is None:
+            return None
+        more = self.tracks[key]["ranks"][rank + 1 :]
+        return {
+            "rank": rank,
+            "t": mine[0].row["t"],
+            "gained": gained,
+            "n": sum(x.how == "complete" for x in mine),
+            "now": gained,
+            "typed": False,
+            "off": None,
+            "guess": True,
+            "exact": False,
+            "left": more[0]["min"] - gained if more else None,
+            "should": None,
+        }
 
     # ------------------------------------------------------------ for the page
 
