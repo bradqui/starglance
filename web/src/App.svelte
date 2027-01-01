@@ -49,6 +49,7 @@
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
+  import { needs, needsAll, needsOf, readyJobs } from "./lib/needs.svelte";
   import { followPick, leaveTools, TOOLS } from "./lib/tools.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
@@ -143,6 +144,13 @@
   const actionsPage = $derived(hash === "#actions" && !only);
   // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
   const canAct = $derived((!view.remote || view.actions || view.full) && !demo);
+  // What waits in Tools (decision 523.1), for the top bars and the phone's. In a seat only a job that's
+  // ready does; a question waits until you get up, and is never counted where it can't be answered.
+  const jobsReady = $derived(demo ? 0 : readyJobs(live.tools, now));
+  const seated = $derived(live.snapshot?.status?.locomotion === "seated");
+  const toolNeeds = $derived(needsOf(demo ? null : live.tools, jobsReady, !seated && asPC() && !live.tools?.newer));
+  $effect.pre(() => void (needs.now = toolNeeds));
+
   // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
   let crewOpen = $state(false);
   $effect(() => {
@@ -537,7 +545,7 @@
     { id: "ship", label: t("nav.ship"), icon: ICONS.ship },
     ...(canAct ? [{ id: "actions", label: t("nav.actions"), icon: ICONS.actions }] : []),
     // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
-    ...(hasTools ? [{ id: "tools", label: t("nav.tools"), icon: ICONS.tools }] : []),
+    ...(hasTools ? [{ id: "tools", label: t("nav.tools"), icon: ICONS.tools, needs: needsAll() }] : []),
     // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
     ...(inFleet ? [{ id: "fleet", label: t("nav.fleet"), icon: ICONS.fleet }] : []),
     { id: "more", label: t("nav.more"), icon: ICONS.more },

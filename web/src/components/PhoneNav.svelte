@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { Needing } from "../lib/needs.svelte";
+
   /** One section of a phone page (spec decision 67). */
   export interface PhoneSection {
     id: string;
@@ -7,6 +9,8 @@
     icon: string;
     /** A dot beside it (something live there), coloured by its kind. */
     dot?: "good" | "warn" | "bad" | null;
+    /** How much is waiting there (decision 523.1), as a number on the icon. */
+    needs?: Needing;
   }
 
   /** The sections' icons, shared by the cockpit and the fleet page. */
@@ -32,6 +36,7 @@
   // or a rail down the left edge with the phone on its side. Each is a whole screen.
   import { phone } from "../lib/phone.svelte";
   import { t } from "../lib/lang/lang.svelte";
+  import NeedsN from "./NeedsN.svelte";
 
   let { sections, active, onPick }: { sections: PhoneSection[]; active: string; onPick: (id: string) => void } = $props();
 </script>
@@ -47,6 +52,7 @@
       <span class="ic">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d={s.icon} /></svg>
         {#if s.dot}<i class="dot {s.dot}"></i>{/if}
+        {#if s.needs}<NeedsN needs={s.needs} />{/if}
       </span>
       <span class="nm">{s.label}</span>
     </button>
@@ -128,6 +134,12 @@
     border-radius: 50%;
     border: 1.5px solid var(--panel);
     background: var(--good);
+  }
+  .ic :global(.needs-n) {
+    position: absolute;
+    top: -4px;
+    left: 14px;
+    box-shadow: 0 0 0 1.5px var(--panel);
   }
   .dot.warn {
     background: var(--warn);

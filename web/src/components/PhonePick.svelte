@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { Needing } from "../lib/needs.svelte";
+
   /** Somewhere to go in a section of a phone's page: a tool, or a part of Fleet. */
   export interface Place {
     id: string;
@@ -7,6 +9,8 @@
     icon: string;
     /** What's there now, else what it's for; `live` while something is going on there. */
     line: { text: string; live: boolean };
+    /** Something waits there (decision 523.1): a number after the name, and what it is in place of the line. */
+    needs?: Needing;
   }
 </script>
 
@@ -19,6 +23,7 @@
   import { t } from "../lib/lang/lang.svelte";
   import { pickSheet } from "../lib/phone.svelte";
   import Dialog from "./fleet/Dialog.svelte";
+  import NeedsN from "./NeedsN.svelte";
 
   let {
     title,
@@ -74,8 +79,8 @@
         <li>
           <button type="button" class="row" class:on={p.id === here.id} aria-current={p.id === here.id ? "page" : undefined} use:focused={p.id === here.id} onclick={() => pick(p.id)}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d={p.icon} /></svg>
-            <span class="nm">{p.name}</span>
-            <span class="sub" class:live={p.line.live}>{p.line.text}</span>
+            <span class="nm">{p.name}{#if p.needs}<NeedsN needs={p.needs} said />{/if}</span>
+            <span class="sub" class:live={p.line.live && !p.needs} class:needs={!!p.needs}>{p.needs?.line ?? p.line.text}</span>
           </button>
         </li>
       {/each}
@@ -176,6 +181,13 @@
   }
   .sub.live {
     color: var(--good);
+  }
+  .nm :global(.needs-n) {
+    margin-left: 6px;
+  }
+  .sub.needs {
+    font-weight: 600;
+    color: var(--warn);
   }
   .row.on {
     background: color-mix(in srgb, var(--accent) 14%, transparent);

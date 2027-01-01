@@ -198,6 +198,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 - **`host` is new on every clock tick.** What an effect or a part of the page goes by is taken from it by value first: `const where = $derived(host.where)`. Read straight from it, the page asks for everything again each second.
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.
+- **Something its page asks the player** is counted where a tool is picked (decision 523.1): add it to the tool's entry in `ASKS` (`lib/needs.svelte.ts`), with the record's id, so that a question two pages ask counts once, and its words. Only what waits for an answer, never what was recorded with an Undo.
 - **Ask before what can't be undone** (`Ask.svelte`), and not before what can.
 - **Keeps no records?** `recordless` in its entry: it's shown even when they can't be opened.
 - A card is a `panel-frame`, so a player's own theme reaches it.
