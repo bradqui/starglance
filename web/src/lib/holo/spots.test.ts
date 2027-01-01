@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeUp, dockDistance, faceOn, heldIn, middled, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, stripUp, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
+import { Pinch, closeUp, closer, dockDistance, faceOn, heldIn, middled, nearest, nearSide, pickableOf, placeKey, portPaths, refits, shortWay, stripUp, VIEWS, zoomed, type StockPort, type WornPart } from "./spots";
 
 it("names each place from the hull in, a name used again going by the last one before it", () => {
   const ports = [
@@ -161,5 +161,41 @@ describe("seeing the ship from a side", () => {
     expect(zoomed(1, 100)).toBeLessThan(1);
     expect(zoomed(zoomed(1, -240), 240)).toBeCloseTo(1);
     expect([zoomed(1, 9999), zoomed(1, -9999)]).toEqual([0.6, 5]);
+  });
+});
+
+describe("two fingers", () => {
+  it("bring it closer by as much as they part, and back", () => {
+    const p = new Pinch();
+    expect(p.press(1, 0, 0, true)).toBe(false);
+    expect(p.move(1, 5, 0)).toBe(1); // one alone is for turning
+    expect(p.press(2, 105, 0, false)).toBe(true);
+    let close = closer(1, p.move(2, 155, 0));
+    close = closer(close, p.move(1, -45, 0));
+    expect(close).toBeCloseTo(2);
+    expect(closer(close, p.move(2, 55, 0))).toBeCloseTo(1);
+    expect([closer(1, 99), closer(1, 0.01)]).toEqual([5, 0.6]);
+  });
+  it("don't turn it with the one that's left, nor count a third", () => {
+    const p = new Pinch();
+    p.press(1, 0, 0, true);
+    p.press(2, 100, 0, false);
+    expect(p.press(3, 50, 50, false)).toBe(false);
+    expect(p.move(3, 500, 500)).toBe(1);
+    p.lift(3);
+    expect(p.on).toBe(true);
+    p.lift(1);
+    expect([p.on, p.over, p.move(2, 300, 0)]).toEqual([false, true, 1]);
+    expect(p.press(4, 200, 0, false)).toBe(true); // down again beside it
+    p.lift(4);
+    p.lift(2);
+    expect([p.on, p.over]).toEqual([false, false]);
+  });
+  it("start anew with the next first finger, whatever became of the last ones", () => {
+    const p = new Pinch();
+    p.press(1, 0, 0, true);
+    p.press(2, 100, 0, false);
+    expect(p.press(3, 0, 0, true)).toBe(false);
+    expect([p.on, p.over]).toEqual([false, false]);
   });
 });
