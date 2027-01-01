@@ -396,7 +396,7 @@
   </div>
 {/snippet}
 
-<div class="shop dock" class:single class:alone class:page={host.framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop dock panels" class:single class:alone class:page={host.framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed?.() || (socket === "open" ? t("tools.wait.agent") : view.remote ? t("tools.wait.pc") : t("tools.wait.none"))}</p>
   {:else if !fleet}
@@ -405,7 +405,7 @@
     {#if !aside && !(single && panel) && !alone}
       {@render find()}
     {/if}
-    <div class="cols" class:aside class:open={panel && !single && !flank && !instead} class:beside={panel && flank}>
+    <div class="cols panels" class:aside class:open={panel && !single && !flank && !instead} class:beside={panel && flank}>
       {#if adding && !(single && panel)}
         <AddShip open={shown} have={have.length} models={known} back={!aside} onadded={added} onclose={() => void leave()} />
       {:else if listShown && !(single && panel)}

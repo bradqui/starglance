@@ -106,7 +106,7 @@
     background: linear-gradient(180deg, var(--panel-2), var(--panel));
     border: var(--border-w) solid var(--line);
     border-radius: var(--radius);
-    padding: 8px 11px 10px;
+    padding: var(--panel-pad);
     min-width: 0;
     display: flex;
     flex-direction: column;

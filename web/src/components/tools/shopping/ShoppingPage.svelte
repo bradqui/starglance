@@ -207,11 +207,11 @@
   </button>
 {/snippet}
 
-<div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop panels" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed?.() || (socket === "open" ? t("req.wait.agent") : view.remote ? t("req.wait.no_pc") : t("req.wait.no_agent"))}</p>
   {:else}
-    <div class="cols" class:aside class:open={!!(chosen || material) && !single}>
+    <div class="cols panels" class:aside class:open={!!(chosen || material) && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label={t("req.lists.label")}>
           <div class="field">

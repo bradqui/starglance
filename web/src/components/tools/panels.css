@@ -1,0 +1,88 @@
+/* How every tool lays out its panels (decision 545.1), so that Tools lines up as the cockpit and the
+   fleet view do: with the top bar on both sides, one gap between panels, one padding inside them, and
+   one foot. It's only said here: a page marks what lays panels out with `panels`, and each panel
+   with `card panel-frame`, and has no gap, padding, margin, or width of its own for either
+   (web/panel-rules.test.ts). A page that should be wider than its lines read well gets another column. */
+.tools {
+  --panel-gap: var(--gap);
+}
+:where(.tools) .panels {
+  gap: var(--panel-gap);
+  min-width: 0;
+}
+:where(.tools) .card:where(.panel-frame) {
+  min-width: 0;
+  padding: var(--panel-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+/* A column of panels that scrolls by itself. Its scrollbar goes in the gap beside it, which it fits,
+   so the panels keep their edge (`--bar`: lib/bar.ts). */
+:where(.tools) .scrolls {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin-right: calc(-1 * var(--bar, 0px));
+}
+:where(.tools.framed) :is(.scrolls, .list, .side, .detail, .ed, .edpanel)::-webkit-scrollbar {
+  width: 8px;
+}
+:where(.tools.framed) :is(.scrolls, .list, .side, .detail, .ed, .edpanel)::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--line-2);
+}
+/* One that's in a panel goes in the panel's padding, whose room it has all the time. */
+.tools.framed .card:is(.side, .detail, .ed, .edpanel) {
+  scrollbar-gutter: stable;
+  padding-right: 3px;
+}
+/* (Firefox has its own, and an iPad draws it over the page.) */
+@supports (not selector(::-webkit-scrollbar)) or (-webkit-touch-callout: none) {
+  .tools.framed .card:is(.side, .detail, .ed, .edpanel) {
+    padding-right: 11px;
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  :where(.tools) .scrolls {
+    scrollbar-width: thin;
+  }
+}
+/* In a frame the last panel of a column reaches the foot, as every panel of the cockpit does. (A page
+   with two columns for its panels has them in one where there's no room: `col`.) */
+:where(.tools.framed) :is(.scrolls, .scrolls > .col) > * {
+  flex: none;
+}
+:where(.tools.framed) :is(.scrolls, .scrolls > .col:last-child) > .card.panel-frame:last-child {
+  flex: 1 0 auto;
+}
+
+/* A list from the settings kit as a panel: its rows are the panel's, without a card of their own. */
+.tools .card.panel-frame > .set-group {
+  gap: 4px;
+}
+.tools .card.panel-frame > .set-group > .set-title {
+  margin: 0;
+}
+.tools .card.panel-frame > .set-group > .set-card {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tools .card.panel-frame > .set-group > .set-card > .set-row {
+  padding-inline: 0;
+}
+
+/* A phone is one column between the page's own margins, with more room in it. */
+html.phone .tools {
+  --panel-pad: 12px;
+}
+html.phone .tools :is(.mining, .refinery) {
+  --panel-gap: 12px;
+  --panel-pad: 12px 14px;
+}
+html.phone .tools :is(.asked, .told) {
+  --panel-pad: 10px 12px;
+}

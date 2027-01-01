@@ -405,7 +405,7 @@
   />
 {/snippet}
 
-<div class="shop" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
+<div class="shop panels" class:single class:page={framed} bind:clientWidth={width} bind:this={root}>
   {#if !s}
     <p class="wait">{failed?.() || (socket === "open" ? t("market.wait.agent") : view.remote ? t("market.wait.no_pc") : t("market.wait.no_agent"))}</p>
   {:else if !s.uex.on}
@@ -454,7 +454,7 @@
       </div>
     {/if}
 
-    <div class="cols" class:aside class:open={!!picked.id && !single}>
+    <div class="cols panels" class:aside class:open={!!picked.id && !single}>
       {#if aside}
         <nav class="card panel-frame side" aria-label={t("market.filters.aria")}>
           <div class="field">

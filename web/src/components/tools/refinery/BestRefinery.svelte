@@ -184,14 +184,9 @@
 
 <style>
   .best {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-width: 0;
   }
   .row {
     display: flex;
