@@ -30,7 +30,7 @@ export interface Standing {
   typed: boolean;
   /** It's an estimate from the bar in the game's Rep app, which can be this far off (498.1). */
   off?: number | null;
-  /** You haven't said: it's as if these contracts were your first (see `_guess`). */
+  /** You haven't said: it's as if these contracts were your first (525.1). */
   guess?: boolean;
   /** And nothing came since, so what's left isn't an estimate. */
   exact: boolean;

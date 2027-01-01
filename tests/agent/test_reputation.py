@@ -261,7 +261,7 @@ def test_enough_for_the_next_rank_is_asked_about_and_never_set(book):
 
 
 def test_until_you_say_its_as_if_your_first_contract_was_here(book):
-    """A guess from 0 by the files' ranks, worked out and never recorded (issue #518)."""
+    """A guess from 0 by the files' ranks, worked out and never recorded (decision 525.1)."""
     book.over("Big haul", "c-big", t=T0 - 90 * 86_400_000)  # one from long ago too
     rows = book.rows()
     at = standing(book)
