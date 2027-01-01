@@ -27,6 +27,7 @@
   import MaterialDetail from "./MaterialDetail.svelte";
   import PrintDetail from "./PrintDetail.svelte";
   import Said from "../Said.svelte";
+  import WayChip from "../WayChip.svelte";
 
   let { state: part, host }: { state: ShoppingPart | undefined; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -219,8 +220,9 @@
       {#if l.blueprint}<span class="sub">{t("req.print.missing")}</span>{/if}
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
       {#if l.left && (l.offer || l.how) && l.how?.t !== "mine"}
-        {@const way = l.offer?.way ?? l.how!.t}
-        <span class="tags"><span class="chip waychip {way}">{t(`req.way.${way === "buy" || way === "rent" || way === "loot" ? way : "craft"}`)}</span>{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
+        {@const got = l.offer?.way ?? l.how!.t}
+        {@const way = got === "buy" || got === "rent" || got === "loot" ? got : "craft"}
+        <span class="tags"><WayChip {way} word={t(`req.way.${way}`)} />{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
       {/if}
     </span>
     <span class="cost">

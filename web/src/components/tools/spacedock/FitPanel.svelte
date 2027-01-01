@@ -19,6 +19,7 @@
   import FinderDetail from "../finder/FinderDetail.svelte";
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
+  import WayChip from "../WayChip.svelte";
   import MountWalk from "./MountWalk.svelte";
 
   let {
@@ -240,7 +241,7 @@
         <span class="sub num" class:late={p.sold.near.old}>{age(p.sold.near.t, now)}</span>
         {#if p.sold.low !== null && p.sold.low < p.sold.near.price}<span class="sub num">{t("market.row.from", { price: price(p.sold.low) })}</span>{/if}
       </span>
-    {:else if p.sold?.ways.includes("craft")}<span class="chip waychip craft">{t("market.way.craft")}</span>{/if}
+    {:else if p.sold?.ways.includes("craft")}<WayChip way="craft" word={t("market.way.craft")} />{/if}
   </button>
   {@render fitButton(p, false)}
   </div>

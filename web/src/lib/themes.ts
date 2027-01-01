@@ -9,6 +9,7 @@
 // that status shifts hue instead of the brand.
 
 import { DEFAULT_DESIGN, DESIGN_BY_ID, designTokens, isDesign, loadDesignFonts, type Design, type DesignId } from "./designs";
+import type { Activity } from "./activities";
 import { over } from "./look/color";
 
 export type Scheme = "dark" | "light";
@@ -111,6 +112,14 @@ const ORE: Record<Scheme, string[]> = {
   light: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"],
 };
 const ORE_OTHER: Record<Scheme, string> = { dark: "#8a8798", light: "#8a8592" };
+
+/** What you do for something on a list (decision AIC.1): the same in every theme, as the ores
+ * are, and never a status color, so Mine doesn't read as done. Renting is buying's. Each has its
+ * icon and its word beside it (lib/activities.ts). */
+export const ACTIVITY: Record<Scheme, Record<Exclude<Activity, "rent">, string>> = {
+  dark: { buy: "#5fd4e8", loot: "#ff7ab6", mine: "#bdd45c", craft: "#b08cff", print: "#6f9dff", own: "#c9c6d2" },
+  light: { buy: "#0b7489", loot: "#b92c6e", mine: "#5b7010", craft: "#7443cf", print: "#2c5cd0", own: "#5f5a69" },
+};
 
 /** The logo's own colours (brand/): cyan wings, amber star, whatever the theme. */
 const BRAND: Record<Scheme, { wing: string; star: string }> = {
@@ -779,6 +788,7 @@ export function applyTheme(el: HTMLElement, theme: Theme, scheme: Scheme, design
     ...Object.fromEntries(Object.entries(WING[scheme]).map(([k, v]) => [`--wing-${k}`, v])),
     ...Object.fromEntries(ORE[scheme].map((v, i) => [`--ore-${i + 1}`, v])),
     "--ore-other": ORE_OTHER[scheme],
+    ...Object.fromEntries(Object.entries(ACTIVITY[scheme]).map(([k, v]) => [`--act-${k}`, v])),
     "--brand-wing": BRAND[scheme].wing,
     "--brand-star": BRAND[scheme].star,
     "--font": stack(fonts.body, ui),
