@@ -164,7 +164,7 @@ def test_the_highest():
 
 
 @pytest.mark.parametrize("scale", [1, 2])
-@pytest.mark.parametrize("full", [0.02, 0.1, 0.237, 0.5, 0.731, 0.96])
+@pytest.mark.parametrize("full", [0.005, 0.01, 0.02, 0.042, 0.1, 0.237, 0.5, 0.731, 0.96])
 def test_the_bar_says_about_the_reputation(scale, full):
     """From where the rank starts to where the next one does: 500 here, over a bar of 130 pixels at
     1080p. As exact as a pixel of it is, and that's said (decision 498.1)."""

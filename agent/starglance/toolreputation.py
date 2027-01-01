@@ -1,5 +1,5 @@
 """Your reputation with the game's factions, for every tool to ask (spec decisions 401.1 to
-401.3, and 402.1 and 402.2 for where you stand).
+401.3, 402.1 and 402.2 for where you stand, and 529.1 for what's shared).
 
 **The game never says how you stand.** What's known is which contracts of yours are over, from
 its log, and what each gives, from its own files (``contracts.py``). So this adds up what you
@@ -10,7 +10,9 @@ gained, and never calls it the game's figure.
   from the files, again whenever they change, and is never kept itself.
 - **By the contract's own id;** by its whole title when the log or the files haven't got that.
   When titles lead to more than one faction, the player says which, once for each title.
-- **One that was shared with you is kept apart:** how much of it the game gives isn't known.
+- **One that was shared with you is split evenly** among as many as you say you were, which is
+  an estimate (decision 529.1). Nothing in the log says how many, so until then it's kept apart,
+  and all that's known is from where to where you can stand (``most``).
 - **Your rank is what you say it is,** and so is your reputation, when you know it. What you
   gained since then says about how much is left to the next rank, and when you should have it:
   the player is asked, and it's never changed by itself.
@@ -36,8 +38,11 @@ if TYPE_CHECKING:
     from .toolsessions import ToolSessions
 
 MEASURE, RANK = "reputation", "standing"
-CONTRACT, ANSWER = "contract", "faction"
-"""The two kinds of its records: a contract that's over, and which faction a title is for."""
+CONTRACT, ANSWER, SHARE = "contract", "faction", "share"
+"""The kinds of its records: a contract that's over, which faction a title is for, and how many
+of you did some contracts (``of``, by the ids of their records). The last one of each counts."""
+TOGETHER = 5 * 60_000
+"""Shared contracts that ended no further apart than this are asked about as one."""
 RECENT = 20
 """The contracts a page gets for each track, the last first."""
 SURE = 6
@@ -67,6 +72,39 @@ class Came(NamedTuple):
     """By track; None: which one it was for can't be told."""
     which: tuple[str, ...] = ()
     """The tracks it could be for, then; none: no contract by that title is in the files."""
+    people: int | None = None
+    """How many of you did it, as you said."""
+
+    @property
+    def gave(self) -> bool:
+        """It gave something that can be split."""
+        return self.how == "complete" and any(n > 0 for n in (self.rep or {}).values())
+
+    @property
+    def open(self) -> bool:
+        """It was shared with you, and among how many isn't said."""
+        return self.shared and self.people is None and self.gave
+
+    def yours(self, key: str) -> int | None:
+        """What it came to for you on a track; None when that isn't known. Only what a contract
+        gave is split: one that failed costs what the files say."""
+        rep = (self.rep or {}).get(key, 0)
+        if self.how != "complete" or rep <= 0:
+            return rep
+        if self.people is not None:
+            return round(rep / self.people)
+        return None if self.shared else rep
+
+
+class Sum(NamedTuple):
+    """What some contracts came to on a track."""
+
+    gained: int
+    n: int
+    more: int
+    """What those that are ``open`` gave in all, of which some is yours."""
+    split: bool
+    """Some of it is by an even split."""
 
 
 class Word(NamedTuple):
@@ -82,6 +120,8 @@ class Word(NamedTuple):
     """You said the reputation itself, not only the rank."""
     off: int | None = None
     """It's an estimate from the bar in the game, which can be this far off (498.1)."""
+    start: bool = False
+    """It's where the rank starts, as only the rank was said: you may have more."""
 
 
 class Reputation:
@@ -226,14 +266,21 @@ class Reputation:
         """Which faction contracts by this title are for; None: it's none of them."""
         return self._record(db, ANSWER, title, t, what_id=f"track:{track or ''}")
 
-    def _came(self, row: sqlite3.Row, answers: dict[str, str]) -> Came:
+    def share(
+        self, db: sqlite3.Connection, title: str, ids: list[str], people: int | None, t: int
+    ) -> str:
+        """How many of you did these contracts, by the ids of their records; None: not said."""
+        return self._record(db, SHARE, title, t, of=ids, people=people)
+
+    def _came(self, row: sqlite3.Row, answers: dict[str, str], shares: dict[str, int]) -> Came:
         own = json.loads(row["details"])[KEEPER]
         how, tag = own["how"], own.get("tag")
         known = self.contracts.get(own.get("contract") or "")
         title = row["what"] or (known or {}).get("title", "")
 
         def came(rep: dict[str, int] | None, which=()) -> Came:
-            return Came(row, title, how, bool(own.get("shared")), rep, tuple(which))
+            people = shares.get(row["id"])
+            return Came(row, title, how, bool(own.get("shared")), rep, tuple(which), people)
 
         if known is not None and (known["gives"] or known["costs"] or tag is None):
             return came(self._worth([known], how, tag))
@@ -272,7 +319,43 @@ class Reputation:
             for r in rows
             if r["type"] == ANSWER
         }
-        return [self._came(r, answers) for r in rows if r["type"] == CONTRACT]
+        shares = self._shares(rows)
+        return [self._came(r, answers, shares) for r in rows if r["type"] == CONTRACT]
+
+    @staticmethod
+    def _shares(rows: list[sqlite3.Row]) -> dict[str, int]:
+        """How many of you did a contract, by the id of its record; the one said last is last."""
+        out: dict[str, int] = {}
+        for r in rows:
+            if r["type"] == SHARE:
+                own = json.loads(r["details"])[KEEPER]
+                for rid in own["of"]:
+                    out.pop(rid, None)
+                    if (people := own.get("people")) is not None:
+                        out[rid] = people
+        return out
+
+    @staticmethod
+    def _sum(key: str, came: list[Came]) -> Sum:
+        yours = [(x, x.yours(key)) for x in came if x.rep and key in x.rep]
+        known = [(x, n) for x, n in yours if n is not None]
+        return Sum(
+            sum(n for _, n in known),
+            sum(x.how == "complete" for x, _ in known),
+            sum(x.rep[key] for x, n in yours if n is None and x.rep),
+            any(x.people is not None for x, _ in known),
+        )
+
+    @staticmethod
+    def _together(one: Came, came: list[Came]) -> list[Came]:
+        """It, and the other open ones that ended with it, whichever faction they're for."""
+        every = [x for x in came if x.open]
+        a = b = every.index(one)
+        while a and every[a].row["t"] - every[a - 1].row["t"] <= TOGETHER:
+            a -= 1
+        while b + 1 < len(every) and every[b + 1].row["t"] - every[b].row["t"] <= TOGETHER:
+            b += 1
+        return every[a : b + 1]
 
     # ------------------------------------------------------------ your ranks
 
@@ -336,9 +419,9 @@ class Reputation:
                 continue
             start = ranks[n]["min"]
             at = rep if by and n == under else start if start >= 0 else None
-            out[key] = Word(
-                n, r["t"], at, by == "typed" and n == under, off if n == under else None
-            )
+            typed = by == "typed" and n == under
+            off = off if n == under else None
+            out[key] = Word(n, r["t"], at, typed, off, start=not by or n != under)
         return out
 
     def standing(self, key: str, came: list[Came] | None = None) -> dict | None:
@@ -348,7 +431,9 @@ class Reputation:
         are. ``left`` is about how much there is to the next rank; None then too, and at the
         highest. ``exact``: you typed it, and nothing came since. ``should``: what you gained
         since is enough for this one. ``guess``: you haven't said, so it's as if you started from
-        nothing."""
+        nothing. ``start``: only the rank was said, so you may have more. ``split``: some of it is
+        by an even split. ``most``: what it would be with all that the shared contracts gave whose
+        split isn't said, and ``reach``: the rank that comes to, when it's past yours."""
         if (said := self.said().get(key)) is None:
             return self._guess(key, self.all() if came is None else came)
         ranks = self.tracks[key]["ranks"]
@@ -357,13 +442,12 @@ class Reputation:
             for x in (self.all() if came is None else came)
             if x.rep and key in x.rep and x.row["t"] > said.t
         ]
-        since = [x for x in after if not x.shared]
-        gained = sum(x.rep[key] for x in since if x.rep)
+        since = self._sum(key, after)
         out = {
             "rank": said.rank,
             "t": said.t,
-            "gained": gained,
-            "n": sum(x.how == "complete" for x in since),
+            "gained": since.gained,
+            "n": since.n,
             "now": None,
             "typed": said.typed,
             "off": said.off,
@@ -371,31 +455,43 @@ class Reputation:
             "exact": said.typed and not any(x.rep[key] for x in after if x.rep),
             "left": None,
             "should": None,
+            "start": said.start,
+            "split": since.split,
+            "most": None,
+            "reach": None,
         }
         if said.at is not None:
-            now = out["now"] = said.at + gained
+            now = out["now"] = said.at + since.gained
+            self._range(key, out, since.more)
             if more := ranks[said.rank + 1 :]:
                 out["left"] = max(0, more[0]["min"] - now)
                 if (reached := self.rank_at(key, now)) is not None and reached > said.rank:
                     out["should"] = reached
         return out
 
+    def _range(self, key: str, at: dict, more: int) -> None:
+        if more:
+            at["most"] = at["now"] + more
+            reach = self.rank_at(key, at["most"])
+            if reach is not None and reach > max(at["rank"], self.rank_at(key, at["now"]) or 0):
+                at["reach"] = reach
+
     def _guess(self, key: str, came: list[Came]) -> dict | None:
         """Where the contracts here put you when they were your first: from 0, by the ranks in
         the game's files. None when they gave nothing, or nothing but what was shared with you.
         Somebody who had a standing before has more than this, which the page says."""
-        mine = [x for x in came if x.rep and key in x.rep and not x.shared]
-        gained = sum(x.rep[key] for x in mine if x.rep)
+        whole = self._sum(key, came)
+        gained = whole.gained
         if gained <= 0 or key not in self.tracks:
             return None
         if (rank := self.rank_at(key, gained)) is None:
             return None
         more = self.tracks[key]["ranks"][rank + 1 :]
-        return {
+        out = {
             "rank": rank,
-            "t": mine[0].row["t"],
+            "t": next(x.row["t"] for x in came if x.rep and key in x.rep and not x.open),
             "gained": gained,
-            "n": sum(x.how == "complete" for x in mine),
+            "n": whole.n,
             "now": gained,
             "typed": False,
             "off": None,
@@ -403,7 +499,13 @@ class Reputation:
             "exact": False,
             "left": more[0]["min"] - gained if more else None,
             "should": None,
+            "start": False,
+            "split": whole.split,
+            "most": None,
+            "reach": None,
         }
+        self._range(key, out, whole.more)
+        return out
 
     # ------------------------------------------------------------ for the page
 
@@ -421,8 +523,12 @@ class Reputation:
 
     def state(self) -> dict:
         """What you gained with each, the last one played first, and the titles that can't be
-        told. ``read``: the game's files say who a contract is for."""
-        came = self.all()
+        told. ``read``: the game's files say who a contract is for. Of a track, ``shared`` is what
+        contracts shared with you gave in all since you said where you stand, where the split
+        isn't said, and ``ask`` the last of those, with what ended together with them. ``people``:
+        how many you said you were the last time."""
+        came, said = self.all(), self.said()
+        asks: dict[str, Came] = {}
         tracks: dict[str, dict] = {}
         unsure: dict[str, dict] = {}
         for x in came:
@@ -440,11 +546,13 @@ class Reputation:
                     continue
                 track = tracks.setdefault(key, self._empty(key))
                 track["t"] = x.row["t"]
-                if x.shared and rep > 0:
-                    track["shared"] += rep
-                else:
-                    track["gained"] += rep
+                yours = x.yours(key)
+                if yours is not None:
+                    track["gained"] += yours
                     track["n"] += x.how == "complete"
+                elif key not in said or x.row["t"] > said[key].t:
+                    track["shared"] += rep
+                    asks[key] = x
                 track["contracts"].append(
                     {
                         "id": x.row["id"],
@@ -453,17 +561,24 @@ class Reputation:
                         "how": x.how,
                         "rep": rep,
                         "shared": x.shared,
+                        "yours": yours,
+                        "people": x.people,
                     }
                 )
-        for key, word in self.said().items():  # a rank counts before the first contract does
+        for key, word in said.items():  # a rank counts before the first contract does
             tracks.setdefault(key, self._empty(key)).setdefault("t", word.t)
         for key, track in tracks.items():
             track["ranks"] = self.tracks[key]["ranks"]
             track["standing"] = self.standing(key, came)
             track["contracts"] = track["contracts"][: -RECENT - 1 : -1]
+            if key in asks:
+                those = self._together(asks[key], came)
+                ids = [x.row["id"] for x in those]
+                track["ask"] = {"ids": ids, "t": those[-1].row["t"]}
         return {
             "read": self.read,
             "waiting": 0 if self.read else len(came),
+            "people": next(reversed(self._shares(self._rows()).values()), None),
             "tracks": sorted(tracks.values(), key=lambda x: -x["t"]),
             "unsure": sorted(unsure.values(), key=lambda x: -x["t"]),
         }
