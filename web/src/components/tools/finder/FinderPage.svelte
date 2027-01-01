@@ -155,7 +155,7 @@
     void where;
     const next = asked;
     const changed = next !== lastAsked;
-    const filters = [query.shop, query.way, query.fits].join("|");
+    const filters = [query.shop, query.sell, query.way, query.fits].join("|");
     const typing = changed && lastAsked !== "" && JSON.parse(lastAsked).q !== query.q;
     const stop = new AbortController();
     const timer = setTimeout(
@@ -202,7 +202,7 @@
   }
 
   const located = $derived(results?.located ?? false);
-  const narrowed = $derived(!!(query.q.trim() || query.section || query.way || query.shop || query.fits));
+  const narrowed = $derived(!!(query.q.trim() || query.section || (query.way && !query.sell) || query.shop || query.fits));
   /** With nothing looked for, the sections to pick from. */
   const browse = $derived(results?.sections?.length ? results.sections : null);
   /** The ones to pick from: only those the filters leave something in. */
@@ -280,12 +280,12 @@
   leftOff({ open: () => (single ? picked.id : null), row: (id) => (query.shop === "recent" ? null : root?.querySelector(`[data-id="${CSS.escape(id)}"]`)) });
   // On a phone the filters fold behind a button, which says how many are on.
   let unfolded = $state(false);
-  const filtersOn = $derived((query.way ? 1 : 0) + (query.shop ? 1 : 0) + (query.fits ? 1 : 0));
+  const filtersOn = $derived((query.way && !query.sell ? 1 : 0) + (query.shop ? 1 : 0) + (query.fits ? 1 : 0));
 
   // (Made while drawing, so their words follow the language.)
   const SORTS = $derived<{ id: Sort; label: string }[]>([
     { id: "near", label: t("market.sort.near") },
-    { id: "price", label: t("market.sort.price") },
+    { id: "price", label: query.sell ? t("market.sort.highest") : t("market.sort.price") },
     { id: "name", label: t("market.sort.name") },
   ]);
   const WAYS = $derived<{ id: "" | Get; label: string }[]>([
@@ -294,6 +294,11 @@
     { id: "rent", label: t("market.way.rent") },
     ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: t("market.way.craft") }] : []),
     ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: t("market.way.loot") }] : []),
+  ]);
+  /** What's looked for: where to get things, or where to sell them (532.1). */
+  const SIDES = $derived([
+    { id: "buy", label: t("market.way.buy") },
+    { id: "sell", label: t("market.way.sell") },
   ]);
   /** How + Add puts it on a list: the way that's looked for, else a shop, else what's left. */
   function addBy(r: FinderRow): "craft" | "loot" | undefined {
@@ -304,7 +309,9 @@
   const here = $derived(results?.here ?? null);
   const SHOPS = $derived<{ id: Shop; label: string; short: string }[]>([
     { id: "", label: t("market.shop.all"), short: t("market.shop.all") },
-    { id: "here", label: here ? t("market.shop.here_at", { place: here }) : t("market.shop.here"), short: t("market.shop.here") },
+    query.sell
+      ? { id: "here", label: here ? t("market.shop.sell_here_at", { place: here }) : t("market.shop.sell_here"), short: t("market.shop.sell_here") }
+      : { id: "here", label: here ? t("market.shop.here_at", { place: here }) : t("market.shop.here"), short: t("market.shop.here") },
     ...(listed.length || query.shop === "lists" ? [{ id: "lists" as const, label: t("market.shop.lists"), short: t("market.shop.lists_short") }] : []),
     { id: "recent", label: t("market.shop.recent"), short: t("market.shop.recent_short") },
   ]);
@@ -326,11 +333,15 @@
       : query.shop === "here" && !located
         ? t("market.none.unlocated")
         : query.shop === "here"
-          ? t("market.none.here")
+          ? query.sell
+            ? t("market.none.sell_here")
+            : t("market.none.here")
           : query.shop === "recent"
             ? t("market.none.recent")
             : query.shop === "lists"
               ? t("market.none.lists")
+            : query.sell
+              ? t("market.none.sell")
             : query.way === "craft"
               ? t("market.none.craft")
               : query.way === "loot"
@@ -356,10 +367,10 @@
 <svelte:window {onkeydown} />
 
 {#snippet filters()}
-  <div class="field">
+  {#if !query.sell}<div class="field">
     <span class="label">{t("market.way.label")}</span>
     <Seg label={t("market.way.label")} options={WAYS} bind:value={query.way} fill />
-  </div>
+  </div>{/if}
   {#if fleet.ships.length}
     <div class="field">
       <label class="label" for="finder-fits">{t("market.fits.label")}</label>
@@ -414,6 +425,7 @@
   {:else}
     {#if listShown}
       <div class="bar">
+        <Seg label={t("market.side.label")} options={SIDES} value={query.sell ? "sell" : "buy"} onchange={(v) => (query.sell = v === "sell")} />
         <input
           class="set-input search"
           type="search"
@@ -546,8 +558,8 @@
                     <span class="what">
                       <span class="name">{nameSaid(r.name, categorySaid(r.section, r.category), r.twin)}</span>
                       <span class="sub">{r.section === MATERIALS ? commoditySaid(r.category, r.piece ? "piece" : r.form) : r.category}</span>
-                      <span class="sub">{query.way === "loot" && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
-                      <span class="tags">{#each r.ways as w (w)}<WayChip way={w} word={t(`market.way.${w}`)} />{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: howMuch(on) })}</span>{/if}</span>
+                      <span class="sub">{query.way === "loot" && !query.sell && r.loot ? lootLine(r.loot) : r.near ? t("market.offer.at", { shop: r.near.shop, where: whereabouts(r.near) }) : r.loot ? lootLine(r.loot) : t("market.row.unsold")}</span>
+                      <span class="tags">{#each query.sell ? [] : r.ways as w (w)}<WayChip way={w} word={t(`market.way.${w}`)} />{/each}{#if on.length}<span class="chip waychip listed" title={on.map((x) => t("market.row.listed_on", { list: x.list, n: much(x.amount, x.unit) })).join(", ")}>{t("market.row.listed", { n: howMuch(on) })}</span>{/if}</span>
                     </span>
                     {#if r.near}
                       <span class="cost">
@@ -555,10 +567,11 @@
                         {#if r.section === MATERIALS}<span class="sub">{r.near.box ? t("market.scu.per") : t("market.each")}</span>{/if}
                         <span class="sub num" class:late={r.near.old}>{age(r.near.t, now)}</span>
                         {#if r.low !== null && r.low < r.near.price}<span class="sub num">{t("market.row.from", { price: price(r.low) })}</span>{/if}
+                        {#if r.high != null && r.high > r.near.price}<span class="sub num">{t("market.row.up_to", { price: price(r.high) })}</span>{/if}
                       </span>
                     {/if}
                   </button>
-                  {#if adds && r.section === MATERIALS}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={r.piece ? null : t("market.scu.add_one")} onclick={() => addToList({ item: r.id, amount: 1 })}>{t("market.add.button")}</button>{:else if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
+                  {#if query.sell}<!-- a list is for what to get -->{:else if adds && r.section === MATERIALS}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={r.piece ? null : t("market.scu.add_one")} onclick={() => addToList({ item: r.id, amount: 1 })}>{t("market.add.button")}</button>{:else if adds}{@const by = addBy(r)}<button type="button" class="set-btn small" aria-label={t("market.add.label", { name: r.name })} title={by === "craft" ? t("market.add.craft_title") : by === "loot" ? t("market.add.loot_title") : t("market.add.shop_title")} onclick={() => addToList({ item: r.id, amount: 1, ...(by ? { way: by } : {}) })}>{t("market.add.button")}</button>{/if}
                 </div>
               {:else}
                 {#if results}
@@ -580,7 +593,7 @@
 
       {#if picked.id}
         <section class="card panel-frame detail" aria-label={t("market.item.aria")}>
-          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} way={query.way} onclose={() => (picked.id = null)} />
+          <FinderDetail {item} failed={itemFailed} {now} prefs={host.prefs} patch={s.patch} back={single} {adds} way={query.way} selling={query.sell} onclose={() => (picked.id = null)} />
         </section>
       {/if}
     </div>

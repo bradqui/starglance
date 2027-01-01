@@ -1,5 +1,5 @@
 // What you do for something on a list, each with an icon of its own (decision 528.1): wherever a
-// tool says Buy, Rent, Loot, Mine, Craft, Blueprint or Assign, it looks the same. The color is the
+// tool says Buy, Sell, Rent, Loot, Mine, Craft, Blueprint or Assign, it looks the same. The color is the
 // token `--act-<id>` (themes.ts, ACTIVITY), fixed in every theme as the ores' are. The word is
 // always beside it: neither the icon nor the color is ever the only clue.
 //
@@ -8,6 +8,8 @@
 export const ACTIVITIES = {
   // A shopping cart.
   buy: "M1.5 2.5h2l1.9 7.5h6.8l1.8-5.5H4 M6 13.2h.01 M11.5 13.2h.01",
+  // A price tag.
+  sell: "M2.5 2.5h5.2l6 6-5.2 5.2-6-6z M5.5 5.5h.01",
   // A key.
   rent: "M2.3 11a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0-5.4 0z M7 9l6.5-6.5 M11 5l2 2",
   // A chest.

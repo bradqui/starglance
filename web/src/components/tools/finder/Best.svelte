@@ -1,6 +1,7 @@
 <script lang="ts">
   // What an item's prices come down to (decision 287.8): the nearest and the cheapest, one
-  // when they're the same, and only the cheapest when nobody knows where you are.
+  // when they're the same, and only the cheapest when nobody knows where you are. Of what shops
+  // pay, the highest in place of the cheapest (532.1).
   import { best, price, ringName, trust, whereabouts, type Offer } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import T from "../../T.svelte";
@@ -8,15 +9,16 @@
   let { offers, each = false, patch, now }: { /** All for one of it, or all by the SCU. */ offers: Offer[]; /** It can be had both ways, so a price for one says so. */ each?: boolean; patch: string | null | undefined; now: number } = $props();
   const sum = $derived(best(offers));
   /** Each one's label is `market.best.<id>`. */
-  const shown = $derived.by((): { id: "near" | "low" | "both"; o: Offer }[] => {
+  const shown = $derived.by((): { id: "near" | "low" | "both" | "high" | "both_high"; o: Offer }[] => {
     if (!sum) return [];
-    const { near, low } = sum;
-    if (near && near.price > low.price)
+    const { near, top, way } = sum;
+    const sell = way === "sell";
+    if (near && near.price !== top.price)
       return [
         { id: "near", o: near },
-        { id: "low", o: low },
+        { id: sell ? "high" : "low", o: top },
       ];
-    return [{ id: near ? "both" : "low", o: near ?? low }];
+    return [{ id: sell ? (near ? "both_high" : "high") : near ? "both" : "low", o: near ?? top }];
   });
 </script>
 

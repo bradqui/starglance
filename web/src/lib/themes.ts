@@ -117,8 +117,8 @@ const ORE_OTHER: Record<Scheme, string> = { dark: "#8a8798", light: "#8a8592" };
  * are, and never a status color, so Mine doesn't read as done. Renting is buying's. Each has its
  * icon and its word beside it (lib/activities.ts). */
 export const ACTIVITY: Record<Scheme, Record<Exclude<Activity, "rent">, string>> = {
-  dark: { buy: "#5fd4e8", loot: "#ff7ab6", mine: "#bdd45c", craft: "#b08cff", print: "#6f9dff", own: "#c9c6d2" },
-  light: { buy: "#0b7489", loot: "#b92c6e", mine: "#5b7010", craft: "#7443cf", print: "#2c5cd0", own: "#5f5a69" },
+  dark: { buy: "#5fd4e8", sell: "#f2dc5d", loot: "#ff7ab6", mine: "#bdd45c", craft: "#b08cff", print: "#6f9dff", own: "#c9c6d2" },
+  light: { buy: "#0b7489", sell: "#7a6400", loot: "#b92c6e", mine: "#5b7010", craft: "#7443cf", print: "#2c5cd0", own: "#5f5a69" },
 };
 
 /** The logo's own colours (brand/): cyan wings, amber star, whatever the theme. */

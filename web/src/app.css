@@ -37,6 +37,7 @@
   --ore-other: #8a8798;
   /* What you do for something on a list (decision 528.1; themes.ts ACTIVITY sets them per scheme) */
   --act-buy: #5fd4e8;
+  --act-sell: #f2dc5d;
   --act-loot: #ff7ab6;
   --act-mine: #bdd45c;
   --act-craft: #b08cff;

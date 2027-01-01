@@ -154,7 +154,8 @@
   /** How a line is got, for its chip; null while there's no saying. */
   function wayOf(l: Line): keyof typeof WORDS | null {
     if (isPrint(l)) return "print";
-    return l.offer?.way ?? l.how?.t ?? null;
+    const way = l.offer?.way ?? l.how?.t ?? null;
+    return way === "sell" ? null : way; // a list is for what to get
   }
   function status(l: Line): string {
     if (!l.left) return t("req.status.have");
