@@ -9,6 +9,7 @@
 }
 .shop.page {
   flex: 1;
+  position: relative; /* the result line lies over its foot (Said.svelte) */
 }
 .shop .wait,
 .shop .none {

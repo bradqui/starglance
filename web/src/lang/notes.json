@@ -3665,6 +3665,7 @@
   "spacedock.mining.include": { "note": "A label before buttons, one for each module the player switches on in the game. Pressing one counts its bonuses in the laser's figures." },
   "spacedock.mining.modules": { "note": "A small line under a figure of a mining laser. {bonuses} is each module's own, like '+20%, −15%'." },
   "spacedock.mining.no_total": { "note": "Under a mining laser's figures, when some have no total." },
+  "spacedock.totals.title": { "note": "The heading over what all parts of a ship come to together. It opens and folds that section." },
   "spacedock.totals.uncounted": { "note": "A small label over a number: guns that are left out of the damage per second." },
   "spacedock.wants.get": { "note": "Under a ship's sums: what the open loadout still takes. The 'spacedock.wants.*' strings have no full stop: 'spacedock.wants.said' adds it." },
   "spacedock.wants.get_cost": { "note": "{price} is a number already written: what they cost together where each is cheapest." },

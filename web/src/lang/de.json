@@ -6936,6 +6936,7 @@
   "spacedock.mining.include": "Aktive Module einrechnen:",
   "spacedock.mining.modules": "Module: {bonuses}",
   "spacedock.mining.no_total": "Zwei oder mehr Module ändern denselben Wert. Deine Spieldateien sagen nicht, wie ihre Boni zusammenwirken, deshalb steht jeder einzeln da.",
+  "spacedock.totals.title": "Gesamtwerte",
   "spacedock.totals.uncounted": "Nicht gezählte Kanonen",
   "spacedock.totals.uncounted_why": "{n, plural, one {# Kanone ist nicht im Schaden pro Sekunde. Keine Feuerrate verfügbar.} other {# Kanonen sind nicht im Schaden pro Sekunde. Keine Feuerrate verfügbar.}}",
   "spacedock.wants.get": "{n, plural, one {# Teil benötigt} other {# Teile benötigt}}",

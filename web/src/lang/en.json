@@ -6975,6 +6975,7 @@
   "spacedock.mining.include": "Include active modules:",
   "spacedock.mining.modules": "Modules: {bonuses}",
   "spacedock.mining.no_total": "Two or more modules change the same figure. Your game files don't say how their bonuses combine, so each is listed by itself.",
+  "spacedock.totals.title": "Totals",
   "spacedock.totals.uncounted": "Guns not counted",
   "spacedock.totals.uncounted_why": "{n, plural, one {# gun isn't in the damage per second. No fire rate available.} other {# guns aren't in the damage per second. No fire rate available.}}",
   "spacedock.wants.get": "{n, plural, one {# part needed} other {# parts needed}}",

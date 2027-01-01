@@ -6936,6 +6936,7 @@
   "spacedock.mining.include": "Incluir módulos ativos:",
   "spacedock.mining.modules": "Módulos: {bonuses}",
   "spacedock.mining.no_total": "Dois ou mais módulos mudam o mesmo valor. Os arquivos do jogo não dizem como os bônus se combinam, então cada um aparece separado.",
+  "spacedock.totals.title": "Totais",
   "spacedock.totals.uncounted": "Armas não contadas",
   "spacedock.totals.uncounted_why": "{n, plural, one {# arma não entra no dano por segundo. Nenhuma taxa de disparo disponível.} other {# armas não entram no dano por segundo. Nenhuma taxa de disparo disponível.}}",
   "spacedock.wants.get": "{n, plural, one {Falta # peça} other {Faltam # peças}}",

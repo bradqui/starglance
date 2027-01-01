@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeModules, alwaysOn, headSums, inShortOf, laserRows, laserSums, type Fitted, type MiningHead } from "./mininglaser";
+import { activeModules, alwaysOn, headChanged, headSums, inShortOf, lasersSaid, laserRows, laserSums, type Fitted, type MiningHead } from "./mininglaser";
 import { changedRows, type DockPart } from "./spacedock";
 
 const part = (name: string, kind: string, stats: Record<string, number | string>): DockPart => ({ id: name, cls: name, name, size: 1, grade: "", make: "", stats: { kind, size: 1, ...stats } });
@@ -48,6 +48,19 @@ describe("a mining laser", () => {
     expect([all.shown.map((r) => r.label), all.more]).toEqual([["Max. power", "Max. laser power", "Extraction", "Resistance", "Instability"], 3]);
     const few = moved(part("Karst", "WeaponMining", { ...laser.stats!, range: 60, window: 5 }), laser);
     expect([few.shown.map((r) => r.label), few.more], "the others, when it's only those").toEqual([["Max. power", "Max. range", "Charge window"], 0]);
+  });
+  it("is said in a line when it's folded: one by its power, several by name", () => {
+    expect(lasersSaid([head([])])).toBe("Karst · Max. laser power 3,000");
+    expect(lasersSaid([head([mod("Ridge", { laser: 25 }), mod("Crag", { laser: -5 })])])).toBe("Karst · Max. laser power 3,000 · Modules: +25%, −5%");
+    const none = head([], { laser: null, spots: ["d"] });
+    expect(lasersSaid([head([], { spots: ["a", "b"] }), head([mod("Ridge", {})], { spots: ["c"] }), none])).toBe("3 × Karst · No laser fitted");
+  });
+  it("is changed by another laser or module, whether or not a figure says so", () => {
+    expect(headChanged(head([]))).toBe(false);
+    expect(headChanged(head([mod("Ridge", {})]))).toBe(true);
+    expect(headChanged(head([], { laser: null }))).toBe(true);
+    const [a, b] = [mod("A", {}), mod("B", {})];
+    expect(headChanged(head([a, b], { stock: { laser, modules: [b, a], empty: 0 } })), "the other way round is the same").toBe(false);
   });
   it("is in what one change moved", () => {
     const sums = (modules: DockPart[]) => headSums([head(modules, { spots: ["a", "b"] })]);
