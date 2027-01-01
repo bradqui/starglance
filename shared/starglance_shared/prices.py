@@ -39,6 +39,8 @@ MISSPELLED = {"Caranite": "Carinite"}
 second (decision 486.2). The owner's exception for this pair: every other name stays as it came."""
 """The section of something that's like nothing the shops sell."""
 CRAFT, LOOT = "craft", "loot"
+MAX_PLACES = 12
+"""How many places to sell at are worth choosing from."""
 SELL = "sell"
 """The other way round: what a shop pays (decision 532.1)."""
 _ARMOR, _GUNS, _SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
@@ -562,6 +564,54 @@ class Catalog:
         sells = [self._offer(t, o, rings) for o in t.sells]
         sells.sort(key=lambda o: (o["ring"] or 0, -o["price"], o["place"]))
         return sells
+
+    def outlets(
+        self,
+        have: Iterable[tuple[str, Thing, str, float]],
+        where: Location | None = None,
+    ) -> dict:
+        """Where to sell what somebody has (decision 535.1). ``have``: a key, the thing, "SCU" or
+        "count", and how much. ``places``: each with what it pays most for each of them (one
+        place can have several shops) and what that comes to, the most first. Those in the
+        system you're in, when it's known and anything sells there, which ``near`` says.
+        ``top``: the most anybody pays for each, wherever that is."""
+        rings = self.rings(where)
+        at: dict[tuple[str, str], dict[str, Price]] = {}
+        top: dict[str, tuple[Thing, Price]] = {}
+        much = {}
+        things = {}
+        for key, thing, unit, n in have:
+            much[key], things[key] = n, thing
+            for o in thing.sells:
+                if bool(o.box) != (unit == "SCU"):
+                    continue
+                shop = self.shops[o.at]
+                best = at.setdefault((shop["place"], shop["system"]), {})
+                if key not in best or o.price > best[key].price:
+                    best[key] = o
+                if key not in top or o.price > top[key][1].price:
+                    top[key] = thing, o
+
+        def ring(found: dict[str, Price]) -> int:
+            return min(rings[o.at] for o in found.values()) if rings else 0
+
+        near = {spot: f for spot, f in at.items() if rings and ring(f) <= SYSTEM}
+        places = [
+            {
+                "place": place,
+                "system": system,
+                "ring": ring(found) if rings else None,
+                "total": round(sum(o.price * much[k] for k, o in found.items())),
+                "pays": {k: self._offer(things[k], o, rings) for k, o in found.items()},
+            }
+            for (place, system), found in (near or at).items()
+        ]
+        places.sort(key=lambda p: (-p["total"], p["ring"] or 0, p["place"]))
+        return {
+            "near": bool(near),
+            "places": places[:MAX_PLACES],
+            "top": {k: self._offer(t, o, rings) for k, (t, o) in top.items()},
+        }
 
     def plan(
         self,

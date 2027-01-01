@@ -16,17 +16,17 @@ from __future__ import annotations
 
 import sqlite3
 
-from starglance_shared.prices import SHIPS, games_own
+from starglance_shared.prices import SHIPS, Catalog, Thing, games_own
 
-from .errors import Did, Invalid, Own, auec, did, reputation, scu, sentences
+from .errors import Did, Invalid, Own, auec, did, reputation, scu, sentences, telling
 from .errors import plain as short
 from .goods import SORTS
 from .placelist import alike, fold
 from .toolblueprints import plain
 from .toolbought import ASK, AUTO, COUNT, ITEM, KIND, LISTS, NAME, PICKUP, RECEIVED, RENTED, SALES
 from .toolchanges import Changing, Said, Touched
-from .toolkit import Ask
-from .toolledger import COMMODITY, EPS, HAD, ME, Users, placed, rounded, slack
+from .toolkit import Ask, where_said
+from .toolledger import COMMODITY, EPS, FITTED, HAD, ME, Users, placed, rounded, slack
 from .toolmany import moving
 from .toolmaterials import COMMODITIES, ORE, QUALITY_MAX, unknown_ore
 from .toolsales import price_of
@@ -586,7 +586,17 @@ class Cargo(Changing):
     id = "cargo"
     label = "Ledger"
     asks = frozenset(
-        {"look", "ships", "blueprints", "recipe", "factions", "purchases", "gone", "materials"}
+        {
+            "look",
+            "worth",
+            "ships",
+            "blueprints",
+            "recipe",
+            "factions",
+            "purchases",
+            "gone",
+            "materials",
+        }
     )
     about = "thing"
     tables = ("records",)
@@ -729,15 +739,8 @@ class Cargo(Changing):
         self.sessions.bought.opened()
         catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
         known = {}
-        market = self.sessions.bought.market
         for h in self.ledger.entries(*IN_LISTS, *COMMODITIES) if catalog is not None else ():
-            what_id = h["what_id"] or ""
-            tid = what_id[5:] if what_id.startswith("uuid:") else self.sessions.yours.game_id(h)
-            if (gem := self._gem(h)) or h["kind"] in COMMODITIES:
-                thing = market.find("item" if gem else h["kind"], gem or h["what"])
-            else:
-                thing = catalog.find(tid, h["what"])
-            if thing is not None:
+            if (thing := self._listed(h, catalog)) is not None:
                 known[h["id"]] = {
                     "id": thing.id,
                     "name": thing.name,
@@ -747,6 +750,62 @@ class Cargo(Changing):
                     **catalog.twin(thing.id),
                 }
         return {"known": known}
+
+    def do_worth(self, ask: Ask) -> dict:
+        """What you have that could be sold, and where (decision 535.1), by the public price lists
+        this PC has. Not what's in use: a part that's equipped, what an open list counts on, and
+        ore that's being refined. Worked out here, and nothing about it is sent anywhere."""
+        self.sessions.bought.opened()
+        catalog = getattr(getattr(ask.desk, "lists", None), "catalog", None)
+        if catalog is None:
+            return {"rows": [], "near": False, "places": []}
+        counted, rows = self.sessions.counted(), {}
+        for h in self.ledger.entries("item", *COMMODITIES):
+            n = rounded(h["amount"] - counted.get(h["id"], 0.0))
+            if n <= EPS or h["how"] == FITTED or h["phase"] not in ("available", "moving"):
+                continue
+            if h["container_id"] and self.ledger.entry(h["container_id"], "job") is not None:
+                continue
+            thing = self._listed(h, catalog)
+            name = thing.name if thing is not None else self._as(h)["what"]
+            key = f"{thing.id if thing is not None else name.casefold()} {h['unit']}"
+            row = rows.setdefault(
+                key, {"thing": thing, "name": name, "unit": h["unit"], "n": 0.0, "at": []}
+            )
+            row["n"] = rounded(row["n"] + n)
+            at = where_said(**self.ledger.whereabouts(h))
+            if at not in row["at"]:
+                row["at"].append(at)
+        sold = [(k, r["thing"], r["unit"], r["n"]) for k, r in rows.items() if r["thing"]]
+        found = catalog.outlets(sold, self.sessions.where)
+        out = []
+        for key, r in rows.items():
+            thing = r["thing"]
+            out.append(
+                {
+                    "key": key,
+                    "id": thing.id if thing else None,
+                    "name": r["name"],
+                    "section": thing.section if thing else "",
+                    "category": thing.category if thing else "",
+                    "unit": r["unit"],
+                    "n": r["n"],
+                    **telling("at", r["at"]),
+                    "top": found["top"].get(key),
+                    **(catalog.twin(thing.id) if thing else {}),
+                }
+            )
+        out.sort(key=lambda r: (-r["top"]["price"] * r["n"] if r["top"] else 1, r["name"]))
+        return {"rows": out, "near": found["near"], "places": found["places"]}
+
+    def _listed(self, h: sqlite3.Row, catalog: Catalog) -> Thing | None:
+        """What the price lists have for something in the records."""
+        what_id, market = h["what_id"] or "", self.sessions.bought.market
+        if (gem := self._gem(h)) or h["kind"] in COMMODITIES:
+            thing = market.find("item" if gem else h["kind"], gem or h["what"])
+            return catalog.get(thing.id) or thing if thing is not None else None
+        tid = what_id[5:] if what_id.startswith("uuid:") else self.sessions.yours.game_id(h)
+        return catalog.find(tid, h["what"])
 
     def do_ships(self, ask: Ask) -> dict:
         """Every ship the player's game files know, by name, and how many of each are yours."""
