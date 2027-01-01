@@ -29,7 +29,8 @@ const m = (v: number) => t("item.stat.value.m", { n: some(v) });
 const far = (v: number) => (v >= 1000 ? t("item.stat.value.km", { n: n(v / 1000, 1) }) : t("item.stat.value.m", { n: n(v) }));
 const pace = (v: number) => t("item.stat.value.ms", { n: n(v) });
 const deg = (v: number) => t("amount.degrees", { n: some(v) });
-const signed = (v: number) => (v > 0 ? t("item.stat.value.up", { n: n(Math.abs(v), 1) }) : t("item.stat.value.down", { n: n(Math.abs(v), 1) }));
+/** With its sign; 0 has none, and nor has what's written as 0. */
+const signed = (v: number) => (n(Math.abs(v), 1) === n(0) ? t("item.stat.value.up", { n: n(0) }).replace("+", "") : v > 0 ? t("item.stat.value.up", { n: n(Math.abs(v), 1) }) : t("item.stat.value.down", { n: n(Math.abs(v), 1) }));
 
 /** The agent's ids for the kinds of damage (`_HURT` in partstats.py), each with its key. */
 const HURT: Record<string, Key> = {

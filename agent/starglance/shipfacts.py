@@ -28,7 +28,7 @@ from .gamedb import GameDb, Record
 from .gamefacts import GameReading, Kind, Look, texts
 from .partstats import stats
 
-VERSION = 7
+VERSION = 8
 """Of what's kept, so a change in how it's read reads it again."""
 DEEPEST = 8
 """How far a part on a part on a part is followed: the game's go four deep."""

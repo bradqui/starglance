@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Iterator
+from typing import NamedTuple
 
 from starglance_shared.prices import same
 
@@ -22,6 +23,9 @@ from .shipfacts import Mount, Part, Ship, ShipFacts
 
 Parts = dict[str, str]
 """What differs from stock, by place."""
+LASER, MODULE = "WeaponMining", "MiningModifier"
+GUNS = {"WeaponGun", "MissileLauncher", "BombLauncher", "Turret"}
+"""A place that takes one of these isn't a mining laser's when it's empty."""
 
 
 def worn(facts: ShipFacts, mounts: Iterable[Mount], parts: Parts, pre: str = "") -> tuple:
@@ -179,6 +183,33 @@ def standing(
             out[at] = ON
         elif part is not None:
             out[at] = taken(part)
+    return out
+
+
+class Head(NamedTuple):
+    """A place for a mining laser, and what's in it. Each has a beam of its own, and on some ships
+    its own operator, so they're never added up."""
+
+    laser: str = ""
+    """The class that's in it, ``""`` for none."""
+    modules: tuple[str, ...] = ()
+    empty: int = 0
+    """How many of the laser's places for modules are free."""
+
+
+def heads(facts: ShipFacts, mounts: Iterable[Mount], parts: Parts) -> dict[str, Head]:
+    """A ship's mining lasers by their places, and the empty places that are only for one."""
+    out = {}
+    for at, m, _ in walk(facts, worn(facts, mounts, parts), frozenset()):
+        here = facts.part(m.has)
+        if here is not None and here.kind == LASER:
+            places = [x for x in m.on if MODULE in x.kinds]
+            on = tuple(x.has for x in places if x.has)
+            # Some lasers' places for modules are only in their own figures.
+            many = max(len(places), int(here.stats.get("modules", 0)))
+            out[at] = Head(m.has, on, many - len(on))
+        elif not m.has and LASER in m.kinds and not m.kinds & GUNS:
+            out[at] = Head()
     return out
 
 

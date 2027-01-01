@@ -172,6 +172,20 @@ def test_a_lasers_modules(lists, facts, monkeypatch):  # noqa: F811
     assert names(dock.fits("TEST_Kite", "0.0.m")) == {"Module 1"}
 
 
+def test_mining_lasers_alike_are_one_beside_what_the_ship_comes_with(lists, facts, monkeypatch):  # noqa: F811
+    laser = facts._parts["laser"]
+    monkeypatch.setitem(facts._parts, "laser", laser._replace(stats={"modules": 2, "range": 9}))
+    dig = KITE[9]["hardpoints"][0]
+    dock = mount(lists, [{**dig, "name": n} for n in ("left", "right")])
+    (both,) = dock.ship("TEST_Kite")["heads"]
+    assert (both["spots"], both["empty"], both["modules"]) == (["left", "right"], 2, [])
+    assert both["laser"]["stats"]["range"] == 9 and both["stock"]["laser"] == both["laser"]
+    left, right = dock.ship("TEST_Kite", {"left": ""})["heads"]
+    assert (left["spots"], left["laser"], left["stock"]["empty"]) == (["left"], None, 2)
+    assert right["spots"] == ["right"] and right["laser"]
+    assert mount(lists, KITE[:2]).ship("TEST_Kite")["heads"] == []
+
+
 def test_the_page_asks_for_ships_and_picking_one_asks_for_its_mounts(lists, monkeypatch):
     wanted = []
     monkeypatch.setattr(lists.mounts, "want", lambda ship: wanted.append(ship.cls))
