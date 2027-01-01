@@ -9,6 +9,7 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The file | `toolstore.py` | One SQLite file for each game world (LIVE and HOTFIX, PTU, EPTU, TECH-PREVIEW), its numbered changes, copies, events |
 | What's open | `toolhost.py` | Opens it, follows the game to another install, says why when it can't |
 | The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
+| Where ships are | `toolfollow.py` | Your ships follow your place while you fly them, and are out of another ship once they've flown. A tool that keeps ships names them (`ships`) |
 | Sessions | `toolsessions.py` | Runs, their time, ships, and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for, and which parts go inside it, from the player's own game files |
