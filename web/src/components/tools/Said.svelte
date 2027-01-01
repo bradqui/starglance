@@ -59,7 +59,7 @@
   }
   :global(html.phone) .said {
     position: sticky;
-    bottom: calc(var(--phone-nav-h, 0px) + 8px);
+    bottom: calc(var(--foot) + 8px);
     z-index: 2;
   }
   :global(html.phone) .said.empty {

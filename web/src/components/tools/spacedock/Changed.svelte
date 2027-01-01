@@ -24,7 +24,7 @@
     padding: 2px 0;
     font-size: 0.68rem;
     line-height: 1.4;
-    background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+    background: var(--solid);
   }
   .lead {
     color: var(--text-3);

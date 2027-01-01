@@ -46,6 +46,6 @@
     margin-bottom: 10px;
   }
   :global(html.phone) .tickbar {
-    bottom: calc(var(--phone-nav-h, 0px) + 8px);
+    bottom: calc(var(--foot) + 8px);
   }
 </style>

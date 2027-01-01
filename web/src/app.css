@@ -188,8 +188,13 @@ html.phone.sideways:has(.phone-nav) {
   --phone-nav-h: 0px;
   --phone-nav-w: 80px;
 }
+/* What's taken at the foot of the window: a phone's bar and the home indicator under it, which
+   the bar's own height leaves out. Whatever stays at the foot goes above this. */
+:root {
+  --foot: calc(var(--phone-nav-h, 0px) + var(--safe-bottom));
+}
 html.phone #app {
-  padding-bottom: calc(var(--safe-bottom) + var(--phone-nav-h));
+  padding-bottom: var(--foot);
   padding-left: calc(var(--safe-left) + var(--phone-nav-w));
 }
 
