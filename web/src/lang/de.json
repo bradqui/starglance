@@ -6797,6 +6797,7 @@
   "spacedock.short.alpha": "Schaden/Schuss",
   "spacedock.short.regen": "Regen./s",
   "spacedock.changed.label": "Diese Änderung",
+  "spacedock.changed.more": "{n, plural, other {und # weitere}}",
   "spacedock.changed.alpha": "Schaden/Salve",
   "spacedock.changed.distortion": "Verzerrung/s",
   "spacedock.changed.power": "Max. Verbrauch",

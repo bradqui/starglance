@@ -6757,6 +6757,7 @@
   "spacedock.short.alpha": "Dégâts/tir",
   "spacedock.short.regen": "Régén./s",
   "spacedock.changed.label": "Ce changement",
+  "spacedock.changed.more": "{n, plural, one {et # autre} other {et # autres}}",
   "spacedock.changed.alpha": "Dégâts/salve",
   "spacedock.changed.distortion": "Distorsion/s",
   "spacedock.changed.power": "Conso. max.",

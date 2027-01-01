@@ -6797,6 +6797,7 @@
   "spacedock.short.alpha": "ダメージ/発",
   "spacedock.short.regen": "再生/秒",
   "spacedock.changed.label": "今回の変更",
+  "spacedock.changed.more": "{n, plural, other {ほか#件}}",
   "spacedock.changed.alpha": "斉射ダメージ",
   "spacedock.changed.distortion": "ディストーション/秒",
   "spacedock.changed.power": "最大消費電力",

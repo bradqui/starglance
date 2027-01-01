@@ -6757,6 +6757,7 @@
   "spacedock.short.alpha": "Damage/shot",
   "spacedock.short.regen": "Regen/sec",
   "spacedock.changed.label": "This change",
+  "spacedock.changed.more": "{n, plural, other {and # more}}",
   "spacedock.changed.alpha": "Damage/salvo",
   "spacedock.changed.distortion": "Distortion/sec",
   "spacedock.changed.power": "Max. power",
