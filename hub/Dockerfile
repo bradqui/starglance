@@ -3,7 +3,7 @@
 # deploy/docker-compose.yml does this for you.
 
 # Base images pinned by digest (Dependabot updates them).
-FROM node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS web
+FROM node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 # Exactly what the lockfile says, and no package's install script runs.
