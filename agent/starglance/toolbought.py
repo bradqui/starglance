@@ -24,8 +24,8 @@ its kind come from the player's own game files (``goods.py``), again whenever th
 **What you picked up is the same as loot, but for this** (decision 510.1):
 
 - **It can be your own,** and the log can't tell: off your ship's rack, or left there another day.
-  So one that's tracked, or that a list wants, is yours only after a yes (``asks_first``). Not a
-  gem, a plant, and the like: nobody leaves those lying about, so one is new (526.1).
+  So one that's tracked, or that a list wants, is yours only after a yes (``asks_first``). Not
+  what's harvested: nobody leaves a gem or a plant lying about, so one is new (526.1).
 - **Put down again, it isn't yours after all,** and picked up once more it's that same one.
 
 What's tracked, the names you gave and how lists count are records as well, the latest of each
@@ -42,7 +42,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import Invalid
-from .goods import PICKED, SORTS
+from .goods import SORTS, harvested
 from .looting import Looted, Picked, PutBack, Took, Unread
 from .toolblueprints import KEEPER, UUID
 from .toolledger import EPS, ME, WRONG, Source, rounded
@@ -665,7 +665,8 @@ class Purchases:
         """It could be a rental, or what was picked up was the player's all along: it's only one
         of your things after a yes. What's harvested was nobody's (decision 526.1)."""
         if WAY[row["type"]] == PICKED_UP:
-            return (self.good(self.item(row)) or {}).get("kind") != PICKED
+            kind = (self.good(self.item(row)) or {}).get("kind")
+            return not harvested(kind, self.own(row).get("cls") or "")
         return self.maybe_rented(row)
 
     def has(self, row: sqlite3.Row) -> bool:

@@ -154,6 +154,8 @@ _SPECIAL = "_Special_"
 GROWS = f"{HARVEST[1]}_"
 """How the class of what's there to be harvested starts. By type a card or a letter is of the same
 sort, as it's picked up too."""
+CREATURE = "_Creature_"
+"""In the class of what's taken from an animal: a tongue, a fang."""
 _MARKUP = re.compile(r"</?[A-Za-z][^<>]*>")
 """How a name is to be drawn, a small figure in it: no part of what it's called."""
 _HOLDER = re.compile(r"\[?PH\b")
@@ -166,6 +168,14 @@ def sort_of(type_: str, sub: str, cls: str) -> str:
         return "ammo"
     family = next((kind for start, kind in FAMILIES.items() if type_.startswith(start)), "rest")
     return PARTS.get((type_, sub)) or TYPES.get(type_, family)
+
+
+def harvested(kind: str | None, cls: str) -> bool:
+    """Whether one that's picked up was nobody's before: of the kind ``PICKED``, and by its class
+    it grew there or was part of an animal. The kind alone won't do: a key to a door has a quality
+    as a gem does, and is carried, put down, and taken up again (decision 526.1)."""
+    low = cls.casefold()
+    return kind == PICKED and (low.startswith(GROWS.casefold()) or CREATURE.casefold() in low)
 
 
 class _Reading(Look):

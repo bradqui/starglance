@@ -321,13 +321,15 @@ def test_a_list_that_wants_it_asks_too_and_gets_it_with_the_yes():
 
 
 ROOT = f"{'9' * 8}-0000-4000-8000-000000000001"
-ROOTS = ALL | {ROOT: {"name": "Example Root", "kind": "picked", "cls": "Example_R", "piece": True}}
+ROOTS = ALL | {
+    ROOT: {"name": "Example Root", "kind": "picked", "cls": "Harvestable_R", "piece": True}
+}
 
 
 def test_what_you_harvest_is_yours_without_a_question():
     """Its kind is tracked from the start, and nobody leaves one lying about (decision 526.1)."""
     floor = Floor(ROOTS)
-    one = floor.pick("example_r")
+    one = floor.pick("harvestable_r")
     assert not floor.asks and floor.things() == {"Example Root": ("item", 1, "On me")}
     assert (floor.row["how"], floor.row["kind"]) == ("picked_up", "picked")
     floor.pick("example_gun")
@@ -345,9 +347,29 @@ def test_what_you_harvest_is_yours_without_a_question():
     assert floor.things()["Example Root"][1] == 1
 
 
+@pytest.mark.parametrize(
+    ("cls", "kind", "asks"),
+    [
+        ("Harvestable_Example", "picked", False),
+        ("Carryable_Creature_Example", "picked", False),
+        ("Example_Consumable_Key", "picked", True),
+        ("Example_Harvestable_Key", "picked", True),
+        ("Harvestable_Special_Gift", "rest", True),
+    ],
+)
+def test_only_what_grew_or_was_part_of_an_animal_has_no_question(cls, kind, asks):
+    """A key has a quality as a gem does and is of its kind, but may well be the player's own."""
+    floor = Floor(ALL | {ROOT: {"name": "Example Thing", "kind": kind, "cls": cls, "piece": True}})
+    floor.do("track_kind", kind=kind, on=True)
+    floor.pick(cls.lower())
+    assert (len(floor.asks), bool(floor.things())) == (asks, not asks)
+    floor.tools.looted(Looted(T0, cls, 1))
+    assert len(floor.led.entries("item")) == (1 if asks else 2), "loot is never asked about"
+
+
 def test_a_harvested_one_goes_by_its_kind_once_thats_known():
     floor = Floor(goods={})
-    floor.pick("example_r")
+    floor.pick("harvestable_r")
     assert not floor.things() and not floor.asks
     floor.shop.know(ROOTS)
     assert floor.things() == {"Example Root": ("item", 1, "On me")} and not floor.asks
@@ -357,15 +379,15 @@ def test_a_harvested_one_is_for_a_list_as_loot_is():
     """By itself, or asked about there, as lists are set; and tracked or not as its kind is."""
     floor = Floor(ALL | {COOLER: ROOTS[ROOT]})  # (the one thing the lists here can want)
     floor.do("track_kind", kind="picked", on=False)
-    floor.pick("example_r")
+    floor.pick("harvestable_r")
     assert not floor.things() and not floor.asks, "only listed"
     floor.wants = [Wanted("need", "line", "Hauler refit", 1)]
     claims = []
     floor.led.claim = lambda db, kind, line, eid, n, t: claims.append((line, n))
-    floor.pick("example_r")
+    floor.pick("harvestable_r")
     assert claims == [("line", 1)] and floor.things()["Example Root"][1] == 1
     floor.do("for_lists", how="ask")
-    floor.pick("example_r")
+    floor.pick("harvestable_r")
     assert len(claims) == 1 and floor.row["wanted"] and not floor.asks
 
 
