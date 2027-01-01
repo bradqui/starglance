@@ -165,9 +165,15 @@ def test_a_commodity_had_by_the_piece_is_of_a_kind_of_its_own(g):
     fruit = g.item("Example Fruit", "Food", "Harvestable", cls="Example_Fruit", graded=True)
     favor = g.item("Example Favor", "Misc", "Harvestable", cls="Example_Favor")
     tank = g.item("Example Root", "FuelTank", "Fuel", cls="Example_Tank")
+    shell = g.item("Example Shell", "Misc", "Harvestable", cls="Harvestable_Example")
+    gift = g.item("Example Gift", "Misc", "Harvestable", cls="Harvestable_Special_Gift")
+    g.material("Example Gift")
+    part = g.item("Example Part", "Cooler", cls="Harvestable_Cooler")
     read = g.read()
     assert [read[x]["kind"] for x in (fang, root, fruit)] == [goods.PICKED] * 3
     assert (read[favor]["kind"], read[tank]["kind"]) == ("rest", "parts")
+    assert read[shell]["kind"] == goods.PICKED, "it grows there, and is no commodity (526.1)"
+    assert (read[gift]["kind"], read[part]["kind"]) == ("rest", "parts"), "an event's isn't"
     assert read[matter]["kind"] == "trade"
 
 

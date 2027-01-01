@@ -24,7 +24,8 @@ its kind come from the player's own game files (``goods.py``), again whenever th
 **What you picked up is the same as loot, but for this** (decision 510.1):
 
 - **It can be your own,** and the log can't tell: off your ship's rack, or left there another day.
-  So one that's tracked, or that a list wants, is yours only after a yes (``asks_first``).
+  So one that's tracked, or that a list wants, is yours only after a yes (``asks_first``). Not a
+  gem, a plant, and the like: nobody leaves those lying about, so one is new (526.1).
 - **Put down again, it isn't yours after all,** and picked up once more it's that same one.
 
 What's tracked, the names you gave and how lists count are records as well, the latest of each
@@ -41,7 +42,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import Invalid
-from .goods import SORTS
+from .goods import PICKED, SORTS
 from .looting import Looted, Picked, PutBack, Took, Unread
 from .toolblueprints import KEEPER, UUID
 from .toolledger import EPS, ME, WRONG, Source, rounded
@@ -520,6 +521,7 @@ class Purchases:
         """You picked it up once more: as it was before you put it down."""
         self.set(db, self.one(rid), put_back=None)
         self._mark(db, rid, PICKUP, None)
+        self._yours_again(db, None, rid, self.sessions.clock())
 
     def named(self, *items: str) -> None:
         """These were received or sold: the game's files are read for what has no name here."""
@@ -635,7 +637,7 @@ class Purchases:
         name = self.name(item, said)
         later = own.get("later") and not item.startswith(CLASS)
         wanted = self.wanted(row, said) if first or later else []
-        picked = row["type"] == PICKUP
+        picked = row["type"] == PICKUP and self.asks_first(row)
         tracked = own.get("tracked")
         if tracked is None:
             # What's been said of the item since it was bought is for later ones.
@@ -661,8 +663,10 @@ class Purchases:
 
     def asks_first(self, row: sqlite3.Row) -> bool:
         """It could be a rental, or what was picked up was the player's all along: it's only one
-        of your things after a yes."""
-        return WAY[row["type"]] == PICKED_UP or self.maybe_rented(row)
+        of your things after a yes. What's harvested was nobody's (decision 526.1)."""
+        if WAY[row["type"]] == PICKED_UP:
+            return (self.good(self.item(row)) or {}).get("kind") != PICKED
+        return self.maybe_rented(row)
 
     def has(self, row: sqlite3.Row) -> bool:
         """Some of it is in the Ledger, or was."""
@@ -786,6 +790,11 @@ class Purchases:
         touched("records", rid)
         was = next(x for x, over in OVER.items() if over == row["type"])
         self._mark(db, rid, was, "expense" if was == PURCHASE else None)
+        self._yours_again(db, touched, rid, t)
+
+    def _yours_again(self, db, touched: Touched | None, rid: str, t: int) -> None:
+        """In the ledger once more, if that's where it was and nothing is asked about it."""
+        row = self.one(rid)
         own = self.own(row)
         asks = self.asks_first(row) and own.get("answer") != MINE
         if own.get("tracked") and not own.get("due") and not asks and self.left_out(row) > EPS:
