@@ -5,13 +5,14 @@
   import { t } from "../../../lib/lang/lang.svelte";
   import { changeAt, changeBy, changes, craftTime, howMuch, QUALITIES, type Recipe } from "../../../lib/recipes";
   import Sources from "./Sources.svelte";
+  import WayChip from "../WayChip.svelte";
 
   let { recipe }: { recipe: Recipe } = $props();
   const better = $derived(changes(recipe));
 </script>
 
 <section>
-  <h3><span class="chip waychip craft">{t("market.way.craft")}</span><span class="sub">{recipe.s ? t("market.recipe.takes", { time: craftTime(recipe.s) }) : t("market.recipe.takes_none")}</span></h3>
+  <h3><WayChip way="craft" word={t("market.way.craft")} /><span class="sub">{recipe.s ? t("market.recipe.takes", { time: craftTime(recipe.s) }) : t("market.recipe.takes_none")}</span></h3>
   {#if recipe.pick < recipe.parts.length}<p class="sub">{t("market.recipe.pick", { pick: String(recipe.pick), n: String(recipe.parts.length) })}</p>{/if}
   <ul>
     {#each recipe.parts as part, i (i)}

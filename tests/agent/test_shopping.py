@@ -458,6 +458,20 @@ def test_the_plan_is_cheapest_or_the_fewest_places(shop):
     assert shop.plan(lid) == cheap and (shop.s.rev, shop.s.state()) == (rev, sent)
 
 
+def test_the_plan_says_how_far_each_stop_is(shop, cat):
+    """Where the distances are there; in another system there's none (decision 530.1)."""
+    lid = shop.add(SHIELD)["list"]  # Ruin Station, in Pyro
+    shop.add(DRIVE, 1, lid)  # Lorville
+    near = Location(system="Stanton", landing="HUR-L1 Green Glade Station")
+    shop.tools.where = near
+    assert all("away" not in o for o in shop.plan(lid)["offers"].values()), "no distances"
+    raw = fake_uex.data(NOW)
+    trimmed = {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS}
+    shop.desk.lists.refineries = uex.refineries(trimmed)
+    offers = {o["place"]: o.get("away") for o in shop.plan(lid)["offers"].values()}
+    assert offers == {"Ruin Station": None, "Lorville": 1}
+
+
 def test_a_picked_shop_holds_and_others_join_it(shop):
     shop.tools.where = AREA18
     lid = shop.add(SHIELD, 1, way="buy", shop=1)["list"]

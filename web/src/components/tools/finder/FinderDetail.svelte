@@ -16,6 +16,7 @@
   import ItemText from "../ItemText.svelte";
   import T from "../../T.svelte";
   import PartStats from "../PartStats.svelte";
+  import WayChip from "../WayChip.svelte";
   import Amount from "../shopping/Amount.svelte";
   import Best from "./Best.svelte";
   import LootPlaces from "./LootPlaces.svelte";
@@ -147,7 +148,7 @@
     {@const { shown, more, count, low } = shopsFor(offers, way, all)}
     {#if count}
       <section class="way">
-        <h3><span class="chip waychip {way}">{t(`market.way.${way}`)}</span>{#if way === "rent"}<span class="sub">{t("market.way.per_day")}</span>{:else if goods}<span class="sub">{weighed ? t("market.scu.per") : t("market.each")}</span>{/if}</h3>
+        <h3><WayChip {way} word={t(`market.way.${way}`)} />{#if way === "rent"}<span class="sub">{t("market.way.per_day")}</span>{:else if goods}<span class="sub">{weighed ? t("market.scu.per") : t("market.each")}</span>{/if}</h3>
         {#each groupOffers(shown, way) as g (g.key)}
           <h4 class="label">{g.name}</h4>
           <ul>
