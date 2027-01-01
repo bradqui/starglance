@@ -1,7 +1,7 @@
 // The Tools panel (spec decision 524.1): what you're doing with a tool right now, in the cockpit. For
 // now that's Quarry, while a mining session runs. It has one place in the ready-made layouts,
 // whatever is on, so what comes next (another activity's session) is one more id in `onNow`, and no
-// layout changes. The other thing is the active list (decision LPA.1, lib/activelist.svelte.ts).
+// layout changes. The other thing is the active list (decision 533.1, lib/activelist.svelte.ts).
 
 import { listNow } from "./activelist.svelte";
 import { activeMs, toolName, type ToolsState } from "./tools.svelte";

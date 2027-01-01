@@ -155,7 +155,7 @@ def test_the_list_youre_working_on_counts_first_then_the_oldest(shop):
 
 
 def test_the_active_list_counts_before_the_one_youre_working_on(shop):
-    """What the cockpit shows is what you shop for (decision LPA.1)."""
+    """What the cockpit shows is what you shop for (decision 533.1)."""
     first, second = (new_list(shop, x) for x in ("First", "Second"))
     shop.do("list_active", list=second, active=True)
     shop.do("amount", need=shop.line(SHIELD, first)["id"], amount=1)

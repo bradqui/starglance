@@ -569,7 +569,7 @@
   // Why a layout's Actions buttons don't work here.
   const noActions = $derived(demo ? t("app.actions.demo") : canAct ? null : t("app.actions.off_device"));
   const toolWaits = $derived(demo || live.socket !== "open" ? undefined : miningNow(live.tools) ? "mining" as const : undefined);
-  // Where to go for the active list, asked while the cockpit is what's shown (decision LPA.1).
+  // Where to go for the active list, asked while the cockpit is what's shown (decision 533.1).
   watchActiveList(() => ({ tools: live.tools, where, on: !demo && live.socket === "open" && !toolsOpen && !fleetOpen }));
   const ctx = $derived<PanelCtx | null>(
     snap ? { snap, ship, events: live.events, trends, prefs, now, wing, tools: demo ? null : live.tools } : null,

@@ -39,7 +39,7 @@ afterEach(() => {
   Object.assign(view, { remote: false, full: false });
 });
 
-describe("the active list in the cockpit (decision LPA.1)", () => {
+describe("the active list in the cockpit (decision 533.1)", () => {
   it("is the one that's marked, while it's open", () => {
     expect(activeList(tools())?.id).toBe("l");
     expect(activeList(tools({ lists: [list({ active: false })] }))).toBeNull();

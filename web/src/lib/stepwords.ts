@@ -1,4 +1,4 @@
-// A list's steps in words (decisions 530.1 and LPA.1), the same in How and in the cockpit's panel.
+// A list's steps in words (decisions 530.1 and 533.1), the same in How and in the cockpit's panel.
 // The words are looked up when these are called, so call them while drawing.
 
 import { price, trust, type Offer } from "./finder.svelte";

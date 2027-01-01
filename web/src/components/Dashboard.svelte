@@ -60,7 +60,7 @@
   const toolsTake = $derived(!!toolNow && !liveOp && !editing && !toolsPlaced);
   const isTools = (id: PanelId) => !!toolNow && (id === "tools" || (id === "wingmates" && toolsTake));
   // What else is on is one press away in its title bar, and so is Wingmates in its own place
-  // (decision LPA.1).
+  // (decision 533.1).
   const allIn = (id: PanelId): ShowId[] => (id === "wingmates" && ctx.wing ? [...toolsOn, "wingmates"] : toolsOn);
   const showIn = (id: PanelId) => shownIn(id, allIn(id)) ?? toolNow;
   const panelOf = (id: PanelId) => (id !== "wingmates" ? PANEL_VIEWS[id] : liveOp ? OpPanel : toolsTake && showIn(id) !== "wingmates" ? ToolsPanel : PANEL_VIEWS[id]);

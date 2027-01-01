@@ -1,4 +1,4 @@
-// The active list (spec decision LPA.1): the one list of Requisitions that the cockpit shows. Which
+// The active list (spec decision 533.1): the one list of Requisitions that the cockpit shows. Which
 // one it is comes with the lists; where to go for it is asked here while the cockpit is open, as
 // How asks it for the list it shows.
 

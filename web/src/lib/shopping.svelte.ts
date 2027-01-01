@@ -124,7 +124,7 @@ export interface List {
   id: string;
   name: string;
   done: boolean;
-  /** The one the cockpit shows (decision LPA.1). Absent from an agent before it. */
+  /** The one the cockpit shows (decision 533.1). Absent from an agent before it. */
   active?: boolean;
   closed: number | null;
   lines: Line[];

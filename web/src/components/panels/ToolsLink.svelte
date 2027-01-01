@@ -1,6 +1,6 @@
 <script lang="ts">
   // In the Tools panel's title bar: what else is on, each by its name, one press away (decision
-  // LPA.1); then to the page of the one that's shown.
+  // 533.1); then to the page of the one that's shown.
   import { openHow, listNow } from "../../lib/activelist.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { nowName, turnTo, type NowId, type ShowId } from "../../lib/toolpanel.svelte";

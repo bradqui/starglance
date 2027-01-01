@@ -37,7 +37,7 @@
   const isOp = $derived(part.kind === "panel" && part.panel === "wingmates" && !!liveOpFor(ctx.wing));
   const Panel = $derived(part.kind === "panel" ? (isOp ? OpPanel : PANEL_VIEWS[part.panel]) : null);
   // The Tools panel is called what it shows (decision 524.1).
-  // Twice in a layout, each has its own pick of what's on (decision LPA.1).
+  // Twice in a layout, each has its own pick of what's on (decision 533.1).
   const toolsOn = $derived(part.kind === "panel" && part.panel === "tools" ? onNow(ctx.tools) : []);
   const toolNow = $derived(shownIn(part.id, toolsOn));
   const title = $derived(part.title || (part.kind === "panel" ? (toolNow && toolNow !== "wingmates" ? nowName(toolNow, ctx.tools) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));

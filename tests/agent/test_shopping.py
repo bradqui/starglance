@@ -166,7 +166,7 @@ def test_a_finished_list_takes_nothing_until_its_opened_again(shop):
 
 
 def test_one_list_is_active_until_its_finished(shop):
-    """The one the cockpit shows (decision LPA.1)."""
+    """The one the cockpit shows (decision 533.1)."""
     one, two = (shop.do("list_add", name=n)["list"] for n in ("Refit", "Restock"))
     active = lambda: [x["name"] for x in shop.lists() if x["active"]]  # noqa: E731
     assert active() == []

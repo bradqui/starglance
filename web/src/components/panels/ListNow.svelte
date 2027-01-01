@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The active list in the cockpit's Tools panel (decision LPA.1): what to do next for it, with the
+  // The active list in the cockpit's Tools panel (decision 533.1): what to do next for it, with the
   // button that completes it. The steps, their order, and their words are How's (lib/steps.ts,
   // lib/stepwords.ts). A box with room has several steps, one under the other; a short one has one
   // at a time, with arrows, and where it fits all of them as icons at its foot.

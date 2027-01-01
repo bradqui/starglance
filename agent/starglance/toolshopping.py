@@ -316,7 +316,7 @@ class Shopping(Changing):
         return self._change("list_done", work)
 
     def do_list_active(self, ask: Ask) -> dict:
-        """The list the cockpit shows, one at a time; or none (decision LPA.1)."""
+        """The list the cockpit shows, one at a time; or none (decision 533.1)."""
         row, active = self._list(ask.text("list")), ask.body.get("active")
         if not isinstance(active, bool):
             raise Invalid("Bad request.", "request.bad")
