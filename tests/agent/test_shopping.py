@@ -165,6 +165,30 @@ def test_a_finished_list_takes_nothing_until_its_opened_again(shop):
     assert len(shop.view(lid)["lines"]) == 2
 
 
+def test_one_list_is_active_until_its_finished(shop):
+    """The one the cockpit shows (decision LPA.1)."""
+    one, two = (shop.do("list_add", name=n)["list"] for n in ("Refit", "Restock"))
+    active = lambda: [x["name"] for x in shop.lists() if x["active"]]  # noqa: E731
+    assert active() == []
+    assert shop.do("list_active", list=one, active=True)["said"] == "Refit is active."
+    shop.do("list_active", list=two, active=True)
+    assert active() == ["Restock"], "one at a time"
+    shop.do("undo", rev=shop.s.rev)
+    assert active() == ["Refit"]
+    done = shop.do("list_done", list=one, done=True)
+    assert active() == []
+    with pytest.raises(ValueError, match="Open this list again"):
+        shop.do("list_active", list=one, active=True)
+    shop.do("undo", rev=done["undo"])
+    assert active() == ["Refit"]
+    shop.do("list_done", list=one, done=True)
+    shop.do("list_done", list=one, done=False)
+    assert active() == [], "picked up again, and not put in the cockpit by itself"
+    shop.do("list_active", list=two, active=True)
+    out = shop.do("list_active", list=two, active=False)
+    assert out["said"] == "Restock is no longer active." and active() == []
+
+
 # ---------------------------------------------------------------- got it
 
 
@@ -373,6 +397,7 @@ def test_every_change_can_be_undone(shop):
     for action, body in [
         ("list_add", {"name": "Another"}),
         ("list_rename", {"list": lid, "name": "Else"}),
+        ("list_active", {"list": lid, "active": True}),
         ("list_done", {"list": lid, "done": True}),
         ("list_remove", {"list": lid}),
         ("add", {"list": lid, "item": str(uuid.UUID(int=2)), "amount": 1}),

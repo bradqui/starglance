@@ -4,8 +4,8 @@
   // when some came just now, right under the button that was pressed.
   import { justBought, offered, type Purchase } from "../../../lib/justbought";
   import { t } from "../../../lib/lang/lang.svelte";
-  import { changeShopping, heldAt, much, shopping } from "../../../lib/shopping.svelte";
-  import { changeFailed, changeSaid, toolCall, type Changed } from "../../../lib/tools.svelte";
+  import { countFor, notForList } from "../../../lib/activelist.svelte";
+  import { heldAt, much, shopping } from "../../../lib/shopping.svelte";
 
   let {
     need,
@@ -35,16 +35,7 @@
 
   const wants = $derived(offered(rows, need));
   const just = $derived(justBought(rows, need, now, by));
-  const count = (p: Purchase) => changeShopping({ action: "count", need, purchase: p.id });
-  async function not(p: Purchase) {
-    try {
-      const out = await toolCall<Changed>("cargo", { action: "not_for_list", id: p.id });
-      // Its Undo is the Ledger's: here it's only said.
-      shopping.said = { ...changeSaid(out), undo: null };
-    } catch (e) {
-      shopping.said = changeFailed(e);
-    }
-  }
+  const count = (p: Purchase) => countFor(need, p);
   /** Its buttons can be under the edge of a low window. */
   const seen = (el: HTMLElement) => el.scrollIntoView({ block: "nearest" });
   function same() {
@@ -78,7 +69,7 @@
       {#if writes}
         <div class="btns">
           <button type="button" class="set-btn primary" disabled={shopping.busy} onclick={() => count(p)}>{t("req.bought.offer.count")}</button>
-          <button type="button" class="set-btn" disabled={shopping.busy} onclick={() => not(p)}>{t("req.bought.offer.not")}</button>
+          <button type="button" class="set-btn" disabled={shopping.busy} onclick={() => notForList(p)}>{t("req.bought.offer.not")}</button>
         </div>
       {/if}
     </section>

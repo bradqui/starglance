@@ -124,6 +124,8 @@ export interface List {
   id: string;
   name: string;
   done: boolean;
+  /** The one the cockpit shows (decision LPA.1). Absent from an agent before it. */
+  active?: boolean;
   closed: number | null;
   lines: Line[];
   materials: Material[];
@@ -407,6 +409,9 @@ export function lineName(l: Line): string {
   const name = nameSaid(l.what, l.category, hasTwin(l.what, l.category, (shopping.part?.lists ?? []).flatMap((x) => x.lines)));
   return isPrint(l) ? t("req.print.name", { name }) : name;
 }
+
+/** It fills up, as a craft's material or goods do, so how it was got is kept with it. */
+export const fillsUp = (l: Line): l is Material => "for" in l || isGoods(l);
 
 /** Goods by the SCU. */
 export const isGoods = (l: Line): l is Material => l.goods === true;

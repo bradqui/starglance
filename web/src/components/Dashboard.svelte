@@ -13,7 +13,7 @@
   import { PANEL_VIEWS } from "./panels/views";
   import { liveOpFor } from "../lib/brief";
   import { openOpTab } from "../lib/optab";
-  import { onNow } from "../lib/toolpanel.svelte";
+  import { nowName, onNow, shownIn, type ShowId } from "../lib/toolpanel.svelte";
   import { toolName } from "../lib/tools.svelte";
 
   let {
@@ -54,12 +54,21 @@
   const commandsLive = $derived(!!liveOp && (liveOp.commander === opMe || liveOp.deputy === opMe));
   // While a tool is at work, it's the Tools panel (decision 524.1), but not on a live op, whose own
   // panel has a line for it, nor where the player put the Tools panel in their Grid.
-  const toolNow = $derived(onNow(ctx.tools)[0]);
+  const toolsOn = $derived(onNow(ctx.tools));
+  const toolNow = $derived(toolsOn[0]);
   const toolsPlaced = $derived(mode === "grid" && layout.some((s) => s.id === "tools" && !s.hidden));
   const toolsTake = $derived(!!toolNow && !liveOp && !editing && !toolsPlaced);
   const isTools = (id: PanelId) => !!toolNow && (id === "tools" || (id === "wingmates" && toolsTake));
-  const panelOf = (id: PanelId) => (id !== "wingmates" ? PANEL_VIEWS[id] : liveOp ? OpPanel : toolsTake ? ToolsPanel : PANEL_VIEWS[id]);
-  const titleOf = (id: PanelId) => (id === "wingmates" && liveOp ? t("dash.op.title") : toolNow && isTools(id) && !editing ? toolName(toolNow) : t(`panel.${id}.title`));
+  // What else is on is one press away in its title bar, and so is Wingmates in its own place
+  // (decision LPA.1).
+  const allIn = (id: PanelId): ShowId[] => (id === "wingmates" && ctx.wing ? [...toolsOn, "wingmates"] : toolsOn);
+  const showIn = (id: PanelId) => shownIn(id, allIn(id)) ?? toolNow;
+  const panelOf = (id: PanelId) => (id !== "wingmates" ? PANEL_VIEWS[id] : liveOp ? OpPanel : toolsTake && showIn(id) !== "wingmates" ? ToolsPanel : PANEL_VIEWS[id]);
+  function titleOf(id: PanelId): string {
+    if (id === "wingmates" && liveOp) return t("dash.op.title");
+    const it = isTools(id) && !editing ? showIn(id) : undefined;
+    return it && it !== "wingmates" ? nowName(it, ctx.tools) : t(`panel.${id}.title`);
+  }
   // Where the panels stack (a phone, a small window), the Op panel comes right after the
   // dashboard's own readings, ahead of the contract, activity and the rest.
   const DASH = new Set<PanelId>(["heading", "flight", "ship", "warnings", "status", "trends", "fuel", "power", "weapons", "vitals", "environment"]);
@@ -212,7 +221,8 @@
   <button class="set-btn small tap op-link" onclick={openOpTab} title={t("dash.op.open", { who: commandsLive ? "commander" : "member" })}>{commandsLive ? t("dash.op.teams") : t("dash.op.team")} ›</button>
 {/snippet}
 
-{#snippet toolsLink()}{#if toolNow}<ToolsLink id={toolNow} />{/if}{/snippet}
+{#snippet toolsLink()}{#if toolNow}<ToolsLink panel="wingmates" id={showIn("wingmates")} all={allIn("wingmates")} tools={ctx.tools} />{/if}{/snippet}
+{#snippet placedLink()}{#if toolNow}<ToolsLink panel="tools" id={showIn("tools")} all={allIn("tools")} tools={ctx.tools} />{/if}{/snippet}
 
 {#if arrangement}
   <div
@@ -229,7 +239,7 @@
       <div class="cell" in:ease style:grid-area={filling ? id : null}>
         <PanelFrame
           title={titleOf(id)}
-          head={id === "wingmates" && liveOp ? opLink : isTools(id) ? toolsLink : undefined}
+          head={id === "wingmates" && liveOp ? opLink : isTools(id) ? (id === "tools" ? placedLink : toolsLink) : undefined}
           span={12}
           editing={false}
           fit={filling}
@@ -240,7 +250,7 @@
           {#if standsBy(id, !!ctx.ship, logOnly)}
             <p class="standby">{t("dash.standby", { why: logOnly ? "log" : "ship" })}</p>
           {:else}
-            <Panel ctx={pctx} />
+            <Panel ctx={isTools(id) ? { ...pctx, show: showIn(id) } : pctx} />
           {/if}
         </PanelFrame>
       </div>
@@ -288,7 +298,7 @@
         {#if standsBy(slot.id, !!ctx.ship, logOnly)}
           <p class="standby">{t("dash.standby", { why: logOnly ? "log" : "ship" })}</p>
         {:else}
-          <Panel ctx={pctx} />
+          <Panel ctx={isTools(slot.id) ? { ...pctx, show: showIn(slot.id) } : pctx} />
         {/if}
       </PanelFrame>
     </div>

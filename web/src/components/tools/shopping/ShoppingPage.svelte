@@ -215,7 +215,7 @@
           <div class="field">
             <span class="label">{t("req.lists.open")}</span>
             {#each open as l (l.id)}
-              <button type="button" class="sec" class:on={l.id === summary?.id} aria-current={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}</span><span class="n num">{t("req.lists.met", { met: String(l.met), lines: String(l.lines.length) })}</span></button>
+              <button type="button" class="sec" class:on={l.id === summary?.id} aria-current={l.id === summary?.id} onclick={() => pickList(l.id)}><span>{l.name}{#if l.active}<span class="dot" role="img" title={t("req.active.on")} aria-label={t("req.active.on")}></span>{/if}</span><span class="n num">{t("req.lists.met", { met: String(l.met), lines: String(l.lines.length) })}</span></button>
             {/each}
             {#if writes}
               {#if naming === "new"}{@render nameForm()}{:else}<button type="button" class="sec" onclick={() => start("new")}><span>{t("req.lists.add")}</span></button>{/if}
@@ -255,6 +255,9 @@
                   <span class="acts">
                     {#if writes && !summary.done && lines.length > 0 && summary.met === lines.length}
                       <button type="button" class="set-btn primary" onclick={() => changeShopping({ action: "list_done", list: summary.id, done: true })}>{t("req.list.finish")}</button>
+                    {/if}
+                    {#if edits && !(lines.length > 0 && summary.met === lines.length)}
+                      <button type="button" class="set-btn" class:on={summary.active} aria-pressed={!!summary.active} disabled={shopping.busy} title={summary.active ? t("req.active.off_title") : t("req.active.title")} onclick={() => changeShopping({ action: "list_active", list: summary.id, active: !summary.active })}>{summary.active ? t("req.active.on") : t("req.active.make")}</button>
                     {/if}
                     <span class="view-tabs small" use:snug role="radiogroup" aria-label={t("req.view.label")}>
                       <button type="button" role="radio" class="tap" class:on={tab === "what"} aria-checked={tab === "what"} onclick={() => (tab = "what")}>{t("req.view.what")}</button>
@@ -382,6 +385,14 @@
   }
   .pick {
     flex: 1 1 180px;
+  }
+  .dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 7px;
+    border-radius: 50%;
+    background: var(--good);
   }
   .acts {
     display: inline-flex;
