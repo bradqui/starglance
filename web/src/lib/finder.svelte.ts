@@ -13,6 +13,8 @@ export { shortLabel } from "./sections";
 
 /** At a shop. */
 export type Way = "buy" | "rent";
+/** Or the other way round: what a shop pays (decision 532.1). */
+export type Deal = Way | "sell";
 /** Any way to get something (decisions 360.2 and 369.2). */
 export type Get = Way | "craft" | "loot";
 export type Sort = "near" | "price" | "name";
@@ -31,7 +33,7 @@ export interface Offer {
   price: number;
   /** When a player reported it. */
   t: number;
-  way: Way;
+  way: Deal;
   /** Who said so ("uex"). */
   source: string;
   /** Older than its source calls outdated. */
@@ -66,6 +68,8 @@ export interface FinderRow {
   /** Null for what nobody sells. */
   near: Offer | null;
   low: number | null;
+  /** Looking for where to sell: the most a shop pays. */
+  high?: number | null;
   /** Another kind of thing has this name too (440.1). */
   twin?: boolean;
 }
@@ -107,6 +111,9 @@ export interface FinderItem {
   cargo?: number | null;
   located: boolean;
   offers: Offer[];
+  /** What shops pay for it, nearest first, then the highest (decision 532.1). Absent from an
+   * agent before it. */
+  sells?: Offer[];
   craft: Recipe | null;
   loot: Loot | null;
   /** The ships it goes on; null when it isn't known (decision 368.2). */
@@ -137,6 +144,8 @@ export interface FinderQuery {
   section: string;
   category: string;
   way: "" | Get;
+  /** Looking for where to sell, not where to get; `way` waits for the way back. */
+  sell?: boolean;
   shop: Shop;
   /** Only what goes on this ship, by its class. */
   fits: string;
@@ -149,7 +158,7 @@ export type Shop = "" | "here" | "recent" | "lists";
 
 export const PAGE = 40;
 /** What's being looked for. Kept while the page is open, whichever tool is picked. */
-export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", shop: "", fits: "", sort: "near" });
+export const query = $state<FinderQuery>({ q: "", section: "", category: "", way: "", sell: false, shop: "", fits: "", sort: "near" });
 
 /** The item whose prices are open. */
 export const picked = $state<{ id: string | null }>({ id: null });
@@ -196,7 +205,8 @@ export function toParams(q: FinderQuery, offset = 0, listed: string[] = [], rows
   if (q.q.trim()) p.set("q", q.q.trim());
   if (q.section) p.set("section", q.section);
   if (q.category) p.set("category", q.category);
-  if (q.way) p.set("way", q.way);
+  if (q.sell) p.set("way", "sell");
+  else if (q.way) p.set("way", q.way);
   if (q.fits) p.set("fits", q.fits);
   if (q.shop === "here") p.set("here", "1");
   if (q.shop === "recent") p.set("ids", recent.ids.join(","));
@@ -283,23 +293,25 @@ export const priced = (offers: Offer[], scu: boolean): Offer[] => offers.filter(
 /** How many shops an item shows before it's asked for the rest (decision 287.6). */
 export const NEAREST = 10;
 
-/** One way to get an item: the shops to show, how many more there are, and the lowest price
- * of all of them. ``offers`` come nearest first, then cheapest. */
-export function shopsFor(offers: Offer[], way: Way, all: boolean): { shown: Offer[]; more: number; count: number; low: Offer | null } {
+/** The best of some prices: the lowest to buy at, the highest to sell at. */
+const topOf = (offers: Offer[]): Offer | null => offers.reduce<Offer | null>((a, o) => (!a || (o.way === "sell" ? o.price > a.price : o.price < a.price) ? o : a), null);
+
+/** One way to get an item, or to sell it: the shops to show, how many more there are, and the
+ * best price of all of them. ``offers`` come nearest first, then the best. */
+export function shopsFor(offers: Offer[], way: Deal, all: boolean): { shown: Offer[]; more: number; count: number; top: Offer | null } {
   const mine = offers.filter((o) => o.way === way);
   const shown = all ? mine : mine.slice(0, NEAREST);
-  const low = mine.reduce<Offer | null>((a, o) => (!a || o.price < a.price ? o : a), null);
-  return { shown, more: mine.length - shown.length, count: mine.length, low };
+  return { shown, more: mine.length - shown.length, count: mine.length, top: topOf(mine) };
 }
 
 /** What an item's prices come down to: the nearest and the cheapest, bought if anybody sells
- * it, else rented. The nearest only when the agent knows where you are. */
-export function best(offers: Offer[]): { way: Way; near: Offer | null; low: Offer } | null {
-  const way: Way = offers.some((o) => o.way === "buy") ? "buy" : "rent";
+ * it, else rented; of what shops pay, the nearest and the highest. The nearest only when the
+ * agent knows where you are. */
+export function best(offers: Offer[]): { way: Deal; near: Offer | null; top: Offer } | null {
+  const way = (["sell", "buy", "rent"] as const).find((w) => offers.some((o) => o.way === w)) ?? "rent";
   const mine = offers.filter((o) => o.way === way);
-  if (!mine.length) return null;
-  const low = mine.reduce((a, o) => (o.price < a.price ? o : a));
-  return { way, near: mine[0].ring == null ? null : mine[0], low };
+  const top = topOf(mine);
+  return top && { way, near: mine[0].ring == null ? null : mine[0], top };
 }
 
 /** An offer's `ring`, as the agent counts it: each one's words are `market.ring.<id>`. */
@@ -314,7 +326,7 @@ export function ringName(ring: number): string {
 /** An item's prices for one way to get it, in groups: by how near, or by system when the
  * agent doesn't know where you are. They come nearest first, then cheapest. A group's `key`
  * is what it is (a ring or a system), its `name` what to call it. */
-export function groupOffers(offers: Offer[], way: Way): { key: string; name: string; offers: Offer[] }[] {
+export function groupOffers(offers: Offer[], way: Deal): { key: string; name: string; offers: Offer[] }[] {
   const groups = new Map<string, { key: string; name: string; offers: Offer[] }>();
   for (const o of offers) {
     if (o.way !== way) continue;

@@ -12,7 +12,7 @@ import { byPicked, canCraft, isGoods, isPrint, stops, takesOf, type Line, type M
 export interface Step {
   /** The same one while the list changes: "craft", "stop Stanton|Lorville". */
   id: string;
-  way: Activity;
+  way: Exclude<Activity, "sell">;
   /** From 1. */
   n: number;
   lines: Line[];
@@ -46,7 +46,7 @@ export function stepsOf(lines: Line[], materials: Material[]): Steps {
   const all = [...things, ...gather];
 
   const out: Step[] = [];
-  const add = (id: string, way: Activity, its: Line[], more: Partial<Step> = {}) => {
+  const add = (id: string, way: Step["way"], its: Line[], more: Partial<Step> = {}) => {
     if (its.length) out.push({ id, way, n: 0, lines: its, now: false, after: [], waits: false, ...more });
   };
   const stopStep = (stop: Stop) => {

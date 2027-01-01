@@ -415,6 +415,9 @@
 .shop .act-rent {
   --way: var(--act-buy);
 }
+.shop .act-sell {
+  --way: var(--act-sell);
+}
 .shop .act-loot {
   --way: var(--act-loot);
 }

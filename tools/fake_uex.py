@@ -148,6 +148,8 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
             "id_category": cat,
             "id_terminal": at,
             "price_buy": price,
+            # What a shop pays is said for few, as with UEX.
+            "price_sell": price // 4 if cat in (3, 4) and n < 9 else 0,
             "date_modified": now - days * DAY,
             "item_name": name,
             # As with UEX, some have no id of the game's.
@@ -174,6 +176,25 @@ def data(now: float | None = None) -> dict[str, list[dict] | dict]:
         }
         for n, (name, offers) in enumerate(metals, 1)
         for at, price, boxes, days in offers
+    ]
+    # And what shops pay for 1 SCU, each in a row of its own, as UEX has them.
+    pays = [
+        ("Titanium", [(2, 1100, 2), (3, 1450, 1), (5, 1300, 70), (7, 1600, 4), (9, 9000, 1)]),
+        ("Only Bought Here", [(1, 640, 1), (8, 700, 3)]),
+    ]
+    numbers = {name: n for n, (name, _) in enumerate(metals, 1)}
+    goods_prices += [
+        {
+            "id_commodity": numbers[name],
+            "id_terminal": at,
+            "price_buy": 0,
+            "price_sell": price,
+            "container_sizes": "1,2,4",
+            "date_modified": now - days * DAY,
+            "commodity_name": name,
+        }
+        for name, offers in pays
+        for at, price, days in offers
     ]
     # Every one there is, sold or not: (name, kind, raw, refinable, refined). As with UEX, "raw" is
     # said of what isn't ore and not of all that is, a kind is spelled in more ways than one, and

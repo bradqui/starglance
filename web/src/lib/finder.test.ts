@@ -84,10 +84,10 @@ describe("an item's prices", () => {
 describe("an item sold in many shops", () => {
   const many = Array.from({ length: 14 }, (_, n) => offer({ shop: `Shop ${n}`, ring: n < 3 ? 0 : 3, price: 200 - n }));
   it("shows the nearest ten, and how many more there are", () => {
-    const { shown, more, count, low } = shopsFor([...many, offer({ way: "rent", price: 1 })], "buy", false);
+    const { shown, more, count, top } = shopsFor([...many, offer({ way: "rent", price: 1 })], "buy", false);
     expect(shown).toEqual(many.slice(0, NEAREST));
     expect([more, count]).toEqual([4, 14]);
-    expect(low?.shop).toBe("Shop 13"); // the lowest is known even while it isn't shown
+    expect(top?.shop).toBe("Shop 13"); // the lowest is known even while it isn't shown
   });
   it("shows them all when asked", () => {
     const { shown, more } = shopsFor(many, "buy", true);
@@ -95,19 +95,19 @@ describe("an item sold in many shops", () => {
   });
   it("has nothing to hide with ten or fewer, or none", () => {
     expect(shopsFor(many.slice(0, 10), "buy", false).more).toBe(0);
-    expect(shopsFor(many, "rent", false)).toEqual({ shown: [], more: 0, count: 0, low: null });
+    expect(shopsFor(many, "rent", false)).toEqual({ shown: [], more: 0, count: 0, top: null });
   });
 });
 
 describe("what an item's prices come down to", () => {
   it("is the nearest and the cheapest", () => {
     const [near, low] = [offer({ ring: 0, price: 120 }), offer({ ring: 3, price: 90 })];
-    expect(best([near, offer({ ring: 0, price: 130 }), low, offer({ way: "rent", price: 1 })])).toEqual({ way: "buy", near, low });
+    expect(best([near, offer({ ring: 0, price: 130 }), low, offer({ way: "rent", price: 1 })])).toEqual({ way: "buy", near, top: low });
     expect(best([])).toBe(null);
   });
   it("is what it rents for when nobody sells it, and never a guess at the nearest", () => {
     const rent = offer({ way: "rent", ring: null });
-    expect(best([rent])).toEqual({ way: "rent", near: null, low: rent });
+    expect(best([rent])).toEqual({ way: "rent", near: null, top: rent });
   });
   it("says how far to trust a price", () => {
     expect(trust(offer({ t: 0, old: true, before: true }), "5.0", 90 * DAY)).toBe("3 mo, old, before 5.0");
@@ -210,11 +210,26 @@ describe("a ship's note (decision 375.1)", () => {
   });
 });
 
+describe("where to sell", () => {
+  const pays = [offer({ way: "sell", ring: 0, price: 90 }), offer({ way: "sell", ring: 2, price: 140 }), offer({ way: "sell", ring: 3, price: 120 })];
+  it("has the highest for its best price", () => {
+    expect(shopsFor(pays, "sell", false).top?.price).toBe(140);
+    const sum = best(pays)!;
+    expect([sum.way, sum.near?.price, sum.top.price]).toEqual(["sell", 90, 140]);
+    expect(best(pays.map((o) => ({ ...o, ring: null })))?.near).toBeNull();
+  });
+  it("is asked for in place of the way to get it", () => {
+    const q: FinderQuery = { q: "", section: "", category: "", way: "craft", sell: true, shop: "here", fits: "", sort: "price" };
+    expect(toParams(q).toString()).toBe("sort=price&limit=40&way=sell&here=1");
+    expect(toParams({ ...q, sell: false }).get("way")).toBe("craft");
+  });
+});
+
 describe("what's sold by the piece and by the SCU", () => {
   const at = (o: Partial<Offer>) => ({ at: 1, shop: "S", place: "P", planet: "", system: "Stanton", ring: 0, price: 1, t: 0, way: "buy", source: "uex", old: false, before: false, ...o }) as Offer;
   const offers = [at({ price: 209 }), at({ price: 50000, box: 1 }), at({ at: 2, price: 205 })];
   it("keeps the two kinds of price apart, so the lowest is the lowest of its own", () => {
-    expect(best(priced(offers, false))?.low.price).toBe(205);
-    expect(best(priced(offers, true))?.low.price).toBe(50000);
+    expect(best(priced(offers, false))?.top.price).toBe(205);
+    expect(best(priced(offers, true))?.top.price).toBe(50000);
   });
 });
