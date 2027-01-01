@@ -7037,7 +7037,7 @@
   "ledger.reputation.should.yes": "Définir le rang\u00a0: {rank}",
   "ledger.reputation.should.no": "Garder le rang actuel",
   "ledger.reputation.guess.why": "~{rep} de réputation, si les contrats ci-dessous étaient vos premiers pour cette faction.",
-  "ledger.reputation.guess.fix": "Sinon, définissez votre rang, saisissez votre réputation ou utilisez «\u00a0{capture}\u00a0».",
+  "ledger.reputation.guess.fix": "Sinon, définissez votre rang, saisissez votre réputation ou capturez-la depuis l’application Rep du jeu.",
   "ledger.reputation.rank.label": "Votre rang dans le jeu",
   "ledger.reputation.rank.unset": "Non défini",
   "ledger.reputation.rep.label": "Votre réputation",

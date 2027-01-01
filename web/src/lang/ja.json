@@ -6998,7 +6998,7 @@
   "ledger.reputation.should.yes": "ランクを{rank}に設定",
   "ledger.reputation.should.no": "現在のランクのまま",
   "ledger.reputation.guess.why": "下のミッションがこの勢力での最初のものなら、評判は約{rep}です。",
-  "ledger.reputation.guess.fix": "そうでない場合は、ランクを設定するか、評判を入力するか、「{capture}」を使ってください。",
+  "ledger.reputation.guess.fix": "そうでない場合は、ランクを設定するか、評判を入力するか、ゲームのRepアプリからキャプチャしてください。",
   "ledger.reputation.rank.label": "ゲームでのランク",
   "ledger.reputation.rank.unset": "未設定",
   "ledger.reputation.rep.label": "あなたの評判",

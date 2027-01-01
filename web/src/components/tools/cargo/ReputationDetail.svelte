@@ -109,7 +109,7 @@
   {:else if at?.guess}
     <div class="ask">
       <b>{t("ledger.reputation.should.title", { rank: ranks[at.rank].name })}</b>
-      <p>{t("ledger.reputation.guess.why", { rep: count(at.now!) })}{writes ? ` ${t("ledger.reputation.guess.fix", { capture: t("ledger.reputation.capture.button") })}` : ""}</p>
+      <p>{t("ledger.reputation.guess.why", { rep: count(at.now!) })}{writes ? ` ${t("ledger.reputation.guess.fix")}` : ""}</p>
       {#if writes}<div class="does"><button type="button" class="set-btn" disabled={cargo.busy} onclick={() => setRank(at!.rank)}>{t("ledger.reputation.should.yes", { rank: ranks[at.rank].name })}</button></div>{/if}
     </div>
   {:else if at && at.should !== null}

@@ -6998,7 +6998,7 @@
   "ledger.reputation.should.yes": "랭크를 {rank}(으)로 설정",
   "ledger.reputation.should.no": "현재 랭크 유지",
   "ledger.reputation.guess.why": "아래 계약이 이 세력의 첫 계약이었다면 평판은 약 {rep}입니다.",
-  "ledger.reputation.guess.fix": "그렇지 않다면 랭크를 설정하거나, 평판을 입력하거나, ‘{capture}’를 사용하세요.",
+  "ledger.reputation.guess.fix": "그렇지 않다면 랭크를 설정하거나, 평판을 입력하거나, 게임의 Rep 앱에서 캡처하세요.",
   "ledger.reputation.rank.label": "게임에서의 내 랭크",
   "ledger.reputation.rank.unset": "미설정",
   "ledger.reputation.rep.label": "내 평판",

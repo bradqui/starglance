@@ -6998,7 +6998,7 @@
   "ledger.reputation.should.yes": "Rang auf {rank} setzen",
   "ledger.reputation.should.no": "Aktuellen Rang behalten",
   "ledger.reputation.guess.why": "~{rep} Ruf, falls die Aufträge unten deine ersten für diese Fraktion waren.",
-  "ledger.reputation.guess.fix": "Falls nicht, setze deinen Rang, gib deinen Ruf ein oder nutze „{capture}“.",
+  "ledger.reputation.guess.fix": "Falls nicht, setze deinen Rang, gib deinen Ruf ein oder erfasse ihn aus der Rep-App im Spiel.",
   "ledger.reputation.rank.label": "Dein Rang im Spiel",
   "ledger.reputation.rank.unset": "Nicht gesetzt",
   "ledger.reputation.rep.label": "Dein Ruf",

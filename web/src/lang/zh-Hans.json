@@ -6998,7 +6998,7 @@
   "ledger.reputation.should.yes": "将等级设为 {rank}",
   "ledger.reputation.should.no": "保持当前等级",
   "ledger.reputation.guess.why": "如果下面的合同是你为这个派系完成的第一批合同，声望约为 {rep}。",
-  "ledger.reputation.guess.fix": "如果不是，请设置等级、输入声望，或使用“{capture}”。",
+  "ledger.reputation.guess.fix": "如果不是，请设置等级、输入声望，或从游戏的 Rep 应用中截取。",
   "ledger.reputation.rank.label": "你在游戏里的等级",
   "ledger.reputation.rank.unset": "未设置",
   "ledger.reputation.rep.label": "你的声望",

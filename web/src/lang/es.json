@@ -6998,7 +6998,7 @@
   "ledger.reputation.should.yes": "Cambiar el rango a {rank}",
   "ledger.reputation.should.no": "Mantener el rango actual",
   "ledger.reputation.guess.why": "~{rep} de reputación, si los contratos de abajo fueron los primeros que hiciste para esta facción.",
-  "ledger.reputation.guess.fix": "Si no, indica tu rango, escribe tu reputación o usa «{capture}».",
+  "ledger.reputation.guess.fix": "Si no, indica tu rango, escribe tu reputación o captúrala desde la aplicación Rep del juego.",
   "ledger.reputation.rank.label": "Tu rango en el juego",
   "ledger.reputation.rank.unset": "Sin definir",
   "ledger.reputation.rep.label": "Tu reputación",

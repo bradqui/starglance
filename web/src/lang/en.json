@@ -7037,7 +7037,7 @@
   "ledger.reputation.should.yes": "Set rank to {rank}",
   "ledger.reputation.should.no": "Keep current rank",
   "ledger.reputation.guess.why": "~{rep} reputation, if the contracts below were your first for this faction.",
-  "ledger.reputation.guess.fix": "If they weren't, set your rank, enter your reputation, or use {capture}.",
+  "ledger.reputation.guess.fix": "If they weren't, set your rank, enter your reputation, or capture it from the game's Rep app.",
   "ledger.reputation.rank.label": "Your rank in the game",
   "ledger.reputation.rank.unset": "Not set",
   "ledger.reputation.rep.label": "Your reputation",

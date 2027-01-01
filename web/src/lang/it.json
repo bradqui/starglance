@@ -6998,7 +6998,7 @@
   "ledger.reputation.should.yes": "Imposta il grado su {rank}",
   "ledger.reputation.should.no": "Mantieni il grado attuale",
   "ledger.reputation.guess.why": "~{rep} di reputazione, se i contratti qui sotto sono stati i tuoi primi per questa fazione.",
-  "ledger.reputation.guess.fix": "In caso contrario, imposta il tuo grado, inserisci la tua reputazione o usa «{capture}».",
+  "ledger.reputation.guess.fix": "In caso contrario, imposta il tuo grado, inserisci la tua reputazione o catturala dall’app Rep del gioco.",
   "ledger.reputation.rank.label": "Il tuo grado nel gioco",
   "ledger.reputation.rank.unset": "Non indicato",
   "ledger.reputation.rep.label": "La tua reputazione",
