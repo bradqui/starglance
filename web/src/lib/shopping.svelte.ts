@@ -6,7 +6,7 @@
 import { onMe, placeKey } from "./cargo";
 import type { Get, Offer, Way } from "./finder.svelte";
 import type { Recipe } from "./recipes";
-import { maybe, t, whole } from "./lang/lang.svelte";
+import { maybe, t, when, whole } from "./lang/lang.svelte";
 import { andList } from "./mining";
 import { changeFailed, changeSaid, toolCall, toolPick, type Changed, type ChangeSaid, type UndoState } from "./tools.svelte";
 import { hasTwin, nameSaid } from "./twins";
@@ -259,6 +259,13 @@ export function goneSince(state: string): string {
   return maybe(`req.gone.${state.replaceAll(" ", "_")}`) ?? t("req.counted.gone", { state });
 }
 
+/** Ore on its way to a material: where it is, or how far along its refining is. */
+export function comingSaid(c: Coming, now: number): string {
+  if (!c.refining) return t("req.coming.ore", { where: heldAt(c) });
+  const ready = !c.ready ? "unknown" : c.ready > now ? "later" : "now";
+  return t("req.coming.refining", { at: c.place ? "yes" : "no", place: c.place ?? "", ready, time: when(c.ready ?? 0, { hour: "2-digit", minute: "2-digit" }) });
+}
+
 /** How much ore is on its way to a material, all of it. */
 export function oreComing(m: Material): number {
   return Math.round(m.coming.reduce((sum, c) => sum + c.n, 0) * 1000) / 1000;
@@ -271,6 +278,15 @@ export function byPicked<T extends Line>(lines: T[]): [string, T[]][] {
   const out = new Map<string, T[]>();
   for (const l of lines) out.set(l.how?.place ?? "", [...(out.get(l.how?.place ?? "") ?? []), l]);
   return [...out].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+}
+
+/** How much of each thing a craft takes the list has, for as many as are left. */
+export function takesOf(line: Line, materials: Material[]): { what: string; unit: string; met: number; amount: number }[] {
+  const met = new Map(materials.map((m) => [keyOf(m.unit, m.what), m.met]));
+  return (line.craft?.of ?? []).map((t) => {
+    const amount = Math.round(t.n * line.left * 1e5) / 1e5;
+    return { what: t.what, unit: t.unit, amount, met: Math.min(amount, met.get(keyOf(t.unit, t.what)) ?? 0) };
+  });
 }
 
 /** What a craft still waits for: its materials the list hasn't enough of counted. */
@@ -535,28 +551,34 @@ export async function nameList(name: string): Promise<boolean> {
 
 // ---------------------------------------------------------------- How: where to go
 
+/** After every distance that's known. */
+const FAR = 1e9;
+
 export interface Stop {
   place: string;
   system: string;
   planet: string;
   ring: number | null;
+  /** In Gm; null: not known, or in another system. */
+  away: number | null;
   shops: { name: string; lines: Line[] }[];
 }
 
-/** What's left, by the place to get it, nearest first, then what costs most there. */
+/** What's left, by the place to get it, nearest first: by how near the lists say it is, then by
+ * the distance, where that's known. */
 export function stops(lines: Line[]): Stop[] {
   const out = new Map<string, Stop>();
   for (const l of lines) {
     if (!l.left || !l.offer) continue;
-    const { place, system, planet, ring, shop } = l.offer;
+    const { place, system, planet, ring, shop, away = null } = l.offer;
     const key = `${system}|${place}`;
     let stop = out.get(key);
-    if (!stop) out.set(key, (stop = { place, system, planet, ring, shops: [] }));
+    if (!stop) out.set(key, (stop = { place, system, planet, ring, away, shops: [] }));
     const at = stop.shops.find((s) => s.name === shop);
     if (at) at.lines.push(l);
     else stop.shops.push({ name: shop, lines: [l] });
   }
-  return [...out.values()].sort((a, b) => (a.ring ?? 0) - (b.ring ?? 0) || a.system.localeCompare(b.system) || a.place.localeCompare(b.place));
+  return [...out.values()].sort((a, b) => (a.ring ?? 0) - (b.ring ?? 0) || (a.away ?? FAR) - (b.away ?? FAR) || a.system.localeCompare(b.system) || a.place.localeCompare(b.place));
 }
 
 /** What a line costs at the shop the plan has: whole boxes, for material. */

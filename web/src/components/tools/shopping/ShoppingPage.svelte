@@ -3,7 +3,7 @@
   // (what you're getting) or How (where to go), and the picked line.
   import { sayOf, type Said as Words } from "../../../lib/actions/said";
   import { purchases } from "../../../lib/justbought";
-  import { age, price, trust, whereabouts } from "../../../lib/finder.svelte";
+  import { age, price, whereabouts } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { lists as prices, openLists, UEX_URL } from "../../../lib/lists.svelte";
   import { leftOff } from "../../../lib/leftoff.svelte";
@@ -12,8 +12,8 @@
   import { view } from "../../../lib/remote.svelte";
   import { lootPlaceSaid } from "../../../lib/loot";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { who } from "../../../lib/recipes";
-  import { boxesFor, forShips, isGoods, isPrint, byPicked, canCraft, changeShopping, heldAt, lineCost, materialsOf, much, oreComing, planFor, progress, shopping, shown, stopCost, stops, waitsFor, whereToGo, withPlan, workOn, type Held, forName, lineName, type Line, type Material, type Plan, type ShoppingPart, type Stop, type Where } from "../../../lib/shopping.svelte";
+  import { canCraft, changeShopping, forShips, isGoods, isPrint, lineCost, lineName, materialsOf, much, planFor, progress, shopping, shown, waitsFor, whereToGo, withPlan, workOn, type Line, type Plan, type ShoppingPart, type Where } from "../../../lib/shopping.svelte";
+  import { stepsOf } from "../../../lib/steps";
   import { pickTool, undoSaid, type ToolHostInfo } from "../../../lib/tools.svelte";
   import Ask from "../../settings/Ask.svelte";
   import Menu from "../../settings/Menu.svelte";
@@ -28,6 +28,7 @@
   import PrintDetail from "./PrintDetail.svelte";
   import Said from "../Said.svelte";
   import WayChip from "../WayChip.svelte";
+  import HowSteps from "./HowSteps.svelte";
 
   let { state: part, host }: { state: ShoppingPart | undefined; host: ToolHostInfo } = $props();
   const now = $derived(host.now);
@@ -56,7 +57,7 @@
   const listId = $derived(summary?.id ?? null);
   const wanted = $derived(JSON.stringify([...(summary?.lines ?? []), ...(summary?.materials ?? [])].map((l) => [l.id, l.left, l.how, l.quality])));
   $effect(() => {
-    void [wanted, where, prices.state?.uex.fetched, prices.state?.ready];
+    void [wanted, where, prices.state?.uex.fetched, prices.state?.ready, prices.state?.refineries];
     // A device that may not change Requisitions can't ask for this either.
     if (socket !== "open" || !listId || (view.remote && !writes)) return;
     let gone = false;
@@ -107,46 +108,23 @@
 
   const toGet = $derived(lines.filter((l) => l.left));
   const met = $derived(lines.filter((l) => !l.left));
-  const crafts = $derived(toGet.filter((l) => l.craft));
-  /** What fills up by the SCU: what the crafts take, and goods. The rest is counted. */
-  const gather = $derived([...materials.filter((m) => m.left), ...toGet.filter(isGoods)]);
-  const things = $derived(toGet.filter((l) => !isGoods(l)));
-  const yours = $derived([...things, ...gather].filter((l) => l.have.length));
-  /** Blueprints to get, each with who gives it, the first few. */
-  const prints = $derived(toGet.filter(isPrint));
-  const GIVERS = 2;
-  function givers(l: Line): string {
-    const how = known?.gives?.[l.id];
-    if (!how) return "";
-    const by = how.from.slice(0, GIVERS).map(who).join(" · ");
-    if (by) return how.from.length > GIVERS ? t("req.print.givers", { who: by, n: String(how.from.length - GIVERS) }) : by;
-    return how.event ? t("market.recipe.event") : t("market.recipe.nowhere");
-  }
+  /** How: what to do, in which order (lib/steps.ts). */
+  const todo = $derived(stepsOf(lines, materials));
+  const steps = $derived(todo.steps);
+  const nowhere = $derived(todo.nowhere);
+  const over = $derived(todo.over);
   /** What you know is the Ledger's to keep (decision 400.1). */
   const own = $derived(host.may("cargo") && !!host.part("cargo") ? (id: string) => void changeCargo({ action: "learned", ids: [id] }) : null);
   // One line says what the last change did, whichever tool it was.
   let spoke = $state("");
   $effect(() => void (shopping.said && (spoke = "shopping")));
   $effect(() => void (cargo.said && (spoke = "cargo")));
-  const route = $derived(stops([...things, ...gather]));
-  const nowhere = $derived([...things.filter((l) => !l.offer && !l.craft && !isPrint(l) && l.how?.t !== "loot"), ...gather.filter((m) => !m.offer && m.how?.t === "buy")]);
-  /** To mine or pick up: what was picked to be, and what no shop has. By place, where one was said. */
-  const mines = $derived(byPicked(gather.filter((m) => !m.offer && m.how?.t !== "buy")));
-  const loots = $derived(byPicked(toGet.filter((l) => l.how?.t === "loot")));
-  /** Still counted for a craft that's off the list. */
-  const over = $derived(materials.filter((m) => !m.amount));
   /** Opens a material at what you got of it. */
   let enter = $state(false);
   function enterFor(id: string) {
     line = id;
     enter = true;
   }
-  /** What a material is for, and the ore of yours that's on its way to it. */
-  const forWhat = (m: Material) => !m.for.length ? "" : t("req.mine.for", { things: m.for.map(forName).join(", "), coming: m.coming.length ? "yes" : "no", ore: much(oreComing(m), "SCU") });
-
-  /** A craft's material, with goods by its name on the list too: then it says what it's for. */
-  const alsoGoods = (l: Line) => l.unit === "SCU" && !isGoods(l) && lines.some((x) => isGoods(x) && x.what === l.what);
-
   const figures = $derived(
     [
       t("req.figures.met", { met: String(summary?.met ?? 0), lines: String(lines.length) }),
@@ -172,30 +150,26 @@
     if (e.target instanceof HTMLInputElement && e.target.value) return;
     line = null;
   }
+  const WORDS = { buy: "req.way.buy", rent: "req.way.rent", loot: "req.way.loot", craft: "req.way.craft", mine: "req.how.mine", print: "req.way.print" } as const;
+  /** How a line is got, for its chip; null while there's no saying. */
+  function wayOf(l: Line): keyof typeof WORDS | null {
+    if (isPrint(l)) return "print";
+    return l.offer?.way ?? l.how?.t ?? null;
+  }
   function status(l: Line): string {
     if (!l.left) return t("req.status.have");
     const n = much(l.left, l.unit);
     if (isGoods(l) && l.how?.t === "mine") return l.how.place ? t("req.takes.mine_at", { place: l.how.place }) : t("req.takes.mine");
     if (isPrint(l)) return t("req.print.to_get");
     if (l.craft) {
-      const waits = waitsFor(l, materials);
+      // (What another craft on the list takes as well can be there for this one: as How says it.)
+      const waits = canCraft(l, materials) >= l.left ? [] : waitsFor(l, materials);
       return waits.length ? t("req.status.craft_waiting", { n, materials: waits.join(", ") }) : t("req.status.craft_ready", { n });
     }
     if (l.how?.t === "loot") return l.how.place ? t("req.status.loot_at", { n, place: lootPlaceSaid(l.how.place) }) : t("req.status.loot", { n });
     if (l.offer) return l.offer.way === "rent" ? t("req.status.rent", { n, shop: l.offer.shop, place: whereabouts(l.offer) }) : t("req.status.buy", { n, shop: l.offer.shop, place: whereabouts(l.offer) });
     if (l.how?.shop) return t("req.status.get_at", { n, shop: l.how.shop, place: l.how.place ?? "" });
     return priced ? t("req.status.unsold", { n }) : t("req.status.get", { n });
-  }
-  /** Something of yours that would do: how much, how good and where. */
-  const yoursSaid = (l: Line, h: Held) =>
-    t("req.yours.row", { amount: much(h.n, l.unit), has_quality: h.quality != null ? "yes" : "no", quality: String(h.quality), has_where: h.place || h.inside ? "yes" : "no", where: heldAt(h) });
-  /** Whereabouts a stop is, after its name: its planet and system, and how near it is. */
-  const RING_IDS = ["here", "planet", "system", "elsewhere"];
-  function stopWhere(stop: Stop): string {
-    const names = [stop.planet !== stop.place ? stop.planet : "", stop.system].filter(Boolean).join(", ");
-    const ring = stop.ring == null ? "unknown" : RING_IDS[stop.ring];
-    if (names) return t("req.stop.where", { ring, names });
-    return stop.ring == null ? "" : t("req.stop.ring", { ring });
   }
 </script>
 
@@ -219,10 +193,9 @@
       <span class="sub">{status(l)}</span>
       {#if l.blueprint}<span class="sub">{t("req.print.missing")}</span>{/if}
       {#if l.ships}<span class="sub">{forShips(l)}</span>{/if}
-      {#if l.left && (l.offer || l.how) && l.how?.t !== "mine"}
-        {@const got = l.offer?.way ?? l.how!.t}
-        {@const way = got === "buy" || got === "rent" || got === "loot" ? got : "craft"}
-        <span class="tags"><WayChip {way} word={t(`req.way.${way}`)} />{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
+      {#if l.left && wayOf(l)}
+        {@const way = wayOf(l)!}
+        <span class="tags"><WayChip {way} word={t(WORDS[way])} />{#if l.how?.at != null}<span class="chip waychip" title={t("req.pick.title")}>{t("req.pick.chip")}</span>{/if}</span>
       {/if}
     </span>
     <span class="cost">
@@ -325,7 +298,7 @@
                   {prices.state?.uex.on ? t("req.prices.not_yet") : t("req.prices.off", { tool: t("tool.finder.name") })}
                   <button type="button" class="set-btn small" onclick={() => pickTool("finder")}>{t("req.open.finder", { tool: t("tool.finder.name") })}</button>
                 </p>
-              {:else if known && tab === "how" && route.length}
+              {:else if known && tab === "how" && steps.some((x) => x.stop)}
                 <div class="row">
                   <span class="note">{known?.located ? t("req.plan.nearest") : t("req.plan.by_name")}</span>
                   <Seg label={t("req.plan.label")} options={plans} value={shopping.plan} onchange={planFor} />
@@ -353,91 +326,7 @@
                 {#each met as l (l.id)}{@render lineRow(l)}{/each}
               {/if}
             {:else}
-              {#if yours.length}
-                <section class="step yours">
-                  <h3>{t("req.yours.title")}<span class="note">{t("req.yours.note")}</span></h3>
-                  {#each yours as l (l.id)}
-                    {#each l.have as h (h.id)}
-                      <div class="go">
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if alsoGoods(l)}<span class="note">{forWhat(l as Material)}</span>{/if}</button>
-                        <span class="note num">{yoursSaid(l, h)}</span>
-                        {#if edits}<button type="button" class="set-btn small" onclick={() => changeShopping({ action: "use", need: l.id, holding: h.id })}>{l.unit === "SCU" ? t("req.use.amount", { amount: much(Math.min(h.n, l.left), "SCU") }) : t("req.use.count", { n: h.n })}</button>{/if}
-                      </div>
-                    {/each}
-                  {/each}
-                </section>
-              {/if}
-              {#if prints.length}
-                <section class="step print">
-                  <h3>{t("req.print.title")}</h3>
-                  {#each prints as l (l.id)}
-                    <div class="go" class:two={!own || !edits}>
-                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
-                      <span class="note">{givers(l)}</span>
-                      {#if own && edits}<button type="button" class="set-btn small" disabled={cargo.busy} onclick={() => own(l.ref)}>{t("ledger.blueprints.mine.yes")}</button>{/if}
-                    </div>
-                  {/each}
-                </section>
-              {/if}
-              {#each route as stop, i (`${stop.system}|${stop.place}`)}
-                <section class="step" class:here={stop.ring === 0}>
-                  <h3>
-                    <span class="nr num">{i + 1}</span>{stop.place}
-                    <span class="note">{stopWhere(stop)}</span>
-                    {#if stopCost(stop)}<span class="sum num">{price(stopCost(stop))}</span>{/if}
-                  </h3>
-                  {#each stop.shops as at (at.name)}
-                    {#if at.name !== stop.place}<p class="shopname">{at.name}</p>{/if}
-                    {#each at.lines as l (l.id)}
-                      {@const rent = l.offer!.way === "rent" ? "yes" : "no"}
-                      {@const boxes = l.unit === "SCU" ? boxesFor(l.offer!.buys ?? 0, l.offer!.boxes) : ""}
-                      {@const trusted = trust(l.offer!, prices.state?.patch, now)}
-                      {#snippet aged(words: string)}<span class:late={l.offer!.old}>{words}</span>{/snippet}
-                      <div class="go">
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if boxes}<span class="note num">{t("req.boxes.buy", { boxes })}</span>{/if}</button>
-                        <span class="note num"
-                          >{#if l.unit === "SCU"}<T id="req.stop.scu" values={{ amount: much(l.offer!.buys ?? l.left, "SCU"), boxes: (l.offer!.buys ?? 0) > l.left ? "yes" : "no", needs: much(l.left, "count"), cost: price(lineCost(l)), rent, age: trusted }} w={aged} />{:else}<T id="req.stop.count" values={{ n: String(l.left), price: price(l.offer!.price), rent, age: trusted }} w={aged} />{/if}</span
-                        >
-                        {#if edits && l.unit === "SCU"}
-                          <button type="button" class="set-btn small" onclick={() => enterFor(l.id)}>{t("req.got.some")}</button>
-                        {:else if edits}
-                          <button type="button" class="set-btn small" disabled={shopping.busy} title={t("req.got.here", { n: l.left, count: String(l.left) })} onclick={() => changeShopping({ action: "got", need: l.id, amount: l.offer!.buys ?? l.left, place: stop.place })}>{t("req.got.it")}</button>
-                        {/if}
-                      </div>
-                    {/each}
-                  {/each}
-                </section>
-              {/each}
-              {#if loots.length}
-                <section class="step loot">
-                  <h3>{t("req.loot.title")}</h3>
-                  {#each loots as [at, ls] (at)}
-                    {#if at || loots.length > 1}<p class="shopname">{at ? lootPlaceSaid(at) : t("req.loot.anywhere")}</p>{/if}
-                    {#each ls as l (l.id)}
-                      <div class="go" class:two={!edits}>
-                        <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}</button>
-                        <span class="note num">{t("req.loot.left", { n: String(l.left) })}</span>
-                        {#if edits}<button type="button" class="set-btn small" disabled={shopping.busy} title={t("req.loot.got", { n: l.left, count: String(l.left) })} onclick={() => changeShopping({ action: "got", need: l.id, amount: l.left, place: known?.here ?? "" })}>{t("req.got.it")}</button>{/if}
-                      </div>
-                    {/each}
-                  {/each}
-                </section>
-              {/if}
-              {#if mines.length}
-                <section class="step mine">
-                  <h3>{t("req.mine.title")}<span class="note">{priced ? t("req.mine.note.priced") : t("req.mine.note.plain")}</span><button type="button" class="set-btn small all" title={t("req.mine.all", { tool: t("tool.mining.name") })} onclick={() => pickTool("mining")}>{t("req.open.mining", { tool: t("tool.mining.name") })}</button></h3>
-                  {#each mines as [at, ms] (at)}
-                    {#if at || mines.length > 1}<p class="shopname">{at || t("req.mine.no_place")}</p>{/if}
-                    {#each ms as m (m.id)}
-                      <div class="go" class:two={!edits}>
-                        <button type="button" class="link" onclick={() => (line = m.id)}>{m.what}<span class="note">{forWhat(m)}</span></button>
-                        <span class="note num">{m.quality ? t("req.mine.quality", { amount: m.met ? progress(m) : much(m.left, m.unit), quality: String(m.quality) }) : m.met ? progress(m) : much(m.left, m.unit)}</span>
-                        {#if edits}<button type="button" class="set-btn small" onclick={() => enterFor(m.id)}>{t("req.got.some")}</button>{/if}
-                      </div>
-                    {/each}
-                  {/each}
-                </section>
-              {/if}
+              <HowSteps {steps} {lines} {materials} {known} purchases={bought} patch={prices.state?.patch} {now} {edits} busy={cargo.busy} {own} onpick={(id) => (line = id)} onenter={enterFor} />
               {#if nowhere.length && priced}
                 <section class="step nowhere">
                   <h3>{t("req.nowhere.title")}<span class="note">{t("req.nowhere.note")}</span></h3>
@@ -446,22 +335,8 @@
               {:else if nowhere.length}
                 {#each nowhere as l (l.id)}{@render lineRow(l)}{/each}
               {/if}
-              {#if crafts.length}
-                <section class="step craft">
-                  <h3>{t("req.craft.title")}</h3>
-                  {#each crafts as l (l.id)}
-                    {@const waits = waitsFor(l, materials)}
-                    {@const ready = canCraft(l, materials)}
-                    <div class="go" class:two={!ready || !edits}>
-                      <button type="button" class="link" onclick={() => (line = l.id)}>{lineName(l)}{#if l.blueprint}<span class="note">{t("req.print.missing")}</span>{/if}<span class="note">{waits.length ? t("req.craft.waiting", { materials: waits.join(", ") }) : t("req.craft.ready")}</span></button>
-                      <span class="note num">{t("req.craft.left", { n: String(l.left) })}</span>
-                      {#if ready && edits}<button type="button" class="set-btn small" disabled={shopping.busy} onclick={() => changeShopping({ action: "crafted", need: l.id, amount: ready, place: known?.here ?? "" })}>{t("req.craft.did", { n: String(ready) })}</button>{/if}
-                    </div>
-                  {/each}
-                </section>
-              {/if}
               {#if over.length}
-                <section class="step yours">
+                <section class="step">
                   <h3>{t("req.over.title")}<span class="note">{t("req.over.note")}</span></h3>
                   {#each over as m (m.id)}<div class="go two"><button type="button" class="link" onclick={() => (line = m.id)}>{m.what}</button><span class="note num">{much(m.met, m.unit)}</span></div>{/each}
                 </section>
@@ -520,37 +395,20 @@
     grid-column: 1 / -1;
     margin: 14px 8px 2px;
   }
-  /* How: one column of stops, whatever the room; a stop is a card with its number. */
+  /* How: one column, whatever the room. After the steps (HowSteps.svelte) comes what's none: in a
+     card each. */
   .list.how {
     grid-template-columns: minmax(0, 1fr);
   }
   .step {
     margin: 10px 6px 0;
     border: 1px solid var(--line);
-    border-left: 4px solid var(--data);
     border-radius: var(--radius);
     background: var(--panel-2);
     padding: 10px 12px;
   }
-  .step.here {
-    border-left-color: var(--accent);
-  }
-  .step.yours {
-    border-left-color: var(--good);
-  }
-  .step.mine {
-    border-left-color: var(--good);
-    border-left-style: dashed;
-  }
-  .step.loot {
-    border-left-color: color-mix(in srgb, var(--nav) 45%, var(--bad));
-    border-left-style: dashed;
-  }
-  .step.craft {
-    border-left-color: var(--accent-2);
-  }
   .step.nowhere {
-    border-left-color: var(--warn);
+    border-left: 4px solid var(--warn);
   }
   .step h3 {
     margin: 0;
@@ -563,21 +421,6 @@
   .step h3 .note {
     font-weight: 400;
   }
-  .all {
-    margin-left: auto;
-  }
-  .nr {
-    color: var(--text-3);
-  }
-  .sum {
-    margin-left: auto;
-  }
-  .shopname {
-    margin: 8px 0 0;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: var(--text-2);
-  }
   .go {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
@@ -587,9 +430,6 @@
   }
   .go.two {
     grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .link .note {
-    display: block;
   }
   .go + .go {
     border-top: 1px solid var(--line);

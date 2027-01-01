@@ -669,7 +669,8 @@ def test_the_market_works_without_the_commodities():
             site.instead = lambda name: web.json_response({"data": []})
             f.touch("shopping")
             await settled(f)
-            assert site.asked == list(uex.GOODS) and f.catalog is not None
+            far = [n for n in uex.REFINERIES if n not in (*uex.SHOPS, *uex.GOODS)]
+            assert site.asked == [*uex.GOODS, *far] and f.catalog is not None
             assert f.state()["uex"]["error"] is None, "nothing the shops' prices need"
             site.instead = None
             f._unread.clear()
