@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, it } from "vitest";
 
 // Every tool lines up with the top bar and keeps one gap and one padding (docs/UI.md, "Panels and cards"; decision
-// NNN.1), because panels.css says both, and no page does. Something that has to differ is listed here with why.
+// 545.1), because panels.css says both, and no page does. Something that has to differ is listed here with why.
 const TOOLS = resolve(__dirname, "src/components/tools");
 const files = (readdirSync(TOOLS, { recursive: true }) as string[])
   .map((f) => f.replaceAll("\\", "/"))
