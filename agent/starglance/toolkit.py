@@ -193,6 +193,11 @@ class Tool:
     def seen(self, ship: str | None, place: str | None, t: int) -> None:
         """The ship you're in and where, every frame; (None, None) as you leave the game."""
 
+    def ships(self) -> list[sqlite3.Row]:
+        """The ships it keeps a list of, somebody else's too: they're followed first, and while
+        you're only aboard (``toolfollow.py``)."""
+        return []
+
     def unsaid_sale(self) -> dict | None:
         """A sale in the game's log that doesn't say what was sold, and that this tool asks
         about, as it keeps such sales: ``id``, ``t`` and ``place``."""

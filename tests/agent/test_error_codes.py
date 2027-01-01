@@ -217,6 +217,7 @@ ASKED = (
     "toolrankscreen.py",
     "toolsessions.py",
     "toolboarded.py",
+    "toolfollow.py",
     "toolships.py",
     "toolshots.py",
     "toolshopping.py",

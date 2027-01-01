@@ -62,7 +62,6 @@ from .toolledger import (
 from .toolmaterials import INERT, QUALITY_MAX, ore_id, spelled, unknown_ore
 from .toolsales import Sale, Selling, price_of
 from .toolships import Aboard, as_thing
-from .toolstore import NotNow
 
 if TYPE_CHECKING:
     from .toolsessions import ToolSessions
@@ -765,8 +764,6 @@ class Mining(Selling, Changing):
 
     def __init__(self, sessions: ToolSessions) -> None:
         super().__init__(sessions)
-        self._aboard: tuple[str, str | None, int] | None = None
-        """(container id, place, time) of the ship you're in, flushed when you leave it."""
 
     # ------------------------------------------------------------ what its page asks
 
@@ -852,7 +849,7 @@ class Mining(Selling, Changing):
         )
         if not (rows := self.sessions.sold.ore_open(said)):
             return None
-        last, aboard = rows[0], self._aboard[0] if self._aboard else None
+        last, aboard = rows[0], self._aboard
         ships = [
             s
             for s in self._yours("ship")
@@ -925,38 +922,15 @@ class Mining(Selling, Changing):
 
     # ------------------------------------------------------------ what the game says
 
-    def seen(self, ship: str | None, place: str | None, t: int) -> None:
-        """The ship you're in and where, every frame. A ship you left keeps its last known
-        place: where you were when you left it."""
-        cid = self._ship_named(ship) if ship else None
-        before = self._aboard
-        if cid is None:
-            if before is not None and self._flush(before):
-                self._aboard = None
-            return
-        if before is not None and before[0] != cid and not self._flush(before):
-            return  # not now: the ship left keeps its turn
-        now = (cid, place or (before[1] if before and before[0] == cid else None), t)
-        fresh = before is None or before[0] != cid or (place and before[1] != place)
-        if not fresh or self._flush(now):
-            self._aboard = now
+    def ships(self) -> list[sqlite3.Row]:
+        return self._yours("ship")
 
-    def flush(self) -> None:
-        if self._aboard is not None:
-            self._flush(self._aboard)
-
-    def _flush(self, aboard: tuple[str, str | None, int]) -> bool:
-        """False: not written now (the file is busy), so ask again."""
-        cid, place, t = aboard
-        row = self.ledger.entry(cid)
-        if self.store.newer or row is None or not self.details(row):
-            return True  # off the list, in whichever tool that was said: not Quarry's to say
-        try:
-            with self.store.write(watching=True) as db:
-                self.ledger.known(db, cid, t, place, self.sessions.where)
-        except NotNow:
-            return False
-        return True
+    @property
+    def _aboard(self) -> str | None:
+        """The one of its ships you're in."""
+        at = self.sessions.following.aboard
+        row = self.ledger.entry(at[0]) if at is not None else None
+        return row["id"] if row is not None and self.details(row) else None
 
     def _ship_named(self, name: str, *, any_tools: bool = False) -> str | None:
         """Your ship the game names (``YourShips.named``), of those Mining keeps. ``any_tools``:
@@ -2828,7 +2802,7 @@ class Mining(Selling, Changing):
 
     def state(self) -> dict:
         rates = self.rates()
-        aboard = self._aboard[0] if self._aboard and self.sessions.in_game() else None
+        aboard = self._aboard if self.sessions.in_game() else None
         rows = self._yours("ship", "bag")
         # A bag in a ship that's off the list is in that ship, and comes back here with it.
         listed = {r["id"] for r in rows if r["kind"] == "ship"}
