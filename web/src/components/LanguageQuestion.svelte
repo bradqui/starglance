@@ -66,7 +66,7 @@
     position: fixed;
     z-index: 25; /* under Settings and every dialog */
     left: 50%;
-    bottom: calc(18px + var(--safe-bottom) + var(--phone-nav-h, 0px));
+    bottom: calc(18px + var(--foot));
     transform: translateX(-50%);
     box-sizing: border-box;
     width: max-content;

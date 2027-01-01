@@ -349,7 +349,7 @@
   }
   /* A livery is picked by looking at the ship, so it stays while the list goes by under it, lower than
      with its mounts: as much of the list as can be is seen with it. The buttons under it stay too, for
-     they turn it. The card's own color over the page's: some designs' cards are see-through. */
+     they turn it. */
   .stay {
     --tall: clamp(110px, 22vh, 210px);
     --high: var(--tall);
@@ -400,7 +400,7 @@
   .stay::before {
     position: sticky;
     z-index: 1;
-    background: linear-gradient(var(--panel), var(--panel)), var(--bg);
+    background: var(--solid); /* the panel's own, with nothing showing through (designs.css) */
   }
   /* Nothing shows between the top bar and the ship. While the ship isn't up there this is behind
      it, and never over the ship's figures above. */

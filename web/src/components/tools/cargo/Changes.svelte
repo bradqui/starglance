@@ -260,7 +260,7 @@
   }
   :global(html.phone) form,
   :global(html.phone) .still {
-    scroll-margin-bottom: calc(var(--phone-nav-h, 0px) + 84px); /* the result line, two lines of it */
+    scroll-margin-bottom: calc(var(--foot) + 84px); /* the result line, two lines of it */
   }
   .fields {
     display: grid;

@@ -49,3 +49,12 @@ describe("what a hub sends never chooses where the page goes", () => {
     expect(choiceFor(null, "real")).toBe("real");
   });
 });
+
+// What stays at the foot of the window goes above a phone's bar and the home indicator under it:
+// `--foot` (app.css) is both. The bar's height by itself is 34 px short on an iPhone (issue #539).
+describe("the foot of a phone's page", () => {
+  it("is never the bar's height alone", () => {
+    const short = Object.entries(files).flatMap(([name, text]) => [...text.matchAll(/^\s*(?:bottom|scroll-margin[\w-]*):[^;]*--phone-nav-h[^;]*;/gm)].map((m) => `${name}: ${m[0].trim()}`));
+    expect(short, "use var(--foot)").toEqual([]);
+  });
+});
