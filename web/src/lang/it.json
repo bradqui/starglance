@@ -5261,6 +5261,8 @@
   "tools.needs.questions": "{n, plural, one {# domanda} other {# domande}}",
   "tools.needs.picked": "I {n} oggetti raccolti sono nuovi?",
   "tools.needs.list": "{name}: assegnare a {list}?",
+  "tools.needs.blueprint": "Seleziona il progetto: {name}",
+  "tools.needs.faction": "Seleziona la fazione: {title}",
   "tools.needs.both": "{jobs}, {questions}",
   "tools.line.running": "Sessione in corso · {time} in gioco",
   "tools.duration.hours": "{h}h {m}m",

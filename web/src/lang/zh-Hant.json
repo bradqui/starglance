@@ -5261,6 +5261,8 @@
   "tools.needs.questions": "{n, plural, other {# 個問題}}",
   "tools.needs.picked": "你拾取的 {n} 件物品是新獲得的嗎？",
   "tools.needs.list": "{name}：分配給 {list}？",
+  "tools.needs.blueprint": "選擇藍圖：{name}",
+  "tools.needs.faction": "選擇派系：{title}",
   "tools.needs.both": "{jobs}，{questions}",
   "tools.line.running": "作業進行中 · 遊戲內 {time}",
   "tools.duration.hours": "{h} 小時 {m} 分",

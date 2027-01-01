@@ -5309,6 +5309,8 @@
   "tools.needs.questions": "{n, plural, one {# question} other {# questions}}",
   "tools.needs.picked": "Are the {n} items you picked up new?",
   "tools.needs.list": "Assign {name} to {list}?",
+  "tools.needs.blueprint": "Select the blueprint: {name}",
+  "tools.needs.faction": "Select the faction: {title}",
   "tools.needs.both": "{jobs}, {questions}",
   "tools.line.running": "Session running · {time} in the game",
   "tools.duration.hours": "{h}h {m}m",

@@ -5261,6 +5261,8 @@
   "tools.needs.questions": "{n, plural, one {# Frage} other {# Fragen}}",
   "tools.needs.picked": "Sind die {n} aufgehobenen Gegenstände neu?",
   "tools.needs.list": "{name}: der Liste {list} zuweisen?",
+  "tools.needs.blueprint": "Bauplan auswählen: {name}",
+  "tools.needs.faction": "Fraktion auswählen: {title}",
   "tools.needs.both": "{jobs}, {questions}",
   "tools.line.running": "Sitzung läuft · {time} im Spiel",
   "tools.duration.hours": "{h}\u00a0h {m}\u00a0min",

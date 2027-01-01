@@ -1,9 +1,11 @@
 // What's waiting for the player in Tools (spec decision 523.1): refinery jobs that are ready, and the
 // questions the tools' own pages ask. A number in the top bar and on a phone's Tools, and a line
 // about it where a tool is picked. Worked out here, from what the agent sends its pages anyway.
+import type { BlueprintsState } from "./blueprints";
 import { asksNew, type BoughtState, type Purchase } from "./bought";
 import type { BoardedState } from "./boarded";
 import { t } from "./lang/lang.svelte";
+import type { ReputationState } from "./reputation";
 import type { OreSeen, SaleSeen } from "./sold";
 import { TOOLS, type ToolId, type ToolsState } from "./tools.svelte";
 
@@ -52,7 +54,15 @@ const ore = (seen: OreSeen | null | undefined): Question[] => (seen ? [{ id: see
 interface Ledger {
   bought?: BoughtState;
   boarded?: BoardedState;
+  blueprints?: BlueprintsState;
+  reputation?: ReputationState;
 }
+/** Names in the log that the player has to match: once the game's files are read, as there's nothing
+ * to pick from before that. */
+const unmatched = ({ blueprints, reputation }: Ledger): Question[] => [
+  ...(blueprints?.read ? blueprints.unsure : []).map(({ name }) => ({ id: `blueprint ${name}`, say: () => t("tools.needs.blueprint", { name }) })),
+  ...(reputation?.read ? reputation.unsure : []).map(({ title }) => ({ id: `faction ${title}`, say: () => t("tools.needs.faction", { title }) })),
+];
 /** What each tool's own page asks: a tool that asks something new says so here, and the numbers and
  * the lines follow. */
 const ASKS: Partial<Record<ToolId, (tools: ToolsState) => Question[]>> = {
@@ -60,7 +70,8 @@ const ASKS: Partial<Record<ToolId, (tools: ToolsState) => Question[]>> = {
   refinery: (tools) => sold(metal(tools)),
   shopping: (tools) => received(rowsOf(tools).filter((p) => p.wanted?.length), true),
   cargo: (tools) => {
-    const { bought, boarded } = (tools.parts.cargo?.state ?? {}) as Ledger;
+    const ledger = (tools.parts.cargo?.state ?? {}) as Ledger;
+    const { bought, boarded } = ledger;
     return [
       ...(tools.destroyed ?? []).map((x) => ({ id: x.id, say: () => t("tools.destroyed.label") })),
       ...(boarded?.asks ?? []).map((x) => ({ id: x.id, say: () => t("ledger.boarded.ask.one", { name: x.name }) })),
@@ -68,6 +79,7 @@ const ASKS: Partial<Record<ToolId, (tools: ToolsState) => Question[]>> = {
       ...received(rowsOf(tools)),
       ...sold(bought?.sold),
       ...sold(metal(tools)), // (the Ledger asks about these as well)
+      ...unmatched(ledger),
     ];
   },
 };

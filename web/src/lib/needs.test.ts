@@ -60,6 +60,14 @@ describe("what waits in Tools (523.1)", () => {
     expect(needsAt("cargo", barge)?.line).toBe("Did you buy or rent the Kestrel Barge?");
     expect(needsAt("shopping", barge)?.line, "what its own page asks").toBe("Assign Kestrel Barge to Hauler refit?");
   });
+  it("counts each blueprint and faction that couldn't be matched, once there's something to pick from", () => {
+    const at = (read: boolean, prints: string[], titles: string[]) =>
+      needsAt("cargo", of(tools({ cargo: { blueprints: { read, have: [], unsure: prints.map((name) => ({ name, t: 1, which: [] })) }, reputation: { read, waiting: 0, tracks: [], unsure: titles.map((title) => ({ title, n: 1, t: 1, rep: null, which: [] })) } } })));
+    expect(at(true, ["Test Rifle"], [])).toEqual({ n: 1, line: "Select the blueprint: Test Rifle" });
+    expect(at(true, [], ["Example Job"])).toEqual({ n: 1, line: "Select the faction: Example Job" });
+    expect(at(true, ["Example Job", "Test Rifle"], ["Example Job"])).toEqual({ n: 3, line: "3 questions" });
+    expect(at(false, ["Test Rifle"], ["Example Job"])).toBeUndefined();
+  });
   it("asks once about all you picked up, and says so at the Ledger", () => {
     const up = (id: string, name: string, more = {}) => row(id, name, { how: "picked_up", ...more });
     const at = (...rows: object[]) => of(tools({ cargo: { bought: { ...NONE, rows } } }));
