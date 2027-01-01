@@ -16,7 +16,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "
 it("says that a guess is one, what it goes by, and how to put it right", () => {
   const said = text(page(at));
   expect(said).toContain("Estimated rank: Regular");
-  expect(said).toContain("~550 reputation, if the contracts below were your first for this faction. If they weren't, set your rank, enter your reputation, or use Capture rank.");
+  expect(said).toContain("~550 reputation, if the contracts below were your first for this faction. If they weren't, set your rank, enter your reputation, or capture it from the game's Rep app.");
   expect(said).toContain("~1,450 to Trusted");
   expect(said).not.toContain("you set it");
   expect(said).not.toContain("Current");
