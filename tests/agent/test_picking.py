@@ -52,6 +52,16 @@ def dropped(thing=RIFLE):
     )
 
 
+def dragged(thing=RIFLE, cls="example_gun", source=BAG, pile=None, req=7):
+    """Out of a bag or a box onto the ground. The line about the drop has the pile's number."""
+    return (
+        listed(cls, type_="Drop", req=req),
+        asked(cls, source=source, target=BODY, type_="Interaction", req=req),
+        dropped(pile or thing),
+        answered(type_="Interaction", thing=thing, req=req),
+    )
+
+
 def put(thing=RIFLE, cls="example_gun", word="placed", more=" loosely in environment"):
     return (
         f"{stamp()}<[ActorState] Place> [ACTOR STATE][Example::DoPlace] 'TestPilot' [{ME}] "
@@ -88,14 +98,15 @@ def test_what_is_on_you_without_reaching_for_it_is_yours():
     assert came(held(), held(), held(port="example_back")) == []
     assert came(held(), reach(), held()) == [], "and yours when you pick it up again"
     assert came(put(), reach(), held()) == [], "you put it down, so it was"
-    assert came(dropped(), reach(), held()) == [], "or dropped it out of a bag"
+    assert came(*dragged(), reach(), held()) == [], "or dropped it out of a bag"
+    assert came(named(BAG, "example_bag"), *dragged(), reach(), held()) == []
 
 
 def test_it_counts_once_wherever_it_goes_then():
     stored = asked("NULL", 0, BODY, BAG, type_="Store", item=f"example_gun_{RIFLE}")
     lines = (reach(), held(), held(port="example_back"), stored, answered(type_="Store"), held())
     assert came(*lines) == [TOOK]
-    assert came(reach(), held(), dropped(), reach(), held()) == [TOOK]
+    assert came(reach(), held(), *dragged(), reach(), held()) == [TOOK]
 
 
 def test_what_comes_with_a_gun_is_part_of_it():
@@ -113,17 +124,32 @@ def test_put_down_again_it_isnt_yours_and_picked_up_again_its_the_same_one():
 
 
 def test_dropped_out_of_a_loot_box_it_counts_as_it_is_picked_up():
-    fell = (
-        listed("example_gun", type_="Drop"),
-        dropped(),
-        asked("example_gun", target=BODY, type_="Interaction"),
-        answered(type_="Interaction"),
-    )
+    fell = dragged(source=CRATE)
     (one,) = came(named(), *fell, reach(), held())
     assert (type(one), one.cls) == (Picked, "example_gun")
     assert came(named(cls="example_backpack"), *fell, reach(), held()) == [], "out of a bag"
     mine = (asked("example_gun", source=BAG, target=CRATE), answered())
     assert came(named(), named(BAG, "example_bag"), *mine, *fell, reach(), held()) == []
+
+
+@pytest.mark.parametrize(("source", "new"), [(BAG, 0), (CRATE, 3)])
+def test_a_pile_dropped_one_at_a_time(source, new):
+    """Three of a pile, each a thing of its own on the ground, and every line about a drop has the
+    number of the last: yours out of your bag, and new out of a loot box."""
+    ones = (RIFLE, MAG, OTHER)
+    lines = [named(), named(BAG, "example_bag")]
+    for i, one in enumerate(ones):
+        lines += dragged(one, "example_pen", source, pile=OTHER, req=7 + i)
+    for one in ones:
+        lines += [reach(one), held(one, "example_pen")]
+    took = came(*lines)
+    assert [(type(x), x.cls, x.n) for x in took] == [(Picked, "example_pen", 1)] * new
+
+
+def test_a_drop_that_failed_or_names_nothing_says_nothing():
+    *asks, _ = dragged(source=BAG)
+    for answer in (answered(result="Failed", type_="Interaction", thing=RIFLE), answered()):
+        assert len(came(*asks, answer, reach(), held())) == 1
 
 
 def test_a_long_log_keeps_the_last_ones_only():

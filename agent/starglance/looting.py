@@ -27,7 +27,9 @@ something that **may** be new (``Picked``):
   comes with a gun, as its magazine, is part of it.
 - **Put down again, it isn't yours after all** (``PutBack``), and picked up once more it's that
   same one.
-- **Dropped out of a loot box, it's not on you yet,** so it counts as it's picked up.
+- **Dropped out of a loot box, it's not on you yet,** so it counts as it's picked up. Which thing
+  was dropped is in the answer to the request: the line about the drop itself has the number of the
+  pile it came from.
 
 The lines have your name and your account's number too: neither is read, and a line this knows
 is never to be kept. This is read by ``gamelog.py``, so it takes nothing from there.
@@ -68,8 +70,9 @@ TAGS = (
     "Inventory Drop From Container",
     "[ActorState] Place",
 )
-"""The fourth says the same as the one before it, a moment later, and has the player's name: it's
-known only so that it's never kept."""
+"""Two are known only so that they're never kept, as they have the player's name. The fourth says
+the same as the one before it, a moment later. The one about a drop has the wrong number for one
+of a pile."""
 _ASK = "Queued Request["
 """The request goes by its words, as its tag was another one until August 2026."""
 _ASKED = re.compile(
@@ -81,17 +84,13 @@ _LISTED = re.compile(r"New [Rr]equest\[(\d+)\] .*?\bItemClass\[(.*)")
 _TYPE = re.compile(r"\bType\[(\w+)\]")
 DROP = "Drop"
 _ONE_OF = re.compile(r"\[([^\[\]]+)\]")
-_ANSWER = re.compile(r"Request\[(\d+)\] .*?\bResult\[(\w+)\]")
+_ANSWER = re.compile(r"Request\[(\d+)\] .*?\bResult\[(\w+)\](?: Item\[(\d+)\])?")
 _NAMED = re.compile(r"\bon Inventory\[([\w-]+), (\d+)\]")
 _THING = {
     TAGS[4]: ("reached", re.compile(r"(?:\[\w+\] )?Take on \[(?P<id>\d+)\]")),
     TAGS[5]: (
         "held",
         re.compile(r"Player\[[^\[\]]*\] Attachment\[[^\[\],]*, (?P<cls>[^\[\],]+), (?P<id>\d+)\]"),
-    ),
-    TAGS[6]: (
-        "dropped",
-        re.compile(r"Player ?\[[^\[\]]*\] attempt drag and drop to ground item \[(?P<id>\d+)\]"),
     ),
     TAGS[7]: ("put", re.compile(r".*?\] placed '[\w-]+' \[(?P<id>\d+)\]")),
 }
@@ -108,7 +107,7 @@ class Line(NamedTuple):
     sort: str
     """``asked``, ``listed``, ``answer``, ``named``, ``odd`` (it can't be read), or ``other``: known
     and of no use, but still never to be kept. Of one thing: ``reached`` (you asked to pick it up),
-    ``held`` (it's on you), ``put`` (down, by hand), or ``dropped`` (out of a bag or a box)."""
+    ``held`` (it's on you), or ``put`` (down, by hand)."""
     n: int = 0
     """The request's number, which the game uses again."""
     ok: bool = False
@@ -121,7 +120,7 @@ class Line(NamedTuple):
     dropped: bool = False
     """``listed`` only: it goes to the ground."""
     thing: str = ""
-    """The thing's own number, where the line is about one."""
+    """The thing's own number, where the line is about one: for an answer, what was dropped."""
 
 
 class Looted(NamedTuple):
@@ -195,7 +194,7 @@ def parse(line: str) -> Line | None:
         return _asked(said)
     if tag not in TAGS:
         return None
-    if tag == TAGS[3]:
+    if tag in (TAGS[3], TAGS[6]):
         return Line("other")
     if tag in _THING:
         sort, said_so = _THING[tag]
@@ -220,7 +219,8 @@ def parse(line: str) -> Line | None:
         return Line("listed", int(m[1]), what=tuple(what.items()), dropped=dropped)
     if not (m := _ANSWER.search(said)):
         return Line("odd")
-    return Line("answer", int(m[1]), ok=m[2].lower() == "succeed")
+    thing = m[3] if m[3] and int(m[3]) else ""
+    return Line("answer", int(m[1]), ok=m[2].lower() == "succeed", thing=thing)
 
 
 def _keep(things: dict, key: str, value, most: int) -> None:
@@ -252,8 +252,6 @@ class Hands:
         """What you picked up that may be new."""
         self._down: set[str] = set()
         """Those of them that you put down again."""
-        self._fell: list[tuple[int, str]] = []
-        """What was dropped out of a bag or a box, the last few."""
         self._odd = self._read = 0
         self._told = False
 
@@ -283,9 +281,6 @@ class Hands:
                 return self._held(line, t)
             case "put":
                 return self._put(line.thing, t)
-            case "dropped":
-                self._fell = [*self._fell, (t, line.thing)][-MAX_WAITING:]
-                _keep(self._yours, line.thing, None, MAX_THINGS)
         return []
 
     def _held(self, line: Line, t: int) -> list[Took]:
@@ -353,10 +348,8 @@ class Hands:
                 out = min(self._own[move.source, cls], n)
                 self._own[move.source, cls] -= out
                 yours += out
-            if self._boxes.get(move.source) and not yours:
-                for since, thing in self._fell:  # it was never on you
-                    if abs(at - since) <= LISTED_MS:
-                        self._yours.pop(thing, None)
+            if line.thing and (yours or not self._boxes.get(move.source)):
+                _keep(self._yours, line.thing, None, MAX_THINGS)  # else it was never on you
             return []
         return self._moved(at, move, least)
 

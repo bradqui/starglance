@@ -56,10 +56,10 @@ def listed(*classes, req=7, ms=0, type_="Move"):
     )
 
 
-def answered(req=7, result="Succeed", type_="Move", ms=0):
+def answered(req=7, result="Succeed", type_="Move", ms=0, thing=0):
     return (
         f"{stamp(ms)}<Player Inventory Request Complete> Request[{req}] for 'TestPilot' [{ME}] "
-        f"Type[{type_}] Result[{result}] Item[0] CanLockQueue[Yes].{END}"
+        f"Type[{type_}] Result[{result}] Item[{thing}] CanLockQueue[Yes].{END}"
     )
 
 
