@@ -1102,6 +1102,15 @@ class Ledger:
             )
         ]
 
+    def whereabouts(self, h: sqlite3.Row) -> dict:
+        """Where an entry is: its place, or that of what it's in, and the name of that."""
+        inside, at = None, h
+        while at is not None and at["container_id"] and at["place"] is None:
+            at = self.entry(at["container_id"])
+            if at is not None:
+                inside = inside or at["name"]
+        return {"place": at["place"] if at is not None else None, "inside": inside}
+
     def spare(self, *kinds: str) -> list[tuple[sqlite3.Row, float]]:
         """The ones of these kinds you can use that nothing counts on yet, and how much of
         each is free, oldest first. A part fitted to a ship is in use."""

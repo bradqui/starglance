@@ -55,6 +55,7 @@
   import SectionTile from "../SectionTile.svelte";
   import WayChip from "../WayChip.svelte";
   import FinderDetail from "./FinderDetail.svelte";
+  import SellMine from "./SellMine.svelte";
   import "../shop.css";
 
   // It keeps no records, so its state is empty (decision 287.5).
@@ -135,7 +136,7 @@
   /** What's on your open lists, for its badges and its place in the Shop group. */
   const listed = $derived(listedIds(shopping.part));
   /** Yours, in the order it was kept: not sorted. */
-  const kept = $derived(query.shop === "recent" || query.shop === "lists");
+  const kept = $derived(query.shop === "recent" || query.shop === "lists" || query.shop === "have");
   /** What you viewed is only asked for again when that's what is shown. */
   const asked = $derived(JSON.stringify({ ...query, ids: query.shop === "recent" ? recent.ids : query.shop === "lists" ? listed : [] }));
   let lastAsked = "";
@@ -295,6 +296,12 @@
     ...(recipes || query.way === "craft" ? [{ id: "craft" as const, label: t("market.way.craft") }] : []),
     ...(loot || query.way === "loot" ? [{ id: "loot" as const, label: t("market.way.loot") }] : []),
   ]);
+  /** What you have, in place of the results: to sell only (535.1). */
+  const mine = $derived(!!query.sell && query.shop === "have" && !!host.part("cargo"));
+  function turn(side: string) {
+    query.sell = side === "sell";
+    if (!query.sell && query.shop === "have") query.shop = "";
+  }
   /** What's looked for: where to get things, or where to sell them (532.1). */
   const SIDES = $derived([
     { id: "buy", label: t("market.way.buy") },
@@ -312,6 +319,7 @@
     query.sell
       ? { id: "here", label: here ? t("market.shop.sell_here_at", { place: here }) : t("market.shop.sell_here"), short: t("market.shop.sell_here") }
       : { id: "here", label: here ? t("market.shop.here_at", { place: here }) : t("market.shop.here"), short: t("market.shop.here") },
+    ...(query.sell && host.part("cargo") ? [{ id: "have" as const, label: t("market.shop.have"), short: t("market.shop.have") }] : []),
     ...(listed.length || query.shop === "lists" ? [{ id: "lists" as const, label: t("market.shop.lists"), short: t("market.shop.lists_short") }] : []),
     { id: "recent", label: t("market.shop.recent"), short: t("market.shop.recent_short") },
   ]);
@@ -425,7 +433,7 @@
   {:else}
     {#if listShown}
       <div class="bar">
-        <Seg label={t("market.side.label")} options={SIDES} value={query.sell ? "sell" : "buy"} onchange={(v) => (query.sell = v === "sell")} />
+        <Seg label={t("market.side.label")} options={SIDES} value={query.sell ? "sell" : "buy"} onchange={turn} />
         <input
           class="set-input search"
           type="search"
@@ -513,8 +521,8 @@
               {/if}
             {/if}
             <div class="row">
-              <h2 class="title">{crumb} <span class="muted num" aria-live="polite">{results ? price(results.total) : ""}</span></h2>
-              {#if !browse && !kept}<Seg label={t("market.sort.label")} options={SORTS} bind:value={query.sort} />{/if}
+              <h2 class="title">{crumb} <span class="muted num" aria-live="polite">{results && !mine ? price(results.total) : ""}</span></h2>
+              {#if !mine && !browse && !kept}<Seg label={t("market.sort.label")} options={SORTS} bind:value={query.sort} />{/if}
             </div>
             {#if results?.rows.length && !browse && !located && query.sort === "near" && !kept}
               <p class="note">{t("market.note.unlocated")}</p>
@@ -529,7 +537,9 @@
             {#if searchFailed}<p class="set-alert warn">{searchFailed()}</p>{/if}
           </div>
           <div class="list" bind:this={list}>
-            {#if browse}
+            {#if mine}
+              <SellMine part={host.part("cargo")} rev={`${JSON.stringify(where)} ${s.uex.fetched} ${goods}`} q={query.q} patch={s.patch} {now} picked={picked.id} onpick={pick} />
+            {:else if browse}
               {#each browse as sec (sec.name)}
                 <div class="sect">
                   <button type="button" class="item pictured whole" onclick={() => enter(sec.name)}>

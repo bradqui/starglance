@@ -211,6 +211,7 @@ def cargo_samples(tools):
         t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
     )
     yield {"action": "look"}
+    yield {"action": "worth"}
     yield {"action": "ships"}
     yield {"action": "places"}
     yield {"action": "own", "ships": ["TEST_Kite", "TEST_Kite"]}
@@ -373,6 +374,7 @@ QUIET = {
     "shopping": {"plan", "offers", "unsold"},
     "cargo": {
         "look",
+        "worth",
         "ships",
         "places",
         "blueprints",

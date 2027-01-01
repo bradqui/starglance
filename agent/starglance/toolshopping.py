@@ -756,7 +756,7 @@ class Shopping(Changing):
         out = []
         for h, n in self.ledger.spare("item"):
             if n >= 1:
-                out.append((self._what(h), int(n), where_said(**self._whereabouts(h))))
+                out.append((self._what(h), int(n), where_said(**self.ledger.whereabouts(h))))
         return out
 
     def listed(
@@ -1751,7 +1751,7 @@ class Shopping(Changing):
         return {
             "id": h["id"],
             "n": self._shown(n, h["unit"]),
-            **self._whereabouts(h),
+            **self.ledger.whereabouts(h),
             "by": self.details(h).get("by"),
             "price": self.details(h).get("price"),
             "quality": h["quality"],
@@ -1787,15 +1787,6 @@ class Shopping(Changing):
         except ValueError:
             return None
 
-    def _whereabouts(self, h: sqlite3.Row) -> dict:
-        """Where an entry is: its place, or that of what it's in, and the name of that."""
-        inside, at = None, h
-        while at is not None and at["container_id"] and at["place"] is None:
-            at = self.ledger.entry(at["container_id"])
-            if at is not None:
-                inside = inside or at["name"]
-        return {"place": at["place"] if at is not None else None, "inside": inside}
-
     def _coming(self, need: sqlite3.Row, ore: list[sqlite3.Row], least: int | None) -> list[dict]:
         """Ore you have that refines into a material: on its way, and counted for nothing yet."""
         out = []
@@ -1810,7 +1801,7 @@ class Shopping(Changing):
                     "id": h["id"],
                     "n": rounded(h["amount"]),
                     "quality": h["quality"],
-                    **self._whereabouts(h),
+                    **self.ledger.whereabouts(h),
                     "refining": job is not None,
                     "ready": job["ready_at"] if job is not None else None,
                 }
