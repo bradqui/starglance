@@ -9,6 +9,7 @@
   import { cargo, changeCargo } from "../../lib/cargo.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { asPC } from "../../lib/remote.svelte";
+  import { LOW } from "../../lib/toolpanel.svelte";
   import { boxesFor, canCraft, changeShopping, fillsUp, heldAt, lineName, much, parseQuality, parseScu, progress, shopping, takesOf, type CameBy, type Line, type Material } from "../../lib/shopping.svelte";
   import type { Step } from "../../lib/steps";
   import { costSaid, forWhat, givers, inTitle, near, plainTitle, rowsOf, sofar, tagged, TITLES, yoursSaid } from "../../lib/stepwords";
@@ -102,7 +103,7 @@
   let w = $state(0);
   let h = $state(0);
   const fixed = $derived(set && h > 0);
-  const tall = $derived(!fixed || h >= 196);
+  const tall = $derived(!fixed || h >= LOW);
   /** Something above the rows: what was done, or what the log asks. */
   const note = $derived(!!said?.said || !!on?.asks.length);
   const single = $derived(!tall && h < 112);
@@ -174,6 +175,8 @@
   {/if}
 {/snippet}
 
+{#snippet bar()}<span class="bar" aria-hidden="true"><span style:width="{of ? (met / of) * 100 : 0}%"></span></span>{/snippet}
+
 {#snippet row(s: Step, r: Row)}
   {@const l = r.l}
   {#if edit?.id === l.id}
@@ -198,6 +201,10 @@
     {#if asks}
       <JustBought question need={asks.line.id} unit={asks.line.unit} by={asks.by} rows={on.received} {now} writes={edits} bind:asking={() => asking, (v) => ((asking = v), v === null && (asks = null))} onmore={asks.more} />
     {:else}
+      {#if tall}
+        <!-- Its own name, since the title bar only says it's a list (decision TAB.1). -->
+        <div class="own"><b title={list.name}>{list.name}</b>{@render bar()}<span class="num">{t("req.lists.met", { met: String(met), lines: String(of) })}</span></div>
+      {/if}
       {#if said?.said}
         <div class="said" class:bad={said.said.error} role="status"><span>{said.said.say()}</span>{#if said.said.undo != null}<button type="button" class="set-btn small tap" disabled={said.busy} onclick={() => undo(said.said!.undo!)}>{t("tools.said.undo")}</button>{/if}</div>
       {:else if on.asks.length}
@@ -234,13 +241,13 @@
           {#each rows as r (r.l.id)}{@render row(s, r)}{/each}
         </div>
       {:else if on.nowhere}<p class="fact">{t("toolpanel.list.more", { n: on.nowhere })}</p>{/if}
-      {#if tall || (foot && !edit)}
+      {#if !tall && foot && !edit}
         <div class="foot">
-          {#if !tall && steps.length > 1}
+          {#if steps.length > 1}
             <nav class="all" aria-label={t("req.step.nav")}>
               {#each steps as s (s.id)}<button type="button" class="to" style:--way={actColor(s.way)} title={plainTitle(s)} aria-label="{s.n}. {plainTitle(s)}" aria-current={pages[at]?.s.id === s.id ? "step" : undefined} onclick={() => turn(pages.findIndex((p) => p.s.id === s.id))}>{@render mark(s, pages[at]?.s.id === s.id)}</button>{/each}
             </nav>
-          {:else}<span class="bar" aria-hidden="true"><span style:width="{of ? (met / of) * 100 : 0}%"></span></span>{/if}
+          {:else}{@render bar()}{/if}
           <span class="num">{t("req.lists.met", { met: String(met), lines: String(of) })}</span>
         </div>
       {/if}
@@ -467,6 +474,28 @@
   .fact,
   .done {
     margin: 0;
+  }
+  .own {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 22px;
+    font-size: 0.8rem;
+  }
+  .own > b {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .own > .bar {
+    flex: 1 1 24px;
+    min-width: 24px;
+  }
+  .own > .num {
+    flex: none;
   }
   .foot {
     margin-top: auto;

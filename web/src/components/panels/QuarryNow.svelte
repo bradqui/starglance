@@ -90,6 +90,11 @@
   .quarry > * {
     flex-shrink: 0;
   }
+  /* For a finger these are as tall as they have to be by themselves. A target that reaches further, as
+     `.tap` has, would reach out of the panel, which then never fits and is drawn at its smallest. */
+  .btns {
+    --tap: 0px;
+  }
   .first {
     display: flex;
     align-items: baseline;

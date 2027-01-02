@@ -4,7 +4,9 @@
 // layout changes. The other thing is the active list (decision 533.1, lib/activelist.svelte.ts).
 
 import { listNow } from "./activelist.svelte";
-import { activeMs, toolName, type ToolsState } from "./tools.svelte";
+import { ICONS } from "../components/PhoneNav.svelte";
+import { t } from "./lang/lang.svelte";
+import { activeMs, toolName, TOOLS, type ToolsState } from "./tools.svelte";
 import { inertShare, shipLines, type MBag, type MiningState, type MLine, type MShip, type MTotals } from "./mining";
 
 /** What the panel can show, each by its tool's id. */
@@ -20,8 +22,23 @@ export function onNow(tools: ToolsState | null | undefined): NowId[] {
   // What can be done for the list where you are comes before the session, and the rest after it.
   return !list ? mining : list.now ? ["shopping", ...mining] : [...mining, "shopping"];
 }
-/** What the title bar calls it: a list by its name. */
-export const nowName = (id: NowId, tools: ToolsState | null | undefined): string => (id === "shopping" ? (listNow(tools)?.list.name ?? "") : toolName(id));
+/** The tabs, always in this order, whichever is shown (decision TAB.1): a list stays on for days, and
+ * the others come and go. */
+const ORDER: ShowId[] = ["shopping", "mining", "wingmates"];
+export const inTabs = (all: ShowId[]): ShowId[] => ORDER.filter((x) => all.includes(x));
+/** What a tab is called, and a title: a list is a list there, since its own name can be long. */
+export const nowName = (id: ShowId): string => (id === "shopping" ? t("toolpanel.list.name") : id === "wingmates" ? t("panel.wingmates.title") : toolName(id));
+/** As in Tools, and Fleet's for Wingmates. */
+export const nowIcon = (id: ShowId): string => TOOLS.find((x) => x.id === id)?.icon ?? ICONS.fleet;
+/** It wants something of you: the list can be done here, or asks; Quarry's ship wants an update, or the
+ * game closed on the session. */
+export function waitsFor(id: ShowId, tools: ToolsState | null | undefined): boolean {
+  if (id === "shopping") return !!listNow(tools)?.now;
+  const q = id === "mining" ? miningNow(tools) : null;
+  return !!q && (!!q.due || q.nearly || q.closed);
+}
+/** A panel's contents under this height have a step at a time, and no line for a list's name. */
+export const LOW = 196;
 
 /** What was picked in a panel's title bar, by the panel: until something else is on, or nothing is. */
 const turned = $state<Record<string, { to: ShowId; among: string } | undefined>>({});

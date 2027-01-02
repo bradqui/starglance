@@ -9,6 +9,7 @@
   import PanelFrame from "./PanelFrame.svelte";
   import OpPanel from "./panels/OpPanel.svelte";
   import ToolsLink from "./panels/ToolsLink.svelte";
+  import ToolTabs from "./panels/ToolTabs.svelte";
   import ToolsPanel from "./panels/ToolsPanel.svelte";
   import { PANEL_VIEWS } from "./panels/views";
   import { liveOpFor } from "../lib/brief";
@@ -59,15 +60,16 @@
   const toolsPlaced = $derived(mode === "grid" && layout.some((s) => s.id === "tools" && !s.hidden));
   const toolsTake = $derived(!!toolNow && !liveOp && !editing && !toolsPlaced);
   const isTools = (id: PanelId) => !!toolNow && (id === "tools" || (id === "wingmates" && toolsTake));
-  // What else is on is one press away in its title bar, and so is Wingmates in its own place
-  // (decision 533.1).
+  // What else is on has a tab in its title bar, and so has Wingmates in its own place (decisions
+  // 533.1 and TAB.1).
   const allIn = (id: PanelId): ShowId[] => (id === "wingmates" && ctx.wing ? [...toolsOn, "wingmates"] : toolsOn);
   const showIn = (id: PanelId) => shownIn(id, allIn(id)) ?? toolNow;
+  const tabsIn = (id: PanelId) => (isTools(id) && allIn(id).length > 1 ? (id === "tools" ? placedTabs : slotTabs) : undefined);
   const panelOf = (id: PanelId) => (id !== "wingmates" ? PANEL_VIEWS[id] : liveOp ? OpPanel : toolsTake && showIn(id) !== "wingmates" ? ToolsPanel : PANEL_VIEWS[id]);
   function titleOf(id: PanelId): string {
     if (id === "wingmates" && liveOp) return t("dash.op.title");
     const it = isTools(id) && !editing ? showIn(id) : undefined;
-    return it && it !== "wingmates" ? nowName(it, ctx.tools) : t(`panel.${id}.title`);
+    return it ? nowName(it) : t(`panel.${id}.title`);
   }
   // Where the panels stack (a phone, a small window), the Op panel comes right after the
   // dashboard's own readings, ahead of the contract, activity and the rest.
@@ -221,8 +223,9 @@
   <button class="set-btn small tap op-link" onclick={openOpTab} title={t("dash.op.open", { who: commandsLive ? "commander" : "member" })}>{commandsLive ? t("dash.op.teams") : t("dash.op.team")} ›</button>
 {/snippet}
 
-{#snippet toolsLink()}{#if toolNow}<ToolsLink panel="wingmates" id={showIn("wingmates")} all={allIn("wingmates")} tools={ctx.tools} />{/if}{/snippet}
-{#snippet placedLink()}{#if toolNow}<ToolsLink panel="tools" id={showIn("tools")} all={allIn("tools")} tools={ctx.tools} />{/if}{/snippet}
+{#snippet toolsLink()}{#if toolNow}<ToolsLink id={toolNow} tools={ctx.tools} name />{/if}{/snippet}
+{#snippet slotTabs(body: string)}<ToolTabs panel="wingmates" {body} id={showIn("wingmates")} all={allIn("wingmates")} tools={ctx.tools} />{/snippet}
+{#snippet placedTabs(body: string)}<ToolTabs panel="tools" {body} id={showIn("tools")} all={allIn("tools")} tools={ctx.tools} />{/snippet}
 
 {#if arrangement}
   <div
@@ -239,7 +242,8 @@
       <div class="cell" in:ease style:grid-area={filling ? id : null}>
         <PanelFrame
           title={titleOf(id)}
-          head={id === "wingmates" && liveOp ? opLink : isTools(id) ? (id === "tools" ? placedLink : toolsLink) : undefined}
+          head={id === "wingmates" && liveOp ? opLink : isTools(id) ? toolsLink : undefined}
+          tabs={tabsIn(id)}
           span={12}
           editing={false}
           fit={filling}
@@ -284,6 +288,7 @@
       <PanelFrame
         title={titleOf(slot.id)}
         head={editing ? undefined : slot.id === "wingmates" && liveOp ? opLink : isTools(slot.id) ? toolsLink : undefined}
+        tabs={editing ? undefined : tabsIn(slot.id)}
         span={slot.span}
         {editing}
         fit={filling}

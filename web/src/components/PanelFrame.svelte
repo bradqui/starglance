@@ -22,6 +22,7 @@
     middle = false,
     children,
     head,
+    tabs,
     onSpan,
     onHide,
     onMove,
@@ -56,12 +57,17 @@
     children?: Snippet;
     /** Something of the panel's own in its title bar, at the right (not while arranging). */
     head?: Snippet;
+    /** In place of the title: tabs that switch what's in it, whose id they're given (not while
+     * arranging). */
+    tabs?: Snippet<[string]>;
     onSpan?: (s: Span) => void;
     onHide?: () => void;
     onMove?: (dir: -1 | 1) => void;
   } = $props();
 
   let el: HTMLElement;
+  const body = $props.id();
+  const tabbed = $derived(!!tabs && !editing && !plain && named);
 
   $effect(() => {
     if (!pulse || !el) return;
@@ -71,7 +77,7 @@
 
 <section class={["frame", "panel-frame", !drawn && "undrawn"]} class:bare class:plain class:editing class:lit class:dim bind:this={el} aria-label={title}>
   {#if !plain && named}<header class="panel-head">
-    <span class="label panel-title">{title}</span>
+    {#if tabs && tabbed}{@render tabs(body)}{:else}<span class="label panel-title">{title}</span>{/if}
     {#if editing}
       <div class="tools">
         <button class="tool" onclick={() => onMove?.(-1)} title={t("dash.panel.earlier")} aria-label={t("dash.panel.earlier_label", { panel: title })}>‹</button>
@@ -86,11 +92,11 @@
         </select>
         <button class="tool" onclick={() => onHide?.()} title={t("dash.panel.hide")} aria-label={t("dash.panel.hide_label", { panel: title })}>✕</button>
       </div>
-    {:else if head}
+    {:else if head && !tabbed}
       {@render head()}
     {/if}
   </header>{/if}
-  <div class="body" class:fitted={fit}>
+  <div class="body" class:fitted={fit} id={tabbed ? body : undefined} role={tabbed ? "tabpanel" : undefined} aria-label={tabbed ? title : undefined}>
     {#if fit}
       <div class="fit" class:middle use:fitBox={{ most, needs }}>{@render children?.()}</div>
     {:else}

@@ -54,7 +54,8 @@ describe("its place in the cockpit", () => {
     const wing = o.wing ? ({ me: { id: "me" }, roster: {}, ops: [], wings: [] } as unknown as FleetConnection) : null;
     const ctx: PanelCtx = { ...madeUp("flight", NOW), prefs: defaultPrefs(), now: NOW, wing, tools: o.tools };
     const { body } = render(Dashboard, { props: { ctx, layout: o.layout ?? PRESETS[0].layout, mode: o.mode ?? "center", fillScreen: o.fill ?? true } });
-    return [...body.matchAll(/panel-title[^>]*>([^<]*)</g)].map((m) => m[1]);
+    // A title, or the tab that's shown (decision TAB.1).
+    return [...body.matchAll(/panel-title[^>]*>([^<]*)<|aria-selected="true"[^>]*>(?:(?!<\/button>)[\s\S])*?<\/svg>(?:<!--[^>]*-->)*([^<]*)</g)].map((m) => m[1] ?? m[2]);
   };
   const on = sampleTools(NOW);
   const off = { ...on, running: null };
