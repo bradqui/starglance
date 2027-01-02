@@ -305,8 +305,9 @@ class Shopping(Changing):
                 "UPDATE needs_lists SET state = ?, closed = ? WHERE id = ?",
                 ("done" if done else "open", t if done else None, lid),
             )
-            if done:
-                self._mark(db, row, False)
+            # Opened again too: an older version finishes one and leaves it active, and by now
+            # another can be.
+            self._mark(db, row, False)
             if done:
                 said = did("{list} finished.", "shopping.did_list_finished", list=row["name"])
             else:

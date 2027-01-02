@@ -42,7 +42,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, NamedTuple
 
 from .errors import Invalid
-from .goods import SORTS, harvested
+from .goods import REST, SORTS, harvested
 from .looting import Looted, Picked, PutBack, Took, Unread
 from .toolblueprints import KEEPER, UUID
 from .toolledger import EPS, ME, WRONG, Source, rounded
@@ -329,7 +329,8 @@ class Purchases:
         )
 
     def kind_on(self, kind: str, said: Said) -> bool:
-        return said.kinds.get(kind, SORTS[kind].on)
+        """One that only a newer version knows, whose records this one still reads, is the rest."""
+        return said.kinds.get(kind, SORTS.get(kind, SORTS[REST]).on)
 
     def by_piece(self, item: str) -> str | None:
         """The name of a commodity that's had by the piece, as a gem or a plant is; the game's

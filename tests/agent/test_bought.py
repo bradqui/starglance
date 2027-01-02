@@ -404,6 +404,15 @@ def test_nor_does_one_while_starglance_is_open(book):
     assert (book.row["name"], book.row["kind"]) == ("Brightwater Cooler", "parts")
 
 
+def test_a_kind_only_a_newer_version_knows_is_as_the_rest(book):
+    """Going back from a beta: the record has the kind, and the files aren't read yet."""
+    book.shop.know({**GOODS, ODD: {"name": "Example Thing", "kind": "later"}})
+    book.buy(ODD)
+    after = ToolSessions(book.tools.store, clock=book.tools.clock)
+    (row,) = after.tool("cargo").state()["bought"]["rows"]
+    assert (row["name"], row["kind"], row["tracked"]) == ("Example Thing", "later", False)
+
+
 def test_a_name_of_your_own(book):
     book.do("track", item=book.buy(ODD) and ODD, on=True)
     book.buy(ODD)

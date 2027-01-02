@@ -163,6 +163,19 @@ def test_the_active_list_counts_before_the_one_youre_working_on(shop):
     assert [shop.line(SHIELD, x)["met"] for x in (first, second)] == [0, 1]
 
 
+def test_a_list_opened_again_isnt_active_beside_another(shop):
+    """An older version finishes one and leaves its mark, as it knows nothing of it."""
+    first, second = (new_list(shop, x) for x in ("First", "Second"))
+    shop.do("list_active", list=first, active=True)
+    with shop.tools.store.write() as db:
+        db.execute("UPDATE needs_lists SET state = 'done', closed = 1 WHERE id = ?", (first,))
+    active = lambda: [x["name"] for x in shop.s.state()["lists"] if x["active"]]  # noqa: E731
+    assert active() == []
+    shop.do("list_active", list=second, active=True)
+    shop.do("list_done", list=first, done=False)
+    assert active() == ["Second"]
+
+
 def test_a_finished_list_wants_nothing(shop):
     lid = new_list(shop, "Done")
     shop.do("list_done", list=lid, done=True)
