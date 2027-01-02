@@ -49,6 +49,7 @@ SORTS: dict[str, Sort] = {
 }
 """In the order they're shown. The ids are kept in the player's file: never change one."""
 
+REST = "rest"
 VEHICLE = "NOITEM_Vehicle"
 HARVEST = ("Misc", "Harvestable")
 """What's picked up where it grows or lies, one by one: a plant, a gem, a shell."""
