@@ -49,6 +49,9 @@ class Known(NamedTuple):
     """By the item's id: the record of getting it."""
     unsure: dict[str, sqlite3.Row]
     """By name: received, and which recipe it is can't be told."""
+    came: list[tuple[sqlite3.Row, str | None]]
+    """Each time the game's log said one was received, the oldest first, with the item's id
+    (None: it can't be told). Not one the player said they haven't got since."""
 
 
 class Blueprints:
@@ -155,6 +158,7 @@ class Blueprints:
     def known(self) -> Known:
         have: dict[str, sqlite3.Row] = {}
         unsure: dict[str, sqlite3.Row] = {}
+        came: list[tuple[sqlite3.Row, str | None]] = []
         answered: dict[str, str] = {}
         """A name the files don't have, and what the player said it is."""
         for r in self._rows():
@@ -162,19 +166,33 @@ class Blueprints:
             if r["what_id"]:
                 ids = [self.one(r["what_id"].removeprefix(UUID))]
                 if said := json.loads(r["details"]).get(KEEPER, {}).get("said"):
-                    answered[plain(said)] = ids[0]
-                    unsure.pop(plain(said), None)
+                    was = plain(said)
+                    answered[was] = ids[0]
+                    unsure.pop(was, None)
+                    came = [
+                        (x, ids[0] if tid is None and plain(x["what"]) == was else tid)
+                        for x, tid in came
+                    ]
             else:
                 ids = self._named.get(name) or ([answered[name]] if name in answered else [])
-            if len(ids) == 1 and got:
-                have.setdefault(ids[0], r)
-            elif len(ids) == 1:
-                have.pop(ids[0], None)
+            tid = ids[0] if len(ids) == 1 else None
+            if got and r["source"] == "seen":
+                came.append((r, tid))
+            elif not got:
+                came = [
+                    (x, was)
+                    for x, was in came
+                    if not (was == tid and (tid or plain(x["what"]) == name))
+                ]
+            if tid is not None and got:
+                have.setdefault(tid, r)
+            elif tid is not None:
+                have.pop(tid, None)
             elif got:
                 unsure.setdefault(name, r)
             else:
                 unsure.pop(name, None)
-        return Known(have, unsure)
+        return Known(have, unsure, came)
 
     def from_start(self, tid: str) -> bool:
         """Everybody has it."""
@@ -196,7 +214,7 @@ class Blueprints:
             if len(ids) != 1:
                 return None
             tid = ids[0]
-        have, unsure = known or self.known()
+        have, unsure, _ = known or self.known()
         got = tid in have or self.from_start(tid) or plain(self.recipes[tid]["name"]) in unsure
         return None if got else tid
 
@@ -238,10 +256,21 @@ class Blueprints:
     def _sorted(rows: Iterable[dict]) -> list[dict]:
         return sorted(rows, key=lambda x: (x["section"], x["name"].casefold(), x["id"]))
 
+    def received_rows(self, since: int) -> dict:
+        """For the Ledger's page Received (decision 493.1), the newest first: every time the log
+        said you got one. ``past``: how many more from before ``since``."""
+        came = self.known().came[::-1]
+        rows = [
+            {"id": r["id"], "how": "blueprint", "t": r["t"], "name": r["what"], "print": tid}
+            for r, tid in came
+            if r["t"] >= since
+        ]
+        return {"rows": rows, "past": len(came) - len(rows)}
+
     def state(self) -> dict:
         """The ones you have, and the ones that can't be told. ``read``: the game's files say
         what can be crafted, so a name that's in none of them isn't there."""
-        have, unsure = self.known()
+        have, unsure, _ = self.known()
         rows = [
             {**self.shown(tid, r["what"]), "t": r["t"], "by": r["source"]}
             for tid, r in have.items()

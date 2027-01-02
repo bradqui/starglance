@@ -5,8 +5,8 @@
   import { untrack } from "svelte";
   import type { Offer } from "../../../lib/finder.svelte";
   import { justBought, type Purchase } from "../../../lib/justbought";
-  import { t, when } from "../../../lib/lang/lang.svelte";
-  import { boxesFor, changeShopping, forName, lineName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, heldAt, type CameBy, type Coming, type Material } from "../../../lib/shopping.svelte";
+  import { t } from "../../../lib/lang/lang.svelte";
+  import { boxesFor, changeShopping, forName, lineName, much, oreComing, parsePrice, parseQuality, parseScu, progress, shopping, shopsOf, comingSaid, type CameBy, type Material } from "../../../lib/shopping.svelte";
   import { picked } from "../../../lib/finder.svelte";
   import { shelfSaid } from "../../../lib/commodity";
   import { pickTool } from "../../../lib/tools.svelte";
@@ -151,14 +151,14 @@
           : "",
   );
   const over = $derived(amount > m.left ? Math.round((amount - m.left) * 1000) / 1000 : 0);
-  // Bought just now, and entered: is it the same? (407.2)
+  // Bought or looted just now, and entered: is it the same? (407.2)
   let asking = $state<number | null>(null);
   $effect(() => {
     void id;
     asking = null;
   });
   function sure() {
-    if (by === "bought" && justBought(purchases, id, now)) asking = amount;
+    if (justBought(purchases, id, now, by)) asking = amount;
     else void got();
   }
   async function got() {
@@ -167,12 +167,6 @@
     const out = await changeShopping({ action: "got", need: from, amount, by, place, ledger, ...(cost !== null ? { price: cost } : {}), ...(grade !== null ? { quality: grade } : {}) });
     if (out && id === from) clear();
   }
-  const clock = (ms: number) => when(ms, { hour: "2-digit", minute: "2-digit" });
-  /** Ore on its way: where it is, or how far along its refining is. */
-  const comingSaid = (c: Coming) =>
-    c.refining
-      ? t("req.coming.refining", { at: c.place ? "yes" : "no", place: c.place ?? "", ready: !c.ready ? "unknown" : c.ready > now ? "later" : "now", time: clock(c.ready ?? 0) })
-      : t("req.coming.ore", { where: heldAt(c) });
 </script>
 
 <div class="top">
@@ -210,7 +204,7 @@
   <section>
     <h3><T id="req.coming.title" values={{ ore: much(oreComing(m), "SCU") }}>{#snippet s(words: string)}<span class="sub">{words}</span>{/snippet}</T></h3>
     {#each m.coming as c (c.id)}
-      <p class="ore">{c.quality != null ? t("req.amount.quality", { amount: much(c.n, "SCU"), quality: String(c.quality) }) : much(c.n, "SCU")} <span class="sub">{comingSaid(c)}</span></p>
+      <p class="ore">{c.quality != null ? t("req.amount.quality", { amount: much(c.n, "SCU"), quality: String(c.quality) }) : much(c.n, "SCU")} <span class="sub">{comingSaid(c, now)}</span></p>
     {/each}
     <p class="sub">{t("req.coming.note")}</p>
     <button type="button" class="set-btn small" onclick={() => pickTool("refinery")}>{t("req.open.refinery", { tool: t("tool.refinery.name") })}</button>
@@ -233,7 +227,7 @@
       <button type="button" class="set-btn primary" disabled={shopping.busy || !!wrong || !n.trim()} onclick={sure}>{t("req.enter.button")}</button>
       {#if over && !wrong}<span class="sub">{ledger ? t("req.enter.over_kept", { counts: much(m.left, m.unit), over: much(over, m.unit) }) : t("req.enter.over_dropped", { counts: much(m.left, m.unit), over: much(over, m.unit) })}</span>{/if}
     </div>
-    <JustBought question need={id} unit={m.unit} rows={purchases} {now} {writes} bind:asking onmore={got} />
+    <JustBought question {by} need={id} unit={m.unit} rows={purchases} {now} {writes} bind:asking onmore={got} />
   </section>
 {/if}
 

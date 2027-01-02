@@ -27,6 +27,20 @@ describe("what you bought, beside a list", () => {
     expect(justBought(rows, "y", T)).toBeNull();
   });
 
+  it("asks about loot too, and only about what came the way that's entered", () => {
+    const rows = [buy("a", { counts: [{ need: "x", n: 1 }] }), buy("b", { how: "looted", t: T - 1000, counts: [{ need: "x", n: 1 }] })];
+    expect(justBought(rows, "x", T)?.n).toBe(2);
+    expect(justBought(rows, "x", T, "looted")).toMatchObject({ last: { id: "b" }, n: 1 });
+    expect(justBought(rows, "x", T, "bought")?.last.id).toBe("a");
+    expect(justBought(rows, "x", T, "mined")).toBeNull();
+  });
+
+  it("takes what was picked up for loot, where the form says how it came", () => {
+    const rows = [buy("a", { how: "picked_up", wanted: [{ need: "x", n: 1 }] })];
+    expect(justBought(rows, "x", T, "looted")).toMatchObject({ last: { id: "a" }, asks: true });
+    expect(justBought(rows, "x", T, "bought")).toBeNull();
+  });
+
   it("knows one that isn't counted yet", () => {
     expect(justBought([buy("a", { wanted: [{ need: "x", n: 1 }] })], "x", T)?.asks).toBe(true);
   });

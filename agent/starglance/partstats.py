@@ -274,6 +274,19 @@ def _rock(look: Look, does: Any) -> dict:
     return {name: _num(look.go(does.get(key)).get("value")) for key, name in _ROCK.items()}
 
 
+def _adds(look: Look, rock: Any, filters: Any) -> list[str]:
+    """The figures that add to the laser's own, by the game's type for each. Nearly all multiply,
+    which is how the page counts them in (``lib/mininglaser.ts``), so these are told apart."""
+    rock = look.go(rock)
+    kept = {name: rock.get(key) for key, name in _ROCK.items()}
+    kept["inert"] = look.go(filters).get("filterModifier")
+    return [
+        name
+        for name, how in kept.items()
+        if how is not None and _num(look.go(how).get("value")) and "Add" in look.db.kind(how)
+    ]
+
+
 def _inert(look: Look, params: Any) -> float:
     """How much of the worthless material it lets through: the file has how much it keeps out."""
     return -_num(look.go(look.go(look.go(params).get("filterModifier"))).get("value"))
@@ -295,6 +308,7 @@ def _laser(look: Look, parts: dict[str, Any]) -> dict:
         "modules": _places(look, parts, "MiningModifier")[0],
         **_rock(look, p.get("miningLaserModifiers")),
         "inert": _inert(look, p.get("filterParams")),
+        "adds": ", ".join(_adds(look, p.get("miningLaserModifiers"), p.get("filterParams"))),
     }
 
 
@@ -303,8 +317,10 @@ def _module(look: Look, parts: dict[str, Any]) -> dict:
     if not p:
         return {}
     out: dict[str, Any] = {}
+    adds: list[str] = []
     for m in p.get("modifiers") or ():
         does = look.go(m)
+        adds += _adds(look, does.get("MiningLaserModifier"), does.get("filterParams"))
         if "weaponModifier" in does:
             times = look.go(look.go(does["weaponModifier"]).get("weaponStats")).get(
                 "damageMultiplier"
@@ -323,6 +339,7 @@ def _module(look: Look, parts: dict[str, Any]) -> dict:
     active = p.get("activationMethod") == "ActivateOnDemand"
     return {
         **out,
+        "adds": ", ".join(adds),
         "works": "active" if active else "passive",
         "uses": _num(p.get("charges")) * active,
     }

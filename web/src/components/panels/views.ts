@@ -11,6 +11,7 @@ import PerformancePanel from "./PerformancePanel.svelte";
 import PowerPanel from "./PowerPanel.svelte";
 import ShipPanel from "./ShipPanel.svelte";
 import ShipStatusPanel from "./ShipStatusPanel.svelte";
+import ToolsPanel from "./ToolsPanel.svelte";
 import TrendsPanel from "./TrendsPanel.svelte";
 import VitalsPanel from "./VitalsPanel.svelte";
 import WarningsPanel from "./WarningsPanel.svelte";
@@ -36,5 +37,6 @@ export const PANEL_VIEWS: Record<PanelId, Component<{ ctx: any }>> = {
   mission: MissionPanel,
   events: EventsPanel,
   wingmates: WingmatesPanel,
+  tools: ToolsPanel,
   actions: ActionsPanel,
 };

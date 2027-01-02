@@ -15,7 +15,7 @@
   <span class="what"><span class="name">{x.by}</span><span class="sub">{[x.work, x.contracts.length ? ago(x.contracts[0].t) : ""].filter(Boolean).join(" · ")}</span></span>
   <span class="cost">
     {#if at && x.ranks}
-      <span class="name">{x.ranks[at.rank].name}</span><span class="sub num" class:late={at.should !== null}>{toNext(x.ranks, at)}</span>
+      <span class="name">{at.guess ? t("ledger.reputation.next.should", { rank: x.ranks[at.rank].name }) : x.ranks[at.rank].name}</span><span class="sub num" class:late={at.should !== null}>{at.reach != null && at.should === null ? t("ledger.reputation.next.up_to", { rank: x.ranks[at.reach].name }) : toNext(x.ranks, at)}</span>
     {:else if x.contracts.length}
       <span class="price num">{signed(x.gained)}</span><span class="sub num">{x.shared ? t("ledger.reputation.row.shared", { n: count(x.shared) }) : t("ledger.reputation.row.unset")}</span>
     {/if}

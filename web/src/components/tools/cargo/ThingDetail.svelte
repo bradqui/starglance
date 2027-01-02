@@ -9,7 +9,7 @@
   import type { Prefs } from "../../../lib/prefs.svelte";
   import { pickTool, toolName } from "../../../lib/tools.svelte";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
-  import { aUEC, clock, dayOf, type Purchase } from "../../../lib/bought";
+  import { aUEC, clock, dayOf, wayOf, waySaid, type Purchase } from "../../../lib/bought";
   import { shelfSaid } from "../../../lib/commodity";
   import { nameSaid } from "../../../lib/twins";
   import ItemPicture from "../ItemPicture.svelte";
@@ -33,7 +33,7 @@
     onpick,
     onchanged,
     onclose,
-  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; here: string; /** The purchases it came from. */ bought?: Purchase[]; onbought?: (id: string) => void; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
+  }: { same: Same; all: Thing[]; known: Known | undefined; now: number; prefs: Prefs; back: boolean; writes: boolean; ships: Thing[]; here: string; /** The purchases and the loot it came from. */ bought?: Purchase[]; onbought?: (id: string) => void; onpick: (t: Thing) => void; onchanged: (id: string | null) => void; onclose: () => void } = $props();
 
   const it = $derived(same.first);
   const by = $derived(new Map(all.map((x) => [x.id, x])));
@@ -126,18 +126,18 @@
 {/if}
 
 {#if writes && it.free && !gone && same.parts.length === 1}
-  <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} />
+  <Changes thing={it} {all} {ships} {here} {onchanged} from={bought.length === 1 ? bought[0].place : undefined} way={bought.length === 1 ? wayOf(bought[0]) : undefined} />
 {:else if writes && pods}
   <Changes thing={pods} {all} {ships} {here} {onchanged} />
 {/if}
 
 {#if bought.length}
   <section>
-    <h3>{t("ledger.bought.title")}</h3>
+    <h3>{t("ledger.received.title")}</h3>
     {#each bought.slice(0, 5) as p (p.id)}
-      <button type="button" class="part" title={t("ledger.detail.bought.see", { bought: t("ledger.bought.title") })} onclick={() => onbought?.(p.id)}><span class="at"><b>{t("ledger.bought.when", { day: dayOf(p.t, now), time: clock(p.t) })}</b>{#if p.place}<span class="sub">{p.place}</span>{/if}</span><span class="n num">{aUEC(p.paid)}</span></button>
+      <button type="button" class="part" title={t("ledger.detail.bought.see", { bought: t("ledger.received.title") })} onclick={() => onbought?.(p.id)}><span class="at"><b>{t("ledger.bought.when", { day: dayOf(p.t, now), time: clock(p.t) })}</b>{#if p.place}<span class="sub">{p.place}</span>{/if}</span><span class="n num">{wayOf(p) === "bought" ? aUEC(p.paid) : waySaid(wayOf(p))}</span></button>
     {/each}
-    {#if bought.length > 5}<p class="sub">{t("ledger.detail.bought.before", { n: bought.length - 5 })}</p>{/if}
+    {#if bought.length > 5}<p class="sub">{t("ledger.detail.received.before", { n: bought.length - 5 })}</p>{/if}
   </section>
 {/if}
 

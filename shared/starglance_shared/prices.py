@@ -39,6 +39,10 @@ MISSPELLED = {"Caranite": "Carinite"}
 second (decision 486.2). The owner's exception for this pair: every other name stays as it came."""
 """The section of something that's like nothing the shops sell."""
 CRAFT, LOOT = "craft", "loot"
+MAX_PLACES = 12
+"""How many places to sell at are worth choosing from."""
+SELL = "sell"
+"""The other way round: what a shop pays (decision 532.1)."""
 _ARMOR, _GUNS, _SYSTEMS = "Armor", "Vehicle Weapons", "Systems"
 SHELVES = {
     "Char_Armor_Helmet": (_ARMOR, "Helmets"),
@@ -151,6 +155,8 @@ class Thing:
     maker: str = ""
     note: str = ""
     offers: list[Price] = field(default_factory=list)
+    sells: list[Price] = field(default_factory=list)
+    """What shops pay for it. Apart from ``offers``, which every tool that buys reads."""
     keys: tuple[str, ...] = ()
     words: str = ""
     cargo: int = 0
@@ -282,9 +288,11 @@ class Catalog:
         for tid, (thing, other) in self._folded.items():
             self.goods[tid] = thing
             other.aka = tuple(x for x in other.aka if x != thing.name)
+            other.sells = [x for x in other.sells if not any(x is y for y in thing.sells)]
         every, self._folded = {**self.goods, **self.rare}, {}
         for tid, into in same.items():
             self._folded[tid] = self.goods.pop(tid), every[into]
+            every[into].sells += every[tid].sells
             every[into].aka += (every[tid].name,)
         self._index(self._all().values())
 
@@ -306,7 +314,8 @@ class Catalog:
             if singles := [t for t in sold.get(name, ()) if t.section != SHIPS]:
                 self._joined[gid] = thing
                 offers = [o for t in (*singles, thing) for o in t.offers]
-                thing = replace(thing, offers=offers)
+                sells = [o for t in (*singles, thing) for o in t.sells]
+                thing = replace(thing, offers=offers, sells=sells)
                 (self.goods if gid in self.goods else self.rare)[gid] = thing
             self._pieces[name] = thing
             self._piece_ids |= dict.fromkeys((*ids, *(t.id for t in singles)), thing)
@@ -549,6 +558,61 @@ class Catalog:
         offers.sort(key=lambda o: (o["ring"] or 0, o["price"], o["place"]))
         return offers
 
+    def sells(self, t: Thing, where: Location | None = None) -> list[dict]:
+        """Every shop that buys it from a player, nearest first, then what pays most."""
+        rings = self.rings(where)
+        sells = [self._offer(t, o, rings) for o in t.sells]
+        sells.sort(key=lambda o: (o["ring"] or 0, -o["price"], o["place"]))
+        return sells
+
+    def outlets(
+        self,
+        have: Iterable[tuple[str, Thing, str, float]],
+        where: Location | None = None,
+    ) -> dict:
+        """Where to sell what somebody has (decision 535.1). ``have``: a key, the thing, "SCU" or
+        "count", and how much. ``places``: each with what it pays most for each of them (one
+        place can have several shops) and what that comes to, the most first. Those in the
+        system you're in, when it's known and anything sells there, which ``near`` says.
+        ``top``: the most anybody pays for each, wherever that is."""
+        rings = self.rings(where)
+        at: dict[tuple[str, str], dict[str, Price]] = {}
+        top: dict[str, tuple[Thing, Price]] = {}
+        much = {}
+        things = {}
+        for key, thing, unit, n in have:
+            much[key], things[key] = n, thing
+            for o in thing.sells:
+                if bool(o.box) != (unit == "SCU"):
+                    continue
+                shop = self.shops[o.at]
+                best = at.setdefault((shop["place"], shop["system"]), {})
+                if key not in best or o.price > best[key].price:
+                    best[key] = o
+                if key not in top or o.price > top[key][1].price:
+                    top[key] = thing, o
+
+        def ring(found: dict[str, Price]) -> int:
+            return min(rings[o.at] for o in found.values()) if rings else 0
+
+        near = {spot: f for spot, f in at.items() if rings and ring(f) <= SYSTEM}
+        places = [
+            {
+                "place": place,
+                "system": system,
+                "ring": ring(found) if rings else None,
+                "total": round(sum(o.price * much[k] for k, o in found.items())),
+                "pays": {k: self._offer(things[k], o, rings) for k, o in found.items()},
+            }
+            for (place, system), found in (near or at).items()
+        ]
+        places.sort(key=lambda p: (-p["total"], p["ring"] or 0, p["place"]))
+        return {
+            "near": bool(near),
+            "places": places[:MAX_PLACES],
+            "top": {k: self._offer(t, o, rings) for k, (t, o) in top.items()},
+        }
+
     def plan(
         self,
         wants: list[tuple[str, Thing, dict | None, float]],
@@ -632,8 +696,12 @@ class Catalog:
 
     @staticmethod
     def _order(sort: str, rings: dict[int, int] | None) -> Callable[[tuple], tuple]:
-        """The best match first, then as asked: by name, by the lowest price, or nearest. What
-        nobody sells comes after what somebody does."""
+        """The best match first, then as asked: by name, by the lowest price (the highest, of what
+        a shop pays), or nearest. What nobody sells comes after what somebody does."""
+
+        def cost(o: Price) -> int:
+            return -o.price if o.way == SELL else o.price
+
         if sort == "name":
             return lambda f: (f[0], f[1].keys)
         if sort == "price" or rings is None:
@@ -642,13 +710,13 @@ class Catalog:
                 f[0],
                 f[3] is None,
                 bool(f[3] and f[3].box),
-                f[3].price if f[3] else 0,
+                cost(f[3]) if f[3] else 0,
                 f[1].keys,
             )
         return lambda f: (
             f[0],
             f[2] is None,
-            (rings[f[2].at], bool(f[2].box), f[2].price) if f[2] else (),
+            (rings[f[2].at], bool(f[2].box), cost(f[2])) if f[2] else (),
             f[1].keys,
         )
 
@@ -671,7 +739,8 @@ class Catalog:
         With nothing looked for, also which sections they're in, to pick one from. ``ids``:
         only among these, in their order (what the player viewed); ``only``: and of what's found,
         only these (what goes on a ship). ``way``: "buy", "rent", "craft" or "loot", which has
-        what's in a certain place first; what nobody sells has no price (``near`` and ``low``
+        what's in a certain place first, or "sell": what a shop pays for, with the highest price
+        (``high``) in place of the lowest; what nobody sells has no price (``near`` and ``low``
         are None). ``within``: the sections of all that these filters together leave, whatever
         words or section are looked for, to pick another from; None with no filter on."""
         rings = self.rings(where)
@@ -699,7 +768,8 @@ class Catalog:
                 continue
             if way in others and t.id not in others[way]:
                 continue
-            offers = [o for o in t.offers if way == "" or way in others or o.way == way]
+            among_all = way == "" or way in others
+            offers = t.sells if way == SELL else [o for o in t.offers if among_all or o.way == way]
             if here:
                 offers = [o for o in offers if rings and rings[o.at] == HERE]
             if not offers and (here or (way and way not in others)):
@@ -711,10 +781,11 @@ class Catalog:
             # Nor is one of it and an SCU: one is, where somebody sells that.
             bought = [o for o in offers if o.way == "buy"] or offers
             bought = [o for o in bought if not o.box] or bought
-            low = min(bought, key=lambda o: o.price, default=None)
+            sign = -1 if way == SELL else 1
+            low = min(bought, key=lambda o: sign * o.price, default=None)
             near = low
             if rings and bought:
-                near = min(bought, key=lambda o: (rings[o.at], o.price))
+                near = min(bought, key=lambda o: (rings[o.at], sign * o.price))
             rank = self._rank(t, words, phrases) if words else 0
             found.append((rank, t, near, low, offers))
         if ids is None:
@@ -745,7 +816,8 @@ class Catalog:
                     "loot": self.looted.get(t.id),
                     "shops": len({o.at for o in offers}),
                     "near": self._offer(t, near, rings) if near else None,
-                    "low": low.price if low else None,
+                    "low": low.price if low and way != SELL else None,
+                    "high": low.price if low and way == SELL else None,
                     **self.twin(t.id),
                 }
                 for _, t, near, low, offers in found[offset : offset + limit]
@@ -771,6 +843,7 @@ class Catalog:
             "cargo": t.cargo or None,
             "located": self.rings(where) is not None,
             "offers": self.offers(t, where),
+            "sells": self.sells(t, where),
             "craft": self.recipes.get(t.id),
             "loot": loot,
             **self.twin(t.id),

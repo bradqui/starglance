@@ -1,6 +1,8 @@
 import type { FleetConnection } from "./fleet.svelte";
 import { showing, type PanelId } from "./panels";
 import type { Prefs } from "./prefs.svelte";
+import type { ShowId } from "./toolpanel.svelte";
+import type { ToolsState } from "./tools.svelte";
 import type { Trends } from "./trends.svelte";
 import type { Ship, Snapshot, TelemetryEvent } from "./types";
 
@@ -17,6 +19,9 @@ export interface PanelCtx {
   who?: string;
   /** Your cockpit view, linked to a fleet: the fleet, relayed by the agent (Wingmates). */
   wing?: FleetConnection | null;
+  /** Your own cockpit: your tool records, for the Tools panel (null: none). Absent from any other
+   * view, which has none to show. */
+  tools?: ToolsState | null;
   /** On a member's page: the categories they share, so what they don't says so. */
   shares?: string[];
   /** The panels on screen in a fixed layout (Center stage, Context deck); the dashboard
@@ -24,6 +29,8 @@ export interface PanelCtx {
   shown?: ReadonlySet<PanelId>;
   /** A fixed layout: the panel's box has a set height, so instruments fill it. */
   fill?: boolean;
+  /** What the Tools panel shows, where more than one thing is on (lib/toolpanel, `shownIn`). */
+  show?: ShowId;
   /** In a layout the player made, where a panel can be any size (components/custom/Placed). */
   own?: boolean;
 }

@@ -169,3 +169,15 @@ def test_the_ledger_offers_it_once_and_both_ways():
     asked = shop.tools.tool("cargo").do_materials(Ask({"action": "materials"}, shop.desk))["all"]
     got = {x["called"]: (x["kind"], x.get("scu")) for x in asked if x["called"].startswith("Exam")}
     assert got == {"Example Fruit": ("item", "commodity"), "Example Egg": ("item", None)}
+
+
+def test_what_shops_pay_goes_with_it_too():
+    """For one and for an SCU, on the one entry, and said anew it isn't there twice."""
+    one, scu = fruit(), goods((1, 51000))
+    one.sells.append(Price(1, 50, NOW, "sell", "uex"))
+    scu.sells.append(Price(2, 30000, NOW, "sell", "uex", 1))
+    m = market(sold=[one], commodity=[scu])
+    for _ in range(2):
+        found = m.catalog.item("uex-c5")["sells"]
+        assert sorted((o["price"], o.get("box")) for o in found) == [(50, None), (30000, 1)]
+        m.trade(FILES)

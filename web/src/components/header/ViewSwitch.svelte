@@ -9,7 +9,10 @@
 <script lang="ts">
   import { popOutView, type OwnView } from "../../lib/appwin.svelte";
   import { view as page } from "../../lib/remote.svelte";
+  import { leaveCockpit } from "../../lib/toolpanel.svelte";
   import { showInWindow, unsaved } from "../../lib/tools.svelte";
+  import { needsAll } from "../../lib/needs.svelte";
+  import NeedsN from "../NeedsN.svelte";
   import { ICONS } from "../PhoneNav.svelte";
   import PickList from "./PickList.svelte";
   import { t } from "../../lib/lang/lang.svelte";
@@ -18,7 +21,8 @@
   // views' top bars (just after the logo). Never on a phone, which has its own sections.
   // The fleet link's dot stays on the button. Tools (decision 271.3): your own work over
   // hours and days, in this page only (not the hub's). Fleet and Tools have a button at the
-  // end of their row for a window of their own (decision 382.1), on the PC only.
+  // end of their row for a window of their own (decision 382.1), on the PC only. What waits in
+  // Tools is a number on the button (decision 523.1); in Tools itself the Tool list has it.
   let {
     view,
     onPick,
@@ -40,6 +44,7 @@
 
   const side = (id: "fleet" | "tools") => (withTools && !page.remote ? { name: t(`view.${id}.window`), icon: WINDOW_ICON } : undefined);
   const ICON: Record<ViewPick, string> = { cockpit: ICONS.ship, fleet: ICONS.fleet, tools: TOOLS_ICON };
+  const needs = $derived(withTools ? needsAll() : undefined);
   const groups = $derived([
     {
       options: [
@@ -48,7 +53,7 @@
           ? [{ id: "fleet", name: t("view.fleet.name"), sub: t("view.fleet.sub"), icon: ICONS.fleet, on: view === "fleet", dot: fleet, side: side("fleet") }]
           : []),
         ...(withTools
-          ? [{ id: "tools", name: t("view.tools.name"), sub: t("view.tools.sub"), icon: TOOLS_ICON, on: view === "tools", side: side("tools") }]
+          ? [{ id: "tools", name: t("view.tools.name"), sub: t("view.tools.sub"), icon: TOOLS_ICON, on: view === "tools", side: side("tools"), needs }]
           : []),
       ],
     },
@@ -59,6 +64,11 @@
   /** Beside the cockpit, on a second monitor. Looking at it here: the cockpit comes back, as
    * it's over there now, unless that would lose something typed and not saved. */
   function popOut(id: string) {
+    // (Tools there has Quarry's own editor, so the cockpit's closes, or asks: decision 527.1.)
+    if (view === "cockpit" && id === "tools") leaveCockpit(() => void popOutView("tools"));
+    else popOutHere(id);
+  }
+  function popOutHere(id: string) {
     if (view === "tools" && id === "tools") showInWindow();
     void popOutView(id as OwnView);
     if (view === id && !(id === "tools" && unsaved.what)) onPick("cockpit");
@@ -74,7 +84,7 @@
   onPick={pick}
   onSide={popOut}
 >
-  {#snippet face()}{t(`view.${view}.name`)}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{/snippet}
+  {#snippet face()}{t(`view.${view}.name`)}{#if withFleet}<i class="link {fleet}" aria-hidden="true"></i>{/if}{#if needs && view !== "tools"}<NeedsN {needs} />{/if}{/snippet}
 </PickList>
 
 <style>

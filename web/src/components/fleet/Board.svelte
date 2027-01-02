@@ -2,7 +2,7 @@
   import { slides } from "../../lib/motion";
   import { snug } from "../../lib/snug.svelte";
   import { onMount, untrack, type Snippet } from "svelte";
-  import type { ActionsDock } from "../../lib/actions/dock";
+  import { openInDock, type ActionsDock } from "../../lib/actions/dock";
   import type { DemoFleet } from "../../lib/demo-fleet.svelte";
   import { FleetConnection } from "../../lib/fleet.svelte";
   import { PrefsStore } from "../../lib/prefs.svelte";
@@ -208,8 +208,7 @@
   // (Looked at before anybody answers the key, since that closes it.)
   let openThere = false;
   function beforeKey(e: KeyboardEvent) {
-    openThere =
-      e.key === "Escape" && !!actions && !!document.querySelector('[aria-modal="true"], .drawer [aria-expanded="true"], .drawer .act.open');
+    openThere = e.key === "Escape" && !!actions && openInDock();
   }
   function onKey(e: KeyboardEvent) {
     if (e.key !== "Escape" || openThere || customizing || dialog || pickSheet.open) return;

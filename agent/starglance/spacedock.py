@@ -117,9 +117,35 @@ class Dock:
             "mounts": self._places([(shown, "")], ""),
             "totals": loadout.totals(loadout.aboard(self.facts, mounts, parts)),
             "stock": loadout.totals(loadout.aboard(self.facts, mounts, {})),
+            "heads": self._heads(mounts, parts),
             "wants": self._wants(ship, mounts, parts, livery, yours),
             "livery": livery,
             "liveries": len(self._made_for(ship)),
+        }
+
+    def _heads(self, mounts: tuple[Mount, ...], parts: loadout.Parts) -> list[dict]:
+        """Each mining laser with its modules, beside what the ship comes with there (decision
+        531.1). Those alike are one, with every place. What they come to is the page's: which
+        modules are on is picked there."""
+        now, came = (loadout.heads(self.facts, mounts, p) for p in (parts, {}))
+        out: dict[tuple, dict] = {}
+        for at in dict.fromkeys([*now, *(at for at, h in came.items() if h.laser)]):
+            here, stock = now.get(at, loadout.Head()), came.get(at, loadout.Head())
+            one = out.setdefault(
+                (here, stock), {"spots": [], **self._head(here), "stock": self._head(stock)}
+            )
+            one["spots"].append(at)
+        return list(out.values())
+
+    def _head(self, head: loadout.Head) -> dict:
+        def part(cls: str) -> dict | None:
+            here = self.facts.part(cls)
+            return self._part(here) if here else None
+
+        return {
+            "laser": part(head.laser),
+            "modules": [part(m) for m in head.modules],
+            "empty": head.empty,
         }
 
     def _about(self, ship: Ship) -> dict:

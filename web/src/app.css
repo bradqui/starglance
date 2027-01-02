@@ -35,6 +35,14 @@
   --ore-7: #9887ef;
   --ore-8: #eb6263;
   --ore-other: #8a8798;
+  /* What you do for something on a list (decision 528.1; themes.ts ACTIVITY sets them per scheme) */
+  --act-buy: #5fd4e8;
+  --act-sell: #f2dc5d;
+  --act-loot: #ff7ab6;
+  --act-mine: #bdd45c;
+  --act-craft: #b08cff;
+  --act-print: #6f9dff;
+  --act-own: #c9c6d2;
   /* wing colours (lib/themes.ts WING) */
   --wing-cyan: #46d3ff;
   --wing-blue: #7aa2ff;
@@ -78,6 +86,8 @@
   --radius-chip: 3px;
   --border-w: 1px;
   --gap: 8px;
+  /* inside a panel (PanelFrame, and every tool's: components/tools/panels.css) */
+  --panel-pad: 8px 11px 10px;
   --font: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Inter", Roboto, sans-serif;
   --font-display: var(--font);
   --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
@@ -180,8 +190,13 @@ html.phone.sideways:has(.phone-nav) {
   --phone-nav-h: 0px;
   --phone-nav-w: 80px;
 }
+/* What's taken at the foot of the window: a phone's bar and the home indicator under it, which
+   the bar's own height leaves out. Whatever stays at the foot goes above this. */
+:root {
+  --foot: calc(var(--phone-nav-h, 0px) + var(--safe-bottom));
+}
 html.phone #app {
-  padding-bottom: calc(var(--safe-bottom) + var(--phone-nav-h));
+  padding-bottom: var(--foot);
   padding-left: calc(var(--safe-left) + var(--phone-nav-w));
 }
 

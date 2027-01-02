@@ -603,6 +603,59 @@ def test_every_commodity_is_in_a_section_of_its_own_sold_or_not():
     assert rows["Example Gas"]["id"] == "00000000-0000-0000-0000-0000000007d6", "the game's own"
 
 
+def test_where_to_sell_it(catalog):
+    """Decision 532.1: what shops pay, the nearest first and then the highest."""
+    titanium = next(r["id"] for r in catalog.search(q="titanium")["rows"] if r["near"])
+    item = catalog.item(titanium, AREA18)
+    assert {o["way"] for o in item["offers"]} == {"buy"}, "what to buy has none of them"
+    sells = [(o["ring"], o["price"], o["old"]) for o in item["sells"]]
+    assert sorted(p for _, p, _ in sells) == [1100, 1300, 1450, 1600], "9000 is at a gone shop"
+    assert sells == sorted(sells, key=lambda o: (o[0], -o[1]))
+    assert [p for _, p, old in sells if old] == [1300]
+    assert all(o["box"] == 1 and o["boxes"] == [] for o in item["sells"]), "for an SCU"
+
+    found = catalog.search(AREA18, way="sell")
+    assert found["sections"] and found["within"] == found["sections"]
+    rows = {r["name"]: r for r in catalog.search(AREA18, way="sell", section=MATERIALS)["rows"]}
+    assert set(rows) == {"Titanium", "Only Bought Here"}
+    row = rows["Titanium"]
+    assert (row["high"], row["low"], row["shops"]) == (1600, None, 4)
+    assert row["near"]["price"] == sells[0][1] and row["ways"] == ["sell"]
+    by = [r["high"] for r in catalog.search(way="sell", section=MATERIALS, sort="price")["rows"]]
+    assert by == [1600, 700], "the highest first"
+    here = catalog.search(AREA18, way="sell", here=True, section=MATERIALS)["rows"]
+    assert all(r["near"]["place"] == "Area 18" for r in here)
+    assert all(r["high"] is None for r in catalog.search(q="titanium")["rows"])
+    assert catalog.search(way="buy", q="only bought here")["rows"] == []
+
+
+def test_what_a_shop_pays_for_an_item_is_beside_its_price(catalog):
+    helmet = catalog.search(way="sell", q="rampart")["rows"][0]
+    item = catalog.item(helmet["id"])
+    assert [(o["at"], o["price"]) for o in item["sells"]] == [(5, 825), (2, 775)]
+    assert "box" not in item["sells"][0]
+    cola = catalog.search(q="cola")["rows"][0]
+    assert catalog.item(cola["id"])["sells"] == [], "nobody says what it's sold for"
+
+
+def test_an_older_version_leaves_out_what_is_only_sold():
+    """It reads the kept copy after going back: a price of 0 is never one to buy at."""
+    rows = trimmed()["commodities_prices_all"]
+    only = [r for r in rows if not r["price"]]
+    assert only and all(r["at"] == 0 and r["to"] and r["sell"] for r in only)
+    assert all(r["at"] and not r["to"] for r in rows if r["price"])
+
+
+def test_a_copy_kept_before_selling_works_and_is_asked_for_again():
+    old = trimmed()
+    for p in (*old["commodities_prices_all"], *old["items_prices_all"]):
+        p.pop("sell"), p.pop("to", None)
+    cat = uex.catalog(old, clock=lambda: NOW)
+    assert cat.search(way="sell")["rows"] == [] and cat.search(q="copper")["rows"]
+    for name in ("commodities_prices_all", "items_prices_all"):
+        assert uex.ADDED[name] not in old[name][0] and uex.ADDED[name] in trimmed()[name][0]
+
+
 def test_uexs_kinds_and_marks_are_put_in_order():
     """Its spellings of one kind are one, and its "raw" says a gem or a seed is ore."""
     goods = {g.name: g for g in goods_market().goods.values()}
@@ -669,7 +722,8 @@ def test_the_market_works_without_the_commodities():
             site.instead = lambda name: web.json_response({"data": []})
             f.touch("shopping")
             await settled(f)
-            assert site.asked == list(uex.GOODS) and f.catalog is not None
+            far = [n for n in uex.REFINERIES if n not in (*uex.SHOPS, *uex.GOODS)]
+            assert site.asked == [*uex.GOODS, *far] and f.catalog is not None
             assert f.state()["uex"]["error"] is None, "nothing the shops' prices need"
             site.instead = None
             f._unread.clear()

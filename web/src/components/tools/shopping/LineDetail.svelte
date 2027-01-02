@@ -19,6 +19,7 @@
   import ItemText from "../ItemText.svelte";
   import PartStats from "../PartStats.svelte";
   import SectionTile from "../SectionTile.svelte";
+  import WayChip from "../WayChip.svelte";
   import Amount from "./Amount.svelte";
   import JustBought from "./JustBought.svelte";
   import Shops from "./Shops.svelte";
@@ -100,7 +101,7 @@
   });
   const cost = $derived(parsePrice(paid));
   const badCost = $derived(Number.isNaN(cost));
-  // Bought just now, and Got it pressed: is it the same one? (407.2)
+  // Bought or looted just now, and entered: is it the same one? (407.2)
   let asking = $state<number | null>(null);
   let again: () => void = got;
   $effect(() => {
@@ -191,7 +192,7 @@
 
 {#if line.craft && line.left}
   <section>
-    <h3><span class="chip waychip craft">{t("req.way.craft")}</span><span class="sub">{t("req.craft.each", { time: craftTime(line.craft.s) })}</span></h3>
+    <h3><WayChip way="craft" word={t("req.way.craft")} /><span class="sub">{t("req.craft.each", { time: craftTime(line.craft.s) })}</span></h3>
     {#if line.blueprint}
       <div class="print">
         <span class="sub">{printed ? t("req.print.listed") : t("req.print.missing")}</span>
@@ -249,7 +250,7 @@
     {#if item.craft}
       <button type="button" class="pickway" aria-pressed={!!line.craft} disabled={!writes} onclick={() => !line.craft && changeShopping({ action: "way", need: line.id, way: "craft" })}>
         <span class="at"><b>{t("req.how.craft")}</b><span class="sub">{t("req.how.craft_note")}</span></span>
-        <span class="chip waychip craft">{t("req.way.craft")}</span>
+        <WayChip way="craft" word={t("req.way.craft")} />
       </button>
     {/if}
     {#if item.offers.length}
@@ -258,7 +259,7 @@
       </button>
     {/if}
     {#if item.loot || looting}
-      <h4><span class="chip waychip loot">{t("req.way.loot")}</span>{#if item.loot?.rarity}<span class="sub">{item.loot.rarity}</span>{/if}</h4>
+      <h4><WayChip way="loot" word={t("req.way.loot")} />{#if item.loot?.rarity}<span class="sub">{item.loot.rarity}</span>{/if}</h4>
       {#each places as at (at.id)}
         <button type="button" class="pickway" aria-pressed={picks === at.kept} disabled={!writes} onclick={() => lootAt(at.kept)}>
           <span class="at"><b>{at.name}</b><span class="sub">{at.count > 1 ? t("req.loot.any_of", { n: String(at.count) }) : t("req.loot.here")}</span></span>
@@ -292,7 +293,7 @@
     {/if}
     {#each WAYS as way (way)}
       {#if item.offers.some((o) => o.way === way)}
-        <h4><span class="chip waychip {way}">{t(`req.way.${way}`)}</span>{#if way === "rent"}<span class="sub">{t("req.rent.per_day")}</span>{/if}</h4>
+        <h4><WayChip {way} word={t(`req.way.${way}`)} />{#if way === "rent"}<span class="sub">{t("req.rent.per_day")}</span>{/if}</h4>
         <Shops key={line.id} offers={item.offers} each={commodity} {way} picked={line.how?.t === way ? line.how.at : undefined} {now} disabled={!writes} onpick={(o) => changeShopping({ action: "way", need: line.id, way, shop: o.at })} />
       {/if}
     {/each}

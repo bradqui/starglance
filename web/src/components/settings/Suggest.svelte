@@ -195,7 +195,7 @@
     max-height: 24em;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scroll-margin: 8px 0 calc(var(--phone-nav-h, 0px) + var(--safe-bottom, 0px) + 8px); /* clear of a phone's bar */
+    scroll-margin: 8px 0 calc(var(--foot) + 8px); /* clear of a phone's bar */
     margin: 0;
     padding: 0;
     list-style: none;

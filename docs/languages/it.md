@@ -70,7 +70,7 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | craft / recipe / blueprint | fabbricare / ricetta / progetto |
 | Blueprints (the Ledger's page) / not owned | Progetti / Non posseduti |
 | buy / rent / shop | acquistare / noleggiare / negozio |
-| Bought (the Ledger's page) / purchase | Acquisti / acquisto |
+| Received (the Ledger's page) / purchase | Ricevuti / acquisto |
 | tracked / What's tracked | tracciato, "tracciamento attivo" / Che cosa è tracciato |
 | rented / rental | a noleggio / noleggio |
 | remove (a purchase) / restore | rimuovi acquisto / ripristina |
@@ -79,8 +79,9 @@ The form of address is "tu", as the game's Italian uses. The apostrophe is ’ a
 | reputation / faction | reputazione / fazione |
 | rank (a faction's, in the game) / not set | grado / non indicato |
 | the game's log / the game's files | il log del gioco / i file del gioco |
-| History (Bought and Gone) | Cronologia |
+| History (Received and Gone) | Cronologia |
 | loot (the noun, the way to get something) / to loot / looted | bottino / saccheggiare / saccheggiato |
+| picked up by hand, off a rack or the ground (not looted) | raccolto |
 | price lists | listini prezzi |
 | item / material (for crafting) / commodity | oggetto / materiale / risorsa |
 | used / sold / handed in / lost | usato / venduto / consegnato / perso |
@@ -189,14 +190,14 @@ Spacedock's loadouts, liveries, a loadout's totals, and the one question about F
 The Ledger's pages Bought, What's tracked, Blueprints, and Reputation, the question after a sale, and "pod" in place of "bag" were added on 2026-12-28, by a machine too:
 
 51. **"capsula" for a mining pod, everywhere,** as the game says ("capsula per minerali") and as Spacedock already did. "CAPS." is what fits on the Ledger's small tile.
-52. **"Acquisti" for the page Bought** and "acquisto" for a purchase. The page's name goes into sentences as it stands: "di nuovo in Acquisti", "Torna ad Acquisti".
+52. **"Ricevuti" for the page Received,** which lists what you bought and looted, and "acquisto" for a purchase. The page's name goes into sentences as it stands: "di nuovo in Ricevuti", "Torna a Ricevuti".
 53. **"tracciato" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "tracciamento attivo" or "tracciamento disattivato" ("{kind}: tracciamento attivo d’ora in poi."), and the page is "Che cosa è tracciato".
 54. **"Su di me" for the place On me,** and "su di te" where the player is spoken to ("ora su di te"). "Addosso" was the other choice.
 55. **"Rimuovi acquisto" for a purchase that failed,** and "Ripristina" to restore it; a sale that's taken back is "Vendita annullata", and Undo is "Annulla" too.
 56. **"A noleggio" for rented** ("Acquisto o noleggio?", and "Acquisto" beside "Noleggio" as its answers): nouns, which need no gender for a ship or a vehicle.
 57. **"grado" for a faction's rank,** the word a recipe already used ("dal grado {rank}"). It is also an org's rank and a part's grade. A rank you haven't said is "non indicato" ("Grado non indicato"), and "L’hai indicato oggi" stands for a rank or a reputation alike.
 58. **"risorsa" for a commodity,** the game's word ("Risorse" on its shops). "Merce" was the other choice.
-59. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Componenti e armi per navi", "Verniciature", "Utensili e attrezzatura mineraria", "Contenitori e apparecchiature" (not "equipaggiamento", which is a loadout), "Vestiario", and "Articoli medici" as the game says. A sentence never agrees with a kind's name: "{name}: tipo non tracciato", "il tracciamento di {name} è attivo", "Ora segue il suo tipo: {name}."
+59. **The 15 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Componenti e armi per navi", "Verniciature", "Utensili e attrezzatura mineraria", "Contenitori e apparecchiature" (not "equipaggiamento", which is a loadout), "Vestiario", and "Articoli medici" as the game says. A sentence never agrees with a kind's name: "{name}: tipo non tracciato", "il tracciamento di {name} è attivo", "Ora segue il suo tipo: {name}."
 60. **What a list wants** is "ciò che serve a una lista" ("Serve a una lista", "A quella riga non serve più.").
 61. **Reputation's lines:** "Ancora ~350 per {rank}", "Mancano ~{left}", "Ormai dovresti essere {rank}.", "{n} condivisi" for what shared contracts gave, "Il log del gioco lo riporta in data di oggi."
 62. **Older rows** are "elementi meno recenti" ("3 elementi meno recenti non sono mostrati. Niente viene eliminato.").

@@ -5,6 +5,7 @@
   // beside them (under them on an upright tablet, a sheet on a phone: decision 293.2). Framed
   // (293.4), the Now card stays and each column scrolls by itself. Rates, screenshots and
   // history are in Settings (MiningSettings).
+  import { bar } from "../../../lib/bar";
   import { when } from "../../../lib/tools.svelte";
   import {
     aboardSaid,
@@ -156,9 +157,8 @@
   // picked the same way, and the Now card's button opens it on the one picked.
   const onPhone = $derived(phone.on);
   let width = $state(0);
-  let leftW = $state(0); // the left column with and without its scrollbar, which goes in the gap
-  let leftIn = $state(0);
   const wide = $derived(!onPhone && width >= 900);
+  const more = $derived(!onPhone && width >= 1400);
   const tall = $derived(framed && !wide && pageSize().h >= 900);
   const docked = $derived(wide || tall);
   /** The sheet is open. */
@@ -541,7 +541,7 @@
         <ContentsEditor {m} {mats} target={pick} {running} {writes} {slots} bind:dirty blocked={blocked ? t("quarry.contents.blocked") : ""} onpick={choose} capture={captureFirst} onsaved={() => !docked && closeEditor(true)} said={docked ? resultLines : []} onundo={docked && !busy ? undo : undefined} {undoes} {failed} />
 {/snippet}
 
-<div class="mining" class:framed bind:clientWidth={width}>
+<div class="mining panels" class:framed bind:clientWidth={width}>
   {#if m.sold_ore && soldShip}
     {@const seen = m.sold_ore}
     <OreAsk {seen} {now} {writes} {busy} say={t("sell.ore.say")} open={soldOpen} onsay={() => (soldOpen = true)} onno={() => void call({ action: "not_sold", id: seen.id })}>
@@ -603,8 +603,9 @@
 
   <!-- What you have first, then the ore table under it, always: Update contents opens in a
        column beside the two, which only narrow for it. -->
-  <div class="split" class:open={open && wide} class:tall={open && tall}>
-    <div class="left" bind:offsetWidth={leftW} bind:clientWidth={leftIn} style:--bar="{leftW - leftIn}px">
+  <div class="split panels" class:more class:open={open && wide} class:tall={open && tall}>
+    <div class="left panels" class:scrolls={framed && !more} use:bar>
+      <div class="col panels" class:scrolls={framed && more} use:bar>
       <section class="card panel-frame have" aria-label={t("quarry.have.title")}>
         <div class="row">
           <span class="label">{t("quarry.have.title")}</span>
@@ -745,6 +746,8 @@
         {#if !(open && writes)}{@render resultLine()}{/if}
       </section>
 
+      </div>
+      <div class="col panels" class:scrolls={framed && more} use:bar>
       <section class="card panel-frame ores" aria-label={t("quarry.ores.title")}>
         <div class="row">
           <span class="label">{t("quarry.ores.title")}</span>
@@ -780,6 +783,7 @@
       </section>
 
       <Wanted {host} />
+      </div>
     </div>
 
     {#if open && pick}
@@ -811,18 +815,12 @@
   .mining {
     display: flex;
     flex-direction: column;
-    gap: 12px;
     container-type: inline-size;
   }
   .card {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-width: 0;
   }
   .row {
     display: flex;
@@ -879,12 +877,25 @@
   .split {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
     align-items: start;
   }
   /* What you have, stacked, and Update contents beside it, 60 to 40. */
   .split.open {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  /* On a big screen the ore has a column of its own, so no line gets too wide to read across. */
+  .split.more {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .split.more.open {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .split.more > .left,
+  .split:not(.more) .col {
+    display: contents;
+  }
+  .split.more > .edpanel.card {
+    grid-area: 1 / 3;
   }
   /* An upright tablet: Update contents is the lower half. */
   .framed > .split.tall {
@@ -893,15 +904,13 @@
   .split.tall > .edpanel.card {
     grid-area: 2 / 1;
   }
-  .left {
+  .left,
+  .col {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    min-width: 0;
   }
   /* Framed (decision 293.4): the page is the screen's height, the Now card stays, and what
-     you have and Update contents each scroll by themselves. The left one's scrollbar has its
-     room kept, in the gap beside it, so the cards line up with the Now card's edge. */
+     you have and Update contents each scroll by themselves (panels.css). */
   .framed {
     flex: 1;
     min-height: 0;
@@ -914,16 +923,6 @@
     min-height: 0;
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
-  }
-  .framed .left {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    scrollbar-gutter: stable;
-    margin-right: calc(-1 * var(--bar, 0px));
-  }
-  .framed .left > :global(*) {
-    flex: none;
   }
   .mx {
     overflow-x: auto;
@@ -1132,7 +1131,7 @@
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 10px 0 4px;
+    padding: 8px 0 4px;
   }
   .psheet .ptop {
     position: sticky;

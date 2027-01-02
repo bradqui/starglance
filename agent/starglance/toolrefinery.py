@@ -82,6 +82,7 @@ class Refinery(Selling):
     id = "refinery"
     label = "Refinery"
     sells = ("refined",)
+    asks = Selling.asks | {"fit"}
 
     def __init__(self, sessions: ToolSessions) -> None:
         super().__init__(sessions)
@@ -123,6 +124,13 @@ class Refinery(Selling):
         return await toolrefineryscreen.capture(
             self, ask.desk, ask.text("ship"), press=False, before=ask.body.get("before")
         )
+
+    def do_fit(self, ask: Ask) -> dict:
+        """What was read, against one ship's contents as they are now: another ship was picked, or
+        this one was updated. No new screenshot, and nothing is saved."""
+        from . import toolrefineryscreen
+
+        return toolrefineryscreen.fit(self, ask.text("ship"), ask.body.get("read"))
 
     def do_cancel(self, ask: Ask) -> dict:
         return self.cancel(ask.text("id"))
@@ -196,14 +204,6 @@ class Refinery(Selling):
             raise Invalid("No such ship.", "mining.no_ship")
         return row
 
-    def _holds(self, ship: str) -> list[str]:
-        """The ship itself, and every bag and crate in it."""
-        out = [ship]
-        for eid in out:  # grows as it goes: a crate can hold bags
-            inside = self.ledger.entries("bag", "crate", within=eid)
-            out += [r["id"] for r in inside if r["name"] is not None]
-        return out
-
     def _job(self, jid: str) -> tuple[sqlite3.Row, dict]:
         row = self.ledger.entry(jid, "job")
         d = self.details(row) if row is not None else {}
@@ -216,6 +216,10 @@ class Refinery(Selling):
         wrong is neither."""
         mine = lambda rows: [r for r in rows if self.details(r)]  # noqa: E731
         return mine(self.ledger.entries("job")), mine(self.ledger.past("job", "collected"))
+
+    def running(self) -> list[dict]:
+        """What's kept of each job that isn't collected: its ship's id, and its lines."""
+        return [self.details(r) for r in self._jobs()[0]]
 
     def _stock(self, hid: str) -> sqlite3.Row:
         """Some refined material, however you got it."""
@@ -278,7 +282,7 @@ class Refinery(Selling):
             if (fee := _num(cost, 1e9)) is None:
                 raise Invalid("Cost: a number.", "refinery.bad_cost")
             paid = round(fee)
-        cids = self._holds(ship)
+        cids = self.ledger.holds(ship)
         held = led.amounts(cids, "ore")
         takes: list[tuple[tuple[str, str, int | None], float, float | None]] = []
         for ln in lines:
@@ -422,7 +426,7 @@ class Refinery(Selling):
         ship = led.entry(d["ship"], "ship")
         if ship is None:
             raise Invalid("{ship} isn't in your list.", "refinery.ship_gone", ship=d["ship_name"])
-        there = set(self._holds(ship["id"]))
+        there = set(self.ledger.holds(ship["id"]))
         t = self.sessions.clock()
         with self.store.write() as db:
             for ln in d["lines"]:
@@ -657,17 +661,20 @@ class Refinery(Selling):
         }
 
     def _ships_state(self) -> list[dict]:
-        """Every ship you have, and the ore and inert in it and its bags."""
+        """Every ship you have, and the ore and inert in it and its bags. ``quarry``: one that ore
+        is mined in or carried by, so a job can start from it before any is recorded."""
         ships = [r for r in self.ledger.entries("ship") if r["name"] is not None]
-        aboard = self._aboard(ships)
+        aboard, mining = self._aboard(ships), self.sessions.tools.get("mining")
         out = []
         for r in ships:
-            held = self.ledger.amounts(self._holds(r["id"]), "ore", "inert")
+            held = self.ledger.amounts(self.ledger.holds(r["id"]), "ore", "inert")
             out.append(
                 {
                     "id": r["id"],
                     "name": r["name"],
                     "aboard": r["id"] == aboard,
+                    "quarry": mining is not None and mining.takes(r),
+                    "seen": r["last_known"],
                     "lines": [
                         {"what": w, "kind": k, "quality": q, "amount": rounded(x), **unknown_ore(w)}
                         for (w, k, q), x in sorted(

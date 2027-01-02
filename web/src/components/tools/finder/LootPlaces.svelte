@@ -4,6 +4,7 @@
   // the item can be at any of them.
   import { t } from "../../../lib/lang/lang.svelte";
   import { lootSites, type Loot, type LootPlace } from "../../../lib/loot";
+  import WayChip from "../WayChip.svelte";
 
   let { loot }: { loot: Loot } = $props();
   const places = $derived(lootSites(loot));
@@ -20,7 +21,7 @@
 {/snippet}
 
 <section>
-  <h3><span class="chip waychip loot">{t("market.way.loot")}</span>{#if loot.rarity}<span class="sub">{loot.rarity}</span>{/if}</h3>
+  <h3><WayChip way="loot" word={t("market.way.loot")} />{#if loot.rarity}<span class="sub">{loot.rarity}</span>{/if}</h3>
   {#if places.length}
     <ul>
       {#each places as at (at.id)}

@@ -4,6 +4,7 @@
   import type { PanelCtx } from "./lib/context";
   import { FleetConnection } from "./lib/fleet.svelte";
   import { fleetPick } from "./lib/fleetpick.svelte";
+  import { openInDock, sideways, type Docked } from "./lib/actions/dock";
   import { actionsStore } from "./lib/actions/store.svelte";
   import { LiveConnection } from "./lib/live.svelte";
   import { asPC, view } from "./lib/remote.svelte";
@@ -14,6 +15,12 @@
   import PageBack from "./components/PageBack.svelte";
   import Customize, { settingsTab as settingsTabOf, type SettingsTab } from "./components/Customize.svelte";
   import Dashboard from "./components/Dashboard.svelte";
+  import PanelFrame from "./components/PanelFrame.svelte";
+  import ToolsLink from "./components/panels/ToolsLink.svelte";
+  import ToolsPanel from "./components/panels/ToolsPanel.svelte";
+  import ContentsDrawer from "./components/tools/mining/ContentsDrawer.svelte";
+  import { watchActiveList } from "./lib/activelist.svelte";
+  import { arrive, contents, leaveCockpit, miningNow } from "./lib/toolpanel.svelte";
   import LayoutEditor from "./components/custom/LayoutEditor.svelte";
   import NewTheme from "./components/look/NewTheme.svelte";
   import ThemeEditor from "./components/look/ThemeEditor.svelte";
@@ -49,7 +56,8 @@
   import ResizeEdges from "./components/ResizeEdges.svelte";
   import TopBar from "./components/TopBar.svelte";
   import ToolsView from "./components/tools/ToolsView.svelte";
-  import { followPick, leaveTools, TOOLS } from "./lib/tools.svelte";
+  import { needs, needsAll, needsOf, readyJobs } from "./lib/needs.svelte";
+  import { followPick, leaveTools, toolName, TOOLS } from "./lib/tools.svelte";
   import type { ViewPick } from "./components/header/ViewSwitch.svelte";
   import ActionsDrawer from "./components/actions/ActionsDrawer.svelte";
   import ActionsPage from "./components/actions/ActionsPage.svelte";
@@ -83,7 +91,7 @@
   onMount(() => {
     const stop = live.start();
     const timer = setInterval(() => (now = Date.now()), 1000);
-    const onHash = () => (hash = location.hash);
+    const onHash = () => arrive(hash, (to) => (hash = to));
     addEventListener("hashchange", onHash);
     return () => {
       stop();
@@ -113,6 +121,7 @@
   });
   function goSection(id: string) {
     if (toolsOpen && id !== "tools") leaveTools(() => showSection(id));
+    else if (id !== "ship") leaveCockpit(() => showSection(id));
     else showSection(id);
   }
   function showSection(id: string) {
@@ -143,6 +152,13 @@
   const actionsPage = $derived(hash === "#actions" && !only);
   // Actions: on the PC, and on a device the PC lets use them (spec decision 63).
   const canAct = $derived((!view.remote || view.actions || view.full) && !demo);
+  // What waits in Tools (decision 523.1), for the top bars and the phone's. In a seat only a job that's
+  // ready does; a question waits until you get up, and is never counted where it can't be answered.
+  const jobsReady = $derived(demo ? 0 : readyJobs(live.tools, now));
+  const seated = $derived(live.snapshot?.status?.locomotion === "seated");
+  const toolNeeds = $derived(needsOf(demo ? null : live.tools, jobsReady, !seated && asPC() && !live.tools?.newer));
+  $effect.pre(() => void (needs.now = toolNeeds));
+
   // Crew (spec decision 65): the dialog opens from the Actions tools on this PC.
   let crewOpen = $state(false);
   $effect(() => {
@@ -150,6 +166,7 @@
     addEventListener("sg:crew", open);
     return () => removeEventListener("sg:crew", open);
   });
+  const showActions = () => void (location.hash = "#actions");
   function leaveActions() {
     if (history.length > 1 && !popout) history.back();
     else {
@@ -160,6 +177,7 @@
   /** The View pick list (decision 261.1, and Tools: 271.3), from any view's top bar. */
   function goView(v: ViewPick) {
     if (toolsOpen && v !== "tools") leaveTools(() => showView(v));
+    else if (v !== "cockpit") leaveCockpit(() => showView(v));
     else showView(v);
   }
   function showView(v: ViewPick) {
@@ -384,10 +402,12 @@
     prefs.custom = id;
   }
   function edit(id: string) {
-    customizing = false;
-    making = false;
-    editing = id;
-    pickLayout(id);
+    leaveCockpit(() => {
+      customizing = false;
+      making = false;
+      editing = id;
+      pickLayout(id);
+    });
   }
   onMount(() => {
     const onEdit = (e: Event) => {
@@ -416,10 +436,12 @@
       !(customizing || reporting || crewOpen || whatsNew || live.offer || editing || making || themeEditing || themeMaking),
   );
   function editTheme(id: string) {
-    customizing = false;
-    themeMaking = false;
-    themeEditing = id;
-    prefs.theme = id;
+    leaveCockpit(() => {
+      customizing = false;
+      themeMaking = false;
+      themeEditing = id;
+      prefs.theme = id;
+    });
   }
   function onTheme(e: Event) {
     if (!canTheme) return;
@@ -529,15 +551,20 @@
   // The Actions drawer beside the dashboard: this PC, and a device it lets.
   // (A phone has its Actions section instead.)
   const drawer = $derived(canAct && !phoneOn);
-  // The fleet view has one of its own (decision 364.3), where there's room beside the page.
-  const fleetDrawer = $derived(canAct && !phoneOn && pageSize().w > 760);
+  // The fleet view has one of its own (decision 364.3), and so has Tools (536.1), where there's room
+  // beside the page.
+  const pageDrawer = $derived(canAct && !phoneOn && pageSize().w > 760);
+  /** Esc closes what's open in it first: a tool leaves the key alone then. */
+  function actionsFirst(e: KeyboardEvent) {
+    if (e.key === "Escape" && toolsOpen && pageDrawer && openInDock()) e.preventDefault();
+  }
   // Fleet members with a crew grant on this ship (spec decision 65), on the drawer's Crew.
   const crewCount = $derived((live.crew?.fleets ?? []).reduce((n, f) => n + f.grants.length, 0));
   const sections = $derived<PhoneSection[]>([
     { id: "ship", label: t("nav.ship"), icon: ICONS.ship },
     ...(canAct ? [{ id: "actions", label: t("nav.actions"), icon: ICONS.actions }] : []),
     // Tools: a section of its own (decision 292.1), where the agent keeps tool records.
-    ...(hasTools ? [{ id: "tools", label: t("nav.tools"), icon: ICONS.tools }] : []),
+    ...(hasTools ? [{ id: "tools", label: t("nav.tools"), icon: ICONS.tools, needs: needsAll() }] : []),
     // Ops is under Fleet, beside its Roster (decision 292.1), to make room for Tools.
     ...(inFleet ? [{ id: "fleet", label: t("nav.fleet"), icon: ICONS.fleet }] : []),
     { id: "more", label: t("nav.more"), icon: ICONS.more },
@@ -548,8 +575,11 @@
   const quickIn = $derived(quickOn && !phoneOn && prefs.quickRow === "bar" && fitsBar([...(mayAuto ? [t("style.auto.name")] : []), ...quick.map((l) => l.name)], pageSize().w));
   // Why a layout's Actions buttons don't work here.
   const noActions = $derived(demo ? t("app.actions.demo") : canAct ? null : t("app.actions.off_device"));
+  const toolWaits = $derived(demo || live.socket !== "open" ? undefined : miningNow(live.tools) ? "mining" as const : undefined);
+  // Where to go for the active list, asked while the cockpit is what's shown (decision 533.1).
+  watchActiveList(() => ({ tools: live.tools, where, on: !demo && live.socket === "open" && !toolsOpen && !fleetOpen }));
   const ctx = $derived<PanelCtx | null>(
-    snap ? { snap, ship, events: live.events, trends, prefs, now, wing } : null,
+    snap ? { snap, ship, events: live.events, trends, prefs, now, wing, tools: demo ? null : live.tools } : null,
   );
 </script>
 
@@ -593,8 +623,7 @@
   />
 {/snippet}
 
-{#snippet fleetActions()}
-  {@const d = prefs.fleetActions}
+{#snippet docked(d: Docked, where: "fleet" | "tools", whole: () => void)}
   <ActionsDrawer
     {snap}
     open={d.open}
@@ -602,13 +631,16 @@
     cols={d.cols}
     rows={d.rows}
     align={d.align}
-    where="fleet"
+    {where}
     onToggle={() => (d.open = !d.open)}
     onDock={(to) => Object.assign(d, to)}
-    onWhole={only ? null : () => (location.hash = "#actions")}
+    onWhole={only ? null : whole}
     crew={crewCount}
   />
 {/snippet}
+{#snippet fleetActions()}{@render docked(prefs.fleetActions, "fleet", showActions)}{/snippet}
+
+<svelte:window onkeydowncapture={actionsFirst} />
 
 <ResizeEdges />
 <PageBack {theme} {scheme} {design} effects={prefs.effects} />
@@ -633,7 +665,13 @@
 {:else if toolsOpen}
   <main in:fade={{ duration: USUAL }} class="tools-main" class:phone={phoneOn} class:replay={live.replay && !view.remote && !only} class:frame={toolsFramed}>
     {@render bar(true)}
-    <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} {prefs} />
+    <!-- (The row is there without Actions too: a window made narrower drops nothing that's typed.) -->
+    <div class="dash-row dock-{prefs.toolsActions.dock}" class:with-actions={pageDrawer}>
+      <div class="tool-room" class:low={toolsFramed && pageDrawer && prefs.toolsActions.open && !sideways(prefs.toolsActions.dock)}>
+        <ToolsView tools={live.tools} problem={live.toolsProblem} {now} {where} framed={toolsFramed} socket={live.socket} {prefs} />
+      </div>
+      {#if pageDrawer}{@render docked(prefs.toolsActions, "tools", () => leaveTools(showActions))}{/if}
+    </div>
   </main>
 {:else if actionsPage && canAct}
   <ActionsPage snap={live.snapshot} {popout} replay={live.replay && !popout} onBack={leaveActions} />
@@ -643,7 +681,7 @@
     onBack={phoneOn || only ? undefined : () => showFleet(false)}
     section={phoneOn ? (section === "ops" ? "ops" : section === "hangar" ? "hangar" : "roster") : undefined}
     onSection={phoneOn ? (s) => goSection(s === "ops" ? "ops" : "fleet") : undefined}
-    actions={fleetDrawer ? fleetActions : undefined}
+    actions={pageDrawer ? fleetActions : undefined}
     actionsDock={prefs.fleetActions.dock}
   />
 {:else}
@@ -671,6 +709,10 @@
         <p>{t("app.waiting.game.detail", { message: agentSays ?? t("app.waiting.game.starting"), why })}</p>
       {/if}
     </section>
+    {#if toolWaits}
+      <!-- A session that still runs with the game closed: it can be ended, or updated, from here. -->
+      <div class="tool-waits" in:fade><PanelFrame title={toolName(toolWaits)} span={12}>{#snippet head()}<ToolsLink id={toolWaits!} tools={live.tools} />{/snippet}<ToolsPanel ctx={{ tools: live.tools, now, show: toolWaits }} /></PanelFrame></div>
+    {/if}
   {:else}
     {#if logOnly}
       <!-- In the Focus strip's row: it needs the ship's readings, which aren't there. -->
@@ -717,6 +759,11 @@
 
 </main>
 
+{/if}
+
+{#if contents.open && live.tools && !demo}
+  <!-- Update contents from the cockpit (decision 524.1). Here, so no change of layout closes it. -->
+  {#key contents.open}<ContentsDrawer tools={live.tools} {now} ship={contents.open.ship} capture={contents.open.capture} />{/key}
 {/if}
 
 {#if phoneOn && !editing && !themeEditing && !wording}
@@ -846,13 +893,44 @@
   .dash-row.with-actions.dock-bottom {
     grid-template-rows: minmax(0, 1fr) auto;
   }
-  .dash-row.with-actions.dock-left > :global(:last-child),
-  .dash-row.with-actions.dock-top > :global(:last-child) {
+  .dash-row:is(.dock-left, .dock-top) > :global(:is(.drawer, .rail)) {
     order: -1;
+  }
+  .tool-room {
+    min-width: 0;
+    min-height: 0;
+  }
+  /* In a window too low to share, the page scrolls and Actions stay in view, under the top bar. */
+  .tools-main:not(.frame, .phone) > .dash-row > :global(.drawer) {
+    position: sticky;
+    top: 60px;
+    align-self: start;
+    z-index: 3;
+  }
+  .tools-main:not(.frame, .phone) > .dash-row > :global(.drawer.side) {
+    height: calc(100dvh / var(--z, 1) - var(--safe-top) - var(--safe-bottom) - 68px);
+  }
+  .tools-main:not(.frame, .phone) > .dash-row.dock-bottom > :global(.drawer) {
+    top: auto;
+    bottom: 8px;
+    align-self: end;
+  }
+  /* Open along the top or bottom, Actions can leave a tool less than it lays itself out to: it keeps
+     that, and scrolls. */
+  .tool-room.low {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .tool-room.low > :global(.tools) {
+    min-height: 600px;
   }
   /* Room for the replay bar (it says how tall it is). */
   main.replay {
     padding-bottom: calc(var(--dock, 108px) + 18px);
+  }
+  .tool-waits {
+    width: min(480px, 100%);
+    margin: 12px auto 0;
   }
   .waiting {
     display: grid;

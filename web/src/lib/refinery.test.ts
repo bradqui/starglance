@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { showDefault, showWords } from "./lang/lang.svelte";
 import type { MLine } from "./mining";
 import type { Materials } from "./tools.svelte";
-import { byPlace, cscu, expected, left, lineName, materialSlots, matrix, namedIn, names, parseCscu, parseTime, withSetup, type NewJobForm, type RefineryState, type RJob, type RLine, type RStock, type SetupRead } from "./refinery";
+import { byPlace, cscu, expected, left, lineName, materialSlots, matrix, namedIn, names, parseCscu, parseTime, startable, withLines, withSetup, type NewJobForm, type RefineryState, type RJob, type RLine, type RShip, type RStock, type SetupRead } from "./refinery";
 
 const H = 3600000;
 const line = (what: string, amount: number, exp: number | null, quality: number | null = 600): RLine => ({ id: what, what, quality, amount, expected: exp, got: null });
@@ -103,4 +103,17 @@ describe("what was read on the terminal, in a new job", () => {
     const some = withSetup(typed, read({ lines: gold, complete: false }), ship);
     expect(some.lines["ore|Tin|363"], "the list goes on, and it may be there").toBeUndefined();
   });
+  it("changes only the lines when it's read against a ship again", () => {
+    const f = withLines({ ...typed, place: "Typed", cost: "9" }, read({ lines: gold }), ship);
+    expect({ ...f, lines: 0 }).toEqual({ ...typed, ship: "s1", place: "Typed", cost: "9", lines: 0 });
+    expect(Object.keys(f.lines).sort()).toEqual(["ore|Gold|553", "ore|Gold|892", "ore|Tin|363"]);
+    expect(withLines(f, read({ ship: "s2", lines: [], complete: false }), undefined).lines, "another ship's lines aren't kept").toEqual({});
+  });
+});
+
+it("offers the ships with ore first, then those that ore can be in, the last seen first", () => {
+  const some = (id: string, more: Partial<RShip> = {}, ore = 0): RShip => ({ id, name: id, aboard: false, lines: ore ? [{ what: "Gold", kind: "ore", quality: 500, amount: ore }] : [], ...more });
+  const ships = [some("freighter"), some("old", { quarry: true, seen: 1 }), some("new", { quarry: true, seen: 9 }), some("ore", {}, 3), some("in", { aboard: true }, 1), some("dust", { quarry: true, seen: 5 }, 0.001)];
+  expect(startable({ ...state([]), ships }).map((s) => s.ship.id)).toEqual(["in", "ore", "new", "dust", "old"]);
+  expect(startable({ ...state([]), ships: [some("freighter")] })).toEqual([]);
 });

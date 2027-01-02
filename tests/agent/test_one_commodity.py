@@ -10,7 +10,7 @@ from starglance.toolkit import Ask
 from starglance.toolledger import COMMODITY
 from starglance.toolmaterials import Goods, Material, Materials, as_goods, rare
 from starglance_shared import uex
-from starglance_shared.prices import HAND, PICKED, Price, Thing
+from starglance_shared.prices import HAND, MATERIALS, OTHER, PICKED, Catalog, Price, Thing
 
 from .test_finder import NOW, Uex, settled
 from .test_materials import FILES, GEM, METAL, ORE, SCRAP, STATION, add, by_hand
@@ -385,3 +385,17 @@ def test_a_line_of_a_list_by_the_old_spelling_leads_to_the_gem(two):
 def test_ore_isnt_called_ore_twice(book):
     assert add(book, "Shinium", "ore")["called"] == "Shinium (Raw)"
     assert as_goods("ore", "Pebblite (Ore)") == as_goods("ore", "Pebblite") == "Pebblite (Ore)"
+
+
+def test_what_shops_pay_under_the_second_name_isnt_lost():
+    """Decision 532.1, with 489.1's folding: once, however often it's said."""
+    first, second = (Thing(f"uex-c{n}", f"Example {n}", MATERIALS, OTHER) for n in (1, 2))
+    first.sells.append(Price(1, 10, NOW, "sell", "uex", 1))
+    second.sells.append(Price(1, 20, NOW, "sell", "uex", 1))
+    cat = Catalog([], [], materials=[first, second], clock=lambda: NOW)
+    for _ in range(2):
+        cat.fold({"uex-c2": "uex-c1"})
+        assert [x.price for x in cat.get("uex-c2").sells] == [10, 20]
+    cat.fold({})
+    assert [x.price for x in cat.get("uex-c1").sells] == [10]
+    assert [x.price for x in cat.get("uex-c2").sells] == [20]

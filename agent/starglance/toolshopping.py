@@ -45,13 +45,14 @@ import uuid
 from collections import Counter, defaultdict
 
 from starglance_shared.prices import CRAFT, LOOT, MATERIALS, SHIPS, Catalog, Thing, games_own, same
+from starglance_shared.refineries import Refineries
 
 from .errors import Did, Invalid, Names, did, plain, sentences
 from .toolblueprints import Known
-from .toolbought import PURCHASE, RENTED
+from .toolbought import RECEIVED, RENTED, WAY
 from .toolchanges import Changing, Said, Touched
 from .toolkit import Ask, Awaited, Meant, Wanted, where_said
-from .toolledger import COMMODITY, EPS, FITTED, Source, rounded, what_of
+from .toolledger import COMMODITY, EPS, FITTED, LOGGED, Source, rounded, what_of
 from .toolmaterials import QUALITY_MAX, Material
 
 MAX_AMOUNT = 9999
@@ -235,6 +236,11 @@ class Shopping(Changing):
         """The public price lists, joined, when this PC has them."""
         return getattr(getattr(ask.desk, "lists", None), "catalog", None)
 
+    @staticmethod
+    def _distances(ask: Ask) -> Refineries | None:
+        """How far places are, as Best refinery has it (decision 469.2)."""
+        return getattr(getattr(ask.desk, "lists", None), "refineries", None)
+
     # -- lists
 
     def _new_list(self, db: sqlite3.Connection, touched: Touched, name: str, t: int) -> str:
@@ -299,6 +305,9 @@ class Shopping(Changing):
                 "UPDATE needs_lists SET state = ?, closed = ? WHERE id = ?",
                 ("done" if done else "open", t if done else None, lid),
             )
+            # Opened again too: an older version finishes one and leaves it active, and by now
+            # another can be.
+            self._mark(db, row, False)
             if done:
                 said = did("{list} finished.", "shopping.did_list_finished", list=row["name"])
             else:
@@ -306,6 +315,42 @@ class Shopping(Changing):
             return Said(said, "list", lid, {"done": done}, lid)
 
         return self._change("list_done", work)
+
+    def do_list_active(self, ask: Ask) -> dict:
+        """The list the cockpit shows, one at a time; or none (decision 533.1)."""
+        row, active = self._list(ask.text("list")), ask.body.get("active")
+        if not isinstance(active, bool):
+            raise Invalid("Bad request.", "request.bad")
+        if active and row["state"] != "open":
+            raise Invalid("Open this list again first.", "shopping.reopen_first")
+
+        def work(db, touched, t):
+            for r in self._lists():
+                on = active and r["id"] == row["id"]
+                if on != self._active(r):
+                    touched("needs_lists", r["id"])
+                    self._mark(db, r, on)
+            lid = touched("needs_lists", row["id"])
+            if active:
+                said = did("{list} is active.", "shopping.did_list_active", list=row["name"])
+            else:
+                said = did(
+                    "{list} is no longer active.", "shopping.did_list_inactive", list=row["name"]
+                )
+            return Said(said, "list", lid, {"active": active}, lid)
+
+        return self._change("list_active", work)
+
+    @staticmethod
+    def _active(row: sqlite3.Row) -> bool:
+        """An older version keeps it and goes by nothing of it."""
+        return row["state"] == "open" and json.loads(row["details"]).get("active") is True
+
+    @staticmethod
+    def _mark(db: sqlite3.Connection, row: sqlite3.Row, on: bool) -> None:
+        own = {k: v for k, v in json.loads(row["details"]).items() if k != "active"}
+        details = json.dumps(own | ({"active": True} if on else {}))
+        db.execute("UPDATE needs_lists SET details = ? WHERE id = ?", (details, row["id"]))
 
     def do_list_remove(self, ask: Ask) -> dict:
         """What was got for it stays yours, free for another list."""
@@ -750,7 +795,7 @@ class Shopping(Changing):
         out = []
         for h, n in self.ledger.spare("item"):
             if n >= 1:
-                out.append((self._what(h), int(n), where_said(**self._whereabouts(h))))
+                out.append((self._what(h), int(n), where_said(**self.ledger.whereabouts(h))))
         return out
 
     def listed(
@@ -1514,8 +1559,9 @@ class Shopping(Changing):
     # -- what the game's log says you bought (``toolbought.py``)
 
     def wants(self, what: tuple[str, str], unit: str) -> list[Wanted]:
-        """The open lists' lines for exactly this item, by the game's id: the list you're
-        working on first, then the oldest. Not a line that wants a quality: a shop says none."""
+        """The open lists' lines for exactly this item, by the game's id: the active list first,
+        else the one you're working on, then the oldest. Not a line that wants a quality: a shop
+        says none."""
         bought = self.sessions.bought
         piece = bought.piece(what[1], what[0]) if unit == "count" and what[1] else None
         is_ = bought.materials.of(what[1], what[0]) if unit == "SCU" and what[1] else None
@@ -1547,7 +1593,9 @@ class Shopping(Changing):
         return [w for lid in sorted(out, key=lambda x: x != now) for w in out[lid]]
 
     def _working_on(self) -> str | None:
-        """The open list that was changed last."""
+        """The active list, else the open one that was changed last."""
+        if (active := next((r["id"] for r in self._lists() if self._active(r)), None)) is not None:
+            return active
         row = self.db.execute(
             "SELECT l.id FROM events e LEFT JOIN needs n ON e.subject = 'need' "
             "AND n.id = e.subject_id JOIN needs_lists l ON l.state = 'open' "
@@ -1583,7 +1631,7 @@ class Shopping(Changing):
         row = shop.one(ask.text("purchase"))
         own, item = shop.own(row), shop.item(row)
         name = (shop.good(item) or {}).get("name")
-        if row["type"] != PURCHASE or own.get("answer") == RENTED:
+        if row["type"] not in RECEIVED or own.get("answer") == RENTED:
             raise Invalid("Marked as rented or removed earlier.", "shopping.said_not_yours")
         if not any(w.line == need["id"] for w in self.wants((item, name or ""), own["unit"])):
             raise Invalid("No longer needed on that list.", "shopping.line_doesnt_want")
@@ -1745,7 +1793,7 @@ class Shopping(Changing):
         return {
             "id": h["id"],
             "n": self._shown(n, h["unit"]),
-            **self._whereabouts(h),
+            **self.ledger.whereabouts(h),
             "by": self.details(h).get("by"),
             "price": self.details(h).get("price"),
             "quality": h["quality"],
@@ -1755,33 +1803,31 @@ class Shopping(Changing):
         }
 
     def _paid(self, h: sqlite3.Row) -> dict:
-        """What a purchase in the game's log says of an entry nobody said it of: that it was
-        bought, and what each cost."""
+        """What the game's log says of an entry nobody said it of: that it was bought, and what
+        each cost, or that it was looted or picked up."""
         if self.details(h).get("price") is not None:
             return {}
         paid = n = 0.0
+        ways: dict[str, float] = {}
         for s, amount in self.ledger.came(h["id"]).items():
-            row = self._purchase(s.id) if s.kind == "purchase" else None
-            if row is not None:
+            row = self._logged(s.id) if s.kind in LOGGED else None
+            way = WAY[row["type"]] if row is not None else None
+            if way == "bought":
                 paid += row["amount"] / self.sessions.bought.own(row)["n"] * amount
                 n += amount
-        return {"by": "bought", "price": round(paid / n, 4)} if n > EPS else {}
+            elif way is not None:
+                ways[way] = ways.get(way, 0.0) + amount
+        if n > EPS:
+            return {"by": "bought", "price": round(paid / n, 4)}
+        way = max(ways, key=ways.__getitem__, default=None)
+        return {"by": way} if way is not None else {}
 
-    def _purchase(self, rid: str) -> sqlite3.Row | None:
+    def _logged(self, rid: str) -> sqlite3.Row | None:
         """One the game's log told of; None for what was entered as bought."""
         try:
             return self.sessions.bought.one(rid)
         except ValueError:
             return None
-
-    def _whereabouts(self, h: sqlite3.Row) -> dict:
-        """Where an entry is: its place, or that of what it's in, and the name of that."""
-        inside, at = None, h
-        while at is not None and at["container_id"] and at["place"] is None:
-            at = self.ledger.entry(at["container_id"])
-            if at is not None:
-                inside = inside or at["name"]
-        return {"place": at["place"] if at is not None else None, "inside": inside}
 
     def _coming(self, need: sqlite3.Row, ore: list[sqlite3.Row], least: int | None) -> list[dict]:
         """Ore you have that refines into a material: on its way, and counted for nothing yet."""
@@ -1797,7 +1843,7 @@ class Shopping(Changing):
                     "id": h["id"],
                     "n": rounded(h["amount"]),
                     "quality": h["quality"],
-                    **self._whereabouts(h),
+                    **self.ledger.whereabouts(h),
                     "refining": job is not None,
                     "ready": job["ready_at"] if job is not None else None,
                 }
@@ -1954,7 +2000,7 @@ class Shopping(Changing):
         weighed = WEIGHED if kinds & {*WEIGHED} else ()
         spare = self.ledger.spare(*{*THINGS, *weighed, *kinds}) if needs else []
         ore = self.ledger.entries(ORE) if MATERIAL in kinds else []
-        known = self.sessions.blueprints.known() if needs else Known({}, {})
+        known = self.sessions.blueprints.known() if needs else Known({}, {}, [])
         lists = []
         for r in self._lists():
             rows = needs[r["id"]]
@@ -1972,6 +2018,7 @@ class Shopping(Changing):
                     "id": r["id"],
                     "name": r["name"],
                     "done": r["state"] == "done",
+                    "active": self._active(r),
                     "closed": r["closed"],
                     "lines": lines,
                     "materials": materials,
@@ -2035,6 +2082,10 @@ class Shopping(Changing):
             if catalog is not None
             else {}
         )
+        if (ways := self._distances(ask)) is not None:
+            for o in offers.values():
+                if (away := ways.apart(where, o["at"])) is not None:
+                    o["away"] = away
         cost = sum(
             offers[key]["price"] * offers[key]["buys"]
             for key, _, _, _ in wants

@@ -6,7 +6,10 @@
   import { price } from "../../../lib/finder.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
   import { totalRows, wantsSaid, type DockShip } from "../../../lib/spacedock";
+  import { fold, folds } from "../../../lib/dockfolds.svelte";
   import T from "../../T.svelte";
+  import Fold from "./Fold.svelte";
+  import MiningLasers from "./MiningLasers.svelte";
 
   let { ship, waits, onlist }: { ship: DockShip; /** Said in place of what it takes. */ waits: Snippet | null; /** Opens what it takes, to put on a list; null where lists can't be changed. */ onlist: (() => void) | null } = $props();
   const rows = $derived(totalRows(ship.totals, ship.stock));
@@ -16,16 +19,19 @@
 </script>
 
 <div class="totals">
-  <dl>
-    {#each rows as r (r.key)}
-      <div>
-        <dt>{r.label}</dt>
-        <dd class="num">{r.value}{#if r.diff}<span class="diff" class:good={r.beside > 0} class:bad={r.beside < 0}>{r.diff}</span>{/if}</dd>
-      </div>
-    {/each}
-    {#if uncounted}<div title={why}><dt>{t("spacedock.totals.uncounted")}</dt><dd class="num">{uncounted}</dd></div>{/if}
-  </dl>
-  {#if uncounted}<p class="note why">{why}</p>{/if}
+  <Fold label={t("spacedock.totals.title")} folded={folds.totals} said={rows.slice(0, 3).map((r) => `${r.label} ${r.value}`).join(" · ")} changed={rows.some((r) => r.diff)} onfold={() => fold("totals")}>
+    <dl>
+      {#each rows as r (r.key)}
+        <div>
+          <dt>{r.label}</dt>
+          <dd class="num">{r.value}{#if r.diff}<span class="diff" class:good={r.beside > 0} class:bad={r.beside < 0}>{r.diff}</span>{/if}</dd>
+        </div>
+      {/each}
+      {#if uncounted}<div title={why}><dt>{t("spacedock.totals.uncounted")}</dt><dd class="num">{uncounted}</dd></div>{/if}
+    </dl>
+    {#if uncounted}<p class="note why">{why}</p>{/if}
+  </Fold>
+  {#if ship.heads.length}<MiningLasers heads={ship.heads} />{/if}
   {#if waits}{@render waits()}
   {:else}
     <div class="note takes">

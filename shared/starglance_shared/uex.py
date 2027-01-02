@@ -17,6 +17,7 @@ from .prices import (
     MISSPELLED,
     OTHER,
     PICKED,
+    SELL,
     SHIPS,
     Catalog,
     Patch,
@@ -57,7 +58,12 @@ PATHS = {
 }
 """What to ask UEX for where that isn't the list's name. It gives distances for one system at a
 time. All of them are always asked for, so where the player is doesn't show."""
-ADDED = {"terminals": "orbit", "commodities": "mined"}
+ADDED = {
+    "terminals": "orbit",
+    "commodities": "mined",
+    "items_prices_all": "sell",
+    "commodities_prices_all": "sell",
+}
 """What a list's rows had no room for in an earlier version: a kept copy without it is out of
 date."""
 SHOPS = tuple(LISTS)[:6]
@@ -195,6 +201,7 @@ def _price(id_key: str, price_key: str) -> Callable[[dict], dict | None]:
             "id": _int(r.get(id_key)),
             "at": _int(r.get("id_terminal")),
             "price": price,
+            "sell": _int(r.get("price_sell")),  # what the shop pays for one; 0: it isn't said
             "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
             "name": _text(r, "item_name", "vehicle_name"),
             "game": _text(r, "item_uuid"),
@@ -205,16 +212,20 @@ def _price(id_key: str, price_key: str) -> Callable[[dict], dict | None]:
 
 
 def _good(r: dict) -> dict | None:
-    """A commodity where it can be bought. Its price is for 1 SCU; ``box``: the smallest it's
-    sold in, 1 where UEX doesn't say."""
-    price = _int(r.get("price_buy"))
-    if price <= 0:
+    """A commodity where it can be bought (``at``) or sold (``to``); 0 is nowhere, which an older
+    version that reads a kept copy leaves out. Its prices are for 1 SCU; ``box``: the smallest
+    it's sold in, 1 where UEX doesn't say."""
+    price, sell = max(_int(r.get("price_buy")), 0), max(_int(r.get("price_sell")), 0)
+    if not price and not sell:
         return None
+    shop = _int(r.get("id_terminal"))
     sizes = [int(s) for s in re.findall(r"\d+", _text(r, "container_sizes")) if int(s) > 0]
     return {
         "id": _int(r.get("id_commodity")),
-        "at": _int(r.get("id_terminal")),
+        "at": shop if price else 0,
         "price": price,
+        "to": shop if sell else 0,
+        "sell": sell,
         "t": _int(r.get("date_modified")) or _int(r.get("date_added")),
         "name": _text(r, "commodity_name"),
         "box": min(sizes, default=1),
@@ -387,6 +398,8 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
             cat = cats.get(p["cat"]) or {"section": "Other", "name": "Other"}
             thing = things[tid] = Thing(tid, p["name"], cat["section"], cat["name"])
         thing.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE))
+        if p.get("sell", 0) > 0:
+            thing.sells.append(Price(p["at"], p["sell"], p["t"], SELL, SOURCE))
     vehicles = {v["id"]: v for v in lists.get("vehicles", [])}
     ids = _ids(list(vehicles.values()), "v")
     for name, way in (
@@ -427,9 +440,14 @@ def catalog(lists: dict[str, list[dict]], **kw) -> Catalog:
         if c["id"] not in twice
     }
     for p in lists.get("commodities_prices_all", []):
-        if p["at"] in shops and p["name"] and p["id"] not in twice:
+        here, to = p["at"] in shops, p.get("to") in shops
+        if (here or to) and p["name"] and p["id"] not in twice:
             tid = f"{SOURCE}-c{p['id']}"
             good = goods.setdefault(p["id"], Thing(tid, p["name"], MATERIALS, OTHER))
+            if to:
+                good.sells.append(Price(p["to"], p["sell"], p["t"], SELL, SOURCE, 1))
+            if not here:
+                continue
             sizes = tuple(p.get("boxes", ()))  # not in a copy kept by an older version
             good.offers.append(Price(p["at"], p["price"], p["t"], "buy", SOURCE, p["box"], sizes))
     days = next((r["days"] for r in lists.get("data_parameters", [])), None)

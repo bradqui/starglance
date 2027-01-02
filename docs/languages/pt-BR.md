@@ -73,7 +73,7 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | craft / recipe / blueprint | fabricar / receita / projeto |
 | Blueprints (the Ledger's page) / not owned | Projetos / Faltando |
 | buy / rent / shop | comprar / alugar / loja |
-| Bought (the Ledger's page) / purchase | Compras / compra |
+| Received (the Ledger's page) / purchase | Recebidos / compra |
 | tracked / What's tracked | rastreado, "rastreamento ligado" / O que é rastreado |
 | rented / rental | de aluguel, alugado / aluguel |
 | remove (a purchase) / restore | remover compra / Restaurar |
@@ -82,9 +82,10 @@ The form of address is "você". Spelling and vocabulary are Brazil's (tela, arqu
 | reputation / faction | reputação / facção |
 | rank (a faction's, in the game) / not set | nível / não definido |
 | the game's log / the game's files | o log do jogo / os arquivos do jogo |
-| History (Bought and Gone) | Histórico |
+| History (Received and Gone) | Histórico |
 | a list wants it | uma lista precisa |
 | to loot / looted / loot (the noun) | saquear / saqueado / saque |
+| picked up by hand, off a rack or the ground (not looted) | recolhido |
 | price lists | tabelas de preços |
 | item / material (for crafting) / commodity | item / material / commodity |
 | used / sold / handed in / lost | usado / vendido / entregue / perdido |
@@ -197,14 +198,14 @@ Spacedock's loadouts, liveries, a loadout's totals, and the one question about F
 The Ledger's pages Bought, What's tracked, Blueprints, and Reputation, the question after a sale, and "pod" in place of "bag" were added on 2026-12-28, by a machine too:
 
 54. **"cápsula" for a mining pod, everywhere,** as the game says ("cápsula de minérios") and as Spacedock already did. The word is feminine where "saco" was masculine, so what agrees with it changed too: "Quantas", "Nenhuma", "Todas", "Está vazia.", "O conteúdo dela", "Cápsulas vazias para pôr no suporte". "CÁPS." is what fits on the Ledger's small tile.
-55. **"Compras" for the page Bought** and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Compras", "Voltar para Compras", "Compras e Não são mais seus mostram tudo."
+55. **"Recebidos" for the page Received,** which lists what you bought and looted, and "compra" for a purchase. The page's name goes into sentences as it stands: "de volta em Recebidos", "Voltar para Recebidos", "Recebidos e Não são mais seus: sem limite."
 56. **"rastreado" for tracked,** the word the file has for a tracked contract. Where a name of unknown gender comes first, the line says "rastreamento ligado" or "rastreamento desligado" ("{kind}: rastreamento ligado de agora em diante."), and the page is "O que é rastreado".
 57. **"Comigo" for the place On me,** and "com você" where the player is spoken to ("agora com você"). One line is turned so it can't read as "like you": "Nada parecido entre o que está com você."
 58. **"Remover compra" for a purchase that failed,** and "Restaurar" to restore it; a sale that's taken back is "Venda desfeita".
 59. **"De aluguel" for rented** on the small mark and after a name, "Compra ou aluguel?" for "Bought or rented?", and "Compra" beside "Aluguel" as its answers: none of them needs the gender of a ship or a vehicle.
 60. **"nível" for a faction's rank,** as the game's reputation says ("Nível 1"), while an org's rank stays "patente". A rank you haven't said is "não definido".
 61. **"commodity" for a commodity,** the game's own word ("Commodities" on its shops). "Mercadoria" was the other choice.
-62. **The 14 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Peças e armas para naves", "Pinturas", "Armaduras e trajes de baixo", and "Utensílios" as the game says, "Contêineres e aparelhos" (not "equipamento", which is a loadout). A sentence never agrees with a kind's name: "{name}: tipo não rastreado", "o rastreamento de {name} está ligado", "Agora segue o próprio tipo: {name}."
+62. **The 15 kinds of goods** (`told.kind.*`, `ledger.bought.within.*`): "Peças e armas para naves", "Pinturas", "Armaduras e trajes de baixo", and "Utensílios" as the game says, "Contêineres e aparelhos" (not "equipamento", which is a loadout). A sentence never agrees with a kind's name: "{name}: tipo não rastreado", "o rastreamento de {name} está ligado", "Agora segue o próprio tipo: {name}."
 63. **What a list wants** is "o que uma lista precisa" ("Uma lista precisa", "Essa linha não precisa mais disso.").
 64. **Who asks:** "O Starglance pergunta porque…" and "De agora em diante, o Starglance pergunta sobre…", where English says "You're asked".
 65. **Reputation's lines:** "Faltam ~350 para {rank}", "Você já deveria ser {rank}.", "O log do jogo tem este, de hoje.", "{n} partilhados" for what shared contracts gave, where "compartilhados" is too long for the row, and "compartilhado" everywhere else.

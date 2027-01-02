@@ -3,12 +3,12 @@
 .shop {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
   min-width: 0;
   min-height: 0;
 }
 .shop.page {
   flex: 1;
+  position: relative; /* the result line lies over its foot (Said.svelte) */
 }
 .shop .wait,
 .shop .none {
@@ -83,7 +83,6 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--gap);
 }
 .shop .cols.open {
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -95,12 +94,7 @@
   grid-template-columns: 230px minmax(0, 1.15fr) minmax(0, 1fr);
 }
 .shop .card {
-  min-width: 0;
   min-height: 0;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 12px;
 }
 .shop .side,
 .shop .detail {
@@ -378,7 +372,8 @@
   width: 24px;
   height: 24px;
 }
-/* How to get it, each way in its color, always with its word. */
+/* How to get it, each way with its icon and in its color, always with its word
+   (WayChip.svelte, decision 528.1). */
 .shop .tags {
   display: flex;
   flex-wrap: wrap;
@@ -399,35 +394,38 @@
 .shop .waychip.listed {
   --way: var(--accent);
 }
-.shop .waychip.buy,
-.shop .waychip.rent,
-.shop .waychip.craft,
-.shop .waychip.mine,
-.shop .waychip.loot,
+.shop .waychip[class*="act-"],
 .shop .waychip.listed {
   color: color-mix(in srgb, var(--way) 60%, var(--text));
   border-color: color-mix(in srgb, var(--way) 40%, transparent);
   background: color-mix(in srgb, var(--way) 13%, transparent);
 }
 /* Bold fills its status chips and leaves the rest gray: these are filled too. */
-[data-design="bold"] .shop .chip.chip.chip.waychip:is(.buy, .rent, .craft, .mine, .loot, .listed) {
+[data-design="bold"] .shop .chip.chip.chip.waychip:is([class*="act-"], .listed) {
   background: color-mix(in srgb, var(--way) 26%, var(--bg-2));
   color: color-mix(in srgb, var(--way) 45%, var(--text));
 }
-.shop .waychip.buy {
-  --way: var(--data);
+.shop .act-buy,
+.shop .act-rent {
+  --way: var(--act-buy);
 }
-.shop .waychip.rent {
-  --way: var(--nav);
+.shop .act-sell {
+  --way: var(--act-sell);
 }
-.shop .waychip.mine {
-  --way: var(--good);
+.shop .act-loot {
+  --way: var(--act-loot);
 }
-.shop .waychip.loot {
-  --way: color-mix(in srgb, var(--nav) 45%, var(--bad));
+.shop .act-mine {
+  --way: var(--act-mine);
 }
-.shop .waychip.craft {
-  --way: var(--accent-2);
+.shop .act-craft {
+  --way: var(--act-craft);
+}
+.shop .act-print {
+  --way: var(--act-print);
+}
+.shop .act-own {
+  --way: var(--act-own);
 }
 .shop .more {
   grid-column: 1 / -1;

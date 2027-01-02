@@ -5,6 +5,8 @@ import json
 
 import pytest
 from starglance.buying import Bought, Sold
+from starglance.errors import Invalid
+from starglance.looting import Looted, Picked
 from starglance.toolkit import Ask
 from starglance_shared import uex
 from starglance_shared.prices import Thing
@@ -82,6 +84,58 @@ def test_a_purchase_ticks_the_line_that_wants_it(shop):
     ]
 
 
+def loot(shop: Shop, n: int = 1) -> str:
+    shop.tools.looted(Looted(shop.tick(), "example_shield", n, place="Example Outpost"))
+    return row(shop)["id"]
+
+
+def with_classes(shop: Shop) -> None:
+    """The log has only a thing's class, when it's loot."""
+    shop.tools.bought.know(GOODS | {SHIELD_ID: GOODS[SHIELD_ID] | {"cls": "Example_Shield"}})
+
+
+def test_loot_ticks_the_line_that_wants_it_and_cost_nothing(shop):
+    with_classes(shop)
+    shop.add(SHIELD, 3)
+    loot(shop, 2)
+    line = shop.line(SHIELD)
+    assert (line["met"], line["left"]) == (2, 1)
+    (got,) = line["got"]
+    assert (got["n"], got["place"], got["by"], got["price"]) == (2, "On me", "looted", None)
+    assert not got["entered"] and shop.view()["spent"] == 0
+    buy(shop)
+    assert {(h["by"], h["price"]) for h in shop.line(SHIELD)["got"]} == {
+        ("looted", None),
+        ("bought", 4200),
+    }
+
+
+def test_loot_is_asked_about_where_purchases_are(shop):
+    with_classes(shop)
+    ledger(shop, "track_kind", kind="parts", on=False)
+    ledger(shop, "for_lists", how="ask")
+    shop.add(SHIELD, 2)
+    rid = loot(shop)
+    line = shop.line(SHIELD)
+    assert line["met"] == 0 and row(shop)["wanted"][0]["need"] == line["id"]
+    shop.do("count", need=line["id"], purchase=rid)
+    assert shop.line(SHIELD)["met"] == 1 and shop.line(SHIELD)["got"][0]["by"] == "looted"
+    ledger(shop, "not_for_list", id=loot(shop))
+    assert shop.line(SHIELD)["met"] == 1 and not row(shop)["wanted"]
+    ledger(shop, "not_bought", id=rid)
+    assert shop.line(SHIELD)["met"] == 0
+    with pytest.raises(Invalid):
+        shop.do("count", need=line["id"], purchase=rid)
+
+
+def test_loot_of_no_known_quality_is_not_for_a_line_that_wants_one(shop):
+    with_classes(shop)
+    shop.tools.tool("shopping")._least = lambda need, asked: 500
+    shop.add(SHIELD, 1)
+    loot(shop)
+    assert shop.line(SHIELD)["met"] == 0
+
+
 def test_more_than_the_line_wants_is_free_for_another(shop):
     shop.add(SHIELD, 1)
     buy(shop, n=3)
@@ -98,6 +152,28 @@ def test_the_list_youre_working_on_counts_first_then_the_oldest(shop):
     assert met() == [0, 1, 0]
     buy(shop, n=2)
     assert met() == [1, 1, 1]
+
+
+def test_the_active_list_counts_before_the_one_youre_working_on(shop):
+    """What the cockpit shows is what you shop for (decision 533.1)."""
+    first, second = (new_list(shop, x) for x in ("First", "Second"))
+    shop.do("list_active", list=second, active=True)
+    shop.do("amount", need=shop.line(SHIELD, first)["id"], amount=1)
+    buy(shop)
+    assert [shop.line(SHIELD, x)["met"] for x in (first, second)] == [0, 1]
+
+
+def test_a_list_opened_again_isnt_active_beside_another(shop):
+    """An older version finishes one and leaves its mark, as it knows nothing of it."""
+    first, second = (new_list(shop, x) for x in ("First", "Second"))
+    shop.do("list_active", list=first, active=True)
+    with shop.tools.store.write() as db:
+        db.execute("UPDATE needs_lists SET state = 'done', closed = 1 WHERE id = ?", (first,))
+    active = lambda: [x["name"] for x in shop.s.state()["lists"] if x["active"]]  # noqa: E731
+    assert active() == []
+    shop.do("list_active", list=second, active=True)
+    shop.do("list_done", list=first, done=False)
+    assert active() == ["Second"]
 
 
 def test_a_finished_list_wants_nothing(shop):
@@ -449,3 +525,17 @@ def test_iron_typed_as_a_commodity_is_the_metal_a_list_wants(shop):
     shop.do("use", need=line["id"], holding=line["have"][0]["id"])
     line = shop.line("Titanium")
     assert (line["met"], line["left"]) == (0.003, 0.001)
+
+
+def test_what_you_picked_up_is_for_a_list_once_you_say_it_is_new(shop):
+    """Decision 510.1: the list wants it, so it's asked about, in the Ledger or on the list."""
+    with_classes(shop)
+    shop.add(SHIELD, 1)
+    shop.tools.looted(Picked(shop.tick(), "example_shield", place="Example Outpost"))
+    came = row(shop)
+    assert came["asks"] and [w["n"] for w in came["wanted"]] == [1] and not came["entries"]
+    assert shop.line(SHIELD)["met"] == 0
+    shop.do("count", need=came["wanted"][0]["need"], purchase=came["id"])
+    line = shop.line(SHIELD)
+    assert line["met"] == 1 and [h["by"] for h in line["got"]] == ["picked_up"]
+    assert not row(shop)["asks"] and not row(shop)["wanted"]

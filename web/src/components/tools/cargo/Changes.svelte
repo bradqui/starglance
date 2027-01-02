@@ -1,12 +1,12 @@
 <script lang="ts">
   // What can be said of one thing no other tool runs (decision 356.4): moved, used, sold, lost,
   // still there, entered by mistake; and of any ship of yours, whichever tool added it (380.4):
-  // moved, renamed, destroyed, still there, removed. What you bought has the same, on its own page and
-  // the purchase's (410.4), and its likely places are one press each (408.1): the game's log doesn't say
+  // moved, renamed, destroyed, still there, removed. What you bought or looted has the same, on its own page and
+  // the one in Received (410.4), and its likely places are one press each (408.1): the game's log doesn't say
   // where it went. With nothing to ask, a button does it at once: the result
   // line has Undo. Only one question is open at a time.
   import { untrack } from "svelte";
-  import { likely, type Place } from "../../../lib/bought";
+  import { likely, type Place, type Way } from "../../../lib/bought";
   import { aboard, amount, holds, inside, onMe, placeSaid, samePlace, title, weighed, whereSaid, type Thing } from "../../../lib/cargo";
   import { cargo, changeCargo } from "../../../lib/cargo.svelte";
   import { t } from "../../../lib/lang/lang.svelte";
@@ -19,7 +19,7 @@
   import Amount from "../shopping/Amount.svelte";
   import WhereTo, { type To } from "./WhereTo.svelte";
 
-  let { thing, all, ships, here, from, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; here: string; /** Where it was bought, null when nobody knows; left out when it wasn't. */ from?: string | null; onchanged: (id: string | null) => void } = $props();
+  let { thing, all, ships, here, from, way, onchanged }: { thing: Thing; all: Thing[]; ships: Thing[]; here: string; /** Where it was bought or looted, null when nobody knows; left out when it was neither. */ from?: string | null; /** Which of them; left out: bought. */ way?: Way; onchanged: (id: string | null) => void } = $props();
 
   type What = "move" | "rename" | "used" | "sold" | "lost" | "destroyed" | "forget";
   /** What became of it: these only change the records, so they stand under "Mark as" (452.1). */
@@ -41,11 +41,11 @@
   /** The ships it can go in: never itself. One it's inside of already is where it is. */
   const others = $derived(ships.filter((s) => s.id !== thing.id && s.id !== thing.in));
 
-  /** What was bought says where it is with one press, so it has no Move beside that. */
+  /** What was bought or looted says where it is with one press, so it has no Move beside that. */
   const bought = $derived(from !== undefined);
-  const spots = $derived(bought ? likely(thing, from ?? null, ships.filter((s) => s.id !== thing.id)) : []);
+  const spots = $derived(bought ? likely(thing, from ?? null, ships.filter((s) => s.id !== thing.id), way) : []);
   const elsewhere = $derived(bought && !spots.some((x) => x.on) && !!(thing.place || thing.in));
-  const unsaid = $derived(!!from && !thing.in && samePlace(thing.place, from));
+  const unsaid = $derived(way === "bought" && !!from && !thing.in && samePlace(thing.place, from));
 
   let open = $state<What | null>(null);
   let n = $state(1);
@@ -122,7 +122,7 @@
   /** The game has no way to sell a ship, and one that's destroyed is claimed again (decision 380.2). */
   const choices = $derived(CHOICES.filter((c) => !((bought || inPod) && c === "move") && !(pod && full && (c === "used" || c === "sold")) && (ship ? c === "move" || c === "rename" || (c === "destroyed" && thing.mine) : c !== "rename" && c !== "destroyed")));
   const marks = $derived(choices.filter((c) => MARKS.includes(c)));
-  const removing = $derived(ship ? t("ledger.change.remove.title_ship") : bought ? t("ledger.change.remove.title_bought", { tool: toolName("cargo"), bought: t("ledger.bought.title") }) : t("ledger.change.remove.title"));
+  const removing = $derived(ship ? t("ledger.change.remove.title_ship") : bought ? t("ledger.change.remove.title_received", { tool: toolName("cargo"), received: t("ledger.received.title") }) : t("ledger.change.remove.title"));
   /** What becomes of what's in a ship that goes: one whole sentence for each outcome. */
   const goes = $derived.by(() => {
     if (rest === "along") {
@@ -260,7 +260,7 @@
   }
   :global(html.phone) form,
   :global(html.phone) .still {
-    scroll-margin-bottom: calc(var(--phone-nav-h, 0px) + 84px); /* the result line, two lines of it */
+    scroll-margin-bottom: calc(var(--foot) + 84px); /* the result line, two lines of it */
   }
   .fields {
     display: grid;

@@ -75,6 +75,7 @@ class Game(GameDbFile):
         ini = "\n".join(f"{k}={v}" for k, v in self.said.items())
         out = goods.extract(self.bytes(), ini)
         self.left = out["left"]
+        self.classes = {i: x.pop("cls") for i, x in out["goods"].items() if "cls" in x}
         return out["goods"]
 
 
@@ -90,6 +91,7 @@ def test_a_thing_goes_by_its_id_with_a_name_and_a_kind(g):
         cooler: {"name": "Chilly", "kind": "parts"},
         odd: {"name": "Whatsit", "kind": "rest"},
     }, "a type nobody sorted is still there"
+    assert g.classes == {cooler: "thing_0", odd: "thing_1"}, "the log has only that of loot"
     assert cooler == cooler.lower()
 
 
@@ -154,6 +156,27 @@ def test_whats_had_one_by_one_is_marked(g, type_, graded, linked, cls, marks):
     assert g.read()[thing].keys() - {"name", "kind"} == marks
 
 
+def test_a_commodity_had_by_the_piece_is_of_a_kind_of_its_own(g):
+    """By the files alone: what it's made of, or a commodity by exactly its name."""
+    matter = g.material("Example Matter")
+    g.material("Example Root")
+    fang = g.item("Example Fang", "Misc", "Harvestable", graded=False, of=matter)
+    root = g.item("Example Root", "Misc", "Harvestable", cls="Example_Root")
+    fruit = g.item("Example Fruit", "Food", "Harvestable", cls="Example_Fruit", graded=True)
+    favor = g.item("Example Favor", "Misc", "Harvestable", cls="Example_Favor")
+    tank = g.item("Example Root", "FuelTank", "Fuel", cls="Example_Tank")
+    shell = g.item("Example Shell", "Misc", "Harvestable", cls="Harvestable_Example")
+    gift = g.item("Example Gift", "Misc", "Harvestable", cls="Harvestable_Special_Gift")
+    g.material("Example Gift")
+    part = g.item("Example Part", "Cooler", cls="Harvestable_Cooler")
+    read = g.read()
+    assert [read[x]["kind"] for x in (fang, root, fruit)] == [goods.PICKED] * 3
+    assert (read[favor]["kind"], read[tank]["kind"]) == ("rest", "parts")
+    assert read[shell]["kind"] == goods.PICKED, "it grows there, and is no commodity (526.1)"
+    assert (read[gift]["kind"], read[part]["kind"]) == ("rest", "parts"), "an event's isn't"
+    assert read[matter]["kind"] == "trade"
+
+
 def test_what_has_no_real_name_is_only_counted(g):
     g.item(None, "Cooler")
     g.item("<= PLACEHOLDER =>", "Cooler")
@@ -200,7 +223,13 @@ def test_the_kinds(type_, sub, cls, kind):
 
 
 def test_every_kind_is_one_the_player_can_choose():
-    used = {*goods.TYPES.values(), *goods.FAMILIES.values(), *goods.PARTS.values(), "rest"}
+    used = {
+        *goods.TYPES.values(),
+        *goods.FAMILIES.values(),
+        *goods.PARTS.values(),
+        goods.PICKED,
+        "rest",
+    }
     assert used == set(SORTS)
     off = {"ammo", "meds", "food", "wear", "decor", "trade", "rest"}
     assert {k for k, s in SORTS.items() if not s.on} == off

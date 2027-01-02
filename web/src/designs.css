@@ -53,12 +53,24 @@ html[data-design="bold"] body,
   background-attachment: scroll;
 }
 
+/* Each design fills a panel in its own way: a gradient, or so the page shows through. Spacedock's
+   ship stays in view on a phone while its panel scrolls by under it (DockStage), so what's behind
+   it has to hide that and still look like the panel. So each design has a flat fill that nothing
+   shows through (--solid), and such a panel wears it too: a gradient as long as the page could
+   only match it in one place. */
+
 /* ---------------------------------------------------------------- Precision */
 
 @scope ([data-design="precision"]) to ([data-design]) {
   .panel-frame.panel-frame.panel-frame.panel-frame {
     background: linear-gradient(180deg, var(--panel-2), var(--panel));
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent);
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    --solid: color-mix(in srgb, var(--panel-2), var(--panel));
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(> .stage.stay) {
+    background: var(--solid);
   }
   .panel-frame .panel-title.panel-title.panel-title::before {
     height: 11px;
@@ -97,6 +109,12 @@ html[data-design="bold"] body,
     box-shadow:
       0 14px 34px var(--glass-shadow),
       inset 0 1px 0 var(--glass-line);
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    --solid: color-mix(in srgb, var(--panel-2) var(--glass-solid, 52%), var(--bg));
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(> .stage.stay) {
+    background: var(--solid);
   }
   .panel-frame .panel-title.panel-title.panel-title {
     font-family: var(--font);
@@ -246,8 +264,7 @@ html.fx[data-deco~="hex"][data-design="glass"] .panel-frame.panel-frame.panel-fr
   .panel-frame.panel-frame.panel-frame.panel-frame,
   .topbar.topbar.topbar.topbar {
     --c: color-mix(in srgb, var(--accent) 85%, transparent);
-    border: 1px solid var(--frame-edge, color-mix(in srgb, var(--accent) 22%, transparent));
-    background:
+    --corners:
       linear-gradient(var(--c) 0 0) top left / 16px 2px no-repeat,
       linear-gradient(var(--c) 0 0) top left / 2px 16px no-repeat,
       linear-gradient(var(--c) 0 0) top right / 16px 2px no-repeat,
@@ -255,10 +272,19 @@ html.fx[data-deco~="hex"][data-design="glass"] .panel-frame.panel-frame.panel-fr
       linear-gradient(var(--c) 0 0) bottom left / 16px 2px no-repeat,
       linear-gradient(var(--c) 0 0) bottom left / 2px 16px no-repeat,
       linear-gradient(var(--c) 0 0) bottom right / 16px 2px no-repeat,
-      linear-gradient(var(--c) 0 0) bottom right / 2px 16px no-repeat,
+      linear-gradient(var(--c) 0 0) bottom right / 2px 16px no-repeat;
+    border: 1px solid var(--frame-edge, color-mix(in srgb, var(--accent) 22%, transparent));
+    background:
+      var(--corners),
       linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, transparent), color-mix(in srgb, var(--accent) 2%, transparent));
     background-color: var(--holo-fill);
     box-shadow: none;
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    --solid: linear-gradient(color-mix(in srgb, var(--accent) 4%, transparent) 0 0), linear-gradient(var(--holo-fill) 0 0), var(--holo-bg);
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(> .stage.stay) {
+    background: var(--corners), var(--solid);
   }
   .panel-frame.panel-frame.panel-frame.panel-frame::before,
   .panel-frame.panel-frame.panel-frame.panel-frame::after {
@@ -392,9 +418,15 @@ html.fx [data-design="holo"] .tank .fill {
       inset 0 1px 0 var(--plate-hi),
       0 1px 0 color-mix(in srgb, var(--plate-hi) 45%, transparent);
   }
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    --solid: var(--plate);
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(> .stage.stay) {
+    background: var(--solid);
+  }
   /* The white demarcation line around each panel, broken by its legend (only round a
      panel with one: elsewhere it would cross the contents). */
-  .panel-frame.panel-frame.panel-frame.panel-frame:has(.panel-title)::before {
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(.panel-title, .panel-tabs)::before {
     content: "";
     position: absolute;
     inset: 15px 7px 7px;
@@ -422,6 +454,13 @@ html.fx [data-design="holo"] .tank .fill {
     background: var(--plate);
     padding: 2px 6px;
     margin-left: -2px;
+  }
+  .panel-frame .panel-tabs {
+    background: var(--plate);
+    padding-inline: 2px;
+  }
+  .panel-frame.undrawn .panel-tabs {
+    background: none;
   }
   /* (no panel, no line to break) */
   .panel-frame.undrawn .panel-title.panel-title.panel-title {
@@ -587,6 +626,12 @@ html.fx [data-design="holo"] .tank .fill {
     background: var(--panel-2);
     border-color: var(--frame-edge, transparent);
     box-shadow: none;
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame {
+    --solid: var(--panel-2);
+  }
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(> .stage.stay) {
+    background: var(--solid);
   }
   .panel-frame.panel-frame.panel-frame.panel-frame::before,
   .panel-frame.panel-frame.panel-frame.panel-frame::after {

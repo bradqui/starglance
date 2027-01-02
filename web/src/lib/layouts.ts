@@ -51,7 +51,7 @@ export interface Arrangement {
 const row = (...cells: [string, number][]) => cells.flatMap(([id, n]) => Array<string>(n).fill(id)).join(" ");
 
 /** The templates, before anything is taken out. */
-function template(mode: FixedLayout, aboard: boolean, deck: Deck): { areas: string[]; rows: string } {
+function template(mode: FixedLayout, aboard: boolean, deck: Deck, now: boolean): { areas: string[]; rows: string } {
   if (mode === "center") {
     if (!aboard)
       return {
@@ -73,7 +73,9 @@ function template(mode: FixedLayout, aboard: boolean, deck: Deck): { areas: stri
   // columns went to them with decision 261.1).
   const top = aboard ? row(["flight", 8], ["status", 4]) : row(["vitals", 6], ["environment", 6]);
   const below: Record<Deck, [string, number][]> = {
-    flight: [["fuel", 3], ["power", 3], ["events", 6]],
+    // The Tools panel has the Wingmates slot while a tool is at work (decision 524.1): here that's
+    // half of Activity's space.
+    flight: now ? [["fuel", 3], ["power", 3], ["events", 3], ["wingmates", 3]] : [["fuel", 3], ["power", 3], ["events", 6]],
     combat: [["weapons", 3], ["mission", 3], ["events", 6]],
     foot: [["mission", 3], ["wingmates", 3], ["events", 6]],
     // On a live op the Wingmates slot is the Op panel (decision 260.1): at the right end.
@@ -89,12 +91,13 @@ function template(mode: FixedLayout, aboard: boolean, deck: Deck): { areas: stri
  * (in a ship, or on foot with Hide ship panels off); `has(id)`: that panel has something
  * to show. A missing panel's cells go to its left neighbour in the row (its right one at
  * the start of a row). A row with nothing left to show goes, and the rows that stay share
- * the height (the deck's top row with only Game.log to go on: decision 91). */
+ * the height (the deck's top row with only Game.log to go on: decision 91). `now`: the
+ * Wingmates slot is the Tools panel, so the Flight deck has one too. */
 export function arrange(
   mode: FixedLayout,
-  opts: { aboard: boolean; deck: Deck; has: (id: PanelId) => boolean },
+  opts: { aboard: boolean; deck: Deck; has: (id: PanelId) => boolean; now?: boolean },
 ): Arrangement {
-  const t = template(mode, opts.aboard, opts.deck);
+  const t = template(mode, opts.aboard, opts.deck, !!opts.now);
   const kept = t.areas.filter((line) => line.split(" ").some((id) => opts.has(id as PanelId)));
   const rows = kept.length === t.areas.length || !kept.length ? t.rows : kept.map(() => "minmax(0, 1fr)").join(" ");
   const areas = (kept.length ? kept : t.areas).map((line) => {

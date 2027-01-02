@@ -9,13 +9,14 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 | The file | `toolstore.py` | One SQLite file for each game world (LIVE and HOTFIX, PTU, EPTU, TECH-PREVIEW), its numbered changes, copies, events |
 | What's open | `toolhost.py` | Opens it, follows the game to another install, says why when it can't |
 | The ledger | `toolledger.py` | What you have, where it is, what it came from: the only code that touches those tables |
+| Where ships are | `toolfollow.py` | Your ships follow your place while you fly them, and are out of another ship once they've flown. A tool that keeps ships names them (`ships`) |
 | Sessions | `toolsessions.py` | Runs, their time, ships, and places; the live feed |
 | The contract | `toolkit.py`, `toolregistry.py` | What a tool is, and which there are |
 | What ships are | `shipfacts.py` | Which model a ship is, what it has room for, and which parts go inside it, from the player's own game files |
 | Your ships | `toolships.py` | Which ships are the player's own, and what model each is |
 | Ships you boarded | `toolboarded.py` | The question whether you own a ship you boarded, and adding it without asking |
 | Your blueprints | `toolblueprints.py` | Which blueprints the player has, from the game's log and by hand |
-| What you bought | `toolbought.py` | Every purchase in the game's log, what's tracked, and what goes in the ledger |
+| What you bought, looted, and picked up | `toolbought.py` | Every purchase, all loot, and what you picked up by the game's log, what's tracked, and what goes in the ledger |
 | Your reputation | `toolreputation.py` | What contracts gave, by faction and kind of work, and the rank or reputation the player set |
 | Shared names | `toolmaterials.py` | Ore names and quality bands |
 | Places | `placelist.py` | Every place this PC knows by name, and the one rule for when two spellings are one place |
@@ -106,21 +107,24 @@ A tool is your own work over hours and days: Quarry, where your mining is, and t
 `self.sessions.reputation` adds up what the player's contracts gave (401.1). They're records too, never holdings.
 
 - **`reputation.contracts`** is every contract by the game's own id, and **`reputation.tracks`** every faction's kind of work with its ranks. Both are empty until the game's files are read. Work without them.
-- **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. None when they haven't said one (402.1, 402.2). `now` and `left` can be None too.
+- **`reputation.standing(track)`** is the rank the player says they have, about how much reputation that makes with what they gained since (`now`), how much is left to the next one, and whether they should have it by now. `now` and `left` can be None. Until they say one it's a guess from 0 (`guess`, 525.1), and None without anything to go by.
+- **What was shared with the player** is split evenly once they say how many did it, which is an estimate (`split`, 529.1). Until then `most` is what they'd have with all of it, and `reach` the rank that comes to. A page that shows `now` has to show those too, or say that it's the least.
 - **It isn't how the player stands.** The game doesn't say that, so no page may.
 
-## What you bought
+## What you bought, looted, and picked up
 
 `self.sessions.bought` has every purchase the game's log told of (406.1). Each is a record; one that's tracked is an entry too, which came from it (`Source("purchase", id)`).
 
 - **Your tool wants something?** Answer `wants(what, unit)` with what it still wants of an item, in the order it counts, and `list_of(kind, line)` with the name of a claim's list. Then a purchase is claimed by itself. Go by the game's id only.
 - **`bought.keep(db, touched, id, t)`** puts a purchase in the ledger, in your own change. With "Ask me" on, make the claim yourself.
 - **Something entered by hand can be a purchase** the log tells of a moment later. If it was got another way, say so in your details: `by` as `looted`, `mined`, or `crafted`.
-- **Every purchase is shown.** Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
+- **Every purchase is shown,** on the Ledger's page **Received** (492.1), which was called Bought. Nothing may leave one out: not a switch, not a missing name. Only the days the player picks do (411.2), and never one that waits for an answer. That limits what's shown: never delete a purchase for its age.
 - **`bought.becomes(row, said)`** is the ledger's kind for it, so a purchase and a thing are never sorted by two sets of words.
 - **A sale that says nothing of what was sold** (raw ore, 446.1) is the question of the tool that keeps such sales: it answers `unsaid_sale()`, and the Ledger leads to it. Its own form is the answer, and a sale recorded since ends the question.
 - **A sale in the log is a question** (410.1), except an item's that the player wants recorded without asking (410.3), which the shared part does by itself. `self.sessions.sold.asks(kind)` has the ones about a kind of material your tool runs; `sold` or `kept` reads the player's answer and `answered` keeps it, in your own change.
-- **`unbuy` leaves these alone.** What the log told of is taken back in Bought only.
+- **Loot is a record too** (494.1), of its own type (`loot`) and with no money, and its entry came from `Source("loot", id)`. Ask for both with `toolledger.LOGGED` and `toolbought.RECEIVED`, and say which it was with `WAY`. Until the game's files are read it goes by the game's class (`class:…`), so get its id from `bought.item(row)`, never from the row.
+- **What was picked up may be the player's own** (510.1): a record of the type `pickup`, and otherwise as loot is. One that's tracked or wanted is in no ledger before a yes (`bought.asks_first`, the Ledger's `picked_up`), so never count it, or put it in a ledger, by yourself. Only what's harvested is never asked about: of the kind "Gems, plants, and the like", and by its class from the ground or an animal (`goods.harvested`, 526.1).
+- **`unbuy` leaves these alone.** What the log told of is taken back in Received only.
 
 ## A new kind in the Ledger
 
@@ -198,6 +202,7 @@ A paired device sees every tool and changes none. **A tool is changed from a dev
 - **`host` is new on every clock tick.** What an effect or a part of the page goes by is taken from it by value first: `const where = $derived(host.where)`. Read straight from it, the page asks for everything again each second.
 - **Typed and not saved:** say so in `unsaved.what`, and picking another tool asks first.
 - **Undo** takes back something saved. Dropping what was typed is **Clear**.
+- **Something its page asks the player** is counted where a tool is picked (decision 523.1): add it to the tool's entry in `ASKS` (`lib/needs.svelte.ts`), with the record's id, so that a question two pages ask counts once, and its words. Only what waits for an answer, never what was recorded with an Undo.
 - **Ask before what can't be undone** (`Ask.svelte`), and not before what can.
 - **Keeps no records?** `recordless` in its entry: it's shown even when they can't be opened.
 - A card is a `panel-frame`, so a player's own theme reaches it.

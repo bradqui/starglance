@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import type { Needing } from "../../lib/needs.svelte";
+
   export interface PickOption {
     id: string;
     name: string;
@@ -12,6 +14,8 @@
     tag?: string;
     /** The fleet link's state, as a dot after the name. */
     dot?: "connected" | "connecting" | "rejected";
+    /** Something waits there (decision 523.1): a number after the name, and what it is in place of the line. */
+    needs?: Needing;
     /** It does something rather than being a choice ("New layout"). */
     does?: boolean;
     /** A button of its own at the end of the row (decision 382.1): what it does, and its icon. */
@@ -28,6 +32,7 @@
 <script lang="ts">
   import { pop, QUICK } from "../../lib/motion";
   import type { Snippet } from "svelte";
+  import NeedsN from "../NeedsN.svelte";
 
   // A pick list in a top bar (decision 261.1): a button that says what's picked, and under it
   // a list to pick another. The View list (Cockpit, Fleet, Tools) and the Style list
@@ -151,9 +156,9 @@
               onclick={() => pick(o.id)}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d={o.icon} /></svg>
-              <b>{o.name}{#if o.tag}<em>{o.tag}</em>{/if}{#if o.dot}<i class="dot {o.dot}"></i>{/if}</b>
+              <b>{o.name}{#if o.tag}<em>{o.tag}</em>{/if}{#if o.dot}<i class="dot {o.dot}"></i>{/if}{#if o.needs}<NeedsN needs={o.needs} said />{/if}</b>
               {#if o.on}<i class="tick" aria-hidden="true">✓</i>{/if}
-              <span>{o.sub}</span>
+              <span class:needs={!!o.needs}>{o.needs?.line ?? o.sub}</span>
             </button>
             {#if o.side}
               <button type="button" class="side" role="menuitem" tabindex="-1" title={o.side.name} aria-label={o.side.name} onclick={() => pickSide(o.id)}>
@@ -337,6 +342,13 @@
     grid-column: 2;
     font-size: 0.72rem;
     color: var(--text-3);
+  }
+  .mi b :global(.needs-n) {
+    margin-left: 6px;
+  }
+  .mi .needs {
+    font-weight: 600;
+    color: var(--warn);
   }
   .mi svg {
     width: 14px;

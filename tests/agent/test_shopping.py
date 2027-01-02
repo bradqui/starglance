@@ -165,6 +165,30 @@ def test_a_finished_list_takes_nothing_until_its_opened_again(shop):
     assert len(shop.view(lid)["lines"]) == 2
 
 
+def test_one_list_is_active_until_its_finished(shop):
+    """The one the cockpit shows (decision 533.1)."""
+    one, two = (shop.do("list_add", name=n)["list"] for n in ("Refit", "Restock"))
+    active = lambda: [x["name"] for x in shop.lists() if x["active"]]  # noqa: E731
+    assert active() == []
+    assert shop.do("list_active", list=one, active=True)["said"] == "Refit is active."
+    shop.do("list_active", list=two, active=True)
+    assert active() == ["Restock"], "one at a time"
+    shop.do("undo", rev=shop.s.rev)
+    assert active() == ["Refit"]
+    done = shop.do("list_done", list=one, done=True)
+    assert active() == []
+    with pytest.raises(ValueError, match="Open this list again"):
+        shop.do("list_active", list=one, active=True)
+    shop.do("undo", rev=done["undo"])
+    assert active() == ["Refit"]
+    shop.do("list_done", list=one, done=True)
+    shop.do("list_done", list=one, done=False)
+    assert active() == [], "picked up again, and not put in the cockpit by itself"
+    shop.do("list_active", list=two, active=True)
+    out = shop.do("list_active", list=two, active=False)
+    assert out["said"] == "Restock is no longer active." and active() == []
+
+
 # ---------------------------------------------------------------- got it
 
 
@@ -373,6 +397,7 @@ def test_every_change_can_be_undone(shop):
     for action, body in [
         ("list_add", {"name": "Another"}),
         ("list_rename", {"list": lid, "name": "Else"}),
+        ("list_active", {"list": lid, "active": True}),
         ("list_done", {"list": lid, "done": True}),
         ("list_remove", {"list": lid}),
         ("add", {"list": lid, "item": str(uuid.UUID(int=2)), "amount": 1}),
@@ -456,6 +481,20 @@ def test_the_plan_is_cheapest_or_the_fewest_places(shop):
     assert few["cost"] == 23500 + 39000 + 4 * 11
     rev, sent = shop.s.rev, shop.s.state()
     assert shop.plan(lid) == cheap and (shop.s.rev, shop.s.state()) == (rev, sent)
+
+
+def test_the_plan_says_how_far_each_stop_is(shop, cat):
+    """Where the distances are there; in another system there's none (decision 530.1)."""
+    lid = shop.add(SHIELD)["list"]  # Ruin Station, in Pyro
+    shop.add(DRIVE, 1, lid)  # Lorville
+    near = Location(system="Stanton", landing="HUR-L1 Green Glade Station")
+    shop.tools.where = near
+    assert all("away" not in o for o in shop.plan(lid)["offers"].values()), "no distances"
+    raw = fake_uex.data(NOW)
+    trimmed = {n: uex.trim(n, json.dumps({"data": raw[n]}).encode()) for n in uex.LISTS}
+    shop.desk.lists.refineries = uex.refineries(trimmed)
+    offers = {o["place"]: o.get("away") for o in shop.plan(lid)["offers"].values()}
+    assert offers == {"Ruin Station": None, "Lorville": 1}
 
 
 def test_a_picked_shop_holds_and_others_join_it(shop):

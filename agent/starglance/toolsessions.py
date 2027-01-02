@@ -28,11 +28,13 @@ from starglance_shared.shipid import ship_words
 from .buying import Bought, OreSold, Sold
 from .errors import Invalid, beside, said
 from .gamelog import Boarding, Destroyed, Ended, Received
+from .looting import Took
 from .runtime import GameState, now_ms
 from .shipfacts import ShipFacts
 from .toolblueprints import Blueprints
 from .toolboarded import Boarded
 from .toolbought import Purchases
+from .toolfollow import Following
 from .toolkit import Activity, Tool
 from .toolledger import Ledger
 from .toolmaterials import shared
@@ -142,6 +144,8 @@ class ToolSessions:
         """The screenshots the game was asked for, whichever tool read them."""
         self.boarded = Boarded(self)
         """The ships you boarded under your own name, which only you can say you own."""
+        self.following = Following(self)
+        """Where your ships are, by where you are in one."""
         self.asked: list[dict] = []
         """Ships of yours the log said were destroyed, and nobody has answered about."""
         self._open: dict[str, tuple[int, str | None, int]] = {}
@@ -237,6 +241,23 @@ class ToolSessions:
             except Exception:
                 self._failed(tool.id, "seen")
 
+    def _follow(self, snap: Snapshot) -> None:
+        was = self.store.db.total_changes
+        try:
+            self.following.seen(snap, *self._seen)
+        except Exception:
+            self._failed("sessions", "following your ship")
+        if self.store.db.total_changes != was:
+            self.changed()
+
+    def _gone_by_all(self, t: int) -> None:
+        """You left the game, or its frames stopped."""
+        try:
+            self.following.left()
+        except Exception:
+            self._failed("sessions", "following your ship")
+        self._seen_by_all(None, None, t)
+
     # ------------------------------------------------------------ what the game says
 
     def on_pipeline(self, kind: str, payload: object) -> None:
@@ -250,6 +271,8 @@ class ToolSessions:
             self.over(payload)  # type: ignore[arg-type]
         elif kind == "bought":
             self.purchased(payload)  # type: ignore[arg-type]
+        elif kind == "looted":
+            self.looted(payload)  # type: ignore[arg-type]
         elif kind == "sold":
             self.sales(payload)  # type: ignore[arg-type]
         elif kind == "boarded":
@@ -260,7 +283,7 @@ class ToolSessions:
             if not payload.streaming and not payload.log_only and self._last_t is not None:
                 self._close("active", self._last_t)
                 self._close("mode", self._last_t)
-                self._seen_by_all(None, None, self._last_t)
+                self._gone_by_all(self._last_t)
         elif kind == "reset":  # a replay jumped: what was open ends where it was
             if self._last_t is not None:
                 self._close_all(self._last_t)
@@ -287,6 +310,14 @@ class ToolSessions:
             self.bought.came(*said)
         except Exception:
             self._failed("sessions", "purchases")
+
+    def looted(self, *said: Took) -> None:
+        """The game's log says you took loot or picked something up, just now or before this was
+        opened."""
+        try:
+            self.bought.looted(*said)
+        except Exception:
+            self._failed("sessions", "loot")
 
     def sales(self, *said: Sold | OreSold) -> None:
         """The game's log says you asked to sell something, just now or before this was opened."""
@@ -356,7 +387,7 @@ class ToolSessions:
         self._set_offer(activity if self.running is None else None)
         if not in_game:
             if self._last_t is not None:
-                self._seen_by_all(None, None, self._last_t)
+                self._gone_by_all(self._last_t)
             return
         self._last_t = snap.t
         self._seen = (_ship_of(snap), _place_of(snap))
@@ -368,6 +399,7 @@ class ToolSessions:
         words = ship_words(snap.ship.model) if snap.ship else set()
         named = bool(words) and words <= ship_words(self._seen[0])
         self._ship_id = snap.ship.id if snap.ship and named else None
+        self._follow(snap)
         self._seen_by_all(*self._seen, snap.t)
         self._name()
         if self.running is None or self.store.newer:
@@ -475,7 +507,7 @@ class ToolSessions:
         return self._last_t is not None and (self.replay or self.clock() - self._last_t < QUIET_MS)
 
     def _game_left(self, t: int) -> None:
-        self._seen_by_all(None, None, self._last_t or t)
+        self._gone_by_all(self._last_t or t)
         if self.running is None:
             return
         self._close("active", self._last_t or t)
@@ -489,7 +521,7 @@ class ToolSessions:
         open ends at the last frame. A running session runs on when they're opened again."""
         self.open = False
         if self._last_t is not None:
-            self._seen_by_all(None, None, self._last_t)
+            self._gone_by_all(self._last_t)
             self._close("active", self._last_t)
             self._close("mode", self._last_t)
 
@@ -515,7 +547,7 @@ class ToolSessions:
             ):
                 self._close("active", self._last_t)
                 self._close("mode", self._last_t)
-                self._seen_by_all(None, None, self._last_t)
+                self._gone_by_all(self._last_t)
                 self.changed()
             elif "active" not in self._open:
                 last = self._last_active_end()

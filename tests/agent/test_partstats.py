@@ -388,9 +388,25 @@ def test_mining():
         "works": "active",
         "uses": 5,
     }
+    assert "adds" not in made, "they all multiply"
     passive = {"activationMethod": "ActivateOnAttach", "charges": 1, "modifiers": mods[2:]}
     made = Bench().make("MiningModifier", ("EntityComponentAttachableModifierParams", passive))
     assert made["works"] == "passive" and "uses" not in made
+
+
+def test_a_bonus_that_adds_is_told_apart():
+    bench = Bench()
+    bench.type("PlusModifierAdditive", {}, "Times")
+    plus = ("PlusModifierAdditive", {"value": 20})
+    rock = {"laserInstability": plus, "resistanceModifier": times(5)}
+    mods = [
+        ("ItemMiningModifierParams", {"MiningLaserModifier": rock}),
+        ("MiningFilterItemModifierParams", {"filterParams": {"filterModifier": plus}}),
+    ]
+    passive = {"activationMethod": "ActivateOnAttach", "modifiers": mods}
+    made = bench.make("MiningModifier", ("EntityComponentAttachableModifierParams", passive))
+    assert made["adds"] == "instability, inert"
+    assert (made["instability"], made["resistance"], made["inert"]) == (20, 5, -20)
 
 
 def test_a_tractor_beam():

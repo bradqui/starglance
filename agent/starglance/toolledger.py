@@ -105,7 +105,8 @@ class Source(NamedTuple):
     """Where some of a line came from."""
 
     kind: str
-    """``session`` (mined in it), ``purchase`` (a record), or ``had``: yours already."""
+    """``session`` (mined in it), ``purchase``, ``loot``, or ``pickup`` (a record), or ``had``:
+    yours already."""
     id: str = ""
     via: str = ""
     """The job it came through, if one made it into what it is."""
@@ -115,7 +116,7 @@ class Source(NamedTuple):
 
 
 class Went(NamedTuple):
-    """What became of some of a purchase: an entry it's in, and how much of that it is."""
+    """What became of some of what was received: an entry it's in, and how much of that it is."""
 
     id: str
     amount: float
@@ -136,6 +137,8 @@ class Users(NamedTuple):
 
 
 HAD = Source("had")
+LOGGED = ("purchase", "loot", "pickup")
+"""Sources that are records of what the game's log told of (``toolbought``)."""
 Came = dict[Source, float]
 """How much of each source went into a line, in the source's unit."""
 
@@ -1099,6 +1102,15 @@ class Ledger:
             )
         ]
 
+    def whereabouts(self, h: sqlite3.Row) -> dict:
+        """Where an entry is: its place, or that of what it's in, and the name of that."""
+        inside, at = None, h
+        while at is not None and at["container_id"] and at["place"] is None:
+            at = self.entry(at["container_id"])
+            if at is not None:
+                inside = inside or at["name"]
+        return {"place": at["place"] if at is not None else None, "inside": inside}
+
     def spare(self, *kinds: str) -> list[tuple[sqlite3.Row, float]]:
         """The ones of these kinds you can use that nothing counts on yet, and how much of
         each is free, oldest first. A part fitted to a ship is in use."""
@@ -1166,6 +1178,14 @@ class Ledger:
     )
     """What's kept about an entry, besides itself."""
 
+    def holds(self, ship: str) -> list[str]:
+        """A ship itself, and every bag and crate in it."""
+        out = [ship]
+        for eid in out:  # grows as it goes: a crate can hold bags
+            inside = self.entries("bag", "crate", within=eid)
+            out += [r["id"] for r in inside if r["name"] is not None]
+        return out
+
     def picture(self, eid: str) -> dict[str, list[dict]] | None:
         """An entry and all that's kept about it, as it is now: taken before and after a
         change, so that ``put_back`` can take that one back. None: there's no such entry."""
@@ -1188,11 +1208,11 @@ class Ledger:
     def put_back(
         self, db: sqlite3.Connection, eid: str, before: dict | None, after: dict | None
     ) -> None:
-        """Take one change to an entry back: only what it changed (``before`` against
-        ``after``), and refused when that isn't as the change left it. What's in the entry
-        is never touched. The game naming a ship since (``identify``) isn't a change to it, so
-        that stays. ``after`` None: the change poured it into another line, so it's a line of
-        its own again."""
+        """Take one change to an entry back: only what it changed (``before`` against ``after``),
+        and refused when that isn't as the change left it. What's in the entry is never touched.
+        The game naming a ship since (``identify``) isn't a change to it, so that stays; nor is
+        where it says a ship is, for one the change added. ``after`` None: the change poured it
+        into another line, so it's a line of its own again."""
         if after is None:
             for table in ("holdings", *(t for t, _, _ in self._ABOUT)):
                 for r in before[table]:
@@ -1207,7 +1227,9 @@ class Ledger:
         def kept(picture: dict, part: str) -> list[dict]:
             rows = picture[part]
             if part == "holdings":
-                rows = [{k: v for k, v in r.items() if k != "what_id"} for r in rows]
+                flown = before is None and rows and rows[0]["kind"] == "ship"
+                games = {"what_id", *(("place_id", "last_known") if flown else ())}
+                rows = [{k: v for k, v in r.items() if k not in games} for r in rows]
             return rows
 
         # It couldn't hold anything before, so what's in it came since.
@@ -1357,14 +1379,14 @@ class Ledger:
         )
 
     def bought_with(self, eid: str) -> list[str]:
-        """The entries that came from the same purchases as this one: what was split off it, or
-        what it was split off, gone ones too."""
+        """The entries that came from the same purchases or loot as this one: what was split off
+        it, or what it was split off, gone ones too."""
         return [
             r["holding_id"]
             for r in self.db.execute(
-                "SELECT DISTINCT holding_id FROM origins WHERE kind = 'purchase' "
+                f"SELECT DISTINCT holding_id FROM origins WHERE kind IN {LOGGED} "
                 "AND holding_id != ? AND source_id IN "
-                "(SELECT source_id FROM origins WHERE kind = 'purchase' AND holding_id = ?)",
+                f"(SELECT source_id FROM origins WHERE kind IN {LOGGED} AND holding_id = ?)",
                 (eid, eid),
             )
         ]
@@ -1384,11 +1406,12 @@ class Ledger:
             )
 
     def went(self, purchases: list[str]) -> dict[str, list[Went]]:
-        """The entries each purchase is in: the ones you have, then the gone ones as they went."""
+        """The entries each purchase, or loot, is in: the ones you have, then the gone ones as
+        they went."""
         out: dict[str, list[Went]] = {}
         for r in self.db.execute(
             "SELECT o.source_id, h.id, SUM(o.amount) AS amount, h.phase, h.state FROM origins o "
-            "JOIN holdings h ON h.id = o.holding_id WHERE o.kind = 'purchase' AND o.source_id IN "
+            f"JOIN holdings h ON h.id = o.holding_id WHERE o.kind IN {LOGGED} AND o.source_id IN "
             f"({', '.join('?' * len(purchases))}) GROUP BY o.source_id, h.id "
             "ORDER BY h.phase = 'gone', CASE h.phase WHEN 'gone' THEN h.last_known END, h.rowid",
             purchases,
@@ -1397,29 +1420,45 @@ class Ledger:
             out.setdefault(r["source_id"], []).append(went)
         return out
 
-    def by_hand(self, ids: list[str], unit: str, since: int, never: Iterable[str]) -> list[str]:
+    def by_hand(
+        self,
+        ids: list[str],
+        unit: str,
+        since: int,
+        never: Iterable[str],
+        came: tuple[str, ...] = ("had", "purchase"),
+    ) -> list[str]:
         """What was entered by hand since then as one of these (by the game's ids for it), the
         oldest first, gone ones too, while a purchase in the log doesn't stand behind all of it.
-        Not what was got in one of the ways of ``never``."""
+        Not what was got in one of the ways of ``never``, only what's from one of ``came``."""
         out = []
         for r in self.db.execute(
             "SELECT id, details FROM holdings "
             "WHERE source = 'entered' AND created >= ? AND unit = ? "
             f"AND LOWER(what_id) IN ({', '.join('?' * len(ids))}) AND state != ? "
             "AND EXISTS (SELECT 1 FROM origins o LEFT JOIN records r ON r.id = o.source_id "
-            "WHERE o.holding_id = holdings.id AND o.kind IN ('had', 'purchase') "
+            f"WHERE o.holding_id = holdings.id AND o.kind IN ({', '.join('?' * len(came))}) "
             "AND COALESCE(r.source, 'entered') = 'entered') "
             "ORDER BY created, rowid",
-            (since, unit, *(x.lower() for x in ids), WRONG),
+            (since, unit, *(x.lower() for x in ids), WRONG, *came),
         ):
             own = [d for d in json.loads(r["details"] or "{}").values() if isinstance(d, dict)]
             if not any(d.get("by") in never for d in own):
                 out.append(r["id"])
         return out
 
-    def confirm(self, db, eid: str, purchase: str, most: float, each: float) -> float:
-        """Up to ``most`` of what was entered by hand is what a purchase in the log brought: it
-        came from that, which has its Expense, and not from what was said. How much it was."""
+    def confirm(
+        self,
+        db,
+        eid: str,
+        record: str,
+        most: float,
+        each: float | None = None,
+        kind: str = "purchase",
+    ) -> float:
+        """Up to ``most`` of what was entered by hand is what a purchase in the log brought, or
+        what was looted: it came from that, which has its Expense, and not from what was said.
+        How much it was. ``each``: what one cost."""
         came, left = self.came(eid), most
         told = {
             r["id"]
@@ -1438,9 +1477,9 @@ class Ledger:
                 left -= use
         used = most - left
         if used > EPS:
-            self.set_came(db, eid, {**came, Source("purchase", purchase): used})
+            self.set_came(db, eid, {**came, Source(kind, record): used})
             row = db.execute("SELECT details FROM holdings WHERE id = ?", (eid,)).fetchone()
-            for tool, own in json.loads(row["details"] or "{}").items():
+            for tool, own in json.loads(row["details"] or "{}").items() if each is not None else ():
                 if isinstance(own, dict) and "got" in own and own.get("price") is None:
                     self.set_details(db, eid, tool, price=round(each, 4))
         return used
@@ -1462,15 +1501,17 @@ class Ledger:
     def unbuy(self, db: sqlite3.Connection, eid: str) -> None:
         """What was entered as bought never was: its Expense goes, whichever tool wrote it, but
         for the share of what was split off it, which was. One the game's log told of was bought
-        whatever is said of the entry, so its Expense stays: ``toolbought`` takes those back."""
+        whatever is said of the entry, so its Expense stays: ``toolbought`` takes those back.
+        What was looted cost nothing."""
         for s, amount in self.came(eid).items():
-            if s.kind != "purchase":
+            if s.kind not in LOGGED:
                 continue
-            self._unspend(db, s.id, amount)
+            if s.kind == "purchase":
+                self._unspend(db, s.id, amount)
             db.execute(
                 "UPDATE origins SET kind = 'had', source_id = '' WHERE holding_id = ? "
-                "AND kind = 'purchase' AND source_id = ?",
-                (eid, s.id),
+                "AND kind = ? AND source_id = ?",
+                (eid, s.kind, s.id),
             )
 
     def money_of(self, sid: str) -> tuple[int, int]:

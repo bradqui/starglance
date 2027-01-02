@@ -97,20 +97,15 @@
       </div>
     {/each}
     {#if digs.some((d) => d.coming.length)}<p class="muted foot">{t("quarry.wanted.foot")}</p>{/if}
-    {#if writes && shopping.said}<Said tool={shopping} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
+    {#if writes}<Said tool={shopping} kept={false} onundo={(rev) => changeShopping({ action: "undo", rev })} />{/if}
   </section>
 {/if}
 
 <style>
   .card {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-width: 0;
   }
   .head {
     display: flex;

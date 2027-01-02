@@ -30,12 +30,23 @@ export interface Standing {
   typed: boolean;
   /** It's an estimate from the bar in the game's Rep app, which can be this far off (498.1). */
   off?: number | null;
+  /** You haven't said: it's as if these contracts were your first (525.1). */
+  guess?: boolean;
   /** And nothing came since, so what's left isn't an estimate. */
   exact: boolean;
   /** About how much there is to the next; null when that can't be said. */
   left: number | null;
   /** What you gained since is enough for this one. */
   should: number | null;
+  /** Only the rank was said, so it's counted from where that starts. */
+  start?: boolean;
+  /** Some of it is by an even split (529.1). */
+  split?: boolean;
+  /** What you'd have with all that the shared contracts gave whose split isn't said; null without
+   * any. */
+  most?: number | null;
+  /** The rank that comes to, when it's past yours. */
+  reach?: number | null;
 }
 /** A contract that's over, for one of them. */
 export interface Over {
@@ -43,16 +54,24 @@ export interface Over {
   title: string;
   t: number;
   how: "complete" | "failed" | "abandoned";
+  /** What the game's files say it gives. */
   rep: number;
   shared: boolean;
+  /** What of that is yours; null when it was shared with you and the split isn't said. */
+  yours?: number | null;
+  /** How many of you did it, as you said. */
+  people?: number | null;
 }
 export interface Gained extends Track {
   ranks?: Rank[];
   standing?: Standing | null;
-  /** What the contracts you did gave, without those shared with you. */
+  /** What the contracts gave, without those shared with you whose split isn't said. */
   gained: number;
   n: number;
+  /** What those gave in all, since you said where you stand. */
   shared: number;
+  /** The last of those, with the ones that ended together with it: one answer is for all. */
+  ask?: { ids: string[]; t: number };
   /** The last one, or when you said your rank. */
   t: number;
   /** The last ones, the last first. */
@@ -73,6 +92,8 @@ export interface ReputationState {
   waiting: number;
   tracks: Gained[];
   unsure: Untold[];
+  /** How many of you there were, as you said the last time. */
+  people?: number | null;
 }
 
 /** Your rank as the game's Rep app has it (decision 479.1): a suggestion, never saved by itself. */
@@ -104,14 +125,32 @@ export function findTracks<T extends Track>(all: T[], q: string): T[] {
 export const count = (n: number) => whole(n).replace("-", "−");
 /** "+150", "−40", "0". */
 export const signed = (n: number) => (n > 0 ? `+${count(n)}` : n < 0 ? `−${count(-n)}` : "0");
-/** What one contract came to: "+150", "+150, shared", "Failed", "Failed, −40". */
+/** How many of you did a contract: "" is null (not known, or only you), and NaN isn't a number of
+ * people it can be split by. */
+export function parsePeople(s: string): number | null {
+  const v = s.trim();
+  if (!v) return null;
+  const n = /^\d+$/.test(v) ? Number(v) : NaN;
+  return n >= 2 && n <= 100 ? n : NaN;
+}
+/** What one contract came to: "+150", "Up to +150, shared", "~+75, split by 2", "Failed",
+ * "Failed, −40". */
 export function cameTo(x: Over): string {
+  if (x.how === "complete" && x.people && x.yours != null) return t("ledger.reputation.came.split", { rep: signed(x.yours), n: String(x.people) });
   if (x.how === "complete") return x.shared ? t("ledger.reputation.came.shared", { rep: signed(x.rep) }) : signed(x.rep);
   return x.rep ? t("ledger.reputation.came.over_rep", { how: x.how, rep: signed(x.rep) }) : t("ledger.reputation.came.over", { how: x.how });
 }
 /** What's left is "~350", or "350" when you typed where you are and nothing came since: the
  * message has the "~", so a language can say "about" its own way. */
 const exact = (at: Standing) => (at.exact ? "yes" : "no");
+/** "Regular or Trusted", "Regular to Chief": where shared contracts can have put you; "" when
+ * that's no further than your rank. */
+export function between(ranks: Rank[], at: Standing): string {
+  const low = at.should ?? at.rank;
+  return at.reach == null ? "" : t("ledger.reputation.shared.rank", { next: at.reach === low + 1 ? "yes" : "no", low: ranks[low].name, high: ranks[at.reach].name });
+}
+/** The rank a reputation comes to, by its place; -1 below the lowest. */
+export const rankAt = (ranks: Rank[], rep: number): number => ranks.reduce((n, r, i) => (r.min <= rep ? i : n), -1);
 /** "~350 to Trusted", "Estimated: Trusted", "Highest rank"; "" when there's nothing to say. */
 export function toNext(ranks: Rank[], at: Standing): string {
   if (at.should !== null) return t("ledger.reputation.next.should", { rank: ranks[at.should].name });

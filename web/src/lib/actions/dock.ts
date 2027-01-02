@@ -55,3 +55,7 @@ export function readDocked(raw: unknown, d: Docked): Docked {
     align: ["start", "center", "end"].includes(r.align as string) ? (r.align as ActionsAlign) : d.align,
   };
 }
+
+/** Something's open in the docked Actions, or over the page: its menu, its editor, a lifted cover. Esc
+ * is for that first. Ask before anybody answers the key, since that closes it. */
+export const openInDock = () => !!document.querySelector('[aria-modal="true"], .drawer [aria-expanded="true"], .drawer .act.open');

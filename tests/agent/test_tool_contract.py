@@ -13,6 +13,7 @@ from starglance import lanview, report, toolstore
 from starglance.buying import Bought, OreSold, Sold
 from starglance.gamelog import Boarding, Ended, Received
 from starglance.localserver import LocalServer
+from starglance.looting import Picked
 from starglance.mounts import Livery
 from starglance.runtime import Pipeline
 from starglance.shipfacts import Mount, ShipFacts
@@ -108,6 +109,13 @@ def mining_samples(tools):
     yield from ore_sale_samples(tools, lambda: m.state()["sold_ore"])
     yield {"action": "bags_move", "ids": [bag(0)], "how": "station", "place": "ARC-L1"}
     yield {"action": "bags_remove", "ids": [bag(0)]}
+    yield {
+        "action": "recount",
+        "target": ship("Prospector"),
+        "lines": [
+            {"what": "Tin", "kind": "ore", "quality": 401, "was": None, "amount": 1.5},
+        ],
+    }
     yield {"action": "ship_lost", "id": ship("Liberator")}
     yield {"action": "undo", "rev": m.rev}
     yield {"action": "ship_remove", "id": ship("Liberator"), "still": True}
@@ -141,6 +149,8 @@ def refinery_samples(tools):
         yield {"action": "sales", "most": 40}
         yield {"action": "capture", "ship": ship}
         yield {"action": "read", "ship": ship}
+        rows = [["Gold", True, 640, 250, 100]]
+        yield {"action": "fit", "ship": ship, "read": {"going": 250, "rows": rows}}
         yield {"action": "unsell", "id": r.state()["sales"][0]["id"]}
         yield {"action": "remove", "id": r.state()["stock"][0]["id"], "why": "used"}
     yield from sale_samples(tools, "refined", lambda: r.state()["sold"])
@@ -188,6 +198,7 @@ def shopping_samples(tools):
     parts = [{"cls": "gun_b", "n": 2}]
     yield {"action": "add_parts", "list": lid, "parts": parts, "for": {"cls": "TEST_Kite"}}
     yield {"action": "list_rename", "list": lid, "name": "Else"}
+    yield {"action": "list_active", "list": lid, "active": True}
     yield {"action": "list_done", "list": lid, "done": True}
     yield {"action": "list_remove", "list": lid}
     yield {"action": "list_add", "name": "Another"}
@@ -201,6 +212,7 @@ def cargo_samples(tools):
         t["id"] for t in c.state()["things"] if t["what"] == what and t["free"]
     )
     yield {"action": "look"}
+    yield {"action": "worth"}
     yield {"action": "ships"}
     yield {"action": "places"}
     yield {"action": "own", "ships": ["TEST_Kite", "TEST_Kite"]}
@@ -209,6 +221,7 @@ def cargo_samples(tools):
     yield {"action": "add", "name": "Example Shield", "amount": 9, "place": "Lorville"}
     shield = mine("Example Shield")
     yield {"action": "move", "id": shield, "amount": 2, "into": mine("Example Hauler")}
+    yield {"action": "move_many", "ids": [shield], "place": "Area18"}
     yield {"action": "destroyed", "id": mine("Example Hauler")}
     yield {"action": "not_destroyed", "asked": "x"}
     yield {"action": "used", "id": shield, "amount": 1}
@@ -229,7 +242,11 @@ def cargo_samples(tools):
     yield {"action": "faction", "title": "Example Errand"}
     ranks = [{"name": "Example Novice", "min": 0}, {"name": "Example Expert", "min": 900}]
     track = {"by": "Example Yards", "work": "Hauling", "ranks": ranks}
-    tools.reputation.know({"contracts": {}, "tracks": {"yards/haul": track}})
+    haul = {"title": "Example Haul", "by": "", "gives": {"yards/haul": 50}, "costs": {}}
+    tools.reputation.know({"contracts": {"haul": haul}, "tracks": {"yards/haul": track}})
+    tools.over(Ended(T0 + 1, "complete", "Example Haul", (), "haul", True, None))
+    ids = [x.row["id"] for x in tools.reputation.all() if x.open]
+    yield {"action": "shared", "ids": ids, "people": 2}
     yield {"action": "rank", "track": "yards/haul", "amount": 5, "off": 10}
     yield {"action": "rank", "track": "yards/haul", "rank": 1}
     yield {"action": "rank_capture"}
@@ -265,7 +282,9 @@ def bought_samples(tools, c):
     soda, rover, odd = (f"{x * 8}-0000-4000-8000-000000000001" for x in "abc")
     rows = lambda: {r["item"]: r["id"] for r in c.state()["bought"]["rows"]}  # noqa: E731
     vehicle = {"name": "Example Rover", "kind": "ships", "ship": True}
-    tools.bought.know({soda: {"name": "Example Soda", "kind": "food"}, rover: vehicle})
+    tools.bought.know(
+        {soda: {"name": "Example Soda", "kind": "food", "cls": "Test_Soda"}, rover: vehicle}
+    )
     for i, item in enumerate((soda, rover, rover, odd)):
         tools.purchased(Bought(T0 + i, item, "TEST_Rover", 1, "count", 10, True, "Area18"))
     yield {"action": "purchases"}
@@ -296,6 +315,9 @@ def bought_samples(tools, c):
         by_itself = c.state()["bought"]["by_itself"][0]["id"]
         yield {"action": "sale_back", "id": by_itself}
     yield {"action": "sales_seen", "id": by_itself}
+    tools.looted(Picked(T0 + 20, "test_soda"), Picked(T0 + 21, "test_soda"))
+    first, second = (r["id"] for r in c.state()["bought"]["rows"] if r["asks"])
+    yield {"action": "picked_up", "new": [first], "own": [second]}
 
 
 def sale_samples(tools, kind: str, asked):
@@ -349,10 +371,11 @@ QUIET = {
         "sale_read",
         "sales",
     },
-    "refinery": {"capture", "read", "sales"},
+    "refinery": {"capture", "read", "fit", "sales"},
     "shopping": {"plan", "offers", "unsold"},
     "cargo": {
         "look",
+        "worth",
         "ships",
         "places",
         "blueprints",

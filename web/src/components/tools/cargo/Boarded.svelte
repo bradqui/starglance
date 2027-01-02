@@ -58,13 +58,10 @@
     display: grid;
     gap: 8px;
     flex: none;
-    padding: 10px 12px;
     font-size: 0.9rem;
   }
   .asked {
-    border: 1px solid var(--accent);
-    border-radius: var(--radius);
-    background: var(--panel);
+    border-color: var(--accent);
   }
   .one {
     display: flex;
