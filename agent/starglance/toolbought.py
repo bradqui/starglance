@@ -329,7 +329,7 @@ class Purchases:
         )
 
     def kind_on(self, kind: str, said: Said) -> bool:
-        """One that only a newer version knows, whose records this one still reads, is the rest's."""
+        """One that only a newer version knows, whose records this one still reads, is the rest."""
         return said.kinds.get(kind, SORTS.get(kind, SORTS[REST]).on)
 
     def by_piece(self, item: str) -> str | None:
