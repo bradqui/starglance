@@ -61,7 +61,7 @@
   const toolsTake = $derived(!!toolNow && !liveOp && !editing && !toolsPlaced);
   const isTools = (id: PanelId) => !!toolNow && (id === "tools" || (id === "wingmates" && toolsTake));
   // What else is on has a tab in its title bar, and so has Wingmates in its own place (decisions
-  // 533.1 and TAB.1).
+  // 533.1 and 546.1).
   const allIn = (id: PanelId): ShowId[] => (id === "wingmates" && ctx.wing ? [...toolsOn, "wingmates"] : toolsOn);
   const showIn = (id: PanelId) => shownIn(id, allIn(id)) ?? toolNow;
   const tabsIn = (id: PanelId) => (isTools(id) && allIn(id).length > 1 ? (id === "tools" ? placedTabs : slotTabs) : undefined);

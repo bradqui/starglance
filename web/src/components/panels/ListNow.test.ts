@@ -89,7 +89,7 @@ describe("the active list in the cockpit (decision 533.1)", () => {
   });
 });
 
-describe("more than one thing on (decision TAB.1)", () => {
+describe("more than one thing on (decision 546.1)", () => {
   const board = (t: ToolsState, o: { wing?: boolean; mode?: "center" | "grid"; layout?: Layout } = {}) => {
     const wing = o.wing === false ? null : ({ me: { id: "me" }, roster: {}, ops: [], wings: [] } as unknown as FleetConnection);
     const ctx: PanelCtx = { ...madeUp("flight", NOW), prefs: defaultPrefs(), now: NOW, wing, tools: t };

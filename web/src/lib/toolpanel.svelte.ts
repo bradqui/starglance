@@ -22,7 +22,7 @@ export function onNow(tools: ToolsState | null | undefined): NowId[] {
   // What can be done for the list where you are comes before the session, and the rest after it.
   return !list ? mining : list.now ? ["shopping", ...mining] : [...mining, "shopping"];
 }
-/** The tabs, always in this order, whichever is shown (decision TAB.1): a list stays on for days, and
+/** The tabs, always in this order, whichever is shown (decision 546.1): a list stays on for days, and
  * the others come and go. */
 const ORDER: ShowId[] = ["shopping", "mining", "wingmates"];
 export const inTabs = (all: ShowId[]): ShowId[] => ORDER.filter((x) => all.includes(x));

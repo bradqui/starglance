@@ -1,6 +1,6 @@
 <script lang="ts">
   // In the Tools panel's title bar, at the right: to the page of what it shows (decisions 524.1 and
-  // TAB.1). With `name`, a list's own name too, where the panel is too low to have it inside.
+  // 546.1). With `name`, a list's own name too, where the panel is too low to have it inside.
   import { openHow, listNow } from "../../lib/activelist.svelte";
   import { t } from "../../lib/lang/lang.svelte";
   import { LOW, type NowId } from "../../lib/toolpanel.svelte";

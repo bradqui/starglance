@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Tools panel's title bar while more than one thing is on (decision TAB.1): a tab for each,
+  // The Tools panel's title bar while more than one thing is on (decision 546.1): a tab for each,
   // always in the same order, and never with its name cut. A row that doesn't fit scrolls: by a
   // swipe, the wheel, the arrow keys, or the arrow at its edge; the icons go first, where the names fit
   // without them. Then the way to the page of the one

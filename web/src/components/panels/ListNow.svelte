@@ -202,7 +202,7 @@
       <JustBought question need={asks.line.id} unit={asks.line.unit} by={asks.by} rows={on.received} {now} writes={edits} bind:asking={() => asking, (v) => ((asking = v), v === null && (asks = null))} onmore={asks.more} />
     {:else}
       {#if tall}
-        <!-- Its own name, since the title bar only says it's a list (decision TAB.1). -->
+        <!-- Its own name, since the title bar only says it's a list (decision 546.1). -->
         <div class="own"><b title={list.name}>{list.name}</b>{@render bar()}<span class="num">{t("req.lists.met", { met: String(met), lines: String(of) })}</span></div>
       {/if}
       {#if said?.said}
