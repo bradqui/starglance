@@ -15,6 +15,7 @@
   import PanelFrame from "../PanelFrame.svelte";
   import OpPanel from "../panels/OpPanel.svelte";
   import ToolsLink from "../panels/ToolsLink.svelte";
+  import ToolTabs from "../panels/ToolTabs.svelte";
   import { PANEL_VIEWS } from "../panels/views";
   import Figure from "../parts/Figure.svelte";
   import Part from "../parts/Part.svelte";
@@ -40,7 +41,7 @@
   // Twice in a layout, each has its own pick of what's on (decision 533.1).
   const toolsOn = $derived(part.kind === "panel" && part.panel === "tools" ? onNow(ctx.tools) : []);
   const toolNow = $derived(shownIn(part.id, toolsOn));
-  const title = $derived(part.title || (part.kind === "panel" ? (toolNow && toolNow !== "wingmates" ? nowName(toolNow, ctx.tools) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
+  const title = $derived(part.title || (part.kind === "panel" ? (toolNow ? nowName(toolNow) : isOp ? t("dash.op.title") : t(`panel.${part.panel}.title`)) : ""));
   // Panels of a set size are drawn larger in a bigger box: instruments up to GROWN, words
   // less, since bigger letters don't say more. The rest fill theirs already: Flight's dials,
   // the ship, a list with room for more rows. Some are rows of short words that touch before
@@ -74,7 +75,8 @@
 </script>
 
 {#snippet line()}<Figure label={t("custom.part.note")} text={title} words plain size={part.text} align={part.align} />{/snippet}
-{#snippet toolsLink()}{#if toolNow}<ToolsLink panel={part.id} id={toolNow} all={toolsOn} tools={ctx.tools} />{/if}{/snippet}
+{#snippet toolsLink()}{#if toolsOn.length}<ToolsLink id={toolsOn[0]} tools={ctx.tools} name />{/if}{/snippet}
+{#snippet tabs(body: string)}{#if toolNow}<ToolTabs panel={part.id} {body} id={toolNow} all={toolsOn} tools={ctx.tools} />{/if}{/snippet}
 {#snippet inside()}
   {#if part.kind === "reading"}
     <Part {ctx} reading={part.reading} display={part.display} title={part.title} named={named(part)} size={part.text} align={part.align} pieces={part.pieces} color={part.color} inner={part.inner} />
@@ -108,7 +110,7 @@
     <span class="label heading">{title}</span>
   {/if}
 {:else if part.kind === "panel"}
-  <PanelFrame {title} span={12} head={toolNow && !editing ? toolsLink : undefined} named={named(part)} drawn={frame} bare={part.panel === "heading"} fit {most} {needs} middle={most > 1 && part.panel !== "mission"}>{@render inside()}</PanelFrame>
+  <PanelFrame {title} span={12} head={toolNow && !editing ? toolsLink : undefined} tabs={toolsOn.length > 1 && !editing ? tabs : undefined} named={named(part)} drawn={frame} bare={part.panel === "heading"} fit {most} {needs} middle={most > 1 && part.panel !== "mission"}>{@render inside()}</PanelFrame>
 {:else if frame}
   <PanelFrame {title} span={12} plain>{@render inside()}</PanelFrame>
 {:else}

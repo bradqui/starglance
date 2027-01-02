@@ -1,62 +1,69 @@
 <script lang="ts">
-  // In the Tools panel's title bar: what else is on, each by its name, one press away (decision
-  // 533.1); then to the page of the one that's shown.
+  // In the Tools panel's title bar, at the right: to the page of what it shows (decisions 524.1 and
+  // 546.1). With `name`, a list's own name too, where the panel is too low to have it inside.
   import { openHow, listNow } from "../../lib/activelist.svelte";
   import { t } from "../../lib/lang/lang.svelte";
-  import { nowName, turnTo, type NowId, type ShowId } from "../../lib/toolpanel.svelte";
+  import { LOW, type NowId } from "../../lib/toolpanel.svelte";
   import { pickTool, toolName, type ToolsState } from "../../lib/tools.svelte";
 
-  let { panel, id, all, tools }: {
-    /** Which panel's, for a layout that has it twice. */
-    panel: string;
-    /** What it shows. */
-    id: ShowId;
-    /** All it could show, the first one first. */
-    all: ShowId[];
-    tools: ToolsState | null | undefined;
-  } = $props();
-  const others = $derived(all.filter((x) => x !== id));
-  const nameOf = (x: ShowId) => (x === "wingmates" ? t("panel.wingmates.title") : nowName(x, tools));
-  function go(to: NowId) {
-    const list = listNow(tools)?.list;
-    if (to === "shopping" && list) return openHow(list.id);
-    pickTool(to);
+  let { id, tools, name = false }: { id: NowId; tools: ToolsState | null | undefined; name?: boolean } = $props();
+  const list = $derived(id === "shopping" ? (listNow(tools)?.list ?? null) : null);
+  let low = $state(false);
+  function watch(el: HTMLElement) {
+    const frame = el.closest<HTMLElement>(".panel-frame");
+    if (!frame) return;
+    const sized = new ResizeObserver(() => (low = frame.clientHeight < LOW + 46));
+    sized.observe(frame);
+    return () => sized.disconnect();
+  }
+  function go() {
+    if (list) return openHow(list.id);
+    pickTool(id);
     location.hash = "#tools";
   }
 </script>
 
-<span class="links">
-  {#each others as x (x)}<button type="button" class="set-btn small tap other" onclick={() => turnTo(panel, x, all)} title={t("toolpanel.show", { what: nameOf(x) })}>{nameOf(x)}</button>{/each}
-  {#if id !== "wingmates"}<button type="button" class="set-btn small tap op-link" onclick={() => go(id)} title={t("toolpanel.open_title", { tool: toolName(id) })}>{id === "shopping" ? t("req.view.how") : t("toolpanel.open")} ›</button>{/if}
-</span>
+{#if name && list}<span class="name" title={list.name} {@attach watch}>{low ? list.name : ""}</span>{/if}
+<button type="button" class="link" onclick={go} title={t("toolpanel.open_title", { tool: toolName(id) })}>{id === "shopping" ? t("req.view.how") : t("toolpanel.open")} ›</button>
 
 <style>
-  .links {
-    margin-left: auto;
+  .name {
+    flex: 1;
     min-width: 0;
-    display: flex;
-    gap: 6px;
-  }
-  /* It costs the panel no height: it reaches over the title bar's own room. */
-  button {
-    flex: none;
-    min-height: 24px;
-    margin-block: -4px;
-    padding-block: 0;
-  }
-  .other {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 130px;
-    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 0.78rem;
+    color: var(--text-3);
+  }
+  .link {
+    all: unset;
+    flex: none;
+    margin-left: auto;
+    padding-block: 4px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-2);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .link:hover {
+      color: var(--text);
+    }
+  }
+  .link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
   @media (pointer: coarse) {
-    button {
-      min-height: 44px;
-      margin-block: -13px;
+    .link {
+      position: relative;
+    }
+    .link::after {
+      content: "";
+      position: absolute;
+      inset: -10px -8px;
     }
   }
 </style>

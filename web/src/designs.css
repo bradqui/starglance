@@ -426,7 +426,7 @@ html.fx [data-design="holo"] .tank .fill {
   }
   /* The white demarcation line around each panel, broken by its legend (only round a
      panel with one: elsewhere it would cross the contents). */
-  .panel-frame.panel-frame.panel-frame.panel-frame:has(.panel-title)::before {
+  .panel-frame.panel-frame.panel-frame.panel-frame:has(.panel-title, .panel-tabs)::before {
     content: "";
     position: absolute;
     inset: 15px 7px 7px;
@@ -454,6 +454,13 @@ html.fx [data-design="holo"] .tank .fill {
     background: var(--plate);
     padding: 2px 6px;
     margin-left: -2px;
+  }
+  .panel-frame .panel-tabs {
+    background: var(--plate);
+    padding-inline: 2px;
+  }
+  .panel-frame.undrawn .panel-tabs {
+    background: none;
   }
   /* (no panel, no line to break) */
   .panel-frame.undrawn .panel-title.panel-title.panel-title {

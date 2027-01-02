@@ -711,7 +711,7 @@
     </section>
     {#if toolWaits}
       <!-- A session that still runs with the game closed: it can be ended, or updated, from here. -->
-      <div class="tool-waits" in:fade><PanelFrame title={toolName(toolWaits)} span={12}>{#snippet head()}<ToolsLink panel="waits" id={toolWaits!} all={[toolWaits!]} tools={live.tools} />{/snippet}<ToolsPanel ctx={{ tools: live.tools, now, show: toolWaits }} /></PanelFrame></div>
+      <div class="tool-waits" in:fade><PanelFrame title={toolName(toolWaits)} span={12}>{#snippet head()}<ToolsLink id={toolWaits!} tools={live.tools} />{/snippet}<ToolsPanel ctx={{ tools: live.tools, now, show: toolWaits }} /></PanelFrame></div>
     {/if}
   {:else}
     {#if logOnly}
